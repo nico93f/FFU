@@ -1,0 +1,13 @@
+[package]
+name = "groovebox-godot"
+description = "Godot binding for groovebox-core."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+groovebox-core = { path = "../core" }
+godot = { version = "0.5.6", features = ["api-4-7", "experimental-threads"] }

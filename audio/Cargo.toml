@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["core", "godot"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+# The extension is always built with --release: unoptimised DSP is far too slow
+# to judge by ear. Tests run in the dev profile so overflow checks stay on.
+[profile.release]
+debug = "line-tables-only"

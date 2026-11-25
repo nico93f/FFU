@@ -1,0 +1,16 @@
+# Godot import cache and editor state
+.godot/
+*.translation
+
+# Screenshots taken by tools/shot.sh, audio rendered by tools/render.sh
+.shots/
+
+# Rust build output, and the built audio extension Godot loads (tools/build.sh)
+/audio/target/
+/bin/
+
+# Python bytecode from the scripts in tools/
+__pycache__/
+
+# Local Claude Code settings
+.claude/settings.local.json

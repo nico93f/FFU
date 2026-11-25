@@ -1,0 +1,10 @@
+[package]
+name = "groovebox-core"
+description = "The groovebox audio engine. Pure Rust, no Godot, no dependencies."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "groovebox-render"
+path = "src/bin/render.rs"
