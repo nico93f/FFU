@@ -1,0 +1,14 @@
+{
+  "name": "Metal hat",
+  "for": "hat",
+  "params": {
+    "level": 0.5,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.25,
+    "tone": 8000,
+    "high_cut": 18000,
+    "metal": 0.85
+  }
+}

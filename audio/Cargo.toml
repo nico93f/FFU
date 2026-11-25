@@ -8,6 +8,10 @@ version = "0.1.0"
 publish = false
 
 # The extension is always built with --release: unoptimised DSP is far too slow
-# to judge by ear. Tests run in the dev profile so overflow checks stay on.
+# to judge by ear. Tests run in the dev profile so overflow checks stay on,
+# but optimised, because they render minutes of audio.
+[profile.dev]
+opt-level = 2
+
 [profile.release]
 debug = "line-tables-only"

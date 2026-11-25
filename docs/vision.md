@@ -12,6 +12,12 @@ The player should end up with something that sounds like a real song they would 
 
 - **A real groovebox lives inside the game.** It is the core of the product and will take many iterations, including the design of its "hardware".
 - **Zero music theory required.** Chords, arpeggios, scales, modes and chord progressions are all usable by someone who knows none of those words. The theory is laid down for them as structure and boilerplate; they just play.
+- **Easy to stay in key, never forced to.** A piano roll shows every note, with the notes of the key highlighted. It does not hide the others. (This replaces the first prototype's grid that only had scale notes.)
+- **The core groovebox is the mother groovebox.** It exposes every raw feature and parameter of the engine, with a good UX. Engine and core groovebox start small and grow together: a feature is not done until the core groovebox can use it. It is first of all the user's own instrument, for doing whatever they want with the engine; it may ship in the game or stay a developer easter egg.
+- **The groovebox is designed as hardware:** pads, knobs, and lights in sync with the music.
+- **Songs are built with gear, not in a DAW.** The player uses the groovebox and other instruments, not an Ableton-style window. Such a surface might get a use in the game later; for now everything is gear.
+- **Chance on any note.** Drum hits and melodic notes alike can be set to play only some of the time.
+- **Infinite gear.** The game must be able to support the fever dream of the best producer in the world: a ridiculous studio with monitors, ten laptops, and instruments lying around that you can pick up and play. Sit at a MIDI keyboard wired to the groovebox, or pick up a MIDI guitar or bass and write a bass line with it. So any number of instruments and controllers must be able to play and write into the same song.
 - **Helping wheels.** The user authors the guard rails so a player cannot make it sound awful, while still leaving room to explore and express themselves, including real sound design.
 - **Song structure.** Templates the player follows or must follow: a build, a drop, a half time section, and so on.
 - **Performance effects.** Hold a key and an effect takes over the whole track.
@@ -52,6 +58,10 @@ Shortcuts taken to get there, none of them decisions:
 ## Ideas, not decisions
 
 - Levels as briefs: make a chill lo-fi track for an alien coffee shop, then a hard dubstep track for an alien rave. Each brief quietly supplies the theory for its genre.
+- "This game should be what producers and DJs dream." The gear is fantasy gear: better than anything real, because none of it has to be manufactured.
+- A dream drum machine as its own piece of gear: a colourful 16-pad grid with a row per voice, and knobs for feel and sound bank. Wanted next after iteration 2.
+- A wacky sidekick: an AI that knows everything about music theory, effects and what a good song needs, but cannot feel music, so it cannot be the DJ. The player is the human who plays it, feels it and tweaks it. It might write notes exactly "as they should be" and ask whether that sounds good in context, leaving the player to mess with what it wrote, try effects and turn knobs; or it might only give tips and leave every input to the player. Not definitive.
+- Genre grooveboxes: special versions of the groovebox for house, chill lo-fi, drum and bass and so on, each with tools that are useful for that genre.
 - A wacky alien party theme, with wacky characters and environments.
 - A song you can play back, share or download at the end.
 - Using a hardware MIDI controller.

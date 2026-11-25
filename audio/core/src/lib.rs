@@ -5,22 +5,41 @@
 //! - [`Engine`] lives on the audio thread and turns the controls into sound.
 //!   Its [`Engine::render`] never allocates, locks or blocks.
 //! - [`Controls`] is what every other thread holds. Setting a parameter or a
-//!   step is a single atomic store, and [`Controls::snapshot`] reads back what
-//!   the engine is doing so visuals can follow it.
+//!   step is a handful of atomic stores, and [`Controls::snapshot`] reads back
+//!   what the engine is doing so visuals can follow it.
 //!
 //! Time is counted in samples, never in wall-clock time or game frames, so a
 //! step lands on the same sample however the output is chopped into blocks.
 //!
-//! The signal path: five voices (kick, snare, hat, bass, lead) are mixed, the
-//! lead feeds a stereo echo, the held stutter can take over the mix, and a
-//! low-pass filter and a soft ceiling sit over everything.
+//! The signal path: six tracks (three drums and three instances of one
+//! polyphonic synth, see [`params::TRACK_TABLE`]) are mixed, each with its
+//! own level, pan and sends to a shared echo and reverb. Then the whole mix
+//! goes through the tape section, the held stutter, a low-pass filter and a
+//! soft ceiling.
+//!
+//! Every knob is a named parameter described in [`params`]. [`song`] reads
+//! the song and patch files that set them; the engine itself never touches
+//! files.
 
 mod controls;
+mod drums;
 mod engine;
 mod filter;
 mod fx;
-mod voices;
+pub mod params;
+mod reverb;
+pub mod song;
+mod synth;
+mod tape;
 pub mod wav;
 
-pub use controls::{Controls, Param, REST, STEPS, STEPS_PER_BEAT, Snapshot, Track};
+pub use controls::{
+    Controls, LIVE_QUEUE, MAX_STEPS, NOTES_PER_STEP, Note, STEPS_PER_BAR, STEPS_PER_BEAT, Snapshot,
+    track_param_index,
+};
 pub use engine::Engine;
+pub use params::{
+    Curve, GlobalParam, HatParam, KickParam, Kind, ParamSpec, SnareParam, SynthParam, TRACK_TABLE,
+    TRACKS, TrackInfo,
+};
+pub use synth::VOICES;

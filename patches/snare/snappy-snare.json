@@ -1,0 +1,19 @@
+{
+  "name": "Snappy snare",
+  "for": "snare",
+  "params": {
+    "level": 0.5,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 185,
+    "sweep": 10,
+    "sweep_time": 0.14,
+    "body": 0.6,
+    "body_decay": 0.35,
+    "noise": 0.7,
+    "noise_decay": 0.6,
+    "noise_low": 1800,
+    "noise_high": 18000
+  }
+}

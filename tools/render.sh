@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# Render the audio engine offline, so an agent can look at the sound it made.
-# Plays nothing: it writes files.
+# Render a song with the audio engine offline, so an agent can look at the
+# sound it made. Plays nothing: it writes files and prints numbers.
 #
-#   tools/render.sh                                 4 bars, filter sweeping open
-#   tools/render.sh --bars 2 --bpm 140 --cutoff 800
+#   tools/render.sh                                 songs/starter.json, 4 bars
+#   tools/render.sh --song songs/lofi.json          a song file, its whole length
+#   tools/render.sh --song songs/lofi.json --solo keys --name keys
+#   tools/render.sh --song songs/lofi.json --set tape_hiss=0 --set keys.level=0.2
+#   tools/render.sh --song songs/lofi.json --patch keys=patches/synth/warm-pad.json
 #   tools/render.sh --name closed --cutoff 300      output is .shots/audio/closed.*
+#   tools/render.sh --describe                      every parameter, as tables
 #
-# Other options are passed to the renderer (--rate, --resonance; see
-# audio/core/src/bin/render.rs). Writes three files and prints their paths:
+# Other options are passed to the renderer (--bars, --tail, --bpm, --rate,
+# --seed, --mute, --sweep, --hold, --no-stats; see audio/core/src/bin/render.rs).
+# Writes three files and prints their paths, after the numbers: peak, loudness
+# and where the energy sits, for the mix and for each track alone.
 #
 #   NAME.wav              the audio
 #   NAME.spectrogram.png  frequency (log scale, low at the bottom) over time
@@ -15,12 +21,19 @@
 set -uo pipefail
 source "$(dirname "$0")/_lib.sh"
 
+renderer() {
+	cargo run -q --release --manifest-path "$CARGO_MANIFEST" -p groovebox-core --bin groovebox-render -- "$@"
+}
+
 name="render"
+song="songs/starter.json"
 args=()
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--name) name="$2"; shift 2 ;;
-		-h | --help) sed -n '2,14p' "$0"; exit 0 ;;
+		--song) song="$2"; shift 2 ;;
+		--describe | --describe-json) renderer "$1"; exit $? ;;
+		-h | --help) sed -n '2,20p' "$0"; exit 0 ;;
 		*) args+=("$1"); shift ;;
 	esac
 done
@@ -30,8 +43,7 @@ mkdir -p "$out_dir"
 out_dir="$(realpath "$out_dir")"
 wav="$out_dir/$name.wav"
 
-cargo run -q --release --manifest-path "$CARGO_MANIFEST" -p groovebox-core --bin groovebox-render -- \
-	--out "$wav" "${args[@]}" || exit 1
+renderer --song "$song" --out "$wav" "${args[@]}" || exit 1
 
 picture() {
 	ffmpeg -v error -y -i "$wav" -lavfi "$1" -frames:v 1 "$2" || exit 1

@@ -1,0 +1,64 @@
+# Roadmap
+
+Where the work is, what comes next, and how to pick it up in a fresh session. Keep this file current: whoever finishes a piece of work updates "Status" before stopping.
+
+## Picking up in a new session
+
+1. Read `CLAUDE.md` (loaded automatically), then `docs/vision.md`, then this file.
+2. Run `tools/check.sh`. It should pass before you change anything.
+3. Find the current iteration below, open its spec in `docs/specs/`, and look at "Status" to see which work packages are done.
+4. Ask the user what they want next if the current iteration is finished. Do not start the next phase on your own.
+
+How the user likes to work:
+
+- They want something to try, not a long discussion. With vague requirements, make the decisions, build, and report the decisions plainly so they are easy to overturn. Nothing from a first pass is locked.
+- The main session stays a conversation about vision and ideas. Implementation is delegated to subagents, briefed by pointing at the spec. One work package per agent, one after another, since they share this working tree.
+- Agents cannot hear. They verify sound with `tools/render.sh` and numbers; the user is the ears, with `tools/play.sh`. Say clearly what nobody has listened to yet.
+- Never play sound and never open a visible window: the user works on this machine.
+- Commit each time a work package passes `tools/check.sh` (the user asked for this on 2026-11-25). Never push; there is no remote.
+
+## Phase 1: the core (current)
+
+The goal: the groovebox, the engine and patterns, until it feels good to write pretty much any kind of music. The test is two very different tracks, a chill lo-fi one and a hard dubstep one: whatever is missing for both is the to-do list. The party room is only a test room and is not to be polished.
+
+The **core groovebox** grows with the engine: an engine feature is not done until the core groovebox can use it.
+
+### Iterations
+
+| # | What | Spec | State |
+|---|---|---|---|
+| 1 | First prototype: room, five-track one-bar groovebox, reactive world | (none; see git history) | done |
+| 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | in progress |
+| 3 | The drum machine: the first piece of dream gear (see below) | not written | next, the user asked for it |
+| 4 | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
+| 5 | Song sections: build, drop, half time; arranging | not written | later |
+
+The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-synced modulation (the wobble) and half time, which is why sound design and sections are on the list.
+
+**Iteration 3, as the user described it (2026-11-25):** "the sickest most badass fantasy drum pattern gear that any drummer, producer, DJ, beat maker would love to use". A colourful grid of 16 pads per row, a row for every drum voice, and a few knobs to change the feel, the sound bank and so on. The user is a drummer, so they will have strong opinions on feel. Talk it through with them before writing the spec. Because of this, iteration 2 keeps its own drum grid plain.
+
+### Status
+
+- 2026-11-25: iteration 1 committed (`25233ae`). The user played it and liked it as a starting point.
+- 2026-11-25: iteration 2 specified and started. See the spec's own "Status" section for its work packages.
+- 2026-11-25: iteration 2, package A done: the engine plays real notes (pitch, velocity, length, chance) over 1 to 4 bars with swing on six tracks, through a polyphonic synth and parameterised drums, with reverb and a tape section; every parameter is named and described by the engine; `tools/render.sh` renders song files and prints mix numbers; first patches and three songs exist. Verified by tests and renders only. Nobody has listened to it yet, and the game still shows the first prototype's one-bar panel on top of it. Next: package B.
+
+## Phase 2: real levels (later)
+
+Start a new level from scratch and design it step by step with the user: size, dancers, animations, lights, effects, particles, shapes. Then grooveboxes designed for each level's style. Nothing here is planned yet.
+
+## Backlog
+
+Ideas that have come up and are not scheduled. See `docs/vision.md` for the bigger ones.
+
+- The groovebox as real hardware in the world, instead of a flat panel.
+- More gear: instruments in the room you can pick up and play into the song.
+- Exporting a finished song as audio or MIDI.
+- A frame-locked audio mode for screenshot runs, so music-driven pictures are repeatable.
+- Undo in the groovebox.
+
+## Not now
+
+Things the user has said are far ahead of the plan. Do not design for them, build towards them or bring them up.
+
+- Connecting real hardware to the game: MIDI keyboards, the user's electronic drum kit, controllers. "Gear" in the vision means instruments inside the game.

@@ -4,6 +4,7 @@ extends TestCase
 
 const TIMEOUT_SECONDS: float = 5.0
 const MASTER: int = 0
+const STEPS: int = Song.STEPS
 
 var _capture: AudioEffectCapture
 
@@ -11,7 +12,12 @@ var _capture: AudioEffectCapture
 func test_the_loop_runs_and_reaches_the_master_bus() -> void:
 	_reset()
 	_listen()
-	check(await _until(func() -> bool: return Music.step >= 3), "the playhead should advance")
+	# Wherever the loop is when this starts, three steps on it has moved and
+	# at least one kick has gone by.
+	var from: int = Music.step
+	var moved: Callable = func() -> bool: return posmod(Music.step - from, STEPS) >= 3
+	check(await _until(moved), "the playhead should advance")
+	await get_tree().create_timer(0.6).timeout
 	var loudest: float = _loudest(_capture.get_buffer(_capture.get_frames_available()))
 	_stop_listening()
 	check(loudest > 0.1, "the starter loop should be audible on the master bus: %f" % loudest)
@@ -27,10 +33,12 @@ func test_tracks_report_levels_when_they_play() -> void:
 		for track: Track in Music.song.tracks:
 			peaks[track.id] = maxf(peaks.get(track.id, 0.0), Music.level(track.id))
 	for track: Track in Music.song.tracks:
-		check(
-			peaks[track.id] > 0.3, "%s should have shown a level: %f" % [track.id, peaks[track.id]]
-		)
-		check(peaks[track.id] <= 1.0, "%s level stays in range: %f" % [track.id, peaks[track.id]])
+		var peak: float = peaks[track.id]
+		if track.steps.count(Track.EMPTY) == track.steps.size():
+			near(peak, 0.0, 0.0001, "%s plays nothing in the starter loop" % track.id)
+			continue
+		check(peak > 0.3, "%s should have shown a level: %f" % [track.id, peak])
+		check(peak <= 1.0, "%s level stays in range: %f" % [track.id, peak])
 
 
 func test_stopping_holds_the_playhead_and_goes_quiet() -> void:

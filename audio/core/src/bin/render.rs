@@ -1,116 +1,661 @@
-//! Renders the engine to a WAV file without any audio device, so the result
-//! can be inspected (or listened to) outside the game. Use through
-//! `tools/render.sh`.
+//! Renders a song file to a WAV file without any audio device, and prints
+//! numbers to judge the mix by. Use through `tools/render.sh`.
 
+use std::f32::consts::TAU;
 use std::fs::File;
 use std::io::BufWriter;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
 
-use groovebox_core::{Controls, Engine, Param, STEPS, Track, wav};
+use groovebox_core::song::{Patch, Song};
+use groovebox_core::{
+    Controls, Engine, GlobalParam, Kind, ParamSpec, STEPS_PER_BAR, TRACK_TABLE, TRACKS,
+    track_param_index, wav,
+};
 
 const USAGE: &str = "\
-usage: groovebox-render --out FILE [options]
+usage: groovebox-render --song FILE --out FILE [options]
+       groovebox-render --describe
 
-  --out FILE      where to write the WAV (required)
-  --bars N        length in bars (default 4)
-  --bpm N         tempo (default 120)
-  --rate N        sample rate in Hz (default 48000)
-  --cutoff HZ     master filter cutoff (default: fully open)
-  --sweep         sweep the master filter from closed to open instead
-  --resonance N   master filter resonance, 0 to 1 (default 0.2)
-  --hold BAR      hold the stutter effect for that bar (the first bar is 1)
-  --solo TRACK    silence every track but one: kick, snare, hat, bass or lead
+  --song FILE         the song to render (required)
+  --out FILE          where to write the WAV (required)
+  --bars N            length in bars (default: the song's length, at least 4)
+  --tail SECONDS      then stop the song and keep rendering while it rings out
+  --rate N            sample rate in Hz (default 48000)
+  --seed N            seed for notes with a chance below 100 (default: the engine's)
+  --bpm N             override the song's tempo
+  --set NAME=VALUE    override a global parameter, or TRACK.NAME=VALUE for a
+                      track's (repeatable), e.g. --set swing=0.6 --set keys.level=0.2
+  --patch TRACK=FILE  put a patch file on a track (repeatable)
+  --solo TRACK        silence every other track (repeatable)
+  --mute TRACK        silence a track (repeatable)
+  --cutoff HZ         master filter cutoff, same as --set cutoff=HZ
+  --resonance N       master filter resonance, same as --set resonance=N
+  --sweep             sweep the master filter from closed to open instead
+  --hold BAR          hold the stutter effect for that bar (the first bar is 1)
+  --no-stats          skip the per-track numbers (they render the song once per track)
+  --describe          print every parameter of the engine as Markdown tables
+  --describe-json     the same as JSON, in the shape of GrooveboxStream.describe()
 ";
 
 /// Frames per render call. Godot hands the engine blocks of about this size.
 const BLOCK: usize = 512;
 const SWEEP_FROM_HZ: f32 = 150.0;
 const SWEEP_TO_HZ: f32 = 16_000.0;
+const FFT: usize = 4096;
 
 struct Options {
+    song: String,
     out: String,
-    bars: u32,
-    bpm: f32,
+    bars: Option<u32>,
+    tail: f64,
     rate: u32,
-    cutoff: Option<f32>,
+    seed: Option<u32>,
+    bpm: Option<f32>,
+    sets: Vec<(String, f32)>,
+    patches: Vec<(String, String)>,
+    solo: Vec<usize>,
+    mute: Vec<usize>,
     sweep: bool,
-    resonance: f32,
     hold: Option<u32>,
-    solo: Option<Track>,
+    stats: bool,
+    describe: bool,
+    describe_json: bool,
 }
 
 fn parse_args() -> Result<Options, String> {
     let mut options = Options {
+        song: String::new(),
         out: String::new(),
-        bars: 4,
-        bpm: 120.0,
+        bars: None,
+        tail: 0.0,
         rate: 48_000,
-        cutoff: None,
+        seed: None,
+        bpm: None,
+        sets: Vec::new(),
+        patches: Vec::new(),
+        solo: Vec::new(),
+        mute: Vec::new(),
         sweep: false,
-        resonance: 0.2,
         hold: None,
-        solo: None,
+        stats: true,
+        describe: false,
+        describe_json: false,
     };
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
-        if flag == "--sweep" {
-            options.sweep = true;
-            continue;
-        }
-        let mut value = || args.next().ok_or(format!("{flag} needs a value"));
-        let bad = |what: &str| format!("{flag}: {what}");
         match flag.as_str() {
-            "--out" => options.out = value()?,
-            "--bars" => options.bars = value()?.parse().map_err(|_| bad("not a whole number"))?,
-            "--bpm" => options.bpm = value()?.parse().map_err(|_| bad("not a number"))?,
-            "--rate" => options.rate = value()?.parse().map_err(|_| bad("not a whole number"))?,
-            "--cutoff" => {
-                options.cutoff = Some(value()?.parse().map_err(|_| bad("not a number"))?);
+            "--sweep" => {
+                options.sweep = true;
+                continue;
             }
-            "--resonance" => {
-                options.resonance = value()?.parse().map_err(|_| bad("not a number"))?;
+            "--no-stats" => {
+                options.stats = false;
+                continue;
             }
-            "--hold" => {
-                options.hold = Some(value()?.parse().map_err(|_| bad("not a whole number"))?);
+            "--describe" => {
+                options.describe = true;
+                continue;
             }
-            "--solo" => {
-                let name = value()?;
-                let track = Track::ALL
-                    .into_iter()
-                    .find(|track| track.level_param().name() == format!("{name}_level"));
-                options.solo = Some(track.ok_or(bad("not a track"))?);
+            "--describe-json" => {
+                options.describe_json = true;
+                continue;
+            }
+            _ => {}
+        }
+        let value = args.next().ok_or(format!("{flag} needs a value"))?;
+        let bad = |what: &str| format!("{flag} {value}: {what}");
+        let number = || value.parse::<f32>().map_err(|_| bad("not a number"));
+        let whole = || value.parse::<u32>().map_err(|_| bad("not a whole number"));
+        let track = || {
+            TRACK_TABLE
+                .iter()
+                .position(|track| track.id == value)
+                .ok_or(bad("not a track"))
+        };
+        let pair = || {
+            value
+                .split_once('=')
+                .map(|(name, value)| (name.to_string(), value.to_string()))
+                .ok_or(bad("expected NAME=VALUE"))
+        };
+        match flag.as_str() {
+            "--song" => options.song = value.clone(),
+            "--out" => options.out = value.clone(),
+            "--bars" => options.bars = Some(whole()?),
+            "--tail" => options.tail = f64::from(number()?),
+            "--rate" => options.rate = whole()?,
+            "--seed" => options.seed = Some(whole()?),
+            "--bpm" => options.bpm = Some(number()?),
+            "--cutoff" => options.sets.push(("cutoff".into(), number()?)),
+            "--resonance" => options.sets.push(("resonance".into(), number()?)),
+            "--hold" => options.hold = Some(whole()?),
+            "--solo" => options.solo.push(track()?),
+            "--mute" => options.mute.push(track()?),
+            "--patch" => options.patches.push(pair()?),
+            "--set" => {
+                let (name, number) = pair()?;
+                let number = number.parse().map_err(|_| bad("not a number"))?;
+                options.sets.push((name, number));
             }
             _ => return Err(format!("unknown option {flag}")),
         }
     }
-    if options.out.is_empty() {
-        return Err("--out is required".into());
+    if options.describe || options.describe_json {
+        return Ok(options);
     }
-    if options.bars == 0 || options.rate < 8_000 || !(20.0..=300.0).contains(&options.bpm) {
-        return Err("--bars must be at least 1, --rate at least 8000, --bpm 20 to 300".into());
+    if options.song.is_empty() || options.out.is_empty() {
+        return Err("--song and --out are required".into());
+    }
+    if options.bars == Some(0) || options.rate < 8_000 || options.tail < 0.0 {
+        return Err("--bars must be at least 1, --rate at least 8000, --tail not negative".into());
     }
     Ok(options)
 }
 
-/// The loop the game starts with (`Song.starter()` in `src/music/song.gd`),
-/// so a render shows what a player hears first. Notes are MIDI numbers in
-/// A minor pentatonic.
-fn load_demo_pattern(controls: &Controls) {
-    const BASS: [(usize, u8); 6] = [(0, 33), (3, 33), (6, 38), (8, 33), (11, 33), (14, 40)];
-    const LEAD: [(usize, u8); 6] = [(0, 64), (2, 69), (5, 67), (8, 64), (10, 72), (13, 69)];
-    for step in 0..STEPS {
-        controls.set_step(Track::Kick, step, (step % 4 == 0).then_some(0));
-        controls.set_step(Track::Snare, step, (step % 8 == 4).then_some(0));
-        controls.set_step(Track::Hat, step, (step % 4 == 2).then_some(0));
+/// Sets a parameter by the name used on the command line. Unlike the engine,
+/// it refuses a value outside the range rather than clamping it.
+fn set_param(controls: &Controls, name: &str, value: f32) -> Result<(), String> {
+    let check = |spec: &ParamSpec| {
+        if spec.clamp(value) == value {
+            Ok(())
+        } else {
+            Err(format!(
+                "{name}={value} is outside {} to {}",
+                spec.min, spec.max
+            ))
+        }
+    };
+    if let Some((track_id, param)) = name.split_once('.') {
+        let track = TRACK_TABLE
+            .iter()
+            .position(|track| track.id == track_id)
+            .ok_or(format!("{name}: there is no track \"{track_id}\""))?;
+        let index = track_param_index(track, param)
+            .ok_or(format!("{name}: {track_id} has no parameter \"{param}\""))?;
+        check(&TRACK_TABLE[track].kind.specs()[index])?;
+        controls.set_track_param(track, index, value);
+    } else {
+        let param = GlobalParam::from_name(name)
+            .ok_or(format!("there is no global parameter \"{name}\""))?;
+        check(param.spec())?;
+        controls.set_global(param, value);
     }
-    for (step, note) in BASS {
-        controls.set_step(Track::Bass, step, Some(note));
+    Ok(())
+}
+
+/// The song as the options ask for it, loaded into fresh controls.
+fn load(options: &Options) -> Result<(Song, Arc<Controls>), String> {
+    let read =
+        |path: &str| std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
+    let song =
+        Song::parse(&read(&options.song)?).map_err(|error| format!("{}: {error}", options.song))?;
+    let controls = Arc::new(Controls::new());
+    song.apply(&controls);
+    for (track_id, path) in &options.patches {
+        let track = TRACK_TABLE
+            .iter()
+            .position(|track| track.id == track_id)
+            .ok_or(format!("--patch: there is no track \"{track_id}\""))?;
+        let patch = Patch::parse(&read(path)?).map_err(|error| format!("{path}: {error}"))?;
+        patch.apply(&controls, track)?;
     }
-    for (step, note) in LEAD {
-        controls.set_step(Track::Lead, step, Some(note));
+    if let Some(bpm) = options.bpm {
+        set_param(&controls, "tempo", bpm)?;
     }
+    for (name, value) in &options.sets {
+        set_param(&controls, name, *value)?;
+    }
+    if let Some(seed) = options.seed {
+        controls.set_seed(seed);
+    }
+    Ok((song, controls))
+}
+
+/// A copy of the controls' song with only some tracks audible and, for
+/// measuring a track, without the tape noise that would drown a quiet one.
+fn copy_for_stem(options: &Options, audible: &[bool; TRACKS]) -> Result<Arc<Controls>, String> {
+    let (_, controls) = load(options)?;
+    for (track, audible) in audible.iter().enumerate() {
+        if !audible {
+            controls.set_track_param(track, groovebox_core::params::mix::LEVEL, 0.0);
+        }
+    }
+    Ok(controls)
+}
+
+struct Timeline {
+    rate: u32,
+    /// Frames the song plays for.
+    playing: usize,
+    /// Frames rendered after it stops.
+    tail: usize,
+    bars: u32,
+}
+
+fn render(controls: &Arc<Controls>, timeline: &Timeline, options: &Options) -> Vec<[f32; 2]> {
+    let total = timeline.playing + timeline.tail;
+    let mut frames = vec![[0.0_f32; 2]; total];
+    let mut engine = Engine::new(timeline.rate as f32, Arc::clone(controls));
+    controls.set_playing(true);
+    let bar_frames = timeline.playing as f64 / f64::from(timeline.bars);
+    let mut done = 0;
+    for block in frames.chunks_mut(BLOCK) {
+        if done >= timeline.playing {
+            controls.set_playing(false);
+        }
+        if options.sweep {
+            // Exponential, the way a cutoff knob feels even.
+            let progress = done as f32 / total as f32;
+            let hz = SWEEP_FROM_HZ * (SWEEP_TO_HZ / SWEEP_FROM_HZ).powf(progress);
+            controls.set_global(GlobalParam::Cutoff, hz);
+        }
+        if let Some(bar) = options.hold {
+            let now = (done as f64 / bar_frames) as u32 + 1;
+            controls.set_global(GlobalParam::Fx, if now == bar { 1.0 } else { 0.0 });
+        }
+        engine.render(block);
+        done += block.len();
+    }
+    controls.set_playing(false);
+    frames
+}
+
+fn db(value: f32) -> f32 {
+    20.0 * value.max(1.0e-9).log10()
+}
+
+fn peak(frames: &[[f32; 2]]) -> f32 {
+    frames
+        .iter()
+        .map(|frame| frame[0].abs().max(frame[1].abs()))
+        .fold(0.0, f32::max)
+}
+
+/// Root mean square over both channels.
+fn rms(frames: &[[f32; 2]]) -> f32 {
+    let sum: f64 = frames
+        .iter()
+        .map(|frame| f64::from(frame[0] * frame[0] + frame[1] * frame[1]))
+        .sum();
+    (sum / (frames.len().max(1) * 2) as f64).sqrt() as f32
+}
+
+/// How alike left and right are: 1 is mono, 0 is unrelated.
+fn correlation(frames: &[[f32; 2]]) -> f32 {
+    let (mut both, mut left, mut right) = (0.0_f64, 0.0_f64, 0.0_f64);
+    for frame in frames {
+        both += f64::from(frame[0] * frame[1]);
+        left += f64::from(frame[0] * frame[0]);
+        right += f64::from(frame[1] * frame[1]);
+    }
+    (both / (left * right).sqrt().max(1.0e-12)) as f32
+}
+
+/// In-place radix-2 FFT. `re.len()` is a power of two.
+fn fft(re: &mut [f32], im: &mut [f32]) {
+    let n = re.len();
+    let mut j = 0;
+    for i in 1..n {
+        let mut bit = n >> 1;
+        while j & bit != 0 {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j |= bit;
+        if i < j {
+            re.swap(i, j);
+            im.swap(i, j);
+        }
+    }
+    let mut len = 2;
+    while len <= n {
+        let angle = -TAU / len as f32;
+        for start in (0..n).step_by(len) {
+            for k in 0..len / 2 {
+                let (sin, cos) = (angle * k as f32).sin_cos();
+                let (a, b) = (start + k, start + k + len / 2);
+                let (tr, ti) = (re[b] * cos - im[b] * sin, re[b] * sin + im[b] * cos);
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+            }
+        }
+        len <<= 1;
+    }
+}
+
+/// Average power in each FFT bin over the whole render (mono sum, Hann
+/// windows half overlapping).
+fn spectrum(frames: &[[f32; 2]]) -> Vec<f64> {
+    let mut power = vec![0.0_f64; FFT / 2];
+    let window: Vec<f32> = (0..FFT)
+        .map(|index| 0.5 - 0.5 * (TAU * index as f32 / FFT as f32).cos())
+        .collect();
+    let mut start = 0;
+    while start + FFT <= frames.len() {
+        let mut re: Vec<f32> = (0..FFT)
+            .map(|index| {
+                (frames[start + index][0] + frames[start + index][1]) * 0.5 * window[index]
+            })
+            .collect();
+        let mut im = vec![0.0; FFT];
+        fft(&mut re, &mut im);
+        for (bin, slot) in power.iter_mut().enumerate() {
+            *slot += f64::from(re[bin] * re[bin] + im[bin] * im[bin]);
+        }
+        start += FFT / 2;
+    }
+    power
+}
+
+const BANDS: [(&str, f32, f32); 6] = [
+    ("sub <60", 0.0, 60.0),
+    ("bass 60-250", 60.0, 250.0),
+    ("low-mid 250-1k", 250.0, 1_000.0),
+    ("mid 1k-4k", 1_000.0, 4_000.0),
+    ("high 4k-8k", 4_000.0, 8_000.0),
+    ("air >8k", 8_000.0, f32::MAX),
+];
+
+/// How much the ear makes of a frequency at a moderate volume, as a gain:
+/// the standard A-weighting curve. It is why a bass can carry most of a
+/// mix's energy and still not be the loudest thing in it.
+fn a_weight(hz: f64) -> f64 {
+    let f2 = hz * hz;
+    let top = 12_194.0_f64.powi(2) * f2 * f2;
+    let bottom = (f2 + 20.6_f64.powi(2))
+        * ((f2 + 107.7_f64.powi(2)) * (f2 + 737.9_f64.powi(2))).sqrt()
+        * (f2 + 12_194.0_f64.powi(2));
+    top / bottom * 1.2589
+}
+
+/// What the spectrum of a render says about it.
+struct Tone {
+    /// Share of the energy in each of [`BANDS`].
+    shares: [f32; 6],
+    /// The centre of gravity of the spectrum in Hz.
+    centre: f32,
+    /// How much quieter or louder it is to the ear than its plain level
+    /// says, in dB: the A-weighted level minus the unweighted one.
+    ear_offset: f32,
+}
+
+fn tone(frames: &[[f32; 2]], rate: u32) -> Tone {
+    let power = spectrum(frames);
+    let hz_per_bin = rate as f32 / FFT as f32;
+    let total: f64 = power.iter().skip(1).sum::<f64>().max(1.0e-30);
+    let mut shares = [0.0; 6];
+    let mut weighted = 0.0;
+    let mut heard = 0.0;
+    for (bin, energy) in power.iter().enumerate().skip(1) {
+        let hz = bin as f32 * hz_per_bin;
+        weighted += f64::from(hz) * energy;
+        heard += a_weight(f64::from(hz)).powi(2) * energy;
+        if let Some(band) = BANDS
+            .iter()
+            .position(|(_, from, to)| hz >= *from && hz < *to)
+        {
+            shares[band] += (energy / total) as f32;
+        }
+    }
+    Tone {
+        shares,
+        centre: (weighted / total) as f32,
+        ear_offset: (10.0 * (heard / total).max(1.0e-30).log10()) as f32,
+    }
+}
+
+fn print_bands(label: &str, tone: &Tone) {
+    let parts: Vec<String> = BANDS
+        .iter()
+        .zip(tone.shares)
+        .map(|((name, _, _), share)| format!("{name} {:.1}%", share * 100.0))
+        .collect();
+    println!(
+        "{label}: {} | centre {:.0} Hz",
+        parts.join(", "),
+        tone.centre
+    );
+}
+
+fn describe_table(title: &str, specs: &[ParamSpec], default: impl Fn(usize) -> f32) {
+    println!("\n{title}\n");
+    println!("| Name | Label | Group | Min | Max | Default | Curve | Unit | Choices |");
+    println!("|---|---|---|---|---|---|---|---|---|");
+    for (index, spec) in specs.iter().enumerate() {
+        println!(
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} |",
+            spec.name,
+            spec.label,
+            spec.group,
+            spec.min,
+            spec.max,
+            default(index),
+            spec.curve.name(),
+            spec.unit,
+            spec.choices.join(", "),
+        );
+    }
+}
+
+/// Prints every parameter as Markdown: the same tables `describe()` gives
+/// the game.
+fn describe() {
+    describe_table("#### Global parameters", GlobalParam::SPECS, |index| {
+        GlobalParam::SPECS[index].default
+    });
+    for kind in Kind::ALL {
+        let tracks: Vec<&str> = TRACK_TABLE
+            .iter()
+            .filter(|track| track.kind == kind)
+            .map(|track| track.id)
+            .collect();
+        describe_table(
+            &format!(
+                "#### `{}` tracks ({})\n\nDefaults are the kind's; see below for each track's own.",
+                kind.name(),
+                tracks.join(", ")
+            ),
+            kind.specs(),
+            |index| kind.specs()[index].default,
+        );
+    }
+    println!("\n#### Where a track's defaults differ from its kind's\n");
+    for track in TRACK_TABLE {
+        let values: Vec<String> = track
+            .defaults
+            .iter()
+            .map(|(name, value)| format!("`{name}` {value}"))
+            .collect();
+        println!("- `{}`: {}", track.id, values.join(", "));
+    }
+}
+
+fn json_specs(specs: &[ParamSpec], default: impl Fn(usize) -> f32) -> String {
+    let entries: Vec<String> = specs
+        .iter()
+        .enumerate()
+        .map(|(index, spec)| {
+            let choices: Vec<String> = spec
+                .choices
+                .iter()
+                .map(|choice| format!("\"{choice}\""))
+                .collect();
+            format!(
+                "{{\"name\": \"{}\", \"label\": \"{}\", \"group\": \"{}\", \"min\": {}, \"max\": {}, \
+                 \"default\": {}, \"curve\": \"{}\", \"unit\": \"{}\", \"choices\": [{}]}}",
+                spec.name,
+                spec.label,
+                spec.group,
+                spec.min,
+                spec.max,
+                default(index),
+                spec.curve.name(),
+                spec.unit,
+                choices.join(", "),
+            )
+        })
+        .collect();
+    format!("[\n      {}\n    ]", entries.join(",\n      "))
+}
+
+/// Prints what `GrooveboxStream.describe()` returns, plus each kind's own
+/// defaults under "kinds" (what a patch file is measured against).
+fn describe_json() {
+    let globals = json_specs(GlobalParam::SPECS, |index| {
+        GlobalParam::SPECS[index].default
+    });
+    let tracks: Vec<String> = TRACK_TABLE
+        .iter()
+        .enumerate()
+        .map(|(track, info)| {
+            format!(
+                "{{\"index\": {track}, \"id\": \"{}\", \"label\": \"{}\", \"kind\": \"{}\", \"params\": {}}}",
+                info.id,
+                info.label,
+                info.kind.name(),
+                json_specs(info.kind.specs(), |param| groovebox_core::params::track_default(track, param)),
+            )
+        })
+        .collect();
+    let kinds: Vec<String> = Kind::ALL
+        .iter()
+        .map(|kind| {
+            format!(
+                "\"{}\": {}",
+                kind.name(),
+                json_specs(kind.specs(), |param| kind.specs()[param].default)
+            )
+        })
+        .collect();
+    println!(
+        "{{\n  \"globals\": {globals},\n  \"tracks\": [\n    {}\n  ],\n  \"kinds\": {{\n    {}\n  }},\n  \
+         \"max_steps\": {},\n  \"notes_per_step\": {},\n  \"steps_per_beat\": {},\n  \"voices\": {}\n}}",
+        tracks.join(",\n    "),
+        kinds.join(",\n    "),
+        groovebox_core::MAX_STEPS,
+        groovebox_core::NOTES_PER_STEP,
+        groovebox_core::STEPS_PER_BEAT,
+        groovebox_core::VOICES,
+    );
+}
+
+fn run(options: &Options) -> Result<(), String> {
+    let (song, controls) = load(options)?;
+    let muted = |track: usize| {
+        options.mute.contains(&track)
+            || (!options.solo.is_empty() && !options.solo.contains(&track))
+    };
+    for track in 0..TRACKS {
+        if muted(track) {
+            controls.set_track_param(track, groovebox_core::params::mix::LEVEL, 0.0);
+        }
+    }
+
+    let tempo = f64::from(controls.tempo());
+    let length = controls.global(GlobalParam::Length) as usize;
+    let bars = options.bars.unwrap_or((song.bars() as u32).max(4));
+    let seconds = f64::from(bars) * 4.0 * 60.0 / tempo;
+    let timeline = Timeline {
+        rate: options.rate,
+        playing: (seconds * f64::from(options.rate)).round() as usize,
+        tail: (options.tail * f64::from(options.rate)).round() as usize,
+        bars,
+    };
+
+    let started = Instant::now();
+    let frames = render(&controls, &timeline, options);
+    let elapsed = started.elapsed().as_secs_f64();
+    let total_seconds = frames.len() as f64 / f64::from(options.rate);
+
+    File::create(&options.out)
+        .and_then(|file| wav::write(BufWriter::new(file), options.rate, &frames))
+        .map_err(|error| format!("could not write {}: {error}", options.out))?;
+
+    println!(
+        "song: {} | {tempo} BPM, swing {}, {length} steps ({} bars) | rendered {bars} bars + {:.1} s tail = {total_seconds:.2} s at {} Hz",
+        if song.name.is_empty() {
+            "(unnamed)"
+        } else {
+            &song.name
+        },
+        controls.global(GlobalParam::Swing),
+        length.div_ceil(STEPS_PER_BAR),
+        options.tail,
+        options.rate,
+    );
+    let (master_peak, master_rms) = (peak(&frames), rms(&frames));
+    let master_tone = tone(&frames, options.rate);
+    println!(
+        "master: peak {master_peak:.3} ({:.1} dB), rms {:.1} dB, to the ear {:.1} dBA, crest {:.1} dB, left/right correlation {:.2}",
+        db(master_peak),
+        db(master_rms),
+        db(master_rms) + master_tone.ear_offset,
+        db(master_peak) - db(master_rms),
+        correlation(&frames),
+    );
+    print_bands("energy", &master_tone);
+
+    if options.stats {
+        // Each track alone, through the same effects, with the tape noise
+        // off so that it does not hide a quiet track.
+        println!("track    notes   peak   peak dB   rms dB   ear dBA   energy by band");
+        for track in 0..TRACKS {
+            let notes = song
+                .tracks
+                .iter()
+                .find(|entry| entry.track == track)
+                .map_or(0, |entry| entry.notes.len());
+            if muted(track) {
+                println!("{:<8} {notes:>5}   (muted)", TRACK_TABLE[track].id);
+                continue;
+            }
+            let mut audible = [false; TRACKS];
+            audible[track] = true;
+            let stem_controls = copy_for_stem(options, &audible)?;
+            stem_controls.set_global(GlobalParam::TapeHiss, 0.0);
+            stem_controls.set_global(GlobalParam::TapeCrackle, 0.0);
+            let stem = render(&stem_controls, &timeline, options);
+            if peak(&stem) == 0.0 {
+                println!("{:<8} {notes:>5}   (silent)", TRACK_TABLE[track].id);
+                continue;
+            }
+            let stem_tone = tone(&stem, options.rate);
+            let shares: Vec<String> = stem_tone
+                .shares
+                .iter()
+                .map(|share| format!("{:>3.0}", share * 100.0))
+                .collect();
+            println!(
+                "{:<8} {notes:>5}  {:.3}   {:>6.1}   {:>6.1}   {:>6.1}   {} %",
+                TRACK_TABLE[track].id,
+                peak(&stem),
+                db(peak(&stem)),
+                db(rms(&stem)),
+                db(rms(&stem)) + stem_tone.ear_offset,
+                shares.join(" "),
+            );
+        }
+        let silent = copy_for_stem(options, &[false; TRACKS])?;
+        let floor = render(&silent, &timeline, options);
+        if peak(&floor) > 0.0 {
+            println!(
+                "noise floor (tape hiss and crackle alone): peak {:.4}, rms {:.1} dB",
+                peak(&floor),
+                db(rms(&floor))
+            );
+        }
+    }
+
+    println!(
+        "speed: {:.1} ms for {total_seconds:.2} s of audio ({:.0}x real time)",
+        elapsed * 1000.0,
+        total_seconds / elapsed,
+    );
+    Ok(())
 }
 
 fn main() -> ExitCode {
@@ -121,63 +666,19 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-
-    let controls = Arc::new(Controls::new());
-    load_demo_pattern(&controls);
-    controls.set_tempo(options.bpm);
-    controls.set_param(Param::Resonance, options.resonance);
-    if let Some(cutoff) = options.cutoff {
-        controls.set_param(Param::Cutoff, cutoff);
+    if options.describe {
+        describe();
+        return ExitCode::SUCCESS;
     }
-    if let Some(solo) = options.solo {
-        for track in Track::ALL {
-            if track != solo {
-                controls.set_param(track.level_param(), 0.0);
-            }
+    if options.describe_json {
+        describe_json();
+        return ExitCode::SUCCESS;
+    }
+    match run(&options) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
         }
     }
-    controls.set_playing(true);
-
-    let seconds = f64::from(options.bars) * 4.0 * 60.0 / f64::from(options.bpm);
-    let total = (seconds * f64::from(options.rate)).round() as usize;
-    let mut frames = vec![[0.0_f32; 2]; total];
-    let mut engine = Engine::new(options.rate as f32, Arc::clone(&controls));
-
-    let started = Instant::now();
-    let mut done = 0;
-    let bar_frames = total as f64 / f64::from(options.bars);
-    for block in frames.chunks_mut(BLOCK) {
-        if options.sweep {
-            // Exponential, the way a cutoff knob feels even.
-            let progress = done as f32 / total as f32;
-            let hz = SWEEP_FROM_HZ * (SWEEP_TO_HZ / SWEEP_FROM_HZ).powf(progress);
-            controls.set_param(Param::Cutoff, hz);
-        }
-        if let Some(bar) = options.hold {
-            let now = (done as f64 / bar_frames) as u32 + 1;
-            controls.set_param(Param::Fx, if now == bar { 1.0 } else { 0.0 });
-        }
-        engine.render(block);
-        done += block.len();
-    }
-    let elapsed = started.elapsed().as_secs_f64();
-
-    let written = File::create(&options.out)
-        .and_then(|file| wav::write(BufWriter::new(file), options.rate, &frames));
-    if let Err(error) = written {
-        eprintln!("could not write {}: {error}", options.out);
-        return ExitCode::FAILURE;
-    }
-
-    let peak = frames
-        .iter()
-        .map(|frame| frame[0].abs().max(frame[1].abs()))
-        .fold(0.0, f32::max);
-    println!(
-        "rendered {seconds:.2} s of audio in {:.2} ms ({:.0}x real time, {:.3} ms per second of audio), peak {peak:.3}",
-        elapsed * 1000.0,
-        seconds / elapsed,
-        elapsed * 1000.0 / seconds,
-    );
-    ExitCode::SUCCESS
 }

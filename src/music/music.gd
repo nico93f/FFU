@@ -27,6 +27,12 @@ const NOTE_SPAN: float = 17.0
 const SHUT_DOWN_TIMEOUT_MSEC: int = 2000
 ## The engine's mix peaks near full scale. This leaves some room below it.
 const VOLUME_DB: float = -6.0
+## How hard and how long a step of the first prototype's grid is played. The
+## grid has no velocity or length yet, so every step is a full hit.
+const STEP_VELOCITY: int = 127
+const STEP_LENGTH: int = 1
+## Drum tracks ignore pitch; the engine still wants one.
+const DRUM_NOTE: int = 60
 
 var song: Song = Song.starter()
 ## Index of the track the groovebox is editing.
@@ -62,8 +68,8 @@ func _ready() -> void:
 		_stream.get_track_count() == song.tracks.size(),
 		"Song.tracks must list the engine's tracks, in the engine's order"
 	)
-	for track: Track in song.tracks:
-		_gains.append(_stream.get_param("%s_level" % track.id))
+	for index: int in song.tracks.size():
+		_gains.append(_stream.get_track_param(index, "level"))
 	_levels.resize(song.tracks.size())
 	_notes.resize(song.tracks.size())
 	_notes.fill(Track.EMPTY)
@@ -91,9 +97,16 @@ func _process(_delta: float) -> void:
 	var now: float = Time.get_ticks_usec() / 1000000.0
 	_reports.append({"at": now, "state": _stream.get_state()})
 	var heard_at: float = now - _output_delay()
+	# A frame can be longer than a mix block, and then more than one report
+	# has come due. The newest is published, but with the loudest level of
+	# all of them, so a short hit is never skipped.
+	var loudest: PackedFloat32Array = PackedFloat32Array(_reports[0]["state"]["levels"])
 	while _reports.size() > 1 and _reports[1]["at"] <= heard_at:
 		_reports.pop_front()
-	_publish(_reports[0]["state"])
+		var levels: PackedFloat32Array = _reports[0]["state"]["levels"]
+		for index: int in loudest.size():
+			loudest[index] = maxf(loudest[index], levels[index])
+	_publish(_reports[0]["state"], loudest)
 
 
 # --- reading the song as it plays ---
@@ -149,23 +162,23 @@ func set_playing(on: bool) -> void:
 
 func set_tempo(bpm: float) -> void:
 	song.tempo = clampf(bpm, Song.MIN_TEMPO, Song.MAX_TEMPO)
-	_stream.set_tempo(song.tempo)
+	_stream.set_global("tempo", song.tempo)
 
 
 ## Turn the filter knob: 0 is closed and muffled, 1 is fully open.
 func set_cutoff(openness: float) -> void:
 	cutoff = clampf(openness, 0.0, 1.0)
-	_stream.set_param("cutoff", CUTOFF_CLOSED_HZ * pow(CUTOFF_OPEN_HZ / CUTOFF_CLOSED_HZ, cutoff))
+	_stream.set_global("cutoff", CUTOFF_CLOSED_HZ * pow(CUTOFF_OPEN_HZ / CUTOFF_CLOSED_HZ, cutoff))
 
 
 func set_resonance(amount: float) -> void:
 	resonance = clampf(amount, 0.0, 1.0)
-	_stream.set_param("resonance", lerpf(RESONANCE_MIN, RESONANCE_MAX, resonance))
+	_stream.set_global("resonance", lerpf(RESONANCE_MIN, RESONANCE_MAX, resonance))
 
 
 ## Hold or release the performance effect.
 func hold_fx(held: bool) -> void:
-	_stream.set_param("fx", 1.0 if held else 0.0)
+	_stream.set_global("fx", 1.0 if held else 0.0)
 
 
 ## Set one step of a track: `Track.EMPTY` clears it, 0 is a drum hit, and for
@@ -177,9 +190,9 @@ func set_step(track_index: int, step_index: int, value: int) -> void:
 		return
 	track.steps[step_index] = value
 	var note: int = _engine_note(track, value)
-	_stream.set_step(track_index, step_index, note)
+	_push_step(track_index, step_index, note)
 	if not playing and note != Track.EMPTY:
-		_stream.trigger(track_index, note)
+		_stream.play_note(track_index, note, STEP_VELOCITY, STEP_LENGTH)
 	song_changed.emit()
 
 
@@ -200,12 +213,29 @@ func shut_down() -> void:
 
 
 func _push_song() -> void:
-	_stream.set_tempo(song.tempo)
+	_stream.set_global("tempo", song.tempo)
+	_stream.set_global("length", Song.STEPS)
 	for track_index: int in song.tracks.size():
 		var track: Track = song.tracks[track_index]
+		_stream.clear_track(track_index)
 		for step_index: int in Song.STEPS:
-			var note: int = _engine_note(track, track.steps[step_index])
-			_stream.set_step(track_index, step_index, note)
+			_push_step(track_index, step_index, _engine_note(track, track.steps[step_index]))
+
+
+## Give the engine one step of the grid: a single note, or nothing.
+func _push_step(track_index: int, step_index: int, note: int) -> void:
+	var none: PackedInt32Array = PackedInt32Array()
+	if note == Track.EMPTY:
+		_stream.set_step_notes(track_index, step_index, none, none, none, none)
+		return
+	_stream.set_step_notes(
+		track_index,
+		step_index,
+		PackedInt32Array([note]),
+		PackedInt32Array([STEP_VELOCITY]),
+		PackedInt32Array([STEP_LENGTH]),
+		none
+	)
 
 
 ## What the engine should play for a step value: a MIDI note, or EMPTY.
@@ -214,7 +244,7 @@ func _engine_note(track: Track, value: int) -> int:
 		return Track.EMPTY
 	if track.kind == Track.Kind.NOTES:
 		return song.note_for(track, value)
-	return 0
+	return DRUM_NOTE
 
 
 ## Seconds between the engine reporting a sound and that sound being heard:
@@ -224,7 +254,7 @@ func _output_delay() -> float:
 	return block_frames / AudioServer.get_mix_rate() / 2.0 + AudioServer.get_output_latency()
 
 
-func _publish(state: Dictionary) -> void:
+func _publish(state: Dictionary, levels: PackedFloat32Array) -> void:
 	var engine_step: int = state["step"]
 	var new_step: int = maxi(engine_step, 0)
 	beat_phase = state["beat_phase"]
@@ -234,7 +264,6 @@ func _publish(state: Dictionary) -> void:
 	filter_open = clampf(
 		log(hz / CUTOFF_CLOSED_HZ) / log(CUTOFF_OPEN_HZ / CUTOFF_CLOSED_HZ), 0.0, 1.0
 	)
-	var levels: PackedFloat32Array = state["levels"]
 	for index: int in _levels.size():
 		# The engine reports levels after each track's volume. Dividing that
 		# back out gives every track the same 0 to 1 range for visuals.

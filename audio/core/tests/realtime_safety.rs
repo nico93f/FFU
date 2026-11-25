@@ -8,7 +8,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::Arc;
 
-use groovebox_core::{Controls, Engine, Param, STEPS, Track};
+use groovebox_core::{Controls, Engine, GlobalParam, MAX_STEPS, Note, TRACK_TABLE, TRACKS};
 
 thread_local! {
     // Per thread, so the test harness's own threads are not counted.
@@ -37,9 +37,14 @@ static ALLOCATOR: Counting = Counting;
 #[test]
 fn render_does_not_allocate() {
     let controls = Arc::new(Controls::new());
-    for step in 0..STEPS {
-        for track in Track::ALL {
-            controls.set_step(track, step, (step % 2 == 0).then_some(45));
+    controls.set_global(GlobalParam::Length, MAX_STEPS as f32);
+    controls.set_global(GlobalParam::Swing, 0.5);
+    for step in 0..MAX_STEPS {
+        for track in 0..TRACKS {
+            if step % 2 == 0 {
+                let chord = [45, 52, 57, 60].map(|pitch| Note::new(pitch, 100, 3).with_chance(70));
+                controls.set_step_notes(track, step, &chord);
+            }
         }
     }
     controls.set_playing(true);
@@ -47,18 +52,60 @@ fn render_does_not_allocate() {
     let mut out = vec![[0.0; 2]; 512];
 
     let before = ALLOCATIONS.with(Cell::get);
-    for block in 0..400 {
+    for block in 0..600_usize {
         engine.render(&mut out);
         // The other thread's side of the API must not allocate either.
-        controls.set_tempo(121.0);
-        controls.set_step(Track::Lead, block % STEPS, Some(60));
-        controls.trigger(Track::Snare, 0);
+        // Editing notes while they play:
+        let step = block % MAX_STEPS;
+        let chord = [60, 64, 67, 71, 74, 77].map(|pitch| Note::new(pitch, 90, 2));
+        controls.set_step_notes(block % TRACKS, step, &chord[..block % 7]);
+        let _ = controls.step_notes(block % TRACKS, step);
+        if block % 97 == 0 {
+            controls.clear_track(block % TRACKS);
+        }
+        // Playing by hand, more keys than there are voices:
+        controls.note_on(3 + block % 3, 40 + (block % 40) as u8, 100);
+        if block % 3 == 0 {
+            controls.note_off(3 + block % 3, 40 + (block % 40) as u8);
+        }
+        controls.play_note(block % TRACKS, 50 + (block % 20) as u8, 80, 2);
+        if block % 150 == 149 {
+            controls.all_notes_off();
+        }
+        // Turning every knob there is, all the way both ways:
+        let turn = (block as f32 / 37.0).sin() * 0.5 + 0.5;
+        for param in GlobalParam::ALL {
+            let spec = param.spec();
+            controls.set_global(*param, spec.min + (spec.max - spec.min) * turn);
+        }
+        controls.set_tempo(90.0 + 60.0 * turn);
+        controls.set_global(GlobalParam::Length, MAX_STEPS as f32);
         // Holding and releasing the effect must not allocate.
-        controls.set_param(Param::Fx, if block % 40 > 20 { 1.0 } else { 0.0 });
+        controls.set_global(GlobalParam::Fx, if block % 40 > 20 { 1.0 } else { 0.0 });
+        for (track, info) in TRACK_TABLE.iter().enumerate() {
+            for (index, spec) in info.kind.specs().iter().enumerate() {
+                let value = spec.min + (spec.max - spec.min) * turn;
+                controls.set_track_param(track, index, value);
+                let _ = controls.track_param(track, index);
+            }
+            controls.set_track_param_named(track, "level", 0.3);
+        }
+        // Stopping and starting:
+        if block % 200 == 199 {
+            controls.set_playing(false);
+        }
+        if block % 200 == 5 {
+            controls.set_playing(true);
+        }
+        controls.set_seed(block as u32);
         let _ = controls.snapshot();
     }
     let after = ALLOCATIONS.with(Cell::get);
 
     assert_eq!(after - before, 0, "render allocated");
-    assert!(out.iter().any(|frame| frame[0] != 0.0));
+    assert!(controls.snapshot().frames_rendered == 600 * 512);
+    assert!(
+        out.iter()
+            .all(|frame| frame[0].is_finite() && frame[1].is_finite())
+    );
 }

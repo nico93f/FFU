@@ -17,7 +17,11 @@ use godot::classes::{
 };
 use godot::meta::conv::RawPtr;
 use godot::prelude::*;
-use groovebox_core::{Controls, Engine, Param, REST, Track};
+use groovebox_core::params::track_default;
+use groovebox_core::{
+    Controls, Engine, GlobalParam, MAX_STEPS, NOTES_PER_STEP, Note, ParamSpec, STEPS_PER_BAR,
+    STEPS_PER_BEAT, TRACK_TABLE, TRACKS, VOICES,
+};
 
 struct GrooveboxExtension;
 
@@ -68,8 +72,65 @@ impl IAudioStream for GrooveboxStream {
 
 #[godot_api]
 impl GrooveboxStream {
+    /// Everything the engine has, so the game can build its controls from it:
+    ///
+    /// - `globals`: the parameters of the whole song, each a dictionary with
+    ///   `name`, `label`, `group`, `min`, `max`, `default`, `curve` ("lin",
+    ///   "exp" or "step"), `unit` and `choices` (names for the values of a
+    ///   stepped parameter, or empty).
+    /// - `tracks`: one dictionary per track, in engine order, with `index`,
+    ///   `id`, `label`, `kind` ("kick", "snare", "hat" or "synth") and
+    ///   `params`, the same shape as `globals`, with the track's own defaults.
+    /// - `max_steps`, `steps_per_beat`, `steps_per_bar`, `notes_per_step`,
+    ///   `voices`: the engine's fixed sizes.
+    #[func]
+    fn describe(&self) -> VarDictionary {
+        let globals: VarArray = GlobalParam::SPECS
+            .iter()
+            .map(|spec| describe_param(spec, spec.default).to_variant())
+            .collect();
+        let tracks: VarArray = TRACK_TABLE
+            .iter()
+            .enumerate()
+            .map(|(track, info)| {
+                let params: VarArray = info
+                    .kind
+                    .specs()
+                    .iter()
+                    .enumerate()
+                    .map(|(param, spec)| {
+                        describe_param(spec, track_default(track, param)).to_variant()
+                    })
+                    .collect();
+                vdict! {
+                    "index" => track as i64,
+                    "id" => info.id,
+                    "label" => info.label,
+                    "kind" => info.kind.name(),
+                    "params" => &params,
+                }
+                .to_variant()
+            })
+            .collect();
+        vdict! {
+            "globals" => &globals,
+            "tracks" => &tracks,
+            "max_steps" => MAX_STEPS as i64,
+            "steps_per_beat" => STEPS_PER_BEAT as i64,
+            "steps_per_bar" => STEPS_PER_BAR as i64,
+            "notes_per_step" => NOTES_PER_STEP as i64,
+            "voices" => VOICES as i64,
+        }
+    }
+
+    #[func]
+    fn get_track_count(&self) -> i32 {
+        TRACKS as i32
+    }
+
     /// Starts or stops the sequencer. The `AudioStreamPlayer` must be playing
-    /// too: it is what pulls audio out of the engine.
+    /// too: it is what pulls audio out of the engine. Starting always begins
+    /// at step 0; stopping lets go of the notes the pattern was holding.
     #[func]
     fn set_playing(&self, playing: bool) {
         self.controls.set_playing(playing);
@@ -80,46 +141,14 @@ impl GrooveboxStream {
         self.controls.is_playing()
     }
 
+    /// Sets a parameter of the whole song by name (see `describe`). The value
+    /// is clamped to the parameter's range. Returns false if there is no
+    /// parameter with that name.
     #[func]
-    fn set_tempo(&self, bpm: f32) {
-        self.controls.set_tempo(bpm);
-    }
-
-    #[func]
-    fn get_tempo(&self) -> f32 {
-        self.controls.tempo()
-    }
-
-    /// Sets one step of a track's pattern. Tracks are numbered 0 kick,
-    /// 1 snare, 2 hat, 3 bass, 4 lead. `note` is -1 for a rest; drum tracks
-    /// hit on any other value, bass and lead play it as a MIDI note number.
-    /// Unknown tracks and steps are ignored.
-    #[func]
-    fn set_step(&self, track: i32, step: i32, note: i32) {
-        if let (Some(track), Ok(step)) = (track_from(track), usize::try_from(step)) {
-            self.controls.set_step(track, step, u8::try_from(note).ok());
-        }
-    }
-
-    /// Plays a track once, now, whether or not the sequencer is running.
-    #[func]
-    fn trigger(&self, track: i32, note: i32) {
-        if let (Some(track), Ok(note)) = (track_from(track), u8::try_from(note)) {
-            self.controls.trigger(track, note);
-        }
-    }
-
-    #[func]
-    fn get_track_count(&self) -> i32 {
-        Track::COUNT as i32
-    }
-
-    /// Returns false if there is no parameter with that name.
-    #[func]
-    fn set_param(&self, name: GString, value: f32) -> bool {
-        match Param::from_name(&name.to_string()) {
+    fn set_global(&self, name: GString, value: f32) -> bool {
+        match GlobalParam::from_name(&name.to_string()) {
             Some(param) => {
-                self.controls.set_param(param, value);
+                self.controls.set_global(param, value);
                 true
             }
             None => false,
@@ -128,49 +157,191 @@ impl GrooveboxStream {
 
     /// Returns NaN if there is no parameter with that name.
     #[func]
-    fn get_param(&self, name: GString) -> f32 {
-        Param::from_name(&name.to_string()).map_or(f32::NAN, |param| self.controls.param(param))
+    fn get_global(&self, name: GString) -> f32 {
+        GlobalParam::from_name(&name.to_string())
+            .map_or(f32::NAN, |param| self.controls.global(param))
+    }
+
+    /// Sets a parameter of one track by name. Returns false if the track does
+    /// not exist or has no parameter with that name.
+    #[func]
+    fn set_track_param(&self, track: i32, name: GString, value: f32) -> bool {
+        usize::try_from(track).is_ok_and(|track| {
+            self.controls
+                .set_track_param_named(track, &name.to_string(), value)
+        })
+    }
+
+    /// Returns NaN if the track or the parameter does not exist.
+    #[func]
+    fn get_track_param(&self, track: i32, name: GString) -> f32 {
+        usize::try_from(track)
+            .ok()
+            .and_then(|track| self.controls.track_param_named(track, &name.to_string()))
+            .unwrap_or(f32::NAN)
+    }
+
+    /// Replaces every note that starts on `step` of a track. The four arrays
+    /// run in parallel, one entry per note: MIDI pitch, velocity (1 to 127),
+    /// length in steps and chance in percent (1 to 100). `lengths` and
+    /// `chances` may be shorter than `pitches`: a missing length is 1 and a
+    /// missing chance is 100. A missing velocity is 100. Empty arrays clear
+    /// the step. At most six notes are kept; drum tracks play the first one
+    /// and use only its velocity and chance. Unknown tracks and steps are
+    /// ignored.
+    #[func]
+    fn set_step_notes(
+        &self,
+        track: i32,
+        step: i32,
+        pitches: PackedInt32Array,
+        velocities: PackedInt32Array,
+        lengths: PackedInt32Array,
+        chances: PackedInt32Array,
+    ) {
+        let (Ok(track), Ok(step)) = (usize::try_from(track), usize::try_from(step)) else {
+            return;
+        };
+        let byte = |value: Option<i32>, missing: u8, most: i32| {
+            value.map_or(missing, |value| value.clamp(0, most) as u8)
+        };
+        let mut notes = [Note::new(0, 1, 1); NOTES_PER_STEP];
+        let count = pitches.len().min(NOTES_PER_STEP);
+        for (index, note) in notes.iter_mut().enumerate().take(count) {
+            *note = Note::new(
+                byte(pitches.get(index), 60, 127),
+                byte(velocities.get(index), 100, 127),
+                byte(lengths.get(index), 1, MAX_STEPS as i32),
+            )
+            .with_chance(byte(chances.get(index), 100, 100));
+        }
+        self.controls.set_step_notes(track, step, &notes[..count]);
+    }
+
+    /// Removes every note of a track.
+    #[func]
+    fn clear_track(&self, track: i32) {
+        if let Ok(track) = usize::try_from(track) {
+            self.controls.clear_track(track);
+        }
+    }
+
+    /// A key goes down: the note sounds, from the next mix block, until
+    /// `note_off`, whether or not the sequencer is running. On a drum track it
+    /// is a hit. Returns false if the event was dropped (no such track, or
+    /// more than 64 events since the last mix block).
+    #[func]
+    fn note_on(&self, track: i32, pitch: i32, velocity: i32) -> bool {
+        usize::try_from(track).is_ok_and(|track| {
+            self.controls.note_on(
+                track,
+                pitch.clamp(0, 127) as u8,
+                velocity.clamp(1, 127) as u8,
+            )
+        })
+    }
+
+    /// The key comes back up. Notes the pattern is playing are not affected.
+    #[func]
+    fn note_off(&self, track: i32, pitch: i32) -> bool {
+        usize::try_from(track)
+            .is_ok_and(|track| self.controls.note_off(track, pitch.clamp(0, 127) as u8))
+    }
+
+    /// Plays a note that lets go by itself after `steps` sixteenths at the
+    /// current tempo: the sound of a pad, or of a note just placed.
+    #[func]
+    fn play_note(&self, track: i32, pitch: i32, velocity: i32, steps: i32) -> bool {
+        usize::try_from(track).is_ok_and(|track| {
+            self.controls.play_note(
+                track,
+                pitch.clamp(0, 127) as u8,
+                velocity.clamp(1, 127) as u8,
+                steps.clamp(1, 255) as u8,
+            )
+        })
+    }
+
+    /// Lets go of every sounding note on every track.
+    #[func]
+    fn all_notes_off(&self) -> bool {
+        self.controls.all_notes_off()
+    }
+
+    /// Puts every parameter back to its default, empties every pattern and
+    /// lets go of every sounding note: a clean slate to load a song onto.
+    /// The sequencer keeps running or not as it was.
+    #[func]
+    fn reset(&self) {
+        self.controls.reset();
+    }
+
+    /// Seeds the dice for notes with a chance below 100. They are thrown
+    /// afresh from the seed each time the sequencer starts, so the same seed
+    /// plays the same song.
+    #[func]
+    fn set_seed(&self, seed: i64) {
+        self.controls.set_seed(seed as u32);
     }
 
     #[func]
-    fn get_param_names(&self) -> PackedStringArray {
-        Param::ALL
-            .iter()
-            .map(|param| GString::from(param.name()))
-            .collect()
+    fn get_seed(&self) -> i64 {
+        i64::from(self.controls.seed())
     }
 
-    /// What the engine was doing at the end of the last block it mixed:
-    /// `playing`, `step` (-1 while stopped), `beat_phase`, `levels` (one
-    /// envelope per track, 0 to 1), `notes` (the MIDI note each track last
-    /// played, -1 if none yet), `cutoff` in Hz, `fx` (0 to 1),
-    /// `frames_rendered`, `block_frames`.
+    /// What the engine was doing during the last block it mixed: `playing`,
+    /// `step` (place in the pattern, -1 while stopped), `bar` (counted from
+    /// 0), `beat_phase` (0 to 1, unswung), and per track, in engine order,
+    /// `levels` (the loudest its envelope got in the block, after velocity
+    /// and level, 0 to 1), `notes` (the MIDI note last played, -1 if none
+    /// yet) and `voices` (how many are sounding). Then `cutoff` (master
+    /// filter, Hz), `fx` (0 to 1), `peak` (loudest output sample of the
+    /// block), `frames_rendered` and `block_frames`.
     #[func]
     fn get_state(&self) -> VarDictionary {
         let state = self.controls.snapshot();
-        let step = state.step.map_or(i64::from(REST), |step| step as i64);
+        let step = state.step.map_or(-1, |step| step as i64);
         let levels: PackedFloat32Array = state.levels.into_iter().collect();
         let notes: PackedInt32Array = state
             .notes
             .into_iter()
-            .map(|note| note.map_or(i32::from(REST), i32::from))
+            .map(|note| note.map_or(-1, i32::from))
             .collect();
+        let voices: PackedInt32Array = state.voices.into_iter().map(i32::from).collect();
         vdict! {
             "playing" => state.playing,
             "step" => step,
+            "bar" => state.bar as i64,
             "beat_phase" => state.beat_phase,
             "levels" => &levels.to_variant(),
             "notes" => &notes.to_variant(),
+            "voices" => &voices.to_variant(),
             "cutoff" => state.cutoff,
             "fx" => state.fx,
+            "peak" => state.peak,
             "frames_rendered" => state.frames_rendered as i64,
             "block_frames" => state.block_frames,
         }
     }
 }
 
-fn track_from(index: i32) -> Option<Track> {
-    usize::try_from(index).ok().and_then(Track::from_index)
+fn describe_param(spec: &ParamSpec, default: f32) -> VarDictionary {
+    let choices: PackedStringArray = spec
+        .choices
+        .iter()
+        .map(|choice| GString::from(*choice))
+        .collect();
+    vdict! {
+        "name" => spec.name,
+        "label" => spec.label,
+        "group" => spec.group,
+        "min" => spec.min,
+        "max" => spec.max,
+        "default" => default,
+        "curve" => spec.curve.name(),
+        "unit" => spec.unit,
+        "choices" => &choices.to_variant(),
+    }
 }
 
 #[derive(GodotClass)]

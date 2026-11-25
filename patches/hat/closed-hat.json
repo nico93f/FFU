@@ -1,0 +1,14 @@
+{
+  "name": "Closed hat",
+  "for": "hat",
+  "params": {
+    "level": 0.3,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.2,
+    "tone": 7500,
+    "high_cut": 18000,
+    "metal": 0
+  }
+}

@@ -25,6 +25,7 @@ func _init() -> void:
 		Track.new(&"snare", "SNARE", Track.Kind.DRUM, Color(1.0, 0.75, 0.25)),
 		Track.new(&"hat", "HAT", Track.Kind.DRUM, Color(0.95, 0.95, 0.6)),
 		Track.new(&"bass", "BASS", Track.Kind.NOTES, Color(0.35, 0.6, 1.0), 33),
+		Track.new(&"keys", "KEYS", Track.Kind.NOTES, Color(0.3, 0.9, 0.75), 45),
 		Track.new(&"lead", "LEAD", Track.Kind.NOTES, Color(0.85, 0.4, 1.0), 57),
 	]
 
@@ -40,10 +41,10 @@ static func starter() -> Song:
 		song.tracks[2].steps[step] = 0
 	var bass: Dictionary[int, int] = {0: 0, 3: 0, 6: 2, 8: 0, 11: 0, 14: 3}
 	for step: int in bass:
-		song.tracks[3].steps[step] = bass[step]
+		song.tracks[song.track_index(&"bass")].steps[step] = bass[step]
 	var lead: Dictionary[int, int] = {0: 3, 2: 5, 5: 4, 8: 3, 10: 6, 13: 5}
 	for step: int in lead:
-		song.tracks[4].steps[step] = lead[step]
+		song.tracks[song.track_index(&"lead")].steps[step] = lead[step]
 	return song
 
 

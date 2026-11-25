@@ -1,0 +1,18 @@
+{
+  "name": "Punchy kick",
+  "for": "kick",
+  "params": {
+    "level": 0.9,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.6,
+    "pitch": 46,
+    "sweep": 21,
+    "sweep_time": 0.2,
+    "attack": 0,
+    "decay": 0.9,
+    "drive": 0.18,
+    "click": 0,
+    "tone": 18000
+  }
+}
