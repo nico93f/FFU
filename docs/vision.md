@@ -39,6 +39,7 @@ Decided 2026-11-25, after the first prototype.
 - **Later:** real levels, started from scratch and built step by step with the user: size, dancers, animations, lights, effects, particles, shapes. They are to have the user's own style.
 - **Since 2026-11-26 the work is on characters, camera and movement** (iteration 4), with the instruments left as they are while the user keeps using them. The room and its lighting are not touched yet.
 - **The sandbox is the user's own playground, and it keeps growing** (2026-11-26): "I want to keep growing the sandbox in space, crowd and features and make it so fun for me to just make music and have fun in the sandbox like a DJ god, and then build the progression by removing pretty much everything not essential and build up in the real progression game. This will forever be my god DJ playground." Alongside it, an alien lab for making aliens and generators of aliens (`docs/specs/06-alien-lab.md`).
+- **Iteration 5 (2026-11-26) is cartridges, and a studio to prepare them in:** "a place where I can see the party through a glass, like a recording studio where I can chill and compose, and prepare things to bring to the party". See `docs/specs/05-cartridges.md`.
 - **The current party room is a test room.** Nothing about how it looks is the game's style, and nothing in the first prototype is locked in. Do not polish or restyle it; change it only when a core feature needs something to react.
 
 ## First prototype

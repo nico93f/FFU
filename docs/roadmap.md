@@ -24,7 +24,7 @@ How the user likes to work:
 
 **The alien lab** (`docs/specs/06-alien-lab.md`) is merged too: a workshop tool for making aliens and recipes (generators) of aliens, opened with `tools/lab.sh`. `Alien` can now take a lab design (`Alien.new(seed, AlienFiles.make(name, seed))`), but the party's crowd is still made from the kit's own seeds: filling it from saved recipes is a small follow-up, best decided with the user once they have made a few.
 
-**Next, already given the go-ahead:** iteration 5, cartridges, the rack and the effects laptop (`docs/specs/05-cartridges.md`, a draft with the user's decisions and what the iteration must deliver). It starts while the user playtests iteration 4. Its work packages are not written yet; the open points in the draft are to be decided and reported, not asked.
+**Now: iteration 5, cartridges, the studio, the rack and the effects laptop** (`docs/specs/05-cartridges.md`), started 2026-11-26 while the user playtests iteration 4 (probably on 2026-11-27). The user added a studio when it started: a quiet room behind glass with the shelf of cartridges, its own instruments and its own song. Six packages are written in the spec under "Work packages": A (engine), B (cartridges as data and the content), C (the studio) and D (the laptop) run in parallel in worktrees; E (cartridges as objects) follows them, F (the rack) follows E. The spec's Status lists which branches are out.
 
 How this is run: see the `lead` skill. Build agents run on Opus; the user's limit on the top model is nearly used up for the week, so the lead may be on Opus too.
 
@@ -42,7 +42,7 @@ The **core groovebox** grows with the engine: an engine feature is not done unti
 | 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | built; the user has not played it yet |
 | 3 | Gear in the world: the drum machine and the synth keyboard as objects you walk to and use | `docs/specs/03-gear-in-the-world.md` | built; the user has not played it yet |
 | 4 | Characters, and how it feels to move: the player, alien guests, walking, camera, animation, grabbing, physics, and a bigger room with a DJ stand | `docs/specs/04-characters.md` | built; waits for the user's playtest |
-| 5 | Using the things found in the wild: patterns, sounds, instruments and effects you come back to the party with, and plug in | `docs/specs/05-cartridges.md` (draft from the brainstorm) | next: starts when iteration 4 is done, while the user playtests it |
+| 5 | Using the things found in the wild: cartridges you plug into instruments, a studio to prepare them in, a rack that plays a song from them, a laptop of whole-song effects | `docs/specs/05-cartridges.md` | building |
 | later | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
 | later | Song sections: build, drop, half time; arranging | not written | later |
 
