@@ -12,6 +12,11 @@ instance uniform vec3 white : source_color = vec3(1.0);
 instance uniform vec3 dark : source_color = vec3(0.05, 0.04, 0.08);
 instance uniform vec3 skin : source_color = vec3(1.0, 0.5, 0.2);
 instance uniform float glow = 0.3;
+// As in `creature_blob`: its share of the crowd's glow, and how much of it
+// is there.
+instance uniform float shine = 0.0;
+instance uniform float fade = 1.0;
+global uniform float crowd_glow;
 
 varying vec3 at;
 
@@ -20,12 +25,18 @@ void vertex() {
 }
 
 void fragment() {
+	if (fade < 0.995) {
+		float holes = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (fade <= holes) {
+			discard;
+		}
+	}
 	vec3 on = normalize(at);
 	vec3 gaze = normalize(look);
 	float facing = dot(on, gaze);
 	float edge = fwidth(facing) + 0.002;
 	float in_pupil = smoothstep(pupil - edge, pupil + edge, facing);
-	float shine = smoothstep(0.985, 0.992, dot(on, normalize(gaze + vec3(-0.22, 0.3, 0.0))));
+	float glint = smoothstep(0.985, 0.992, dot(on, normalize(gaze + vec3(-0.22, 0.3, 0.0))));
 	// The upper lid comes down and the lower one comes up a little to meet it.
 	float upper = mix(1.1, -0.3, lid);
 	float lower = mix(-1.1, -0.3, lid);
@@ -35,10 +46,11 @@ void fragment() {
 	lidded = max(lidded, smoothstep(0.1, 0.2, on.z));
 
 	vec3 open_colour = mix(white, dark, in_pupil);
-	open_colour = mix(open_colour, vec3(1.0), shine * in_pupil);
+	open_colour = mix(open_colour, vec3(1.0), glint * in_pupil);
 	ALBEDO = mix(open_colour, skin, lidded);
 	ROUGHNESS = mix(0.25, 0.6, lidded);
-	float open_glow = mix(0.55, 0.0, in_pupil) + shine * in_pupil * 0.8;
+	float open_glow = mix(0.55, 0.0, in_pupil) + glint * in_pupil * 0.8;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
-	EMISSION = mix(open_colour * open_glow, skin * glow * (0.62 + 0.38 * up), lidded);
+	vec3 skin_glow = skin * (glow + crowd_glow * shine) * (0.62 + 0.38 * up);
+	EMISSION = mix(open_colour * open_glow, skin_glow, lidded);
 }

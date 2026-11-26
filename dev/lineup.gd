@@ -10,6 +10,7 @@ extends Node3D
 ## What `--arg` can set (or change the constants below):
 ## - `lineup-seed=N`: the first seed.
 ## - `lineup-count=N`: how many creatures.
+## - `lineup-seeds=3,41,7`: these creatures, instead of consecutive seeds.
 ## - `lineup-columns=N`: how many in a row.
 ## - `lineup-walk=none|rows|all`: who walks on the spot (rows: every other
 ##   row).
@@ -19,6 +20,11 @@ extends Node3D
 ##   back; walking with `lineup-walk=all`.
 ## - `lineup-close`: the camera low and near the front row.
 ## - `lineup-sit`: they sit, on nothing, half a metre up.
+## - `lineup-dance`: they are `Alien`s and dance to the song that is playing,
+##   each with what its dance is made of written under it. Nobody walks.
+##   Needs `--realtime`, as everything that follows the music does.
+## - `lineup-stop=FRAME`, `lineup-play=FRAME`: stop the music at that frame,
+##   and start it again: how they stand about, and how they pick it up.
 ## - `lineup-stage=side|front|back`: no line-up, but the real `Player` on a
 ##   tiled floor with a camera that stays beside, in front of or behind it,
 ##   to look at how it starts, stops, turns and jumps. Drive it with
@@ -52,12 +58,18 @@ const STAGE_VIEWS: Dictionary[String, Vector3] = {
 
 var _seed: int = SEED
 var _count: int = COUNT
+var _seeds: PackedInt32Array = PackedInt32Array()
 var _columns: int = COLUMNS
 var _walk: String = "rows"
 var _turn: float = 0.0
 var _player: bool = false
 var _close: bool = false
 var _sit: bool = false
+var _dance: bool = false
+var _dancers: Array[Alien] = []
+var _stop_at: int = -1
+var _play_at: int = -1
+var _frame: int = 0
 var _stage: String = ""
 var _gravity: float = 1.0
 var _actor: Player = null
@@ -76,6 +88,9 @@ func _ready() -> void:
 				_seed = value.to_int()
 			"lineup-count":
 				_count = maxi(value.to_int(), 1)
+			"lineup-seeds":
+				for one: String in value.split(",", false):
+					_seeds.append(one.to_int())
 			"lineup-columns":
 				_columns = maxi(value.to_int(), 1)
 			"lineup-walk":
@@ -88,6 +103,13 @@ func _ready() -> void:
 				_close = true
 			"lineup-sit":
 				_sit = true
+			"lineup-dance":
+				_dance = true
+				_walk = "none"
+			"lineup-stop":
+				_stop_at = value.to_int()
+			"lineup-play":
+				_play_at = value.to_int()
 			"lineup-stage":
 				_stage = value
 			"lineup-gravity":
@@ -95,6 +117,8 @@ func _ready() -> void:
 			"lineup-measure":
 				_measure = true
 				_measured_since = Time.get_ticks_usec()
+	if not _seeds.is_empty():
+		_count = _seeds.size()
 	if _player:
 		_count = 3
 		_columns = 3
@@ -122,14 +146,21 @@ func _add(index: int) -> void:
 		turn = [0.0, PI / 2.0, PI][column % 3]
 		label = ["front", "side", "back"][column % 3]
 		walking = _walk == "all"
+	elif _dance:
+		var alien: Alien = Alien.new(_seed_of(index))
+		_dancers.append(alien)
+		creature = alien
+		label = "%d\n%s" % [_seed_of(index), alien.style.describe().replace(", ", "\n")]
 	else:
-		creature = Creature.new(CreatureMaker.random(_seed + index))
-		label = str(_seed + index)
+		creature = Creature.new(CreatureMaker.random(_seed_of(index)))
+		label = str(_seed_of(index))
 	# The back row is the first one, so that the seeds read like a page.
 	creature.position = Vector3(
 		(column - (_columns - 1) * 0.5) * SPACING.x, 0.0, (row - (rows - 1) * 0.5) * SPACING.y
 	)
 	creature.rotation.y = PI + turn
+	if _dance:
+		(creature as Alien).place(creature.position, PI + turn)
 	if walking:
 		creature.treadmill = Vector3(0.0, 0.0, -WALK_SPEED)
 	if _sit:
@@ -138,13 +169,18 @@ func _add(index: int) -> void:
 
 	var text: Label3D = Label3D.new()
 	text.text = label
-	text.font_size = 72
+	text.font_size = 34 if _dance else 72
+	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	text.pixel_size = 0.004
 	text.modulate = Color(1.0, 1.0, 1.0, 0.85)
 	text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	text.no_depth_test = true
 	text.position = creature.position + Vector3(0.0, 0.12, 0.95)
 	add_child(text)
+
+
+func _seed_of(index: int) -> int:
+	return _seeds[index] if index < _seeds.size() else _seed + index
 
 
 func _build_studio() -> void:
@@ -227,7 +263,16 @@ func _build_stage() -> void:
 	_follow_actor()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_frame += 1
+	if _frame == _stop_at:
+		Music.set_playing(false)
+	elif _frame == _play_at:
+		Music.set_playing(true)
+	if _dance:
+		DanceClock.now().tick(delta)
+		for alien: Alien in _dancers:
+			alien.update(delta)
 	if _actor != null:
 		_follow_actor()
 	if _measure:
