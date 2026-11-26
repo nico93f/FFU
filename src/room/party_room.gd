@@ -58,6 +58,12 @@ func _init() -> void:
 
 	_build_booth_light()
 	_invite_guests()
+	# Where everything turns and what nothing leaves while the world is
+	# weightless.
+	Liftoff.center = DANCE_FLOOR_CENTER
+	Liftoff.room = AABB(
+		Vector3(-HALF_WIDTH, 0.0, -HALF_DEPTH), Vector3(HALF_WIDTH * 2.0, HEIGHT, HALF_DEPTH * 2.0)
+	)
 
 
 func _build_shell() -> void:

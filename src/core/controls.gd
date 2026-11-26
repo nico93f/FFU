@@ -68,6 +68,10 @@ const LET_GO: StringName = &"let_go"
 const NEW_THING: StringName = &"new_thing"
 const GRAVITY_NEXT: StringName = &"gravity_next"
 const PUT_BACK: StringName = &"put_back"
+## On foot, the sandbox too: the low-gravity moment, on and off (`Liftoff`),
+## and the next song in the folder of songs.
+const LIFT_OFF: StringName = &"lift_off"
+const NEXT_SONG: StringName = &"next_song"
 ## One action per track, in track order: the number keys, then 0 and minus.
 const TRACKS: Array[StringName] = [
 	&"track_1",
@@ -149,6 +153,9 @@ func _enter_tree() -> void:
 	_bind(NEW_THING, [KEY_T])
 	_bind(GRAVITY_NEXT, [KEY_G])
 	_bind(PUT_BACK, [KEY_H])
+	# L and N are an instrument's keys only at that instrument.
+	_bind(LIFT_OFF, [KEY_L])
+	_bind(NEXT_SONG, [KEY_N])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 	for index: int in HIT_MODES.size():

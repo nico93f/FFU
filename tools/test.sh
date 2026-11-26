@@ -13,7 +13,7 @@ fi
 
 import_project || exit 1
 
-out="$(timeout 300 "$GODOT" --headless --path . -s res://dev/run_tests.gd "${args[@]}" 2>&1)"
+out="$(timeout 480 "$GODOT" --headless --path . -s res://dev/run_tests.gd "${args[@]}" 2>&1)"
 code=$?
 echo "$out"
 

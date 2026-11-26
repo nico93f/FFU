@@ -12,6 +12,9 @@ extends Creature
 const SKIN: Color = Color(1.0, 0.48, 0.2)
 const SHORTS: Color = Color(0.09, 0.3, 0.45)
 const TRIM: Color = Color(1.0, 0.9, 0.62)
+## What its shoes are painted with: the hands and feet at the instruments
+## (`GearHands`) take their colours from here.
+const SHOE: Color = TRIM
 ## How high the top of the booth's stool is.
 const STOOL: float = 0.5
 

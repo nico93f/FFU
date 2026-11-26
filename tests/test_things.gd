@@ -8,6 +8,7 @@ const TIMEOUT_FRAMES: int = 900
 ## From the press to the thing being over the head: 0.07 s to reach it and
 ## 0.1 s to lift it, and a frame or two for the press to arrive.
 const OVERHEAD_WITHIN: float = 0.25
+const ALIEN_SEED: int = 31
 
 var _main: Node3D
 var _player: Player
@@ -281,6 +282,9 @@ func test_putting_everything_back() -> void:
 	await _physics(40)
 
 	await _tap(Controls.PUT_BACK)
+	# Long enough for anything that was laid out inside a guest to be thrown
+	# out of it.
+	await _physics(8)
 	eq(pool.things.size(), at_start, "only what was here at the start is here")
 	check(not _player.grabber.is_holding(), "the hands are empty")
 	near(Gravity.wanted, Gravity.NORMAL, 0.001, "gravity is on its way back to normal")
@@ -434,6 +438,9 @@ func _start() -> void:
 	Music.load_song(song)
 	Music.set_playing(true)
 	_main = MAIN.instantiate()
+	# A crowd that is the same every time: these tests throw things across
+	# the room. This one used to stand on a thing's starting place.
+	_main.alien_seed = ALIEN_SEED
 	add_child(_main)
 	_player = _main.player
 	_sandbox = _main.sandbox

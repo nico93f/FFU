@@ -22,6 +22,21 @@ extends Node
 ##   `rave-set=200:cutoff=300` shuts the filter.
 ## - `rave-mute=FRAME:TRACK`, `rave-unmute=FRAME:TRACK`: mute a track, to
 ##   see who listens to it.
+## - `rave-throw=FRAME:KIND:ALIEN` (and `:SPEED`, metres a second): at that
+##   frame a thing of that kind flies at the crowd's alien with that number
+##   (0 is the first), from two and a half metres off, as fast as the player
+##   throws that kind unless a speed is given. `rave-drop=FRAME:KIND:ALIEN`
+##   lets one fall on its head.
+## - `rave-watch=ALIEN` (and `:DISTANCE`): the camera looks at that alien's
+##   spot from the side.
+## - `rave-bring=ALIEN` (and `:AHEAD`, metres): that alien's spot is in front
+##   of the player, facing them, to be grabbed (`--input 30:grab`).
+## - `rave-list`: write every alien's number, seed, height, weight, spot and
+##   dance to `.shots/rave_list.txt`.
+## - `rave-lift=FRAME` (and `:BARS`): the low-gravity moment starts at that
+##   frame (`Liftoff`); again at a later frame ends it.
+## - `rave-knock=FRAME`: every alien is knocked off its feet at once.
+## - `rave-things=N`: that many more random things lying about.
 ## - `rave-measure`: every second, write what a frame costs to
 ##   `.shots/rave_measure.txt`. Run it without `--realtime`.
 ##
@@ -39,6 +54,7 @@ const OUT: String = "res://.shots/rave_measure.txt"
 
 var _game: Node3D
 var _crowd: Crowd
+var _sandbox: Sandbox
 var _camera: Camera3D = null
 var _frame: int = 0
 var _stop_at: int = -1
@@ -50,6 +66,8 @@ var _frames: int = 0
 var _since: int = 0
 var _ran: int = 0
 var _spent: int = 0
+var _spent_physics: int = 0
+var _history: PackedStringArray = PackedStringArray()
 
 
 func _ready() -> void:
@@ -58,6 +76,8 @@ func _ready() -> void:
 	for child: Node in _game.get_children():
 		if child is PartyRoom:
 			_crowd = (child as PartyRoom).crowd
+		elif child is Sandbox:
+			_sandbox = child
 	var from: Vector3 = Vector3.INF
 	var to: Vector3 = Vector3.ZERO
 	var fov: float = 60.0
@@ -97,6 +117,36 @@ func _ready() -> void:
 					_cues.append([cue[0].to_int(), pieces[0], cue[1], 0.0])
 				else:
 					push_error("%s wants FRAME:TRACK" % pieces[0])
+			"rave-throw", "rave-drop":
+				var cue: PackedStringArray = value.split(":")
+				if cue.size() >= 3:
+					var speed: float = cue[3].to_float() if cue.size() > 3 else 0.0
+					_cues.append([cue[0].to_int(), pieces[0], cue[1], cue[2].to_float(), speed])
+				else:
+					push_error("%s wants FRAME:KIND:ALIEN" % pieces[0])
+			"rave-lift":
+				var cue: PackedStringArray = value.split(":")
+				var bars: float = cue[1].to_float() if cue.size() > 1 else Sandbox.MOMENT_BARS
+				_cues.append([cue[0].to_int(), "rave-lift", "", bars])
+			"rave-knock":
+				_cues.append([value.to_int(), "rave-knock", "", 0.0])
+			"rave-list":
+				_list()
+			"rave-bring":
+				var cue: PackedStringArray = value.split(":")
+				var index: int = clampi(cue[0].to_int(), 0, _crowd.aliens.size() - 1)
+				var ahead: float = cue[1].to_float() if cue.size() > 1 else 1.2
+				var spot: Vector3 = PartyRoom.SPAWN_POSITION + Vector3(0.0, 0.0, -ahead)
+				_crowd.move(_crowd.aliens[index], spot, PI)
+			"rave-things":
+				_scatter(value.to_int())
+			"rave-watch":
+				var cue: PackedStringArray = value.split(":")
+				var index: int = clampi(cue[0].to_int(), 0, _crowd.aliens.size() - 1)
+				var far: float = cue[1].to_float() if cue.size() > 1 else 4.5
+				var spot: Vector3 = _crowd.aliens[index].home
+				from = spot + Vector3(far * 0.75, 1.3, far * 0.66)
+				to = spot + Vector3(0.0, 0.8, 0.0)
 			"rave-measure":
 				_measure = true
 				_since = Time.get_ticks_usec()
@@ -125,8 +175,80 @@ func _process(_delta: float) -> void:
 				Music.set_mute(track, true)
 			"rave-unmute":
 				Music.set_mute(track, false)
+			"rave-throw":
+				_throw(cue[2], int(cue[3]), cue[4], false)
+			"rave-drop":
+				_throw(cue[2], int(cue[3]), 0.0, true)
+			"rave-lift":
+				Liftoff.toggle(cue[3])
+			"rave-knock":
+				for alien: Alien in _crowd.aliens:
+					var away: Vector3 = Vector3(
+						sin(alien.home.x * 7.0), 0.0, cos(alien.home.z * 5.0)
+					)
+					_crowd.knock(alien, away * 2.5 + Vector3.UP * 2.5, Vector3.UP.cross(away) * 6.0)
 	if _measure and _crowd != null:
 		_measure_frame()
+
+
+func _list() -> void:
+	var lines: PackedStringArray = PackedStringArray()
+	for index: int in _crowd.aliens.size():
+		var alien: Alien = _crowd.aliens[index]
+		lines.append(
+			(
+				"alien %d: seed %d, %.2f m tall, %.1f kg, at %.1f, %.1f (%s)"
+				% [
+					index,
+					alien.recipe.seed,
+					alien.tall,
+					alien.weight,
+					alien.home.x,
+					alien.home.z,
+					alien.style.describe()
+				]
+			)
+		)
+	var file: FileAccess = FileAccess.open(OUT.replace("measure", "list"), FileAccess.WRITE)
+	if file != null:
+		file.store_string("\n".join(lines) + "\n")
+
+
+## A thing flying at an alien, or falling on its head.
+func _throw(id: String, index: int, speed: float, from_above: bool) -> void:
+	var kind: ThingKind = ThingKinds.named(StringName(id))
+	var alien: Alien = _crowd.aliens[clampi(index, 0, _crowd.aliens.size() - 1)]
+	if from_above:
+		var over: Vector3 = alien.position + Vector3(0.0, alien.tall + 1.6, 0.0)
+		_sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, over))
+		return
+	if speed <= 0.0:
+		speed = Grabber.THROW_SPEED / (1.0 + kind.mass / Grabber.ARMS)
+	var at: Vector3 = alien.position + Vector3(0.0, alien.tall * 0.6 + 0.35, 2.5)
+	var flight: Vector3 = Vector3(0.0, 1.6, -speed)
+	_sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at), flight, Vector3(-4.0, 0.0, 1.0))
+
+
+## More things lying about, wherever there is room.
+func _scatter(count: int) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 11
+	_sandbox.pool.cap = maxi(_sandbox.pool.cap, _sandbox.pool.things.size() + count)
+	for index: int in count:
+		var kind: ThingKind = ThingKinds.named(ThingKinds.IDS[index % ThingKinds.IDS.size()])
+		var at: Vector3 = Vector3.ZERO
+		# Not inside a guest, if there is room.
+		for attempt: int in 30:
+			at = Vector3(rng.randf_range(-8.5, 8.5), 0.0, rng.randf_range(-7.5, 7.5))
+			var free: bool = true
+			for alien: Alien in _crowd.aliens:
+				if alien.home.distance_to(at) < alien.radius + kind.radius:
+					free = false
+					break
+			if free:
+				break
+		at.y = -kind.bounds.position.y + 0.05
+		_sandbox.pool.take(kind, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at))
 
 
 ## Average over a second what a frame costs, and write it down.
@@ -134,6 +256,7 @@ func _measure_frame() -> void:
 	_frames += 1
 	_ran += _crowd.ran
 	_spent += _crowd.spent
+	_spent_physics += _crowd.spent_on_physics
 	if _frames < 60:
 		return
 	var now: int = Time.get_ticks_usec()
@@ -143,7 +266,14 @@ func _measure_frame() -> void:
 		"frame: %.2f ms (%.0f a second)" % [frame_ms, 1000.0 / frame_ms],
 		"of it the crowd's script: %.2f ms" % (_spent / 1000.0 / _frames),
 		"aliens run a frame: %.1f" % (_ran / float(_frames)),
-		"bodies lent: %d" % _crowd.bodies_lent(),
+		"the crowd's physics script: %.2f ms" % (_spent_physics / 1000.0 / _frames),
+		(
+			"physics frame: %.2f ms"
+			% (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		),
+		"bodies lent: %d, of them loose: %d" % [_crowd.bodies_lent(), _crowd.bodies_loose()],
+		"things: %d, awake: %d" % [_sandbox.pool.things.size(), _awake()],
+		"gravity: %.2f%s" % [Gravity.level, " (lift-off)" if Liftoff.up else ""],
 		"draw calls: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"objects drawn: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		"triangles: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
@@ -152,7 +282,34 @@ func _measure_frame() -> void:
 	var file: FileAccess = FileAccess.open(OUT, FileAccess.WRITE)
 	if file != null:
 		file.store_string("\n".join(lines) + "\n")
+	# And one line a second, to see how it goes over a run.
+	_history.append(
+		(
+			"frame %d: %.2f ms, crowd %.2f + %.2f ms, loose %d, awake %d, gravity %.2f"
+			% [
+				_frame,
+				frame_ms,
+				_spent / 1000.0 / _frames,
+				_spent_physics / 1000.0 / _frames,
+				_crowd.bodies_loose(),
+				_awake(),
+				Gravity.level
+			]
+		)
+	)
+	var story: FileAccess = FileAccess.open(OUT.replace(".txt", "_log.txt"), FileAccess.WRITE)
+	if story != null:
+		story.store_string("\n".join(_history) + "\n")
 	_frames = 0
 	_ran = 0
 	_spent = 0
+	_spent_physics = 0
 	_since = now
+
+
+func _awake() -> int:
+	var count: int = 0
+	for thing: Thing in _sandbox.pool.things:
+		if not thing.sleeping:
+			count += 1
+	return count

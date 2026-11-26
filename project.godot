@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 Controls="*res://src/core/controls.gd"
 Music="*res://src/music/music.gd"
 Gravity="*res://src/core/gravity.gd"
+Liftoff="*res://src/core/liftoff.gd"
 DevCapture="*res://dev/capture.gd"
 
 [display]

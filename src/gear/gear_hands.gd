@@ -27,11 +27,12 @@ extends Node3D
 ## them.
 enum { LEFT_HAND, RIGHT_HAND, LEFT_FOOT, RIGHT_FOOT }
 
-# --- the look. All of it is here, to be pointed at the player's own look. ---
+# --- the look. All of it is here; the colours are the player's own. ---
 
-## The colour of arms, legs, hands, fingers and toes, and of the feet.
-const SKIN: Color = Color(1.0, 0.48, 0.2)
-const SHOE: Color = Color(0.12, 0.1, 0.16)
+## The colour of arms, legs, hands, fingers and toes, and of the feet: the
+## player's own (`PlayerBody`), so that the two cannot drift apart.
+const SKIN: Color = PlayerBody.SKIN
+const SHOE: Color = PlayerBody.SHOE
 ## How much the skin glows by itself, so that hands read in a dark room.
 const SKIN_GLOW: float = 0.12
 const SKIN_ROUGHNESS: float = 0.6

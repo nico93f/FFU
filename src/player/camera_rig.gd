@@ -45,6 +45,11 @@ const SPEED_FOV: float = 3.0
 const LAND_DIP: float = 0.022
 const DIP_FAST: float = 15.0
 const DIP_RING: float = 0.45
+## A wall behind the player pushes the camera in on them. Nearer their head
+## than the second of these they start to turn see-through, and at the first
+## this much of them is left: the camera looks through them, not into them.
+const TOO_CLOSE: Vector2 = Vector2(0.5, 1.25)
+const SEEN_THROUGH: float = 0.16
 
 var mode: Mode = Mode.FOLLOW
 var target: Player
@@ -76,6 +81,7 @@ var _dip: float = 0.0
 var _dip_speed: float = 0.0
 var _fall: float = 0.0
 var _was_on_floor: bool = true
+var _shown: float = 1.0
 
 
 func _init() -> void:
@@ -118,11 +124,25 @@ func _process(delta: float) -> void:
 	_steady = lerpf(_steady, _wanted_steady, slow)
 	if mode == Mode.FOLLOW:
 		target.view_yaw = yaw
+	_see_through_the_player()
 	# The lens breathes with the kick and pulls wide while the effect is held,
 	# unless the view is to be held steady.
 	var breathing: float = Music.level(&"kick") * KICK_FOV + Music.fx * FX_FOV + _speed_fov
 	camera.fov = _fov + breathing * (1.0 - _steady)
 	PostFx.steady = _steady
+
+
+## With the camera right behind their head (backed into a wall) the player
+## turns see-through, as a guest between camera and player does.
+func _see_through_the_player() -> void:
+	var shown: float = 1.0
+	if mode == Mode.FOLLOW and target.body.visible:
+		var head: Vector3 = target.global_position + Vector3(0.0, FOLLOW_HEIGHT - 0.2, 0.0)
+		var near: float = camera.global_position.distance_to(head)
+		shown = lerpf(SEEN_THROUGH, 1.0, smoothstep(TOO_CLOSE.x, TOO_CLOSE.y, near))
+	if absf(shown - _shown) > 0.01 or (shown == 1.0 and _shown != 1.0):
+		_shown = shown
+		target.body.fade = shown
 
 
 ## Keep the orbit point near the player, catching up late; feel a landing.

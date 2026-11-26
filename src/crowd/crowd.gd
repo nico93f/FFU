@@ -21,12 +21,30 @@ extends Node3D
 ## - The glow that follows the keys is one number for the whole crowd, set
 ##   once a frame (the shader global `crowd_glow`), not once a part.
 ## - Only the aliens near the player are told about them (`AWARE`).
-## - Physics bodies come from a small pool (`BODIES`) and are lent to the
-##   aliens nearest the player. With no more aliens than bodies everybody
-##   has one.
+## - Physics bodies (`AlienBody`) come from a pool and are lent to the aliens
+##   that need one: the `BODIES` nearest the player, whoever a loose thing is
+##   flying or rolling towards (found through a grid over the floor, see
+##   `_scan`), and whoever is a rigid body just now: knocked over, thrown,
+##   afloat. With no more aliens than `BODIES` everybody has one, always.
+##   Never more than `BODIES_MOST` at once.
 ##
-## Reads `Music` (through `DanceClock`) and the camera; finds the player by
-## itself (a `Player` beside the room it is in), or is told (`player`).
+## It is also where the aliens meet the physical world:
+## - Every physics frame it looks at the loose things that are awake
+##   (`Thing.loose`) and at the aliens they are about to touch, and decides
+##   from the blow (the thing's weight times how fast it closes, against the
+##   alien's weight) what the alien does: flinch, stagger back, go flat under
+##   it, or go over (`Alien.knock`: from then on a rigid body, until it has
+##   come to rest and got up).
+## - An alien's body is a `Thing`, so the player's hands take it like any
+##   other; the crowd hears of it from the `Grabber` (`grabbed`, `released`).
+## - While the world is weightless (`Liftoff`) it lifts everybody off the
+##   floor, lets the air move them (`Liftoff.pull`), keeps them more or less
+##   the right way up, and steers them back over their own spots before they
+##   come down.
+##
+## Reads `Music` (through `DanceClock`), `Liftoff` and the camera; finds the
+## player by itself (a `Player` beside the room it is in), or is told
+## (`player`).
 
 const COUNT: int = 11
 const SEED_ARG: String = "--alien-seed="
@@ -81,10 +99,73 @@ const IN_THE_WAY: float = 0.3
 ## An alien this near the camera (its edge, in metres) is as see-through as
 ## it gets, and from this far it is all there.
 const FILLS_THE_PICTURE: Vector2 = Vector2(0.4, 1.3)
-## How many physics bodies there are to lend, and how often they are handed
-## round.
+## With this many aliens or fewer everybody has a physics body, always; with
+## more, this many go to the aliens nearest the player. They are handed
+## round every `BODIES_EVERY` seconds.
 const BODIES: int = 16
 const BODIES_EVERY: float = 0.2
+## The most bodies out at once, whatever is going on. Past it, an alien that
+## should be knocked over only flinches, and one that should float goes up
+## and down on its spot with nothing to bump into.
+const BODIES_MOST: int = 128
+## An alien keeps a body it was lent because something flew past for this
+## long after.
+const KEPT_FOR: float = 1.0
+## The floor is cut into squares this wide to find who is near a thing.
+const CELL: float = 2.0
+
+# --- being hit ---
+## How far ahead of a flying thing aliens are given bodies, in seconds of
+## its flight, and how near counts as near anyway.
+const AHEAD: float = 0.25
+const NEARBY: float = 0.5
+## Closing slower than this, a thing is leaning on an alien, not hitting it.
+const BLOW: float = 0.4
+## The lightest blow that is felt at all, in kilograms times metres a second:
+## a beach ball that was thrown, not one that rolled up.
+const FLINCH: float = 0.9
+## What the blow would do to the alien's speed if it were free, in metres a
+## second: from `STAGGER` it is knocked back a step or more, from
+## `KNOCK_OVER` off its feet.
+const STAGGER: float = 0.25
+const KNOCK_OVER: float = 0.6
+## How far a blow shoves it across the floor: the lightest stagger and the
+## heaviest.
+const SHOVE: Vector2 = Vector2(0.25, 1.1)
+## Knocked over, it leaves faster than the blow alone would send it (funny
+## first), never faster than `KNOCK_FASTEST`, and with a hop and a spin.
+const KNOCK_BOOST: float = 1.7
+const KNOCK_FASTEST: float = 6.5
+const KNOCK_HOP: Vector2 = Vector2(1.2, 4.5)
+const KNOCK_SPIN: Vector2 = Vector2(3.0, 11.0)
+## How much of its blow a flying guest passes on to the guest it hits.
+const PASSED_ON: float = 0.4
+## The blow that dazes it for longest.
+const HARDEST: float = 3.0
+## How fast what lay on a flattened alien is thrown off when it pops up:
+## away, and up.
+const POP: Vector2 = Vector2(1.6, 3.4)
+## How long before the same alien can be struck again.
+const STRUCK_AGAIN: float = 0.35
+## A blow from this far above (the y of the direction it came from) lands
+## on its head.
+const FROM_ABOVE: float = 0.75
+
+# --- weightless ---
+## How fast a floating alien turns the right way up again, in radians a
+## second for every radian it leans, and how firmly it is held to that
+## (per second) afloat and coming down.
+const RIGHTING: float = 2.2
+const RIGHTING_AFLOAT: float = 1.3
+const RIGHTING_LANDING: float = 6.0
+## How fast it turns on itself up there, against the turn of the room.
+const TURNS: float = 2.0
+## For the last so many bars of the moment, and on the way down, everybody
+## is drawn back over their own spot: how hard (per second squared), how
+## much that is damped, and the most it may pull.
+const HOMING_BARS: float = 1.0
+const HOMING: Vector2 = Vector2(2.4, 1.7)
+const HOMING_MOST: float = 7.0
 
 var aliens: Array[Alien] = []
 ## The seed the crowd was made from. `seed` is a function in GDScript.
@@ -109,18 +190,34 @@ var plain: bool = false
 ## microseconds the crowd took over it.
 var ran: int = 0
 var spent: int = 0
+## The same for its physics frame: bodies, blows, floating.
+var spent_on_physics: int = 0
 
 var _populated: bool = false
 var _cursor: int = 0
 var _first: int = 0
 var _aware: Array[Alien] = []
-var _bodies: Array[AnimatableBody3D] = []
-var _shapes: Array[CollisionShape3D] = []
-## Who has each body, or null.
-var _lent: Array[Alien] = []
+## Bodies nobody has: out of the tree, so the physics engine does not know
+## them.
+var _spare: Array[AlienBody] = []
+## Who has a body; who is a rigid body right now; who is not near their
+## spot (so that the grid cannot find them); who floats without a body.
+var _bodied: Array[Alien] = []
+var _loose: Array[Alien] = []
+var _astray: Array[Alien] = []
+var _faking: Array[Alien] = []
+## Who stands in each square of the floor.
+var _grid: Dictionary[Vector2i, Array] = {}
+var _found: Array[Alien] = []
 var _bodies_in: float = 0.0
 var _player_was: Vector3
 var _player_known: bool = false
+## The player's hands, and the alien they are about to take.
+var _hands: Grabber = null
+var _eyed: Alien = null
+## Seconds of physics this crowd has seen.
+var _now: float = 0.0
+var _dice: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -146,8 +243,21 @@ func _ready() -> void:
 		print("aliens: seed %d (--alien-seed=%d brings these back)" % [from_seed, from_seed])
 
 
+func _init() -> void:
+	Liftoff.began.connect(_on_liftoff)
+	Liftoff.pushed.connect(_on_push)
+	Liftoff.ended.connect(_on_landing)
+
+
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set(GLOW, 0.0)
+
+
+func _notification(what: int) -> void:
+	# Spare bodies are in no tree, so nobody frees them but the crowd.
+	if what == NOTIFICATION_PREDELETE:
+		for body: AlienBody in _spare:
+			body.free()
 
 
 ## Make the crowd anew: `count` aliens from `from_seed`. The same seed gives
@@ -155,14 +265,20 @@ func _exit_tree() -> void:
 ## them are the aliens whose own seeds are in `cast`, if any.
 func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Array()) -> void:
 	_populated = true
-	for index: int in _bodies.size():
-		_take_back(index)
+	for alien: Alien in _bodied.duplicate():
+		_take_back(alien)
 	for alien: Alien in aliens:
 		alien.free()
 	aliens.clear()
 	_aware.clear()
+	_loose.clear()
+	_astray.clear()
+	_faking.clear()
+	_grid.clear()
+	_eyed = null
 	_cursor = 0
 	crowd_seed = from_seed
+	_dice.seed = from_seed * 131 + 7
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = from_seed * 48271 + 11
 	var seeds: PackedInt32Array = PackedInt32Array()
@@ -178,7 +294,10 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 		# Not everybody on the same frame.
 		alien.waited = rng.randf() * FAR_EVERY
 		aliens.append(alien)
-	_lend_to_all()
+		_file(alien, spots[index])
+	if aliens.size() <= BODIES:
+		for alien: Alien in aliens:
+			_lend(alien)
 
 
 ## The alien made from that seed, if it is in the crowd.
@@ -189,13 +308,44 @@ func find(alien_seed: int) -> Alien:
 	return null
 
 
-## How many aliens have a physics body right now.
+## How many aliens have a physics body right now, and how many of those are
+## rigid bodies (knocked over, thrown, afloat) and not pillars.
 func bodies_lent() -> int:
-	var lent: int = 0
+	return _bodied.size()
+
+
+func bodies_loose() -> int:
+	var count: int = 0
+	for alien: Alien in _bodied:
+		if alien.mode == Alien.Mode.LOOSE:
+			count += 1
+	return count
+
+
+## Everybody back on their own spot, on their feet, at once.
+func put_back() -> void:
 	for alien: Alien in aliens:
-		if alien.body != null:
-			lent += 1
-	return lent
+		alien.place(alien.home, alien.home_yaw)
+		_file(alien, alien.home)
+	_loose.clear()
+	_astray.clear()
+	_faking.clear()
+
+
+## Give an alien another spot of its own, facing `yaw`, and put it there.
+func move(alien: Alien, spot: Vector3, yaw: float) -> void:
+	alien.place(spot, yaw)
+	_file(alien, spot)
+
+
+## Knock an alien off its feet as a blow would: it leaves at `speed`,
+## turning at `spin`. False if there was no body to lend it.
+func knock(alien: Alien, speed: Vector3, spin: Vector3, daze: float = 0.5) -> bool:
+	if alien.mode == Alien.Mode.HELD or not _lend(alien):
+		return false
+	alien.knock(speed, spin, daze)
+	_set_loose(alien)
+	return true
 
 
 func _process(delta: float) -> void:
@@ -205,6 +355,10 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set(GLOW, glow)
 	if not is_instance_valid(player):
 		player = _find_player() if Engine.get_process_frames() % 20 == 0 else null
+		_hands = null
+	if player != null and _hands == null:
+		_meet(player)
+	_mind_the_hands()
 
 	var who: Vector3 = Vector3.ZERO
 	var moving: Vector3 = Vector3.ZERO
@@ -247,21 +401,30 @@ func _process(delta: float) -> void:
 		_first = left_out
 
 	_bodies_in -= delta
-	if _bodies_in <= 0.0 and aliens.size() > BODIES:
+	if _bodies_in <= 0.0:
 		_bodies_in = BODIES_EVERY
-		_lend_to_nearest(who)
+		_hand_round(who)
 	spent = Time.get_ticks_usec() - began
 
 
-## The bodies go where their aliens went.
-func _physics_process(_delta: float) -> void:
-	for index: int in _bodies.size():
-		var alien: Alien = _lent[index]
-		if alien == null:
-			continue
-		var at: Vector3 = Vector3(alien.position.x, alien.home.y, alien.position.z)
-		if not _bodies[index].position.is_equal_approx(at):
-			_bodies[index].position = at
+func _physics_process(delta: float) -> void:
+	var began: int = Time.get_ticks_usec()
+	_now += delta
+	# The bodies of those on their feet go where their aliens went. Only when
+	# they did: a body that is moved keeps whatever leans on it awake.
+	for alien: Alien in _bodied:
+		if alien.mode == Alien.Mode.OWN or alien.mode == Alien.Mode.RISING:
+			var at: Vector3 = alien.body_place().origin
+			if not alien.body.position.is_equal_approx(at):
+				alien.body.position = at
+			if alien.popped:
+				alien.popped = false
+				_throw_off(alien)
+	for alien: Alien in _astray:
+		_file(alien, alien.position)
+	_move_the_loose(delta)
+	_scan(delta)
+	spent_on_physics = Time.get_ticks_usec() - began
 
 
 # --- how often each is run ---
@@ -357,68 +520,400 @@ func _find_player() -> Node3D:
 	return null
 
 
+## The player's hands take an alien's body like any other thing: the crowd
+## hears of it here.
+func _meet(whom: Node3D) -> void:
+	var person: Player = whom as Player
+	if person == null or person.grabber == null:
+		return
+	_hands = person.grabber
+	if not _hands.grabbed.is_connected(_on_grabbed):
+		_hands.grabbed.connect(_on_grabbed)
+		_hands.released.connect(_on_released)
+
+
+## The alien the hands would take if they grabbed now knows it.
+func _mind_the_hands() -> void:
+	var eyed: Alien = null
+	if is_instance_valid(_hands):
+		# Taken before the crowd had met the hands: it is held all the same.
+		var taken: AlienBody = _body_of(_hands.held)
+		if taken != null and taken.alien.mode != Alien.Mode.HELD:
+			_on_grabbed(taken)
+		var body: AlienBody = _body_of(_hands.target)
+		if body != null:
+			eyed = body.alien
+	if eyed == _eyed:
+		return
+	if _eyed != null:
+		_eyed.eyed = false
+	_eyed = eyed
+	if eyed != null:
+		eyed.eyed = true
+
+
+## The body of one of this crowd's aliens, if that is what a thing is. (A
+## `Variant`, because the hands may still remember a thing that was freed.)
+func _body_of(thing: Variant) -> AlienBody:
+	if not is_instance_valid(thing):
+		return null
+	var body: AlienBody = thing as AlienBody
+	if body == null or body.alien == null or body.get_parent() != self:
+		return null
+	return body
+
+
+func _on_grabbed(thing: Thing) -> void:
+	var body: AlienBody = _body_of(thing)
+	if body == null:
+		return
+	body.alien.picked_up()
+	_stir(body.alien)
+
+
+func _on_released(thing: Thing, _way: Grabber.Way) -> void:
+	var body: AlienBody = _body_of(thing)
+	if body == null:
+		return
+	body.alien.let_loose(Liftoff.up, Liftoff.height(_dice.randf()))
+	_set_loose(body.alien)
+
+
 # --- physics bodies, lent ---
 
 
-## Few enough that everybody has a body, always.
-func _lend_to_all() -> void:
-	for index: int in _bodies.size():
-		_take_back(index)
-	if aliens.size() > BODIES:
+## Hand the bodies round: to whoever needs one, and back from whoever no
+## longer does.
+func _hand_round(who: Vector3) -> void:
+	for index: int in range(_astray.size() - 1, -1, -1):
+		if _astray[index].at_home():
+			_file(_astray[index], _astray[index].home)
+			_astray.remove_at(index)
+	if aliens.size() <= BODIES:
 		return
-	for index: int in aliens.size():
-		_lend(index, aliens[index])
-
-
-## More aliens than bodies: they go to the ones nearest the player.
-func _lend_to_nearest(who: Vector3) -> void:
 	var nearest: Array[Alien] = _aware.duplicate()
 	if nearest.size() > BODIES:
 		var by_distance: Callable = func(one: Alien, other: Alien) -> bool:
 			return one.position.distance_squared_to(who) < other.position.distance_squared_to(who)
 		nearest.sort_custom(by_distance)
 		nearest.resize(BODIES)
-	var free: Array[int] = []
-	for index: int in range(BODIES - 1, -1, -1):
-		if index < _lent.size() and _lent[index] != null and nearest.has(_lent[index]):
+	for index: int in range(_bodied.size() - 1, -1, -1):
+		var alien: Alien = _bodied[index]
+		if alien.needs_body() or alien.wanted_until > _now or nearest.has(alien):
 			continue
-		if index < _lent.size():
-			_take_back(index)
-		free.append(index)
+		_take_back(alien)
 	for alien: Alien in nearest:
-		if alien.body == null and not free.is_empty():
-			_lend(free.pop_back(), alien)
+		_lend(alien)
 
 
-## Give an alien the body with that number, making it if it is not there
-## yet: a pillar its width and height that things bump into.
-func _lend(index: int, alien: Alien) -> void:
-	while _bodies.size() <= index:
-		var made: AnimatableBody3D = AnimatableBody3D.new()
-		made.sync_to_physics = false
-		var collider: CollisionShape3D = CollisionShape3D.new()
-		collider.shape = CylinderShape3D.new()
-		collider.disabled = true
-		made.add_child(collider)
-		add_child(made)
-		_bodies.append(made)
-		_shapes.append(collider)
-		_lent.append(null)
-	var pillar: CylinderShape3D = _shapes[index].shape
-	pillar.radius = alien.radius
-	pillar.height = alien.tall
-	_shapes[index].position.y = alien.tall * 0.5
-	_shapes[index].disabled = false
-	_bodies[index].position = Vector3(alien.position.x, alien.home.y, alien.position.z)
-	_lent[index] = alien
-	alien.body = _bodies[index]
+## Give an alien a body, fitted to it, if it has none: a pillar where it
+## stands. False if there are none left to give.
+func _lend(alien: Alien) -> bool:
+	if alien.body != null:
+		return true
+	if _bodied.size() >= BODIES_MOST:
+		return false
+	var body: AlienBody = _spare.pop_back() if not _spare.is_empty() else AlienBody.new()
+	body.fit(alien)
+	alien.body = body
+	body.stand(alien.body_place())
+	add_child(body)
+	_bodied.append(alien)
+	return true
 
 
-func _take_back(index: int) -> void:
-	if _lent[index] != null:
-		_lent[index].body = null
-		_lent[index] = null
-	_shapes[index].disabled = true
+## Take an alien's body back: out of the world, and kept for the next.
+func _take_back(alien: Alien) -> void:
+	var body: AlienBody = alien.body
+	if body == null:
+		return
+	if body.held:
+		body.let_go()
+	body.freeze = true
+	remove_child(body)
+	body.alien = null
+	alien.body = null
+	_bodied.erase(alien)
+	_spare.append(body)
+
+
+## An alien that has become a rigid body: the crowd moves it while it
+## floats, and it is run every frame while it tumbles.
+func _set_loose(alien: Alien) -> void:
+	if not _loose.has(alien):
+		_loose.append(alien)
+	_stir(alien)
+
+
+## Something is happening to this alien: it is run every frame from now, and
+## is looked for where it is, not where it lives.
+func _stir(alien: Alien) -> void:
+	alien.interval = 0.0
+	alien.fine = true
+	if not _astray.has(alien):
+		_astray.append(alien)
+
+
+# --- the physical world ---
+
+
+func _square(at: Vector3) -> Vector2i:
+	return Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+
+
+## Put an alien in the square of the floor that `at` is in, and take it out
+## of the one it was in.
+func _file(alien: Alien, at: Vector3) -> void:
+	var square: Vector2i = _square(at)
+	if alien.filed and alien.square == square:
+		return
+	if alien.filed:
+		_grid[alien.square].erase(alien)
+	if not _grid.has(square):
+		_grid[square] = []
+	_grid[square].append(alien)
+	alien.square = square
+	alien.filed = true
+
+
+## Every loose thing that is awake, against the aliens it is near: whoever
+## it is heading for gets a body to be bumped into, and whoever it is about
+## to hit takes the blow.
+func _scan(delta: float) -> void:
+	# With nobody on their feet (everybody afloat) there is nobody to hit:
+	# what bumps into what up there is the physics engine's business.
+	if aliens.size() - _loose.size() - _faking.size() <= 0:
+		return
+	var back: Transform3D = global_transform.affine_inverse()
+	for thing: Thing in Thing.loose:
+		if thing.freeze or thing.sleeping:
+			continue
+		# A guest that is adrift does not knock anybody over.
+		var drifter: AlienBody = thing as AlienBody
+		if drifter != null and drifter.alien != null and drifter.alien.floating:
+			continue
+		var speed: Vector3 = back.basis * thing.linear_velocity
+		var at: Vector3 = back * thing.center()
+		var size: Vector3 = thing.kind.bounds.size
+		var wide: float = minf(maxf(size.x, size.z) * 0.5, thing.kind.radius)
+		var reach: float = wide + speed.length() * AHEAD + NEARBY
+		_find_near(at, reach + 0.42)
+		for alien: Alien in _found:
+			if alien.body == thing or alien.mode == Alien.Mode.HELD:
+				continue
+			var to: Vector3 = at - alien.position
+			var gap: float = Vector2(to.x, to.z).length() - alien.radius
+			if gap > reach or to.y - thing.kind.radius > alien.tall + reach:
+				continue
+			alien.wanted_until = _now + KEPT_FOR
+			if alien.body == null:
+				_lend(alien)
+			if not alien.on_its_feet() or alien.struck_until > _now:
+				continue
+			# Where will it be in a frame or two?
+			var soon: Vector3 = at + speed * (delta * 2.0)
+			var foot: float = alien.position.y
+			var off: Vector3 = soon - alien.position
+			if (
+				Vector2(off.x, off.z).length() - alien.radius - wide > 0.04
+				or soon.y - thing.kind.radius > foot + alien.tall + 0.04
+				or soon.y + thing.kind.radius < foot
+			):
+				continue
+			var top: float = maxf(foot + alien.tall - alien.radius, foot + alien.radius)
+			var spine: float = clampf(soon.y, foot + alien.radius, top)
+			var from: Vector3 = soon - Vector3(alien.position.x, spine, alien.position.z)
+			from = from.normalized() if from.length() > 0.001 else Vector3.UP
+			var closing: float = -speed.dot(from)
+			if closing < BLOW:
+				# Leaning on it. It puts up with that for a while.
+				if alien.flat_for <= 0.0:
+					alien.bothered += delta
+					if alien.bothered > Alien.BOTHERED_AFTER:
+						alien.make_room(from, Alien.BOTHERED_STEP)
+				continue
+			_strike(alien, thing, from, speed, closing)
+
+
+## An alien that was flat has popped up: whatever came to lie on it is
+## thrown off, up and away.
+func _throw_off(alien: Alien) -> void:
+	var back: Transform3D = global_transform.affine_inverse()
+	for thing: Thing in Thing.loose:
+		if thing.freeze or thing == alien.body:
+			continue
+		var to: Vector3 = back * thing.center() - alien.position
+		var away: Vector3 = Vector3(to.x, 0.0, to.z)
+		if away.length() > alien.radius + thing.kind.radius or to.y > alien.tall + 0.3:
+			continue
+		if away.length() < 0.05:
+			away = Vector3(sin(alien.rotation.y), 0.0, cos(alien.rotation.y))
+		thing.sleeping = false
+		thing.linear_velocity = global_basis * (away.normalized() * POP.x + Vector3.UP * POP.y)
+		thing.angular_velocity = Vector3.UP.cross(away.normalized()) * 4.0
+		alien.struck_until = _now + 0.8
+
+
+## The aliens that stand within `reach` of a point on the floor, more or
+## less, into `_found`. They are filed by their own spots, apart from those
+## who are not near theirs (`_astray`), who are filed where they are.
+func _find_near(at: Vector3, reach: float) -> void:
+	_found.clear()
+	# An alien may be a step from its spot: out of somebody's way.
+	var wide: float = reach + Alien.ASIDE_FURTHEST
+	var low: Vector2i = _square(at - Vector3(wide, 0.0, wide))
+	var high: Vector2i = _square(at + Vector3(wide, 0.0, wide))
+	for column: int in range(low.x, high.x + 1):
+		for row: int in range(low.y, high.y + 1):
+			var here: Array = _grid.get(Vector2i(column, row), [])
+			if not here.is_empty():
+				_found.append_array(here)
+
+
+## A thing hits an alien that is on its feet. `from` is the direction the
+## blow comes from (from the alien towards the thing), `closing` how fast.
+func _strike(alien: Alien, thing: Thing, from: Vector3, speed: Vector3, closing: float) -> void:
+	var blow: float = thing.mass * closing
+	var boost: float = KNOCK_BOOST
+	var flier: AlienBody = thing as AlienBody
+	var second_hand: bool = false
+	if flier != null and flier.alien != null:
+		# A guest that flies into another passes on less than it had, and one
+		# that was itself knocked over by a guest knocks nobody over: one
+		# thrown chair does not empty the dance floor.
+		blow *= PASSED_ON
+		boost = 1.0
+		second_hand = flier.alien.bowled
+	if blow < FLINCH:
+		return
+	alien.struck_until = _now + STRUCK_AGAIN
+	# What it would do to the alien's speed, if the alien were free.
+	var change: float = blow / alien.weight
+	var daze: float = clampf(change / HARDEST, 0.0, 1.0)
+	_stir(alien)
+	if from.y > FROM_ABOVE and change >= STAGGER and _lend(alien):
+		alien.flatten(daze)
+		return
+	if change < KNOCK_OVER or second_hand or alien.steady > 0.0 or not _lend(alien):
+		var size: float = clampf(change / KNOCK_OVER, 0.15, 1.0)
+		alien.flinch(from, size, lerpf(SHOVE.x, SHOVE.y, size) if change >= STAGGER else 0.0)
+		return
+	# Off its feet: the way the thing was going and away from where it hit.
+	var along: Vector3 = Vector3(speed.x, 0.0, speed.z).normalized()
+	var way: Vector3 = along - Vector3(from.x, 0.0, from.z).normalized()
+	if way.length() < 0.05:
+		way = Vector3(sin(alien.rotation.y), 0.0, cos(alien.rotation.y))
+	way = way.normalized()
+	var push: Vector3 = way * minf(change * boost, KNOCK_FASTEST)
+	push.y = minf(KNOCK_HOP.x + change * 0.8, KNOCK_HOP.y)
+	var spin: Vector3 = Vector3.UP.cross(way) * clampf(change * 4.0, KNOCK_SPIN.x, KNOCK_SPIN.y)
+	spin.y = _dice.randf_range(-3.0, 3.0)
+	alien.knock(push, spin, daze)
+	alien.bowled = flier != null
+	_set_loose(alien)
+
+
+## What the crowd does for those who are rigid bodies: while they float the
+## air moves them, they turn slowly and lean back upright; on the way down
+## they are steered for their own spots, feet first.
+func _move_the_loose(delta: float) -> void:
+	var homing: bool = Liftoff.up and Liftoff.bars_left() < HOMING_BARS
+	for index: int in range(_loose.size() - 1, -1, -1):
+		var alien: Alien = _loose[index]
+		if alien.mode != Alien.Mode.LOOSE:
+			_loose.remove_at(index)
+			continue
+		if not (alien.floating or alien.landing):
+			continue
+		var body: AlienBody = alien.body
+		var middle: Vector3 = body.global_transform * Vector3(0.0, alien.tall * 0.5, 0.0)
+		var firmly: float = RIGHTING_AFLOAT
+		var turn: float = 0.0
+		if alien.floating:
+			var air: Vector3 = Liftoff.pull(middle, body.linear_velocity, alien.float_at)
+			if homing:
+				air += _homewards(alien, body)
+			body.apply_central_force(air * body.mass)
+			turn = Liftoff.turning * TURNS * alien.style.way
+		elif middle.y > alien.home.y + alien.tall * 0.5 + 0.2:
+			body.apply_central_force(_homewards(alien, body) * body.mass)
+			firmly = RIGHTING_LANDING
+		else:
+			# Down: the floor has it now.
+			continue
+		var lean: Vector3 = body.global_basis.y.cross(Vector3.UP)
+		var wanted: Vector3 = lean * RIGHTING + Vector3.UP * turn
+		body.angular_velocity = body.angular_velocity.lerp(wanted, 1.0 - exp(-firmly * delta))
+
+
+## The pull that takes a floating alien back over its own spot.
+func _homewards(alien: Alien, body: AlienBody) -> Vector3:
+	var to: Vector3 = global_basis * (alien.home - body.position)
+	var speed: Vector3 = body.linear_velocity
+	var pull: Vector3 = (
+		Vector3(to.x, 0.0, to.z) * HOMING.x - Vector3(speed.x, 0.0, speed.z) * HOMING.y
+	)
+	return pull.limit_length(HOMING_MOST)
+
+
+# --- weightless ---
+
+
+## The world has lost its weight: everybody leaves the floor. The nearest
+## get bodies, as long as there are any.
+func _on_liftoff() -> void:
+	var order: Array[Alien] = aliens.duplicate()
+	var near: Vector3 = _player_was if _player_known else Vector3.ZERO
+	var by_distance: Callable = func(one: Alien, other: Alien) -> bool:
+		return one.position.distance_squared_to(near) < other.position.distance_squared_to(near)
+	order.sort_custom(by_distance)
+	_faking.clear()
+	for alien: Alien in order:
+		if alien.mode == Alien.Mode.HELD:
+			continue
+		var height: float = maxf(Liftoff.height(_dice.randf()), alien.tall * 0.5 + 0.5)
+		var speed: Vector3 = Vector3(
+			_dice.randf_range(-0.6, 0.6),
+			_dice.randf_range(Liftoff.LIFT.x, Liftoff.LIFT.y),
+			_dice.randf_range(-0.6, 0.6)
+		)
+		var spin: Vector3 = Vector3(
+			_dice.randf_range(-0.7, 0.7), _dice.randf_range(-0.5, 0.5), _dice.randf_range(-0.7, 0.7)
+		)
+		_lend(alien)
+		alien.lift(height, speed, spin)
+		if alien.mode == Alien.Mode.LOOSE:
+			if not _loose.has(alien):
+				_loose.append(alien)
+		else:
+			_faking.append(alien)
+
+
+## A kick while they are up there: everybody is pushed, upwards mostly.
+func _on_push(strength: float) -> void:
+	for alien: Alien in _loose:
+		if not alien.floating or alien.mode != Alien.Mode.LOOSE:
+			continue
+		var push: Vector3 = Vector3(
+			_dice.randf_range(-0.35, 0.35),
+			Liftoff.PUSH * _dice.randf_range(0.75, 1.15),
+			_dice.randf_range(-0.35, 0.35)
+		)
+		alien.body.sleeping = false
+		alien.body.apply_central_impulse(push * (strength * alien.body.mass))
+	for alien: Alien in _faking:
+		alien.adrift_speed += Liftoff.PUSH * strength
+
+
+## Weight is coming back.
+func _on_landing() -> void:
+	for alien: Alien in aliens:
+		alien.come_down()
+	for alien: Alien in _loose:
+		alien.body.sleeping = false
+		if not _astray.has(alien):
+			_astray.append(alien)
+	_faking.clear()
 
 
 # --- where they stand ---

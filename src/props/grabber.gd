@@ -243,6 +243,12 @@ func is_holding() -> bool:
 	return held != null
 
 
+## Whether a thing passes through the player just now: it is in their hands,
+## or left them a moment ago.
+func lets_through(thing: Thing) -> bool:
+	return thing == held or _forgiven.has(thing)
+
+
 ## What the player's eyes should be on: the thing they would grab, or
 ## `Vector3.INF`.
 func sight() -> Vector3:

@@ -19,10 +19,35 @@ var things: Array[Thing] = []
 var made: int = 0
 
 var _parked: Dictionary[StringName, Array] = {}
+var _dice: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _init() -> void:
+	_dice.seed = 5
 	Gravity.changed.connect(_on_gravity_changed)
+	Liftoff.began.connect(_on_liftoff)
+	Liftoff.pushed.connect(_on_push)
+	Liftoff.ended.connect(_on_landing)
+
+
+func _ready() -> void:
+	# A node with a `_physics_process` is switched on when it enters the tree.
+	set_physics_process(Liftoff.up)
+
+
+## While the world is weightless the air moves every thing that is in
+## nobody's hands (`Liftoff`). At any other time this does not run: a thing
+## has nothing that runs every frame.
+func _physics_process(_delta: float) -> void:
+	if not Liftoff.up:
+		set_physics_process(false)
+		return
+	for thing: Thing in things:
+		if thing.held:
+			continue
+		if thing.float_at <= 0.0:
+			thing.float_at = Liftoff.height(_dice.randf())
+		Liftoff.drift(thing, thing.center(), thing.float_at)
 
 
 func _notification(what: int) -> void:
@@ -87,6 +112,54 @@ func _oldest_loose() -> Thing:
 		if not thing.held:
 			return thing
 	return null
+
+
+## The world has lost its weight: every thing leaves the floor, each to a
+## height of its own, turning a little.
+func _on_liftoff() -> void:
+	for thing: Thing in things:
+		thing.float_at = Liftoff.height(_dice.randf())
+		if thing.held:
+			continue
+		var speed: Vector3 = Vector3(
+			_dice.randf_range(-0.6, 0.6),
+			_dice.randf_range(Liftoff.LIFT.x, Liftoff.LIFT.y),
+			_dice.randf_range(-0.6, 0.6)
+		)
+		thing.sleeping = false
+		thing.apply_central_impulse(speed * thing.mass)
+		thing.angular_velocity += Vector3(
+			_dice.randf_range(-1.5, 1.5), _dice.randf_range(-1.0, 1.0), _dice.randf_range(-1.5, 1.5)
+		)
+	set_physics_process(true)
+
+
+## A kick while they are up there: everything is pushed, upwards mostly, and
+## turned a little.
+func _on_push(strength: float) -> void:
+	for thing: Thing in things:
+		if thing.held:
+			continue
+		var push: Vector3 = Vector3(
+			_dice.randf_range(-0.35, 0.35),
+			Liftoff.PUSH * _dice.randf_range(0.75, 1.15),
+			_dice.randf_range(-0.35, 0.35)
+		)
+		thing.sleeping = false
+		thing.apply_central_impulse(push * (strength * thing.mass))
+		thing.angular_velocity += (
+			Vector3(_dice.randf_range(-1.0, 1.0), 0.0, _dice.randf_range(-1.0, 1.0))
+			* (0.6 * strength)
+		)
+
+
+## Weight is coming back: they fall.
+func _on_landing() -> void:
+	set_physics_process(false)
+	for thing: Thing in things:
+		thing.float_at = 0.0
+		if not thing.held:
+			thing.sleeping = false
 
 
 ## Nothing wakes a sleeping body when gravity changes under it.

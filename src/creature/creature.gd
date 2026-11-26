@@ -125,6 +125,11 @@ var seat_height: float = 0.5
 ## Walks on the spot as if moving at this velocity, in its own space.
 var treadmill: Vector3 = Vector3.ZERO
 
+## How much of it is there, 0 to 1: below 1 its shaders leave out a pattern
+## of pixels, and what is behind it shows through.
+var fade: float = 1.0:
+	set = _set_fade
+
 ## Whether it is looking at something it was told to (`watch`), and not
 ## about as it pleases. For reading.
 var watching: bool = false
@@ -151,6 +156,8 @@ var _pivots: Array[Node3D] = []
 var _joints: Array[float] = []
 var _frames: Array[Transform3D] = []
 var _glowing: Array[GeometryInstance3D] = []
+## Every part of it that is drawn, found the first time it fades.
+var _drawn: Array[Node] = []
 var _motions: Array[CreatureMotion] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -380,6 +387,14 @@ func settle() -> void:
 	for arm: CreatureBuild.Arm in _arms:
 		arm.at = here * (_frames[arm.segment] * arm.shoulder + arm.hang)
 		arm.speed = Vector3.ZERO
+
+
+func _set_fade(amount: float) -> void:
+	fade = amount
+	if _drawn.is_empty():
+		_drawn = find_children("*", "GeometryInstance3D", true, false)
+	for part: GeometryInstance3D in _drawn:
+		part.set_instance_shader_parameter(CreatureParts.FADE, amount)
 
 
 ## Move everything on by `delta` seconds.

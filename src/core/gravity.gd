@@ -8,6 +8,7 @@ extends Node
 ##
 ##     Gravity.set_level(Gravity.LOW)
 ##     Gravity.set_level(0.5, true)   # at once
+##     Gravity.set_level(1.0, false, 0.5)  # over half a second
 ##     Gravity.level                  # where it is right now
 ##
 ## It only writes to the physics space while the level is changing, so code
@@ -30,17 +31,19 @@ var wanted: float = NORMAL
 
 var _from: float = NORMAL
 var _clock: float = 0.0
+var _time: float = CHANGE_TIME
 
 
 func _ready() -> void:
 	set_physics_process(false)
 
 
-## Take gravity to `to` (0 to 1), smoothly, or `at_once`.
-func set_level(to: float, at_once: bool = false) -> void:
+## Take gravity to `to` (0 to 1), smoothly over `seconds`, or `at_once`.
+func set_level(to: float, at_once: bool = false, seconds: float = CHANGE_TIME) -> void:
 	wanted = clampf(to, 0.0, 1.0)
+	_time = maxf(seconds, 0.001)
 	if at_once or not is_inside_tree():
-		_clock = CHANGE_TIME
+		_clock = _time
 		set_physics_process(false)
 		if level != wanted:
 			level = wanted
@@ -59,7 +62,7 @@ func is_changing() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
-	var part: float = clampf(_clock / CHANGE_TIME, 0.0, 1.0)
+	var part: float = clampf(_clock / _time, 0.0, 1.0)
 	level = lerpf(_from, wanted, part * part * (3.0 - 2.0 * part))
 	if part >= 1.0:
 		level = wanted

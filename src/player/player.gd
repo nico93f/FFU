@@ -41,6 +41,21 @@ const PUSH: float = 280.0
 const WEIGHT: float = 45.0
 ## How hard a ball underfoot is squeezed out sideways, against that weight.
 const SLIP: float = 0.8
+## A thing that flies into the player knocks them along: the lightest blow
+## that is felt (kilograms times metres a second: a thrown chair, not a
+## beach ball), how much more than the blow alone would (funny first), the
+## most it may add to their speed, and how long until the next one counts.
+const BUMP_LEAST: float = 6.0
+const BUMP_BOOST: float = 1.6
+const BUMP_MOST: float = 3.4
+const BUMP_AGAIN: float = 0.3
+## While the world is weightless (`Liftoff`): how high the feet float, what
+## a press of jump adds and the fastest that gets them going up, and how
+## much of the room's slow turn carries them along.
+const FLOAT_AT: float = 1.5
+const SWIM: float = 2.3
+const SWIM_FASTEST: float = 3.6
+const CARRIED: float = 0.6
 
 ## Direction the camera looks along, as a yaw. Movement input is relative to it.
 var view_yaw: float = 0.0
@@ -54,6 +69,8 @@ var grabber: Grabber
 var burden: float = 0.0
 ## Winding up a throw: the body turns to where the camera looks.
 var aiming: bool = false
+## Weightless: lifted off the floor with everything else (`Liftoff`).
+var afloat: bool = false
 
 var _on_a_seat: bool = false
 var _jump_wanted: float = 0.0
@@ -68,6 +85,8 @@ var _left_at: Vector3 = Vector3.INF
 var _restless: int = 0
 ## Physics frames left in which the things do not feel the player.
 var _unfelt: int = 0
+var _adrift: Adrift = Adrift.new()
+var _bumped: float = 0.0
 
 
 func _init() -> void:
@@ -88,7 +107,12 @@ func _init() -> void:
 	add_child(body)
 	grabber = Grabber.new(self)
 	add_child(grabber)
+	_adrift.amount = 0.0
+	body.add_motion(_adrift)
 	Gravity.changed.connect(_on_gravity_changed)
+	Liftoff.began.connect(_on_liftoff)
+	Liftoff.pushed.connect(_on_push)
+	Liftoff.ended.connect(_on_landing)
 
 
 func _physics_process(delta: float) -> void:
@@ -109,6 +133,11 @@ func _physics_process(delta: float) -> void:
 	)
 	var direction: Vector3 = Basis(Vector3.UP, view_yaw) * Vector3(input.x, 0.0, input.y)
 	var target: Vector3 = direction * WALK_SPEED * lerpf(1.0, LADEN_PACE, burden)
+	var middle: Vector3 = global_position + Vector3(0.0, HEIGHT * 0.5, 0.0)
+	if afloat:
+		# The room's slow turn carries them, unless they swim against it.
+		target += Liftoff.turn_at(middle) * CARRIED
+	_feel_blows(delta)
 	var grounded: bool = is_on_floor()
 	var rate: float = SPEED_UP if direction.length_squared() > 0.01 else SLOW_DOWN
 	if not grounded:
@@ -121,11 +150,20 @@ func _physics_process(delta: float) -> void:
 	_jump_wanted -= delta
 	if Input.is_action_just_pressed(Controls.JUMP):
 		_jump_wanted = JUMP_EARLY
-	if grounded:
+	if afloat:
+		# No weight: the air holds them at their height, and jump swims up.
+		velocity.y += Liftoff.pull(middle, velocity, FLOAT_AT + HEIGHT * 0.5).y * delta
+		if _jump_wanted > 0.0:
+			velocity.y = minf(velocity.y + SWIM, SWIM_FASTEST)
+			_jump_wanted = 0.0
+		_jumping = false
+	elif grounded:
 		_jumping = false
 	else:
 		velocity += _pull() * delta
-	if _jump_wanted > 0.0 and _off_floor <= JUMP_LATE and not _jumping:
+	if afloat:
+		pass
+	elif _jump_wanted > 0.0 and _off_floor <= JUMP_LATE and not _jumping:
 		velocity.y = JUMP_SPEED * lerpf(1.0, LADEN_JUMP, burden)
 		_jump_wanted = 0.0
 		_jumping = true
@@ -150,6 +188,9 @@ func _physics_process(delta: float) -> void:
 	# in the air, or at once on a jump.
 	body.airborne = not is_on_floor() and (_jumping or _off_floor > 0.08)
 	body.seated = false
+	_adrift.amount = move_toward(
+		_adrift.amount, 1.0 if afloat and body.airborne else 0.0, delta * 2.0
+	)
 	grabber.advance(delta)
 	body.advance(delta)
 	_left_at = global_position
@@ -162,6 +203,7 @@ func _physics_process(delta: float) -> void:
 func _resting(direction: Vector3) -> bool:
 	return (
 		is_on_floor()
+		and not afloat
 		and global_position.is_equal_approx(_left_at)
 		and not _on_a_thing
 		and _unfelt == 0
@@ -177,6 +219,60 @@ func _resting(direction: Vector3) -> bool:
 ## A body at rest is not told that gravity changed.
 func _on_gravity_changed(_level: float) -> void:
 	_restless = 3
+
+
+## The world has lost its weight: off the floor with everything else.
+func _on_liftoff() -> void:
+	if seated:
+		return
+	afloat = true
+	velocity.y = maxf(velocity.y, lerpf(Liftoff.LIFT.x, Liftoff.LIFT.y, 0.5))
+
+
+## A kick while up there.
+func _on_push(strength: float) -> void:
+	if afloat:
+		velocity.y += Liftoff.PUSH * strength
+
+
+func _on_landing() -> void:
+	afloat = false
+
+
+## A thing that flies into the player knocks them along, by its weight and
+## how fast it came: a keg shoves them a step, a beach ball does nothing.
+## The body does the rest by itself: it leans and flails as it does whenever
+## it is moved suddenly.
+func _feel_blows(delta: float) -> void:
+	_bumped -= delta
+	if _bumped > 0.0 or _unfelt > 0:
+		return
+	var low: Vector3 = global_position + Vector3(0.0, RADIUS, 0.0)
+	for thing: Thing in Thing.loose:
+		if thing.freeze or thing.sleeping or grabber.lets_through(thing):
+			continue
+		var coming: Vector3 = thing.linear_velocity - velocity
+		if coming.length_squared() < 1.0:
+			continue
+		var at: Vector3 = thing.center() + coming * (delta * 2.0)
+		var spine: Vector3 = (
+			low + Vector3(0.0, clampf(at.y - low.y, 0.0, HEIGHT - RADIUS * 2.0), 0.0)
+		)
+		var from: Vector3 = at - spine
+		var size: Vector3 = thing.kind.bounds.size
+		var wide: float = minf(maxf(size.x, size.z) * 0.5, thing.kind.radius)
+		if from.length() > RADIUS + wide + 0.04 or from.length() < 0.001:
+			continue
+		var closing: float = -coming.dot(from.normalized())
+		var blow: float = thing.mass * closing
+		if blow < BUMP_LEAST:
+			continue
+		var push: Vector3 = -from.normalized() * minf(blow / WEIGHT * BUMP_BOOST, BUMP_MOST)
+		push.y = clampf(push.y, 0.0, 1.5) + minf(push.length() * 0.35, 1.2)
+		velocity += push
+		_bumped = BUMP_AGAIN
+		_restless = 3
+		return
 
 
 ## What pulls the player down: the world's gravity, made snappy, and never
@@ -248,6 +344,7 @@ func _shove(wanted: Vector3, delta: float) -> void:
 ## sitting, as at an instrument.
 func sit(seat: Transform3D, on_a_seat: bool = true) -> void:
 	seated = true
+	afloat = false
 	_on_a_seat = on_a_seat
 	_jumping = false
 	velocity = Vector3.ZERO
@@ -259,6 +356,7 @@ func sit(seat: Transform3D, on_a_seat: bool = true) -> void:
 ## Get up and stand at `spot`, keeping the direction the seat faced.
 func stand(spot: Vector3) -> void:
 	seated = false
+	afloat = Liftoff.up
 	body.rotation.y = global_rotation.y
 	_jump_to(Transform3D(Basis.IDENTITY, spot))
 	body.settle()

@@ -83,9 +83,9 @@ After C and D.
 
 > "Real physics simulation would be insane, I picture a half time with a low gravity effect and everybody, the player, the aliens, the objects fly around like in 0 gravity for a minute, in sync with the music."
 
-- [ ] Aliens are part of the physical world: a thrown chair knocks one back or over and it gets up again, they push and are pushed, they shove things that roll into them.
-- [ ] The low-gravity moment: on a sandbox control, everybody and everything lifts off and drifts, moving with the music (pulses on the kick, a slow turn with the bar), and comes down again. How a song asks for it (a half-time section) comes later, when songs have sections; build it so that is one call.
-- [ ] Whether an alien can be grabbed and carried like any other thing: try it if it is cheap, because it would be funny.
+- [x] Aliens are part of the physical world: a thrown chair knocks one back or over and it gets up again, they push and are pushed, they shove things that roll into them.
+- [x] The low-gravity moment: on a sandbox control, everybody and everything lifts off and drifts, moving with the music (pulses on the kick, a slow turn with the bar), and comes down again. How a song asks for it (a half-time section) comes later, when songs have sections; build it so that is one call.
+- [x] Whether an alien can be grabbed and carried like any other thing: try it if it is cheap, because it would be funny. It was cheap, and it is.
 
 ## The crowd of thousands
 
@@ -597,6 +597,181 @@ All first guesses, none locked.
 
 Nobody has grabbed anything by hand. Whether the lift is funny in motion, whether F and R sit well under the fingers, whether a tap and a hold are told apart at the right moment (0.18 s), whether aiming with the camera feels right, whether the throws feel like those weights: all judged from frame sheets and numbers. The mouse buttons have not been pressed by anything: tests and screenshot runs press the actions. Nothing has been heard, because there is nothing to hear. What happens to things thrown at the instruments' tables, the speakers and the booth has not been looked at beyond that they bounce off.
 
+## As built by package E
+
+Everything together: the guests in the physical world, grabbing them, the low-gravity moment, the next song, and the seams between A, B, C and D. The new code is `src/core/liftoff.gd` (`Liftoff`, an autoload), `src/crowd/alien_body.gd` (`AlienBody`), `src/creature/adrift.gd`, and a good deal more in `Alien`, `Crowd`, `Player`, `ThingPool` and `Sandbox`. Tests: `tests/test_together.gd`. For looking at it: `dev/rave.tscn`, which gained cues for all of it.
+
+### The controls
+
+On foot, with the other sandbox keys. The second line of the hints is now `T  new thing      G  gravity: normal      L  lift off      N  next song      H  put everything back`.
+
+| | |
+|---|---|
+| **L** (`lift_off`) | The low-gravity moment: eight bars of it, from the next kick. Again, and everybody comes down now. While it is up the hints say `L  come down (5 bars left)` and `G  gravity: none`. |
+| **N** (`next_song`) | The next song in `songs/`, in alphabetical order, and after the last the first again. The loop goes on playing if it was, from the top of the new song. |
+| **F** on an alien | Grabs it, like any thing: "F  grab the alien". |
+| **G** | As before, but it does nothing during the moment. |
+| **H** | As before, and it also ends a moment at once and puts every guest back on its spot. |
+
+### An alien's body
+
+An alien still has no physics body of its own. What changed is what the crowd lends it: an `AlienBody`, which is a `Thing` (package D's rigid body) in the shape of a pill the alien's width and height, with nothing to look at. Because it is a `Thing`, everything that already works on things works on aliens with no new code: the player's hands take it, carry it and throw it by its weight, it collides with the room, the things and the player, and it is on the list of what can be grabbed (`Thing.loose`).
+
+- **Dancing**, the body is frozen: a pillar that stands where the alien stands (as package C's pillars did), moved only when the alien steps aside or walks, so that what leans on it can sleep.
+- **Loose** (`Alien.Mode.LOOSE`), the body is let go and the alien goes wherever its body goes, however that lies: knocked over, thrown, or afloat. The creature is told it is `airborne`, so its legs tuck and kick and its arms trail on their own springs; nothing about a tumbling alien is animated by hand.
+- **Held** (`Mode.HELD`), the `Grabber` moves the body and the alien follows.
+- **Getting up** (`Mode.RISING`): once a loose body has been at rest for a moment (0.6 to 2.2 s, longer the harder it was hit; 9 s at most, whatever it is doing), the alien gets up from however it lies in one hop of 0.3 s onto its feet, the body is a pillar again, and it hurries back to its spot (2.3 m/s, looking where it goes) and dances on.
+
+An alien weighs 2.5 to 28 kg, from the size of its pill (`Alien.DENSITY`: 35 kg a cubic metre, a guest is mostly air), so that a small one can be thrown across the room and a big one sits on the player's head like a keg.
+
+**Who has a body** (`Crowd._hand_round`, `Crowd._scan`): with 16 aliens or fewer, everybody, always. With more: the 16 nearest the player; whoever a loose thing that is awake is flying or rolling towards; and whoever is loose, held, getting up, walking back or flat. Bodies that are not lent are out of the tree, so the physics engine does not know them. Never more than `Crowd.BODIES_MOST` (128) at once.
+
+### What happens when a thing hits an alien
+
+Every physics frame the crowd looks at the loose things that are awake and, through a grid over the floor (2 m squares of the aliens' spots, plus a short list of aliens that are not on their spots), at the aliens each is near. An alien near a moving thing is lent a body, so the thing bounces off it like off a post: that part is the physics engine's. Whether the alien feels it is decided by the crowd one or two frames before they touch, from the **blow** (the thing's weight times how fast it is closing) against the alien's weight:
+
+| The blow | What the alien does |
+|---|---|
+| under 0.9 kg m/s (a beach ball that rolled up) | nothing |
+| would change its speed by less than 0.25 m/s (a thrown beach ball, a pizza box) | **flinches**: jolts away from the blow, arms up, eyes shut for the hit (`Alien.flinch`) |
+| 0.25 to 0.6 m/s (a chair on one of the big ones, a disco ball rolling into one) | **staggers**: the same, and it is shoved 0.25 to 1.1 m across the floor on feet that step, and comes back |
+| more (a thrown chair on most of them, a keg on any) | **goes over**: its body is let go with the speed the blow would give it times 1.7 (funny first; 6.5 m/s at most), a hop and a spin, and from there it is a rigid body (`Alien.knock`) |
+| from above, 0.25 m/s or more (a keg dropped on its head) | **goes flat**: squashed to a puddle for 0.8 to 1.7 s, with no body, so the keg comes to lie in what is left of it; then it pops up and whatever lay on it is thrown off (`Alien.flatten`) |
+
+So a heavier thing hits harder and a smaller alien goes over sooner: a beach ball bowls over the smallest. A flying alien is a thing like any other, so a thrown alien knocks others over. The same alien is not struck twice within 0.35 s. The numbers are constants at the top of `Crowd` (`FLINCH`, `STAGGER`, `KNOCK_OVER`, `KNOCK_BOOST`, `SHOVE`, `POP`) and `Alien` (`LIE_FOR`, `RISE_TIME`, `FLAT_FOR`, `RETURN_SPEED`).
+
+They shove things: a pillar that moves (an alien stepping aside, walking back) pushes loose things out of its way, as it did. And something that leans on an alien for more than 1.2 s without hitting it (a chair hooked on it) makes it step half a metre away from it and come back, which lets the thing fall and sleep.
+
+**The player is knocked about a little too** (`Player._feel_blows`): a thing or a flying alien that hits them with a blow of 6 kg m/s or more adds to their speed, 1.6 times what the blow alone would, 3.4 m/s at most. A thrown keg shoves them a step or two; a chair nudges them; a beach ball does nothing. The body leans and flails by itself, as it does whenever it is moved suddenly.
+
+### Grabbing an alien
+
+It was cheap: an alien's body is a `Thing`, so `Grabber` did not change. The crowd hears of it from the grabber's `grabbed` and `released` signals.
+
+- The alien the hands would take shines brighter, leans back and throws its hands up (`Alien.eyed`). There is no yellow edge: the body has no mesh.
+- Over the head it goes on with its dance, arms and all, while its legs kick, its body twists against the hands and its head looks about (`Alien.Reaction.wriggle`).
+- Dropped, put down or thrown, it is a rigid body until it rests, then gets up and walks back. Put down on its feet it only straightens up.
+- Throwing follows the weight, as for things: a 4 kg alien leaves at 6 m/s, a 14 kg one at 3 m/s, and the 28 kg ones sit on the head, squash the player and are let go of more than thrown.
+- Only aliens that have a body can be grabbed, which near the player is all of them.
+
+### The low-gravity moment
+
+```gdscript
+Liftoff.start()       # eight bars, from the next kick
+Liftoff.start(4.0)    # four bars
+Liftoff.stop()        # everybody down now
+Liftoff.toggle()      # what the L key does
+Liftoff.up            # weightless right now
+Liftoff.active        # asked for and not over (waiting for its kick, or up)
+Liftoff.bars_left()
+Liftoff.began / pushed(strength) / ended   # signals
+```
+
+`Liftoff` only keeps the time: it takes the world's gravity to nothing (`Gravity`) and says when. What floats does the floating itself, by listening to those three signals: the things (`ThingPool`), the guests (`Crowd`) and the player (`Player`). A song section that wants the moment calls `Liftoff.start(bars)`; anything new that should float listens to the signals and asks `Liftoff.pull(middle, speed, float_at)` (an acceleration) or `Liftoff.drift(body, middle, float_at)` every physics frame while `Liftoff.up`.
+
+How it plays out:
+
+1. **It waits for a kick** (a bar at most; with the music stopped it does not wait). On that kick gravity is gone at once and everything leaves the floor together at 2 to 3.4 m/s, each to a height of its own (its middle 1.2 to 3.3 m up).
+2. **Up there** the air holds everything at its height on a soft spring, so things bob rather than hit the ceiling. **Every kick is a push**, upwards mostly, for everything at once (0.8 m/s; with no kick for a beat and a half, the beat pushes instead, more gently). **The whole room turns** slowly about the middle of the dance floor, once every eight bars, never carrying anything faster than 1.3 m/s; the aliens turn on themselves twice as fast, each its own way. Near a wall the air pushes back into the room; walls and ceiling are solid anyway.
+3. **The aliens** are rigid bodies up there and bump into each other and into the things. They lean back upright by themselves, slowly, so a bump tumbles them and they recover. They are `airborne`, so their legs run on nothing and their arms float (package A's animation), and they go on dancing whatever of their dance is not feet on a floor.
+4. **The player** floats with their feet 1.5 m up, is carried by the turn of the room unless they steer against it, steers as in a jump, swims up with the jump key, rolls slowly with the bar (`Adrift`), and grabs and throws as usual. What they let go of floats off.
+5. **For the last bar** every alien is drawn back over its own spot.
+6. **After its bars, or on L again**, gravity comes back over 0.7 s. Things fall and clatter. Aliens are steered feet first for their spots; one that comes down on its feet straightens up at once, one that lands on its side lies there a moment and gets up; all of them walk the last steps back and dance on. The player drops and lands as from a jump.
+
+Gravity goes back to whatever it was before (G's low stays low). H ends a moment at once.
+
+### The seams
+
+- **The flaky test.** `test_putting_everything_back` failed whenever a guest stood on a thing's starting place, which with eleven random guests was about one start in four (68 of 300 crowd seeds): the physics engine throws the thing out of the guest's pillar over the next few frames, 0.15 m in eight, and the test saw it only when the machine was busy enough for those frames to pass between two lines of it. Fixed where it came from: `Sandbox` now lays nothing out nearer than 0.12 m to a guest's spot and moves it to the nearest free place instead (`_clear_of_guests`). `test_things.gd` now runs with one of the crowds that used to fail and waits those eight frames, and `test_things_never_start_inside_a_guest` tries three such crowds.
+- **A crowd for tests.** `main.alien_seed`, set before the game enters the tree, fixes the crowd. `test_things.gd` and `test_together.gd` set it.
+- **Things passed through far aliens** in a crowd of more than 16. Now a body is lent to whoever a moving thing is near (see above); tested with 60.
+- **A chair hooked on a guest stayed awake.** Not seen again; the cause was most likely a thing wedged against a pillar that could not give. Now the guest steps away from what leans on it (see above); tested with a chair dropped on one and one leant against it.
+- **The camera inside the player** when they back into a wall predates this iteration (the camera has always come in to 0.4 m). Now the player turns see-through as the camera closes in on their head (`CameraRig.TOO_CLOSE`), the way a guest in the way does.
+- **A see-through alien with things flying about** still reads: things are never faded, only guests, and a guest that is knocked away stops being in the way.
+- **The fingers' colours** are the player's now: `GearHands.SKIN` is `PlayerBody.SKIN` and `GearHands.SHOE` is `PlayerBody.SHOE`. The copy of the shoe colour had already drifted (dark, where the player's shoes are pale), so the feet at the instruments changed colour.
+
+### In the rave scene
+
+```
+tools/shot.sh --arg alien-seed=3 --arg rave-list --frames 2 res://dev/rave.tscn     # then read .shots/rave_list.txt
+tools/shot.sh --arg alien-seed=3 --arg rave-camera=-6.2,3.0,5.2,-2.8,0.5,1.6 --arg rave-throw=40:chair:10 --frames 56,62,70,90,150,240,290 res://dev/rave.tscn
+tools/shot.sh --arg alien-seed=3 --arg rave-camera=-5.6,1.5,5.6,-2.4,0.8,3.2 --arg rave-drop=40:keg:10 --frames 72,76,90,168,178 res://dev/rave.tscn
+tools/shot.sh --arg alien-seed=3 --arg rave-bring=10 --input 30:grab,150:let_go+,185:let_go- --frames 37,40,100,194,240 res://dev/rave.tscn
+tools/shot.sh --realtime --arg alien-seed=3 --arg rave-view=corner --arg rave-lift=60:4 --frames 110,300,700,860 res://dev/rave.tscn
+tools/shot.sh --frames 900 --arg aliens=100 --arg rave-things=40 --arg rave-lift=120 --arg rave-measure res://dev/rave.tscn
+```
+
+`rave-throw=FRAME:KIND:ALIEN` (and `:SPEED`) throws a thing at an alien, `rave-drop` drops one on its head, `rave-bring=ALIEN` stands one in front of the player, `rave-lift=FRAME` (and `:BARS`) is the L key, `rave-knock=FRAME` knocks everybody over at once, `rave-things=N` scatters more things, `rave-watch=ALIEN` points the camera at one, `rave-list` writes who is in the crowd. `rave-measure` also writes `.shots/rave_measure_log.txt`, a line a second.
+
+### What it costs
+
+Measured in the real room with `dev/rave.tscn` on this machine (hidden window, 1280 by 720, the lo-fi song, the player standing at the door, crowd seed 3), all in one sitting with nothing else running; with other agents working on the machine the same runs came out up to a third slower. "Crowd" is the crowd's own script, each frame and each physics frame. The things in "50 things" are the room's ten and forty more scattered about.
+
+| | Frame | Crowd | Physics frame | |
+|---|---|---|---|---|
+| The room as it starts (11 aliens, 10 things) | 2.8 ms | 0.34 + 0.02 ms | 0.6 ms | 11 pillars, everything asleep |
+| The same, in the moment | 3.2 to 3.3 ms | 0.41 + 0.04 ms | 0.4 ms | 11 loose bodies, 10 things awake |
+| 100 aliens, 50 things, at rest | 6.0 ms | 2.6 + 0.03 ms | 0.4 ms | 15 pillars |
+| The same, in the moment | 6.5 to 8.3 ms | 2.5 to 3.2 + 0.23 ms | 1.2 ms | 100 loose bodies, 50 things awake |
+| The same, everybody knocked over at once | 6.4 to 7.7 ms | 2.4 to 2.9 + 0.1 to 0.7 ms | 0.9 ms | 100 loose bodies; everybody back on their spot after 10 s |
+| 300 aliens, 50 things, at rest | 12.5 to 13.9 ms | 6.9 + 0.04 ms | | |
+| The same, in the moment | 15.2 to 16.1 ms | 7.8 + 0.3 ms | 1.1 ms | 128 loose bodies (the limit), 172 going up and down on their spots |
+| The same, everybody knocked over at once | 19.6 ms at worst, then 15 | 7.5 + 4.2 ms at worst | | 128 loose bodies; 20 s until the last is back |
+
+- **Nothing changed for a room at rest**: 2.8 ms as it starts (package D measured 3.3 ms with other work going on). An alien that dances costs what it did; a thing that sleeps costs nothing. The crowd's physics frame is 0.02 ms when nothing is awake: a loop over the pillars to see whether their aliens moved.
+- **A hundred aliens and fifty things all afloat cost about 1.5 ms more than the same at rest.** Of that the physics engine is under a millisecond (150 bodies), the air is 0.2 ms of script (a hundred calls of `Liftoff.pull` and a few lines each), and the rest is the aliens themselves: one that floats is moved every time it is run, which a dancer on its spot is not.
+- **The worst there is, is everybody knocked over at once in a packed room**: for a second the crowd's physics script takes 4 ms with 300 aliens, because every one of 128 flying bodies is looked at against the thirty aliens around it. With a hundred it is 0.7 ms.
+- **What does not grow with the crowd**: a blow costs only the aliens near the thing (the grid), and a thing that sleeps is skipped. A first version looked through a list of everybody who was off their spot for every thing, and took 8 ms a frame when a hundred got up together; aliens are now filed in the grid where they are.
+- A packed crowd used to knock itself over for ever: a flying alien hit two more, harder than it was hit. Now a guest passes on 0.4 of its blow, one that was knocked over by a guest knocks nobody over, and one that has just got up is not knocked over again for four seconds.
+
+### What a crowd of thousands would need for such a moment
+
+The moment costs little on top of the crowd; what does not scale is the crowd itself (see package C: twenty nodes posed one by one from a script). On top of what C lists:
+
+1. **Bodies only near the camera.** That is built: 128 at most, to the aliens nearest the player. In a hall the number would stay about what it is; who gets them would have to follow the camera during the moment (they are chosen once, at lift-off) and take them back from those left behind.
+2. **The far crowd fakes it in the shader.** Today an alien without a body goes up and down on its spot from a script, which costs as much as dancing. In C's plan the far crowd is a `MultiMesh` moved by a vertex shader; the moment is then three more shader globals set by `Liftoff` once a frame (how weightless the world is, 0 to 1; the push, 1 on a kick and fading; the angle the room has turned) and a few lines: every part of an alien goes up by its alien's own height times the first, bobs with the second, and is turned about the room's middle by the third. No collisions, which from that far nobody can tell.
+3. **Coming back.** An alien that changes from the shader's crowd to a real one mid-air has to start where the shader had it: the height and the angle are closed formulas of those three numbers and its seed, so both sides can work them out.
+4. **Blows.** The grid already makes a blow cost only its neighbourhood, but it is a dictionary of arrays in a script; for thousands of aliens and hundreds of flying things it would be a flat array of cells, and the test of a thing against an alien would move out of the script (an `Area3D` a thing, or the physics engine's own broad phase with the far aliens as cheap static shapes that are only swapped for a body when something touches them).
+5. **Things.** Fifty floating things are nothing. Hundreds awake at once would want simpler shapes for the far ones, as package D says.
+
+### Decisions package E made
+
+All first guesses, none locked.
+
+- **L and N.** L for lift off, N for the next song.
+- **An alien on its feet does not give way physically.** It is a post that things bounce off, and what it does about the blow is acted, not simulated. It is a real body only once it is off its feet.
+- **Knocked over harder than physics would** (times 1.7), and it lies there for up to two seconds.
+- **Aliens are light** (35 kg a cubic metre): most can be lifted over the head, the small ones thrown far.
+- **A blow from above flattens instead of toppling**, and a flat alien has no body, so things fall into it.
+- **An alien about to be grabbed glows and shrinks back** instead of getting the yellow edge things get.
+- **A carried alien keeps dancing.**
+- **The player is bumped**, a little, by heavy things only.
+- **The moment starts on a kick**, not on the key: up to a bar of waiting.
+- **Eight bars**, and gravity goes to nothing, not to low.
+- **Everything is pushed up on the kick**, not outwards or in a pattern.
+- **The room turns once in eight bars**, and carries the player with it.
+- **Aliens right themselves in the air**; things tumble freely.
+- **Aliens come down over their own spots** (they are steered there for the last bar), rather than wherever the turn left them.
+- **G is ignored during the moment; H ends it.**
+- **The next song starts from the top**, and the order is the file names'.
+- **A thing that would start inside a guest is moved**, towards the door first; the guests are not moved for the things.
+- **The feet at the instruments are pale now**, like the player's shoes.
+
+### The limits
+
+- **128 bodies.** Past that, an alien that should go over only flinches, and in the moment the aliens furthest from the player go up and down on their spots without a body (nothing bumps into them, and they do not drift).
+- **Only loose things hit aliens**: not a thing in the player's hands, not the player walking or jumping into them (they step aside, as before), not one dancing alien another.
+- **A body is a pill.** A wide head, six legs or a tail are not in it: things pass through what sticks out of the pill and bounce off empty air inside it. The crowd sees a thing as a ball, so a pool ring that drops over an alien counts as landing on its head.
+- **No ragdoll.** A loose alien is one rigid pill; its limbs flail on the creature's own springs.
+- **The walk back is a straight line**, through gear, things (which it shoves) and other guests, and down through whatever it got up on.
+- **A thing resting on a pillar that is taken back stays where it is**, asleep, leaning on nothing, until something wakes it.
+- **The moment needs a floor plan**: `Liftoff.center` and `Liftoff.room` are set by `PartyRoom`. A level with another shape has to say where its air is.
+- **Things make no sound**, so nothing clatters to the ear.
+
+### What nobody has verified
+
+Nobody has seen any of it move. Every judgment comes from frame sheets a few frames apart and from numbers: whether a knocked alien is funny or only odd, whether two seconds on the floor is the right length, whether the grab of an alien feels different enough from a chair, whether the room lifting off on the kick lands with the sound (nobody has heard the kick), whether the turn of the room is pleasant or makes the player lose their bearings, whether being carried by it is welcome, and whether being bumped by a keg is fun or annoying. The mouse buttons have still not been pressed by anything. The moment was looked at with the lo-fi song only. The next-song key was tried with the songs that exist today and with test songs; the new templates were not there yet.
+
 ## Status
 
 - 2026-11-26: package A done (the creature kit, the line-up, the player, walking and the camera). See "As built by package A".
@@ -604,3 +779,4 @@ Nobody has grabbed anything by hand. Whether the lift is funny in motion, whethe
 
 - 2026-11-26: package C done (the guests are aliens that dance, notice the player and stay cheap in a crowd). See "As built by package C".
 - 2026-11-26: package D done (things to grab, grabbing, the world's gravity, the sandbox keys, the pool). See "As built by package D".
+- 2026-11-26: package E done (aliens in the physical world, grabbing them, the low-gravity moment, the next song, the seams). See "As built by package E". The iteration is complete and waits for the user's playtest.

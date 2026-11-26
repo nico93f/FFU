@@ -18,6 +18,11 @@ static var loose: Array[Thing] = []
 var kind: ThingKind
 ## In somebody's hands: it does not fall, and is moved by whoever holds it.
 var held: bool = false
+## The physics layer it is on, and what stops it while it is loose.
+var layer: int = Layers.THINGS
+var sees: int = Layers.THING_SEES
+## How high its middle floats while the world is weightless (`Liftoff`).
+var float_at: float = 0.0
 
 var _look: MeshInstance3D
 
@@ -31,8 +36,8 @@ func _init(of: ThingKind) -> void:
 	gravity_scale = 1.0 - of.floaty
 	continuous_cd = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
-	collision_layer = Layers.THINGS
-	collision_mask = Layers.THING_SEES
+	collision_layer = layer
+	collision_mask = sees
 	for index: int in of.shapes.size():
 		var part: int = create_shape_owner(self)
 		shape_owner_add_shape(part, of.shapes[index])
@@ -64,7 +69,7 @@ func take() -> void:
 	held = true
 	loose.erase(self)
 	freeze = true
-	collision_layer = Layers.THINGS
+	collision_layer = layer
 	collision_mask = 0
 
 
@@ -72,8 +77,8 @@ func take() -> void:
 func let_go(speed: Vector3 = Vector3.ZERO, spin: Vector3 = Vector3.ZERO) -> void:
 	held = false
 	freeze = false
-	collision_layer = Layers.THINGS
-	collision_mask = Layers.THING_SEES
+	collision_layer = layer
+	collision_mask = sees
 	sleeping = false
 	linear_velocity = speed
 	angular_velocity = spin

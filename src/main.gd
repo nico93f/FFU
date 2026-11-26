@@ -3,6 +3,12 @@ extends Node3D
 ## walk up to and focus on: the booth with the flat groovebox, the synth
 ## keyboard, the drum machine. The loop keeps playing when you leave.
 
+## The room, and the guests in it (`room.crowd`).
+var room: PartyRoom
+## The seed the guests are made from. Set it before the game enters the tree
+## (a test that depends on who is in the room does); below zero the crowd
+## chooses, which is a different one every time (see `Crowd`).
+var alien_seed: int = -1
 var station: GrooveboxStation
 var keyboard: SynthKeyboard
 var drums: DrumMachine
@@ -18,7 +24,10 @@ var focused: Focusable = null
 
 
 func _ready() -> void:
-	add_child(PartyRoom.new())
+	room = PartyRoom.new()
+	if alien_seed >= 0:
+		room.crowd.populate(Crowd.COUNT, alien_seed)
+	add_child(room)
 
 	hud = Hud.new()
 	station = GrooveboxStation.new()
@@ -42,6 +51,7 @@ func _ready() -> void:
 	add_child(player)
 
 	sandbox = Sandbox.new(player)
+	sandbox.crowd = room.crowd
 	add_child(sandbox)
 
 	rig = CameraRig.new()
