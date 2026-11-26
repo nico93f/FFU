@@ -29,13 +29,13 @@ The **core groovebox** grows with the engine: an engine feature is not done unti
 |---|---|---|---|
 | 1 | First prototype: room, five-track one-bar groovebox, reactive world | (none; see git history) | done |
 | 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | built; the user has not played it yet |
-| 3 | The drum machine: the first piece of dream gear (see below) | not written | next, the user asked for it |
+| 3 | Gear in the world: the drum machine and the synth keyboard as objects you walk to and use | `docs/specs/03-gear-in-the-world.md` | in progress |
 | 4 | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
 | 5 | Song sections: build, drop, half time; arranging | not written | later |
 
 The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-synced modulation (the wobble) and half time, which is why sound design and sections are on the list.
 
-**Iteration 3, as the user described it (2026-11-25):** "the sickest most badass fantasy drum pattern gear that any drummer, producer, DJ, beat maker would love to use". A colourful grid of 16 pads per row, a row for every drum voice, and a few knobs to change the feel, the sound bank and so on. The user is a drummer, so they will have strong opinions on feel. Talk it through with them before writing the spec. Because of this, iteration 2 keeps its own drum grid plain.
+**Iteration 3** started as the user's wish for "the sickest most badass fantasy drum pattern gear that any drummer, producer, DJ, beat maker would love to use", and grew when they saw iteration 2's flat groovebox: instruments are to be objects in the room. The spec has both.
 
 ### Status
 
@@ -46,6 +46,8 @@ The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-s
 - 2026-11-25: engine follow-up before the user's first listen: track levels and the output peak are held until read, so short hits are never missed by the game; the synth gained `tine`, `spread` and `chorus`; the lo-fi song was rebalanced against the starter loop (less sub, drums and bass closer to the keys, some stereo width). Verified by numbers and renders only.
 
 - 2026-11-25: iteration 2, package C done, which completes the iteration's three packages: the core groovebox is the front of a piece of fantasy hardware. A console that is always there (track buttons, a display over eight encoders that page through every parameter the engine describes, patches, transport, record, the held effect, the master filter) and a 16 by 16 pad matrix that folds out above it: notes with velocity, length and chance, the key lit on the pads, fold, a chord helper, bars and pitch paging, plain drum rows, key and length buttons, new, load and save. The computer keyboard plays and records, laid out as in Ableton. Verified by tests that drive it with real mouse and key events and by screenshots of every state. Nobody has played it by hand or listened to anything yet: the user trying to write a lo-fi track on it is the real test of the whole iteration, and the gestures are first guesses (listed in the spec under "Decisions package C made"). Next: the user plays it; then iteration 3.
+- 2026-11-25: the user saw screenshots of iteration 2's groovebox before playing it: it reads as a desktop app over the screen, and they want gear as objects in the world that you walk to and focus on (see `docs/vision.md`). Iteration 3 needs rethinking around that before a spec is written; the flat panel's logic and tests carry over, its presentation does not.
+- 2026-11-25: iteration 3 specified and started, on the user's word ("start working in the new stage for the sequencer for drums and the keyboard"). The user had still not played iteration 2 and will test everything together.
 
 ## Phase 2: real levels (later)
 
