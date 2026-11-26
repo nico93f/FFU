@@ -19,6 +19,7 @@
     "tine": 0.5,
     "tine_semi": 36,
     "tine_decay": 0.8,
+    "glide": 0,
     "cutoff": 5000,
     "resonance": 0.0,
     "filter_env": 0,

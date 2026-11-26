@@ -1,0 +1,14 @@
+{
+  "name": "Ride",
+  "for": "cymbal",
+  "params": {
+    "level": 0.3,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "decay": 1.2,
+    "tone": 5000,
+    "high_cut": 14000,
+    "metal": 0.85
+  }
+}

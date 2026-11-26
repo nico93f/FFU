@@ -1,0 +1,14 @@
+{
+  "name": "Tape hat",
+  "for": "hat",
+  "params": {
+    "level": 1,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.85,
+    "decay": 0.07,
+    "tone": 5200,
+    "high_cut": 8000,
+    "metal": 0.15
+  }
+}

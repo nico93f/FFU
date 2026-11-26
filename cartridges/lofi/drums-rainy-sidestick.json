@@ -1,0 +1,183 @@
+{
+  "format": 1,
+  "for": "drums",
+  "name": "Rainy sidestick",
+  "author": "found",
+  "genre": "lofi",
+  "bars": 2,
+  "kit": "Dusty",
+  "params": {"tempo": 74, "swing": 0.6, "fill_length": 8, "roll_rate": 3},
+  "tracks": {
+    "kick": {
+      "patch": "Dusty kick",
+      "params": {
+        "level": 0.85,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.6,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 52,
+        "sweep": 22,
+        "sweep_time": 0.2,
+        "attack": 0.002,
+        "decay": 0.55,
+        "drive": 0.25,
+        "click": 0.3,
+        "tone": 3000
+      },
+      "notes": [[0, 118], [10, 94], [16, 118], [23, 70], [26, 94], [29, 58, 70]]
+    },
+    "snare": {
+      "patch": "Rim",
+      "params": {
+        "level": 0.8,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.15,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0.08,
+        "pitch": 480,
+        "sweep": 6,
+        "sweep_time": 0.02,
+        "body": 0.8,
+        "body_decay": 0.06,
+        "noise": 0.35,
+        "noise_decay": 0.03,
+        "noise_low": 1800,
+        "noise_high": 9000
+      },
+      "notes": [[4, 94], [12, 94], [20, 94], [28, 94], [30, 34, 40]]
+    },
+    "clap": {
+      "patch": "Dusty clap",
+      "params": {
+        "level": 0.4,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.15,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "tone": 900,
+        "sharp": 0.3,
+        "bursts": 3,
+        "spread": 0.014,
+        "decay": 0.22
+      },
+      "notes": []
+    },
+    "hat": {
+      "patch": "Soft hat",
+      "params": {
+        "level": 0.9,
+        "pan": 0.2,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.85,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.12,
+        "tone": 3500,
+        "high_cut": 8000,
+        "metal": 0.3
+      },
+      "notes": [[0, 82], [2, 58], [4, 82], [6, 58], [8, 82], [10, 58], [12, 82], [14, 58], [16, 82], [18, 58], [20, 82], [22, 58], [24, 82], [26, 58], [28, 82], [30, 58]]
+    },
+    "open_hat": {
+      "patch": "Dusty open hat",
+      "params": {
+        "level": 0.55,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.9,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.6,
+        "tone": 5200,
+        "high_cut": 9000,
+        "metal": 0.15
+      },
+      "notes": []
+    },
+    "tom": {
+      "patch": "Dusty tom",
+      "params": {
+        "level": 0.6,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 95,
+        "sweep": 7,
+        "sweep_time": 0.12,
+        "attack": 0.002,
+        "decay": 0.5,
+        "drive": 0.2,
+        "click": 0.2,
+        "tone": 1800
+      },
+      "notes": []
+    },
+    "perc": {
+      "patch": "Shaker",
+      "params": {
+        "level": 0.7,
+        "pan": -0.35,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.8,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 400,
+        "sweep": 0,
+        "sweep_time": 0.02,
+        "body": 0,
+        "body_decay": 0.05,
+        "noise": 1,
+        "noise_decay": 0.11,
+        "noise_low": 4500,
+        "noise_high": 11000
+      },
+      "notes": [[0, 46], [1, 22], [2, 34], [3, 22], [4, 46], [5, 22, 70], [6, 34], [7, 22], [8, 46], [9, 22], [10, 34], [11, 22], [12, 46], [13, 22, 70], [14, 34], [15, 22], [16, 46], [17, 22], [18, 34], [19, 22], [20, 46], [21, 22, 70], [22, 34], [23, 22], [24, 46], [25, 22], [26, 34], [27, 22], [28, 46], [29, 22, 70], [30, 34], [31, 22]]
+    },
+    "cymbal": {
+      "patch": "Dusty ride",
+      "params": {
+        "level": 0.5,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.15,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 1.3,
+        "tone": 5200,
+        "high_cut": 9500,
+        "metal": 0.75
+      },
+      "notes": []
+    }
+  }
+}

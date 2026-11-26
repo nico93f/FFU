@@ -57,6 +57,11 @@ const CHORUS_DRY_LOSS: f32 = 0.3;
 const CHORUS_GLIDE_SECONDS: f32 = 0.02;
 /// The note the filter's key tracking pivots around (middle C).
 const KEY_CENTRE: f32 = 60.0;
+/// A slide is an exponential approach to the new note. `glide` is the time
+/// it takes to get this much of the way: 95%, three time constants.
+const GLIDE_TIME_CONSTANTS: f32 = 3.0;
+/// A slide closer than this to its note, in octaves, has arrived.
+const GLIDE_DONE_OCTAVES: f32 = 1.0e-4;
 
 const SINE: u8 = 0;
 const TRIANGLE: u8 = 1;
@@ -214,6 +219,8 @@ struct Config {
     /// Pitch of the tine as a multiple of the note's.
     tine_ratio: f32,
     tine_decay: f32,
+    /// How much of a slide is left after each slow tick, or 0 for none.
+    glide: f32,
     spread: f32,
     chorus: f32,
     /// Chorus cycles per sample, and how far it sweeps, in samples.
@@ -247,6 +254,7 @@ impl Config {
         };
         let semitones = get(SynthParam::Osc2Semi) + get(SynthParam::Osc2Detune) / 100.0;
         let chorus_rate = get(SynthParam::ChorusRate);
+        let glide = get(SynthParam::Glide) / GLIDE_TIME_CONSTANTS;
         Self {
             vel_amp: params[mix::VEL_AMP],
             vel_tone: get(SynthParam::VelTone),
@@ -263,6 +271,11 @@ impl Config {
             tine: get(SynthParam::Tine),
             tine_ratio: (get(SynthParam::TineSemi) / 12.0).exp2(),
             tine_decay: decay_per_sample(get(SynthParam::TineDecay), sample_rate),
+            glide: if glide > 0.0 {
+                (-(CONTROL_INTERVAL as f32) / (glide * sample_rate)).exp()
+            } else {
+                0.0
+            },
             spread: get(SynthParam::Spread),
             chorus: get(SynthParam::Chorus),
             chorus_step: chorus_rate / sample_rate,
@@ -315,8 +328,13 @@ struct Voice {
     ends: Ends,
     /// Order of starting, for finding the oldest voice.
     started: u64,
+    /// The synth's clock when it started, or last slid to a new note.
+    born: u64,
     pitch: u8,
     hz: f32,
+    /// How far it still is from its note while it slides there, in octaves
+    /// (above it if positive).
+    slide: f32,
     /// Loudness from velocity.
     gain: f32,
     /// Brightness from velocity, 0 (softest) to 1.
@@ -342,8 +360,10 @@ impl Voice {
             held: false,
             ends: Ends::OnNoteOff,
             started: 0,
+            born: 0,
             pitch: 0,
             hz: 0.0,
+            slide: 0.0,
             gain: 0.0,
             touch: 0.0,
             phases: [0.0; 2],
@@ -374,9 +394,18 @@ impl Voice {
         self.filter_env.gate_off();
     }
 
+    /// Where it sounds right now, sliding included.
+    fn sounding_hz(&self) -> f32 {
+        if self.slide == 0.0 {
+            self.hz
+        } else {
+            self.hz * self.slide.exp2()
+        }
+    }
+
     /// The slow part: pitch, filter and place.
     fn control(&mut self, config: &Config, slow: &Slow, sample_rate: f32, place: f32) {
-        let step = self.hz * slow.pitch / sample_rate;
+        let step = self.sounding_hz() * slow.pitch / sample_rate;
         self.steps = [step, step * config.ratio];
         let tine_step = step * config.tine_ratio;
         self.tine_step = if tine_step < TINE_LIMIT {
@@ -509,7 +538,30 @@ impl Synth {
     }
 
     /// Starts a note. `velocity` is 1 to 127.
+    ///
+    /// With `glide` up, a note that starts while another is still held, at
+    /// another pitch, does not start a voice of its own: the voice of the
+    /// note before it slides to the new pitch and carries on, without a new
+    /// attack, and lets go when the new note ends. That is a legato line,
+    /// as on a mono synth. Notes that start together (a chord) never slide
+    /// into each other.
     pub fn note_on(&mut self, pitch: u8, velocity: u8, ends: Ends) {
+        if self.config.glide > 0.0
+            && let Some(index) = self.legato_voice(pitch)
+        {
+            self.started += 1;
+            let (config, slow, rate) = (self.config, self.slow, self.sample_rate);
+            let voice = &mut self.voices[index];
+            let from = voice.sounding_hz();
+            voice.pitch = pitch;
+            voice.hz = note_to_hz(pitch);
+            voice.slide = (from / voice.hz).log2();
+            voice.ends = ends;
+            voice.started = self.started;
+            voice.born = self.clock;
+            voice.control(&config, &slow, rate, VOICE_PLACES[index]);
+            return;
+        }
         let index = self.pick_voice(pitch);
         let touch = f32::from(velocity.clamp(1, 127)) / 127.0;
         let config = self.config;
@@ -533,8 +585,10 @@ impl Synth {
         voice.held = true;
         voice.ends = ends;
         voice.started = self.started;
+        voice.born = self.clock;
         voice.pitch = pitch;
         voice.hz = note_to_hz(pitch);
+        voice.slide = 0.0;
         voice.gain = 1.0 - config.vel_amp + config.vel_amp * touch * touch;
         voice.touch = touch;
         voice.fm_level = 1.0;
@@ -559,6 +613,25 @@ impl Synth {
             })
             .or_else(|| (0..VOICES).min_by_key(|index| voices[*index].started))
             .unwrap_or(0)
+    }
+
+    /// The voice a legato note slides from: the newest one still held that
+    /// started before this moment, unless a voice is sounding the new pitch
+    /// already (that one is struck again instead).
+    fn legato_voice(&self, pitch: u8) -> Option<usize> {
+        let voices = &self.voices;
+        if voices
+            .iter()
+            .any(|voice| voice.active && voice.pitch == pitch)
+        {
+            return None;
+        }
+        (0..VOICES)
+            .filter(|index| {
+                let voice = &voices[*index];
+                voice.active && voice.held && voice.born < self.clock
+            })
+            .max_by_key(|index| voices[*index].started)
     }
 
     /// A key played by hand comes back up.
@@ -729,6 +802,12 @@ impl Synth {
             }
             if voice.held && matches!(voice.ends, Ends::AtSample(end) if end <= self.clock) {
                 voice.release();
+            }
+            if voice.slide != 0.0 {
+                voice.slide *= config.glide;
+                if voice.slide.abs() < GLIDE_DONE_OCTAVES {
+                    voice.slide = 0.0;
+                }
             }
             voice.control(&config, &self.slow, self.sample_rate, place);
             level = level.max(voice.level());
