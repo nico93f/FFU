@@ -18,9 +18,12 @@ const FOLLOW_PITCH: float = -0.2
 const FOLLOW_PITCH_MIN: float = -1.2
 const FOLLOW_PITCH_MAX: float = 0.35
 ## How fast the camera catches up with the player, per second: across the
-## floor, and up and down.
+## floor, up and down while they are in the air (slowly, so a jump is seen),
+## and up and down while their feet are on something (a ramp, a stand: it
+## keeps up, so they never walk out of the picture).
 const FOLLOW_CATCH_UP: float = 9.0
 const FOLLOW_CATCH_UP_HEIGHT: float = 2.6
+const FOLLOW_CATCH_UP_CLIMB: float = 9.0
 ## It never falls further behind than this, however they got away.
 const FOLLOW_SLACK: float = 1.1
 ## How fast it comes back out after a wall pushed it in, metres a second.
@@ -154,7 +157,8 @@ func _follow_pivot(delta: float) -> void:
 	var flat: float = 1.0 - exp(-FOLLOW_CATCH_UP * delta)
 	_pivot.x = lerpf(_pivot.x, at.x, flat)
 	_pivot.z = lerpf(_pivot.z, at.z, flat)
-	_pivot.y = lerpf(_pivot.y, at.y, 1.0 - exp(-FOLLOW_CATCH_UP_HEIGHT * delta))
+	var climb: float = FOLLOW_CATCH_UP_CLIMB if target.is_on_floor() else FOLLOW_CATCH_UP_HEIGHT
+	_pivot.y = lerpf(_pivot.y, at.y, 1.0 - exp(-climb * delta))
 	var behind: Vector3 = _pivot - at
 	if behind.length() > FOLLOW_SLACK:
 		_pivot = at + behind.normalized() * FOLLOW_SLACK

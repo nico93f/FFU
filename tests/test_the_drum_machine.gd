@@ -20,14 +20,16 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 	await _start(false)
 	Music.put_note(_t(&"kick"), 0)
 	Music.set_playing(true)
-	# Walk up to it along the wall, from out of reach.
-	_main.player.global_position = _drums.global_position + Vector3(1.3, 0.0, -3.6)
+	# Walk up to it from behind, where its player stands, from out of reach
+	# on the stand: the camera turned to it, as a person turns it.
+	_main.player.global_position = _drums.global_transform * Vector3(-1.3, 0.0, 3.6)
+	_main.rig.yaw = _drums.global_rotation.y
 	await get_tree().process_frame
 	check(_main.nearest_in_reach() == null, "a few steps away it is out of reach")
-	Input.action_press(Controls.MOVE_BACK)
+	Input.action_press(Controls.MOVE_FORWARD)
 	var near: Callable = func() -> bool: return _main.nearest_in_reach() == _drums
 	check(await _until(near), "walking towards the table brings it into reach")
-	Input.action_release(Controls.MOVE_BACK)
+	Input.action_release(Controls.MOVE_FORWARD)
 	await get_tree().process_frame
 	check(_main.hud.prompt().contains("drum"), "and the prompt names it")
 	await _tap(Controls.INTERACT)

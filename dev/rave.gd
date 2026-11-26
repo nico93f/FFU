@@ -9,9 +9,11 @@ extends Node
 ## `--arg alien-plain` itself, here and in the game (see `Crowd`). This scene
 ## adds:
 ## - `rave-view=NAME`: a camera of its own instead of the player's: `top`
-##   (down on the dance floor), `corner` (the room from a corner), `booth`
-##   (what the booth sees: the crowd's faces), `floor` (low, among them),
-##   `side` (across the floor from beside it).
+##   (down the room from over the door), `corner` (the room from a corner),
+##   `booth` (what the booth sees: the crowd's faces), `floor` (low, among
+##   them), `side` (across the floor from beside it), `stand` (the DJ stand
+##   from the dance floor), `plan` (straight down from far above, with the
+##   ceiling taken away).
 ## - `rave-camera=X,Y,Z,X,Y,Z`: a camera at the first point looking at the
 ##   second.
 ## - `rave-fov=DEGREES`: that camera's lens.
@@ -31,6 +33,10 @@ extends Node
 ##   spot from the side.
 ## - `rave-bring=ALIEN` (and `:AHEAD`, metres): that alien's spot is in front
 ##   of the player, facing them, to be grabbed (`--input 30:grab`).
+## - `rave-place=X,Y,Z,DEGREES` (and `,KIND`): the player starts there,
+##   facing that way (0 faces the stand, 180 the door), with a thing of that
+##   kind on the floor in front of them to grab (`--input 30:grab`). On the
+##   stand Y is `PartyRoom.STAND_HEIGHT`.
 ## - `rave-list`: write every alien's number, seed, height, weight, spot and
 ##   dance to `.shots/rave_list.txt`.
 ## - `rave-lift=FRAME` (and `:BARS`): the low-gravity moment starts at that
@@ -39,16 +45,21 @@ extends Node
 ## - `rave-things=N`: that many more random things lying about.
 ## - `rave-measure`: every second, write what a frame costs to
 ##   `.shots/rave_measure.txt`. Run it without `--realtime`.
+## - `rave-trace=N`: every N frames, write where the player is, whether they
+##   stand on something, and what is in reach to `.shots/rave_trace.txt`:
+##   for working out a walk for `--input`.
 ##
 ## The player is driven with `--input` as in the game.
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const VIEWS: Dictionary[String, Array] = {
-	"top": [Vector3(0.0, 5.7, 6.6), Vector3(0.0, 0.0, 2.0)],
-	"corner": [Vector3(8.6, 4.6, 7.9), Vector3(-1.0, 0.6, 0.5)],
-	"booth": [Vector3(0.0, 2.5, -4.6), Vector3(0.0, 0.7, 2.5)],
-	"floor": [Vector3(0.4, 1.0, 6.2), Vector3(0.0, 0.9, 0.0)],
-	"side": [Vector3(-7.5, 1.6, 1.5), Vector3(0.0, 0.8, 1.5)],
+	"top": [Vector3(0.0, 6.6, 12.6), Vector3(0.0, 0.0, 1.0)],
+	"corner": [Vector3(13.0, 6.0, 12.4), Vector3(-1.5, 0.6, -1.5)],
+	"booth": [Vector3(0.0, 3.4, -9.2), Vector3(0.0, 0.7, 3.0)],
+	"floor": [Vector3(0.4, 1.0, 9.8), Vector3(0.0, 0.9, 0.0)],
+	"side": [Vector3(-13.2, 1.8, 2.0), Vector3(0.0, 0.8, 2.0)],
+	"stand": [Vector3(0.0, 1.7, 5.5), Vector3(0.0, 1.5, -9.0)],
+	"plan": [Vector3(0.0, 46.0, 0.01), Vector3(0.0, 0.0, 0.0)],
 }
 const OUT: String = "res://.shots/rave_measure.txt"
 
@@ -68,6 +79,8 @@ var _ran: int = 0
 var _spent: int = 0
 var _spent_physics: int = 0
 var _history: PackedStringArray = PackedStringArray()
+var _trace_every: int = 0
+var _trace: PackedStringArray = PackedStringArray()
 
 
 func _ready() -> void:
@@ -91,6 +104,9 @@ func _ready() -> void:
 					to = VIEWS[value][1]
 				else:
 					push_error("rave-view: no view called %s" % value)
+				if value == "plan":
+					fov = 38.0
+					_room().ceiling.visible = false
 			"rave-camera":
 				var numbers: PackedFloat64Array = value.split_floats(",")
 				if numbers.size() == 6:
@@ -138,6 +154,8 @@ func _ready() -> void:
 				var ahead: float = cue[1].to_float() if cue.size() > 1 else 1.2
 				var spot: Vector3 = PartyRoom.SPAWN_POSITION + Vector3(0.0, 0.0, -ahead)
 				_crowd.move(_crowd.aliens[index], spot, PI)
+			"rave-place":
+				_place_player(value.split(","))
 			"rave-things":
 				_scatter(value.to_int())
 			"rave-watch":
@@ -150,6 +168,8 @@ func _ready() -> void:
 			"rave-measure":
 				_measure = true
 				_since = Time.get_ticks_usec()
+			"rave-trace":
+				_trace_every = maxi(value.to_int(), 1)
 	if from != Vector3.INF:
 		_camera = Camera3D.new()
 		_camera.fov = fov
@@ -189,6 +209,59 @@ func _process(_delta: float) -> void:
 					_crowd.knock(alien, away * 2.5 + Vector3.UP * 2.5, Vector3.UP.cross(away) * 6.0)
 	if _measure and _crowd != null:
 		_measure_frame()
+	if _trace_every > 0 and _frame % _trace_every == 0:
+		_trace_frame()
+
+
+func _trace_frame() -> void:
+	var player: Player = _game.get("player")
+	var near: Focusable = _game.call("nearest_in_reach")
+	var focused: Variant = _game.get("focused")
+	(
+		_trace
+		. append(
+			(
+				"frame %d: at %.2f, %.2f, %.2f  on floor %s  reach %s  focused %s"
+				% [
+					_frame,
+					player.global_position.x,
+					player.global_position.y,
+					player.global_position.z,
+					player.is_on_floor(),
+					near.name if near != null else "-",
+					(focused as Node).name if focused != null else "-",
+				]
+			)
+		)
+	)
+	var file: FileAccess = FileAccess.open(OUT.replace("measure", "trace"), FileAccess.WRITE)
+	if file != null:
+		file.store_string("\n".join(_trace) + "\n")
+
+
+## The player somewhere else, facing a way, maybe with a thing in front.
+func _place_player(cue: PackedStringArray) -> void:
+	if cue.size() < 4:
+		push_error("rave-place wants X,Y,Z,DEGREES")
+		return
+	var player: Player = _game.get("player")
+	var rig: CameraRig = _game.get("rig")
+	player.global_position = Vector3(cue[0].to_float(), cue[1].to_float(), cue[2].to_float())
+	rig.yaw = deg_to_rad(cue[3].to_float())
+	player.body.rotation.y = rig.yaw
+	if cue.size() > 4:
+		var kind: ThingKind = ThingKinds.named(StringName(cue[4]))
+		var ahead: Vector3 = Basis(Vector3.UP, rig.yaw) * Vector3(0.0, 0.0, -1.1)
+		var at: Vector3 = player.global_position + ahead
+		at.y += -kind.bounds.position.y + 0.01
+		_sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
+
+
+func _room() -> PartyRoom:
+	for child: Node in _game.get_children():
+		if child is PartyRoom:
+			return child
+	return null
 
 
 func _list() -> void:
@@ -239,8 +312,12 @@ func _scatter(count: int) -> void:
 		var at: Vector3 = Vector3.ZERO
 		# Not inside a guest, if there is room.
 		for attempt: int in 30:
-			at = Vector3(rng.randf_range(-8.5, 8.5), 0.0, rng.randf_range(-7.5, 7.5))
-			var free: bool = true
+			at = Vector3(
+				rng.randf_range(1.5 - PartyRoom.HALF_WIDTH, PartyRoom.HALF_WIDTH - 1.5),
+				0.0,
+				rng.randf_range(PartyRoom.STAND_FRONT + 1.0, PartyRoom.HALF_DEPTH - 1.5)
+			)
+			var free: bool = PartyRoom.ground(at.x, at.z) == 0.0
 			for alien: Alien in _crowd.aliens:
 				if alien.home.distance_to(at) < alien.radius + kind.radius:
 					free = false

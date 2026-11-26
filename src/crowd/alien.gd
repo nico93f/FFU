@@ -23,6 +23,10 @@ extends Creature
 ## moment, gets up (`Mode.RISING`), walks back to its spot and dances on.
 ## Lighter knocks leave it on its feet: a `flinch`, or flat for a moment
 ## under something that landed on its head (`flatten`).
+##
+## Getting up somewhere higher than its spot (on a stand it was thrown onto)
+## it walks home over whatever it is on, as `ground` says that is, and drops
+## off the edge.
 
 ## Whose it is to move: its own (it stands on its spot, steps aside, walks
 ## back), its body's (it tumbles, lies or floats as a rigid body), the
@@ -57,6 +61,10 @@ const FADE_SPEED: float = 5.0
 ## away from it, and how near the spot it stops hurrying.
 const RETURN_SPEED: float = 2.3
 const RETURNED: float = 0.06
+## Walking home over a floor that is not flat: how fast it falls off an edge
+## (it speeds up as it falls), and how fast it gets up onto a higher one.
+const FALL: float = 9.8
+const CLIMB: float = 6.0
 ## What it weighs for its size (kilograms a cubic metre of the pill around
 ## it: a guest is mostly air), and the lightest and heaviest there are.
 const DENSITY: float = 35.0
@@ -188,6 +196,13 @@ var home: Vector3
 var home_yaw: float = 0.0
 ## Where the music comes from, if anywhere: it looks there when it stops.
 var stage: Vector3 = Vector3.INF
+## How far it may step from its spot to get out of somebody's way: no
+## further than `ASIDE_FURTHEST`, and less if something it may not go into
+## (a wall, a stand) is near. Its crowd says.
+var elbow: float = ASIDE_FURTHEST
+## How high the floor is at a point (x and z in the space it stands in), if
+## it is not flat: a function of the two. Its crowd says.
+var ground: Callable = Callable()
 ## How wide and how tall it is, for whatever must not walk or look through
 ## it.
 var radius: float
@@ -268,6 +283,8 @@ var _rise_to: Transform3D
 var _rise: float = 0.0
 ## Floating without a body: how high it is and how fast it is rising.
 var _adrift: float = 0.0
+## How fast it is falling off an edge on its way home.
+var _falling: float = 0.0
 
 
 func _init(from_seed: int) -> void:
@@ -289,8 +306,11 @@ func _init(from_seed: int) -> void:
 	_idle_in = _rng.randf_range(SHUFFLE_EVERY.x, SHUFFLE_EVERY.y)
 
 
-## Put it on its spot, facing `yaw`.
-func place(at: Vector3, yaw: float) -> void:
+## Put it on its spot, facing `yaw`. Given `coming_from` (a point in the
+## space it stands in), it drops in from there instead, the right way up, and
+## makes its own way to the spot: as a body if it has one (it lands on its
+## feet and walks), and if not by coming down and walking all the same.
+func place(at: Vector3, yaw: float, coming_from: Vector3 = Vector3.INF) -> void:
 	home = at
 	home_yaw = yaw
 	_yaw = yaw
@@ -320,6 +340,8 @@ func place(at: Vector3, yaw: float) -> void:
 		body.lie_low(false)
 		body.stand(body_place())
 	settle()
+	if coming_from != Vector3.INF:
+		_drop_in(coming_from)
 
 
 ## Someone is near, at `who` and moving at `moving`, both in the space the
@@ -348,7 +370,7 @@ func notice(who: Vector3, moving: Vector3) -> void:
 		if beside.length() < 0.15:
 			beside = heading.cross(Vector3.UP) * style.way
 		away = (away * 0.35 + beside.normalized() * 0.65).normalized()
-	_avoid = (_offset + away * (space - gap + 0.25)).limit_length(ASIDE_FURTHEST)
+	_avoid = _aside(_offset + away * (space - gap + 0.25))
 	_crowded = 0.0
 
 
@@ -422,9 +444,16 @@ func make_room(from: Vector3, how_far: float) -> void:
 	var away: Vector3 = Vector3(-from.x, 0.0, -from.z)
 	if away.length() < 0.05:
 		away = Vector3(sin(_yaw), 0.0, cos(_yaw))
-	_avoid = (_offset + away.normalized() * how_far).limit_length(ASIDE_FURTHEST)
+	_avoid = _aside(_offset + away.normalized() * how_far)
 	_crowded = 0.0
 	bothered = 0.0
+
+
+## Where it goes to get out of the way: towards `wanted`, an offset from its
+## spot, but no further than its elbow room allows. On the level it stands on.
+func _aside(wanted: Vector3) -> Vector3:
+	var flat: Vector3 = Vector3(wanted.x, 0.0, wanted.z).limit_length(elbow)
+	return Vector3(flat.x, _offset.y, flat.z)
 
 
 ## Something landed on its head: it is squashed flat for a moment (the
@@ -531,6 +560,25 @@ func come_down() -> void:
 	_lie_for = _rng.randf_range(0.5, 1.1)
 
 
+## Dropping in from `at` (see `place`).
+func _drop_in(at: Vector3) -> void:
+	position = at
+	if body != null:
+		_let_body_go(Vector3.ZERO, Vector3.ZERO)
+		# Like coming down from the low-gravity moment: kept upright, and up
+		# on its feet the moment it lands on them.
+		landing = true
+		_lie_for = 0.4
+		return
+	# No body: on its way to its spot from up there, as if it had got up
+	# there; it comes down off whatever it is over as it goes.
+	_offset = at - home
+	_avoid = _offset
+	_crowded = BACK_AFTER
+	_returning = true
+	settle()
+
+
 func _set_eyed(on: bool) -> void:
 	eyed = on
 	set_glow(recipe.glow + (EYED_GLOW if on else 0.0))
@@ -626,8 +674,11 @@ func _stand(delta: float) -> void:
 				heading = atan2(-way.x, -way.z)
 		elif playing or _offset.distance_to(goal) > SHUFFLE_REACH * 2.5:
 			pace = BACK_SPEED
-		_offset = _offset.move_toward(goal, pace * delta)
-	if _returning and _offset.distance_to(goal) < RETURNED:
+		# Across the floor; how high it is, is the floor's business.
+		_offset = _offset.move_toward(Vector3(goal.x, _offset.y, goal.z), pace * delta)
+	if _returning or _offset.y != 0.0:
+		_keep_to_the_floor(delta)
+	if _returning and _offset.distance_to(Vector3(goal.x, 0.0, goal.z)) < RETURNED:
 		_returning = false
 
 	# A jump, and whatever turning its dance asks for. A spin in the air is
@@ -652,6 +703,19 @@ func _stand(delta: float) -> void:
 	if absf(facing - _facing) > 0.0005:
 		_facing = facing
 		rotation.y = facing
+
+
+## On its way home from somewhere raised: down off an edge it falls, up onto
+## something higher it hops, and on a ramp it walks.
+func _keep_to_the_floor(delta: float) -> void:
+	var at: Vector3 = home + _offset
+	var floor_y: float = (ground.call(at.x, at.z) if ground.is_valid() else home.y) - home.y
+	if _offset.y > floor_y:
+		_falling += FALL * delta
+		_offset.y = maxf(_offset.y - _falling * delta, floor_y)
+	else:
+		_falling = 0.0
+		_offset.y = minf(_offset.y + CLIMB * delta, floor_y)
 
 
 ## Floating with no body to do it for it: up to its height on the air's

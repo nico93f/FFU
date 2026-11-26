@@ -103,6 +103,8 @@ func _init() -> void:
 	# rolls under their feet does not.
 	platform_floor_layers = Layers.WORLD
 	platform_wall_layers = 0
+	# As fast up and down a ramp as across the floor.
+	floor_constant_speed = true
 	body = PlayerBody.new()
 	add_child(body)
 	grabber = Grabber.new(self)

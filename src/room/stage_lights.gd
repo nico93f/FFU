@@ -5,7 +5,11 @@ extends Node3D
 ## Origin at ceiling height, centred over the dance floor.
 
 const MOVER_COUNT: int = 4
+## How far apart the moving lights hang, across and along the room, and the
+## two washes, unless the room says otherwise.
 const MOVER_SPREAD: float = 5.5
+const MOVER_DEPTH: float = 3.5
+const WASH_SPREAD: float = 2.6
 const WASH_COUNT: int = 2
 ## How much of the lights is left while the picture is held steady, as it is
 ## over an instrument: a beam sweeping across pads makes them hard to read.
@@ -15,7 +19,9 @@ var _movers: Array[SpotLight3D] = []
 var _washes: Array[OmniLight3D] = []
 
 
-func _init() -> void:
+func _init(
+	spread: float = MOVER_SPREAD, along: float = MOVER_DEPTH, washes: float = WASH_SPREAD
+) -> void:
 	for i: int in MOVER_COUNT:
 		var spot: SpotLight3D = SpotLight3D.new()
 		spot.spot_range = 14.0
@@ -25,13 +31,13 @@ func _init() -> void:
 		spot.shadow_enabled = false
 		var side: float = -1.0 if i % 2 == 0 else 1.0
 		var depth: float = -1.0 if i < 2 else 1.0
-		spot.position = Vector3(side * MOVER_SPREAD, -0.3, depth * 3.5)
+		spot.position = Vector3(side * spread, -0.3, depth * along)
 		add_child(spot)
 		_movers.append(spot)
 	for i: int in WASH_COUNT:
 		var wash: OmniLight3D = OmniLight3D.new()
 		wash.omni_range = 9.0
-		wash.position = Vector3((i * 2 - 1) * 2.6, -2.2, 0.0)
+		wash.position = Vector3((i * 2 - 1) * washes, -2.2, 0.0)
 		add_child(wash)
 		_washes.append(wash)
 

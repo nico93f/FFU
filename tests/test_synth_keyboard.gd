@@ -24,8 +24,10 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 	await _tap(Controls.INTERACT)
 	check(_main.focused == null, "too far away from anything to focus on it")
 
-	# Walk up to it along the wall behind it, from out of reach.
-	_main.player.global_position = _keyboard.global_position + Vector3(1.3, 0.0, 3.5)
+	# Walk up to it from behind, where its player stands, from out of reach
+	# on the stand: the camera turned to it, as a person turns it.
+	_main.player.global_position = _keyboard.global_transform * Vector3(1.3, 0.0, 3.5)
+	_main.rig.yaw = _keyboard.global_rotation.y
 	await get_tree().process_frame
 	check(_main.nearest_in_reach() == null, "a few steps away it is out of reach")
 	Input.action_press(Controls.MOVE_FORWARD)
@@ -67,7 +69,8 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 
 func test_the_booth_still_opens_the_flat_groovebox() -> void:
 	await _start(false)
-	_main.player.global_position = _main.station.global_position + Vector3(0.0, 0.0, 2.0)
+	# Behind it, on the DJ's side.
+	_main.player.global_position = _main.station.global_position + Vector3(0.0, 0.0, -2.0)
 	await get_tree().process_frame
 	check(_main.nearest_in_reach() == _main.station, "at the booth, the booth is what is in reach")
 	await _tap(Controls.INTERACT)

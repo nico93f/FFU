@@ -23,7 +23,9 @@ extends Node
 ## and the pushes come every other beat.
 ##
 ## Whoever owns the room says where it is (`center`, `room`): nothing that
-## asks `pull` is let out of it.
+## asks `pull` is let out of it. If its floor is not flat everywhere (a
+## stand, a ramp) it says how high it is (`ground`), and what floats over a
+## raised floor floats that much higher.
 
 ## The world has just lost its weight: leave the floor now.
 signal began
@@ -79,6 +81,9 @@ var active: bool = false
 ## the room sets them.
 var center: Vector3 = Vector3.ZERO
 var room: AABB = AABB(Vector3(-40.0, 0.0, -40.0), Vector3(80.0, 6.0, 80.0))
+## How high the floor is at a point (x and z, in the world): a function that
+## takes the two and returns the height. Not valid: the floor is flat, at 0.
+var ground: Callable = Callable()
 ## 1 on a push, fading: for whatever fakes its floating.
 var pulse: float = 0.0
 ## How fast the room turns right now, in radians a second.
@@ -168,7 +173,7 @@ func pull(middle: Vector3, speed: Vector3, float_at: float) -> Vector3:
 	var around: Vector3 = turn_at(middle)
 	var air: Vector3 = Vector3(
 		(around.x - speed.x) * TURN_PULL,
-		(float_at - middle.y) * SPRING - speed.y * DAMP,
+		(float_at + floor_at(middle) - middle.y) * SPRING - speed.y * DAMP,
 		(around.z - speed.z) * TURN_PULL
 	)
 	var low: Vector3 = room.position + Vector3(WALL, 0.0, WALL)
@@ -182,6 +187,13 @@ func pull(middle: Vector3, speed: Vector3, float_at: float) -> Vector3:
 	elif middle.z > high.z:
 		air.z += (high.z - middle.z) * WALL_PUSH
 	return air
+
+
+## How high the floor is under a point of the world.
+func floor_at(point: Vector3) -> float:
+	if not ground.is_valid():
+		return 0.0
+	return ground.call(point.x, point.z)
 
 
 ## How fast the turning room carries whatever is at `middle`, as a velocity.

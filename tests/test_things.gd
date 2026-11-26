@@ -20,6 +20,8 @@ func test_a_thing_is_grabbed_carried_and_dropped() -> void:
 	var chair: Thing = _put(&"chair")
 	await _physics(3)
 	eq(_player.grabber.target, chair, "the chair in front is the one that would be grabbed")
+	# The hints are written once a drawn frame, which may come after.
+	await _until(func() -> bool: return _main.hud.prompt().contains("plastic chair"))
 	check(_main.hud.prompt().contains("plastic chair"), "and the hints say so")
 
 	_press(Controls.GRAB)
@@ -498,12 +500,15 @@ func _is_overhead(thing: Thing) -> bool:
 	return thing.held and under > head - 0.05 and off < 0.1
 
 
+## Lying on the floor, wherever it is (the dance floor, the stand or a
+## ramp), or on something no higher than `height`.
 func _on_the_floor(thing: Thing, height: float = 0.0) -> bool:
 	var at: Vector3 = thing.global_position
+	var floor_y: float = PartyRoom.ground(at.x, at.z)
 	var top: float = maxf(height, thing.kind.radius) + 0.05
 	return (
-		at.y > 0.0
-		and at.y < top
+		at.y > floor_y
+		and at.y < floor_y + top
 		and absf(at.x) < PartyRoom.HALF_WIDTH
 		and absf(at.z) < PartyRoom.HALF_DEPTH
 	)

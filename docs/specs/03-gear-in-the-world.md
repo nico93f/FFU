@@ -521,7 +521,7 @@ All 152 pads are one `GearPadField`: one mesh, lit by a colour and four numbers 
 
 The machine is `drums` to the tools: `tap=drums/step:1:4`. `step:V:C` is the step pad of voice `V` (0 the kick, 7 the cymbal: the song's drum tracks in order) on column `C` (0 to 15) of the bar on the pads. `voice:V`, `mute:V`, `solo:V`. `bar:0` to `bar:3`, `length`, `follow`, `play`, `record`, `clear`, `ghost`, `accent`, `roll`, `fill`, `wipe`. `mode:0` to `mode:3` (velocity, chance, repeat, nudge). `knob:0` to `knob:7` (the voice's: the far row is 0 to 3), `page:-1` and `page:1`, `kit`, `tempo`, `swing`, `rate`, `fill_length`.
 
-`5:move_right+,112:move_right-,115:move_forward+,232:move_forward-,250:interact` walks to it and focuses on it. `key=Shift+` and `key=Shift-` hold and let go of Shift.
+`5:move_forward+,71:move_right+,221:move_right-,346:move_forward-,350:move_left+,395:move_left-,410:interact` walks to it and focuses on it (since iteration 4's package F it stands on the DJ stand, up the right-hand ramp; this walk is kept current in `CLAUDE.md`). `key=Shift+` and `key=Shift-` hold and let go of Shift.
 
 ### Decisions package C made
 

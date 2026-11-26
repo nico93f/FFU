@@ -72,6 +72,12 @@ const PUT_BACK: StringName = &"put_back"
 ## and the next song in the folder of songs.
 const LIFT_OFF: StringName = &"lift_off"
 const NEXT_SONG: StringName = &"next_song"
+## On foot, the sandbox too: another random guest, and the held effect and
+## the master filter closing, each for as long as its key is held, from
+## anywhere in the room.
+const NEW_ALIEN: StringName = &"new_alien"
+const FX_ON_FOOT: StringName = &"fx_on_foot"
+const FILTER_ON_FOOT: StringName = &"filter_on_foot"
 ## One action per track, in track order: the number keys, then 0 and minus.
 const TRACKS: Array[StringName] = [
 	&"track_1",
@@ -156,6 +162,13 @@ func _enter_tree() -> void:
 	# L and N are an instrument's keys only at that instrument.
 	_bind(LIFT_OFF, [KEY_L])
 	_bind(NEXT_SONG, [KEY_N])
+	# Y beside T: a guest beside a thing. Q and Z are under the left hand on
+	# WASD; at the gear they are other things (the panel's track, the
+	# keyboard's chords and octave, the drum machine's roll), and on foot
+	# nothing.
+	_bind(NEW_ALIEN, [KEY_Y])
+	_bind(FX_ON_FOOT, [KEY_Q])
+	_bind(FILTER_ON_FOOT, [KEY_Z])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 	for index: int in HIT_MODES.size():

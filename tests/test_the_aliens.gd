@@ -13,6 +13,9 @@ const SEEDS: int = 300
 ## small part of a beat.
 const DANCE_TEMPO: float = 120.0
 const PATIENCE_MSEC: int = 9000
+## A crowd small enough that every one of them has a physics body, always:
+## the room's old number of guests.
+const FEW: int = 11
 
 
 func test_the_same_seed_fills_the_room_the_same_way_twice() -> void:
@@ -35,11 +38,18 @@ func test_the_same_seed_fills_the_room_the_same_way_twice() -> void:
 	eq(same_bodies, 0, "with different aliens in it")
 
 	var seeds: Dictionary[int, bool] = {}
-	for alien: Alien in crowd.aliens:
+	for index: int in crowd.aliens.size():
+		var alien: Alien = crowd.aliens[index]
+		var at: Vector2 = Vector2(alien.home.x, alien.home.z)
 		seeds[alien.recipe.seed] = true
 		eq(alien.style.seed, alien.recipe.seed, "an alien's body and dance come from one seed")
-		check(crowd.floor_area.has_point(Vector2(alien.home.x, alien.home.z)), "on the dance floor")
-		check(absf(alien.home.x - crowd.lane.x) >= crowd.lane.y, "and out of the lane to the booth")
+		if index < Crowd.FLOOR_HOLDS:
+			check(crowd.plan.floor_area.has_point(at), "the first of them on the dance floor")
+		check(
+			crowd.plan.clearance(at) >= crowd.plan.keep_off,
+			"off the stand, its ramps and the walls"
+		)
+		check(not crowd.plan.in_an_aisle(at), "and out of the ways from the door to the ramps")
 		check(crowd.find(alien.recipe.seed) == alien, "and can be found by its seed")
 	eq(seeds.size(), Crowd.COUNT, "no two the same")
 	for index: int in Crowd.COUNT:
@@ -254,7 +264,7 @@ func test_an_alien_looks_at_the_player_steps_aside_and_goes_back() -> void:
 	var main: Node3D = MAIN.instantiate()
 	add_child(main)
 	var crowd: Crowd = _crowd_of(main)
-	crowd.populate(Crowd.COUNT, 4)
+	crowd.populate(FEW, 4)
 	var player: Player = main.player
 	# The one furthest from the door: nobody is near it yet.
 	var alien: Alien = crowd.aliens[0]
@@ -267,7 +277,7 @@ func test_an_alien_looks_at_the_player_steps_aside_and_goes_back() -> void:
 	await get_tree().process_frame
 	check(not alien.watching, "far from the player it minds its own business")
 	near(alien.strayed(), 0.0, 0.001, "on its spot")
-	eq(crowd.bodies_lent(), Crowd.COUNT, "every one of so few has a body to bump into")
+	eq(crowd.bodies_lent(), FEW, "every one of so few has a body to bump into")
 
 	# Stand a little way off: it looks, and stays.
 	player.global_position = alien.home + Vector3(0.0, 0.0, 2.2)
@@ -333,14 +343,15 @@ func test_a_big_crowd_runs_the_far_ones_less_and_lends_few_bodies() -> void:
 	add_child(camera)
 	camera.look_at_from_position(Vector3(0.0, 1.6, 8.6), Vector3(0.0, 1.0, 0.0))
 	camera.make_current()
+	# In the thick of the crowd in front of the stand.
 	var stand_in: Node3D = Node3D.new()
-	stand_in.position = Vector3(0.0, 0.0, 5.0)
+	stand_in.position = Vector3(0.0, 0.0, 0.5)
 	add_child(stand_in)
 	crowd.player = stand_in
 	crowd.populate(120, 9)
 	eq(crowd.aliens.size(), 120, "a hundred and twenty guests fit in the room")
 	for alien: Alien in crowd.aliens:
-		if not crowd.hall.has_point(Vector2(alien.home.x, alien.home.z)):
+		if not crowd.plan.hall.has_point(Vector2(alien.home.x, alien.home.z)):
 			check(false, "one of them stands outside the room")
 
 	var ranked: Callable = func() -> bool:
@@ -375,8 +386,8 @@ func test_a_big_crowd_runs_the_far_ones_less_and_lends_few_bodies() -> void:
 	crowd.plain = true
 	var all: Callable = func() -> bool: return crowd.ran == 120
 	check(await _until(all), "with the tricks off every one is run every frame")
-	crowd.populate(Crowd.COUNT, 9)
-	eq(crowd.bodies_lent(), Crowd.COUNT, "a small crowd again: everybody has a body")
+	crowd.populate(FEW, 9)
+	eq(crowd.bodies_lent(), FEW, "a small crowd again: everybody has a body")
 	Music.set_playing(false)
 
 

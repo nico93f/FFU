@@ -3,9 +3,10 @@ extends Node3D
 ## The guests: a crowd of `Alien`s made from one seed, and everything that
 ## makes a crowd cheaper than its aliens added up.
 ##
-## Add it to a room after saying where they may stand (`floor_area`, `hall`,
-## `lane`, `keep_clear`) and where the music comes from (`stage`). It makes
-## `COUNT` aliens from a seed that is different every time the game starts.
+## Add it to a room after saying where they may stand and how high the floor
+## is where it is not flat (`plan`, a `GuestFloor`) and where the music comes
+## from (`stage`). It makes `COUNT` aliens from a seed that is different every
+## time the game starts.
 ## `--alien-seed=N` on the command line fixes the seed and `--aliens=N` the
 ## number (`tools/shot.sh --arg alien-seed=7 --arg aliens=100`); in code,
 ## `populate(count, seed)`. `--alien-cast=16,80,239` puts the aliens with
@@ -28,6 +29,11 @@ extends Node3D
 ##   afloat. With no more aliens than `BODIES` everybody has one, always.
 ##   Never more than `BODIES_MOST` at once.
 ##
+## More guests can be asked in while the room is going (`invite`): each
+## drops in where it is told, finds itself a free spot on the dance floor and
+## walks there, and from then on is one of the crowd. `put_back` sends them
+## away again.
+##
 ## It is also where the aliens meet the physical world:
 ## - Every physics frame it looks at the loose things that are awake
 ##   (`Thing.loose`) and at the aliens they are about to touch, and decides
@@ -46,7 +52,8 @@ extends Node3D
 ## player by itself (a `Player` beside the room it is in), or is told
 ## (`player`).
 
-const COUNT: int = 11
+## How many there are unless somebody says otherwise.
+const COUNT: int = 40
 const SEED_ARG: String = "--alien-seed="
 const COUNT_ARG: String = "--aliens="
 const CAST_ARG: String = "--alien-cast="
@@ -62,8 +69,9 @@ const KEYS_GLOW: float = 1.1
 ## gets before they are allowed closer.
 const ELBOW_ROOM: float = 1.25
 const SPOT_TRIES: int = 40
-## More than this many do not fit on the dance floor: they get the hall.
-const FLOOR_HOLDS: int = 14
+## The first this many stand on the dance floor (`plan.floor_area`); any
+## more spread out over the rest of the room (`plan.hall`).
+const FLOOR_HOLDS: int = 28
 ## How many of them face the stage (give or take `FACING_SPREAD`); the rest
 ## face anywhere.
 const FACE_STAGE: float = 0.45
@@ -170,14 +178,9 @@ const HOMING_MOST: float = 7.0
 var aliens: Array[Alien] = []
 ## The seed the crowd was made from. `seed` is a function in GDScript.
 var crowd_seed: int = 0
-## Where they stand when few (the dance floor) and when many (the hall), on
-## the floor's x and z; a lane across both that stays free (`lane.x` its
-## middle, `lane.y` half its width); and spots to keep clear (x and z, with
-## the radius in y).
-var floor_area: Rect2 = Rect2(-4.0, -4.0, 8.0, 8.0)
-var hall: Rect2 = Rect2(-8.0, -8.0, 16.0, 16.0)
-var lane: Vector2 = Vector2.ZERO
-var keep_clear: Array[Vector3] = []
+## Where they may stand: the dance floor, the hall, what is not floor, the
+## aisles, how high the floor is. The room fills it in.
+var plan: GuestFloor = GuestFloor.new()
 ## Where the music comes from: many of them face it.
 var stage: Vector3 = Vector3.INF
 ## Whom they notice. Found by itself if nobody says.
@@ -194,6 +197,9 @@ var spent: int = 0
 var spent_on_physics: int = 0
 
 var _populated: bool = false
+## The guests asked in after the crowd was made, and the dice for their seeds.
+var _invited: Array[Alien] = []
+var _guest_dice: RandomNumberGenerator = RandomNumberGenerator.new()
 var _cursor: int = 0
 var _first: int = 0
 var _aware: Array[Alien] = []
@@ -270,6 +276,8 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 	for alien: Alien in aliens:
 		alien.free()
 	aliens.clear()
+	_invited.clear()
+	_guest_dice.seed = from_seed * 7919 + 3
 	_aware.clear()
 	_loose.clear()
 	_astray.clear()
@@ -285,12 +293,14 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 	for index: int in count:
 		var drawn: int = rng.randi_range(1, 999999)
 		seeds.append(cast[index] if index < cast.size() else drawn)
-	var spots: Array[Vector3] = _spots(count, rng)
+	var spots: Array[Vector3] = plan.spots(count, rng)
 	for index: int in count:
 		var alien: Alien = Alien.new(seeds[index])
 		alien.stage = stage
+		alien.ground = plan.ground
 		add_child(alien)
 		alien.place(spots[index], _facing(spots[index], rng))
+		alien.elbow = plan.elbow(alien.home, alien.radius)
 		# Not everybody on the same frame.
 		alien.waited = rng.randf() * FAR_EVERY
 		aliens.append(alien)
@@ -322,8 +332,12 @@ func bodies_loose() -> int:
 	return count
 
 
-## Everybody back on their own spot, on their feet, at once.
+## Everybody back on their own spot, on their feet, at once, and the guests
+## that were asked in since gone again.
 func put_back() -> void:
+	for alien: Alien in _invited:
+		_send_away(alien)
+	_invited.clear()
 	for alien: Alien in aliens:
 		alien.place(alien.home, alien.home_yaw)
 		_file(alien, alien.home)
@@ -332,9 +346,41 @@ func put_back() -> void:
 	_faking.clear()
 
 
+## Ask another random guest in. It drops in at `at` (in the crowd's space),
+## lands, finds itself a free spot on the dance floor (or anywhere in the
+## hall if the floor is full), walks there and dances. Returns it.
+func invite(at: Vector3) -> Alien:
+	var alien: Alien = Alien.new(_guest_dice.randi_range(1, 999999))
+	alien.stage = stage
+	alien.ground = plan.ground
+	add_child(alien)
+	var spot: Vector3 = plan.free_spot(at, aliens, _guest_dice)
+	alien.place(spot, _facing(spot, _guest_dice))
+	alien.elbow = plan.elbow(alien.home, alien.radius)
+	aliens.append(alien)
+	_invited.append(alien)
+	_file(alien, spot)
+	_lend(alien)
+	alien.place(spot, alien.home_yaw, at)
+	_stir(alien)
+	if alien.mode == Alien.Mode.LOOSE:
+		_set_loose(alien)
+		# Into a weightless room: it floats with everybody else.
+		if Liftoff.up:
+			var high: float = maxf(Liftoff.height(_dice.randf()), alien.tall * 0.5 + 0.5)
+			alien.lift(high, Vector3.ZERO, Vector3.ZERO)
+	return alien
+
+
+## How many guests have been asked in since the crowd was made.
+func invited() -> int:
+	return _invited.size()
+
+
 ## Give an alien another spot of its own, facing `yaw`, and put it there.
 func move(alien: Alien, spot: Vector3, yaw: float) -> void:
 	alien.place(spot, yaw)
+	alien.elbow = plan.elbow(alien.home, alien.radius)
 	_file(alien, spot)
 
 
@@ -835,7 +881,7 @@ func _move_the_loose(delta: float) -> void:
 				air += _homewards(alien, body)
 			body.apply_central_force(air * body.mass)
 			turn = Liftoff.turning * TURNS * alien.style.way
-		elif middle.y > alien.home.y + alien.tall * 0.5 + 0.2:
+		elif middle.y > plan.height(to_local(middle)) + alien.tall * 0.5 + 0.2:
 			body.apply_central_force(_homewards(alien, body) * body.mass)
 			firmly = RIGHTING_LANDING
 		else:
@@ -919,42 +965,23 @@ func _on_landing() -> void:
 # --- where they stand ---
 
 
-## A spot for each: anywhere in the area that is not in the lane, not on a
-## spot to keep clear and not on top of somebody else.
-func _spots(count: int, rng: RandomNumberGenerator) -> Array[Vector3]:
-	var area: Rect2 = floor_area if count <= FLOOR_HOLDS else hall
-	var gap: float = minf(ELBOW_ROOM, sqrt(area.get_area() / maxf(count, 1.0)) * 0.75)
-	var spots: Array[Vector3] = []
-	var tries: int = 0
-	while spots.size() < count:
-		tries += 1
-		if tries > SPOT_TRIES:
-			# No room left at this distance: closer together, then.
-			gap *= 0.9
-			tries = 0
-		var spot: Vector3 = Vector3(
-			rng.randf_range(area.position.x, area.end.x),
-			0.0,
-			rng.randf_range(area.position.y, area.end.y)
-		)
-		if absf(spot.x - lane.x) < minf(lane.y, gap):
-			continue
-		var taken: bool = false
-		for clear: Vector3 in keep_clear:
-			if Vector2(spot.x - clear.x, spot.z - clear.z).length() < clear.y:
-				taken = true
-				break
-		if taken:
-			continue
-		for other: Vector3 in spots:
-			if other.distance_squared_to(spot) < gap * gap:
-				taken = true
-				break
-		if taken:
-			continue
-		spots.append(spot)
-		tries = 0
-	return spots
+## One of the guests that was asked in leaves the room for good.
+func _send_away(alien: Alien) -> void:
+	if not is_instance_valid(alien):
+		return
+	_take_back(alien)
+	aliens.erase(alien)
+	_aware.erase(alien)
+	_loose.erase(alien)
+	_astray.erase(alien)
+	_faking.erase(alien)
+	if alien.filed:
+		_grid[alien.square].erase(alien)
+	if _eyed == alien:
+		_eyed = null
+	_cursor = 0
+	_first = 0
+	alien.free()
 
 
 ## Which way the alien on a spot faces: most of them the stage, more or

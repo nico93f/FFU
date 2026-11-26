@@ -87,6 +87,25 @@ After C and D.
 - [x] The low-gravity moment: on a sandbox control, everybody and everything lifts off and drifts, moving with the music (pulses on the kick, a slow turn with the bar), and comes down again. How a song asks for it (a half-time section) comes later, when songs have sections; build it so that is one call.
 - [x] Whether an alien can be grabbed and carried like any other thing: try it if it is cheap, because it would be funny. It was cheap, and it is.
 
+### F. A bigger room with a DJ stand
+
+After E, since both change the room, where the guests stand and where things lie. Asked for by the user on 2026-11-26, while A to E were being built:
+
+> "Make the room a bit bigger, more crowded with a nice DJ section free to move and build the songs, in a higher level than the party floor like a real DJ stand and you can easily go in and out of the DJ place."
+
+- [x] The room is a bit bigger, and there are more guests in it. It should feel like a busy party, not a hall with a few people.
+- [x] A DJ stand: a raised platform, higher than the dance floor, like a real one, looking out over the crowd. All the gear lives on it (the booth, the drum machine, the keyboard), with space to walk between the pieces and space left for what the next iteration brings (several of each instrument, a rack for cartridges, a shelf for a cartridge library, a laptop for effects: see `05-cartridges.md`).
+- [x] Getting on and off is easy: a wide ramp or shallow steps the player walks up without thinking, from more than one side if that helps. Guests stay off the stand.
+- [x] From an instrument, looking up (the room view) shows the party from above.
+- [x] The lighting and the look stay as they are: this is still the sandbox, not a level. What reacts to the music keeps reacting.
+- [x] Things to grab still lie about, on the floor and a few on the stand; throwing something off the stand into the crowd should work.
+- [x] The cost of the bigger crowd is measured and written down.
+
+Added while it was being built, from the user's next message: "I feel with a low effort we can make a sandbox much fun to use. I want to be able to run the effects like pressing F in the groovebox from anywhere in the party, not only on the groovebox. I want to be able to spawn random aliens."
+
+- [x] The held effect from anywhere on foot, on a key of its own; and the master filter held closed the same way.
+- [x] A sandbox key that drops a new random alien in, which finds a free spot on the dance floor, walks there and is one of the crowd; putting everything back sends it away again.
+
 ## The crowd of thousands
 
 The far goal is a rave with thousands of aliens, effects, lights and things lying around, so nothing here may assume a small room.
@@ -772,6 +791,139 @@ All first guesses, none locked.
 
 Nobody has seen any of it move. Every judgment comes from frame sheets a few frames apart and from numbers: whether a knocked alien is funny or only odd, whether two seconds on the floor is the right length, whether the grab of an alien feels different enough from a chair, whether the room lifting off on the kick lands with the sound (nobody has heard the kick), whether the turn of the room is pleasant or makes the player lose their bearings, whether being carried by it is welcome, and whether being bumped by a keg is fun or annoying. The mouse buttons have still not been pressed by anything. The moment was looked at with the lo-fi song only. The next-song key was tried with the songs that exist today and with test songs; the new templates were not there yet.
 
+## As built by package F
+
+The room is still `src/room/party_room.gd`, now with a stand, two ramps and a rail (`src/room/rail.gd`). Where the guests may stand moved out of `Crowd` into `src/crowd/guest_floor.gd` (`GuestFloor`, the crowd's `plan`). Tests: `tests/test_the_room.gd`. For looking at it: `dev/rave.tscn` gained `rave-view=plan` (straight down, the ceiling taken away), `rave-view=stand`, `rave-place=X,Y,Z,DEGREES[,KIND]` (the player somewhere, facing a way, maybe with a thing in front) and `rave-trace=N` (where the player is every N frames, for working out a walk).
+
+### The room, in numbers
+
+Metres from the middle of the floor; the stand is at the -Z end, the door at +Z.
+
+| | Now | Was |
+|---|---|---|
+| The room | 28 wide (x ±14), 26 deep (z ±13), 7 high | 20 × 18 × 6 |
+| The stand | 22 wide (x ±11), 7.5 deep (z -13 to -5.5), its top 1.3 over the floor | (none: the gear stood on the floor) |
+| Its ramps | two, 2.4 wide, 4.6 long (16 degrees), middles at x ±7.4, from the stand's front edge (z -5.5) down to the floor at z -0.9 | |
+| Its rail | 0.75 over what it stands on: along the front between and outside the ramps, down both sides of the stand, down both sides of each ramp | |
+| The dance floor | the same 8 × 8 tiles, 1.35 times as big: 11.9 m square, middle (0, 1.6) | 8.8 m, middle (0, 1.5) |
+| The door (where the player comes in) | (0, 0, 10.5), facing the stand | (0, 0, 6.6) |
+| The guests | 40 | 11 |
+| Things lying about | 12: nine on the floor, three on the stand | 10 |
+
+- **The stand** is one solid box down to the floor, and each ramp a solid wedge whose flat top runs 0.3 m on into the stand, so walking off a ramp onto the stand crosses no seam. Nothing can get under or into either; both are on the camera's layer (`CameraRig.BLOCKS_VIEW`), so the follow camera stays out of them as it does out of the walls. The rail is a thin solid wall under its posts and bar: it stops the player and things, the camera ignores it, and it is low enough to jump over (a jump is about 0.95 m), so the player can hop off the front into the crowd if they want to.
+- **The look** is the room's: the stand is a dark violet a little lighter than the walls; the neon strips run round it like the walls' (cyan along its top edge, pink along its foot, 9 cm thick so the edge reads from the back of the room) and up both edges of each ramp, all flashing with the snare like the wall strips. The low strip on the back wall runs along it above the stand.
+- **`PartyRoom.ground(x, z)`** says how high the floor is anywhere (1.3 on the stand, sloping on a ramp, 0 elsewhere). The crowd, the sandbox and `Liftoff` are given it (see below). `PartyRoom.raised()` is the stand's and the ramps' floor plans, `ramp_end(side, top)` the middle of each end of a ramp, `aisles()` the ways the guests leave free.
+
+### Where everything is
+
+On the stand, the front row, every player facing the crowd (the instruments are turned round, `KEYBOARD_TURN` and `DRUM_MACHINE_TURN` are now PI):
+
+| | Its origin | The player stands (or sits) | Reach |
+|---|---|---|---|
+| The booth (flat groovebox) | (0, 1.3, -7.8) | on its stool at (0, 1.3, -8.8) | 2.9 |
+| The drum machine | (3.8, 1.3, -8.0) | (3.8, 1.3, -8.9) | 2.5 |
+| The keyboard | (-3.8, 1.3, -8.0) | (-3.8, 1.3, -8.8) | 2.6 |
+
+Between the rail and the front row is an apron 1.5 to 2 m deep; between the pieces, 1.6 m; behind them a walkway 4 m deep to the back wall, with the equalizer wall on the back wall standing on the stand. The ramps arrive at the front corners of the middle section, 1.5 m beyond the outer edge of each instrument.
+
+The rest of the room, as it was but placed for the new size: the speaker stacks stand on the floor beside the stand at (±12.5, 0, -4.6), 1.35 times their size, turned in as before; the four moving lights hang over the dance floor 7 m either side and 4.5 m ahead and behind its middle, the washes 3.6 m apart; the twelve light strips (nine before, 16 m long instead of 11) run from over the front of the stand to near the door, so a note of the lead travels from the DJ down the whole room at the speed it always did; the booth keeps its warm spot, and each instrument got one like it (aimed at the gear from in front of it) so the stand reads from across the room.
+
+### Getting on and off
+
+Walk at a ramp and keep walking: up it, you are on the stand; walk off the front corner of the stand down a ramp, you are on the dance floor. There is nothing to jump or press. The player goes up and down a ramp at the pace they walk on the flat (`floor_constant_speed`), stands on it without sliding, and never leaves the floor on the way (tested on both ramps, frame by frame, with the speed checked for anything that catches). The follow camera keeps up with the feet on a ramp or the stand (`CameraRig.FOLLOW_CATCH_UP_CLIMB`, 9 a second) and still hardly rises with a jump (2.6 a second while in the air), so a jump is seen and the stand is never walked out of the picture. Tested: it never went into the stand or a ramp on any of the walks.
+
+The guests leave two ways free from the door to the foot of each ramp (`aisles()`): straight on from the door for 4 m, then at 45 degrees to the ramp. So holding forward and then forward and sideways walks one, which is what the documented `--input` walks do (in `CLAUDE.md`), and they work whatever the crowd's seed.
+
+### The guests
+
+- **40 of them** (`Crowd.COUNT`, was 11). The first 28 (`Crowd.FLOOR_HOLDS`, was 14) stand on the dance floor in front of the stand, packed up to the rail; the rest anywhere else in the room. `--aliens=N` and `--alien-seed=N` work as before.
+- **Where they may stand** is a `GuestFloor` (`crowd.plan`), filled in by the room: the dance floor and the hall, what is not floor (`keep_out`: the stand, the ramps and the walls, each spot at least `keep_off`, 1 m, from all of it), the two aisles (1.1 m either side), a clear circle of 2 m round the door, and the floor's height (`ground`). Tested over 40, 120 and 300 guests and three seeds each.
+- **Stepping aside** never takes one into the stand, a ramp or a wall: each has an `elbow`, how far it may go from its spot, which is its clearance from what is not floor less its own width (and no more than the 1.2 m it always had). A flinch or a shove keeps to it too.
+- **Walking home over a raised floor.** One knocked or thrown onto the stand gets up there and walks home in a straight line as before, but now over the floor as `ground` says it is: along the stand, down a ramp, and off the edge with a fall (it speeds up as it falls, `Alien.FALL`), never through the stand. Getting up somewhere higher than where it is walking (rare: from the floor beside the stand back across it) it hops up (`Alien.CLIMB`). Tested from the middle of the stand.
+- **They still look at the booth** when the music stops: `stage` is over the booth, on the stand.
+
+### Things
+
+`Sandbox.START`: a loose row of four either side of the way in from the door, the heap by the left wall as before, and on the stand a beach ball at the front of the apron, in front of the booth (the thing to throw into the crowd first), with a chair and a cone behind the gear. A thing is laid out where the floor under the whole of it is flat (`Sandbox.ground`, so never half on a ramp or down beside the stand inside it) and, as before, clear of every guest's spot.
+
+A chair picked up at the foot of a ramp is carried up it over the head (the rail is lower than what is carried) and, thrown off the front of the stand, clears the rail, comes down 6 to 7 m out in the crowd, knocks over or flattens whoever it lands on, and comes to rest on the dance floor (tested, all of it in one go).
+
+### Lift-off
+
+`Liftoff.ground` is the room's floor height: whatever floats over the stand floats as high over the stand as it would over the floor, the player included. `Liftoff.room` is the whole room as before. The crowd steers a landing alien to its spot until its middle is near the floor under it, wherever that is. Tested with the player on the stand and three things on it: everybody and everything is up, comes down, and every guest is back on its spot; nobody and nothing was ever outside the room or inside the stand or a ramp, and every thing rests on the floor, the stand or a ramp. (A thin leg landing from the air can be a frame's fall, up to 15 cm, into the floor before the physics engine pushes it out; the test allows that while things fall, and not at rest.)
+
+### The sandbox, more of it
+
+| Key | Action | What it does |
+|---|---|---|
+| **Y** | `new_alien` | Another random guest drops in 1.9 m in front of the player from 1.6 m up, kept upright as it falls, lands on its feet, finds itself the free spot on the dance floor nearest to where it landed (off the stand, the ramps and the aisles, 1.25 m from anybody's spot; the hall if the floor is full) and walks there, then dances. It is one of the crowd from the start (`Crowd.invite`): it notices the player, is knocked over and grabbed, floats in the moment (dropped into a weightless room, it floats with the rest). No more than `Sandbox.GUESTS_MOST` (40) at once; then the hint says `Y  no more aliens`. Each is a new random alien, from a seed drawn from the crowd's own (fixed in tests and screenshot runs that fix the crowd). |
+| **Q**, held | `fx_on_foot` | The held effect, as at the booth's flat groovebox (`fx` through `Music`): the glitchy picture and the stutter, for as long as the key is down. Works while carrying something and in the low-gravity moment. |
+| **Z**, held | `filter_on_foot` | The master filter closes to 220 Hz in a quarter of a second, and opens again to exactly where it was in 0.4 s when the key comes up (`Sandbox.FILTER_CLOSED`, `FILTER_CLOSE`, `FILTER_OPEN`): the room goes dim and foggy and the crowd sinks, as it does with the filter knob. |
+| **H** | `put_back` | As before, and every guest dropped in is sent away (freed): the crowd is the one the room started with. |
+
+Q and Z are read as held keys, not as events, so letting go at a piece of gear still lets go. They do nothing while seated or at an instrument (there they are the gear's keys: the panel's track, the keyboard's chords and octave, the drum machine's roll). The hints now take three lines: what the hands can do, then `T  new thing      Y  new alien      G  gravity: normal      L  lift off`, then `hold Q  effect      hold Z  filter      N  next song      H  put everything back`.
+
+### Room for the next iteration
+
+All on the stand, none of it built. In the middle section (between the ramps, x -6.2 to 6.2):
+
+- **A second row** of instruments behind the front row, origins at about z -10.6 and their players at about -11.5, facing the crowd over the first row (the instruments are under a metre tall): four places, at x -5.8, -2.0, 2.0 and 5.8. With the front row's three, that is room for two or three more of each kind.
+- The walkway between the rows stays 1.2 m wide, and the one behind the second row about 1.5 m.
+
+In the two outer sections beyond the ramp tops (x ±8.6 to ±11, 2.4 m wide, the full 7.5 m deep, reached from the ramp tops and the walkway):
+
+- **The cartridge rack** (wall-like, 2 m wide) against the back wall of one of them, facing the room, its player standing at about z -11.8.
+- **The cartridge library shelf** the same in the other.
+- **The laptop table** at the front of one of them, behind the rail at about (±9.8, 1.3, -6.3), facing the crowd: from there it sees the whole room, the stand included.
+
+The apron in front of the front row (1.5 to 2 m deep) is kept for walking and for things lying about; the booth could move to the second row if the laptop wants the middle of the front.
+
+### What it costs
+
+Measured with `dev/rave.tscn` the way package E did (hidden window, 1280 by 720, the lo-fi song, the player at the door, crowd seed 3; "things" is the room's own and more scattered about to make 50), in one sitting with nothing else running:
+
+| | Frame | Crowd | Physics frame | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| **The room as it starts** (40 aliens, 12 things) | 3.7 ms | 0.95 + 0.01 ms | 0.2 ms | 808 | 0.30 million |
+| The same, in the moment | 4.3 to 5.0 ms | 1.1 + 0.12 ms | | | |
+| 11 aliens, 12 things (the old crowd, in the new room) | 2.7 ms | 0.23 + 0.02 ms | 0.7 ms | 713 | 0.12 million |
+| 100 aliens, 50 things, at rest | 5.5 ms | 2.2 + 0.02 ms | 0.2 ms | 809 | 0.60 million |
+| The same, in the moment | 6.1 to 7.2 ms | 2.0 to 2.5 + 0.3 ms | | | |
+| 300 aliens, 50 things, at rest | 10.8 ms | 5.6 + 0.03 ms | 0.2 ms | 810 | 1.66 million |
+| The same, in the moment | 12.7 to 14.1 ms | 6.2 to 7.3 + 0.4 ms | | | 128 loose bodies (the limit) |
+
+- **The default crowd of 40 costs about 1 ms of frame over the old 11** (3.7 ms against package E's 2.8 ms and 2.7 ms for 11 here): comfortably cheap, about a fifth of a 60-a-second frame. That is why it is 40: a packed dance floor in front of the stand and a few about the room, with room left for the dropped-in guests (40 more is about another 1.5 ms).
+- **The bigger room makes a big crowd cheaper**: 100 aliens cost 5.5 ms here against E's 6.0, and 300 cost 10.8 against 12.5 to 13.9, because more of them are far from the camera and run less often (package C's tricks).
+- The room itself (stand, ramps, rail, two more spot lights) costs nothing that shows: 11 aliens measure as they did. The rail is two draw calls.
+- The test suite got slower: the room's tests walk the ramps and the ways up in real time (about a minute), and the tests of the guests and things now run with 40 aliens.
+
+### Decisions package F made
+
+All first guesses, none locked.
+
+- **The size**: 28 × 26 × 7 m, twice the floor of the old room. The stand takes 22 × 7.5 m of it; the crowd has the 18.5 m in front of it.
+- **The stand is 1.3 m high**: the gear's tops at about 2.2 m and the player's eyes at about 2.6, over most guests' heads (they are 0.3 to 2.2 m tall). From the door the crowd hides the stand's floor; what shows over the heads is the gear's lights, the rail, the stand's glowing edge, the equalizer wall and the speakers either side.
+- **Two straight ramps** at the front corners of the middle section, 2.4 m wide and 16 degrees, not steps (the player's body has no step-up, and a ramp is walked without thinking). Both sides railed.
+- **A rail low enough to jump** (0.75 m), not a barrier you cannot cross.
+- **The front row**: booth in the middle, drum machine to its left as the DJ sees it (+X), keyboard to its right, all facing the crowd. The drum machine is reached by the right-hand ramp (+X) and the keyboard by the left.
+- **The Tab view is unchanged**: from the instruments turned round on the stand it now looks out over the rail at the crowd, with the instrument at the bottom of the picture and the dance floor in the middle (tested).
+- **40 guests**, 28 of them packed in front of the stand; aisles from the door to the ramps.
+- **The dance floor got bigger tiles**, not more of them: the sweep, the checker and the colours stay exactly as they were.
+- **Lights**: a warm spot on each instrument like the booth's, and the stand's edges in thicker neon. The moving lights, washes and light strips were spread out and lengthened, not added to.
+- **Y, Q and Z** for the new sandbox keys; Q and Z held. The filter closes to 220 Hz, not all the way.
+- **A dropped-in guest falls in** (kept upright, like coming down from the moment) rather than appearing on its spot, and **walks to the nearest free spot on the dance floor**. The oldest is not sent away when the cap is reached: the key stops working until H.
+
+### The limits
+
+- **The walk home is still a straight line**: over the stand and off its edge now, but through the gear, the rail and other guests on the way, and a guest walking from the floor back across the stand's footprint hops up onto it.
+- **The rail is 6 cm thick**: something very fast and small could pass through it. The stand and the ramps are thick and solid.
+- **The room is a test room**: no real door, the stand's look is first-pass, and the light on it was only tuned until it reads.
+- The scripted walks are long: 7 to 8 seconds of game time from the door to a piece of gear.
+
+### What nobody has verified
+
+Nobody has walked it by hand. Whether the ramps feel like nothing to walk up with a real keyboard and mouse, whether the camera on the ramps and at the stand's edge is pleasant in motion, whether the stand reads as a DJ stand once the user is standing on it with the music going, whether 40 guests feel like a busy party or a crowd in the way, and whether the walk from the door to the gear is too long: all judged from frame sheets, a trace of positions and tests. The new sandbox keys have been pressed only by tests and screenshot runs; nobody has heard the effect or the filter come from them (they set the same parameters the booth does), and whether dropping an alien in is funny is the user's to say.
+
 ## Status
 
 - 2026-11-26: package A done (the creature kit, the line-up, the player, walking and the camera). See "As built by package A".
@@ -780,3 +932,4 @@ Nobody has seen any of it move. Every judgment comes from frame sheets a few fra
 - 2026-11-26: package C done (the guests are aliens that dance, notice the player and stay cheap in a crowd). See "As built by package C".
 - 2026-11-26: package D done (things to grab, grabbing, the world's gravity, the sandbox keys, the pool). See "As built by package D".
 - 2026-11-26: package E done (aliens in the physical world, grabbing them, the low-gravity moment, the next song, the seams). See "As built by package E". The iteration is complete and waits for the user's playtest.
+- 2026-11-26: package F done (a room twice the size with a DJ stand at one end: all the gear on it, two ramps up, 40 guests, things on the floor and the stand; and in the sandbox a key to drop in a random alien and keys to hold the effect and the filter from anywhere on foot). See "As built by package F". The iteration is complete and waits for the user's playtest.

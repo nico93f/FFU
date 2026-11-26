@@ -1,7 +1,8 @@
 extends Node3D
 ## The prototype: a party room you can walk around, with gear in it that you
 ## walk up to and focus on: the booth with the flat groovebox, the synth
-## keyboard, the drum machine. The loop keeps playing when you leave.
+## keyboard, the drum machine, all on the DJ stand at the far end. The loop
+## keeps playing when you leave.
 
 ## The room, and the guests in it (`room.crowd`).
 var room: PartyRoom
@@ -52,6 +53,7 @@ func _ready() -> void:
 
 	sandbox = Sandbox.new(player)
 	sandbox.crowd = room.crowd
+	sandbox.ground = PartyRoom.ground
 	add_child(sandbox)
 
 	rig = CameraRig.new()

@@ -65,7 +65,8 @@ func test_a_thrown_chair_knocks_an_alien_over_and_it_gets_up_and_goes_back() -> 
 	await _until(func() -> bool: return alien.at_home())
 	check(alien.at_home(), "it gets up and goes back to its spot")
 	near(alien.global_basis.y.y, 1.0, 0.001, "upright")
-	check(alien.body.freeze, "a pillar again")
+	# In a crowd bigger than the bodies go round, nobody near needs one.
+	check(alien.body == null or alien.body.freeze, "a pillar again, or its body handed back")
 	near(alien.dance.amount, 1.0, 0.001, "and dancing")
 	check(_in_the_room(chair.global_position), "the chair stays in the room")
 
@@ -135,6 +136,7 @@ func test_an_alien_is_grabbed_carried_thrown_and_goes_back() -> void:
 	var alien: Alien = _stand_in(spot, 8.0)
 	await _until(func() -> bool: return _player.grabber.target == alien.body)
 	eq(_player.grabber.target, alien.body as Thing, "the alien in front is what would be grabbed")
+	await _until(func() -> bool: return _main.hud.prompt().contains("grab the alien"))
 	check(_main.hud.prompt().contains("grab the alien"), "and the hints say so")
 	await _until(func() -> bool: return alien.eyed)
 	check(alien.eyed, "it knows")
@@ -258,7 +260,8 @@ func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void
 		near(alien.global_basis.y.y, 1.0, 0.001, "upright")
 	for thing: Thing in things:
 		check(thing.sleeping, "the %s comes to rest" % thing.kind.title)
-		check(thing.global_position.y < 1.6, "on the floor or on something")
+		var at: Vector3 = thing.global_position
+		check(at.y < PartyRoom.ground(at.x, at.z) + 1.6, "on the floor or on something")
 	check(outside.is_empty(), "and nobody and nothing ever left the room (%s)" % [outside])
 	Liftoff.pushed.disconnect(count_push)
 
@@ -429,11 +432,12 @@ func _put(id: StringName, ahead: float = 1.1) -> Thing:
 	return _sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
 
 
+## Inside the room, and not inside the stand or a ramp.
 func _in_the_room(at: Vector3) -> bool:
 	return (
 		absf(at.x) < PartyRoom.HALF_WIDTH
 		and absf(at.z) < PartyRoom.HALF_DEPTH
-		and at.y > -0.05
+		and at.y > PartyRoom.ground(at.x, at.z) - 0.05
 		and at.y < PartyRoom.HEIGHT
 	)
 

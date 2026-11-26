@@ -31,7 +31,8 @@ func test_interact_only_sits_when_near_the_booth() -> void:
 	await _tap(Controls.INTERACT)
 	check(not main.player.seated, "too far away to sit")
 
-	main.player.global_position = main.station.global_position + Vector3(0.0, 0.0, 2.0)
+	# Behind the booth, on the DJ's side.
+	main.player.global_position = main.station.global_position + Vector3(0.0, 0.0, -2.0)
 	await _tap(Controls.INTERACT)
 	check(main.player.seated, "sits when in range")
 	await _tap(Controls.INTERACT)
