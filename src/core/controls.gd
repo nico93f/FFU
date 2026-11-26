@@ -15,6 +15,25 @@ const TRACK_PREV: StringName = &"track_prev"
 const TRACK_NEXT: StringName = &"track_next"
 const FILTER_DOWN: StringName = &"filter_down"
 const FILTER_UP: StringName = &"filter_up"
+const RECORD: StringName = &"record"
+## The computer keyboard as a piano, on or off.
+const KEYS_TOGGLE: StringName = &"keys_toggle"
+## The groovebox's pad matrix, out or folded away.
+const PADS_TOGGLE: StringName = &"pads_toggle"
+const OCTAVE_DOWN: StringName = &"octave_down"
+const OCTAVE_UP: StringName = &"octave_up"
+const ROW_DOWN: StringName = &"row_down"
+const ROW_UP: StringName = &"row_up"
+const BAR_PREV: StringName = &"bar_prev"
+const BAR_NEXT: StringName = &"bar_next"
+const VELOCITY_DOWN: StringName = &"velocity_down"
+const VELOCITY_UP: StringName = &"velocity_up"
+## One action per track, in track order: the number keys.
+const TRACKS: Array[StringName] = [
+	&"track_1", &"track_2", &"track_3", &"track_4", &"track_5", &"track_6"
+]
+## Actions that go on happening while their key is held down.
+const REPEATING: Array[StringName] = [ROW_DOWN, ROW_UP, OCTAVE_DOWN, OCTAVE_UP]
 
 
 func _enter_tree() -> void:
@@ -26,11 +45,29 @@ func _enter_tree() -> void:
 	_bind(INTERACT, [KEY_E])
 	_bind(CANCEL, [KEY_ESCAPE])
 	_bind(PLAY_TOGGLE, [KEY_SPACE])
-	_bind(FX_HOLD, [KEY_F])
+	# While the keyboard is a piano (`LiveKeys`) the letters A to K and the row
+	# above them are notes, so what must work then has a key elsewhere: the
+	# effect is on B as well as F, and Esc gets up as well as E.
+	_bind(FX_HOLD, [KEY_F, KEY_B])
 	_bind(TRACK_PREV, [KEY_Q])
 	_bind(TRACK_NEXT, [KEY_TAB])
-	_bind(FILTER_DOWN, [KEY_Z])
-	_bind(FILTER_UP, [KEY_X])
+	_bind(FILTER_DOWN, [KEY_COMMA])
+	_bind(FILTER_UP, [KEY_PERIOD])
+	_bind(RECORD, [KEY_R])
+	_bind(KEYS_TOGGLE, [KEY_M])
+	_bind(PADS_TOGGLE, [KEY_ENTER, KEY_KP_ENTER])
+	# Z and X are the octave keys of Ableton's computer keyboard, C and V its
+	# velocity keys.
+	_bind(OCTAVE_DOWN, [KEY_Z])
+	_bind(OCTAVE_UP, [KEY_X])
+	_bind(ROW_DOWN, [KEY_DOWN])
+	_bind(ROW_UP, [KEY_UP])
+	_bind(BAR_PREV, [KEY_LEFT])
+	_bind(BAR_NEXT, [KEY_RIGHT])
+	_bind(VELOCITY_DOWN, [KEY_C])
+	_bind(VELOCITY_UP, [KEY_V])
+	for index: int in TRACKS.size():
+		_bind(TRACKS[index], [(KEY_1 + index) as Key])
 
 
 func _bind(action: StringName, keys: Array[Key]) -> void:

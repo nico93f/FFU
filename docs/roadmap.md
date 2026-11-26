@@ -28,7 +28,7 @@ The **core groovebox** grows with the engine: an engine feature is not done unti
 | # | What | Spec | State |
 |---|---|---|---|
 | 1 | First prototype: room, five-track one-bar groovebox, reactive world | (none; see git history) | done |
-| 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | in progress |
+| 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | built; the user has not played it yet |
 | 3 | The drum machine: the first piece of dream gear (see below) | not written | next, the user asked for it |
 | 4 | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
 | 5 | Song sections: build, drop, half time; arranging | not written | later |
@@ -43,6 +43,8 @@ The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-s
 - 2026-11-25: iteration 2 specified and started. See the spec's own "Status" section for its work packages.
 - 2026-11-25: iteration 2, package A done: the engine plays real notes (pitch, velocity, length, chance) over 1 to 4 bars with swing on six tracks, through a polyphonic synth and parameterised drums, with reverb and a tape section; every parameter is named and described by the engine; `tools/render.sh` renders song files and prints mix numbers; first patches and three songs exist. Verified by tests and renders only. Nobody has listened to it yet, and the game still shows the first prototype's one-bar panel on top of it. Next: package B.
 - 2026-11-25: iteration 2, package B done: the game's song is real data (`Song`, `Track`, `Note`, a key with a chord helper), loaded from and saved to the JSON song format, with patches; `Music` drives the whole engine API (parameters by name, live notes, live recording) and the game boots into `songs/lofi.json`. In the room the crowd now glows with the keys. Verified by tests through the real engine and by screenshots. Nobody has listened to it or played it by hand yet; the panel is still the first prototype's, adapted to keep working. Next: package C, which builds on the interface documented in the spec under "The game-side interface".
+
+- 2026-11-25: iteration 2, package C done, which completes the iteration's three packages: the core groovebox is the front of a piece of fantasy hardware. A console that is always there (track buttons, a display over eight encoders that page through every parameter the engine describes, patches, transport, record, the held effect, the master filter) and a 16 by 16 pad matrix that folds out above it: notes with velocity, length and chance, the key lit on the pads, fold, a chord helper, bars and pitch paging, plain drum rows, key and length buttons, new, load and save. The computer keyboard plays and records, laid out as in Ableton. Verified by tests that drive it with real mouse and key events and by screenshots of every state. Nobody has played it by hand or listened to anything yet: the user trying to write a lo-fi track on it is the real test of the whole iteration, and the gestures are first guesses (listed in the spec under "Decisions package C made"). Next: the user plays it; then iteration 3.
 
 ## Phase 2: real levels (later)
 

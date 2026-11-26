@@ -275,7 +275,8 @@ Transport and what the groovebox is pointed at:
 Playing by hand, independent of the pattern and of the transport:
 
 - `note_on(track, pitch, velocity = 100) -> bool`, `note_off(track, pitch) -> bool`. On a drum track `note_on` is a hit, the pitch does not matter and `note_off` does nothing.
-- `play_note(track, pitch, velocity = 100, steps = 1) -> bool`. Lets go by itself: a pad tap, or hearing a note just placed.
+- `play_note(track, pitch, velocity = 100, steps = 1) -> bool`. Lets go by itself: a pad tap.
+- `preview_note(track, pitch, velocity = 100, steps = 1) -> bool`. The same sound, but never recorded, even with record on: for hearing a note that was just written into the pattern some other way. Added by package C, whose pads write a note and play it.
 - `all_notes_off()`.
 - They return false only if the engine could not take the event (no such track, or more than 64 events since its last mix block).
 
@@ -324,13 +325,110 @@ Patches and songs:
 
 - **`level()` is relative, not a meter.** The engine's level tops out at velocity gain times track level. `Music` divides it by the loudest that track has been lately (a ceiling that halves every 8 seconds), so a quiet track or a track of ghost notes moves the world through the whole 0 to 1 range and its own accents still stand out. It is right for lights and pads. It is wrong for a mixer meter: turning a track down does not lower it for long.
 - **No guard rails yet.** The first prototype clamped tempo to 70 to 170 and kept the filter and resonance knobs away from their extremes. Those are gone: the core groovebox is the mother groovebox and shows the engine's own ranges. Helping wheels come back as the user authors them.
-- **Placing is silent.** `put_note` never plays; the panel decides when to call `play_note`. Recording and loading rely on that.
+- **Placing is silent.** `put_note` never plays; whoever places the note decides whether it is heard (the core groovebox calls `preview_note`). Recording and loading rely on that.
 - **Every start is a new take.** `set_playing(true)` reseeds the engine's dice, so a 50 % note does not make the same choices every time the player presses play.
 - **Loading restarts the loop** from step 0 if it is running, and keeps `selected`.
 - **The lo-fi song's tape hiss and crackle sound while stopped**, by design of the tape section. The test for "stopped is quiet" uses a song built in code with no tape.
 - **Headless audio arrives in bursts.** Under `--headless` Godot's dummy driver mixes about 93 ms (eight engine blocks) at once, and `get_state()` only ever shows the last block. So in tests `Music.step` can jump two steps at fast tempos and a short peak can be missed. Tests wait for conditions and never count steps. Nobody has measured how large the bursts are with a real audio device; if hats flicker unevenly in the room, the fix is in the engine (keep each track's peak until it is read), not in `Music`.
-- **The first prototype's panel is still there**, adapted just enough: the drum grid, a note grid of twelve in-key rows up from the track's home pitch (click toggles a short note at velocity 100, so chords can be clicked in), one bar at a time with a `BAR n / m` button, and filter, resonance and tempo knobs over the engine's ranges. It cannot show notes outside the key or outside those rows. `tests/test_prototype.gd` reaches into its private layout functions (`_cell_rect`, `_pitch_for_row`, `_bar_rect`, `_nudge_knob`); those tests are to be rewritten with the panel.
-- `Controls.FILTER_DOWN` and `FILTER_UP` are on Z and X, which the live keyboard wants for octaves.
+- The first prototype's panel, which package B kept alive, is gone: package C replaced it, and moved the filter keys off Z and X. See "How the core groovebox works".
+
+## How the core groovebox works
+
+As built by package C. Sit at the booth (`E`) and the faceplate comes up over the room. Everything on it goes through `Music`.
+
+### The faceplate
+
+Two parts.
+
+**The console** is always there, along the bottom:
+
+| Section | What is on it |
+|---|---|
+| Tracks (left) | Six track buttons in the tracks' colours, each with a light that follows its track. `MASTER`. A patch readout between a previous and a next button. |
+| Display and encoders (middle) | A display: one line about what the encoders are on, the page, tempo, swing, key and bar, with a light per track and four beat lights; under it eight places, one over each encoder, with the group, name, value and a bar for what that encoder turns. Eight buttons under the display choose the page. Eight encoders under those. |
+| Performing (right) | `PLAY`, `REC`, `KEYS`, `PADS`, the `FX` pad (hold), and the master `FILTER` knob. |
+
+**The pad matrix** folds out above the console (`PADS`, or Enter) and away again for performing with the room in view. On sitting down it is out.
+
+- Sixteen columns, the steps of one bar, by sixteen rows of pitches for a synth track; or one tall row for each drum.
+- A pad at the left end of every row names the row and plays it while held.
+- A strip above counts the beats (`2.3` is bar 2, beat 3) and lights the step that is playing.
+- Beside the matrix, the sequencer's buttons: `BAR` 1 to 4 and `FOLLOW`; `LENGTH` 1, 2 or 4 bars and `DOUBLE IT`; `PITCH` (octave down and up, row down and up); `KEY` (root and scale, each with a previous and a next button); `FOLD`; `CHORD` (`TRIAD`, `7TH`, `9TH`); three `NOTE` encoders (`VELOCITY`, `LENGTH`, `CHANCE`) with a readout of the selected note; `CLEAR`; `SONG` (`NEW`, `LOAD`, `SAVE`) with the song's name under it.
+
+### Writing notes
+
+| Do this | And this happens |
+|---|---|
+| Press an empty pad | A note is written there, one step long, at the velocity the `VELOCITY` encoder shows, and it is heard. With `CHORD` on, the whole chord is written. |
+| Press a pad with a note and let go | The note is removed. Any pad the note is held across does this. With `CHORD` on, the chord's other notes on that step go with it. |
+| Hold a pad with a note (a third of a second) | The note stays and is selected (white outline). |
+| Press a pad and drag along the row | Synth: the note becomes as long as the pads dragged across, whether new or old. Drums: the stroke paints hits, or erases them if it started on a hit. |
+| Turn the wheel over a pad with a note | Its velocity, 4 a click. The note is selected. |
+| Turn `VELOCITY`, `LENGTH`, `CHANCE` | The selected notes change: the note just written or touched, or the whole chord one pad wrote. `VELOCITY` with nothing selected sets how hard the next notes are hit. |
+
+The lights: a pad whose pitch is in the key glows faintly in the track's colour, more on the key's root, and is dark outside the key; all of them work the same. A note's first pad is bright, brighter the harder it is hit, with a white bar up its left edge for velocity and its chance written on it if that is below 100; the pads it is held across are lit dimmer. A drum hit fills its pad from the bottom, higher and brighter the harder it is. The playing step lights its column, and notes flash white as they play. `FOLD` leaves only the rows of the key. A row arrow glows when the track has notes out of sight that way. Pads past the end of the pattern are dead.
+
+The rows start on the C under the track's lowest note (the track's home if it is empty). If the notes do not all fit above that C, they are put in the middle of the rows instead.
+
+### Encoders
+
+The eight encoders page through every parameter `Music.describe()` lists, for the selected track or, with `MASTER` lit, for the whole song. The pages are built from that description alone (`DialBank.build`): parameters of the same group stay together, at most two groups share a page, and a group of more than eight is split evenly ("OSC A", "OSC B"). If there are ever more than eight pages the last button becomes `MORE`. Each group gets a colour worked out from its name. So a parameter or a group added to the engine appears with no UI work.
+
+Drag an encoder up and down (the whole range in 200 pixels), or turn the wheel over it or over its place on the display. Shift makes both five times finer. A double click puts it back to its default. A stepped parameter moves by whole values. The tempo clicks through whole beats per minute (0.1 with Shift): the one hand-made exception.
+
+### Keys
+
+| Key | Does |
+|---|---|
+| Space | Play, stop |
+| 1 to 6, Tab, Q | Select a track; next track; previous track |
+| Enter | Pad matrix out or away |
+| Left, Right | Previous, next bar |
+| Up, Down | Rows up, down by one |
+| Z, X | The computer keyboard's octave down, up; the rows go with it |
+| C, V | Velocity down, up by 10 (of the selected notes and of what is played next) |
+| `,` and `.` | Master filter down, up, while held |
+| F, B | Hold the effect |
+| R | Record on, off |
+| M | Computer keyboard as a piano, on or off |
+| E, Esc | Get up |
+
+With `KEYS` on, `A W S E D F T G Y H U J K` play the selected track from a C upwards; the row pads show which key plays which row. On a drum track `A S D` are kick, snare and hat. With `CHORD` on a key plays the chord. `E` and `F` are notes then, so Esc gets up and B holds the effect. With `REC` on and the loop running, what is played (keys, or the row pads) is written into the pattern by `Music`.
+
+### Sounds and songs
+
+- The patch buttons step through `Patch.library` for the track's kind (read on each press) and apply the patch at once; if the loop is stopped a note is played to show it. The panel cannot save a patch.
+- `LOAD` lists the templates and then the player's songs on the display, each over the button that loads it; the last button is `MORE` or `CANCEL`. `NEW` starts from `songs/empty.json`. `NEW` and `CLEAR` ask for a second press.
+- `SAVE`: a song loaded from the player's folder is saved over its own file. Any other (a template, a new one, one loaded by code) gets a file of its own the first time, named after the song, with a number added if the name is taken ("Lo-fi starter 2"). There is no typing of names.
+
+### Decisions package C made
+
+All first guesses, made to have something to try.
+
+- **Two states, not two instruments.** The console is the same in both; the matrix folds out. Out, it covers most of the room.
+- **Sixteen rows, wide pads.** A ninth chord on C fits unfolded; two octaves fit folded. The pads are 46 by 22 pixels, wider than tall, which is what fits.
+- **A tap removes, a hold selects.** As on a step sequencer with trigs. The cost: a quick click cannot select a note.
+- **A written note is always heard**, also while the loop runs, as a two-step blip (`Music.preview_note`, so it is never recorded).
+- **Velocity sticks, length and chance do not.** New notes are one step, 100 %, at the last velocity set. Long notes are made by dragging.
+- **With `CHORD` on a pad is a chord** in every way: written, selected, edited, removed and played live together.
+- **Fold hides notes** that are outside the key. Nothing shows that they exist.
+- **Drums stay plain**: three rows, velocity and chance, paint and erase. Nothing else, since the drum machine is next.
+- **Tempo and swing are only on the master page** (its first page, so `MASTER` shows them at once). The key and the 1, 2, 4 bar buttons are beside the matrix, so they cannot be reached with the matrix away; the pattern length can, as a raw parameter.
+- **`fx` is also an encoder** on the master page, because every described parameter is. Turning it holds the stutter until it is turned back.
+- **Keys.** The filter moved from Z and X to `,` and `.`. Z and X are octaves, as in Ableton, which is also where M, C and V come from. The effect is on B as well as F.
+- **No typing.** Songs name themselves; see above.
+- **The pads of a synth track are redrawn only when something they show changes** (`PadMatrix._state`), because drawing 256 pads every frame cost several milliseconds. Whatever new thing the pads show must be added there.
+- **The HUD prompt** is one line of what the mouse and keys do in the current state (`GrooveboxPanel.hint`), a little smaller and higher than before to leave room.
+
+### Not built
+
+Saving a patch, renaming or deleting a song, undo, copy and paste, mute and solo, moving a note, and making a note longer than the bar on show by dragging (the `LENGTH` encoder does it).
+
+### Where it is in the code
+
+`src/ui/`: `GrooveboxPanel` (the Control: input, and what each button does), `PanelLayout` (where everything is; every pressable thing is a `Spot` with an id such as `pad:3:0`), `NoteGrid` (what the pads stand for and do), `DialBank`, `Dial`, `ParamDial`, `NumberDial` (the encoders), `LiveKeys` (computer keyboard and row pads as an instrument), `SongShelf` (load, new, save), `PanelPainter`, `DisplayPainter`, `PadMatrix` (drawing) and `Gear` (the look: colours, buttons, encoders, lettering).
+
+Tests (`tests/test_panel.gd`) and screenshots press things by id: `panel.center_of("fold")`, and `tools/shot.sh --input 150:interact,170:tap=track:4,180:tap=fold,190:key=M`.
 
 ## Work packages
 
@@ -380,4 +478,4 @@ The user wants to build songs with gear, not in an Ableton-style window: "I love
 
 - [x] A. Engine, binding, sounds and the renderer (2026-11-25). Verified by tests, renders and numbers only: nobody has listened to any of it yet. `src/music/` still holds the first prototype's one-bar, row-based song, driving the new API just enough to play.
 - [x] B. The song in the game (2026-11-25). `src/music/` is the real model (`Song`, `Track`, `Note`, `SongKey`, `Patch`, `Param`) and `Music` drives the engine's whole API: song files, patches, parameters by name, live notes and live recording. The game boots into `songs/lofi.json`; in the room the crowd glows with the keys. Verified by tests through the real engine (headless) and by screenshots. Nobody has listened to it or played it by hand yet, and live recording has only been exercised by a test. The interface for package C is under "The game-side interface".
-- [ ] C. The core groovebox panel
+- [x] C. The core groovebox, as gear (2026-11-25). `src/ui/` is the front of a piece of fantasy hardware: a console that is always there (tracks, a display over eight encoders that page through every parameter the engine describes, transport, the held effect, the master filter) and a 16 by 16 pad matrix that folds out above it with the sequencer's buttons. Everything on the package's list is in. Verified by tests that drive it with real mouse and key events through the real engine, and by screenshots of every state. Nobody has played it by hand or listened to anything yet, so feel is unjudged: how the pads respond to a real mouse, whether the gestures are the right ones, and whether a track written on it sounds good. How it works, every control and key, and the decisions made are under "How the core groovebox works".
