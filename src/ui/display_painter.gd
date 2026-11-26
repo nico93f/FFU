@@ -103,6 +103,12 @@ func _paint_song_list(glass: Rect2) -> void:
 	var shelf: SongShelf = _panel.shelf
 	var line: Rect2 = Rect2(glass.position + Vector2(8.0, 4.0), Vector2(glass.size.x - 16.0, 16.0))
 	var title: String = "LOAD A SONG      press the button under it"
+	if shelf.has_more_pages():
+		# The last button turns the page here, not CANCEL: say which page
+		# this is and how to put the list away.
+		var pages: Array = [shelf.page + 1, shelf.page_count()]
+		title = "LOAD A SONG   %d/%d      press the button under it" % pages
+		title += "      LOAD again to close"
 	_text(line, title, Gear.NORMAL, Gear.WARN, HORIZONTAL_ALIGNMENT_LEFT)
 	var font: Font = ThemeDB.fallback_font
 	var shown: Array[SongShelf.Entry] = shelf.shown()

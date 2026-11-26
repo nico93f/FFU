@@ -1,0 +1,19 @@
+{
+  "name": "Break snare",
+  "for": "snare",
+  "params": {
+    "level": 0.6,
+    "echo": 0,
+    "reverb": 0.12,
+    "vel_amp": 0.7,
+    "pitch": 215,
+    "sweep": 6,
+    "sweep_time": 0.05,
+    "body": 0.7,
+    "body_decay": 0.14,
+    "noise": 0.9,
+    "noise_decay": 0.22,
+    "noise_low": 1500,
+    "noise_high": 12000
+  }
+}

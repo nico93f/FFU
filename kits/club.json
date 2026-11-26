@@ -1,0 +1,13 @@
+{
+  "name": "Club",
+  "patches": {
+    "kick": "Club kick",
+    "snare": "Snappy snare",
+    "clap": "Tight clap",
+    "hat": "Closed hat",
+    "open_hat": "Tight open hat",
+    "tom": "Punchy tom",
+    "perc": "Shaker",
+    "cymbal": "Crash"
+  }
+}

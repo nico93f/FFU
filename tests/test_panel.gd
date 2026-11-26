@@ -490,14 +490,29 @@ func test_new_save_and_load() -> void:
 	_click("save")
 	eq(Song.list_files(SCRATCH).size(), 2, "which is saved to a file of its own")
 
+	# The list is a page at a time: while there are more songs than fit, the
+	# last button turns the page, and after the last page comes the first.
 	_click("load")
 	check(_panel.shelf.open, "LOAD shows the songs on the display")
+	var last: String = "soft:%d" % (PanelLayout.SLOTS - 1)
 	var titles: Array[String] = []
-	for entry: SongShelf.Entry in _panel.shelf.shown():
-		titles.append("%s %s" % [entry.tag, entry.title])
+	var pages: int = _panel.shelf.page_count()
+	for turn: int in pages:
+		eq(_panel.shelf.page, turn, "page %d of %d is showing" % [turn + 1, pages])
+		check(not _panel.shelf.shown().is_empty(), "and has songs on it")
+		for entry: SongShelf.Entry in _panel.shelf.shown():
+			titles.append("%s %s" % [entry.tag, entry.title])
+		if pages > 1:
+			_click(last)
+	check(_panel.shelf.open, "turning the pages leaves the list showing")
+	eq(_panel.shelf.page, 0, "and comes back round to the first")
 	check(titles.has("SAVED Panel test"), "the saved song is there: %s" % [titles])
-	check(titles.has("TEMPLATE Empty"), "and so are the templates")
-	_click("soft:%d" % titles.find("SAVED Panel test"))
+	var templates: PackedStringArray = Song.list_files(Song.TEMPLATE_DIR)
+	for template_path: String in templates:
+		var title: String = "TEMPLATE %s" % Song.load_file(template_path).name
+		eq(titles.count(title), 1, "%s is offered once, by its name: %s" % [template_path, titles])
+	eq(titles.size(), templates.size() + 2, "every template and both saved songs are offered")
+	_click("soft:%d" % _turn_to("SAVED Panel test"))
 	check(not _panel.shelf.open, "the button under a song loads it and puts the list away")
 	eq(Music.song.name, "Panel test", "the song is back")
 	var note: Note = Music.song.tracks[KEYS].note_at(3, C3 + 7)
@@ -505,9 +520,21 @@ func test_new_save_and_load() -> void:
 	if note != null:
 		eq(note.to_array(), [3, C3 + 7, 80, 4, 50], "as they were written")
 
+	# A list that fits on one page: the last button puts it away.
 	_click("load")
-	_click("soft:%d" % (PanelLayout.SLOTS - 1))
-	check(not _panel.shelf.open, "the last button puts the list away")
+	_panel.shelf.entries.resize(3)
+	_click(last)
+	check(not _panel.shelf.open, "the last button puts a short list away")
+	eq(Music.song.name, "Panel test", "and leaves the song alone")
+	# A list that does not: the last button is taken, so LOAD puts it away.
+	_click("load")
+	while not _panel.shelf.has_more_pages():
+		_panel.shelf.entries.append(_panel.shelf.entries[0])
+	_click(last)
+	check(_panel.shelf.open, "the last button of a long list turns the page")
+	eq(_panel.shelf.page, 1, "to the next one")
+	_click("load")
+	check(not _panel.shelf.open, "and LOAD again puts the list away")
 	eq(Music.song.name, "Panel test", "and leaves the song alone")
 	_click("load")
 	var template: int = -1
@@ -704,6 +731,18 @@ func _until(condition: Callable) -> bool:
 			return true
 		await get_tree().process_frame
 	return condition.call()
+
+
+## With the list of songs showing: turn its pages until one offers the song
+## with this tag and title, and return the place it is in (-1 if none does).
+func _turn_to(wanted: String) -> int:
+	for turn: int in _panel.shelf.page_count():
+		var shown: Array[SongShelf.Entry] = _panel.shelf.shown()
+		for slot: int in shown.size():
+			if "%s %s" % [shown[slot].tag, shown[slot].title] == wanted:
+				return slot
+		_click("soft:%d" % (PanelLayout.SLOTS - 1))
+	return -1
 
 
 func _empty_scratch() -> void:

@@ -1,0 +1,14 @@
+{
+  "name": "Tight open hat",
+  "for": "open_hat",
+  "params": {
+    "level": 0.3,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.35,
+    "tone": 7000,
+    "high_cut": 18000,
+    "metal": 0.3
+  }
+}
