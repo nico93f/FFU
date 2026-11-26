@@ -29,7 +29,7 @@ extends Node
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const VIEWS: Dictionary[String, Array] = {
-	"top": [Vector3(0.0, 11.0, 7.5), Vector3(0.0, 0.0, 1.0)],
+	"top": [Vector3(0.0, 5.7, 6.6), Vector3(0.0, 0.0, 2.0)],
 	"corner": [Vector3(8.6, 4.6, 7.9), Vector3(-1.0, 0.6, 0.5)],
 	"booth": [Vector3(0.0, 2.5, -4.6), Vector3(0.0, 0.7, 2.5)],
 	"floor": [Vector3(0.4, 1.0, 6.2), Vector3(0.0, 0.9, 0.0)],

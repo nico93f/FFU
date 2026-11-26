@@ -173,6 +173,9 @@ var _gait: float = 0.0
 var _lead: int = 0
 var _was_moving: bool = false
 var _still: float = 0.0
+## Every foot is planted and none wants to step, and where it stood then.
+var _feet_rest: bool = false
+var _rest_here: Transform3D
 var _support: Vector3
 
 var _hips: Vector3
@@ -341,6 +344,7 @@ func set_glow(glow: float) -> void:
 func settle() -> void:
 	var here: Transform3D = _here()
 	_placed = true
+	_feet_rest = false
 	_last_origin = here.origin
 	_last_yaw = here.basis.get_euler().y
 	_body_velocity = Vector3.ZERO
@@ -448,6 +452,12 @@ func _step_legs(here: Transform3D, back: Transform3D, delta: float) -> void:
 		return
 	var free: bool = airborne or _seat > 0.5
 	var moving: bool = speed > MOVING or absf(turn_rate) > TURNING
+	# Standing where it stood, on feet that have settled: nothing has
+	# changed, and most of a crowd is doing just that.
+	if _feet_rest and not moving and not free and here == _rest_here and treadmill == Vector3.ZERO:
+		_still += delta
+		return
+	_feet_rest = false
 	var cadence: float = _cadence()
 	if moving and not _was_moving:
 		# Set off at once, with the other foot from last time.
@@ -533,6 +543,9 @@ func _step_legs(here: Transform3D, back: Transform3D, delta: float) -> void:
 	if standing > 0:
 		_support /= standing
 		_support.y = 0.0
+	if standing == _legs.size() and stepping == 0 and not moving and _still > SETTLE_AFTER:
+		_feet_rest = true
+		_rest_here = here
 
 
 ## A foot comes down: the hips dip, and the hands jump.
@@ -776,7 +789,7 @@ func _move_arms(here: Transform3D, back: Transform3D, delta: float) -> void:
 		var ring: float = HAND_RING
 		if arm.reaching:
 			goal = arm.reach_at
-			fast = minf(REACH_FAST, 1.3 / delta)
+			fast = REACH_FAST if fine else minf(REACH_FAST, 1.3 / delta)
 			ring = REACH_RING
 		else:
 			var length: float = recipe.arm_length

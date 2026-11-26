@@ -410,6 +410,16 @@ func test_an_alien_between_the_camera_and_the_player_turns_see_through() -> void
 	)
 	var solid: Callable = func() -> bool: return alien.faded() == 1.0
 	check(await _until(solid), "and comes back when the view is clear")
+
+	# Right beside the lens, though not between it and the player.
+	var beside: float = other.radius + 0.6
+	stand_in.position = other.home + Vector3(3.0, 0.0, beside)
+	camera.look_at_from_position(
+		other.home + Vector3(0.0, other.tall * 0.5, beside), stand_in.position
+	)
+	var ghostly: Callable = func() -> bool: return other.faded() < 0.8
+	check(await _until(ghostly), "one right in front of the lens fades too")
+	check(other.faded() > Crowd.SEE_THROUGH - 0.01, "but never away altogether")
 	Music.set_playing(false)
 
 

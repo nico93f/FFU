@@ -48,7 +48,7 @@ const SPOT_TRIES: int = 40
 const FLOOR_HOLDS: int = 14
 ## How many of them face the stage (give or take `FACING_SPREAD`); the rest
 ## face anywhere.
-const FACE_STAGE: float = 0.65
+const FACE_STAGE: float = 0.45
 const FACING_SPREAD: float = 0.6
 
 ## Nearer the camera than `NEAR`, an alien is run every frame, with
@@ -78,6 +78,9 @@ const AWARE: float = 4.4
 ## counts as between when it is this near the line from one to the other.
 const SEE_THROUGH: float = 0.28
 const IN_THE_WAY: float = 0.3
+## An alien this near the camera (its edge, in metres) is as see-through as
+## it gets, and from this far it is all there.
+const FILLS_THE_PICTURE: Vector2 = Vector2(0.4, 1.3)
 ## How many physics bodies there are to lend, and how often they are handed
 ## round.
 const BODIES: int = 16
@@ -94,7 +97,7 @@ var floor_area: Rect2 = Rect2(-4.0, -4.0, 8.0, 8.0)
 var hall: Rect2 = Rect2(-8.0, -8.0, 16.0, 16.0)
 var lane: Vector2 = Vector2.ZERO
 var keep_clear: Array[Vector3] = []
-## Where the music comes from: most of them face it.
+## Where the music comes from: many of them face it.
 var stage: Vector3 = Vector3.INF
 ## Whom they notice. Found by itself if nobody says.
 var player: Node3D = null
@@ -200,8 +203,8 @@ func _process(delta: float) -> void:
 	DanceClock.now().tick(delta)
 	glow = Music.level(&"keys") * KEYS_GLOW
 	RenderingServer.global_shader_parameter_set(GLOW, glow)
-	if player == null and Engine.get_process_frames() % 20 == 0:
-		player = _find_player()
+	if not is_instance_valid(player):
+		player = _find_player() if Engine.get_process_frames() % 20 == 0 else null
 
 	var who: Vector3 = Vector3.ZERO
 	var moving: Vector3 = Vector3.ZERO
@@ -315,7 +318,7 @@ func _rank(camera: Camera3D, who: Vector3) -> void:
 
 
 ## Whoever stands between the camera and the player turns see-through, and
-## so does anybody the camera is all but inside.
+## so does anybody right in front of the lens.
 func _clear_the_view(eye: Vector3, who: Vector3) -> void:
 	var from: Vector2 = Vector2(eye.x, eye.z)
 	var along: Vector2 = Vector2(who.x, who.z) - from
@@ -327,10 +330,16 @@ func _clear_the_view(eye: Vector3, who: Vector3) -> void:
 		# Not if it stands beside or behind the player, and not if the line
 		# passes over its head.
 		var line_height: float = lerpf(eye.y, who.y + 0.9, part)
-		var amount: float = 1.0
-		if part < 0.9 and line_height < alien.position.y + alien.tall + 0.2:
-			amount = lerpf(SEE_THROUGH, 1.0, smoothstep(0.0, IN_THE_WAY, off))
-		alien.fade_to(amount)
+		var top: float = alien.position.y + alien.tall + 0.2
+		var clear: float = 1.0
+		if part < 0.9 and line_height < top:
+			clear = smoothstep(0.0, IN_THE_WAY, off)
+		# Right in front of the lens it fills the picture, wherever the
+		# player is.
+		if eye.y < top:
+			var close: float = at.distance_to(from) - alien.radius
+			clear = minf(clear, smoothstep(FILLS_THE_PICTURE.x, FILLS_THE_PICTURE.y, close))
+		alien.fade_to(lerpf(SEE_THROUGH, 1.0, clear))
 
 
 # --- the player ---
