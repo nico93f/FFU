@@ -9,6 +9,8 @@ var drums: DrumMachine
 var player: Player
 var rig: CameraRig
 var hud: Hud
+## The things lying about, and the keys for playing with them.
+var sandbox: Sandbox
 ## Everything in the room that can be walked up to and focused on.
 var gear: Array[Focusable] = []
 ## What the player is focused on, or null while they walk.
@@ -39,6 +41,9 @@ func _ready() -> void:
 	player.position = PartyRoom.SPAWN_POSITION
 	add_child(player)
 
+	sandbox = Sandbox.new(player)
+	add_child(sandbox)
+
 	rig = CameraRig.new()
 	rig.target = player
 	add_child(rig)
@@ -48,19 +53,25 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var near: Focusable = nearest_in_reach()
-	# The player glances at whatever they could use from here.
+	# The player glances at whatever they could use from here: a piece of
+	# gear, or the thing they would grab.
+	var sight: Vector3 = player.grabber.sight()
 	if near != null and focused == null:
 		player.body.watch(near.global_position + Vector3(0.0, 1.0, 0.0))
+	elif sight != Vector3.INF and focused == null:
+		player.body.watch(sight)
 	else:
 		player.body.look_around()
 	if focused != null:
 		hud.set_prompt(focused.hint())
-	elif near != null:
-		hud.set_prompt(near.prompt())
+		return
+	# On foot: what the hands can do, and under it the sandbox's keys.
+	var hands: String = player.grabber.hint()
+	if near != null:
+		hands = "%s      %s" % [near.prompt(), hands]
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		hud.set_prompt("click to look around      WASD  move")
-	else:
-		hud.set_prompt("")
+		hands = "click to look around      WASD  move      %s" % hands
+	hud.set_prompt("%s\n%s" % [hands, sandbox.hint()])
 
 
 ## What is focused on sees keys first and takes the ones it uses: at the
@@ -96,6 +107,8 @@ func nearest_in_reach() -> Focusable:
 func focus(thing: Focusable) -> void:
 	if focused != null:
 		leave()
+	# Nothing is carried to a piece of gear: it goes over the shoulder.
+	player.grabber.clear_hands()
 	focused = thing
 	thing.enter(player, rig)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

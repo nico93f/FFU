@@ -65,7 +65,9 @@ func _build_shell() -> void:
 	var width: float = HALF_WIDTH * 2.0
 	var depth: float = HALF_DEPTH * 2.0
 	_place(Shapes.solid_box(Vector3(width, WALL, depth), ground), Vector3(0.0, -WALL / 2.0, 0.0))
-	_place(Shapes.box(Vector3(width, WALL, depth), wall), Vector3(0.0, HEIGHT + WALL / 2.0, 0.0))
+	_place(
+		Shapes.solid_box(Vector3(width, WALL, depth), wall), Vector3(0.0, HEIGHT + WALL / 2.0, 0.0)
+	)
 	for side: float in [-1.0, 1.0]:
 		_place(
 			Shapes.solid_box(Vector3(WALL, HEIGHT, depth), wall),

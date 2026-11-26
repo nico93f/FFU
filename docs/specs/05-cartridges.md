@@ -1,6 +1,6 @@
 # Iteration 5: cartridges (using the things found in the wild)
 
-**Draft.** Notes from a brainstorm with the user on 2026-11-26. Not started: it begins when iteration 4 is done and the user is playtesting it. Work packages are still to be written, and the open points at the end need settling (or deciding and flagging) first.
+**Draft.** Notes from a brainstorm with the user on 2026-11-26. Not started: it begins when iteration 4 is done and the user is playtesting it, and the user has said to go ahead then. Work packages are still to be written; the open points at the end are to be decided and flagged, not asked.
 
 ## The idea, in the user's words
 
@@ -18,9 +18,25 @@ Design it for a player who knows music, like the user. The sidekick that helps p
 - **Empty cartridges are infinite.** Plug an empty one into an instrument and save: it now holds what the instrument was doing, and "that cartridge is yours forever".
 - **You name them.** "Sick funky bass line", "INSANE SAW BASS AND SUB BASS DROP".
 - **A library** where you store and organise them, and grow your collection.
+- **A cartridge holds what its instrument can hold** (answered 2026-11-26): "knob values, and 1 to 4 or 6 bars or whatever an instrument can hold. The cartridge will store what the instrument can do". Instruments will grow more complex ("imagine our own Serum version with wavetables, a sick hardware and screen with the waves dancing like in Serum"), and their cartridges grow with them. So a cartridge belongs to a kind of instrument.
+- **Instruments make loops, the laptop makes the song.** "In the instrument you can build loops of a few bars. Then you need to go to the laptop and build the song from those patterns." The laptop is not part of this iteration unless the user says so.
 - This is what joins the two kinds of player: the deep instruments stay deep, and a cartridge makes them idiot-proof for someone with no theory.
 
 The user's walk-through: you find a drum and bass drum pattern and a chord progression in the wild. You plug them into the drum machine and the keyboard, and it already sounds great. You take the cartridges out and store them in your collection. You take two empty cartridges, plug them in, change the patterns a bit, save, name the new ones "My sick drum & bass pattern", and store those too.
+
+## The rack, and duplicating instruments (the user, later the same day)
+
+- **You can always duplicate an instrument.** "Is a power this character has, you can instantiate another instrument of the same kind in a funny way, so you can just add more and more keyboards (or drum machines or synths or whatever) which at the end of the day are just patterns and tracks without real limit... you can always listen to them alone or together with a different instrument."
+- **The song is cartridges in a rack.** "To create a song you have to actually store everything as cartridges and plug them somewhere, and then you can arrange them, so when the song is playing you see the cartridges lighting up in some kind of rack where the whole song is composed with actual objects you can look at how it highlights what's playing and the whole song is just playing patterns on top of the other at different moments."
+- **Live on top.** "You can always play any instrument on top like playing live, or making FX over the whole song like slowdowns, only bass frequencies, only high frequencies, you know typical live set DJ style."
+
+- **Several of each instrument lie around the room**, instead of the player spawning them (the user's later thought: "maybe just having a few keyboards and a few drum machines laying around, and a few of every instrument is even better than magically spawning instruments").
+- **Physical first, shortcuts later.** "We will need shortcuts for a lot of things, but I don't care about that now, I want to play with the wackiness of doing everything hard and physical and real world interactions and then replace only what's not fun, what's fun about that wacky way of building music stays." So do not add menus or shortcuts to save the player steps in a first pass.
+- **Go-ahead:** "I think we have a good shared vision, you are good to run the first iteration of this when the time comes (while I playtest the characters) so you can give me a good enough iteration to iterate later with real feedback." Open points below are to be decided by whoever builds it and reported, not asked.
+
+What this asks of the engine, which today has exactly eleven tracks and one pattern each: tracks without a fixed count, patterns that change on the bar, and whole-song effects (the master filter exists; a slowdown does not). This replaces the "laptop" as the place where the song is arranged, unless the user says the laptop is something else.
+
+Not settled: whether the rack arrives with this iteration or is the next one; how a rack shows time; what you hear from an instrument while the rack is playing the same part.
 
 ## Agreed in the brainstorm ("agree with pretty much all, that would be a great first iteration to grow from")
 
@@ -34,7 +50,8 @@ The user's walk-through: you find a drum and bass drum pattern and a chord progr
 
 ## Open
 
-- **How much a cartridge holds.** A whole instrument (the drum machine's kit, eight patterns and knobs; all three of the keyboard's tracks), or one part (just the bass line with its sound, just a hat pattern, just a kick sound)? The user's examples include both sizes. Proposed rule: a cartridge overrides exactly what is on it, and found ones may be small.
+- **The keyboard holds three parts today** (bass, keys, lead). If a cartridge is the whole instrument, plugging a bass line into it replaces the chords too. Proposed: one instrument, one part. The same keyboard object stands in the room three times, one for each track, so a bass cartridge goes into the bass keyboard. That also matches "infinite gear" and later instruments such as a wavetable synth.
+- **Cartridges as the laptop's building blocks** (an idea, for when the laptop is designed): a section of the song is which cartridge is in which instrument.
 - **Tempo and swing.** Proposed: they travel with a drum machine cartridge, because those knobs are on the drum machine.
 - **The arpeggio:** a fixed pattern, or a tool that arpeggiates whatever chord is playing.
 - **Effects as cartridges** (the user's "bosses give you sick fx"): where they plug in.

@@ -19,6 +19,9 @@ const TURN_SPEED: float = 11.0
 ## frame, so that it can be turned down for everything at once). This is how
 ## much harder than real it pulls on the player, to make a jump snappy.
 const GRAVITY_FEEL: float = 2.25
+## However little gravity the world has left, the player is pulled down by at
+## least this much (m/s2), so that a jump at no gravity at all still ends.
+const LEAST_PULL: float = 1.3
 const JUMP_SPEED: float = 6.5
 ## Letting go of jump on the way up cuts the jump short.
 const JUMP_CUT: float = 0.45
@@ -28,17 +31,43 @@ const JUMP_EARLY: float = 0.12
 const JUMP_LATE: float = 0.1
 const RADIUS: float = 0.32
 const HEIGHT: float = 1.5
+## Carrying the heaviest thing there is, the player walks and jumps this
+## much of their usual.
+const LADEN_PACE: float = 0.42
+const LADEN_JUMP: float = 0.5
+## How hard the player can push a thing they walk into, in newtons, and the
+## weight that stands on a thing they stand on, in kilograms.
+const PUSH: float = 280.0
+const WEIGHT: float = 45.0
+## How hard a ball underfoot is squeezed out sideways, against that weight.
+const SLIP: float = 0.8
 
 ## Direction the camera looks along, as a yaw. Movement input is relative to it.
 var view_yaw: float = 0.0
 ## At a piece of gear, and not walking. On a seat or standing: see `sit`.
 var seated: bool = false
 var body: PlayerBody
+## The player's hands on the things in the room.
+var grabber: Grabber
+## The weight of what is carried: 0 none, 1 the heaviest thing there is.
+## `Grabber` sets it.
+var burden: float = 0.0
+## Winding up a throw: the body turns to where the camera looks.
+var aiming: bool = false
 
 var _on_a_seat: bool = false
 var _jump_wanted: float = 0.0
 var _off_floor: float = 0.0
 var _jumping: bool = false
+## Standing on a thing, which may roll away at any moment.
+var _on_a_thing: bool = false
+## Where the player was when the last physics frame ended: somewhere else
+## now, they were put there, and nothing known about the floor still holds.
+var _left_at: Vector3 = Vector3.INF
+## Physics frames left in which the player may not rest (see `_resting`).
+var _restless: int = 0
+## Physics frames left in which the things do not feel the player.
+var _unfelt: int = 0
 
 
 func _init() -> void:
@@ -49,15 +78,29 @@ func _init() -> void:
 	collider.shape = shape
 	collider.position.y = HEIGHT / 2.0
 	add_child(collider)
+	collision_layer = Layers.PLAYER
+	collision_mask = Layers.PLAYER_SEES
+	# Only the room carries the player along or throws them off: a thing that
+	# rolls under their feet does not.
+	platform_floor_layers = Layers.WORLD
+	platform_wall_layers = 0
 	body = PlayerBody.new()
 	add_child(body)
+	grabber = Grabber.new(self)
+	add_child(grabber)
+	Gravity.changed.connect(_on_gravity_changed)
 
 
 func _physics_process(delta: float) -> void:
+	if _unfelt > 0:
+		_unfelt -= 1
+		if _unfelt == 0:
+			collision_layer = Layers.PLAYER
 	if seated:
 		velocity = Vector3.ZERO
 		body.airborne = false
 		body.seated = _on_a_seat
+		grabber.advance(delta)
 		body.advance(delta)
 		return
 
@@ -65,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		Controls.MOVE_LEFT, Controls.MOVE_RIGHT, Controls.MOVE_FORWARD, Controls.MOVE_BACK
 	)
 	var direction: Vector3 = Basis(Vector3.UP, view_yaw) * Vector3(input.x, 0.0, input.y)
-	var target: Vector3 = direction * WALK_SPEED
+	var target: Vector3 = direction * WALK_SPEED * lerpf(1.0, LADEN_PACE, burden)
 	var grounded: bool = is_on_floor()
 	var rate: float = SPEED_UP if direction.length_squared() > 0.01 else SLOW_DOWN
 	if not grounded:
@@ -81,24 +124,123 @@ func _physics_process(delta: float) -> void:
 	if grounded:
 		_jumping = false
 	else:
-		velocity += get_gravity() * GRAVITY_FEEL * delta
+		velocity += _pull() * delta
 	if _jump_wanted > 0.0 and _off_floor <= JUMP_LATE and not _jumping:
-		velocity.y = JUMP_SPEED
+		velocity.y = JUMP_SPEED * lerpf(1.0, LADEN_JUMP, burden)
 		_jump_wanted = 0.0
 		_jumping = true
 	elif _jumping and velocity.y > 0.0 and not Input.is_action_pressed(Controls.JUMP):
 		velocity.y *= JUMP_CUT
 		_jumping = false
-	move_and_slide()
+	_restless = maxi(_restless - 1, 0)
+	_weigh_down(grounded)
+	# Pressed down onto a thing, the player would pin it to the floor.
+	floor_snap_length = 0.0 if _on_a_thing else 0.1
+	if _resting(direction):
+		velocity = Vector3.ZERO
+	else:
+		var wanted: Vector3 = velocity
+		move_and_slide()
+		_shove(wanted, delta)
 
-	if direction.length_squared() > 0.01:
-		var facing: float = atan2(-direction.x, -direction.z)
+	if aiming or direction.length_squared() > 0.01:
+		var facing: float = view_yaw if aiming else atan2(-direction.x, -direction.z)
 		body.rotation.y = lerp_angle(body.rotation.y, facing, 1.0 - exp(-TURN_SPEED * delta))
 	# A step off a kerb is not a fall: the legs only let go after a moment
 	# in the air, or at once on a jump.
 	body.airborne = not is_on_floor() and (_jumping or _off_floor > 0.08)
 	body.seated = false
+	grabber.advance(delta)
 	body.advance(delta)
+	_left_at = global_position
+
+
+## Standing still on the floor with empty hands, the player's body is left
+## exactly where it is. To the physics engine a body that is moved every
+## frame, even by nothing, is a moving body, and every thing that touches it
+## stays awake.
+func _resting(direction: Vector3) -> bool:
+	return (
+		is_on_floor()
+		and global_position.is_equal_approx(_left_at)
+		and not _on_a_thing
+		and _unfelt == 0
+		and _restless == 0
+		and _jump_wanted <= 0.0
+		and not aiming
+		and not grabber.is_holding()
+		and direction.length_squared() < 0.0001
+		and velocity.length_squared() < 0.0004
+	)
+
+
+## A body at rest is not told that gravity changed.
+func _on_gravity_changed(_level: float) -> void:
+	_restless = 3
+
+
+## What pulls the player down: the world's gravity, made snappy, and never
+## quite nothing.
+func _pull() -> Vector3:
+	var pull: Vector3 = get_gravity() * GRAVITY_FEEL
+	if pull.length() < LEAST_PULL:
+		return Vector3.DOWN * LEAST_PULL
+	return pull
+
+
+## A thing the player stands on feels their weight where they stand on it:
+## a ball rolls out from under them, a chair tips. Not all of it on something
+## light, which would be fired out from under them like a pip.
+func _weigh_down(grounded: bool) -> void:
+	_on_a_thing = false
+	if not grounded:
+		return
+	var under: KinematicCollision3D = move_and_collide(Vector3.DOWN * 0.06, true)
+	if under == null:
+		return
+	var thing: Thing = under.get_collider() as Thing
+	if thing == null or thing.held:
+		return
+	_on_a_thing = true
+	thing.sleeping = false
+	var weight: float = minf(WEIGHT, thing.mass * 3.0 + 5.0) * get_gravity().length()
+	var where: Vector3 = under.get_position() - thing.global_position
+	thing.apply_force(Vector3.DOWN * weight, where)
+	if thing.kind.round:
+		# Nobody stands on a ball: it squirts out one way and they slide off
+		# the other.
+		var away: Vector3 = Vector3(-where.x, 0.0, -where.z)
+		if away.length() < 0.02:
+			away = body.global_transform.basis.z
+		away = away.normalized()
+		thing.apply_central_force(away * weight * SLIP)
+		velocity -= away * SLIP * 0.1
+
+
+## Push the things the player walked into, as hard as a person can and no
+## harder: a chair is knocked along at walking speed, a bass bin creeps, and
+## either way the player goes no faster than what they push.
+func _shove(wanted: Vector3, delta: float) -> void:
+	for index: int in get_slide_collision_count():
+		var hit: KinematicCollision3D = get_slide_collision(index)
+		var thing: Thing = hit.get_collider() as Thing
+		if thing == null or thing.held:
+			continue
+		var into: Vector3 = -hit.get_normal()
+		var where: Vector3 = hit.get_position() - thing.global_position
+		into.y = 0.0
+		if into.length_squared() < 0.01:
+			continue
+		into = into.normalized()
+		var closing: float = wanted.dot(into) - thing.linear_velocity.dot(into)
+		if closing <= 0.0:
+			continue
+		var push: float = minf(thing.mass * closing, PUSH * delta)
+		thing.apply_impulse(into * push, where)
+		# Held up by what they push: no faster than it now goes.
+		var pace: float = thing.linear_velocity.dot(into) + push / thing.mass
+		var mine: float = velocity.dot(into)
+		velocity += into * (clampf(minf(wanted.dot(into), pace), 0.0, INF) - mine)
 
 
 ## Stop walking and settle at `seat`: a transform at floor level whose -Z is
@@ -109,7 +251,7 @@ func sit(seat: Transform3D, on_a_seat: bool = true) -> void:
 	_on_a_seat = on_a_seat
 	_jumping = false
 	velocity = Vector3.ZERO
-	global_transform = seat
+	_jump_to(seat)
 	body.rotation.y = 0.0
 	body.settle()
 
@@ -118,5 +260,15 @@ func sit(seat: Transform3D, on_a_seat: bool = true) -> void:
 func stand(spot: Vector3) -> void:
 	seated = false
 	body.rotation.y = global_rotation.y
-	global_transform = Transform3D(Basis.IDENTITY, spot)
+	_jump_to(Transform3D(Basis.IDENTITY, spot))
 	body.settle()
+
+
+## Be somewhere else at once. To the physics engine a body that moves a
+## metre in one frame is a body moving at sixty metres a second, and whatever
+## it touched on the way would be hit like that: so for a few frames the
+## things do not feel the player at all.
+func _jump_to(place: Transform3D) -> void:
+	collision_layer = 0
+	_unfelt = 3
+	global_transform = place

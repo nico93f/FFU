@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 Controls="*res://src/core/controls.gd"
 Music="*res://src/music/music.gd"
+Gravity="*res://src/core/gravity.gd"
 DevCapture="*res://dev/capture.gd"
 
 [display]
@@ -31,9 +32,20 @@ window/stretch/aspect="expand"
 
 gdscript/warnings/untyped_declaration=2
 
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="player"
+3d_physics/layer_3="things"
+3d_physics/layer_4="guests"
+3d_physics/layer_5="view"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/simulation/velocity_steps=16
+jolt_physics_3d/simulation/position_steps=4
+jolt_physics_3d/simulation/sleep_velocity_threshold=0.05
 
 [rendering]
 

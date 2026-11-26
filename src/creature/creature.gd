@@ -17,6 +17,7 @@ extends Node3D
 ## - `watch(point)`: look at something; `look_around()` to stop;
 ## - `reach(hand, point)`: send a hand to a point in the world, the arm
 ##   stretching as far as it must; `release(hand)` lets it swing again;
+##   `hold(hand, point)` puts it there at once, for a hand that carries;
 ## - `add_motion(motion)`: layer a `CreatureMotion` (a dance) on top.
 ##
 ## It animates itself every frame. Something that moves it in physics frames
@@ -257,6 +258,17 @@ func reach(hand: int, point: Vector3) -> void:
 	if hand >= 0 and hand < _arms.size():
 		_arms[hand].reaching = true
 		_arms[hand].reach_at = point
+
+
+## Put a hand at a point in the world this instant and keep it there, with
+## no spring: for a hand locked to something it carries. Call it every frame
+## before `advance`. `release` lets it go, as after `reach`.
+func hold(hand: int, point: Vector3) -> void:
+	if hand >= 0 and hand < _arms.size():
+		_arms[hand].reaching = true
+		_arms[hand].reach_at = point
+		_arms[hand].at = point
+		_arms[hand].speed = Vector3.ZERO
 
 
 ## Let a hand go back to swinging; with no hand named, all of them. It

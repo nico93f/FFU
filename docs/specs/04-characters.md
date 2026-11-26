@@ -70,12 +70,12 @@ After A, on its player. Added 2026-11-26 from the user's second message:
 
 > "The way characters in big walk grab object is so fucking funny on itself that you grabbing things from the world is a great feature because it's instantly funny. How they put it above its head with rapid movements, it just fucking works. I want that. Put a few things in the world like a disco ball, a plastic chair, random stuff, and let me grab them like that and release it somewhere. Also we need real physics for those objects because dropping them and having a real world feeling of throwing an object with that size and that weight could have some hilarious moment, specially if the NPCs and rest of the world also collide in a realistic way."
 
-- [ ] Things in the room to grab, all built from primitives, each a real rigid body with a believable size, weight, friction and bounce: a disco ball, a plastic chair, and a handful of other party junk of clearly different sizes and weights. They collide with the room, with each other and with the player.
-- [ ] Grabbing the Big Walk way: both noodle arms shoot out to the thing, snatch it and whip it up over the head with rapid movement, and it is carried there. Find out exactly how Big Walk does it (the reach, the snatch, how the held thing wobbles, how walking changes) before deciding anything.
-- [ ] Letting go: put it down, drop it, or throw it, and the throw must feel like that size and that weight (a chair tumbles and clatters, a disco ball thuds and rolls, something light floats off). Heavy things should show in the body carrying them.
-- [ ] Gravity is one thing for the whole world, and can change: anything that falls reads the world's gravity every physics frame, never a constant of its own, so that lowering it makes the player, the things (and later the aliens) float together. A sandbox control turns it down to low and to almost nothing and back, smoothly.
-- [ ] Sandbox controls (keys shown in the hints): make another random thing appear, change gravity, put everything back. The room is the user's playground for trying these mechanics; it is not a level.
-- [ ] Cost: resting things must sleep; measure the frame time with 50 and 200 things in the room and write the numbers down.
+- [x] Things in the room to grab, all built from primitives, each a real rigid body with a believable size, weight, friction and bounce: a disco ball, a plastic chair, and a handful of other party junk of clearly different sizes and weights. They collide with the room, with each other and with the player.
+- [x] Grabbing the Big Walk way: both noodle arms shoot out to the thing, snatch it and whip it up over the head with rapid movement, and it is carried there. Find out exactly how Big Walk does it (the reach, the snatch, how the held thing wobbles, how walking changes) before deciding anything.
+- [x] Letting go: put it down, drop it, or throw it, and the throw must feel like that size and that weight (a chair tumbles and clatters, a disco ball thuds and rolls, something light floats off). Heavy things should show in the body carrying them.
+- [x] Gravity is one thing for the whole world, and can change: anything that falls reads the world's gravity every physics frame, never a constant of its own, so that lowering it makes the player, the things (and later the aliens) float together. A sandbox control turns it down to low and to almost nothing and back, smoothly.
+- [x] Sandbox controls (keys shown in the hints): make another random thing appear, change gravity, put everything back. The room is the user's playground for trying these mechanics; it is not a level.
+- [x] Cost: resting things must sleep; measure the frame time with 50 and 200 things in the room and write the numbers down.
 
 ### E. Everything together
 
@@ -231,6 +231,183 @@ All first guesses, none locked.
 
 Nobody has steered it by hand. Whether walking feels responsive, whether the camera's lag and nearness are pleasant with a real mouse, whether the body's wobble is funny or tiring after ten minutes: all judged from still frames a few frames apart. The low-gravity jump has been seen in stills and tested for height and length only.
 
+## As built by package D
+
+The things are `src/props/`, the world's gravity and the physics layers are `src/core/gravity.gd` and `src/core/layers.gd`, and `dev/things.tscn` is for looking at all of it.
+
+### The controls
+
+On foot. The mouse looks around, so its buttons are the hands, as in Big Walk; F and R do the same beside WASD.
+
+| | Nothing in the hands | Thing over the head | Thing at the chest | Too heavy (hangs low) |
+|---|---|---|---|---|
+| **F** or left mouse (`grab`) | Grab what is nearest in front and in reach. With nothing there, the arms shoot out and come back. | Lower it to the chest. | Lift it over the head again. | Tries, and it sinks back. |
+| **R** or right mouse, tapped (`let_go`) | | Drop it: it goes out in front of the head and falls. | Put it down: it is lowered until it touches something. | Put it down. |
+| **R** held, then let go | | Throw it, overhand. | Kick it. | Heave it. |
+
+- Holding R for more than 0.18 s winds up: the body turns to where the camera looks, so the mouse aims. The longer it is held (up to 0.45 s more), the harder the throw, from 55% to all of it. F while winding up calls it off.
+- **T** makes another random thing fall in front of the player, **G** takes gravity from normal to low to nearly none and back, **H** puts everything back where it started. The actions are `new_thing`, `gravity_next` and `put_back`. T, G and H were bound to nothing.
+- The hints at the top of the screen have two lines while walking: what the hands can do right now ("F  grab the plastic chair"), and the sandbox's keys with the gravity it is at.
+- What would be grabbed has a yellow edge, and the player looks at it. It is whatever is nearest to the chest within 1.7 m (to its surface) and not behind the player; of two equally near, the one more nearly straight ahead.
+- Sitting down at the booth or stepping up to an instrument with something in the hands tosses it over the shoulder first.
+- A mouse click only counts as a grab once the mouse has been taken for looking around: the first click is still the one that takes it.
+
+### The moves, and where they come from
+
+From the reference (`docs/reference/big-walk.md`, "Seen in footage"):
+
+- **The lift.** From the hands being on it to over the head: 0.1 s (`Grabber.LIFT_TIME`), eased so that 70% of the way is covered in the first third. No wind-up and no overshoot. It goes up one side of the body (alternating sides) with half a turn on the way, arrives tilted by about ten degrees and is level one film frame later. Then it does not move: it sits rigid above the head, its underside 0.2 m over the crown, on arms held up in a V. The body does nothing.
+- **The reach before it** is 0.07 s: both arms shoot out to the thing, as far as they must (Big Walk's taker has its arms at full stretch after 67 ms). From the press to overhead is 0.17 s plus a frame or two for the key to arrive; the test allows 0.25 s.
+- **The throw**: the thing is cocked back behind the head while R is held; on letting go the arms push up and forward for two frames, it leaves at 32 degrees, and the arms stay stretched along the throw for 0.16 s.
+- **The kick**: the thing is held out at arm's length and low while R is held; on letting go it is gone at once, at 45 degrees, the leg is at chest height two frames later and down after about eight, the body hops, the arms are thrown back and it lands leaning back. A kick sends a thing further than a throw, as the guides say it does.
+- **Letting go**: the arms fly out to a T for a tenth of a second and then relax. That is the one spring.
+- **Weight shows in where the thing hangs**, as with Big Walk's heavy ball: the bass bin is not lifted at all but hugged low in front, leaning back against it.
+- One thing in the hands at a time.
+
+Designed here, because no footage shows them:
+
+- **Picking up from the floor** is the same lift, started from wherever the thing lies and however it lies: it is upright by the time it is overhead.
+- **Lowering and lifting again** (F with something held) is the lift backwards in 0.07 s, and the lift again. Big Walk carries at the chest and raises on a button; ours goes straight overhead, because that is the move the user asked for, and the chest is the second place. Lifting can be done over and over.
+- **Putting down** lowers the thing in front until it touches something (the floor, or another thing: they stack) and lets go of it at rest. **Dropping** from over the head pushes it out in front and lets it fall from there.
+- **Too heavy**: over 10 kg a thing rests on the head, squashes the body and half closes its eyes (the keg). The bass bin (30 kg) hangs low, more than halves the walking speed and halves the jump. Speed and jump follow `ThingKind.burden()`, 0 at 4 kg to 1 at 30 kg.
+- **Grabbing at nothing** is a small move of its own: the arms shoot out to full stretch and come back.
+
+### The things
+
+Eight kinds, in `src/props/thing_kinds.gd`. Weights are real ones, more or less. "Thrown" is how far a full overhand throw from standing lands, and where it comes to rest.
+
+| Thing | Size | Weight | Thrown: lands, rests | How it behaves |
+|---|---|---|---|---|
+| pizza box | 0.44 m square, flat | 0.35 kg | 8.0 m, 8.5 m | flies flat and spinning, slides |
+| beach ball | 0.72 m across | 0.25 kg | 5.6 m, 5.9 m | fast off the hands, stopped by the air, floats down, bounces high |
+| pool ring | 1.18 m across | 0.4 kg | 6.6 m, 6.9 m | light and bouncy; a real ring, so it falls over heads and cones |
+| traffic cone | 0.55 m tall | 1.8 kg | 7.1 m, 7.7 m | rubbery, tumbles |
+| plastic chair | 0.9 m tall | 2.8 kg | 6.2 m, 7.7 m | tumbles end over end, lands on its legs and falls over |
+| disco ball | 0.6 m across | 7 kg | 3.9 m, 6.9 m | thuds, and rolls on for three metres |
+| keg | 0.62 m tall | 13 kg | 2.5 m, 2.4 m | sits on the head; lands with a thud, sometimes upright |
+| bass bin | 0.8 m tall | 30 kg | 1.4 m, 1.9 m | carried low; a heave tips it onto its face |
+
+- A throw leaves the hands at `9.5 / (1 + mass / 7)` m/s (a kick at `11.5 / ...`), on top of the player's own speed: a pizza box at 9 m/s, a chair at 6.8, a keg at 3.3, the bass bin at 1.8. Each kind has its own spin (`tumble`): the chair end over end, the pizza box like a frisbee.
+- What makes a thing feel light is not only its mass: `drag` (what the air takes from its speed every second) and `floaty` (how much the air holds it up) are what make the beach ball float.
+
+### How to make a new thing
+
+One function in `ThingKinds`, and its id in `ThingKinds.IDS`:
+
+```gdscript
+static func _crate() -> ThingKind:
+	var kind: ThingKind = ThingKind.new(&"crate", "bottle crate")
+	kind.mass = 4.0
+	kind.friction = 0.6
+	kind.bounce = 0.15
+	kind.tumble = Vector3(-4.0, 0.0, 1.0)
+	kind.box(Vector3(0.4, 0.3, 0.3), ThingKind.at(Vector3(0.0, 0.15, 0.0)), Color(0.9, 0.2, 0.1))
+	return kind
+```
+
+Parts are `box`, `ball`, `tube` (a cylinder, or with two radii a cone) and `ring`, written where they are when the thing stands on the floor, -Z its front. Each part is drawn and, unless told otherwise (`solid` false), is a collision shape too; `kind.solid(shape, place)` adds a shape that is not drawn. `finish()` (called by `ThingKinds.named`) centres it. What can be set: `mass`, `friction`, `bounce`, `drag`, `spin_drag`, `floaty`, `tumble`, `round` (hands go on its surface, and nobody can stand on it), `carry` (`OVERHEAD`, or `LOW` for what is too heavy to lift).
+
+A kind's look is **one mesh with one surface**, and every kind uses the **one material** (`shaders/thing.gdshader`): the colour of each part is in the mesh's vertex colours, and how much it shines in their alpha (1 is mirror tiles, which is all the disco ball is). A `Thing` is two nodes, a `RigidBody3D` and a `MeshInstance3D`, with its collision shapes added to the body directly, and nothing of its own: mesh, shapes and physics material are the kind's. It has no script that runs every frame.
+
+### The physics
+
+- **Layers** are named in `src/core/layers.gd` (and in `project.godot` for the editor):
+
+| Layer | Name | Who is on it | What it is stopped by |
+|---|---|---|---|
+| 1 | `WORLD` | what never moves: the room's shell, the gear, today the guests' colliders | |
+| 2 | `PLAYER` | the player's capsule, and the shapes of what they carry | world, things, guests |
+| 3 | `THINGS` | every `Thing` | world, player, things, guests |
+| 4 | `GUESTS` | nobody yet: for the guests when they become physical (package E) | `Layers.GUEST_SEES` |
+| 5 | `VIEW` | what the camera stays in front of (`CameraRig.BLOCKS_VIEW`): the room's shell | |
+
+- **The player and the things.** The player is a kinematic body, so nothing a thing does moves them: a keg thrown at them bounces off, and they are never launched. The things stop the player like furniture, and the player pushes what they walk into as hard as a person can (`Player.PUSH`, 280 N) and no harder, and goes no faster than what they push: a chair is knocked along at walking speed, the bass bin creeps at under 1 m/s and tips over. A thing the player stands on feels part of their weight: a chair tips, and a ball squirts out one way while they slide off the other. The bass bin and the keg can be stood on. Things do not carry the player along (`platform_floor_layers`).
+- **A held thing** is frozen (kinematic) and put where it belongs every physics frame, and its collision shapes are added to the player's own body at the place it is carried. So the room stops the player and the thing as one: it cannot be carried through a wall, a wide thing keeps the player off the wall, and nothing fights. It still knocks loose things out of its way (tested by lowering a chair into a ball). For 0.3 s after it leaves the hands it passes through the player.
+- **Sitting and standing** move the player a metre or more in one frame, which to the physics engine is sixty metres a second. For three frames after `Player.sit` and `Player.stand` the things do not feel the player, so a chair by the stool is pushed aside and not shot across the room.
+- **Jolt**: 16 velocity steps and 4 position steps (10 and 2 by default) and a sleep threshold of 0.05 m/s (0.03), in `project.godot`. With the defaults a heap in which a 30 kg bass bin lies on a 0.4 kg pool ring jitters and never sleeps.
+- The room got a ceiling that is solid (it was only drawn), for low gravity.
+
+### Gravity, from code
+
+`Gravity` is an autoload (`src/core/gravity.gd`): the world's gravity as a level, 1 normal and 0 none.
+
+```gdscript
+Gravity.set_level(Gravity.LOW)        # 0.25, over 1.2 seconds
+Gravity.set_level(0.0, true)          # at once
+Gravity.level                         # where it is right now
+Gravity.wanted                        # where it is going
+Gravity.changed.connect(...)          # every physics frame in which it moved
+```
+
+It sets the gravity of the physics space, so every rigid body follows and the player, who reads `get_gravity()`, does too. `Gravity.NEARLY_NONE` is 0.04, not 0: what is let go of still comes down, and nothing sleeps in mid air. It writes to the physics space only while the level is changing. The pool wakes its things when gravity changes, because nothing else would.
+
+The player at little or no gravity: however little there is, they are pulled down by at least 1.3 m/s2 (`Player.LEAST_PULL`), so a jump always ends, even at zero. At nearly none a tap of jump (letting go early cuts it short, as always) is a slow hop of about three metres and four and a half seconds; a held jump goes to the ceiling and drifts down. They steer in the air as before.
+
+### The pool and the sandbox
+
+- `ThingPool`: `pool.take(kind, place, speed, spin)` hands out a thing and `pool.park(thing)` takes it back. A parked thing is out of the tree, so it has no body in the physics engine and is not drawn, and the next `take` of its kind is that node again. Nothing is freed until the pool is. `pool.cap` is the most things in the world at once (60 in the room): one more, and the oldest that is in nobody's hands is parked first. `Thing.loose` lists every thing that can be grabbed.
+- `Sandbox` (`main.sandbox`) owns the room's pool, lays out what is there at the start (`Sandbox.START`: ten things, one of every kind, clear of the ways to the booth and the instruments), and does T, G and H: `new_thing(id)`, `next_gravity()`, `set_gravity(which)`, `put_back()`.
+- Random things are from a seed that is fixed in screenshot runs and tests.
+
+### What it costs
+
+Hidden window, 1280 by 720, this machine. First in `dev/things.tscn` (plain light, nothing else in the picture), then in the game.
+
+| | Frame | Draw calls | Nodes |
+|---|---|---|---|
+| nothing | 0.45 ms | 9 | 25 |
+| 50 things at rest | 0.50 ms | 47 | 123 |
+| 200 things at rest | 0.62 ms | 58 | 423 |
+| 50 dropped in a heap | 0.52 to 0.57 ms while they fall and settle; all asleep after 6 to 9 s | 45 | 123 |
+| 200 dropped in a heap | 1.0 to 1.4 ms while they fall and settle; all asleep after 9 s, then 0.63 ms | 56 to 88 | 423 |
+| the game, as it starts | 3.3 ms | 607 | 984 |
+| the game, 50 more dropped in | 3.3 ms, falling or asleep | 610 | 1082 |
+| the game, 200 more dropped in | 3.8 to 4.0 ms while they settle (9 s), then 3.3 ms | 610 | 1382 |
+
+- At rest a thing costs nothing that can be measured: it sleeps, it has no script, and all things of a kind are drawn together (200 things are 50 more draw calls than none).
+- Awake, 200 things in one heap cost about 0.6 ms a frame.
+- A thing is 2 nodes.
+- **A body that is moved every frame keeps everything that touches it awake**, even if it is moved by nothing. The player was one: a heap they stood in never slept. Now the player's body is left alone while they stand still on the floor with empty hands (`Player._resting`). Whatever makes the guests physical has to mind the same.
+- In one run a chair that came to rest hooked on a guest stayed awake, not moving. One body; not looked into.
+
+For thousands of things, in the order I would try: nothing needs doing for things at rest; for many moving at once, simpler shapes for the far ones (the chair is eight boxes, the ring eight capsules) and a cap on how many may be awake.
+
+### Looking at it
+
+```
+tools/shot.sh res://dev/things.tscn
+tools/shot.sh --arg things-stage=side --arg things-kind=chair --input 20:grab --frames 21,24,27,28,29,30,31,32 res://dev/things.tscn
+tools/shot.sh --arg things-stage=side --arg things-kind=keg --arg things-far=11 --arg things-aim=-4.5 --input 20:grab,50:let_go+,95:let_go- --frames 98,106,120,150,200 res://dev/things.tscn
+tools/shot.sh --frames 900 --arg things-heap=200 --arg things-measure res://dev/things.tscn
+```
+
+With no arguments it shows one of every kind with its name and weight and the player beside them for size. `things-stage=side|front|back|high` is the real `Player` on a tiled floor (a tile is a metre) with a camera that does not move and a thing in front of them (`things-kind=chair`, or `all`, or `none`), driven by `--input`: `grab`, `let_go` (a tap), `let_go+` and `let_go-` (held), `new_thing`, `gravity_next`, `put_back`, and the walking actions. `things-far` and `things-aim` move the camera, `things-wall=2` puts a wall in front, `things-gravity=0.25` sets gravity. `things-rest=200`, `things-heap=200` and `things-room=200` (the game itself) are for measuring, with `things-measure`, which adds a line a second to `.shots/things_measure.txt`.
+
+### Decisions package D made
+
+All first guesses, none locked.
+
+- **Straight overhead on a grab.** Big Walk carries at the chest and raises on a button. Ours lifts at once and lowers on the button.
+- **F and R, and the mouse buttons.** T, G and H for the sandbox.
+- **A throw goes where the camera looks**, not where the body faced: the body turns while R is held.
+- **Throw strength** (`THROW_SPEED`, `KICK_SPEED`, `ARMS` in `Grabber`): a chair lands six metres off. Real arms would manage four.
+- **The player cannot be knocked about.** A thrown keg bounces off them. Making them stagger is package E's business, with the guests.
+- **Nobody stands on a ball**, but anybody can stand on a traffic cone.
+- **Eight things, and which.** No bottle, no balloon, nothing that breaks.
+- **Things have no sound.** A chair clatters only to the eye.
+- **Things shine a little by themselves**, like the creatures, to read in the dark room. They do not react to the music; the disco ball's sparkle is a trick of the shader, and it lights nothing.
+- **The start layout** is a loose row at the front edge of the dance floor and a few more by the left wall. The guests' places come from their own seed: if package C moves them, a thing may start inside one and be pushed out.
+- **Over the shoulder** when the player sits down with full hands.
+- **A cap of 60** things in the room.
+- **Low is 0.25 and nearly none is 0.04** of normal gravity; a change takes 1.2 s.
+- **The solver settings** in `project.godot` are for the whole game, not only for things.
+- **A held thing knocks loose things aside**, as a body that cannot be stopped. The whip overhead should bat away whatever is in its path; that has not been looked at.
+
+### What nobody has verified
+
+Nobody has grabbed anything by hand. Whether the lift is funny in motion, whether F and R sit well under the fingers, whether a tap and a hold are told apart at the right moment (0.18 s), whether aiming with the camera feels right, whether the throws feel like those weights: all judged from frame sheets and numbers. The mouse buttons have not been pressed by anything: tests and screenshot runs press the actions. Nothing has been heard, because there is nothing to hear. What happens to things thrown at the instruments' tables, the speakers and the booth has not been looked at beyond that they bounce off.
+
 ## Status
 
 - 2026-11-26: package A done (the creature kit, the line-up, the player, walking and the camera). See "As built by package A".
+- 2026-11-26: package D done (things to grab, grabbing, the world's gravity, the sandbox keys, the pool). See "As built by package D".

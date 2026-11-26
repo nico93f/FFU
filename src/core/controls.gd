@@ -57,6 +57,16 @@ const HIT_MODES: Array[StringName] = [&"hit_velocity", &"hit_chance", &"hit_repe
 const NEW_SONG: StringName = &"new_song"
 const LENGTH_TOGGLE: StringName = &"length_toggle"
 const BAR_COUNTS: Array[StringName] = [&"bars_1", &"bars_2", &"bars_3", &"bars_4"]
+## On foot: grab what is in reach (and, holding it, lower and lift it), and
+## let go of it (a tap drops or puts down, held it winds up a throw or a
+## kick). See `Grabber`.
+const GRAB: StringName = &"grab"
+const LET_GO: StringName = &"let_go"
+## On foot, the sandbox: another random thing, the next gravity, everything
+## back where it started. See `Sandbox`.
+const NEW_THING: StringName = &"new_thing"
+const GRAVITY_NEXT: StringName = &"gravity_next"
+const PUT_BACK: StringName = &"put_back"
 ## One action per track, in track order: the number keys, then 0 and minus.
 const TRACKS: Array[StringName] = [
 	&"track_1",
@@ -131,6 +141,13 @@ func _enter_tree() -> void:
 	_bind(VOICE_MUTE, [KEY_M])
 	_bind(VOICE_SOLO, [KEY_N])
 	_bind(FOLLOW_TOGGLE, [KEY_P])
+	# On foot the mouse looks around, so its buttons are the hands, as in Big
+	# Walk; F and R do the same beside WASD. T, G and H are bound nowhere else.
+	_bind(GRAB, [KEY_F], [MOUSE_BUTTON_LEFT])
+	_bind(LET_GO, [KEY_R], [MOUSE_BUTTON_RIGHT])
+	_bind(NEW_THING, [KEY_T])
+	_bind(GRAVITY_NEXT, [KEY_G])
+	_bind(PUT_BACK, [KEY_H])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 	for index: int in HIT_MODES.size():
@@ -143,7 +160,7 @@ func _enter_tree() -> void:
 		_bind(BAR_COUNTS[index], [TRACK_KEYS[index]])
 
 
-func _bind(action: StringName, keys: Array[Key]) -> void:
+func _bind(action: StringName, keys: Array[Key], buttons: Array[MouseButton] = []) -> void:
 	if InputMap.has_action(action):
 		return
 	InputMap.add_action(action)
@@ -151,3 +168,7 @@ func _bind(action: StringName, keys: Array[Key]) -> void:
 		var event: InputEventKey = InputEventKey.new()
 		event.physical_keycode = key
 		InputMap.action_add_event(action, event)
+	for button: MouseButton in buttons:
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = button
+		InputMap.action_add_event(action, click)
