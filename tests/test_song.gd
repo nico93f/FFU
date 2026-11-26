@@ -53,6 +53,26 @@ func test_shipped_songs_round_trip_through_load_and_save() -> void:
 		eq(Song.from_json(written).to_json(), written, "%s is stable once written" % path)
 
 
+## What the booth's list and the instruments show of a template: a name of
+## its own, a kit that exists, and for every track a sound that exists, so
+## that the sound buttons have somewhere to step on from.
+func test_shipped_songs_have_a_name_and_sounds_that_exist() -> void:
+	var names: Array[String] = []
+	for path: String in Song.list_files(Song.TEMPLATE_DIR):
+		var song: Song = Song.load_file(path)
+		check(song != null, "%s should load" % path)
+		if song == null:
+			continue
+		check(not song.name.is_empty(), "%s has a name" % path)
+		check(not song.name in names, "%s: no other template is called %s" % [path, song.name])
+		names.append(song.name)
+		check(Kit.find(song.kit) != null, "%s: the kit %s exists" % [path, song.kit])
+		for track: Track in song.tracks:
+			var found: bool = Patch.find(track.kind, track.patch) != null
+			check(found, "%s: the %s patch %s exists" % [path, track.id, track.patch])
+		check(song.length % Song.STEPS_PER_BAR == 0, "%s is a whole number of bars long" % path)
+
+
 func test_a_song_saved_to_a_file_loads_back_the_same() -> void:
 	var song: Song = Song.new()
 	song.name = 'Round "trip"'

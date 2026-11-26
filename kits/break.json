@@ -1,0 +1,13 @@
+{
+  "name": "Break",
+  "patches": {
+    "kick": "Break kick",
+    "snare": "Break snare",
+    "clap": "Tight clap",
+    "hat": "Closed hat",
+    "open_hat": "Open hat",
+    "tom": "Punchy tom",
+    "perc": "Conga",
+    "cymbal": "Crash"
+  }
+}

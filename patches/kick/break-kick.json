@@ -1,0 +1,18 @@
+{
+  "name": "Break kick",
+  "for": "kick",
+  "params": {
+    "level": 0.85,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.6,
+    "pitch": 62,
+    "sweep": 18,
+    "sweep_time": 0.05,
+    "attack": 0,
+    "decay": 0.3,
+    "drive": 0.4,
+    "click": 0.4,
+    "tone": 6000
+  }
+}

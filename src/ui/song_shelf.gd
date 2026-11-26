@@ -66,8 +66,14 @@ func has_more_pages() -> bool:
 	return entries.size() > PER_PAGE
 
 
+## How many pages the list has: at least one, also when it is empty.
+func page_count() -> int:
+	return maxi(ceili(entries.size() / float(PER_PAGE)), 1)
+
+
+## The page after the one showing; after the last comes the first again.
 func next_page() -> void:
-	page = (page + 1) % maxi(ceili(entries.size() / float(PER_PAGE)), 1)
+	page = (page + 1) % page_count()
 
 
 ## Load the song in a place of the list that is showing, and put the list

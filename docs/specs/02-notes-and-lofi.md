@@ -240,6 +240,34 @@ The engine's own defaults for the six tracks are Punchy kick, Snappy snare, Clos
 
 As built by package B: patches the player saves go to `user://patches/<kind>/<name as a file name>.json`, in the same format, with every parameter of the kind except `pan` and `duck`. A saved patch wins over a shipped one of the same name.
 
+### The songs that ship
+
+Added after iteration 4, when the user asked for more than the one lo-fi loop to walk around in: "some house, some drum & bass, etc, it doesn't have to be amazing, just standard songs i can change easily". Each is four bars of the textbook version of its genre and a starting point to edit: the drum pattern the genre is known by, a bass, chords and a short line on top, the last bar varied a little, every synth note in the song's key. They are written in `tools/make_songs.py` like the first three, and the booth's `LOAD` lists them (seven to a page, by file name).
+
+| File | Name | Tempo | Key | Kit | What is in it |
+|---|---|---|---|---|---|
+| `boom-bap.json` | Boom bap | 90, swing 0.4 | C dorian | Break | Cm9 and F13. Swung kick and snare, the snare a sixteenth of a step late, ghost notes on the snare and the hat that are nudged late, Round bass, Dusty keys, a Soft lead answering in bars 2 and 4, a little tape drive |
+| `drum-and-bass.json` | Drum and bass | 174 | F minor | Break | Fm9, Dbmaj7, Eb. The two-step (kick on 1 and the "and" of 3, snare on 2 and 4) with ghost snares and a drag into the turnaround, hats in eighths, Reese bass under the kicks, Warm pad, a Bright pluck line |
+| `dub.json` | Dub | 70, swing 0.3 | B minor | Dusty, with the Rim as the snare | Bm and Em. A one drop (nothing on 1, kick and rim on 2 and 4), shuffled hats, Sub bass with gaps, Dusty keys on every offbeat, echo on the rim, a conga and a sparse Soft lead, some tape |
+| `house.json` | House | 124 | A minor | Club | Am7, Dm7, Em7. Four on the floor, the hat opening on every offbeat, clap on 2 and 4, Pluck bass on the offbeats ducked hard under the kick, Chord stab, a Bright pluck answer in bars 2 and 4, a snare roll into the turnaround |
+| `synthwave.json` | Synthwave | 110 | D minor | Punchy | Dm, Bb, F, C. Kick on every beat under a snare with a lot of reverb, sixteenth hats, Pluck bass jumping octaves in eighths, Warm pad, the chord as a sixteenth arpeggio on a Short pluck, toms round the last snare |
+| `techno.json` | Techno | 132 | G minor | Club, with the Clave as percussion | One chord. A hard kick on every beat, Sub bass rolling in the three sixteenths between kicks, offbeat open hat, a clave and a Chord stab with echo, a three-step Short pluck figure, toms in bars 2 and 4, a snare roll at the end |
+
+The sounds they needed, kept plain:
+
+- Kits: **Club** (Club kick, Snappy snare, Tight clap, Closed hat, Tight open hat, Punchy tom, Shaker, Crash) for house and techno, and **Break** (Break kick, Break snare, Tight clap, Closed hat, Open hat, Punchy tom, Conga, Crash) for drum and bass and boom bap.
+- Drum patches: Club kick (short, driven, a fast sweep), Break kick (higher and shorter still, with a click), Break snare (a short high body under bright noise), Tight open hat (a third of a second, so it fits between offbeats).
+- Synth patches: Reese bass (two saws 22 cents apart through a low filter that an LFO moves over two bars), Sub bass (a sine with a little FM and a triangle an octave up, so that it is heard on small speakers), Chord stab (saw and square, a fast filter envelope, no sustain), Short pluck (the same idea, shorter and brighter, for arpeggios).
+
+Mixed against the two older songs by `tools/render.sh` numbers, one pass of each: master peak, and the A-weighted level.
+
+| | Starter | Lo-fi | House | Techno | Drum and bass | Boom bap | Synthwave | Dub |
+|---|---|---|---|---|---|---|---|---|
+| Peak | 0.785 | 0.670 | 0.746 | 0.749 | 0.698 | 0.660 | 0.807 | 0.629 |
+| To the ear, dBA | -27.5 | -27.1 | -27.6 | -27.9 | -26.7 | -27.8 | -27.6 | -27.5 |
+
+Nobody has heard any of them. Where the hits land and which notes are played were checked against the grid and the key; whether a sound is a good kick, reese or stab, and whether a groove feels right, was judged by numbers and pictures only.
+
 ### The key, in the game
 
 - The song has a key: a root and a scale (at least major, natural minor, dorian, mixolydian, and the two pentatonics).
@@ -408,7 +436,7 @@ With `KEYS` on, `A W S E D F T G Y H U J K` play the selected track from a C upw
 ### Sounds and songs
 
 - The patch buttons step through `Patch.library` for the track's kind (read on each press) and apply the patch at once; if the loop is stopped a note is played to show it. The panel cannot save a patch.
-- `LOAD` lists the templates and then the player's songs on the display, each over the button that loads it; the last button is `MORE` or `CANCEL`. `NEW` starts from `songs/empty.json`. `NEW` and `CLEAR` ask for a second press.
+- `LOAD` lists the templates and then the player's songs on the display, each over the button that loads it; the last button is `MORE` or `CANCEL`. With more songs than fit (seven to a page, and nine ship) the last button is always `MORE`, the display says which page is showing, and `LOAD` again puts the list away. `NEW` starts from `songs/empty.json`. `NEW` and `CLEAR` ask for a second press.
 - `SAVE`: a song loaded from the player's folder is saved over its own file. Any other (a template, a new one, one loaded by code) gets a file of its own the first time, named after the song, with a number added if the name is taken ("Lo-fi starter 2"). There is no typing of names.
 
 ### Decisions package C made
