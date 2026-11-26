@@ -1,0 +1,24 @@
+{
+	"kind": "recipe",
+	"name": "Tall thin stalk eyes",
+	"variation": 0.25,
+	"rules": {
+		"segments": {"choices": [3, 4]},
+		"hips": {"range": [0.22, 0.32]},
+		"legs": {"fixed": 2},
+		"leg_length": {"range": [0.9, 1.4]},
+		"leg_thick": {"range": [0.04, 0.06]},
+		"eyes": {"choices": [2, 3]},
+		"eye_layout": {"fixed": "STALKS"},
+		"eye_size": {"range": [0.18, 0.28]},
+		"stalk": {"range": [0.9, 1.5]},
+		"arms": {"fixed": 2},
+		"arm_length": {"range": [0.6, 1.0]},
+		"swagger": {"range": [1.5, 2.5]}
+	},
+	"every segment": {
+		"step": {"range": [0.85, 1.05]},
+		"tall": {"range": [1.1, 1.5]},
+		"deep": {"range": [0.7, 0.9]}
+	}
+}
