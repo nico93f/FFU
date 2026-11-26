@@ -556,7 +556,13 @@ func test_the_pads_fold_away_and_the_room_can_still_be_looked_at() -> void:
 
 
 ## The game, seated at the groovebox, with an empty one-bar song in C major
-## that is not playing, pointed at `track`.
+## that is not playing, pointed at `track`, and nothing sounding.
+##
+## Loading a song lets go of the notes of the test before, but they ring on
+## through their release (half a second for the keys), and a drum hit rings
+## out whatever happens. A test that began before they were gone would count
+## them as its own: one that asks whether something sounds would be told yes,
+## and one that asks for silence no.
 func _sit(track: int) -> void:
 	var song: Song = Song.new()
 	song.name = "Test"
@@ -571,6 +577,15 @@ func _sit(track: int) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_panel = _main.hud.panel
+	await _until(_quiet)
+
+
+## Whether no track is sounding a note.
+func _quiet() -> bool:
+	for track: Track in Music.song.tracks:
+		if Music.voices(track.id) > 0:
+			return false
+	return true
 
 
 ## The row of pads that stands for a pitch, or -1.
