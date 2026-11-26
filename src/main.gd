@@ -29,9 +29,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if player.seated:
-		hud.set_prompt(
-			"click the grid to write      Q / Tab  track      E  get up      right mouse  look"
-		)
+		hud.set_prompt(hud.panel.hint())
 	elif station.in_range(player.global_position):
 		hud.set_prompt("E  sit at the groovebox")
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:

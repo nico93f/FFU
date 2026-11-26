@@ -238,6 +238,15 @@ func play_note(
 	return true
 
 
+## Sound a note that is never recorded, even with record on: for hearing a
+## note that was just written into the pattern some other way, such as by
+## pressing its pad.
+func preview_note(
+	track: int, midi_pitch: int, velocity: int = Note.DEFAULT_VELOCITY, steps: int = 1
+) -> bool:
+	return _stream.play_note(track, midi_pitch, velocity, steps)
+
+
 ## Lets go of every sounding note on every track.
 func all_notes_off() -> void:
 	_stream.all_notes_off()

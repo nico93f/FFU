@@ -4,7 +4,7 @@ A Godot 4.7 game, built mostly by agents with the user doing tweaking and taste 
 
 **Read `docs/vision.md` first, then `docs/roadmap.md`** for where the work is and how to pick it up. The game is a groovebox inside a 3D world that reacts to the music. There is no game loop yet, on purpose. Much is still open: do not add enemies, scoring, goals or anything else the user has not asked for.
 
-What exists is the first prototype: a party room you walk around in third person, a booth you sit at to play a groovebox, and a room that reacts to the song. Under it, since iteration 2, is an engine that goes much further than that panel shows: six tracks, real notes with velocity, length and chance, patterns of up to four bars with swing, a polyphonic synth, reverb and tape. The game's model of the song (`src/music/`) covers all of it and the game boots into a four-bar lo-fi song. The panel (`src/ui/`) has not caught up yet: it is the first prototype's, adapted to keep working. See `docs/specs/02-notes-and-lofi.md`.
+What exists: a party room you walk around in third person, a booth you sit at to play the groovebox, and a room that reacts to the song. Since iteration 2 the engine has six tracks, real notes with velocity, length and chance, patterns of up to four bars with swing, a polyphonic synth, reverb and tape; the game's model of the song (`src/music/`) covers all of it and the game boots into a four-bar lo-fi song. The core groovebox (`src/ui/`) is the front of a piece of fantasy hardware drawn flat over the room: a pad matrix, eight encoders that page through every engine parameter, a display, buttons. See `docs/specs/02-notes-and-lofi.md`, and "How the core groovebox works" in it for every control and key.
 
 **Current phase: the groovebox core** (engine, patterns, sounds), until writing any kind of music in it feels good. The party room in `src/room/` is only a test room: its look is not the game's style, so do not polish or restyle it. Visual design comes later, with the user, one element at a time.
 
@@ -16,6 +16,7 @@ Always go through these scripts rather than calling `godot` directly. They refre
 - `tools/test.sh` — Godot tests only. They run headless, so audio is mixed for real but silently.
 - `tools/shot.sh [--frames 10,60] [--input ...] [--realtime] [res://scene.tscn]` — run the game hidden and save PNGs to `.shots/`, then Read them. Use it to verify anything visual.
   - `--input 5:move_forward+,140:move_forward-,150:interact` presses input actions at frames (`+` hold, `-` release, bare is a tap). That example walks to the booth and sits down.
+  - More kinds of `--input` entry drive the groovebox once seated: `170:tap=track:4` clicks something on its faceplate by id, `180:key=M` presses a key, `190:tap=pad:0:13+,192:move=pad:7:13,194:tap=pad:7:13-` drags, `200:wheel=dial:2*-3` turns the wheel. The ids are in `src/ui/panel_layout.gd` (`play`, `fold`, `master`, `soft:3`, `dial:0`, `pad:column:row`...). A tap takes two frames, so leave a few between entries.
   - `--realtime` runs at real speed. Needed for anything driven by the music; see Gotchas.
 - `tools/render.sh [--song songs/lofi.json] [--name x] [--bars 4] [--solo keys] [--set keys.level=0.2] [--patch keys=patches/synth/warm-pad.json] ...` — render a song file with the audio engine offline to `.shots/audio/` as a WAV, a spectrogram and a waveform picture, then Read the pictures. It also prints numbers for the mix and for each track alone: peak, RMS, an A-weighted level ("to the ear"), how the energy splits across six bands, and how alike left and right are (1 is mono), over everything and above 300 Hz. This is how an agent "hears". Never play sound: the user is at this machine. `--help` lists the rest (`--mute`, `--tail`, `--seed`, `--sweep`, `--hold`...).
   - `tools/render.sh --describe` prints every engine parameter as tables, straight from the engine; `--describe-json` the same as JSON.
@@ -28,7 +29,7 @@ Always go through these scripts rather than calling `godot` directly. They refre
 - `src/` — the game.
   - `music/` — `Music` (autoload), and the song as data: `Song`, `Track`, `Note`, `SongKey` (the key and its chords), `Patch` (a named sound), `Param` (knob maths for an engine parameter). See "The music contract".
   - `groovebox/station.gd` — the booth and the groovebox "hardware" in the world.
-  - `ui/` — `Hud`, and `GrooveboxPanel`, the groovebox as you play it when seated.
+  - `ui/` — `Hud`, and the core groovebox as you play it when seated. `GrooveboxPanel` is the Control (input, and what each button does). Around it: `PanelLayout` (where everything is; each pressable thing is a `Spot` with an id), `NoteGrid` (what the pads stand for and do), `DialBank` with `Dial`, `ParamDial`, `NumberDial` (the encoders, built from the engine's description), `LiveKeys` (the computer keyboard as a piano), `SongShelf` (load, new, save), and the drawing: `PanelPainter`, `DisplayPainter`, `PadMatrix`, `Gear` (the look).
   - `player/` — `Player`, its placeholder body, `CameraRig`.
   - `room/` — the party room and everything in it that reacts to the song; `room/shaders/`.
   - `core/` — `Controls` (autoload, input actions defined in code), `Shapes` (mesh helpers).
@@ -53,7 +54,7 @@ Three layers, and each only talks to the next:
 2. **`Music`** (autoload) owns the song, pushes it to the engine, and publishes what is being heard: `step`, `bar`, `beat_phase`, `bar_phase`, `level(track)`, `pitch(track)`, `voices(track)`, `filter_open`, `fx`. It is the only code that touches `GrooveboxStream`.
 3. **The world** reads `Music` every frame and never anything else. A new reactive object is a node whose `_process` reads those values; see `src/room/` for examples.
 
-Read anything, change only through `Music`. Whatever plays or edits (the panel today, an instrument lying in the room later) calls `Music`: `note_on`, `note_off`, `play_note`, `put_note`, `remove_note`, `set_param`, `apply_patch`, `open_song`, `save_song` and a few more. The functions on `Song` and `Track` that change them do not tell the engine; they are for `Music` and for building a song in code before `Music.load_song`. The whole interface is documented in the iteration 2 spec under "The game-side interface".
+Read anything, change only through `Music`. Whatever plays or edits (the core groovebox today, an instrument lying in the room later) calls `Music`: `note_on`, `note_off`, `play_note`, `preview_note`, `put_note`, `remove_note`, `set_param`, `apply_patch`, `open_song`, `save_song` and a few more. The functions on `Song` and `Track` that change them do not tell the engine; they are for `Music` and for building a song in code before `Music.load_song`. The whole interface is documented in the iteration 2 spec under "The game-side interface".
 
 `Music.level(track)` is each track measured against the loudest it has been lately, so it fills 0 to 1 at any velocity and volume. Good for lights, wrong for a mixer meter.
 
@@ -92,3 +93,8 @@ What each thing in the room follows today: kick → speakers, floor flash, lens;
 - Tests that write files write to `res://.shots/tests/` (ignored by git), never to `user://`, which is outside the project.
 - Songs and patches are plain JSON read with `FileAccess`, not imported resources. An export preset will have to include `*.json` explicitly, or the built game finds no songs.
 - In tests, send mouse clicks with `get_viewport().push_input(event, true)`: the headless window is 64 pixels wide, and without `true` positions are scaled to it.
+- Tests of the groovebox press things by id, never by position: `panel.center_of("pad:3:0")` (see the helpers in `tests/test_panel.gd`). `push_input` is handled at once, so no frame has to pass between a press and what it did.
+- Test files run in alphabetical order and share the one `Music`. The first test of `tests/test_music.gd` looks at the song the game booted into, so no test file that loads a song may sort before it.
+- The pads of a synth track are not drawn every frame, only when what they show has changed. That is decided by `PadMatrix._state()`: anything new that the pads show has to be added to it, or the pads will lag behind.
+- With `KEYS` on (the computer keyboard as a piano) the letters A to K and the row above are notes, and the panel swallows them before anything else sees them. Anything that must work while playing needs a key outside those: that is why the effect is also on B and getting up also on Esc.
+- An input action's keys are physical positions (`physical_keycode`), so they do not move with the keyboard layout.

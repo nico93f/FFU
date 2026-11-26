@@ -7,9 +7,29 @@ extends Node
 ##
 ## `--shot-input=10:interact,60:move_forward+,120:move_forward-` presses input
 ## actions at given frames: a bare action is a one-frame tap, `+` holds it and
-## `-` releases it. Use through `tools/shot.sh`.
+## `-` releases it. Two more kinds of entry drive things that have no action:
+##
+## - `40:key=M` taps a key of the keyboard, by its name (`key=A+` and `key=A-`
+##   hold and release it).
+## - `50:tap=play` clicks something by its id (`tap=pad:3:0+` and `tap=pad:3:0-`
+##   hold the mouse button down on it and let go).
+## - `52:move=pad:7:0` moves the pointer onto something with the button held,
+##   between a `tap=...+` and a `tap=...-`: a drag.
+## - `60:wheel=dial:2*-3` turns the mouse wheel over something, that many
+##   clicks; down if negative.
+##
+## The ids belong to whatever node is in the group `capture_targets` and has
+## a `capture_point(id) -> Vector2` that says where on the screen that thing
+## is: the groovebox panel, see `PanelLayout`.
+##
+## Use through `tools/shot.sh`.
 
 const DEFAULT_FRAME: int = 30
+const TARGET_GROUP: StringName = &"capture_targets"
+const KEY_PREFIX: String = "key="
+const TAP_PREFIX: String = "tap="
+const MOVE_PREFIX: String = "move="
+const WHEEL_PREFIX: String = "wheel="
 
 ## True while a capture run is in progress. Game code can check it to avoid
 ## things that only make sense with a person at the keyboard, like grabbing
@@ -20,7 +40,8 @@ var _dir: String = ""
 var _frames: Array[int] = []
 var _frame: int = 0
 var _inputs: Dictionary[int, Array] = {}
-var _taps: Array[StringName] = []
+## Entries pressed last frame that are to be let go this frame.
+var _taps: Array[String] = []
 var _done: bool = false
 
 
@@ -45,22 +66,27 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	for action: StringName in _taps:
-		_send(action, false)
+	for entry: String in _taps:
+		_send(entry, false)
 	_taps.clear()
 	for entry: String in _inputs.get(_frame, []):
-		if entry.ends_with("+"):
-			_send(StringName(entry.trim_suffix("+")), true)
+		if entry.begins_with(MOVE_PREFIX):
+			_send_move(entry.trim_prefix(MOVE_PREFIX))
+		elif entry.begins_with(WHEEL_PREFIX):
+			_send_wheel(entry.trim_prefix(WHEEL_PREFIX))
+		elif entry.ends_with("+"):
+			_send(entry.trim_suffix("+"), true)
 		elif entry.ends_with("-"):
-			_send(StringName(entry.trim_suffix("-")), false)
+			_send(entry.trim_suffix("-"), false)
 		else:
-			_send(StringName(entry), true)
-			_taps.append(StringName(entry))
+			_send(entry, true)
+			_taps.append(entry)
 
 
 func _parse_inputs(spec: String) -> void:
 	for part: String in spec.split(",", false):
-		var pieces: PackedStringArray = part.split(":")
+		# Only the first colon divides: an id such as `pad:3:0` has its own.
+		var pieces: PackedStringArray = part.split(":", true, 1)
 		if pieces.size() != 2:
 			push_error("bad --shot-input entry: %s" % part)
 			continue
@@ -70,14 +96,77 @@ func _parse_inputs(spec: String) -> void:
 		_inputs[frame].append(pieces[1])
 
 
-func _send(action: StringName, pressed: bool) -> void:
-	if not InputMap.has_action(action):
-		push_error("--shot-input names an unknown action: %s" % action)
+## Press or release what an entry names: a key, something to click, or an
+## input action.
+func _send(entry: String, pressed: bool) -> void:
+	if entry.begins_with(KEY_PREFIX):
+		_send_key(entry.trim_prefix(KEY_PREFIX), pressed)
+	elif entry.begins_with(TAP_PREFIX):
+		_send_click(entry.trim_prefix(TAP_PREFIX), pressed)
+	elif not InputMap.has_action(entry):
+		push_error("--shot-input names an unknown action: %s" % entry)
+	else:
+		var event: InputEventAction = InputEventAction.new()
+		event.action = entry
+		event.pressed = pressed
+		Input.parse_input_event(event)
+
+
+func _send_key(key_name: String, pressed: bool) -> void:
+	var code: Key = OS.find_keycode_from_string(key_name)
+	if code == KEY_NONE:
+		push_error("--shot-input names an unknown key: %s" % key_name)
 		return
-	var event: InputEventAction = InputEventAction.new()
-	event.action = action
+	var event: InputEventKey = InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
 	event.pressed = pressed
 	Input.parse_input_event(event)
+
+
+func _send_click(id: String, pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var at: Vector2 = _point(id)
+	if at == Vector2.INF:
+		return
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	# In the viewport's own coordinates, whatever size the window has.
+	get_viewport().push_input(event, true)
+
+
+func _send_move(id: String) -> void:
+	var at: Vector2 = _point(id)
+	if at == Vector2.INF:
+		return
+	var event: InputEventMouseMotion = InputEventMouseMotion.new()
+	event.position = at
+	event.global_position = at
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	get_viewport().push_input(event, true)
+
+
+## `id*clicks`: the wheel over something, up for a positive number of clicks.
+func _send_wheel(spec: String) -> void:
+	var pieces: PackedStringArray = spec.split("*")
+	var clicks: int = pieces[1].to_int() if pieces.size() == 2 else 1
+	var button: MouseButton = MOUSE_BUTTON_WHEEL_UP if clicks > 0 else MOUSE_BUTTON_WHEEL_DOWN
+	for click: int in absi(clicks):
+		_send_click(pieces[0], true, button)
+		_send_click(pieces[0], false, button)
+
+
+## Where on the screen the thing with that id is, or `Vector2.INF`.
+func _point(id: String) -> Vector2:
+	for target: Node in get_tree().get_nodes_in_group(TARGET_GROUP):
+		if target.has_method("capture_point"):
+			var at: Vector2 = target.call("capture_point", id)
+			if at != Vector2.INF:
+				return at
+	push_error("--shot-input: nothing on screen is called %s" % id)
+	return Vector2.INF
 
 
 ## Renders at the project's base resolution whatever size the window ends up.

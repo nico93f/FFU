@@ -9,6 +9,15 @@
 #   tools/shot.sh --input 10:interact,60:move_forward+,120:move_forward-
 #                                          press keys: `frame:action` taps it,
 #                                          `action+` holds it, `action-` lets go
+#   tools/shot.sh --input 150:interact,170:key=M,180:tap=track:4,190:tap=fold
+#                                          `key=NAME` presses a key and
+#                                          `tap=ID` clicks something on the
+#                                          groovebox by its id (see
+#                                          src/ui/panel_layout.gd); both take
+#                                          `+` and `-` too. `move=ID` drags
+#                                          to something while a tap is held,
+#                                          `wheel=ID*-3` turns the wheel
+#                                          over it (see dev/capture.gd)
 #   tools/shot.sh --realtime               run at real speed, so the music and
 #                                          the picture stay in step
 #
@@ -45,7 +54,7 @@ while [[ $# -gt 0 ]]; do
 		--input) input="$2"; shift 2 ;;
 		--visible) visible=1; shift ;;
 		--realtime) realtime=1; shift ;;
-		-h | --help) sed -n '2,29p' "$0"; exit 0 ;;
+		-h | --help) sed -n '2,38p' "$0"; exit 0 ;;
 		*) scene="$1"; shift ;;
 	esac
 done

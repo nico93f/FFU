@@ -1,12 +1,13 @@
 class_name Hud
 extends CanvasLayer
 ## Everything drawn over the 3D view: the one-line prompt telling the player
-## what a key does, and the groovebox panel shown while seated.
+## what the keys do, and the groovebox's faceplate shown while seated.
 
 const TEXT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.92)
 const PLATE_COLOR: Color = Color(0.04, 0.03, 0.08, 0.72)
 ## Above the room's full-screen effects, so the HUD is never distorted.
 const LAYER: int = 10
+const FONT_SIZE: int = 18
 
 var panel: GrooveboxPanel
 
@@ -17,7 +18,7 @@ func _init() -> void:
 	layer = LAYER
 	_prompt = Label.new()
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.add_theme_font_size_override("font_size", 20)
+	_prompt.add_theme_font_size_override("font_size", FONT_SIZE)
 	_prompt.add_theme_color_override("font_color", TEXT_COLOR)
 	var plate: StyleBoxFlat = StyleBoxFlat.new()
 	plate.bg_color = PLATE_COLOR
@@ -29,7 +30,7 @@ func _init() -> void:
 	_prompt.add_theme_stylebox_override("normal", plate)
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prompt.position.y = 24.0
+	_prompt.position.y = 16.0
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt)
 	set_prompt("")

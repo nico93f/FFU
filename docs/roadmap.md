@@ -28,7 +28,7 @@ The **core groovebox** grows with the engine: an engine feature is not done unti
 | # | What | Spec | State |
 |---|---|---|---|
 | 1 | First prototype: room, five-track one-bar groovebox, reactive world | (none; see git history) | done |
-| 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | in progress |
+| 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | built; the user has not played it yet |
 | 3 | The drum machine: the first piece of dream gear (see below) | not written | next, the user asked for it |
 | 4 | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
 | 5 | Song sections: build, drop, half time; arranging | not written | later |
@@ -45,6 +45,8 @@ The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-s
 - 2026-11-25: iteration 2, package B done: the game's song is real data (`Song`, `Track`, `Note`, a key with a chord helper), loaded from and saved to the JSON song format, with patches; `Music` drives the whole engine API (parameters by name, live notes, live recording) and the game boots into `songs/lofi.json`. In the room the crowd now glows with the keys. Verified by tests through the real engine and by screenshots. Nobody has listened to it or played it by hand yet; the panel is still the first prototype's, adapted to keep working. Next: package C, which builds on the interface documented in the spec under "The game-side interface".
 - 2026-11-25: engine follow-up before the user's first listen: track levels and the output peak are held until read, so short hits are never missed by the game; the synth gained `tine`, `spread` and `chorus`; the lo-fi song was rebalanced against the starter loop (less sub, drums and bass closer to the keys, some stereo width). Verified by numbers and renders only.
 
+- 2026-11-25: iteration 2, package C done, which completes the iteration's three packages: the core groovebox is the front of a piece of fantasy hardware. A console that is always there (track buttons, a display over eight encoders that page through every parameter the engine describes, patches, transport, record, the held effect, the master filter) and a 16 by 16 pad matrix that folds out above it: notes with velocity, length and chance, the key lit on the pads, fold, a chord helper, bars and pitch paging, plain drum rows, key and length buttons, new, load and save. The computer keyboard plays and records, laid out as in Ableton. Verified by tests that drive it with real mouse and key events and by screenshots of every state. Nobody has played it by hand or listened to anything yet: the user trying to write a lo-fi track on it is the real test of the whole iteration, and the gestures are first guesses (listed in the spec under "Decisions package C made"). Next: the user plays it; then iteration 3.
+
 ## Phase 2: real levels (later)
 
 Start a new level from scratch and design it step by step with the user: size, dancers, animations, lights, effects, particles, shapes. Then grooveboxes designed for each level's style. Nothing here is planned yet.
@@ -58,6 +60,9 @@ Ideas that have come up and are not scheduled. See `docs/vision.md` for the bigg
 - Exporting a finished song as audio or MIDI.
 - A frame-locked audio mode for screenshot runs, so music-driven pictures are repeatable.
 - Undo in the groovebox.
+- Copy and paste, moving a note, mute and solo, saving a patch from the groovebox, naming songs.
+- `Music.level` measures each track against the loudest it has been lately, so a quiet song loaded while a loud one is still ringing reads dim for a few seconds.
+- A real limiter in place of the soft ceiling on the master; live notes exact to the sample instead of to the block.
 
 ## Not now
 
