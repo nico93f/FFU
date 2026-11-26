@@ -1,0 +1,19 @@
+{
+  "name": "Brushed snare",
+  "for": "snare",
+  "params": {
+    "level": 0.75,
+    "echo": 0,
+    "reverb": 0.25,
+    "vel_amp": 0.7,
+    "pitch": 200,
+    "sweep": 4,
+    "sweep_time": 0.06,
+    "body": 0.3,
+    "body_decay": 0.12,
+    "noise": 1,
+    "noise_decay": 0.2,
+    "noise_low": 900,
+    "noise_high": 5200
+  }
+}

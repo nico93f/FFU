@@ -352,6 +352,73 @@ fn a_note_lasts_exactly_its_length_in_steps() {
     assert_eq!(end_of(1, 2, 1.0), 18_000 + 2_000 + release);
 }
 
+/// Times a sine crosses zero going up, per second, over a stretch.
+fn rising_crossings_hz(samples: &[f32], sample_rate: f32) -> f32 {
+    let rising = samples
+        .windows(2)
+        .filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0)
+        .count();
+    rising as f32 * sample_rate / samples.len() as f32
+}
+
+#[test]
+fn with_glide_a_tied_note_slides_from_the_one_before() {
+    const RATE: f32 = 48_000.0;
+    // 120 BPM: 6000 samples per step. A4 held over the start of A5.
+    let line = |glide: f32, first_length: u8| {
+        let controls = Arc::new(Controls::new());
+        make_plain(&controls, LEAD);
+        set(&controls, LEAD, "glide", glide);
+        controls.set_step_notes(LEAD, 0, &[Note::new(69, 100, first_length)]);
+        controls.set_step_notes(LEAD, 2, &[Note::new(81, 100, 6)]);
+        controls.set_playing(true);
+        render(&controls, RATE, 80_000)
+    };
+    let at = |sound: &[f32], from: usize, frames: usize| {
+        rising_crossings_hz(&sound[from..from + frames], RATE)
+    };
+    let starts = 12_000;
+
+    // Tied, it starts where the first note was and gets most of the way
+    // there in the glide time, a fifth of a second.
+    let tied = line(0.2, 3);
+    let leaving = at(&tied, starts, 960);
+    assert!(
+        (420.0..520.0).contains(&leaving),
+        "it leaves from A4: {leaving} Hz"
+    );
+    let middle = at(&tied, starts + 3_000, 960);
+    assert!((600.0..800.0).contains(&middle), "half way up: {middle} Hz");
+    let there = at(&tied, starts + 12_000, 2_400);
+    assert!(
+        (860.0..900.0).contains(&there),
+        "and arrives at A5: {there} Hz"
+    );
+
+    // Not tied, or with no glide, the new note is where it should be at once.
+    for sound in [line(0.2, 2), line(0.0, 3)] {
+        let at_once = at(&sound, starts + 240, 960);
+        assert!(
+            (840.0..920.0).contains(&at_once),
+            "A5 at once: {at_once} Hz"
+        );
+    }
+
+    // The notes of a chord never slide into each other.
+    let controls = Arc::new(Controls::new());
+    make_plain(&controls, LEAD);
+    set(&controls, LEAD, "glide", 0.5);
+    controls.set_step_notes(LEAD, 0, &[Note::new(69, 100, 4), Note::new(76, 100, 4)]);
+    controls.set_playing(true);
+    let chord = render(&controls, RATE, 12_000);
+    let low = tone_level(&chord[2_000..12_000], RATE, note_hz(69));
+    let high = tone_level(&chord[2_000..12_000], RATE, note_hz(76));
+    assert!(
+        low > 0.1 && high > 0.1,
+        "both notes of the chord sound: {low} {high}"
+    );
+}
+
 #[test]
 fn a_held_note_sounds_for_its_whole_length() {
     const RATE: f32 = 48_000.0;

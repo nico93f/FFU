@@ -103,11 +103,135 @@ Territory, so parallel packages do not collide. A owns `audio/core/src/engine.rs
 
 ### B. Cartridges as data, and the first ones
 
-- [ ] A cartridge is a file: what it is for (the drum machine, or a synth part: bass, keys, lead), its name, its author ("found" or the player), and everything that instrument holds: notes, its length in bars, every knob, its patch or kit, and for drums the tempo and swing. Notes are kept as steps of the scale from the key's root, so a found pattern fits the song it is poured into; a chord progression keeps its voicings.
-- [ ] Pouring: a cartridge into an instrument's tracks, through `Music`, and every setting it holds replaces the instrument's. Capturing: an instrument's tracks into a new cartridge. Kept in one place, so that pointing it at the studio's song later is a one-line change.
-- [ ] Found cartridges ship in `cartridges/`, made by `tools/make_cartridges.py` the way `make_songs.py` makes songs; the player's go to `user://cartridges/`.
-- [ ] The content: chill lo-fi and house / deep house only. For each genre, several drum patterns, bass lines, chord progressions with rich voicings, leads, arpeggios, written to sound good together. The user: "a few nice cartridges that could be in the final game". Upgrade the sounds if they need it. Judged by renders (`tools/render.sh`): for each genre, a song made only of cartridges, and renders of each cartridge alone and together with others.
-- [ ] Random finds: a function that picks found cartridges to drop in the room, so that what comes out plays well together.
+- [x] A cartridge is a file: what it is for (the drum machine, or a synth part: bass, keys, lead), its name, its author ("found" or the player), and everything that instrument holds: notes, its length in bars, every knob, its patch or kit, and for drums the tempo and swing. Notes are kept as steps of the scale from the key's root, so a found pattern fits the song it is poured into; a chord progression keeps its voicings.
+- [x] Pouring: a cartridge into an instrument's tracks, through `Music`, and every setting it holds replaces the instrument's. Capturing: an instrument's tracks into a new cartridge. Kept in one place, so that pointing it at the studio's song later is a one-line change.
+- [x] Found cartridges ship in `cartridges/`, made by `tools/make_cartridges.py` the way `make_songs.py` makes songs; the player's go to `user://cartridges/`.
+- [x] The content: chill lo-fi and house / deep house only. For each genre, several drum patterns, bass lines, chord progressions with rich voicings, leads, arpeggios, written to sound good together. The user: "a few nice cartridges that could be in the final game". Upgrade the sounds if they need it. Judged by renders (`tools/render.sh`): for each genre, a song made only of cartridges, and renders of each cartridge alone and together with others.
+- [x] Random finds: a function that picks found cartridges to drop in the room, so that what comes out plays well together.
+
+#### As built by package B
+
+Cartridges as data, the 37 found ones, the sounds they needed and one engine feature (a glide). Nothing in the room yet: package E makes them objects. Nobody has heard any of it.
+
+**The file.** JSON, one per cartridge, written once (no format for changing one). Found ones are in `cartridges/<genre>/<kind>-<name>.json`, the player's go flat into `user://cartridges/`.
+
+```json
+{
+  "format": 1,
+  "for": "bass",
+  "name": "Walking home bass",
+  "author": "found",
+  "genre": "lofi",
+  "bars": 4,
+  "key": {"root": 0, "scale": "major"},
+  "changes": "ii9 | V13 | Imaj9 | vi9",
+  "tracks": {
+    "bass": {
+      "patch": "Mellow bass",
+      "params": {"level": 0.3, "pan": 0, "...": "every parameter of the track"},
+      "notes": [[0, 1, 2, 0, 104, 5], [7, 1, 2, 0, 64, 1, 80], [12, 5, 1, 0, 84, 2], [14, 4, 1, 1, 80, 2]]
+    }
+  }
+}
+```
+
+- `for` is `drums`, `bass`, `keys` or `lead`. `author` is `found` or the player (`player` until E asks for a name). `genre` is a free tag (`lofi`, `house`). `bars` is 1 to 4.
+- `tracks` holds every track of the instrument by id: the eight drums for a drum cartridge, its own track for a synth part. Each has its sound's name (`patch`, a label) and **every parameter** of the track by name, the mix and feel ones too (level, pan, sends, duck, vel_amp, mute, swing, offset), in the engine's order.
+- A drum hit is `[step, velocity]`, a melodic note `[step, degree, octave, offset, velocity, length]`; both go on with chance, nudge and repeat as far as the last that is not its default, as in song files. In the example, D2 on the one, a ghost D2 with a chance of 80, A1, and G sharp 1 (degree 4, G, plus one: the chromatic step into the G13).
+- A drum cartridge also has `kit` (a label) and `params`: the song's knobs that are on the drum machine, `tempo`, `swing`, `fill_length`, `roll_rate`.
+- A melodic cartridge also has `key`, the key it was written in, and `changes`, the chords it was written over (below).
+
+**Steps of the scale.** A melodic note is a `degree` of the cartridge's scale (0 is the root), the `octave` of the scale's root it counts from (octave 4 starts on the root between C4 and B4; in A minor, A1 is degree 0 of octave 1 and G2 degree 6 of octave 1), and an `offset` in semitones for a note outside the scale: the degree is the scale note at or below the pitch, so the offset is 0 in the key and 1 or 2 outside it (a blue note, a chromatic approach). Reading is lenient: a degree past the scale counts on into the next octave, an offset may be negative.
+
+**Fitting into a key** (`Cartridge.shift_to`). A cartridge is moved whole, never re-voiced: every interval of every chord stays as written, out-of-key notes included. It moves so that its notes become the song's notes:
+
+- the same scale moves root to root (A minor into C minor: up 3);
+- another mode of the same notes does not move (A minor into C major, D dorian into A minor: not at all);
+- any other key: to the mode of the song's notes it was written in (A minor into E dorian: up 2, to B minor, whose notes are E dorian's; into A major: down 3, to F sharp minor);
+- harmonic minor counts as minor and a pentatonic as the scale it comes from, so a few notes can fall outside the highlighted key there; nothing is forced.
+
+It goes the shorter way, 5 down to 6 up, so a bass stays in the bass. Decided this way, and the user's to overturn, because remapping degrees into another mode changes chord qualities (the ii9 of C major in C minor is a half-diminished chord with a flat ninth), while moving whole keeps what the writer voiced and still lands every note in the song's key. The cost: a minor progression poured into a major song plays as its relative minor (vi, not i). The stored degrees make the other rule possible later.
+
+**How a bass line knows its chords.** Each genre is written in one key over named progressions, and every melodic cartridge says in `changes` which one (in degrees of its key, a bar at a time). Random finds give the bass, the chords and the lead the same changes; pouring does not care. A part with empty changes (the Dub bell) fits over anything in its genre.
+
+| Genre | Key | Changes | Chords |
+|---|---|---|---|
+| lofi | C major | `ii9 \| V13 \| Imaj9 \| vi9` ("Sunday") | Dm9, G13, Cmaj9, Am9 |
+| lofi | C major | `IVmaj9 \| III7 \| vi9 \| v9 I13` ("Two cups") | Fmaj9, E7#9b13, Am9, Gm9 C13 |
+| house | A minor | `i9 \| VImaj9` ("Deep two", 2 bars) | Am9, Fmaj9 |
+| house | A minor | `i9 \| VImaj9 \| iv9 \| VII6/9` ("Top four") | Am9, Fmaj9, Dm9, G6/9 |
+
+The house progressions share their first two bars and were chosen so that a bass line for one sits under the other (a D under Am9 is Dm11, an F under G6/9 is Fmaj13#11, and the other way round Dm9/A and Fmaj9/G): within house any bass goes with any chords, more or less. The two lo-fi progressions do not mix (G under E7 clashes), so in lo-fi the changes matter. The lo-fi key and progression are those of the game's boot song, so lo-fi cartridges fit what is already playing.
+
+**Pouring and capturing** (`CartridgeSlot`). Every call to `Music` for cartridges is in `src/music/cartridge_slot.gd`, through its `music`: `CartridgeSlot.new()` is the party's, `CartridgeSlot.new(other_player)` another song's.
+
+- `pour(cartridge, into = -1) -> bool`: into the eight drums, or the synth track of the cartridge's kind (or the synth track `into`: an arpeggio can go into the keys). The tracks' old notes go; every parameter is set (the sound as a patch, so the track takes its name, then pan, duck, mute, swing and offset), a parameter the cartridge does not list back to the track's default; a drum cartridge sets tempo, swing, fill length, roll rate and the song's kit label. Notes are fitted to the song's key. Nothing else changes. False, changing nothing, if it does not go there. `warnings` lists parameters the engine does not have.
+- `capture(kind, title, author = "player", genre = "", from = -1) -> Cartridge`: the drums (with the song's knobs and kit label) or one synth track, in the song's key (which it records), out-of-key notes as offsets. A pour then a capture gives the same cartridge back.
+- **The length, a stand-in until each track has its own** (package A): a cartridge shorter than the song is written over and over to fill it, one longer makes the song longer (repeating what the other tracks had), which plays as tracks of their own length would; a capture takes the fewest whole bars that repeat through the song. It is three small functions at the bottom of `cartridge_slot.gd` (`_make_room`, `_starts`, `_loop_bars`), commented with what each becomes.
+
+**The classes.** `Cartridge` (`src/music/cartridge.gd`) is data: `name`, `kind`, `author`, `genre`, `bars`, `key`, `changes`, `kit`, `song_params`, `parts` (a `Cartridge.Part` per track id: `patch`, `params`, `notes` as `Note`s with real pitches in the cartridge's key), `path`, `warnings`; `fitted(id, song_key)`, `shift_to(from, to)`, `as_degree(pitch, key)`, `from_degree(...)`, `steps()`, `is_drums()`, `copy()`, `same_as(other)`; files: `load_file`, `save_file`, `from_json`, `to_json` (lenient reading, warnings as `Song` does); `library(dirs = [FOUND_DIR, USER_DIR])` reads every file in those folders and the folders in them **every time it is called** (keep the list); `found()`; `free_path(title, dir = USER_DIR)` for a new file of the player's. `CartridgeFinds.pick(from, count, rng, genre = "")` (`src/music/cartridge_finds.gd`) is the random finds: one genre (chosen at random, weighted by how many it has, unless given), one set of changes for the melodic parts, the kinds in turn (drums, bass, keys, lead, and round again), no cartridge twice while others of its kind are left.
+
+**The engine: a glide.** One synth parameter, `glide` (osc group, 0 to 1 s, default 0), in `synth.rs`: a note that starts while another is still held, at another pitch, takes over that note's voice and slides to its own pitch, without a new attack (a legato line, as on a mono synth: tie a note into the next in the pattern to slide). Notes that start together never slide, so a chord with glide up plays as a chord. Two cartridges use it (Two cups bass, Rubber band bass) and the Breathy flute patch has a little. Tested in `audio/core/tests/offline.rs`. Every synth patch and song lists it (0); the songs changed by that line only.
+
+**New sounds.** Synth: Mellow bass (a saw under a triangle, kept low, a soft pluck of harmonics), Felt keys (a darker electric piano with a stereo tremolo), Kalimba, Late vibes (a vibraphone with its motor tremolo), Breathy flute, Organ bass (an M1-like organ bass: a sine and its octave bending it into odd harmonics, a drawbar click), Deep stab (two saws, closing filter, chorus), Velvet keys (a brighter electric piano), House organ, Marimba, Dub bell. Drums: Tape kick, Brushed snare, Tape hat; Deep kick, Deep clap, Crisp hat, Ride. Kits: **Tape** (lo-fi, darker than Dusty) and **Deep** (house: Deep kick, Rim, Deep clap, Crisp hat, Tight open hat, Punchy tom, Shaker, Ride).
+
+**The cartridges.** Lo-fi, 72 to 88 BPM, swung:
+
+| Kind | Name | Bars | What it is |
+|---|---|---|---|
+| drums | Dusty Sunday breaks | 2 | 82 BPM, swing 0.55. Boom bap: a kick that skips, a lazy snare (offset), hats leaning on the beats with ghosts that come and go, an open hat into the turnaround |
+| drums | Rainy sidestick | 2 | 74, 0.6. A rim on the backbeat, a shaker shuffling under it, the kick only where it must be |
+| drums | Late bus home | 4 | 86, 0.45, Tape kit. Busier kicks, ghost snares, a clap under the snare, hat ratchets, a drag into the turnaround |
+| drums | Coffee shop ride | 2 | 78, 0.6. Jazz on a record: a ride whose skip notes sit on the triplet, cross-stick on 2 and 4, hat foot, feathered kick |
+| drums | Tape loop no. 1 | 1 | 88, 0.5, Tape kit. One plain bar to build on |
+| keys | Sunday morning Rhodes | 4 | Sunday. Rootless voicings round middle C, voice-led, every chord pushed an eighth early, ghost restrikes left to chance, strummed |
+| keys | Rainy window | 4 | Sunday. Five-note voicings stacked in fourths, rolled slowly, left to ring on Felt keys |
+| keys | Lazy Charleston comp | 4 | Sunday. Short stabs in a Charleston, upper-structure voicings, a bouncier contrast |
+| keys | Two cups of tea | 4 | Two cups. The top note held on G through Fmaj9, E7#9b13 and Am9, then Gm9 to C13 moving one note |
+| keys | Velvet two cups pad | 4 | Two cups. The same changes as a slow pad |
+| bass | Walking home bass | 4 | Sunday. Roots, a ghost before beat 3, a chromatic or leading-tone step into every chord |
+| bass | Deep sigh | 4 | Sunday. Few notes, held, room between them |
+| bass | Two cups bass | 4 | Two cups. Funky: octave pops, the third of E7, ties that slide (glide) into G and C |
+| bass | Two cups, low and slow | 4 | Two cups. Long low roots for under a busy top |
+| lead | Kalimba drops | 4 | Sunday. The chords picked out in eighths, a few notes left to chance |
+| lead | Sleepy flute | 4 | Sunday. A tune up to the ninth and down to the seventh that falls onto the next chord's third, sliding on two ties |
+| lead | Two cups on the vibes | 4 | Two cups. The chords broken up on a vibraphone |
+| lead | Little two cups tune | 4 | Two cups. A slow tune sitting on the sharp ninth over the E, its flat ninth falling into Am9 |
+
+House, 118 to 124 BPM:
+
+| Kind | Name | Bars | What it is |
+|---|---|---|---|
+| drums | Four to the floor | 1 | 122, Club kit. Kick on every beat, claps on 2 and 4, open hat on every offbeat ringing to the next beat, shaker sixteenths |
+| drums | Deep shuffle | 2 | 120, swing 0.25, Deep kit. A rim on the backbeat and off it, a conga answering, shuffled hats |
+| drums | Garage skip | 2 | 124, swing 0.15. A kick that skips at the end, a ghost clap, eighth hats with a sixteenth before each clap |
+| drums | Ride the night | 4 | 123. The ride on the offbeats, clap on 2 and 4, a snare roll climbing into the top |
+| drums | Minimal tick | 1 | 118. A soft kick, a rim off the beat with an echo, offbeat ticks |
+| keys | Chord memory stabs | 2 | Deep two. Deep stab off the beat, left to echo |
+| keys | Midnight pads | 2 | Deep two. Held, the top note falling from B to A |
+| keys | Night drive Rhodes | 4 | Top four. Velvet keys round the kick, voiced so only a note or two moves |
+| keys | Offbeat organ | 4 | Top four. The organ on every offbeat |
+| keys | Filter sweep memory | 4 | Top four. Stabs in threes against the four, the filter opening and closing over four bars (a synced LFO) |
+| bass | Organ donor | 2 | Deep two. An organ bass that never sits still: root, octave, a run to the next chord |
+| bass | Offbeat sub | 2 | Deep two. On every offbeat, ducked hard by the kick |
+| bass | Rubber band bass | 4 | Top four. Octave pops and ties that slide (glide), a chromatic step back to A |
+| bass | Deep gallop | 4 | Top four. Galloping pairs on the offbeats, on the organ bass |
+| bass | Sunday sub | 4 | Top four. Long round roots with a step into each next one |
+| lead | Marimba steps | 2 | Deep two. Dotted eighths, three against the kick's four |
+| lead | Dub bell | 4 | Any. A few minor pentatonic bell notes, left to echo |
+| lead | Night bus arp | 4 | Top four. Sixteenths over each chord in a six-step cycle against the sixteen |
+| lead | Top four hook | 4 | Top four. The same rhythm each bar, climbing through the chords |
+
+**Judged by renders.** `tools/make_cartridges.py` also writes preview songs made only of cartridges to `.shots/cartridges/` (each a drum loop, a bass, chords and a lead in the genre's key, with the master section of the shipped song of that genre; between them every cartridge is heard; `house-cross-1` and `-2` put a Deep two bass under Top four chords). `tools/make_cartridges.py --render` renders them. The renderer's per-track numbers are each cartridge alone. Balanced to the shipped songs: master peak 0.61 to 0.81, about -27 to -30 dBA by ear; by ear the kick and snare or clap lead, keys and lead about 3 dB under, hats 8 to 12 dB under. The low end of the house previews is half or more below 60 Hz (the kick and the sub), as deep house is; whether that is too much needs ears. The lo-fi basses read quiet by ear because A-weighting discounts a bass in the low octave; they carry about as much energy as the kick.
+
+| | lofi-1 | lofi-2 | lofi-3 | lofi-4 | lofi-5 | house-1 | house-2 | house-3 | house-4 | house-5 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Peak | 0.667 | 0.667 | 0.686 | 0.614 | 0.685 | 0.807 | 0.742 | 0.780 | 0.710 | 0.722 |
+| By ear, dBA | -27.1 | -27.5 | -27.2 | -27.9 | -28.3 | -28.2 | -28.2 | -27.9 | -28.6 | -30.2 |
+
+**For the merge.** With A: replace the three length functions in `cartridge_slot.gd` with the tracks' own length (a drum cartridge sets the eight drum tracks' length together); the rack's pour on a bar line is A's handover, this pour is at once. With C: `CartridgeSlot.music` is typed by `preload("res://src/music/music.gd")`; if the player class moves, that one line follows it. `Music` has no call for the kit's label, so the slot sets `music.song.kit` itself (a label, like `Song.name`); a `Music` call for it would be cleaner.
+
+**Not verified.** Nobody has heard a cartridge, a new sound or the glide. Whether the grooves feel right, whether the voicings are as lush as they are on paper, and whether the house low end is too heavy were judged by reasoning, numbers and pictures only.
 
 ### C. The studio
 
