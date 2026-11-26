@@ -12,7 +12,7 @@
 use std::f32::consts::TAU;
 
 use crate::drums::SILENCE;
-use crate::filter::{Noise, Svf, SvfCoefs, decay_per_sample, flush, glide};
+use crate::filter::{Noise, Svf, SvfCoefs, decay_per_sample, flush, glide, pan_gains};
 use crate::params::{LFO_SYNC_STEPS, SynthParam, mix};
 
 /// How many notes one track can sound at once. One more steals a voice.
@@ -33,6 +33,28 @@ const RUMBLE_BELOW_HZ: f32 = 18.0;
 /// How far apart, in cycles, neighbouring voices start: the golden ratio,
 /// which never brings two of them close together.
 const PHASE_SPREAD: f32 = 0.618_034;
+/// Where each voice sits from left (-1) to right (1) at full spread. The
+/// first voice is in the middle, so a line of single notes stays there, and
+/// the rest alternate sides, so a chord opens out evenly.
+const VOICE_PLACES: [f32; VOICES] = [
+    0.0, -1.0, 1.0, -0.5, 0.5, -0.75, 0.75, -0.25, 0.25, -0.9, 0.9, 0.6,
+];
+/// The tine is left out when it would land this close to the highest
+/// frequency the sample rate can carry, where it would fold back down.
+const TINE_LIMIT: f32 = 0.45;
+/// The chorus reads this far behind the sound on the left and on the right,
+/// give or take its sweep. Different distances, so the two sides are never
+/// the same.
+const CHORUS_SECONDS: [f32; 2] = [0.012, 0.017];
+/// How far the chorus bends the pitch at the top of its sweep: about a
+/// sixth of a semitone, whatever its rate.
+const CHORUS_DETUNE: f32 = 0.009;
+/// The sweep never reaches further than this either side.
+const CHORUS_MAX_SWEEP_SECONDS: f32 = 0.006;
+/// How much of the plain sound gives way to the copy at full chorus.
+const CHORUS_DRY_LOSS: f32 = 0.3;
+/// How quickly a turned chorus knob is followed.
+const CHORUS_GLIDE_SECONDS: f32 = 0.02;
 /// The note the filter's key tracking pivots around (middle C).
 const KEY_CENTRE: f32 = 60.0;
 
@@ -188,6 +210,15 @@ struct Config {
     fm_env: f32,
     fm_decay: f32,
     noise: f32,
+    tine: f32,
+    /// Pitch of the tine as a multiple of the note's.
+    tine_ratio: f32,
+    tine_decay: f32,
+    spread: f32,
+    chorus: f32,
+    /// Chorus cycles per sample, and how far it sweeps, in samples.
+    chorus_step: f32,
+    chorus_sweep: f32,
     cutoff: f32,
     resonance: f32,
     filter_env: f32,
@@ -215,6 +246,7 @@ impl Config {
             None => get(SynthParam::LfoRate) / sample_rate,
         };
         let semitones = get(SynthParam::Osc2Semi) + get(SynthParam::Osc2Detune) / 100.0;
+        let chorus_rate = get(SynthParam::ChorusRate);
         Self {
             vel_amp: params[mix::VEL_AMP],
             vel_tone: get(SynthParam::VelTone),
@@ -228,6 +260,14 @@ impl Config {
             fm_env: get(SynthParam::FmEnv),
             fm_decay: decay_per_sample(get(SynthParam::FmDecay), sample_rate),
             noise: get(SynthParam::Noise),
+            tine: get(SynthParam::Tine),
+            tine_ratio: (get(SynthParam::TineSemi) / 12.0).exp2(),
+            tine_decay: decay_per_sample(get(SynthParam::TineDecay), sample_rate),
+            spread: get(SynthParam::Spread),
+            chorus: get(SynthParam::Chorus),
+            chorus_step: chorus_rate / sample_rate,
+            chorus_sweep: (CHORUS_DETUNE / (TAU * chorus_rate)).min(CHORUS_MAX_SWEEP_SECONDS)
+                * sample_rate,
             cutoff: get(SynthParam::Cutoff),
             resonance: get(SynthParam::Resonance),
             filter_env: get(SynthParam::FilterEnv),
@@ -284,6 +324,11 @@ struct Voice {
     phases: [f32; 2],
     steps: [f32; 2],
     fm_level: f32,
+    tine_phase: f32,
+    tine_step: f32,
+    tine_level: f32,
+    /// Left and right gains, from where the voice sits.
+    pan: [f32; 2],
     amp: Envelope,
     filter_env: Envelope,
     filter: Svf,
@@ -304,6 +349,10 @@ impl Voice {
             phases: [0.0; 2],
             steps: [0.0; 2],
             fm_level: 0.0,
+            tine_phase: 0.0,
+            tine_step: 0.0,
+            tine_level: 0.0,
+            pan: [1.0; 2],
             amp: Envelope::IDLE,
             filter_env: Envelope::IDLE,
             filter: Svf::default(),
@@ -325,10 +374,21 @@ impl Voice {
         self.filter_env.gate_off();
     }
 
-    /// The slow part: pitch and filter.
-    fn control(&mut self, config: &Config, slow: &Slow, sample_rate: f32) {
+    /// The slow part: pitch, filter and place.
+    fn control(&mut self, config: &Config, slow: &Slow, sample_rate: f32, place: f32) {
         let step = self.hz * slow.pitch / sample_rate;
         self.steps = [step, step * config.ratio];
+        let tine_step = step * config.tine_ratio;
+        self.tine_step = if tine_step < TINE_LIMIT {
+            tine_step
+        } else {
+            0.0
+        };
+        self.pan = if config.spread > 0.0 {
+            pan_gains(place * config.spread)
+        } else {
+            [1.0; 2]
+        };
         let octaves = config.filter_env * self.filter_env.level
             + config.lfo_filter * slow.lfo
             + config.filter_key * (f32::from(self.pitch) - KEY_CENTRE) / 12.0
@@ -354,7 +414,16 @@ impl Voice {
             self.fm_level = 0.0;
         }
 
-        let raw = first * config.levels[0] + second * config.levels[1] + noise * config.noise;
+        let mut raw = first * config.levels[0] + second * config.levels[1] + noise * config.noise;
+        if config.tine > 0.0 && self.tine_level > 0.0 && self.tine_step > 0.0 {
+            // Struck harder, it rings brighter, like the rest of the voice.
+            self.tine_phase = wrap(self.tine_phase + self.tine_step);
+            raw += (self.tine_phase * TAU).sin() * config.tine * self.tine_level * brightness;
+            self.tine_level *= config.tine_decay;
+            if self.tine_level < SILENCE {
+                self.tine_level = 0.0;
+            }
+        }
         let filtered = self.filter.tick(raw, &self.coefs).low;
         self.filter_env.tick(&config.filter);
         let amp = self.amp.tick(&config.amp);
@@ -382,8 +451,14 @@ pub struct Synth {
     lfo_noise: Noise,
     tremolo: f32,
     /// The slow-moving part of the output, which is taken out of it.
-    rumble: f32,
+    rumble: [f32; 2],
     rumble_rate: f32,
+    /// What the chorus reads back: the last few milliseconds of the track.
+    chorus_line: Vec<f32>,
+    chorus_write: usize,
+    chorus_phase: f32,
+    chorus: f32,
+    chorus_glide: f32,
     cutoff_glide: f32,
     tremolo_glide: f32,
     /// The loudest voice at the last slow tick, for visuals.
@@ -410,8 +485,18 @@ impl Synth {
             lfo_held: 0.0,
             lfo_noise: Noise::new(seed ^ 0x5DEE_CE66),
             tremolo: 1.0,
-            rumble: 0.0,
+            rumble: [0.0; 2],
             rumble_rate: 1.0 - (-TAU * RUMBLE_BELOW_HZ / sample_rate).exp(),
+            chorus_line: vec![
+                0.0;
+                ((CHORUS_SECONDS[1] + CHORUS_MAX_SWEEP_SECONDS) * sample_rate)
+                    as usize
+                    + 4
+            ],
+            chorus_write: 0,
+            chorus_phase: 0.0,
+            chorus: config.chorus,
+            chorus_glide: 1.0 - (-1.0 / (CHORUS_GLIDE_SECONDS * sample_rate)).exp(),
             cutoff_glide: 1.0 - (-1.0 / (CUTOFF_GLIDE_SECONDS * slow_rate)).exp(),
             tremolo_glide: 1.0 - (-1.0 / (TREMOLO_GLIDE_SECONDS * sample_rate)).exp(),
             level: 0.0,
@@ -439,6 +524,7 @@ impl Synth {
             // started at zero, the notes of a chord would rise and peak
             // together and every chord would open with a thump.
             voice.phases = [(index as f32 * PHASE_SPREAD).fract(); 2];
+            voice.tine_phase = 0.0;
             voice.filter.reset();
             voice.amp = Envelope::IDLE;
             voice.filter_env = Envelope::IDLE;
@@ -452,9 +538,10 @@ impl Synth {
         voice.gain = 1.0 - config.vel_amp + config.vel_amp * touch * touch;
         voice.touch = touch;
         voice.fm_level = 1.0;
+        voice.tine_level = 1.0;
         voice.amp.gate_on();
         voice.filter_env.gate_on();
-        voice.control(&config, &self.slow, self.sample_rate);
+        voice.control(&config, &self.slow, self.sample_rate, VOICE_PLACES[index]);
     }
 
     /// The voice a new note takes: the one already playing that pitch, else a
@@ -536,7 +623,8 @@ impl Synth {
         self.config.lfo_pan * self.slow.lfo
     }
 
-    pub fn tick(&mut self) -> f32 {
+    /// One stereo frame of the track.
+    pub fn tick(&mut self) -> [f32; 2] {
         if self.clock.is_multiple_of(u64::from(CONTROL_INTERVAL)) {
             self.slow_tick();
         }
@@ -545,16 +633,55 @@ impl Synth {
 
         let noise = self.noise.tick();
         let config = &self.config;
-        let mut sum = 0.0;
+        let mut sum = [0.0_f32; 2];
         for voice in &mut self.voices {
             if voice.active {
-                sum += voice.tick(config, noise);
+                let sample = voice.tick(config, noise);
+                sum[0] += sample * voice.pan[0];
+                sum[1] += sample * voice.pan[1];
             }
         }
         let tremolo = 1.0 - config.lfo_amp * (0.5 - 0.5 * self.slow.lfo);
         glide(&mut self.tremolo, tremolo, self.tremolo_glide);
-        self.rumble = flush(self.rumble + (sum - self.rumble) * self.rumble_rate);
-        (sum - self.rumble) * self.tremolo
+        let mut out = [0.0; 2];
+        for side in 0..2 {
+            let rumble = &mut self.rumble[side];
+            *rumble = flush(*rumble + (sum[side] - *rumble) * self.rumble_rate);
+            out[side] = (sum[side] - *rumble) * self.tremolo;
+        }
+        self.add_chorus(out)
+    }
+
+    /// Mixes in two copies of the track from a few milliseconds ago, one for
+    /// each side, read at a distance that sweeps slowly back and forth. The
+    /// sweep bends their pitch a little, and the two sides sweep in opposite
+    /// directions, which is what makes it wide.
+    fn add_chorus(&mut self, dry: [f32; 2]) -> [f32; 2] {
+        let len = self.chorus_line.len();
+        self.chorus_line[self.chorus_write] = (dry[0] + dry[1]) * 0.5;
+        self.chorus_phase = wrap(self.chorus_phase + self.config.chorus_step);
+        glide(&mut self.chorus, self.config.chorus, self.chorus_glide);
+        let mut out = dry;
+        if self.chorus > 0.0 {
+            let sweep = (self.chorus_phase * TAU).sin() * self.config.chorus_sweep;
+            for (side, direction) in [1.0, -1.0].into_iter().enumerate() {
+                let centre = CHORUS_SECONDS[side] * self.sample_rate;
+                let behind = (centre + sweep * direction).clamp(1.0, (len - 2) as f32);
+                let whole = behind as usize;
+                let part = behind - whole as f32;
+                let near = self.chorus_line[(self.chorus_write + len - whole) % len];
+                let far = self.chorus_line[(self.chorus_write + len - whole - 1) % len];
+                let wet = near + (far - near) * part;
+                // At full amount the copy is as loud as the sound itself.
+                // The two rarely line up, so this keeps the level about the
+                // same all the way up the knob.
+                let dry_gain = 1.0 - CHORUS_DRY_LOSS * self.chorus;
+                let wet_gain = (1.0 - CHORUS_DRY_LOSS) * self.chorus;
+                out[side] = dry[side] * dry_gain + wet * wet_gain;
+            }
+        }
+        self.chorus_write = (self.chorus_write + 1) % len;
+        out
     }
 
     fn advance_lfo(&mut self) {
@@ -591,14 +718,14 @@ impl Synth {
         };
 
         let mut level = 0.0_f32;
-        for voice in &mut self.voices {
+        for (voice, place) in self.voices.iter_mut().zip(VOICE_PLACES) {
             if !voice.active {
                 continue;
             }
             if voice.held && matches!(voice.ends, Ends::AtSample(end) if end <= self.clock) {
                 voice.release();
             }
-            voice.control(&config, &self.slow, self.sample_rate);
+            voice.control(&config, &self.slow, self.sample_rate, place);
             level = level.max(voice.level());
         }
         self.level = level;

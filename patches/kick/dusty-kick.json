@@ -6,13 +6,13 @@
     "echo": 0,
     "reverb": 0,
     "vel_amp": 0.6,
-    "pitch": 50,
-    "sweep": 20,
-    "sweep_time": 0.18,
+    "pitch": 52,
+    "sweep": 22,
+    "sweep_time": 0.2,
     "attack": 0.002,
     "decay": 0.55,
-    "drive": 0.2,
-    "click": 0.2,
-    "tone": 2500
+    "drive": 0.25,
+    "click": 0.3,
+    "tone": 3000
   }
 }

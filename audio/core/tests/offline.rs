@@ -69,6 +69,9 @@ fn make_plain(controls: &Controls, track: usize) {
         ("lfo_filter", 0.0),
         ("lfo_amp", 0.0),
         ("lfo_pan", 0.0),
+        ("tine", 0.0),
+        ("spread", 0.0),
+        ("chorus", 0.0),
     ] {
         set(controls, track, name, value);
     }
@@ -824,6 +827,12 @@ fn everything_on() -> Arc<Controls> {
     set(&controls, LEAD, "lfo_shape", 4.0);
     set(&controls, LEAD, "lfo_pitch", 0.3);
     set(&controls, LEAD, "noise", 0.2);
+    set(&controls, LEAD, "chorus", 0.7);
+    set(&controls, KEYS, "tine", 0.5);
+    set(&controls, KEYS, "tine_semi", 43.0);
+    set(&controls, KEYS, "spread", 0.8);
+    set(&controls, KEYS, "chorus", 0.4);
+    set(&controls, KEYS, "chorus_rate", 2.0);
     controls.set_step_notes(HAT, 2, &[Note::new(60, 100, 1).with_chance(50)]);
     controls
 }
@@ -869,6 +878,10 @@ fn snapshot_follows_the_transport() {
     // 120 BPM at 48 kHz is 6000 samples per step: stop half way into step 5.
     let frames = 6_000 * 5 + 3_000;
     render_more(&mut engine, frames - 512);
+    // Levels are held until read: look now, so that the next look tells of
+    // the last block alone.
+    let earlier = controls.snapshot();
+    assert!(earlier.levels[KICK] > 0.8, "the kick's hits were held");
     render_more(&mut engine, 512);
 
     let snapshot = controls.snapshot();
@@ -899,6 +912,65 @@ fn snapshot_follows_the_transport() {
     render_more(&mut engine, frames);
     assert_eq!(controls.snapshot().step, None);
     assert!(!controls.snapshot().playing);
+}
+
+#[test]
+fn a_short_hit_is_reported_however_many_blocks_go_by_before_anyone_looks() {
+    const RATE: f32 = 48_000.0;
+    let controls = Arc::new(Controls::new());
+    set(&controls, HAT, "decay", 0.02);
+    make_plain(&controls, LEAD);
+    let mut engine = Engine::new(RATE, Arc::clone(&controls));
+    let mut block = [[0.0; 2]; 512];
+    let mut blocks = |count: usize| {
+        for _ in 0..count {
+            engine.render(&mut block);
+        }
+    };
+    blocks(4);
+    assert_eq!(controls.snapshot().levels, [0.0; TRACKS]);
+    assert_eq!(controls.snapshot().peak, 0.0);
+
+    // A hat that is over within three blocks, then a host that mixes another
+    // forty before the game reads the state, as a slow frame would.
+    controls.note_on(HAT, 60, 127);
+    controls.play_note(LEAD, 69, 100, 1);
+    blocks(1);
+    blocks(40);
+    let hat_level = controls.track_param_named(HAT, "level").unwrap();
+    let first = controls.snapshot();
+    assert_eq!(first.voices[HAT], 0, "the hat itself is long over");
+    assert!(
+        first.levels[HAT] > hat_level * 0.9,
+        "the hit must still be reported: {}",
+        first.levels[HAT]
+    );
+    assert!(
+        first.levels[LEAD] > 0.4,
+        "and the note: {}",
+        first.levels[LEAD]
+    );
+    assert!(first.peak > 0.1, "and the output peak: {}", first.peak);
+    assert_eq!(
+        first.levels[KICK], 0.0,
+        "a track that did not play stays at zero"
+    );
+
+    // Reported once: the next look, with or without new blocks, is silent.
+    let second = controls.snapshot();
+    assert_eq!(second.levels, [0.0; TRACKS]);
+    assert_eq!(second.peak, 0.0);
+    blocks(3);
+    assert_eq!(controls.snapshot().levels, [0.0; TRACKS]);
+
+    // A sound that is still going is not cleared by being looked at: with
+    // no new block in between, the last block's level stands.
+    controls.note_on(LEAD, 69, 100);
+    blocks(8);
+    let held = controls.snapshot().levels[LEAD];
+    assert!(held > 0.4);
+    assert_eq!(controls.snapshot().levels[LEAD], held);
+    assert_eq!(controls.snapshot().levels[LEAD], held);
 }
 
 #[test]
@@ -1439,6 +1511,167 @@ fn a_free_lfo_moves_pitch_filter_and_pan() {
         }
     }
     assert!(leads[0] >= 3 && leads[1] >= 3, "{leads:?}");
+}
+
+// --- the struck partial and stereo width ---
+
+#[test]
+fn the_tine_rings_above_the_note_and_dies_away_first() {
+    const RATE: f32 = 48_000.0;
+    let note = |tine: f32, velocity: u8| {
+        let controls = Arc::new(Controls::new());
+        make_plain(&controls, KEYS);
+        set(&controls, KEYS, "vel_tone", 1.0);
+        set(&controls, KEYS, "tine", tine);
+        set(&controls, KEYS, "tine_semi", 36.0);
+        set(&controls, KEYS, "tine_decay", 0.3);
+        controls.set_step_notes(KEYS, 0, &[Note::new(57, velocity, 16)]);
+        controls.set_playing(true);
+        render(&controls, RATE, 48_000)
+    };
+    // Three octaves above A3 (220 Hz) is 1760 Hz.
+    let partial =
+        |samples: &[f32], from: usize| tone_level(&samples[from..from + 4_800], RATE, 1_760.0);
+    let body = |samples: &[f32], from: usize| tone_level(&samples[from..from + 4_800], RATE, 220.0);
+
+    let plain = note(0.0, 127);
+    assert!(partial(&plain, 480) < 1.0e-3, "no tine, no partial");
+
+    let struck = note(0.5, 127);
+    let (early, late) = (partial(&struck, 480), partial(&struck, 28_800));
+    assert!(early > 0.02, "the tine should ring at first: {early}");
+    assert!(
+        late < early / 50.0,
+        "and be gone while the note holds: {early} -> {late}"
+    );
+    let held = body(&struck, 28_800);
+    assert!(held > 0.2, "the note itself is still there: {held}");
+    assert!(
+        (held - body(&plain, 28_800)).abs() < 0.01,
+        "and unchanged by it"
+    );
+
+    // Like the rest of the voice, it is brighter when struck harder.
+    let soft = partial(&note(0.5, 50), 480);
+    assert!(
+        soft < early * 0.6,
+        "a soft note has less of it: {soft} vs {early}"
+    );
+
+    // A note too high for its tine to fit under the sample rate's limit
+    // plays without it rather than with a wrong one.
+    let controls = Arc::new(Controls::new());
+    make_plain(&controls, KEYS);
+    set(&controls, KEYS, "tine", 1.0);
+    set(&controls, KEYS, "tine_semi", 60.0);
+    controls.set_step_notes(KEYS, 0, &[Note::new(96, 100, 4)]);
+    controls.set_playing(true);
+    let high = render(&controls, RATE, 9_600);
+    set(&controls, KEYS, "tine", 0.0);
+    assert!(high == render(&controls, RATE, 9_600));
+}
+
+/// A chord on the keys, with a plain sound, for looking at left and right.
+fn chord_sides(setup: impl Fn(&Controls), pitches: &[u8]) -> (Vec<f32>, Vec<f32>) {
+    const RATE: f32 = 48_000.0;
+    let controls = Arc::new(Controls::new());
+    make_plain(&controls, KEYS);
+    setup(&controls);
+    let chord: Vec<Note> = pitches
+        .iter()
+        .map(|pitch| Note::new(*pitch, 100, 16))
+        .collect();
+    controls.set_step_notes(KEYS, 0, &chord);
+    controls.set_playing(true);
+    let mut engine = Engine::new(RATE, Arc::clone(&controls));
+    let frames = render_more(&mut engine, 48_000);
+    (left(&frames), frames.iter().map(|frame| frame[1]).collect())
+}
+
+/// How alike two signals are: 1 the same, 0 unrelated.
+fn alike(a: &[f32], b: &[f32]) -> f32 {
+    let dot: f32 = a.iter().zip(b).map(|(a, b)| a * b).sum();
+    dot / (rms(a) * rms(b) * a.len() as f32)
+}
+
+#[test]
+fn spread_places_the_notes_of_a_chord_apart() {
+    const RATE: f32 = 48_000.0;
+    let chord = [48, 55, 60, 64];
+    let (left_side, right_side) = chord_sides(|_| {}, &chord);
+    assert!(
+        left_side == right_side,
+        "without spread a chord is in the middle"
+    );
+
+    let (left_side, right_side) =
+        chord_sides(|controls| set(controls, KEYS, "spread", 1.0), &chord);
+    let likeness = alike(&left_side[4_800..], &right_side[4_800..]);
+    assert!(
+        likeness < 0.6,
+        "a spread chord differs from side to side: {likeness}"
+    );
+    // The first note stays in the middle, the second goes left, the third
+    // right.
+    let level = |side: &[f32], pitch: u8| tone_level(&side[4_800..], RATE, note_hz(pitch));
+    let middle = (level(&left_side, 48), level(&right_side, 48));
+    assert!((middle.0 - middle.1).abs() < middle.0 * 0.1, "{middle:?}");
+    assert!(level(&left_side, 55) > level(&right_side, 55) * 10.0);
+    assert!(level(&right_side, 60) > level(&left_side, 60) * 10.0);
+    // Nothing is lost: the two sides together are as loud as before.
+    let (plain, _) = chord_sides(|_| {}, &chord);
+    let power = |side: &[f32]| rms(&side[4_800..]).powi(2);
+    let ratio = (power(&left_side) + power(&right_side)) / (2.0 * power(&plain));
+    assert!((0.7..1.3).contains(&ratio), "loudness changed by {ratio}");
+
+    // A line of single notes is not thrown to one side.
+    let (left_side, right_side) = chord_sides(|controls| set(controls, KEYS, "spread", 1.0), &[60]);
+    assert!(left_side == right_side);
+}
+
+#[test]
+fn chorus_widens_a_single_note_and_is_exact_when_off() {
+    // A saw: a pure sine can cancel against its own delayed copy.
+    let (plain_left, plain_right) =
+        chord_sides(|controls| set(controls, KEYS, "osc1_shape", 2.0), &[57]);
+    assert!(plain_left == plain_right);
+
+    let chorused = |amount: f32| {
+        chord_sides(
+            |controls| {
+                set(controls, KEYS, "osc1_shape", 2.0);
+                set(controls, KEYS, "chorus", amount);
+                set(controls, KEYS, "chorus_rate", 1.5);
+            },
+            &[57],
+        )
+    };
+    let (left_side, right_side) = chorused(1.0);
+    let likeness = alike(&left_side[9_600..], &right_side[9_600..]);
+    assert!(
+        likeness < 0.95,
+        "chorus should differ from side to side: {likeness}"
+    );
+    let (before, after) = (rms(&plain_left[9_600..]), rms(&left_side[9_600..]));
+    assert!(
+        (after / before - 1.0).abs() < 0.35,
+        "level {before} -> {after}"
+    );
+
+    // Turned up and then off again, the sound is the plain one once more,
+    // sample for sample.
+    const RATE: f32 = 48_000.0;
+    let controls = Arc::new(Controls::new());
+    make_plain(&controls, KEYS);
+    set(&controls, KEYS, "chorus", 1.0);
+    controls.note_on(KEYS, 57, 100);
+    let mut engine = Engine::new(RATE, Arc::clone(&controls));
+    render_more(&mut engine, 24_000);
+    set(&controls, KEYS, "chorus", 0.0);
+    render_more(&mut engine, 48_000);
+    let after = render_more(&mut engine, 4_800);
+    assert!(after.iter().all(|frame| frame[0] == frame[1]));
+    assert!(peak(&left(&after)) > 0.2);
 }
 
 // --- robustness ---

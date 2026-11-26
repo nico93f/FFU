@@ -2,18 +2,18 @@
   "name": "Dusty snare",
   "for": "snare",
   "params": {
-    "level": 0.7,
+    "level": 0.8,
     "echo": 0,
     "reverb": 0.3,
     "vel_amp": 0.7,
     "pitch": 190,
     "sweep": 8,
     "sweep_time": 0.14,
-    "body": 0.45,
+    "body": 0.47,
     "body_decay": 0.25,
-    "noise": 0.7,
+    "noise": 1.0,
     "noise_decay": 0.3,
     "noise_low": 1200,
-    "noise_high": 5500
+    "noise_high": 7000
   }
 }

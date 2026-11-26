@@ -118,13 +118,14 @@ Everything is our own code. No GPL sources, no ports of GPL code. The licence ga
 
 **What is playing**
 
-- `get_state() -> Dictionary`: `playing`, `step` (place in the pattern, -1 while stopped), `bar` (from 0), `beat_phase` (0 to 1; runs evenly, swing does not bend it), per track `levels` (`PackedFloat32Array`: the loudest the track's envelope got during the last block, after velocity and level, 0 to 1), `notes` (`PackedInt32Array`: last pitch, -1 if none yet) and `voices` (`PackedInt32Array`: how many are sounding), `cutoff` (master filter in Hz, as applied), `fx` (0 to 1), `peak` (loudest output sample of the block), `frames_rendered`, `block_frames`.
+- `get_state() -> Dictionary`: `playing`, `step` (place in the pattern, -1 while stopped), `bar` (from 0), `beat_phase` (0 to 1; runs evenly, swing does not bend it), per track `levels` (`PackedFloat32Array`: the track's envelope after velocity and level, 0 to 1), `notes` (`PackedInt32Array`: last pitch, -1 if none yet) and `voices` (`PackedInt32Array`: how many are sounding), `cutoff` (master filter in Hz, as applied), `fx` (0 to 1), `peak` (the output), `frames_rendered`, `block_frames`.
+- `levels` and `peak` are **held until read**: each is the loudest it has been since the previous `get_state()`, however many blocks Godot mixed in between (eight at a time when headless, possibly several on a real device). So a hit shorter than the gap between two reads is still reported, exactly once. With no block mixed in between, they repeat the last block's level rather than dropping to zero. Reading takes the held peaks, so `get_state()` has one owner: `Music`. Anything else that called it would steal hits from the room's lights. Everything else in the state describes the last block only.
 
 **Where this departs from the first draft**
 
 - The engine loops any `length` from 1 to 64 steps. Offering only 16, 32 and 64 is the game's choice.
 - `play_note`, `all_notes_off`, `reset`, `set_seed` and `get_seed` are additions.
-- `levels` is the peak over the block rather than the value at its end, so a short hat is not missed.
+- `levels` and `peak` are peaks held until the next read, rather than the value at the end of the last block, so a short hat is never missed.
 
 ### Parameters
 
@@ -160,9 +161,11 @@ Times for anything that fades (`decay`, `release` and the like) are the time to 
 | `osc` | `osc1_shape`, `osc1_level`, `osc2_shape`, `osc2_level`, `osc2_semi`, `osc2_detune` | Two oscillators (sine, triangle, saw, square). The second is tuned relative to the note in semitones and cents |
 | `osc` | `fm`, `fm_env`, `fm_decay` | How strongly oscillator 2 bends the phase of oscillator 1 (two-operator FM; it does so even with `osc2_level` at 0); how much of that fades after the note starts (0 none, 1 all); how fast. An electric piano is sine into sine at the same pitch, `fm` about 1.5, most of it fading |
 | `osc` | `noise` | White noise into the filter |
+| `osc` | `tine`, `tine_semi`, `tine_decay` | A struck partial: a sine that many semitones above the note that rings when the note starts and dies away at its own rate, like the tine of an electric piano or the ping of a bell. Brighter when struck harder (`vel_tone`). 36 is three octaves up; a value that is not an octave or a fifth sounds more like metal |
 | `filter` | `cutoff`, `resonance`, `filter_env`, `filter_attack`, `filter_decay`, `filter_sustain`, `filter_release`, `filter_key` | Low-pass filter; how many octaves its own envelope opens it; that envelope; how much the cutoff follows the note (1 keeps the tone even up the keyboard, pivoting on middle C) |
 | `amp` | `attack`, `decay`, `sustain`, `release`, `vel_tone` | Loudness envelope. With `sustain` at 0 it is a pluck and frees its voice by itself. `vel_tone` is how much velocity changes brightness (filter and FM) |
 | `lfo` | `lfo_shape`, `lfo_rate`, `lfo_sync`, `lfo_pitch`, `lfo_filter`, `lfo_amp`, `lfo_pan` | One LFO per track. `lfo_sync` at 0 runs at `lfo_rate` Hz; otherwise one cycle lasts that stretch of the song and stays locked to it. The last four are how far it moves pitch (semitones), filter (octaves), loudness and stereo position |
+| `stereo` | `spread`, `chorus`, `chorus_rate` | `spread` places the notes of a chord apart from left to right; the first note of a chord, and so any line of single notes, stays in the middle. `chorus` mixes in a slowly wavering copy of the track on each side, which thickens and widens even a single note; `chorus_rate` is how fast it wavers (the amount of detune stays the same). Both at 0 leave the track exactly mono. Keep them off on a bass |
 
 Each synth track has 12 voices. A note at a pitch that is already sounding takes over that voice; when all are busy the quietest released voice goes first, then the oldest.
 
@@ -328,7 +331,7 @@ Patches and songs:
 - **Every start is a new take.** `set_playing(true)` reseeds the engine's dice, so a 50 % note does not make the same choices every time the player presses play.
 - **Loading restarts the loop** from step 0 if it is running, and keeps `selected`.
 - **The lo-fi song's tape hiss and crackle sound while stopped**, by design of the tape section. The test for "stopped is quiet" uses a song built in code with no tape.
-- **Headless audio arrives in bursts.** Under `--headless` Godot's dummy driver mixes about 93 ms (eight engine blocks) at once, and `get_state()` only ever shows the last block. So in tests `Music.step` can jump two steps at fast tempos and a short peak can be missed. Tests wait for conditions and never count steps. Nobody has measured how large the bursts are with a real audio device; if hats flicker unevenly in the room, the fix is in the engine (keep each track's peak until it is read), not in `Music`.
+- **Headless audio arrives in bursts.** Under `--headless` Godot's dummy driver mixes about 93 ms (eight engine blocks) at once, and `get_state()` only ever shows the last block. So in tests `Music.step` can jump two steps at fast tempos. Tests wait for conditions and never count steps. Levels are no longer affected: since the follow-up to package A the engine keeps each track's peak until it is read (see `get_state()` under "Binding API"), so a short hit is reported however many blocks go by. Nobody has measured how large the bursts are with a real audio device.
 - **The first prototype's panel is still there**, adapted just enough: the drum grid, a note grid of twelve in-key rows up from the track's home pitch (click toggles a short note at velocity 100, so chords can be clicked in), one bar at a time with a `BAR n / m` button, and filter, resonance and tempo knobs over the engine's ranges. It cannot show notes outside the key or outside those rows. `tests/test_prototype.gd` reaches into its private layout functions (`_cell_rect`, `_pitch_for_row`, `_bar_rect`, `_nudge_knob`); those tests are to be rewritten with the panel.
 - `Controls.FILTER_DOWN` and `FILTER_UP` are on Z and X, which the live keyboard wants for octaves.
 
@@ -379,5 +382,6 @@ The user wants to build songs with gear, not in an Ableton-style window: "I love
 ## Status
 
 - [x] A. Engine, binding, sounds and the renderer (2026-11-25). Verified by tests, renders and numbers only: nobody has listened to any of it yet. `src/music/` still holds the first prototype's one-bar, row-based song, driving the new API just enough to play.
+  - Follow-up (2026-11-25): levels and the output peak are held until read; the synth gained a struck partial (`tine`), a per-voice `spread` and a `chorus`; the lo-fi song and its patches were rebalanced against the starter loop, the one mix a person has approved. The starter song renders byte for byte as before. Still unheard.
 - [x] B. The song in the game (2026-11-25). `src/music/` is the real model (`Song`, `Track`, `Note`, `SongKey`, `Patch`, `Param`) and `Music` drives the engine's whole API: song files, patches, parameters by name, live notes and live recording. The game boots into `songs/lofi.json`; in the room the crowd glows with the keys. Verified by tests through the real engine (headless) and by screenshots. Nobody has listened to it or played it by hand yet, and live recording has only been exercised by a test. The interface for package C is under "The game-side interface".
 - [ ] C. The core groovebox panel

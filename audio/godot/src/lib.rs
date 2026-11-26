@@ -292,11 +292,16 @@ impl GrooveboxStream {
     /// What the engine was doing during the last block it mixed: `playing`,
     /// `step` (place in the pattern, -1 while stopped), `bar` (counted from
     /// 0), `beat_phase` (0 to 1, unswung), and per track, in engine order,
-    /// `levels` (the loudest its envelope got in the block, after velocity
-    /// and level, 0 to 1), `notes` (the MIDI note last played, -1 if none
-    /// yet) and `voices` (how many are sounding). Then `cutoff` (master
-    /// filter, Hz), `fx` (0 to 1), `peak` (loudest output sample of the
-    /// block), `frames_rendered` and `block_frames`.
+    /// `levels`, `notes` (the MIDI note last played, -1 if none yet) and
+    /// `voices` (how many are sounding). Then `cutoff` (master filter, Hz),
+    /// `fx` (0 to 1), `peak`, `frames_rendered` and `block_frames`.
+    ///
+    /// `levels` (each track's envelope after velocity and level, 0 to 1) and
+    /// `peak` (the output) are the loudest they have been since the previous
+    /// call, however many blocks were mixed in between, so a short hit is
+    /// reported exactly once. With no block mixed in between they repeat the
+    /// last block's level. Reading takes those held peaks, so only one piece
+    /// of code should call this (in the game, `Music`).
     #[func]
     fn get_state(&self) -> VarDictionary {
         let state = self.controls.snapshot();

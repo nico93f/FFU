@@ -165,7 +165,8 @@ impl LiveEvent {
     }
 }
 
-/// What the engine was doing during the last block it rendered.
+/// What the engine was doing during the last block it rendered, and how loud
+/// it has been since the snapshot before this one.
 ///
 /// Fields are read one by one, so two of them may come from neighbouring
 /// blocks. That is fine for visuals and not meant for anything stricter.
@@ -179,8 +180,11 @@ pub struct Snapshot {
     /// Position inside the current beat, 0 up to (not including) 1. It runs
     /// evenly: swing moves the steps, not the beat.
     pub beat_phase: f32,
-    /// How loud each track got during the last block, 0 to 1: its envelope
-    /// times the note's velocity and the track's level.
+    /// The loudest each track has been since the previous snapshot, 0 to 1:
+    /// its envelope times the note's velocity and the track's level. A host
+    /// may render several blocks between two snapshots; a short hit in any
+    /// of them is reported, once. With no block rendered in between, this is
+    /// the level of the last block again.
     pub levels: [f32; TRACKS],
     /// The MIDI note each track last played. `None` until it has played one.
     pub notes: [Option<u8>; TRACKS],
@@ -190,13 +194,52 @@ pub struct Snapshot {
     pub cutoff: f32,
     /// How far the held effect has taken over the output, 0 to 1.
     pub fx: f32,
-    /// The loudest output sample of the last block, 0 to 1.
+    /// The loudest output sample since the previous snapshot, 0 to 1, held
+    /// the same way.
     pub peak: f32,
     /// Total stereo frames rendered since the engine was created.
     pub frames_rendered: u64,
     /// Size in frames of the last block the host asked for. Everything above
     /// is only as fresh as one block.
     pub block_frames: u32,
+}
+
+/// A level that remembers the loudest it has been until someone looks.
+///
+/// The engine writes one value per block. A reader that comes by less often
+/// than that would only ever see the last block and miss a short hit in an
+/// earlier one, so alongside the latest value this keeps the highest since
+/// the last read. Both sides are a single atomic operation.
+struct HeldPeak {
+    /// The value of the last block, as bits.
+    latest: AtomicU32,
+    /// The highest value since the last read, as bits. Levels are never
+    /// negative, and the bits of non-negative floats sort like the floats.
+    held: AtomicU32,
+}
+
+impl HeldPeak {
+    fn new() -> Self {
+        Self {
+            latest: AtomicU32::new(0),
+            held: AtomicU32::new(0),
+        }
+    }
+
+    /// The engine's side: the level of the block just rendered.
+    fn write(&self, value: f32) {
+        let bits = value.max(0.0).to_bits();
+        self.latest.store(bits, ORDER);
+        self.held.fetch_max(bits, ORDER);
+    }
+
+    /// The reader's side: the loudest since the last call, which is then
+    /// forgotten. Never less than the last block's level, so reading twice
+    /// between two blocks does not flicker to zero.
+    fn take(&self) -> f32 {
+        let held = self.held.swap(0, ORDER);
+        f32::from_bits(held.max(self.latest.load(ORDER)))
+    }
 }
 
 struct AtomicF32(AtomicU32);
@@ -233,12 +276,12 @@ pub struct Controls {
     // Written by the engine, read by everyone else.
     step: AtomicI32,
     beat_phase: AtomicF32,
-    levels: [AtomicF32; TRACKS],
+    levels: [HeldPeak; TRACKS],
     last_notes: [AtomicI8; TRACKS],
     voices: [AtomicU8; TRACKS],
     cutoff: AtomicF32,
     fx: AtomicF32,
-    peak: AtomicF32,
+    peak: HeldPeak,
     frames_rendered: AtomicU64,
     block_frames: AtomicU32,
 }
@@ -275,12 +318,12 @@ impl Controls {
             live_tail: AtomicU32::new(0),
             step: AtomicI32::new(NO_STEP),
             beat_phase: AtomicF32::new(0.0),
-            levels: std::array::from_fn(|_| AtomicF32::new(0.0)),
+            levels: std::array::from_fn(|_| HeldPeak::new()),
             last_notes: std::array::from_fn(|_| AtomicI8::new(NO_NOTE)),
             voices: std::array::from_fn(|_| AtomicU8::new(0)),
             cutoff: AtomicF32::new(GlobalParam::Cutoff.spec().default),
             fx: AtomicF32::new(0.0),
-            peak: AtomicF32::new(0.0),
+            peak: HeldPeak::new(),
             frames_rendered: AtomicU64::new(0),
             block_frames: AtomicU32::new(0),
         }
@@ -498,6 +541,10 @@ impl Controls {
 
     // --- what the engine reports ---
 
+    /// Reads what the engine is doing. Taking a snapshot also takes the held
+    /// peaks (`levels` and `peak`): the next one starts counting afresh. So
+    /// one reader should own this; a second one would steal the first one's
+    /// hits.
     pub fn snapshot(&self) -> Snapshot {
         let step = self.step.load(ORDER);
         let step = (step != NO_STEP).then_some(step as usize);
@@ -506,14 +553,14 @@ impl Controls {
             step,
             bar: step.unwrap_or(0) / STEPS_PER_BAR,
             beat_phase: self.beat_phase.get(),
-            levels: std::array::from_fn(|track| self.levels[track].get()),
+            levels: std::array::from_fn(|track| self.levels[track].take()),
             notes: std::array::from_fn(|track| {
                 u8::try_from(self.last_notes[track].load(ORDER)).ok()
             }),
             voices: std::array::from_fn(|track| self.voices[track].load(ORDER)),
             cutoff: self.cutoff.get(),
             fx: self.fx.get(),
-            peak: self.peak.get(),
+            peak: self.peak.take(),
             frames_rendered: self.frames_rendered.load(ORDER),
             block_frames: self.block_frames.load(ORDER),
         }
@@ -525,13 +572,13 @@ impl Controls {
             .store(state.step.map_or(NO_STEP, |step| step as i32), ORDER);
         self.beat_phase.set(state.beat_phase);
         for track in 0..TRACKS {
-            self.levels[track].set(state.levels[track]);
+            self.levels[track].write(state.levels[track]);
             self.last_notes[track].store(state.notes[track], ORDER);
             self.voices[track].store(state.voices[track], ORDER);
         }
         self.cutoff.set(state.cutoff);
         self.fx.set(state.fx);
-        self.peak.set(state.peak);
+        self.peak.write(state.peak);
         self.frames_rendered.fetch_add(state.frames, ORDER);
         self.block_frames
             .store(u32::try_from(state.frames).unwrap_or(u32::MAX), ORDER);
@@ -669,6 +716,23 @@ mod tests {
             producer.join().unwrap();
         }
         assert_eq!(controls.pop_live(), None);
+    }
+
+    #[test]
+    fn a_held_peak_is_reported_once_and_never_flickers_to_zero() {
+        let peak = HeldPeak::new();
+        assert_eq!(peak.take(), 0.0);
+        // A hit in an early block, then quieter blocks before anyone reads.
+        for value in [0.1, 0.9, 0.4, 0.2] {
+            peak.write(value);
+        }
+        assert_eq!(peak.take(), 0.9, "the loudest since the last read");
+        assert_eq!(peak.take(), 0.2, "then the last block, not the old hit");
+        assert_eq!(peak.take(), 0.2, "and the same until a new block comes");
+        peak.write(0.0);
+        assert_eq!(peak.take(), 0.0);
+        peak.write(-1.0);
+        assert_eq!(peak.take(), 0.0, "a level is never negative");
     }
 
     #[test]

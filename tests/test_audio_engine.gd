@@ -82,7 +82,17 @@ func test_describe_lists_every_parameter_with_its_range() -> void:
 		for wanted: String in ["level", "pan", "echo", "reverb"]:
 			check(wanted in names, "%s has %s" % [track["id"], wanted])
 		if track["kind"] == "synth":
-			for wanted: String in ["osc1_shape", "fm", "cutoff", "attack", "release", "lfo_rate"]:
+			for wanted: String in [
+				"osc1_shape",
+				"fm",
+				"tine",
+				"cutoff",
+				"attack",
+				"release",
+				"lfo_rate",
+				"spread",
+				"chorus"
+			]:
 				check(wanted in names, "%s has %s" % [track["id"], wanted])
 	eq(ids, ["kick", "snare", "hat", "bass", "keys", "lead"], "the six tracks")
 
@@ -163,6 +173,37 @@ func test_chords_and_live_notes_reach_the_engine() -> void:
 	check(await _until_voices(KEYS, 0), "and ends without a note off")
 	check(not _stream.note_on(99, 60, 100), "there is no track 99")
 	await _stop()
+
+
+func test_a_short_hit_is_reported_once_however_late_it_is_read() -> void:
+	_start_stream()
+	# A hat that is over in about 30 ms: shorter than the 93 ms Godot mixes
+	# at a time when headless, so reading only the last block would miss it.
+	_stream.set_track_param(HAT, "decay", 0.02)
+	_stream.set_track_param(HAT, "level", 0.5)
+	await _mix_for(0.3)
+	_stream.get_state()
+
+	for attempt: int in 3:
+		check(_stream.note_on(HAT, 60, 127), "the hat is hit")
+		# Long enough for the hit to be mixed and for it to have died away
+		# several blocks ago, with nobody reading in between.
+		await _mix_for(0.6)
+		var state: Dictionary = _stream.get_state()
+		eq(state["voices"][HAT], 0, "the hat is over by the time it is read")
+		var level: float = state["levels"][HAT]
+		check(level > 0.4, "hit %d is still reported: %f" % [attempt, level])
+		check(level <= 0.5, "at the level it was played: %f" % level)
+		check(state["peak"] > 0.05, "and so is the output's peak: %f" % state["peak"])
+		var again: Dictionary = _stream.get_state()
+		near(again["levels"][HAT], 0.0, 0.0001, "the hit is reported once")
+		near(again["peak"], 0.0, 0.0001, "and so is the output's peak")
+	await _stop()
+
+
+## Lets Godot mix for a while with nobody reading the engine's state.
+func _mix_for(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
 
 
 func _until_voices(track: int, wanted: int) -> bool:

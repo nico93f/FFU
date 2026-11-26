@@ -16,6 +16,9 @@
     "fm_env": 0,
     "fm_decay": 1,
     "noise": 0,
+    "tine": 0,
+    "tine_semi": 36,
+    "tine_decay": 0.6,
     "cutoff": 160,
     "resonance": 0.25,
     "filter_env": 3.4,
@@ -35,6 +38,9 @@
     "lfo_pitch": 0,
     "lfo_filter": 0,
     "lfo_amp": 0,
-    "lfo_pan": 0
+    "lfo_pan": 0,
+    "spread": 0,
+    "chorus": 0,
+    "chorus_rate": 0.6
   }
 }

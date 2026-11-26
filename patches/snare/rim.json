@@ -2,18 +2,18 @@
   "name": "Rim",
   "for": "snare",
   "params": {
-    "level": 0.4,
+    "level": 0.45,
     "echo": 0,
-    "reverb": 0.15,
+    "reverb": 0.08,
     "vel_amp": 0.7,
     "pitch": 480,
-    "sweep": 3,
-    "sweep_time": 0.03,
+    "sweep": 6,
+    "sweep_time": 0.02,
     "body": 0.8,
-    "body_decay": 0.09,
-    "noise": 0.12,
-    "noise_decay": 0.07,
-    "noise_low": 1500,
-    "noise_high": 6000
+    "body_decay": 0.06,
+    "noise": 0.35,
+    "noise_decay": 0.03,
+    "noise_low": 1800,
+    "noise_high": 9000
   }
 }

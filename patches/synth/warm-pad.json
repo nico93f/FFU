@@ -2,20 +2,23 @@
   "name": "Warm pad",
   "for": "synth",
   "params": {
-    "level": 0.35,
+    "level": 0.38,
     "echo": 0,
     "reverb": 0.4,
     "vel_amp": 0.7,
     "osc1_shape": 2,
-    "osc1_level": 0.5,
+    "osc1_level": 0.6,
     "osc2_shape": 2,
-    "osc2_level": 0.5,
+    "osc2_level": 0.35,
     "osc2_semi": 0,
-    "osc2_detune": 14,
+    "osc2_detune": 9,
     "fm": 0,
     "fm_env": 0,
     "fm_decay": 1,
     "noise": 0,
+    "tine": 0,
+    "tine_semi": 36,
+    "tine_decay": 0.6,
     "cutoff": 900,
     "resonance": 0.1,
     "filter_env": 1.0,
@@ -35,6 +38,9 @@
     "lfo_pitch": 0,
     "lfo_filter": 0.3,
     "lfo_amp": 0,
-    "lfo_pan": 0
+    "lfo_pan": 0,
+    "spread": 0.8,
+    "chorus": 0.5,
+    "chorus_rate": 0.6
   }
 }

@@ -87,6 +87,13 @@ pub(crate) fn glide(value: &mut f32, target: f32, rate: f32) {
     }
 }
 
+/// Left and right gains for a pan position of -1 to 1. Loudness stays the
+/// same across the field, and the centre plays both sides at full level.
+pub(crate) fn pan_gains(pan: f32) -> [f32; 2] {
+    let right = (pan.clamp(-1.0, 1.0) + 1.0) * 0.5;
+    [(2.0 * (1.0 - right)).sqrt(), (2.0 * right).sqrt()]
+}
+
 /// Multiplier that makes a value fall by 60 dB over `seconds`.
 pub(crate) fn decay_per_sample(seconds: f32, sample_rate: f32) -> f32 {
     // ln(1000)

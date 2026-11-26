@@ -343,6 +343,13 @@ track_params! {
         FmEnv => ParamSpec::lin("fm_env", "FM env", "osc", (0.0, 1.0, 0.0), ""),
         FmDecay => ParamSpec::exp("fm_decay", "FM decay", "osc", (0.01, 10.0, 1.0), "s"),
         Noise => ParamSpec::lin("noise", "Noise", "osc", (0.0, 1.0, 0.0), ""),
+        // A struck partial: a sine well above the note that rings briefly
+        // when it starts, like the tine of an electric piano or a bell.
+        Tine => ParamSpec::lin("tine", "Tine", "osc", (0.0, 1.0, 0.0), ""),
+        // How far above the note it sits. 36 is three octaves; a value that
+        // is not an octave or a fifth sounds more like metal.
+        TineSemi => ParamSpec::steps("tine_semi", "Tine semi", "osc", (0.0, 60.0, 36.0), "st"),
+        TineDecay => ParamSpec::exp("tine_decay", "Tine decay", "osc", (0.01, 10.0, 0.6), "s"),
 
         Cutoff => ParamSpec::exp("cutoff", "Cutoff", "filter", (30.0, 18_000.0, 18_000.0), "Hz"),
         Resonance => ParamSpec::lin("resonance", "Reso", "filter", (0.0, 1.0, 0.1), ""),
@@ -370,6 +377,14 @@ track_params! {
         LfoFilter => ParamSpec::lin("lfo_filter", "Filter", "lfo", (-4.0, 4.0, 0.0), "oct"),
         LfoAmp => ParamSpec::lin("lfo_amp", "Amp", "lfo", (0.0, 1.0, 0.0), ""),
         LfoPan => ParamSpec::lin("lfo_pan", "Pan", "lfo", (0.0, 1.0, 0.0), ""),
+
+        // How far the notes of a chord are placed apart from left to right.
+        // The first note of a chord stays in the middle.
+        Spread => ParamSpec::lin("spread", "Spread", "stereo", (0.0, 1.0, 0.0), ""),
+        // A second, slowly wavering copy of the sound on each side: thicker
+        // and wider.
+        Chorus => ParamSpec::lin("chorus", "Chorus", "stereo", (0.0, 1.0, 0.0), ""),
+        ChorusRate => ParamSpec::exp("chorus_rate", "Ch rate", "stereo", (0.1, 5.0, 0.6), "Hz"),
     }
 }
 
@@ -506,7 +521,9 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
             ("fm", 1.5),
             ("fm_env", 0.65),
             ("fm_decay", 2.0),
-            ("cutoff", 3_500.0),
+            ("tine", 0.5),
+            ("tine_decay", 0.8),
+            ("cutoff", 5_000.0),
             ("resonance", 0.0),
             ("filter_key", 0.4),
             ("attack", 0.002),
@@ -515,7 +532,9 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
             ("release", 0.4),
             ("vel_tone", 0.6),
             ("lfo_rate", 0.8),
-            ("lfo_pan", 0.3),
+            ("lfo_pan", 0.15),
+            ("spread", 0.8),
+            ("chorus", 0.45),
         ],
     },
     TrackInfo {
@@ -635,7 +654,9 @@ mod tests {
         assert_eq!(KickParam::Tone.spec().name, "tone");
         assert_eq!(SnareParam::NoiseHigh.spec().name, "noise_high");
         assert_eq!(HatParam::Metal.spec().name, "metal");
-        assert_eq!(SynthParam::LfoPan.index(), SynthParam::COUNT - 1);
+        assert_eq!(SynthParam::ChorusRate.index(), SynthParam::COUNT - 1);
+        assert_eq!(SynthParam::Tine.spec().name, "tine");
+        assert_eq!(SynthParam::LfoPan.spec().name, "lfo_pan");
         for (index, param) in GlobalParam::ALL.iter().copied().enumerate() {
             assert_eq!(param.index(), index);
             assert_eq!(GlobalParam::from_name(param.spec().name), Some(param));

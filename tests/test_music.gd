@@ -539,9 +539,14 @@ func _beat() -> Song:
 
 
 ## Load a song and start it from the top, once the last test's sound is gone.
+## The sound has to be gone before the song is loaded, not only before it
+## starts: `Music` measures each track against the loudest it has been since
+## the load, and the tail of the last test's song would count.
 func _start(song: Song) -> void:
 	Music.recording = false
 	Music.set_playing(false)
+	Music.set_param("fx", 0.0)
+	await _silence()
 	Music.load_song(song)
 	Music.set_param("fx", 0.0)
 	await _silence()

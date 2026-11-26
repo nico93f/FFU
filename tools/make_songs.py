@@ -144,7 +144,7 @@ LOFI = {
     "key": {"root": 0, "scale": "major"},
     "params": {
         "volume": 1.0,
-        "cutoff": 6000,
+        "cutoff": 6500,
         "resonance": 0.1,
         "reverb_time": 1.6,
         "reverb_damp": 0.6,
@@ -183,7 +183,7 @@ LOFI = {
         },
         "hat": {
             "patch": "Soft hat",
-            "params": {"pan": 0.25},
+            "params": {"pan": 0.35},
             "notes": hits(
                 bars(
                     {0: 70, 2: 100, 4: 64, 6: 96, 7: 50, 8: 70, 10: 100, 12: 64, 14: 96},
@@ -201,22 +201,22 @@ LOFI = {
                 line(0, "D2", 104, 6),
                 line(7, "D2", 76, 2),
                 line(10, "D2", 96, 4),
-                line(16, "G1", 104, 6),
-                line(23, "G1", 76, 2),
-                line(26, "G1", 96, 3),
-                line(30, "B1", 84, 2),
+                line(16, "G2", 104, 6),
+                line(23, "G2", 76, 2),
+                line(26, "G2", 96, 3),
+                line(30, "B2", 84, 2),
                 line(32, "C2", 104, 6),
                 line(39, "C2", 76, 2),
                 line(42, "C2", 96, 4),
-                line(48, "A1", 104, 6),
-                line(55, "A1", 76, 2),
-                line(58, "A1", 96, 3),
+                line(48, "A2", 104, 6),
+                line(55, "A2", 76, 2),
+                line(58, "A2", 96, 3),
                 line(62, "C2", 84, 2),
             ],
         },
         "keys": {
             "patch": "Dusty keys",
-            "params": {"duck": 0.25, "pan": -0.15, "level": 0.22},
+            "params": {"duck": 0.25, "pan": -0.15, "level": 0.21},
             "notes": [
                 *chord(0, "F3 A3 C4 E4", 92, 14),
                 *chord(16, "F3 A3 B3 E4", 88, 9),
@@ -228,7 +228,7 @@ LOFI = {
         },
         "lead": {
             "patch": "Soft lead",
-            "params": {"duck": 0.2, "pan": 0.25, "level": 0.18},
+            "params": {"duck": 0.2, "pan": 0.25, "level": 0.17},
             "notes": [
                 line(6, "E5", 92, 3),
                 line(10, "D5", 84, 2),

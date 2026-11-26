@@ -7,7 +7,7 @@ use crate::controls::{
     Controls, LiveEvent, MAX_STEPS, NOTES_PER_STEP, Note, Published, STEPS_PER_BEAT,
 };
 use crate::drums::{Hat, Kick, Snare};
-use crate::filter::{Noise, Svf, SvfCoefs, flush, glide};
+use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
 use crate::params::{GlobalParam, Kind, MAX_TRACK_PARAMS, SynthParam, TRACK_TABLE, TRACKS, mix};
 use crate::reverb::Reverb;
@@ -33,13 +33,6 @@ const FULL_SWING: f64 = 1.0 / 3.0;
 
 fn samples_per_step(sample_rate: f32, tempo: f32) -> f64 {
     f64::from(sample_rate) * 60.0 / f64::from(tempo) / STEPS_PER_BEAT as f64
-}
-
-/// Left and right gains for a pan position of -1 to 1. Loudness stays the
-/// same across the field, and the centre plays both sides at full level.
-fn pan_gains(pan: f32) -> [f32; 2] {
-    let right = (pan.clamp(-1.0, 1.0) + 1.0) * 0.5;
-    [(2.0 * (1.0 - right)).sqrt(), (2.0 * right).sqrt()]
 }
 
 /// How loud a drum hit of this velocity is, 0 to 1.
@@ -312,10 +305,12 @@ impl Engine {
             let mut echo_send = 0.0;
             let mut reverb_send = 0.0;
             for channel in &mut self.channels {
+                // Drums are mono. A synth is already in stereo: its voices
+                // can sit apart and its chorus differs from side to side.
                 let (sample, level) = match &mut channel.sound {
-                    Sound::Kick(kick) => (kick.tick(), kick.level()),
-                    Sound::Snare(snare) => (snare.tick(), snare.level()),
-                    Sound::Hat(hat) => (hat.tick(), hat.level()),
+                    Sound::Kick(kick) => ([kick.tick(); 2], kick.level()),
+                    Sound::Snare(snare) => ([snare.tick(); 2], snare.level()),
+                    Sound::Hat(hat) => ([hat.tick(); 2], hat.level()),
                     Sound::Synth(synth) => {
                         let sample = synth.tick();
                         if channel.pans_by_lfo {
@@ -335,11 +330,17 @@ impl Engine {
 
                 // The kick pushes other tracks down for a moment, which is
                 // what makes a mix feel like it is breathing with the beat.
-                let sample = sample * channel.level * (1.0 - params[mix::DUCK] * self.duck);
-                mix[0] += sample * channel.pan[0];
-                mix[1] += sample * channel.pan[1];
-                echo_send += sample * channel.echo;
-                reverb_send += sample * channel.reverb;
+                let duck = 1.0 - params[mix::DUCK] * self.duck;
+                let sample = [
+                    sample[0] * channel.level * duck,
+                    sample[1] * channel.level * duck,
+                ];
+                mix[0] += sample[0] * channel.pan[0];
+                mix[1] += sample[1] * channel.pan[1];
+                // The echo and the reverb take the middle of the track.
+                let middle = (sample[0] + sample[1]) * 0.5;
+                echo_send += middle * channel.echo;
+                reverb_send += middle * channel.reverb;
             }
             self.duck_peak = flush(self.duck_peak * self.duck_decay);
             glide(&mut self.duck, self.duck_peak, self.duck_attack);

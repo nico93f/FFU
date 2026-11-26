@@ -44,6 +44,9 @@ const BLOCK: usize = 512;
 const SWEEP_FROM_HZ: f32 = 150.0;
 const SWEEP_TO_HZ: f32 = 16_000.0;
 const FFT: usize = 4096;
+/// Stereo width is also measured above this, where the bass no longer
+/// decides it.
+const WIDTH_ABOVE_HZ: f32 = 300.0;
 
 struct Options {
     song: String,
@@ -291,6 +294,29 @@ fn correlation(frames: &[[f32; 2]]) -> f32 {
         right += f64::from(frame[1] * frame[1]);
     }
     (both / (left * right).sqrt().max(1.0e-12)) as f32
+}
+
+/// The same, listening only above `hz`. Bass is kept in the middle on
+/// purpose and carries most of the energy, so the plain figure says little
+/// about how wide the rest of the mix is.
+fn correlation_above(frames: &[[f32; 2]], rate: u32, hz: f32) -> f32 {
+    let step = 1.0 - (-TAU * hz / rate as f32).exp();
+    // Two gentle high-passes in a row on each side.
+    let mut low = [[0.0_f32; 2]; 2];
+    let filtered: Vec<[f32; 2]> = frames
+        .iter()
+        .map(|frame| {
+            let mut out = *frame;
+            for side in 0..2 {
+                for stage in &mut low {
+                    stage[side] += (out[side] - stage[side]) * step;
+                    out[side] -= stage[side];
+                }
+            }
+            out
+        })
+        .collect();
+    correlation(&filtered)
 }
 
 /// In-place radix-2 FFT. `re.len()` is a power of two.
@@ -590,12 +616,13 @@ fn run(options: &Options) -> Result<(), String> {
     let (master_peak, master_rms) = (peak(&frames), rms(&frames));
     let master_tone = tone(&frames, options.rate);
     println!(
-        "master: peak {master_peak:.3} ({:.1} dB), rms {:.1} dB, to the ear {:.1} dBA, crest {:.1} dB, left/right correlation {:.2}",
+        "master: peak {master_peak:.3} ({:.1} dB), rms {:.1} dB, to the ear {:.1} dBA, crest {:.1} dB, left/right correlation {:.2} ({:.2} above {WIDTH_ABOVE_HZ} Hz)",
         db(master_peak),
         db(master_rms),
         db(master_rms) + master_tone.ear_offset,
         db(master_peak) - db(master_rms),
         correlation(&frames),
+        correlation_above(&frames, options.rate, WIDTH_ABOVE_HZ),
     );
     print_bands("energy", &master_tone);
 
