@@ -79,6 +79,11 @@ Shortcuts taken to get there, none of them decisions:
 - Progression by venue (2026-11-26): "from playing in shady places with a few aliens to the grand final of a full set on the moon as the burning man kind of party on the desert with thousands of aliens, gigantic screens and speakers".
 - Progression at home too: "your room or your house also start in a tiny apartment with a laptop to a mansion with a room only for parties at the end game".
 - A signal the user noted the same day, after the first pass of characters: "just moving around, looking at the wacky aliens and playing with the sounds is fun af... we can find the game loop but just being in this world is fun." Everything in that pass (alien bodies, animations, dancing, reacting to music, effects, lighting) is a first iteration they mean to fine-tune.
+- **Reading the room** (2026-11-26). The game cannot judge taste, but it can tell whether something is music at all, and who in the crowd it suits. Two layers:
+  - A narrow, obvious floor for "is this music": a pulse, bars that echo each other (intent shows as repetition with variation), a consistent set of pitches, no absurd extremes. Only clear noise makes aliens bored or disgusted. Booing something creative is far worse than cheering something mediocre.
+  - Above the floor, preferences, not quality: each alien has tastes (heavy kick, sparse and slow, busy hats, weird stuff), so a strange creative track delights some and loses others. The venue decides the mix of tastes. The crowd also reacts to moves (drops, builds, the kick coming back).
+  - The user's additions: during the game you learn to recognise what certain aliens want; some levels have several floors and aliens drift to the one playing their style, and you manage several at once.
+  - How to build it, in the user's words: no visual cues of taste yet; "force certain aliens to have taste and see how the meter goes depending on the crowd and the music, try to break it, try to make something awful and get a false positive... actual manual testing and a lot of automated tests... fast unit tests, recipes of songs and cool sounding stuff and meter value checking."
 - A laptop as gear, with the big picture: you build bars and patterns on the instruments, and arrange the song, mix and start a new song on the laptop.
 
 ### A game loop the user came to on 2026-11-26

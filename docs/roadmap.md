@@ -93,6 +93,7 @@ Ideas that have come up and are not scheduled. See `docs/vision.md` for the bigg
 - `Music.level` measures each track against the loudest it has been lately, so a quiet song loaded while a loud one is still ringing reads dim for a few seconds.
 - A real limiter in place of the soft ceiling on the master; live notes exact to the sample instead of to the block.
 
+- Reading the room: a crowd meter (is it music; which aliens it suits), built test-first against a corpus of good, awful and deliberately weird songs, with a live readout in the sandbox for trying to break it by hand. See "Reading the room" in `docs/vision.md`. A candidate for after cartridges; not scheduled.
 - A laptop in the room: gear with the big picture of the song. Instruments build bars and patterns; the laptop arranges the song, mixes, and is where a whole new song is started.
 
 ## Not now
