@@ -3,6 +3,8 @@
 #
 #   tools/play.sh                              the game
 #   tools/play.sh res://some/scene.tscn        one scene
+#   tools/play.sh --aliens=100                 options for the game itself
+#                                              (--aliens=N, --alien-seed=N)
 #
 # Agents must not run this. It opens a window on the user's desktop and plays
 # through their speakers. To look, use tools/shot.sh; to check sound, use
@@ -11,9 +13,20 @@ set -uo pipefail
 source "$(dirname "$0")/_lib.sh"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-	sed -n '2,9p' "$0"
+	sed -n '2,11p' "$0"
 	exit 0
 fi
 
 import_project || exit 1
-exec "$GODOT" --path . "$@"
+# A scene goes to Godot; everything else is for the game, which reads what
+# comes after "--".
+scenes=()
+options=()
+for arg in "$@"; do
+	if [[ "$arg" == res://* ]]; then
+		scenes+=("$arg")
+	elif [[ "$arg" != "--" ]]; then
+		options+=("$arg")
+	fi
+done
+exec "$GODOT" --path . "${scenes[@]}" -- "${options[@]}"
