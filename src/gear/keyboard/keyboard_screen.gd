@@ -43,7 +43,7 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), BACK)
-	var mine: Track = Music.song.tracks[_keyboard.track]
+	var mine: Track = _keyboard.music.song.tracks[_keyboard.track]
 	_draw_header(mine)
 	_draw_roll(mine)
 	_draw_status(mine)
@@ -58,11 +58,11 @@ func _draw() -> void:
 ## top or bottom edge instead).
 func note_box(note: Note) -> Rect2:
 	var row: int = note.pitch - _keyboard.base
-	if row < 0 or row >= KeyboardBody.KEY_COUNT or note.step >= Music.song.length:
+	if row < 0 or row >= KeyboardBody.KEY_COUNT or note.step >= _keyboard.music.song.length:
 		return Rect2()
-	var column: float = ROLL.size.x / Music.song.length
+	var column: float = ROLL.size.x / _keyboard.music.song.length
 	var lane: float = ROLL.size.y / KeyboardBody.KEY_COUNT
-	var steps: int = mini(note.length, Music.song.length - note.step)
+	var steps: int = mini(note.length, _keyboard.music.song.length - note.step)
 	var top: float = ROLL.end.y - (row + 1) * lane
 	return Rect2(
 		ROLL.position.x + note.step * column,
@@ -78,15 +78,15 @@ func status() -> String:
 	if _keyboard.is_wiping():
 		return "%s  %s" % [_keyboard.wipe_question(), _keyboard.wipe.how()]
 	if writer.pager.sets_length:
-		var bars: int = Music.song.bars()
+		var bars: int = _keyboard.music.song.bars()
 		return "LENGTH: %d %s   PRESS BAR 1 TO 4" % [bars, "BAR" if bars == 1 else "BARS"]
 	if _keyboard.is_armed():
-		var title: String = Music.song.tracks[_keyboard.track].title
+		var title: String = _keyboard.music.song.tracks[_keyboard.track].title
 		return "CLEAR ALL OF %s?  PRESS CLEAR AGAIN" % title
 	if writer.step == StepWriter.NONE:
 		var live: String = "LIVE"
-		if Music.recording:
-			live = "RECORDING" if Music.playing else "RECORD IS ARMED: PRESS PLAY"
+		if _keyboard.music.recording:
+			live = "RECORDING" if _keyboard.music.playing else "RECORD IS ARMED: PRESS PLAY"
 		return live if _keyboard.chord == 0 else "%s   %s" % [live, _chord_name()]
 	var names: PackedStringArray = PackedStringArray()
 	for note: Note in writer.notes(_keyboard.track):
@@ -115,7 +115,7 @@ func _chord_name() -> String:
 
 
 func _draw_header(mine: Track) -> void:
-	var song: Song = Music.song
+	var song: Song = _keyboard.music.song
 	var chip: Rect2 = Rect2(MARGIN, 8.0, 96.0, 32.0)
 	Gear.fill(self, chip, mine.color, 6)
 	Gear.text(self, chip, mine.title, BIG, Gear.DARK_TEXT)
@@ -130,15 +130,15 @@ func _draw_header(mine: Track) -> void:
 	var bar_tint: Color = BarPager.LENGTH_COLOR if lengthening else Gear.TEXT
 	Gear.text(self, Rect2(664.0, 8.0, 96.0, 32.0), bar, MEDIUM, bar_tint)
 	var light: Color = Gear.RING
-	if Music.recording:
+	if _keyboard.music.recording:
 		light = Gear.RECORD
-	elif Music.playing:
-		light = Color(Gear.GO, 1.0 - 0.6 * Music.beat_phase)
+	elif _keyboard.music.playing:
+		light = Color(Gear.GO, 1.0 - 0.6 * _keyboard.music.beat_phase)
 	draw_circle(Vector2(WIDTH - 20.0, 24.0), 8.0, light)
 
 
 func _draw_roll(mine: Track) -> void:
-	var song: Song = Music.song
+	var song: Song = _keyboard.music.song
 	var writer: StepWriter = _keyboard.writer
 	var column: float = ROLL.size.x / song.length
 	var lane: float = ROLL.size.y / KeyboardBody.KEY_COUNT
@@ -161,13 +161,13 @@ func _draw_roll(mine: Track) -> void:
 		draw_rect(Rect2(chosen, ROLL.position.y, column, ROLL.size.y), Color(1.0, 1.0, 1.0, 0.2))
 	for note: Note in mine.notes:
 		_draw_note(note, mine.color, column)
-	if Music.playing:
-		var head: float = ROLL.position.x + (Music.step + 0.5) * column
+	if _keyboard.music.playing:
+		var head: float = ROLL.position.x + (_keyboard.music.step + 0.5) * column
 		draw_line(Vector2(head, ROLL.position.y), Vector2(head, ROLL.end.y), Color.WHITE, 2.0)
 
 
 func _draw_note(note: Note, tint: Color, column: float) -> void:
-	if note.step >= Music.song.length:
+	if note.step >= _keyboard.music.song.length:
 		return
 	var strength: float = 0.45 + 0.55 * note.velocity / float(Note.MAX_VELOCITY)
 	var color: Color = tint.lerp(Color.WHITE, 0.15) * strength
@@ -191,7 +191,7 @@ func _draw_status(mine: Track) -> void:
 	)
 	_left(Rect2(STATUS.position, Vector2(260.0, STATUS.size.y)), knobs, SMALL, DIM)
 	var wiping: bool = _keyboard.is_wiping()
-	var alarm: bool = wiping or _keyboard.is_armed() or Music.recording
+	var alarm: bool = wiping or _keyboard.is_armed() or _keyboard.music.recording
 	var tint: Color = Gear.WARN if alarm else mine.color
 	if _keyboard.writer.pager.sets_length and not wiping:
 		tint = BarPager.LENGTH_COLOR

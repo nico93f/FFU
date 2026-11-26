@@ -273,7 +273,8 @@ func _build_grid() -> void:
 		)
 		mutes.append(field.add_pad(_machine, "mute:%d" % voice, Vector3(MUTE_X, 0.0, z)))
 		solos.append(field.add_pad(_machine, "solo:%d" % voice, Vector3(SOLO_X, 0.0, z)))
-		var title: String = Music.song.tracks[tracks[voice]].title if voice < tracks.size() else ""
+		var song: Song = _machine.music.song
+		var title: String = song.tracks[tracks[voice]].title if voice < tracks.size() else ""
 		# A long name is printed smaller, to stay on its pad.
 		var fits: float = PAD.x * LIVE_STRETCH.x * 0.9 / (maxi(title.length(), 1) * LETTER_WIDTH)
 		names.append(_on_pad(title, Vector2(LIVE_X, z), minf(LETTERS, fits)))

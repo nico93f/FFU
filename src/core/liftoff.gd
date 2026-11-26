@@ -23,7 +23,8 @@ extends Node
 ## and the pushes come every other beat.
 ##
 ## Whoever owns the room says where it is (`center`, `room`): nothing that
-## asks `pull` is let out of it. If its floor is not flat everywhere (a
+## asks `pull` is let out of it, and nothing outside it is lifted (`lifts`:
+## the studio next door keeps its weight). If its floor is not flat everywhere (a
 ## stand, a ramp) it says how high it is (`ground`), and what floats over a
 ## raised floor floats that much higher.
 
@@ -187,6 +188,12 @@ func pull(middle: Vector3, speed: Vector3, float_at: float) -> Vector3:
 	elif middle.z > high.z:
 		air.z += (high.z - middle.z) * WALL_PUSH
 	return air
+
+
+## Whether the moment lifts what is at a point of the world: whatever is in
+## the room's air. Next door (the studio) things keep their weight.
+func lifts(point: Vector3) -> bool:
+	return room.has_point(point)
 
 
 ## How high the floor is under a point of the world.

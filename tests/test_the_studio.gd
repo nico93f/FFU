@@ -1,0 +1,505 @@
+extends GearCase
+## The studio behind the party's back wall: walking in and out through its
+## door, what is heard on either side of it, its instruments playing its own
+## song and not the party's, the camera in a small room, a thing carried
+## through the door, guests staying out, the low-gravity moment staying out,
+## and the picture in there. In the game itself, with a fixed crowd, steered
+## the way a person steers: the camera turned, forward held.
+##
+## (The file's name sorts it after `test_music.gd`, which must come first.)
+
+const CROWD_SEED: int = 3
+const WALK_FRAMES: int = 900
+## The middle of the doorway, on the floor.
+const DOORWAY: Vector3 = Vector3(0.0, 0.0, Studio.WALL_MIDDLE)
+## Inside, a few steps past the door; and outside, a few steps from it.
+const IN: Vector3 = Vector3(0.0, 0.0, 16.6)
+const OUT: Vector3 = Vector3(0.0, 0.0, 10.4)
+
+var _player: Player
+var _studio: Studio
+var _sandbox: Sandbox
+## What happened on the last walk: the furthest the door swung either way,
+## whether both songs were heard at once on the way, whether the other room
+## was heard muffled through the open door from inside, frames in which the
+## camera was somewhere it may not be, and the slowest pace once going.
+var _swung: Vector2 = Vector2.ZERO
+var _both_heard: bool = false
+var _muffled: bool = false
+var _camera_astray: Array[String] = []
+var _slowest: float = INF
+
+
+func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
+	await _start()
+	await _physics(10)
+	check(not _studio.contains(_player.global_position), "the player starts in the party")
+	eq(Music.bus, StudioSound.PARTY_BUS, "the party plays on a bus of its own")
+	eq(_studio.music.bus, StudioSound.STUDIO_BUS, "and the studio on another")
+	near(_studio.sound.party_share, 1.0, 0.001, "out here the party is heard, all of it")
+	check(not AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0), "not muffled")
+	check(AudioServer.is_bus_mute(_bus(StudioSound.STUDIO_BUS)), "and the studio not at all")
+
+	check(await _walk_to(IN), "walking straight on from the door the player gets in")
+	check(_studio.contains(_player.global_position), "they are in the studio")
+	check(_swung.y > 0.9, "the door swung open in front of them (%.2f)" % _swung.y)
+	check(_slowest > Player.WALK_SPEED * 0.8, "it did not hold them up (%.2f m/s)" % _slowest)
+	check(_both_heard, "in the doorway both songs were heard, each in part")
+	eq(_camera_astray, [] as Array[String], "the camera was never in a wall or past the glass")
+	check(await _until_frames(_shut, 360), "behind them the door swings shut by itself")
+	var quiet: Callable = func() -> bool:
+		return AudioServer.is_bus_mute(_bus(StudioSound.PARTY_BUS))
+	check(await _until_frames(quiet, 60), "with it shut the party is not heard in here at all")
+	near(_studio.sound.studio_share, 1.0, 0.01, "and the studio is, all of it")
+	var kick: Callable = func() -> bool: return Music.level(&"kick") > 0.5
+	check(await _until(kick), "the party goes on meanwhile: the crowd still has its kick")
+
+	# The door opened from in here: the party comes in, muffled, and goes
+	# again as the door swings shut.
+	_player.global_position = Vector3(0.0, 0.0, 15.2)
+	await _physics(10)
+	_studio.door.angle = -1.2
+	_studio.door.swing = 0.0
+	await _physics(3)
+	var sound: StudioSound = _studio.sound
+	check(sound.party_share > 0.03 and sound.party_share < 0.6, "the party comes in through it")
+	check(sound.party_cutoff < StudioSound.CLEAR * 0.5, "muffled (%d Hz)" % sound.party_cutoff)
+	check(AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0), "by a low-pass")
+	check(await _until_frames(_shut, 360), "the door swings shut")
+	check(await _until_frames(quiet, 60), "and the party is gone again")
+
+	check(await _walk_to(OUT), "and back out the way they came")
+	check(_swung.x < -0.9, "the door swung the other way, out (%.2f)" % _swung.x)
+	check(_muffled, "on the way, the party came in muffled as the door opened")
+	check(_both_heard, "and in the doorway both were heard")
+	eq(_camera_astray, [] as Array[String], "the camera never strayed on the way out")
+	check(not _studio.contains(_player.global_position), "they are back in the party")
+	check(await _until_frames(_shut, 360), "the door swings shut again")
+	var gone: Callable = func() -> bool:
+		return AudioServer.is_bus_mute(_bus(StudioSound.STUDIO_BUS))
+	check(await _until_frames(gone, 60), "and the studio is not heard out here")
+	near(_studio.sound.party_share, 1.0, 0.001, "the party is, all of it")
+	check(
+		not AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0),
+		"and not muffled any more"
+	)
+
+
+func test_the_studio_song_starts_empty_and_stopped_and_goes_on_when_you_leave() -> void:
+	await _start()
+	var song: Song = _studio.music.song
+	check(not _studio.music.playing, "the studio's song is stopped to begin with")
+	var notes: int = 0
+	for track: Track in song.tracks:
+		notes += track.notes.size()
+	eq(notes, 0, "and empty")
+	check(Music.playing, "while the party's plays")
+	_studio.music.set_playing(true)
+	await _walk_to(OUT)
+	check(_studio.music.playing, "out in the party the studio's song is still playing")
+	_studio.music.set_playing(false)
+
+
+func test_the_studio_instruments_play_the_studio_song_and_not_the_party() -> void:
+	await _start(false)
+	var party: String = Music.song.to_json()
+	var studio: SongPlayer = _studio.music
+	var drums: DrumMachine = _studio.drums
+	check(drums.music == studio and _studio.keyboard.music == studio, "both play the studio's")
+	check(_main.drums.music == Music and _main.keyboard.music == Music, "the party's, the party's")
+	eq(drums.gear_name, "studio_drums", "the tools call the drum machine studio_drums")
+	eq(_studio.keyboard.gear_name, "studio_keyboard", "and the keyboard studio_keyboard")
+
+	_gear = drums
+	_main.focus(drums)
+	_main.rig.snap()
+	await _frames(3)
+	var snare: int = studio.song.track_index(&"snare")
+	var pad: String = "step:%d:4" % drums.tracks().find(snare)
+	_click(pad)
+	check(studio.song.tracks[snare].has_note(4), "a pad puts a hit in the studio's song")
+	check(not Music.song.tracks[snare].has_note(4), "and not in the party's")
+	var heard: Callable = func() -> bool: return studio.level(&"snare") > 0.0
+	check(await _until(heard), "it is heard on the studio's engine")
+	await _frames(3)
+	var lit: float = (drums.part(pad) as GearCell).glow()
+	var dark: float = (_main.drums.part(pad) as GearCell).glow()
+	check(lit > dark * 2.0, "its pad lights on the studio's machine, not the party's")
+	var tempo: float = studio.song.tempo
+	_turn("tempo", -60.0)
+	check(studio.song.tempo > tempo, "the tempo knob turns the studio's tempo")
+	near(Music.song.tempo, 120.0, 0.001, "the party's stays")
+	_click("play")
+	check(studio.playing and not Music.playing, "PLAY starts the studio's loop only")
+	var moving: Callable = func() -> bool: return studio.step > 0
+	check(await _until(moving), "its playhead moves")
+	eq(drums.pager.music, studio, "and the pages follow it")
+	_click("play")
+	_key(KEY_0)
+	_key(KEY_0)
+	check(studio.song.tracks[snare].notes.is_empty(), "its red button empties the studio's drums")
+	await _tap(Controls.INTERACT)
+
+	var keyboard: SynthKeyboard = _studio.keyboard
+	_gear = keyboard
+	_main.focus(keyboard)
+	_main.rig.snap()
+	await _frames(3)
+	var keys: int = keyboard.track
+	_key(KEY_ENTER)
+	_key(KEY_A)
+	check(
+		not studio.song.tracks[keys].notes.is_empty(), "writing by steps writes into the studio's"
+	)
+	_key(KEY_ENTER)
+	var sound: Dictionary = studio.song.tracks[keys].params.duplicate()
+	for knob: int in 3:
+		_turn("knob:%d" % knob, -40.0)
+	check(studio.song.tracks[keys].params != sound, "its knobs turn the studio's sound")
+	_key(KEY_A, true)
+	var playing: Callable = func() -> bool: return studio.voices(&"keys") > 0
+	check(await _until(playing), "a key held sounds on the studio's engine")
+	_key(KEY_A, false)
+	_key(KEY_0)
+	_key(KEY_0)
+	check(studio.song.tracks[keys].notes.is_empty(), "its red button empties the studio's synths")
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	eq(Music.song.to_json(), party, "the party's song did not change at all")
+	check(not Music.playing, "nor did its loop start")
+
+
+func test_the_camera_stays_in_the_room() -> void:
+	await _start()
+	var spots: Array[Vector3] = [
+		Vector3(0.0, 0.0, 14.0),
+		Vector3(-4.8, 0.0, 14.0),
+		Vector3(4.6, 0.0, 16.6),
+		Vector3(-4.6, 0.0, 19.6),
+		Vector3(0.0, 0.0, 17.6),
+		Vector3(4.0, 0.0, 19.8),
+	]
+	var astray: Array[String] = []
+	for spot: Vector3 in spots:
+		for turn: int in 4:
+			# Looking along, and looking steeply down from near the ceiling.
+			var pitch: float = (
+				CameraRig.FOLLOW_PITCH if turn % 2 == 0 else CameraRig.FOLLOW_PITCH_MIN
+			)
+			_player.global_position = spot
+			_main.rig.yaw = turn * PI / 2.0
+			_main.rig.pitch = pitch
+			await _physics(4)
+			await _frames(40)
+			var eye: Vector3 = _main.rig.camera.global_position
+			if not _studio.contains(eye) or eye.z < Studio.FRONT + 0.05:
+				astray.append("at %s turned %d: %s" % [spot, turn, eye])
+	eq(astray, [] as Array[String], "wherever they stand, the camera is in the studio with them")
+	# With their back to the glass, looking into the room, it is in front of
+	# the glass, not out in the party looking at nothing.
+	_player.global_position = Vector3(3.2, 0.0, 13.9)
+	_main.rig.yaw = PI
+	_main.rig.pitch = CameraRig.FOLLOW_PITCH
+	await _physics(4)
+	await _frames(40)
+	var eye: Vector3 = _main.rig.camera.global_position
+	check(
+		eye.z > Studio.FRONT, "backed up to the glass, the camera stays this side of it: %s" % eye
+	)
+	check(_studio.contains(eye), "inside the studio")
+	near(PostFx.away, 1.0, 0.01, "and the picture there is the studio's")
+
+
+func test_a_thing_is_carried_in_through_the_door_and_out_again() -> void:
+	await _start()
+	_player.global_position = OUT + Vector3(0.0, 0.0, 0.4)
+	await _physics(10)
+	var kind: ThingKind = ThingKinds.named(&"chair")
+	# In front of where the player faces.
+	var facing: Basis = _player.body.global_transform.basis
+	var at: Vector3 = _player.global_position - facing.z * 1.1
+	at.y = -kind.bounds.position.y + 0.01
+	var chair: Thing = _sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
+	await _physics(3)
+	check(await _grab(chair), "a chair is grabbed in the party, in front of the door")
+	check(await _walk_to(IN), "and carried in over the head")
+	check(chair.held and _studio.contains(chair.center()), "it is in the studio, still held")
+	_send(Controls.LET_GO, true)
+	await _physics(2)
+	_send(Controls.LET_GO, false)
+	var resting: Callable = func() -> bool:
+		return (
+			not chair.held
+			and chair.linear_velocity.length() < 0.05
+			and chair.global_position.y < -kind.bounds.position.y + 0.15
+		)
+	check(await _until_frames(resting, 400), "dropped, it comes to rest")
+	check(_studio.contains(chair.center()), "on the studio's floor")
+	check(await _grab(chair), "picked up again")
+	check(await _walk_to(OUT), "and carried out")
+	check(chair.held and not _studio.contains(chair.center()), "it is back in the party")
+
+
+func test_guests_stay_out() -> void:
+	await _start()
+	var crowd: Crowd = _main.room.crowd
+	var inside: Array[String] = []
+	for crowd_seed: int in [3, 11, 27]:
+		for count: int in [120]:
+			crowd.populate(count, crowd_seed)
+			for alien: Alien in crowd.aliens:
+				var home: Vector3 = alien.home
+				if _studio.contains(home) or _door_touches(home, alien.radius):
+					inside.append("seed %d of %d: %s" % [crowd_seed, count, home])
+	eq(inside, [] as Array[String], "nobody's spot is in the studio, or where its door swings")
+	crowd.populate(Crowd.COUNT, CROWD_SEED)
+	_player.global_position = IN
+	await _physics(4)
+	await _frames(3)
+	check(_sandbox.new_alien() == null, "in the studio no alien is dropped in")
+	eq(crowd.invited(), 0, "nobody came")
+	check(_main.hud.prompt().contains("Y  no aliens in here"), "and the hints say so")
+
+
+func test_lift_off_is_the_party_s_the_studio_keeps_its_weight() -> void:
+	await _start()
+	Music.set_playing(false)
+	var kind: ThingKind = ThingKinds.named(&"chair")
+	var lift: float = -kind.bounds.position.y + 0.01
+	var mine: Thing = _sandbox.pool.take(
+		kind, Transform3D(Basis.IDENTITY, Vector3(-3.6, lift, 18.0))
+	)
+	var theirs: Thing = _sandbox.pool.take(
+		kind, Transform3D(Basis.IDENTITY, Vector3(0.5, lift, 7.2))
+	)
+	_player.global_position = IN
+	await _physics(60)
+	Liftoff.start(4.0)
+	check(Liftoff.up, "with the music stopped the moment begins at once")
+	await _physics(90)
+	check(theirs.global_position.y > lift + 0.5, "out in the party a chair floats up")
+	near(mine.global_position.y, lift, 0.1, "in the studio a chair stays on the floor")
+	check(not _player.afloat and _player.is_on_floor(), "and so does the player")
+	await _walk_to(OUT)
+	check(not _studio.contains(_player.global_position), "walking out through the door meanwhile")
+	var up: Callable = func() -> bool: return _player.afloat
+	check(await _until_frames(up, 60), "they float off once they are out in the party")
+	Liftoff.stop()
+	var down: Callable = func() -> bool: return not _player.afloat and _player.is_on_floor()
+	check(await _until_frames(down, 400), "and come down when it is over")
+	near(mine.global_position.y, lift, 0.1, "the studio's chair never moved")
+
+
+func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
+	await _start()
+	var air: Environment = _atmosphere().environment
+	Music.set_param("cutoff", 150.0)
+	Music.set_param("fx", 1.0)
+	var shut: Callable = func() -> bool: return Music.filter_open < 0.3 and Music.fx > 0.9
+	check(await _until(shut), "the party's filter is shut and its effect held")
+	await _frames(5)
+	near(PostFx.away, 0.0, 0.001, "in the party the picture is the party's")
+	check(air.adjustment_brightness < 0.9, "and goes dark with the party's filter")
+	check(_main.rig.camera.fov > CameraRig.BASE_FOV + 4.0, "the effect pulls the lens wide")
+	check(await _walk_to(IN), "into the studio")
+	var away: Callable = func() -> bool: return PostFx.away > 0.99
+	check(await _until(away), "once the camera is in, the picture is the studio's")
+	await _frames(30)
+	near(air.adjustment_brightness, 1.0, 0.01, "the party's filter does not darken it")
+	near(air.adjustment_saturation, 1.1, 0.01, "nor its effect wash it out")
+	near(_main.rig.camera.fov, CameraRig.BASE_FOV, 1.6, "nor pull the lens")
+	Music.set_param("cutoff", 20000.0)
+	Music.set_param("fx", 0.0)
+
+	Input.action_press(Controls.FX_ON_FOOT)
+	await _frames(3)
+	near(_studio.music.get_param("fx"), 1.0, 0.001, "Q holds the studio's effect in here")
+	near(Music.get_param("fx"), 0.0, 0.001, "and not the party's")
+	Input.action_release(Controls.FX_ON_FOOT)
+	await _frames(3)
+	near(_studio.music.get_param("fx"), 0.0, 0.001, "and lets go of it")
+	var party: String = Music.song.name
+	var loaded: String = _sandbox.next_song()
+	check(not loaded.is_empty(), "N loads the next song")
+	eq(_studio.music.song.name, Song.load_file(loaded).name, "into the studio's player")
+	eq(Music.song.name, party, "the party's song stays")
+
+
+func test_from_the_door_to_the_studio_gear_and_the_sofa() -> void:
+	await _start()
+	for thing: Focusable in [_studio.keyboard, _studio.drums, _studio.sofa] as Array[Focusable]:
+		var name: String = thing.prompt().trim_prefix("E  ")
+		_player.global_position = PartyRoom.SPAWN_POSITION
+		_aim(0.0)
+		await _physics(5)
+		var arrived: bool = await _walk_to(IN)
+		var behind: Vector3 = thing.global_position + Vector3(0.0, 0.0, 1.4)
+		if thing == _studio.sofa:
+			behind = thing.global_position + Vector3(0.0, 0.0, -1.5)
+		arrived = arrived and await _walk_to(Vector3(behind.x, 0.0, IN.z))
+		arrived = arrived and await _walk_to(behind)
+		check(arrived, "%s: the way from the door is open" % name)
+		check(_main.nearest_in_reach() == thing, "%s: is in reach at the end of it" % name)
+		await _tap(Controls.INTERACT)
+		check(_main.focused == thing, "%s: the interact key focuses on it" % name)
+		if thing is Instrument:
+			_key(KEY_TAB)
+			var ahead: Vector3 = -_main.rig.camera.global_transform.basis.z
+			var looking: Callable = func() -> bool:
+				return (-_main.rig.camera.global_transform.basis.z).z < -0.7
+			check(await _until(looking), "%s: Tab looks up and out at the party" % name)
+			check(ahead != Vector3.ZERO, "%s: (there is a camera)" % name)
+		else:
+			var out: Callable = func() -> bool:
+				return _in_picture(Vector3(0.0, 1.6, PartyRoom.HALF_DEPTH - 3.0))
+			check(await _until(out), "%s: sitting, the party is in the picture" % name)
+			check(_player.seated, "%s: the player sits" % name)
+		_key(KEY_ESCAPE)
+		await _frames(3)
+		check(_main.focused == null, "%s: and Esc leaves" % name)
+		await _physics(10)
+		check(_studio.contains(_player.global_position), "%s: still in the studio" % name)
+
+
+# --- helpers ---
+
+
+func _start(play: bool = true) -> void:
+	var song: Song = Song.new()
+	song.name = "Party"
+	song.tempo = 120.0
+	for step: int in [0, 4, 8, 12]:
+		song.tracks[0].put(Note.new(step))
+	Music.load_song(song)
+	Music.set_playing(play)
+	Music.recording = false
+	_main = MAIN.instantiate()
+	_main.alien_seed = CROWD_SEED
+	add_child(_main)
+	_player = _main.player
+	_studio = _main.studio
+	_sandbox = _main.sandbox
+	await get_tree().process_frame
+	await get_tree().physics_frame
+
+
+func _physics(count: int) -> void:
+	for frame: int in count:
+		await get_tree().physics_frame
+
+
+func _until_frames(condition: Callable, most: int) -> bool:
+	var frames: int = 0
+	while frames < most and not condition.call():
+		await get_tree().physics_frame
+		frames += 1
+	return condition.call()
+
+
+## Whether the door, swung out into the party as far as it goes or anywhere
+## short of that, would touch something `radius` wide standing at `spot`.
+func _door_touches(spot: Vector3, radius: float) -> bool:
+	var hinge: Vector3 = _studio.door.global_position
+	var steps: int = 24
+	for step: int in steps + 1:
+		var angle: float = -StudioDoor.OPEN_MOST * step / steps
+		var edge: Vector3 = hinge + Vector3(cos(angle), 0.0, sin(angle)) * StudioDoor.WIDTH
+		var nearest: Vector3 = Geometry3D.get_closest_point_to_segment(
+			Vector3(spot.x, 0.0, spot.z), hinge, edge
+		)
+		if nearest.distance_to(Vector3(spot.x, 0.0, spot.z)) < radius + 0.05:
+			return true
+	return false
+
+
+func _shut() -> bool:
+	return _studio.door.open() < 0.01 and absf(_studio.door.swing) < 0.05
+
+
+func _bus(bus_name: StringName) -> int:
+	return AudioServer.get_bus_index(bus_name)
+
+
+func _aim(yaw: float) -> void:
+	_main.rig.yaw = yaw
+	_player.view_yaw = yaw
+
+
+func _atmosphere() -> WorldEnvironment:
+	for child: Node in _main.room.get_children():
+		if child is WorldEnvironment:
+			return child
+	return null
+
+
+func _send(action: StringName, pressed: bool) -> void:
+	var event: InputEventAction = InputEventAction.new()
+	event.action = action
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _grab(thing: Thing) -> bool:
+	_send(Controls.GRAB, true)
+	var held: bool = await _until_frames(func() -> bool: return thing.held, 60)
+	_send(Controls.GRAB, false)
+	await _physics(12)
+	return held
+
+
+## Walk to a point the way a person does: turn the camera towards it and
+## hold forward, until the feet are within a few centimetres of it. Notes
+## how the door swung, what was heard on the way and where the camera went.
+func _walk_to(point: Vector3) -> bool:
+	_swung = Vector2.ZERO
+	_both_heard = false
+	_muffled = false
+	_camera_astray.clear()
+	_slowest = INF
+	var flat: Callable = func() -> float:
+		var off: Vector3 = point - _player.global_position
+		return Vector2(off.x, off.z).length()
+	var start: float = flat.call()
+	var frames: int = 0
+	Input.action_press(Controls.MOVE_FORWARD)
+	while flat.call() > 0.25 and frames < WALK_FRAMES:
+		var off: Vector3 = point - _player.global_position
+		_aim(atan2(-off.x, -off.z))
+		await get_tree().physics_frame
+		frames += 1
+		_note_the_way(frames, flat.call(), start)
+	Input.action_release(Controls.MOVE_FORWARD)
+	if _slowest == INF:
+		_slowest = Player.WALK_SPEED
+	await _physics(20)
+	return flat.call() < 0.5
+
+
+func _note_the_way(frames: int, left: float, start: float) -> void:
+	var door: StudioDoor = _studio.door
+	_swung = Vector2(minf(_swung.x, door.angle), maxf(_swung.y, door.angle))
+	var sound: StudioSound = _studio.sound
+	if sound.party_share > 0.05 and sound.party_share < 0.95:
+		if sound.studio_share > 0.05 and sound.studio_share < 0.95:
+			_both_heard = true
+	var inside: float = _studio.inside(_player.global_position)
+	if inside > 0.6 and door.open() > 0.1 and sound.party_share > 0.01:
+		if sound.party_share < 0.9 and sound.party_cutoff < StudioSound.CLEAR * 0.7:
+			_muffled = true
+	if frames > 20 and left > 0.8 and start - left > 1.0:
+		var velocity: Vector3 = _player.velocity
+		_slowest = minf(_slowest, Vector2(velocity.x, velocity.z).length())
+	var eye: Vector3 = _main.rig.camera.global_position
+	var in_party: bool = (
+		absf(eye.x) < PartyRoom.HALF_WIDTH
+		and eye.z < PartyRoom.HALF_DEPTH
+		and eye.z > -PartyRoom.HALF_DEPTH
+		and eye.y < PartyRoom.HEIGHT
+		and eye.y > 0.0
+	)
+	var in_doorway: bool = (
+		absf(eye.x) < Studio.DOOR_HALF and eye.z >= PartyRoom.HALF_DEPTH and eye.y < Studio.DOOR_TOP
+	)
+	var in_studio: bool = _studio.contains(eye) and eye.z > Studio.FRONT and eye.y > 0.0
+	if not (in_party or in_doorway or in_studio):
+		_camera_astray.append("%s" % eye)

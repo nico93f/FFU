@@ -25,6 +25,10 @@ extends Node3D
 ##   guests on their spots and the ones dropped in gone, and gravity is
 ##   normal.
 ##
+## N, Q and Z play the song of where the player is (`music_at`): the party's,
+## or in the studio the studio's. A held key keeps to the song it went down
+## in. Y drops nobody in where guests are kept out (`guests_kept_out`).
+##
 ## None of this is the game. It is here for trying things out.
 
 ## The most things in the room at once.
@@ -92,10 +96,16 @@ var start: Array[Array] = START
 ## How high the floor is at a point (x and z), if it is not flat: a function
 ## of the two. Whoever makes the sandbox says, before it enters the tree.
 var ground: Callable = Callable()
+## The song that is heard at a point of the world: a function of the point
+## that returns a `SongPlayer`. Not valid: `Music` everywhere.
+var music_at: Callable = Callable()
+## Whether guests are kept out of where a point of the world is (the
+## studio): a function of the point. Not valid: nowhere.
+var guests_kept_out: Callable = Callable()
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## The song file `next_song` loaded last.
-var _song: String = ""
+## The song file `next_song` loaded last, for each song player.
+var _songs: Dictionary[SongPlayer, String] = {}
 ## Whether the effect is held on foot; how far closed the master filter is
 ## (0 as the song had it, 1 shut) and whether it is held; and where it was
 ## when the key went down.
@@ -103,6 +113,9 @@ var _fx_held: bool = false
 var _shut: float = 0.0
 var _filter_held: bool = false
 var _open_at: float = 0.0
+## The songs the held effect and the held filter are on.
+var _fx_music: SongPlayer = null
+var _filter_music: SongPlayer = null
 
 
 func _init(of: Player) -> void:
@@ -126,10 +139,10 @@ func _exit_tree() -> void:
 	# effect and filter.
 	Liftoff.reset()
 	Gravity.set_level(Gravity.NORMAL, true)
-	if _fx_held:
-		Music.set_param(FX, 0.0)
-	if _shut > 0.0:
-		Music.set_param(CUTOFF, _open_at)
+	if _fx_held and is_instance_valid(_fx_music):
+		_fx_music.set_param(FX, 0.0)
+	if _shut > 0.0 and is_instance_valid(_filter_music):
+		_filter_music.set_param(CUTOFF, _open_at)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -155,20 +168,27 @@ func _process(delta: float) -> void:
 	var fx: bool = not player.seated and Input.is_action_pressed(Controls.FX_ON_FOOT)
 	if fx != _fx_held:
 		_fx_held = fx
-		Music.set_param(FX, 1.0 if fx else 0.0)
+		if fx:
+			_fx_music = music_here()
+		if is_instance_valid(_fx_music):
+			_fx_music.set_param(FX, 1.0 if fx else 0.0)
 	var shut: bool = not player.seated and Input.is_action_pressed(Controls.FILTER_ON_FOOT)
 	if shut and not _filter_held and _shut == 0.0:
-		_open_at = Music.get_param(CUTOFF)
+		_filter_music = music_here()
+		_open_at = _filter_music.get_param(CUTOFF)
 	_filter_held = shut
+	if not is_instance_valid(_filter_music):
+		_shut = 0.0
+		return
 	var goal: float = 1.0 if shut else 0.0
 	if _shut == goal:
 		return
 	_shut = move_toward(_shut, goal, delta / (FILTER_CLOSE if shut else FILTER_OPEN))
-	var info: Dictionary = Music.param_info(CUTOFF)
+	var info: Dictionary = _filter_music.param_info(CUTOFF)
 	var open: float = Param.position(info, _open_at)
 	var closed: float = Param.position(info, FILTER_CLOSED)
 	var value: float = Param.value(info, lerpf(open, closed, _shut))
-	Music.set_param(CUTOFF, _open_at if _shut == 0.0 else value)
+	_filter_music.set_param(CUTOFF, _open_at if _shut == 0.0 else value)
 
 
 ## Another thing, of a random kind or of the one named, falling in front of
@@ -193,7 +213,7 @@ func new_thing(id: StringName = &"") -> Thing:
 ## itself a free spot on the dance floor and walks there. Null if there is no
 ## crowd or it has as many dropped-in guests as it may have.
 func new_alien() -> Alien:
-	if crowd == null or crowd.invited() >= GUESTS_MOST:
+	if crowd == null or crowd.invited() >= GUESTS_MOST or _guests_kept_out():
 		return null
 	var facing: Basis = player.body.global_transform.basis
 	var at: Vector3 = player.global_position - facing.z * GUEST_AHEAD
@@ -220,29 +240,38 @@ func lift_off() -> void:
 	Liftoff.toggle(MOMENT_BARS)
 
 
-## Load the song after the one that is playing, in the folder's alphabetical
-## order, and after the last the first again. The loop goes on playing if it
-## was, from the top of the new song. Returns the file it loaded, or "".
+## Load the song after the one that is playing where the player is, in the
+## folder's alphabetical order, and after the last the first again. The loop
+## goes on playing if it was, from the top of the new song. Returns the file
+## it loaded, or "".
 func next_song() -> String:
 	var files: PackedStringArray = Song.list_files(songs)
 	if files.is_empty():
 		return ""
+	var music: SongPlayer = music_here()
 	# The one that is playing is the one this loaded last, or else the one
 	# called what the song is called.
-	var now: int = files.find(_song)
+	var now: int = files.find(_songs.get(music, ""))
 	if now < 0:
-		var wanted: String = Song.file_name(Music.song.name)
+		var wanted: String = Song.file_name(music.song.name)
 		for index: int in files.size():
 			if files[index].get_file().get_basename() == wanted:
 				now = index
 	if now < 0:
-		now = files.find(Music.DEFAULT_SONG)
+		now = files.find(music.first_song)
 	for step: int in files.size():
 		var next: String = files[(now + 1 + step) % files.size()]
-		if Music.open_song(next):
-			_song = next
+		if music.open_song(next):
+			_songs[music] = next
 			return next
 	return ""
+
+
+## The song that is heard where the player is.
+func music_here() -> SongPlayer:
+	if music_at.is_valid():
+		return music_at.call(player.global_position)
+	return Music
 
 
 ## Everything back where it started: the things that were here at the start
@@ -268,6 +297,8 @@ func hint() -> String:
 	var guests: String = "Y  new alien"
 	if crowd != null and crowd.invited() >= GUESTS_MOST:
 		guests = "Y  no more aliens"
+	elif _guests_kept_out():
+		guests = "Y  no aliens in here"
 	return (
 		(
 			"T  new thing      %s      G  gravity: %s      %s\n"
@@ -275,6 +306,10 @@ func hint() -> String:
 		)
 		% [guests, pull, weight]
 	)
+
+
+func _guests_kept_out() -> bool:
+	return guests_kept_out.is_valid() and guests_kept_out.call(player.global_position)
 
 
 func _lay_out() -> void:

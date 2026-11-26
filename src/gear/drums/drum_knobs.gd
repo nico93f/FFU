@@ -25,10 +25,17 @@ static var _sounds: Dictionary[StringName, Array] = {}
 
 ## Whether the first page is showing.
 var first: bool = true
+## The song player whose drums the knobs turn.
+var music: SongPlayer
 
-var _engine: KnobPages = KnobPages.new()
+var _engine: KnobPages
 ## The first page of each track, by track index.
 var _firsts: Dictionary[int, Array] = {}
+
+
+func _init(plays: SongPlayer) -> void:
+	music = plays
+	_engine = KnobPages.new(plays)
 
 
 ## How many pages a track has, and which one is showing.
@@ -81,15 +88,18 @@ func refresh() -> void:
 
 ## Give a track the previous or next sound that fits it.
 func step_sound(track: int, by: int) -> void:
-	var names: PackedStringArray = _sound_names(track)
+	var names: PackedStringArray = _sound_names(track, music)
 	if not names.is_empty():
-		_choose_sound(posmod(maxi(_sound(track), 0) + by, names.size()), track)
+		_choose_sound(posmod(maxi(_sound(track, music), 0) + by, names.size()), track, music)
 
 
 func _build_first(track: int) -> Array[Dial]:
 	var dials: Array[Dial] = [
 		PickDial.new(
-			"Sound", _sound_names.bind(track), _sound.bind(track), _choose_sound.bind(track)
+			"Sound",
+			_sound_names.bind(track, music),
+			_sound.bind(track, music),
+			_choose_sound.bind(track, music)
 		),
 		_param(track, ["level"], "Level"),
 		_param(track, TUNE, "Tune"),
@@ -106,11 +116,13 @@ func _build_first(track: int) -> Array[Dial]:
 ## A dial on the first of `names` that the track has, or null.
 func _param(track: int, names: Array[String], label: String) -> Dial:
 	for name: String in names:
-		var info: Dictionary = Music.param_info(name, track)
+		var info: Dictionary = music.param_info(name, track)
 		if info.is_empty():
 			continue
 		var dial: ParamDial = (
-			FeelDial.new(info, track) if name == "offset" else ParamDial.new(info, track)
+			FeelDial.new(info, track, music)
+			if name == "offset"
+			else ParamDial.new(info, track, music)
 		)
 		if not label.is_empty():
 			dial.label = label
@@ -118,30 +130,30 @@ func _param(track: int, names: Array[String], label: String) -> Dial:
 	return null
 
 
-static func _library(track: int) -> Array:
-	var kind: StringName = Music.song.tracks[track].kind
+static func _library(track: int, plays: SongPlayer) -> Array:
+	var kind: StringName = plays.song.tracks[track].kind
 	if not _sounds.has(kind):
 		_sounds[kind] = Patch.library(kind)
 	return _sounds[kind]
 
 
-static func _sound_names(track: int) -> PackedStringArray:
+static func _sound_names(track: int, plays: SongPlayer) -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray()
-	for patch: Patch in _library(track):
+	for patch: Patch in _library(track, plays):
 		names.append(patch.name)
 	return names
 
 
-static func _sound(track: int) -> int:
-	return _sound_names(track).find(Music.song.tracks[track].patch)
+static func _sound(track: int, plays: SongPlayer) -> int:
+	return _sound_names(track, plays).find(plays.song.tracks[track].patch)
 
 
 ## Put a sound on the track, and play it if the loop is not there to show it
 ## off.
-static func _choose_sound(picked: int, track: int) -> void:
-	var library: Array = _library(track)
+static func _choose_sound(picked: int, track: int, plays: SongPlayer) -> void:
+	var library: Array = _library(track, plays)
 	if picked < 0 or picked >= library.size():
 		return
-	Music.apply_patch(track, library[picked])
-	if not Music.playing:
-		Music.preview_note(track, Note.DRUM_PITCH, Note.DEFAULT_VELOCITY)
+	plays.apply_patch(track, library[picked])
+	if not plays.playing:
+		plays.preview_note(track, Note.DRUM_PITCH, Note.DEFAULT_VELOCITY)

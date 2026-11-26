@@ -13,7 +13,8 @@ extends Node
 ##   `booth` (what the booth sees: the crowd's faces), `floor` (low, among
 ##   them), `side` (across the floor from beside it), `stand` (the DJ stand
 ##   from the dance floor), `plan` (straight down from far above, with the
-##   ceiling taken away).
+##   ceiling taken away), `studio` (out through the studio's glass from
+##   behind its sofa), `window` (the studio's front from the party).
 ## - `rave-camera=X,Y,Z,X,Y,Z`: a camera at the first point looking at the
 ##   second.
 ## - `rave-fov=DEGREES`: that camera's lens.
@@ -48,6 +49,8 @@ extends Node
 ## - `rave-trace=N`: every N frames, write where the player is, whether they
 ##   stand on something, and what is in reach to `.shots/rave_trace.txt`:
 ##   for working out a walk for `--input`.
+## - `rave-studio-song=PATH`: the studio's song player opens that song file
+##   and plays it (`res://songs/house.json`).
 ##
 ## The player is driven with `--input` as in the game.
 
@@ -60,6 +63,8 @@ const VIEWS: Dictionary[String, Array] = {
 	"side": [Vector3(-13.2, 1.8, 2.0), Vector3(0.0, 0.8, 2.0)],
 	"stand": [Vector3(0.0, 1.7, 5.5), Vector3(0.0, 1.5, -9.0)],
 	"plan": [Vector3(0.0, 46.0, 0.01), Vector3(0.0, 0.0, 0.0)],
+	"studio": [Vector3(1.0, 2.2, 20.0), Vector3(0.0, 1.3, 9.0)],
+	"window": [Vector3(-3.0, 2.0, 7.4), Vector3(0.0, 1.5, 15.0)],
 }
 const OUT: String = "res://.shots/rave_measure.txt"
 
@@ -107,6 +112,7 @@ func _ready() -> void:
 				if value == "plan":
 					fov = 38.0
 					_room().ceiling.visible = false
+					(_game.get("studio") as Studio).roof.visible = false
 			"rave-camera":
 				var numbers: PackedFloat64Array = value.split_floats(",")
 				if numbers.size() == 6:
@@ -170,6 +176,10 @@ func _ready() -> void:
 				_since = Time.get_ticks_usec()
 			"rave-trace":
 				_trace_every = maxi(value.to_int(), 1)
+			"rave-studio-song":
+				var studio: SongPlayer = (_game.get("studio") as Studio).music
+				studio.open_song(value)
+				studio.set_playing(true)
 	if from != Vector3.INF:
 		_camera = Camera3D.new()
 		_camera.fov = fov

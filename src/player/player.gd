@@ -136,6 +136,13 @@ func _physics_process(delta: float) -> void:
 	var direction: Vector3 = Basis(Vector3.UP, view_yaw) * Vector3(input.x, 0.0, input.y)
 	var target: Vector3 = direction * WALK_SPEED * lerpf(1.0, LADEN_PACE, burden)
 	var middle: Vector3 = global_position + Vector3(0.0, HEIGHT * 0.5, 0.0)
+	# The moment lifts what is in the room's air: through a door out of it
+	# the player comes down, and into it they go up.
+	if Liftoff.up and afloat != Liftoff.lifts(middle):
+		if afloat:
+			afloat = false
+		else:
+			_on_liftoff()
 	if afloat:
 		# The room's slow turn carries them, unless they swim against it.
 		target += Liftoff.turn_at(middle) * CARRIED
@@ -225,7 +232,7 @@ func _on_gravity_changed(_level: float) -> void:
 
 ## The world has lost its weight: off the floor with everything else.
 func _on_liftoff() -> void:
-	if seated:
+	if seated or not Liftoff.lifts(global_position + Vector3(0.0, HEIGHT * 0.5, 0.0)):
 		return
 	afloat = true
 	velocity.y = maxf(velocity.y, lerpf(Liftoff.LIFT.x, Liftoff.LIFT.y, 0.5))
@@ -358,7 +365,7 @@ func sit(seat: Transform3D, on_a_seat: bool = true) -> void:
 ## Get up and stand at `spot`, keeping the direction the seat faced.
 func stand(spot: Vector3) -> void:
 	seated = false
-	afloat = Liftoff.up
+	afloat = Liftoff.up and Liftoff.lifts(spot + Vector3(0.0, HEIGHT * 0.5, 0.0))
 	body.rotation.y = global_rotation.y
 	_jump_to(Transform3D(Basis.IDENTITY, spot))
 	body.settle()

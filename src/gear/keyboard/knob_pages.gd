@@ -3,10 +3,14 @@ extends RefCounted
 ## What a row of eight knobs is turning: every parameter the engine describes
 ## for a track, laid out in pages, with the page each track was left on.
 ##
-## The pages come from `Music.describe()` through `DialBank.build`, so a
-## parameter added to the engine gets a knob without any work here.
+## The pages come from the engine's description (`describe()` of the song
+## player the knobs turn) through `DialBank.build`, so a parameter added to
+## the engine gets a knob without any work here.
 
 const SLOTS: int = DialBank.SLOTS
+
+## The song player whose parameters the knobs turn.
+var music: SongPlayer
 
 ## Pages by track index, built when first asked for.
 var _pages: Dictionary[int, Array] = {}
@@ -14,10 +18,14 @@ var _pages: Dictionary[int, Array] = {}
 var _shown: Dictionary[int, int] = {}
 
 
+func _init(plays: SongPlayer) -> void:
+	music = plays
+
+
 func pages(track: int) -> Array[DialBank.Page]:
 	if not _pages.has(track):
-		var described: Array = Music.describe()["tracks"]
-		_pages[track] = DialBank.build(described[track]["params"], track)
+		var described: Array = music.describe()["tracks"]
+		_pages[track] = DialBank.build(described[track]["params"], track, music)
 	var found: Array[DialBank.Page] = []
 	found.assign(_pages[track])
 	return found

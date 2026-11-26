@@ -775,8 +775,9 @@ func _idling(limb: Limb) -> Vector3:
 	if limb.foot:
 		return Vector3.ZERO
 	var which: float = 0.0 if limb.side < 0.0 else 0.5
-	if Music.playing:
-		return Vector3.UP * sin((Music.beat_phase + which) * TAU) * GROOVE
+	var music: SongPlayer = _music()
+	if music.playing:
+		return Vector3.UP * sin((music.beat_phase + which) * TAU) * GROOVE
 	var slow: float = _clock * 1.3 + which * TAU
 	return Vector3(sin(slow * 0.7) * 0.006, sin(slow) * 0.005, 0.0)
 
@@ -788,9 +789,15 @@ func _drumming(limb: Limb, slot: int) -> float:
 	if limb.foot or limb.idle < LINGER + 0.3 or slot == 0:
 		return 0.0
 	var which: float = 0.0 if limb.side < 0.0 else 0.5
-	var phase: float = Music.beat_phase + which if Music.playing else _clock * 0.3 + which
+	var music: SongPlayer = _music()
+	var phase: float = music.beat_phase + which if music.playing else _clock * 0.3 + which
 	var turn: float = fposmod(phase + slot * 0.09, 1.0)
 	return pow(maxf(sin(turn * TAU * 2.0), 0.0), 3.0) if turn < 0.5 else 0.0
+
+
+## The song the hands groove to: the instrument's.
+func _music() -> SongPlayer:
+	return _instrument.music if _instrument != null else Music
 
 
 func _rest_facing(limb: Limb) -> Vector3:

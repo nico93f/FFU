@@ -39,6 +39,12 @@ const DANCE_FLOOR_CENTER: Vector3 = Vector3(0.0, 0.0, 1.6)
 const DANCE_FLOOR_SCALE: float = 1.35
 ## Where the player comes in, facing the stand.
 const SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 10.5)
+## The studio (`Studio`) is behind the +Z wall, the player's back as they
+## come in: this part of that wall (x, and y up from the floor) is the
+## studio's front, built by the studio with its windows and its door. The
+## door is in the middle, in the guests' way in from the door
+## (`aisles()`), which they leave free.
+const STUDIO_FRONT: Rect2 = Rect2(-6.4, 0.0, 12.8, 3.8)
 ## The gear, all on the stand: the booth in the middle of the front row, the
 ## keyboard and the drum machine either side of it, every player facing the
 ## crowd.
@@ -197,10 +203,20 @@ func _build_shell() -> void:
 			Shapes.solid_box(Vector3(WALL, HEIGHT, depth), wall),
 			Vector3(side * (HALF_WIDTH + WALL / 2.0), HEIGHT / 2.0, 0.0)
 		)
-		_place(
-			Shapes.solid_box(Vector3(width, HEIGHT, WALL), wall),
-			Vector3(0.0, HEIGHT / 2.0, side * (HALF_DEPTH + WALL / 2.0))
-		)
+	_place(
+		Shapes.solid_box(Vector3(width, HEIGHT, WALL), wall),
+		Vector3(0.0, HEIGHT / 2.0, -(HALF_DEPTH + WALL / 2.0))
+	)
+	# The +Z wall, round the studio's front.
+	var front: Rect2 = STUDIO_FRONT
+	var z: float = HALF_DEPTH + WALL / 2.0
+	for piece: Rect2 in [
+		Rect2(-HALF_WIDTH, 0.0, front.position.x + HALF_WIDTH, HEIGHT),
+		Rect2(front.end.x, 0.0, HALF_WIDTH - front.end.x, HEIGHT),
+		Rect2(front.position.x, front.end.y, front.size.x, HEIGHT - front.end.y),
+	]:
+		var size: Vector3 = Vector3(piece.size.x, piece.size.y, WALL)
+		_place(Shapes.solid_box(size, wall), Vector3(piece.get_center().x, piece.get_center().y, z))
 
 
 ## The stand, its ramps and its rail. The stand and each ramp are solid all
@@ -289,12 +305,16 @@ func _build_neon() -> void:
 				Shapes.box(Vector3(0.05, 0.05, HALF_DEPTH * 2.0), material),
 				Vector3(side * (HALF_WIDTH - 0.04), y, 0.0)
 			)
-			# The low one along the back wall runs over the stand.
+			# The low one along the back wall runs over the stand; the one along
+			# the front is not across the studio's doorway.
 			var height: float = y + STAND_HEIGHT if level == 0 and side < 0.0 else y
-			_place(
-				Shapes.box(Vector3(HALF_WIDTH * 2.0, 0.05, 0.05), material),
-				Vector3(0.0, height, side * (HALF_DEPTH - 0.04))
-			)
+			var gap: float = Studio.DOOR_HALF + 0.08 if level == 0 and side > 0.0 else 0.0
+			for half: float in [-1.0, 1.0]:
+				var length: float = HALF_WIDTH - gap
+				_place(
+					Shapes.box(Vector3(length, 0.05, 0.05), material),
+					Vector3(half * (gap + length / 2.0), height, side * (HALF_DEPTH - 0.04))
+				)
 		# Round the stand's front and sides, a little thicker than the
 		# walls' so its edge reads from the back of the room: along its top
 		# edge, and along its foot.

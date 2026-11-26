@@ -13,8 +13,8 @@ extends GearButton
 ##
 ## An instrument only has to put one on its body, say which tracks are its
 ## own (`Instrument.wipes`) and draw the warning on its screen: `Instrument`
-## sees to the presses, the key, the standing down and the wipe itself. The
-## button lights itself.
+## sees to the presses, the key, the standing down, the wipe itself, and
+## standing it down when a song is loaded. The button lights itself.
 
 const ID: String = "wipe"
 const SIZE: Vector3 = Vector3(0.07, 0.012, 0.062)
@@ -43,11 +43,6 @@ var _armed_until: int = 0
 func _init(what: String) -> void:
 	title = "WIPE %s" % what
 	super(ID, SIZE, "WIPE\n%s" % what, LETTERS)
-
-
-func _ready() -> void:
-	# A song that came from anywhere else leaves nothing to ask about.
-	Music.song_loaded.connect(disarm)
 
 
 func _process(delta: float) -> void:

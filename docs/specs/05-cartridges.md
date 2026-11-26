@@ -111,12 +111,12 @@ Territory, so parallel packages do not collide. A owns `audio/core/src/engine.rs
 
 ### C. The studio
 
-- [ ] A room next to the party, with a big window onto the dance floor and a door. The crowd and the lights are seen through the glass. Calm and warm in there, a place to sit and compose: its look is new, and the party room's look stays as it is.
-- [ ] Its own song, heard only inside. The party is not heard in there, and the studio is not heard outside; going through the door, one sound gives way to the other (a muffled party that grows as the door opens, as when you leave a club's back room).
-- [ ] A drum machine and a keyboard in the studio, playing the studio's song. The instruments take the song they play from where they stand, not from `Music` alone.
-- [ ] A place for the shelf of cartridges (E builds the shelf) and for an empty table or two.
-- [ ] The camera, the walk and the physics work in a small room and through the door: things can be carried in and out.
-- [ ] What it costs: the frame with both rooms, the second engine.
+- [x] A room next to the party, with a big window onto the dance floor and a door. The crowd and the lights are seen through the glass. Calm and warm in there, a place to sit and compose: its look is new, and the party room's look stays as it is.
+- [x] Its own song, heard only inside. The party is not heard in there, and the studio is not heard outside; going through the door, one sound gives way to the other (a muffled party that grows as the door opens, as when you leave a club's back room).
+- [x] A drum machine and a keyboard in the studio, playing the studio's song. The instruments take the song they play from where they stand, not from `Music` alone.
+- [x] A place for the shelf of cartridges (E builds the shelf) and for an empty table or two.
+- [x] The camera, the walk and the physics work in a small room and through the door: things can be carried in and out.
+- [x] What it costs: the frame with both rooms, the second engine.
 
 ### D. The laptop: whole-song effects on the sound and the party
 
@@ -141,6 +141,119 @@ Territory, so parallel packages do not collide. A owns `audio/core/src/engine.rs
 - [ ] Playing, it pours each section into the instruments on the bar line, and lights what is playing.
 - [ ] Enough to build a small simple song from cartridges, then play on top and fire the laptop's effects, and watch the party.
 
+## As built by package C
+
+The studio is `src/studio/` (`Studio`, `StudioDoor`, `StudioSound`, `StudioSofa`, `StudioMonitor`, `StudioLook`, and `shaders/planks.gdshader`), a second `SongPlayer`, and the instruments pointed at a song player instead of the autoload. Tests: `tests/test_the_studio.gd`. For looking at it: `dev/rave.tscn` gained `rave-view=studio` (out through the glass from behind the sofa) and `rave-view=window` (the studio's front from the party).
+
+### Where it is
+
+Behind the party's +Z wall, the one the player has at their back when they come in: the door is in the middle of that wall, 2.5 m behind where the player starts, inside the way in from the door that the guests already leave free. So nothing about the crowd changed, and no scripted walk crosses it. The studio's front is the party's wall (`PartyRoom.STUDIO_FRONT`, the part of the wall the studio builds); from the party it looks like the rest of the wall with two long windows and a glass-panelled door in it, warm light behind them.
+
+All in the party room's space (the studio is a child of the game at the origin):
+
+| | Where |
+|---|---|
+| The room inside | x -6 to 6, z 13.4 to 20.4, 3.4 m high; walls 0.4 thick |
+| The door | its hinge at (-0.83, 0, 13.2), a leaf 1.64 m long and 2.78 high; the doorway x -0.85 to 0.85, 2.85 high |
+| The windows | either side of the door, x 1.3 to 5.6 out from the middle, from 0.7 to 2.85 over the floor |
+| The keyboard | origin (-2.9, 0, 15.2), facing the glass (turn 0); the player stands at about z 16.0 |
+| The drum machine | origin (2.9, 0, 15.2), likewise |
+| The sofa | (0, 0, 19.2), facing the glass |
+| Kept for the shelf of cartridges (E) | the wall at x -6, from z 15.6 to 19.8 (`Studio.SHELF`): its back to that wall, its front towards +X, its player at about x -4.6. The wall is bare, and a warm lamp washes it. |
+| Two empty tables | (5.15, 0, 17.6), 0.8 × 1.8 m, along the +X wall; (2.75, 0, 19.9), 1.4 × 0.7 m, against the back wall (`Studio.TABLES`). Tops at 0.76 m. |
+| Monitors | on stands at (±4.7, 0, 14.1), turned towards the sofa |
+
+### Two songs at once: `SongPlayer`
+
+`Music` is now an instance of a class, `SongPlayer` (`class_name` in `src/music/music.gd`), and stays the autoload and the party's song. The studio has a second one, `studio.music` (`Studio.music`), with its own `GrooveboxStream`, song, tempo and transport, on its own audio bus. Everything documented for `Music` (the iteration 2 and 3 specs) works the same on it: `studio.music.put_note(...)`, `.set_playing(...)`, `.level(&"kick")`, `.song`, `.song_loaded`.
+
+- **It starts with `songs/empty.json`, stopped**: no notes, the Punchy kit and the template's patches, 100 BPM. A place to listen to one thing at a time.
+- **It keeps playing when you leave**, if it was: the loop goes on behind the door (heard through it while it is open), and is where you left it when you come back. The party's song likewise keeps playing while you are in the studio: the crowd dances on behind the glass.
+- **Quitting stops every player.** `Music.shut_down()` stops the others in the tree too (they are in the group `SongPlayer.PLAYERS`), so the tools' one `await Music.shut_down()` still covers everything; only the autoload answers the window's close button.
+- **Which song is heard where**: `main.music_at(point)` (and `studio.music_at(point)`) is the studio's inside the studio and `Music` anywhere else. `studio.contains(point)` says whether a point is in the studio. E's cartridge over the head asks `music_at` for the loop to play in time with, and a player of its own for that should play on the bus of the place (`StudioSound.PARTY_BUS` or `STUDIO_BUS`, through `bus`), so that the walls and the door treat it as that room's sound.
+
+The edits to `music.gd`, all of them: `class_name SongPlayer` and the doc comment above it; the constant `PLAYERS`; two variables, `first_song` (the song it opens on, `DEFAULT_SONG` unless set before it enters the tree) and `bus` (with a setter that moves its `AudioStreamPlayer`); in `_ready`, `_player.bus = bus`, `add_to_group(PLAYERS)` and `open_song(first_song)` for `open_song(DEFAULT_SONG)`; in `_notification`, `and get_parent() == get_tree().root` (only the autoload quits the game); in `shut_down`, a loop that awaits `shut_down` on every player in the group after stopping its own.
+
+### How an instrument is pointed at a song
+
+An instrument plays the song player it is made with: `SynthKeyboard.new(studio.music)`, `DrumMachine.new(studio.music)`; with no argument, `Music`. It is `instrument.music`, fixed for the instrument's life, and everything it and its parts read, light themselves by, play and change goes through it: the bodies, lights, screens, writers, pagers, knob pages and dials, the hands' groove, the red button. The shared encoders take one too (`ParamDial.new(info, track, plays)`, `DialBank.build(params, track, plays)`, `LiveKeys.new(plays)`; `Music` when none is given), so the booth's flat groovebox is unchanged and stays the party's. The gear-only helpers (`BarPager`, `StepWriter`, `BeatWriter`, `KnobPages`, `DrumKnobs`) are made with it and have no default. A new instrument: take `plays` in `_init`, pass it to `super(plays)`, and read `music` wherever it read `Music`.
+
+The studio's instruments are `studio.keyboard` and `studio.drums`, called `studio_keyboard` and `studio_drums` by the tools (`tap=studio_drums/step:1:4`, `wheel=studio_keyboard/knob:0*2`). Facing the glass, their Tab view looks up over them through the window at the party.
+
+### The door
+
+A light door on one hinge that swings both ways and closes by itself, like a restaurant kitchen's (`StudioDoor`). Nothing opens it but walking into it: the player's body, what they carry, and anything loose and awake push the leaf out of their way (worked out from where they are, each physics frame, so it never stops anyone), and behind them it swings shut on a spring, past closed and back once or twice, and settles. It opens just past square (92 degrees) either way; swung out into the party its edge stays inside the guests' free way in. The leaf is a kinematic body: things and guests bounce off it and are knocked by it, the player is not stopped by it, and the follow camera stays on the player's side of it (`CameraRig.BLOCKS_VIEW`). A brass strip marks the threshold, and the party's low neon strip along that wall now stops either side of the doorway.
+
+`door.angle` (radians, above 0 into the studio), `door.swing`, `door.open()` (0 shut to 1 square).
+
+### Sound by place
+
+`StudioSound`: the party plays on an audio bus `Party` and the studio on `Studio`, both into `Master`, each with a low-pass (off unless needed). Every frame it sets how loud each is and how muffled, from where the player is (`studio.inside(point)`: 0 in the party, 1 in the studio, smoothly across the doorway), how far open the door is, and how far the player is from the doorway:
+
+- In the party: the party at full, untouched (0 dB, no filter: bit for bit as before); the studio muted.
+- In the studio with the door shut: the studio at full; the party muted. The walls and the glass let nothing through.
+- The door open: the other room comes through it, as loud as `open / (1 + (distance / 1.3 m)²)` times 0.75 and low-passed from 280 Hz (barely open, far off) up to 20 kHz (wide open, in the doorway). So from the sofa, an open door lets a quiet, dull party in; at the door it rushes in; stepping through, one gives way to the other.
+- A bus that should not be heard is muted, so it is exact silence. When the studio leaves the tree the party goes back to `Master`.
+
+Nothing in the engine changed. The engines report levels as before: `Music.level()` is the party's whatever the player hears, so the crowd keeps dancing.
+
+### The picture in there
+
+Steady. In the studio the party's music does nothing to the whole screen: no blur or dark edges from its filter, no glitch or colour split from its effect, no kick in the lens or the bloom. `PostFx.away` (0 in the party, 1 when the camera is in the studio, smoothed as it passes the door) scales all of that: in `PostFx`, in the room's air (`Atmosphere`: glow and colour grading; the fog is the party's air and stays out there), in the camera's lens, and in the moving lights' dimming over an instrument (they only dim over one in the party). The party's fog does not come in (a `FogVolume` that takes it away), and the studio's surfaces take a warm ambient light of their own instead of the party's violet. Through the glass the party is exactly as it is. The studio's own song moves only its own things: the instruments' lights, and the monitors' cones with its kick. D's new full-screen effects should be multiplied by `1.0 - PostFx.away` too.
+
+### The keys, lift-off and physics in there
+
+- **N, Q and Z play the song of where you are**: in the studio, N loads the next template into the studio's song, Q holds its effect and Z closes its filter. A held key keeps to the song it went down in.
+- **Y drops nobody into the studio**; the hints say `Y  no aliens in here`.
+- **The low-gravity moment is the party's.** `Liftoff.lifts(point)` is whether a point is in the room's air; the things (`ThingPool`) and the player only float there. The studio keeps the weight the world had before the moment (an `Area3D` that overrides gravity in it, following the world's otherwise, G's low gravity included), so the cartridges on E's shelf will not float off. Walking out through the door during the moment, the player floats up once they are in the party; floating back in, they come down. From the studio you watch the party lift off behind the glass.
+- **T** drops a thing in front of the player, in the studio too. **H** puts everything back where it started (in the party).
+- Things are carried in and out over the head (the doorway is 2.85 m high) and thrown at the door bounce off it or swing it.
+- **Guests never come in**: nobody's spot is in the studio or within the door's swing (tested with 40 and 120 guests and three seeds). One knocked through an open door would walk home in a straight line through the wall, as they walk home through anything.
+
+### The camera
+
+The studio's walls, ceiling, glass and door are all on `CameraRig.BLOCKS_VIEW`, so in the small room the camera comes in close behind the player instead of going into a wall or out past the glass, and comes back out gently. Tested from six places in the room, four ways each and looking down steeply, and with the player's back to the glass. Going through the door it follows through the doorway; once the door swings shut behind the player it is on their side of it.
+
+### The sofa
+
+`StudioSofa`, a `Focusable`: `E  sit on the sofa`, and the player sits facing the glass, the camera behind and over them looking out at the party through the window. `E` gets up.
+
+### Getting there (scripted walks)
+
+From the door, turn round and walk straight in: `5:look=1122x0,10:move_forward+,95:move_forward-`. Then `97:move_right+,140:move_right-,160:interact` focuses on the keyboard, `97:move_left+,140:move_left-,160:interact` on the drum machine; or `5:look=1122x0,10:move_forward+,110:move_forward-,130:interact` sits on the sofa. (The camera faces into the studio, so right is towards -X.) These are in `CLAUDE.md`.
+
+### What it costs
+
+TBD
+
+### Decisions package C made
+
+All first guesses, none locked.
+
+- **Behind the wall the player comes in by**, at floor level, with the door in the middle: the guests already keep that way free, so the crowd did not change, and the view from the glass is the whole party face on, the DJ stand lit at the far end. The other places looked at: behind the DJ stand (closest to the gear, but the equalizer wall covers the whole back wall, so the glass would look through its bars) and along a side wall (a profile of the crowd, but the guests stand along the walls, so the crowd's plan would have changed). The price is the walk: the instruments in the party are the whole room away.
+- **12 × 7 m, 3.4 high**: room for two instruments, a sofa, the shelf and two tables, and for the follow camera.
+- **A swinging door both ways, pushed open by the body**, not a door that opens by itself or with a key.
+- **The studio's song starts empty and stopped**, and **keeps playing when you leave**.
+- **Silent means silent**: with the door shut nothing of the party comes through, not even the kick (a faint thump would be one number, `StudioSound`).
+- **The picture is steady in the studio**, not following its own song.
+- **Lift-off stays in the party**; the studio keeps its weight.
+- **N, Q, Z act where you are**; Y does nothing in the studio.
+- **A sofa to sit on**, as a piece of gear: sitting is looking out.
+- **Its look**: warm wood floor, plaster walls, cloth panels in rust, mustard, olive and teal, warm hanging lamps, a floor lamp, plants, a rug. The studio's surfaces take their own warm ambient light (a reflection probe would do that for everything in the room, but it leaves textures behind at exit, which the tools count as an error).
+
+### The limits
+
+- **One studio, fixed.** Its instruments are made for its song; an instrument cannot be carried from one room to the other and change song.
+- The ambient light is warm only on the studio's own surfaces: the instruments, the player and things carried in still take the party's violet in their shadows.
+- The door is pushed by the player and by awake things only; a thing lying asleep where it swings is knocked by it.
+- A guest thrown through an open door walks home through the wall.
+- `music_at` is by place, not by what the player is focused on.
+
+### What nobody has verified
+
+Nobody has walked into it or heard it. Whether the door swinging is funny or annoying, whether the party dropping away behind it feels like leaving a club's back room (the curve is a guess: nobody has heard it), whether the studio is a place one wants to sit in, whether the window is big enough, whether the walk to the party's gear is too long: all judged from frame sheets, bus numbers in tests and the user's description.
+
 ## Status
 
 - 2026-11-26: packages A, B, C and D started in parallel, each in its own worktree on its own branch. E and F wait for them.
+- 2026-11-26: package C done (the studio: a quiet room behind the wall the player comes in by, with its own song, a swing door, a drum machine and a keyboard that play its song, and sound and picture by place). See "As built by package C".

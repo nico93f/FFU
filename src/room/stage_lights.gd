@@ -46,7 +46,9 @@ func _process(_delta: float) -> void:
 	var kick: float = Music.level(&"kick")
 	var lead: float = Music.level(&"lead")
 	var live: float = 1.0 if Music.playing else 0.25
-	live *= lerpf(1.0, STEADY_SHARE, PostFx.steady)
+	# Held down over an instrument in the room, not over one in the studio,
+	# where they do not shine.
+	live *= lerpf(1.0, STEADY_SHARE, PostFx.steady * (1.0 - PostFx.away))
 	for i: int in MOVER_COUNT:
 		var spot: SpotLight3D = _movers[i]
 		var turn: float = Music.bar_phase * TAU + i * TAU / MOVER_COUNT

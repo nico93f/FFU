@@ -130,7 +130,7 @@ func _init(keyboard: SynthKeyboard, screen_face: Control) -> void:
 
 
 func _process(_delta: float) -> void:
-	var mine: Track = Music.song.tracks[_keyboard.track]
+	var mine: Track = _keyboard.music.song.tracks[_keyboard.track]
 	_light_keys(mine)
 	_light_steps(mine)
 	_light_buttons(mine)
@@ -170,11 +170,11 @@ static func key_x(key: int) -> float:
 ## In the key: lit. The root: lit in the track's colour. Played by the
 ## pattern, held by a hand, or written on the chosen step: bright.
 func _light_keys(mine: Track) -> void:
-	var song: Song = Music.song
+	var song: Song = _keyboard.music.song
 	var playing: Dictionary[int, bool] = {}
-	if Music.playing:
+	if _keyboard.music.playing:
 		for note: Note in mine.notes:
-			if note.step < song.length and note.covers(Music.step, song.length):
+			if note.step < song.length and note.covers(_keyboard.music.step, song.length):
 				playing[note.pitch] = true
 	var written: Dictionary[int, bool] = {}
 	for note: Note in _keyboard.writer.notes(_keyboard.track):
@@ -201,12 +201,12 @@ func _light_steps(mine: Track) -> void:
 	var writer: StepWriter = _keyboard.writer
 	var first: int = writer.bar() * Song.STEPS_PER_BAR
 	var pulse: float = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 130.0)
-	var playing: int = Music.step if Music.playing else -1
+	var playing: int = _keyboard.music.step if _keyboard.music.playing else -1
 	for index: int in steps.size():
 		var at: int = first + index
 		var pad: GearPad = steps[index]
-		var written: bool = at < Music.song.length and not mine.notes_at(at).is_empty()
-		if at >= Music.song.length:
+		var written: bool = at < _keyboard.music.song.length and not mine.notes_at(at).is_empty()
+		if at >= _keyboard.music.song.length:
 			pad.light(Color.BLACK, 0.0)
 		elif at == writer.step:
 			pad.light(Color.WHITE, 1.6 * pulse)
@@ -223,21 +223,22 @@ func _light_steps(mine: Track) -> void:
 
 
 func _light_buttons(mine: Track) -> void:
-	var beat: float = 1.0 - Music.beat_phase
+	var music: SongPlayer = _keyboard.music
+	var beat: float = 1.0 - music.beat_phase
 	var synths: Array[int] = _keyboard.synth_tracks()
 	for index: int in tracks.size():
-		var track: Track = Music.song.tracks[synths[index]]
+		var track: Track = music.song.tracks[synths[index]]
 		var chosen: bool = synths[index] == _keyboard.track
-		tracks[index].light(track.color, (0.95 if chosen else 0.1) + Music.level(track.id) * 1.4)
-	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if Music.playing else 0.18)
-	var recording: float = 1.4 + beat * 1.4 if Music.playing else 1.2
-	_button("record").light(Gear.RECORD, recording if Music.recording else 0.18)
+		tracks[index].light(track.color, (0.95 if chosen else 0.1) + music.level(track.id) * 1.4)
+	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if music.playing else 0.18)
+	var recording: float = 1.4 + beat * 1.4 if music.playing else 1.2
+	_button("record").light(Gear.RECORD, recording if music.recording else 0.18)
 	_button("clear").light(Gear.WARN, 1.3 if _keyboard.is_armed() else 0.12)
 	for size: int in [SongKey.TRIAD, SongKey.SEVENTH, SongKey.NINTH]:
 		_button("chord:%d" % size).light(Gear.ACCENT, 1.1 if _keyboard.chord == size else 0.1)
 	for id: String in ["sound:-1", "sound:1", "octave:-1", "octave:1", "page:-1", "page:1"]:
 		_button(id).light(Color.WHITE, 0.1)
-	var level: float = Music.level(mine.id)
+	var level: float = _keyboard.music.level(mine.id)
 	_glow.light_color = mine.color
 	_glow.light_energy = 0.15 + level * 1.2
 	GearLook.light(_strip, mine.color, 1.2 + level * 5.0)
@@ -382,7 +383,7 @@ func _build_left() -> void:
 	var synths: Array[int] = _keyboard.synth_tracks()
 	var numbers: PackedStringArray = PackedStringArray()
 	for index: int in synths.size():
-		var title: String = Music.song.tracks[synths[index]].title
+		var title: String = _keyboard.music.song.tracks[synths[index]].title
 		var button: GearButton = GearButton.new("track:%d" % index, BUTTON, title)
 		var x: float = -SIDE_X + (index - (synths.size() - 1) / 2.0) * SIDE_PITCH
 		_keyboard.add_part(button, panel, Vector3(x, 0.0, ROW_A_Z))

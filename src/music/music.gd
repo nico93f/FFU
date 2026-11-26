@@ -1,8 +1,12 @@
 # gdlint: disable=max-public-methods
 # (The whole game plays, edits and reads the music through this one node, so
 # it has more public functions than the linter likes in a class.)
+class_name SongPlayer
 extends Node
-## Autoload. The one place the rest of the game talks to the music.
+## Autoload (`Music`, the party's song). The one place the rest of the game
+## talks to the music. The studio has a second one of these, with its own
+## song, engine and transport (`Studio.music`): whatever plays a song is
+## handed the player it plays (an instrument's `music`), `Music` by default.
 ##
 ## It owns the song (the data), has the Rust engine play it, and publishes what
 ## the song is doing right now. Anything that reacts to the music reads these
@@ -54,6 +58,9 @@ const RECORD_MARGIN: float = 0.05
 ## Steps between two hits of a roll, for each value of the `roll_rate`
 ## parameter (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T, 1/64).
 const ROLL_SPACINGS: Array[float] = [4.0, 2.0, 4.0 / 3.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25]
+## Every song player in the tree is in this group, so that quitting stops
+## them all (`shut_down`).
+const PLAYERS: StringName = &"song_players"
 
 
 ## A note played by hand while recording, on its way into the pattern.
@@ -113,6 +120,14 @@ var filter_open: float = 1.0
 var fx: float = 0.0
 ## Whether the step being heard is part of a fill (see `set_fill`).
 var filling: bool = false
+## The song file it starts with, and the audio bus it plays on. Set before
+## it enters the tree; the bus can be changed at any time.
+var first_song: String = DEFAULT_SONG
+var bus: StringName = &"Master":
+	set(to):
+		bus = to
+		if _player != null:
+			_player.bus = to
 
 var _stream: GrooveboxStream
 var _player: AudioStreamPlayer
@@ -150,16 +165,19 @@ func _ready() -> void:
 	_player = AudioStreamPlayer.new()
 	_player.stream = _stream
 	_player.volume_db = VOLUME_DB
+	_player.bus = bus
 	add_child(_player)
 	_player.play()
+	add_to_group(PLAYERS)
 	get_tree().auto_accept_quit = false
-	if not open_song(DEFAULT_SONG):
+	if not open_song(first_song):
 		load_song(Song.new())
 	set_playing(playing)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _quitting:
+	# Only the autoload quits the game; it stops the other players first.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _quitting and get_parent() == get_tree().root:
 		_quitting = true
 		await shut_down()
 		get_tree().quit()
@@ -672,15 +690,30 @@ func save_song(path: String = "") -> String:
 
 ## Stop the engine and wait for Godot's mixer to let go of it. Call before
 ## quitting: a stream still playing at exit is reported as a leaked instance.
+## Every other song player in the tree (the studio's) is stopped and waited
+## for too, here, so whatever quits needs one call. (Not by awaiting theirs:
+## one freed meanwhile would never finish.)
 func shut_down() -> void:
+	var playbacks: Array[WeakRef] = []
+	for player: Node in get_tree().get_nodes_in_group(PLAYERS):
+		var playback: WeakRef = (player as SongPlayer)._stop()
+		if playback != null:
+			playbacks.append(playback)
+	var deadline: int = Time.get_ticks_msec() + SHUT_DOWN_TIMEOUT_MSEC
+	var held: Callable = func(playback: WeakRef) -> bool: return playback.get_ref() != null
+	while playbacks.any(held) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+
+
+## Stop the engine and the stream that plays it. Returns the playback to wait
+## for, or null if it was not playing.
+func _stop() -> WeakRef:
 	if _player == null or not _player.playing:
-		return
+		return null
 	var playback: WeakRef = weakref(_player.get_stream_playback())
 	_stream.set_playing(false)
 	_player.stop()
-	var deadline: int = Time.get_ticks_msec() + SHUT_DOWN_TIMEOUT_MSEC
-	while playback.get_ref() != null and Time.get_ticks_msec() < deadline:
-		await get_tree().process_frame
+	return playback
 
 
 # --- the engine ---

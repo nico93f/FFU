@@ -2,7 +2,9 @@ extends Node3D
 ## The prototype: a party room you can walk around, with gear in it that you
 ## walk up to and focus on: the booth with the flat groovebox, the synth
 ## keyboard, the drum machine, all on the DJ stand at the far end. The loop
-## keeps playing when you leave.
+## keeps playing when you leave. Behind the wall the player comes in by is
+## the studio (`studio`), a quiet room with a song of its own and a drum
+## machine and a keyboard that play it.
 
 ## The room, and the guests in it (`room.crowd`).
 var room: PartyRoom
@@ -13,6 +15,8 @@ var alien_seed: int = -1
 var station: GrooveboxStation
 var keyboard: SynthKeyboard
 var drums: DrumMachine
+## The quiet room behind the glass, with its own song (`studio.music`).
+var studio: Studio
 var player: Player
 var rig: CameraRig
 var hud: Hud
@@ -45,20 +49,27 @@ func _ready() -> void:
 	drums.position = PartyRoom.DRUM_MACHINE_POSITION
 	drums.rotation.y = PartyRoom.DRUM_MACHINE_TURN
 	add_child(drums)
-	gear = [station, keyboard, drums]
+
+	studio = Studio.new()
+	add_child(studio)
+	gear = [station, keyboard, drums, studio.keyboard, studio.drums, studio.sofa]
 
 	player = Player.new()
 	player.position = PartyRoom.SPAWN_POSITION
 	add_child(player)
+	studio.listener = player
 
 	sandbox = Sandbox.new(player)
 	sandbox.crowd = room.crowd
 	sandbox.ground = PartyRoom.ground
+	sandbox.music_at = music_at
+	sandbox.guests_kept_out = studio.contains
 	add_child(sandbox)
 
 	rig = CameraRig.new()
 	rig.target = player
 	add_child(rig)
+	studio.camera = rig.camera
 
 	add_child(hud)
 
@@ -101,6 +112,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.is_pressed() and focused == null:
 		_grab_mouse()
+
+
+## The song that is heard at a point of the world: the studio's in the
+## studio, the party's (`Music`) anywhere else. Whatever plays something
+## where the player is (a cartridge held up, one day) asks this.
+func music_at(point: Vector3) -> SongPlayer:
+	return studio.music_at(point)
 
 
 ## The nearest piece of gear the player is close enough to focus on, or null.
