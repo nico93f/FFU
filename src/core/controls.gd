@@ -52,6 +52,11 @@ const VOICE_SOLO: StringName = &"voice_solo"
 const FOLLOW_TOGGLE: StringName = &"follow_toggle"
 ## What its pads show of every hit: velocity, chance, repeat, nudge.
 const HIT_MODES: Array[StringName] = [&"hit_velocity", &"hit_chance", &"hit_repeat", &"hit_nudge"]
+## At any instrument: the red button that wipes the song and starts a new
+## one, LENGTH, and (while LENGTH is lit) how many bars the pattern gets.
+const NEW_SONG: StringName = &"new_song"
+const LENGTH_TOGGLE: StringName = &"length_toggle"
+const BAR_COUNTS: Array[StringName] = [&"bars_1", &"bars_2", &"bars_3", &"bars_4"]
 ## One action per track, in track order: the number keys, then 0 and minus.
 const TRACKS: Array[StringName] = [
 	&"track_1",
@@ -130,6 +135,12 @@ func _enter_tree() -> void:
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 	for index: int in HIT_MODES.size():
 		_bind(HIT_MODES[index], [TRACK_KEYS[index]])
+	# Keys that neither instrument plays or uses: a note or a voice must
+	# never be next to wiping the song.
+	_bind(NEW_SONG, [KEY_0])
+	_bind(LENGTH_TOGGLE, [KEY_B])
+	for index: int in BAR_COUNTS.size():
+		_bind(BAR_COUNTS[index], [TRACK_KEYS[index]])
 
 
 func _bind(action: StringName, keys: Array[Key]) -> void:

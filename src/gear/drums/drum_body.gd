@@ -9,13 +9,15 @@ extends Node3D
 ## middle of the near edge of the faceplate, -Z is up the slope and +Y out of
 ## the surface. From the near edge up:
 ##
-## - a row of buttons: transport, the bars, how hard a hit is, roll and fill
+## - a row of buttons: transport, the bars and how many there are, how hard
+##   a hit is, roll and fill
 ## - the grid: eight rows, the kick nearest. Each row is a voice: a pad to
 ##   play it, its mute and solo, and its sixteen steps in four beats. Right
 ##   of the grid, a button for each of the four things a hit has
 ## - a running light over every column
-## - the screen, the eight knobs of the voice, and the knobs of the whole
-##   machine
+## - the screen, the eight knobs of the voice, the knobs of the whole
+##   machine, and in the far right corner, out of the way of everything, the
+##   red button that starts a new song
 ##
 ## All measurements are metres. It is built large, to the scale of the
 ## character's hands and of a pointer that has to hit one pad of 128.
@@ -60,9 +62,11 @@ const KNOB_ROWS: Array[float] = [-0.738, -0.622]
 const VOICE_KNOB_X: float = 0.035
 const KNOB_PITCH: float = 0.082
 const KNOB_RADIUS: float = 0.027
-## The knobs of the whole machine, right of the voice's.
-const WHOLE_X: float = 0.4
-const WHOLE_PITCH: float = 0.115
+## The knobs of the whole machine, right of the voice's, and right of those
+## the red button that starts a new song.
+const WHOLE_X: float = 0.385
+const WHOLE_PITCH: float = 0.092
+const NEW_SONG_X: float = 0.652
 ## From a knob to its name, up the deck.
 const KNOB_NAME: float = 0.052
 
@@ -298,10 +302,13 @@ func _build_buttons() -> void:
 	for index: int in BARS:
 		bars.append(_button("bar:%d" % index, SMALL_BUTTON, "%d" % (index + 1), step_x(index)))
 	_caption("BAR", "LEFT RIGHT", (step_x(0) + step_x(BARS - 1)) / 2.0)
-	_button("follow", WIDE_BUTTON, "FOLLOW", step_x(5) - 0.025, "P")
-	_button("ghost", WIDE_BUTTON, "GHOST", step_x(7) - 0.012, "CTRL")
-	_button("accent", WIDE_BUTTON, "ACCENT", step_x(8) + 0.018, "SHIFT")
-	_button("roll", WIDE_BUTTON, "ROLL", step_x(11) - 0.02, "Q")
+	# LENGTH stands close to the bars it counts; then the others in their
+	# groups, with a wider gap between groups.
+	_button(BarPager.LENGTH_ID, WIDE_BUTTON, "LENGTH", -0.16, "B")
+	_button("follow", WIDE_BUTTON, "FOLLOW", -0.052, "P")
+	_button("ghost", WIDE_BUTTON, "GHOST", 0.068, "CTRL")
+	_button("accent", WIDE_BUTTON, "ACCENT", 0.17, "SHIFT")
+	_button("roll", WIDE_BUTTON, "ROLL", 0.29, "Q")
 	var fill: Vector3 = Vector3(step_x(15) - step_x(13) + PAD.x, BUTTON.y, BUTTON.z)
 	_button("fill", fill, "FILL", step_x(14), "HOLD ENTER")
 	_print("THUMP 8", Vector2(MODE_X, BUTTON_Z - 0.008), Gear.ACCENT, 0, 0.019)
@@ -349,6 +356,17 @@ func _build_knobs() -> void:
 		else:
 			_print(titles[index], Vector2(x + 0.004, z - KNOB_NAME), GearLook.INK, -1, 0.012)
 			_print(hints[index], Vector2(x + 0.014, z - KNOB_NAME), GearLook.HINT, 1, 0.012)
+	# The red button, alone in the far corner.
+	_machine.add_part(NewSongButton.new(), deck, Vector3(NEW_SONG_X, 0.0, KNOB_ROWS[0]))
+	_print(
+		NewSongButton.KEY_HINT,
+		Vector2(NEW_SONG_X, KNOB_ROWS[0] - KNOB_NAME),
+		GearLook.HINT,
+		0,
+		0.012
+	)
+	var under: float = KNOB_ROWS[0] + NewSongButton.SIZE.z / 2.0 + 0.014
+	_print(NewSongButton.UNDER, Vector2(NEW_SONG_X, under), GearLook.INK, 0, 0.011)
 	# The voice's knobs have more pages than the first.
 	for direction: int in [-1, 1]:
 		var button: GearButton = GearButton.new(

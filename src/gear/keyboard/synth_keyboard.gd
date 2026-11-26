@@ -8,7 +8,9 @@ extends Instrument
 ## octave; a chord helper makes one key a chord from the song's key; record
 ## writes what is played; sixteen step pads write and fix notes a step at a
 ## time; eight knobs page through every parameter the engine has for the
-## track, with names and values on the screen.
+## track, with names and values on the screen. LENGTH and a bar button set
+## how many bars the pattern has (`BarPager`), and a red button starts a new
+## song (`NewSongButton`).
 ##
 ## This class is what the parts do. The object and its lights are
 ## `KeyboardBody`, the screen `KeyboardScreen`, writing by steps `StepWriter`,
@@ -32,6 +34,7 @@ const PLAY: StringName = &"play"
 const RECORD: StringName = &"record"
 const CLEAR: StringName = &"clear"
 const CHORD: StringName = &"chord"
+const LENGTH: StringName = &"length"
 ## Semitones from the lowest key to the one the A of the computer keyboard
 ## plays: the computer keyboard is the middle octave.
 const TYPING_FROM: int = 12
@@ -230,6 +233,8 @@ func _press(pressed: GearPart) -> void:
 			_clear()
 		CHORD:
 			chord = 0 if chord == pressed.index else pressed.index
+		LENGTH:
+			writer.pager.toggle_length()
 	var button: GearButton = pressed as GearButton
 	if button != null and pressed.kind in [SOUND, OCTAVE, PAGE, CLEAR]:
 		button.flash(0.6)
@@ -249,6 +254,9 @@ func _key(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
 	if key != null and _play_from_typing(key):
 		return true
+	# With LENGTH lit the number keys are bars, not tracks.
+	if writer.pager.length_key(event):
+		return true
 	for index: int in mini(Controls.TRACKS.size(), synth_tracks().size()):
 		if event.is_action_pressed(Controls.TRACKS[index]):
 			choose_track(synth_tracks()[index])
@@ -264,6 +272,7 @@ func _focus_changed() -> void:
 	if not focused:
 		_let_go()
 		writer.stop()
+		writer.pager.sets_length = false
 
 
 # --- playing ---
@@ -342,6 +351,7 @@ func _build_actions() -> void:
 		Controls.STEP_WRITE: _toggle_writing,
 		Controls.STEP_PREV: _move_step.bind(-1),
 		Controls.STEP_NEXT: _move_step.bind(1),
+		Controls.LENGTH_TOGGLE: writer.pager.toggle_length,
 		Controls.ERASE: _clear,
 		Controls.SOUND_PREV: _step_sound.bind(-1),
 		Controls.SOUND_NEXT: _step_sound.bind(1),
@@ -434,6 +444,7 @@ func _home_base() -> int:
 func _on_song_loaded() -> void:
 	_let_go()
 	writer.stop()
+	writer.pager.sets_length = false
 	_armed_until = 0
 	if not track in synth_tracks():
 		track = synth_tracks()[0]

@@ -69,6 +69,15 @@ const STEP_PITCH: float = 0.064
 const BEAT_GAP: float = 0.01
 const BAR_BUTTON: Vector3 = Vector3(0.054, 0.01, 0.05)
 const BAR_PITCH: float = 0.062
+## LENGTH, between the step pads and the bar buttons it works with.
+const LENGTH_BUTTON: Vector3 = Vector3(0.086, 0.01, 0.05)
+const LENGTH_X: float = 0.395
+## The page buttons of the knobs, and at the far left of their row (a
+## little above it, clear of the step pads' lettering) the red button that
+## starts a new song.
+const PAGE_X: float = -0.555
+const NEW_SONG_X: float = -0.7
+const NEW_SONG_Z: float = KNOB_Z - 0.014
 const KNOB_PITCH: float = SCREEN_SIZE.x / KnobPages.SLOTS
 const KNOB_RADIUS: float = 0.03
 
@@ -209,14 +218,7 @@ func _light_steps(mine: Track) -> void:
 			pad.flash()
 		step_lights[index].light(Color.WHITE, 3.0 if at == playing else 0.0)
 	_fired = playing
-	for index: int in bars.size():
-		var beat: float = 1.0 - Music.beat_phase if Music.playing and Music.bar == index else 0.0
-		if index >= Music.song.bars():
-			bars[index].light(Color.BLACK, 0.0)
-		elif index == writer.bar():
-			bars[index].light(Gear.ACCENT, 1.0 + beat)
-		else:
-			bars[index].light(Gear.ACCENT, 0.12 + beat * 0.4)
+	writer.pager.light(bars, _button(BarPager.LENGTH_ID), writer.bar())
 
 
 func _light_buttons(mine: Track) -> void:
@@ -344,8 +346,8 @@ func _build_keys() -> void:
 			key.add_child(mark)
 
 
-## Sixteen step pads along the front of the panel, in beats, and the four
-## bar buttons after them.
+## Sixteen step pads along the front of the panel, in beats, and after them
+## LENGTH and the four bar buttons.
 func _build_steps() -> void:
 	var left: float = -SIDE_X - SIDE_PITCH - BUTTON.x / 2.0 + STEP_PAD.x / 2.0
 	var over: float = STEP_Z - CAPTION
@@ -368,10 +370,13 @@ func _build_steps() -> void:
 		_keyboard.add_part(button, panel, Vector3(x, 0.0, STEP_Z))
 		bars.append(button)
 	_print("BAR", Vector2(SIDE_X, over))
+	var length: GearButton = GearButton.new(BarPager.LENGTH_ID, LENGTH_BUTTON, "LENGTH", 0.0145)
+	_keyboard.add_part(length, panel, Vector3(LENGTH_X, 0.0, STEP_Z))
+	_print("B", Vector2(LENGTH_X, over), GearLook.HINT)
 
 
 ## Left of the screen: which track, which sound, which octave, which page of
-## knobs.
+## knobs, and the red button that starts a new song.
 func _build_left() -> void:
 	var synths: Array[int] = _keyboard.synth_tracks()
 	var numbers: PackedStringArray = PackedStringArray()
@@ -387,8 +392,12 @@ func _build_left() -> void:
 	_caption("SOUND", "[ ]", Vector2(-SIDE_X - 0.08, ROW_B_Z))
 	_pair("octave", "-", "+", -SIDE_X + 0.08, ROW_B_Z)
 	_caption("OCTAVE", "Z X", Vector2(-SIDE_X + 0.08, ROW_B_Z))
-	_pair("page", "<", ">", -SIDE_X, KNOB_Z)
-	_caption("KNOBS", ", .", Vector2(-SIDE_X, KNOB_Z))
+	_pair("page", "<", ">", PAGE_X, KNOB_Z)
+	_caption("KNOBS", ", .", Vector2(PAGE_X, KNOB_Z))
+	_keyboard.add_part(NewSongButton.new(), panel, Vector3(NEW_SONG_X, 0.0, NEW_SONG_Z))
+	_print(NewSongButton.KEY_HINT, Vector2(NEW_SONG_X, NEW_SONG_Z - CAPTION), GearLook.HINT)
+	var under: float = NEW_SONG_Z + NewSongButton.SIZE.z / 2.0 + 0.014
+	_print(NewSongButton.UNDER, Vector2(NEW_SONG_X, under), GearLook.INK, 0, 0.011)
 
 
 ## Right of the screen: transport, the chord helper, and the three knobs of

@@ -220,14 +220,7 @@ func _light_buttons() -> void:
 	var recording: float = 1.4 + beat * 1.4 if Music.playing else 1.2
 	_button("record").light(Gear.RECORD, recording if Music.recording else 0.18)
 	_button("clear").light(Gear.WARN, 1.3 if _machine.is_armed() else 0.12)
-	for index: int in _body.bars.size():
-		var on_it: float = beat if Music.playing and Music.bar == index else 0.0
-		if index >= Music.song.bars():
-			_body.bars[index].light(Color.BLACK, 0.0)
-		elif index == pager.bar():
-			_body.bars[index].light(Gear.ACCENT, 1.0 + on_it)
-		else:
-			_body.bars[index].light(Gear.ACCENT, 0.12 + on_it * 0.5)
+	pager.light(_body.bars, _button(BarPager.LENGTH_ID), pager.bar())
 	_button("follow").light(Gear.GO, 0.95 if pager.follow else 0.1)
 	var stamp: int = _machine.stamp()
 	_button("ghost").light(Color(0.55, 0.7, 1.0), 1.0 if stamp == BeatWriter.GHOST else 0.1)

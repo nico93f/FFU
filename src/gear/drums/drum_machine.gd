@@ -11,7 +11,8 @@ extends Instrument
 ## turns it. Beside each row are a pad that plays the voice (and rolls it
 ## while ROLL is on), its mute and its solo. Knobs shape the chosen voice
 ## and its feel, flip the kit, and set tempo, swing, the roll's rate and the
-## fill's length.
+## fill's length. LENGTH and a bar button set how many bars the pattern has
+## (`BarPager`), and a red button starts a new song (`NewSongButton`).
 ##
 ## This class is what the parts and the keys do. What the pointer does to
 ## the step pads is `StepHand`, the object is `DrumBody`, its lights
@@ -233,7 +234,7 @@ func _press(pressed: GearPart) -> void:
 		SOLO:
 			_toggle_solo(pressed.index)
 		BAR:
-			pager.hold(pressed.index)
+			pager.press(pressed.index)
 		MODE:
 			show_mode(pressed.index)
 		PAGE:
@@ -247,6 +248,8 @@ func _press(pressed: GearPart) -> void:
 			_clear()
 		"follow":
 			pager.follow = not pager.follow
+		BarPager.LENGTH_ID:
+			pager.toggle_length()
 		"ghost":
 			_stamp = BeatWriter.PLAIN if _stamp == BeatWriter.GHOST else BeatWriter.GHOST
 		"accent":
@@ -290,7 +293,8 @@ func _key(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
 	if key != null and _play_from_typing(key):
 		return true
-	if _held_keys(event):
+	# With LENGTH lit the number keys are bars, not what the pads show.
+	if pager.length_key(event) or _held_keys(event):
 		return true
 	for action: StringName in _actions:
 		if event.is_action_pressed(action, action in Controls.REPEATING):
@@ -425,6 +429,7 @@ func _let_go() -> void:
 	Music.set_fill(false)
 	step_hand.let_go()
 	_armed_until = 0
+	pager.sets_length = false
 	if _mode_key != HITS:
 		mode = _mode_before
 		_mode_key = HITS
@@ -447,6 +452,7 @@ func _build_actions() -> void:
 		Controls.BAR_PREV: pager.turn.bind(-1),
 		Controls.BAR_NEXT: pager.turn.bind(1),
 		Controls.FOLLOW_TOGGLE: func() -> void: pager.follow = not pager.follow,
+		Controls.LENGTH_TOGGLE: pager.toggle_length,
 		Controls.VOICE_MUTE: func() -> void: _toggle_mute(voice),
 		Controls.VOICE_SOLO: func() -> void: _toggle_solo(voice),
 		Controls.ERASE: _clear,

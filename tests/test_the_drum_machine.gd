@@ -480,19 +480,5 @@ func _knob(param: String) -> String:
 	return "knob:%d" % slot
 
 
-## Whether a point of the world is inside the picture at the size the game
-## is played at. (Headless the window has another shape, so the camera is
-## asked nothing: the point is put through the lens here.)
-func _in_picture(point: Vector3) -> bool:
-	var camera: Camera3D = _main.rig.camera
-	var width: float = ProjectSettings.get_setting("display/window/size/viewport_width")
-	var height: float = ProjectSettings.get_setting("display/window/size/viewport_height")
-	var seen: Vector3 = camera.global_transform.affine_inverse() * point
-	if seen.z >= 0.0:
-		return false
-	var reach: float = -seen.z * tan(deg_to_rad(camera.fov) / 2.0)
-	return absf(seen.y) < reach * 0.96 and absf(seen.x) < reach * width / height * 0.98
-
-
 func _heard(id: StringName) -> bool:
 	return await _until(func() -> bool: return Music.level(id) > 0.0)

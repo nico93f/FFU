@@ -31,8 +31,13 @@ func bar() -> int:
 
 ## A bar button: show that bar and stay on it. With a step chosen, the same
 ## step of that bar is chosen. Pressing the bar that is held lets the view
-## follow the song again.
+## follow the song again. With LENGTH lit it makes the pattern that many
+## bars long instead (`BarPager.choose_length`).
 func hold_bar(index: int) -> void:
+	if pager.sets_length:
+		pager.choose_length(index + 1)
+		keep_inside()
+		return
 	if index < 0 or index >= Music.song.bars():
 		return
 	if step != NONE:

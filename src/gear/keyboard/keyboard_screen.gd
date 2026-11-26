@@ -17,6 +17,8 @@ const MARGIN: float = 10.0
 const ROLL: Rect2 = Rect2(MARGIN, 48.0, WIDTH - MARGIN * 2.0, 132.0)
 const STATUS: Rect2 = Rect2(MARGIN, 183.0, WIDTH - MARGIN * 2.0, 30.0)
 const CELLS: Rect2 = Rect2(0.0, 216.0, WIDTH, 84.0)
+## Where the red button's question is asked, over the notes.
+const WARNING: Rect2 = Rect2(180.0, 60.0, WIDTH - 360.0, 108.0)
 const BIG: int = 26
 const MEDIUM: int = 21
 const SMALL: int = 17
@@ -47,6 +49,8 @@ func _draw() -> void:
 	_draw_status(mine)
 	for slot: int in KnobPages.SLOTS:
 		_draw_cell(slot, _keyboard.pages.dial(_keyboard.track, slot))
+	if _keyboard.is_wiping():
+		_keyboard.new_song.draw_warning(self, WARNING, BIG, MEDIUM)
 
 
 ## Where a note of the track is drawn, or a rectangle of no size if its
@@ -71,6 +75,11 @@ func note_box(note: Note) -> Rect2:
 ## The line of text under the notes: what the keys do now.
 func status() -> String:
 	var writer: StepWriter = _keyboard.writer
+	if _keyboard.is_wiping():
+		return "%s  %s" % [NewSongButton.ASK, NewSongButton.HOW]
+	if writer.pager.sets_length:
+		var bars: int = Music.song.bars()
+		return "LENGTH: %d %s   PRESS BAR 1 TO 4" % [bars, "BAR" if bars == 1 else "BARS"]
 	if _keyboard.is_armed():
 		var title: String = Music.song.tracks[_keyboard.track].title
 		return "CLEAR ALL OF %s?  PRESS CLEAR AGAIN" % title
@@ -117,7 +126,9 @@ func _draw_header(mine: Track) -> void:
 	var keys: String = "%s to %s" % [SongKey.pitch_name(_keyboard.base), SongKey.pitch_name(top)]
 	_left(Rect2(540.0, 8.0, 120.0, 32.0), keys, SMALL, DIM)
 	var bar: String = "BAR %d/%d" % [_keyboard.writer.bar() + 1, song.bars()]
-	Gear.text(self, Rect2(664.0, 8.0, 96.0, 32.0), bar, MEDIUM, Gear.TEXT)
+	var lengthening: bool = _keyboard.writer.pager.sets_length
+	var bar_tint: Color = BarPager.LENGTH_COLOR if lengthening else Gear.TEXT
+	Gear.text(self, Rect2(664.0, 8.0, 96.0, 32.0), bar, MEDIUM, bar_tint)
 	var light: Color = Gear.RING
 	if Music.recording:
 		light = Gear.RECORD
@@ -179,8 +190,11 @@ func _draw_status(mine: Track) -> void:
 		"%s  %d/%d" % [page.title, _keyboard.pages.index(_keyboard.track) + 1, count]
 	)
 	_left(Rect2(STATUS.position, Vector2(260.0, STATUS.size.y)), knobs, SMALL, DIM)
-	var alarm: bool = _keyboard.is_armed() or Music.recording
+	var wiping: bool = _keyboard.is_wiping()
+	var alarm: bool = wiping or _keyboard.is_armed() or Music.recording
 	var tint: Color = Gear.WARN if alarm else mine.color
+	if _keyboard.writer.pager.sets_length and not wiping:
+		tint = BarPager.LENGTH_COLOR
 	var line: Rect2 = Rect2(
 		STATUS.position + Vector2(260.0, 0.0), STATUS.size - Vector2(260.0, 0.0)
 	)

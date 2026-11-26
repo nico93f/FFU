@@ -24,6 +24,10 @@ extends Focusable
 ## take a drag for itself (`_drag`), or let the pointer slide on to the next
 ## part (`_slides`). The player's hands go to whatever is touched.
 ##
+## Starting again. An instrument that has a `NewSongButton` on it gets the
+## whole of that here: a press or its key arms it and a second one wipes the
+## song, and any other press, any other key, or leaving stands it down.
+##
 ## Tests and screenshot runs. `point_of("step:3")` is where a part is on the
 ## screen, to send a real mouse event to. `tools/shot.sh --input` reaches it
 ## as `tap=keyboard/step:3`: the instrument's `gear_name`, a slash, the part.
@@ -67,6 +71,8 @@ var hovered: GearPart = null
 var shift: bool = false
 var ctrl: bool = false
 var hands: GearHands
+## The red button that starts a new song, if one was put on the instrument.
+var new_song: NewSongButton = null
 ## Where the player stands while focused, and where they are put on leaving,
 ## in the instrument's space.
 var stand_at: Vector3 = Vector3(0.0, 0.0, 0.8)
@@ -98,8 +104,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif motion != null:
 		handled = _mouse_motion(motion)
 	elif event is InputEventKey or event is InputEventAction:
-		# The instrument first: it may use the key for something of its own.
-		handled = _key(event)
+		# The red button's key, which no instrument uses; then the instrument,
+		# which may use the key for something of its own.
+		handled = _new_song_key(event) or _key(event)
 		if not handled and event.is_action_pressed(Controls.GEAR_VIEW):
 			show_room(not looking_at_room)
 			handled = true
@@ -116,12 +123,19 @@ func add_part(part: GearPart, onto: Node3D, at: Vector3) -> GearPart:
 	part.position = at
 	onto.add_child(part)
 	_parts[part.id] = part
+	if part is NewSongButton:
+		new_song = part
 	return part
 
 
 ## The part with that id, or null.
 func part(id: String) -> GearPart:
 	return _parts.get(id)
+
+
+## Whether the red button is armed: its next press wipes the song.
+func is_wiping() -> bool:
+	return new_song != null and new_song.is_armed()
 
 
 # --- the pointer ---
@@ -172,6 +186,10 @@ func press(pressed: GearPart, double_click: bool = false) -> void:
 	pressed.held = true
 	hands.touch(POINTER, pressed.touch_point())
 	var knob: GearKnob = pressed as GearKnob
+	if new_song != null and pressed != new_song:
+		new_song.disarm()
+	if pressed == new_song:
+		new_song.push()
 	if knob == null:
 		_press(pressed)
 	elif double_click and knob.dial != null:
@@ -208,6 +226,8 @@ func enter(player: Player, rig: CameraRig) -> void:
 
 func leave(player: Player, rig: CameraRig) -> void:
 	release()
+	if new_song != null:
+		new_song.disarm()
 	_hover(null)
 	hands.lift_all()
 	hands.visible = false
@@ -275,6 +295,20 @@ func _key(_event: InputEvent) -> bool:
 ## Focus was just gained or lost (see `focused`).
 func _focus_changed() -> void:
 	pass
+
+
+## The key that presses the red button. Any other key stands the button
+## down, and is left for whoever uses it. The key does nothing in the view
+## of the room: neither the button nor the screen's question is seen there.
+func _new_song_key(event: InputEvent) -> bool:
+	if new_song == null:
+		return false
+	if event.is_action_pressed(Controls.NEW_SONG) and not looking_at_room:
+		new_song.push()
+		return true
+	if event.is_pressed() and not event.is_echo():
+		new_song.disarm()
+	return false
 
 
 func _mouse_button(button: InputEventMouseButton) -> bool:
