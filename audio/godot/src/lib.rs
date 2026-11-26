@@ -19,8 +19,8 @@ use godot::meta::conv::RawPtr;
 use godot::prelude::*;
 use groovebox_core::params::track_default;
 use groovebox_core::{
-    Controls, Engine, GlobalParam, MAX_STEPS, NOTES_PER_STEP, Note, ParamSpec, STEPS_PER_BAR,
-    STEPS_PER_BEAT, TRACK_TABLE, TRACKS, VOICES,
+    Controls, Engine, GlobalParam, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note,
+    ParamSpec, STEPS_PER_BAR, STEPS_PER_BEAT, TRACK_TABLE, TRACKS, VOICES,
 };
 
 struct GrooveboxExtension;
@@ -79,10 +79,15 @@ impl GrooveboxStream {
     ///   "exp" or "step"), `unit` and `choices` (names for the values of a
     ///   stepped parameter, or empty).
     /// - `tracks`: one dictionary per track, in engine order, with `index`,
-    ///   `id`, `label`, `kind` ("kick", "snare", "hat" or "synth") and
-    ///   `params`, the same shape as `globals`, with the track's own defaults.
+    ///   `id`, `label`, `kind` ("synth", or for a drum the kind of drum:
+    ///   "kick", "snare", "clap", "hat", "open_hat", "tom", "perc",
+    ///   "cymbal"), `color` (a `Color` for the track's lights), `home_pitch`
+    ///   (the C a view of a synth track starts on; 60 for a drum), `chokes`
+    ///   (the id of the track this one cuts off when it plays, or "") and
+    ///   `params`, the same shape as `globals`, with the track's own
+    ///   defaults.
     /// - `max_steps`, `steps_per_beat`, `steps_per_bar`, `notes_per_step`,
-    ///   `voices`: the engine's fixed sizes.
+    ///   `voices`, `max_nudge`, `max_repeat`: the engine's fixed sizes.
     #[func]
     fn describe(&self) -> VarDictionary {
         let globals: VarArray = GlobalParam::SPECS
@@ -102,11 +107,15 @@ impl GrooveboxStream {
                         describe_param(spec, track_default(track, param)).to_variant()
                     })
                     .collect();
+                let [red, green, blue] = info.color;
                 vdict! {
                     "index" => track as i64,
                     "id" => info.id,
                     "label" => info.label,
                     "kind" => info.kind.name(),
+                    "color" => Color::from_rgb(red, green, blue),
+                    "home_pitch" => i64::from(info.home_pitch),
+                    "chokes" => info.chokes.unwrap_or(""),
                     "params" => &params,
                 }
                 .to_variant()
@@ -120,6 +129,8 @@ impl GrooveboxStream {
             "steps_per_bar" => STEPS_PER_BAR as i64,
             "notes_per_step" => NOTES_PER_STEP as i64,
             "voices" => VOICES as i64,
+            "max_nudge" => i64::from(MAX_NUDGE),
+            "max_repeat" => i64::from(MAX_REPEAT),
         }
     }
 
@@ -181,15 +192,18 @@ impl GrooveboxStream {
             .unwrap_or(f32::NAN)
     }
 
-    /// Replaces every note that starts on `step` of a track. The four arrays
+    /// Replaces every note that starts on `step` of a track. The six arrays
     /// run in parallel, one entry per note: MIDI pitch, velocity (1 to 127),
-    /// length in steps and chance in percent (1 to 100). `lengths` and
-    /// `chances` may be shorter than `pitches`: a missing length is 1 and a
-    /// missing chance is 100. A missing velocity is 100. Empty arrays clear
-    /// the step. At most six notes are kept; drum tracks play the first one
-    /// and use only its velocity and chance. Unknown tracks and steps are
-    /// ignored.
+    /// length in steps, chance in percent (1 to 100), nudge in hundredths
+    /// of a step (-50 early to 50 late) and how many times the note is hit
+    /// inside its step (1 to 8). All but `pitches` may be shorter than it
+    /// or empty: a missing velocity is 100, a missing length 1, a missing
+    /// chance 100, a missing nudge 0 and a missing repeat 1. Empty
+    /// `pitches` clears the step. At most six notes are kept; drum tracks
+    /// play the first one and ignore its pitch and length. Unknown tracks
+    /// and steps are ignored.
     #[func]
+    #[allow(clippy::too_many_arguments)]
     fn set_step_notes(
         &self,
         track: i32,
@@ -198,6 +212,8 @@ impl GrooveboxStream {
         velocities: PackedInt32Array,
         lengths: PackedInt32Array,
         chances: PackedInt32Array,
+        nudges: PackedInt32Array,
+        repeats: PackedInt32Array,
     ) {
         let (Ok(track), Ok(step)) = (usize::try_from(track), usize::try_from(step)) else {
             return;
@@ -213,7 +229,11 @@ impl GrooveboxStream {
                 byte(velocities.get(index), 100, 127),
                 byte(lengths.get(index), 1, MAX_STEPS as i32),
             )
-            .with_chance(byte(chances.get(index), 100, 100));
+            .with_chance(byte(chances.get(index), 100, 100))
+            .with_nudge(nudges.get(index).map_or(0, |nudge| {
+                nudge.clamp(-i32::from(MAX_NUDGE), i32::from(MAX_NUDGE)) as i8
+            }))
+            .with_repeat(byte(repeats.get(index), 1, i32::from(MAX_REPEAT)));
         }
         self.controls.set_step_notes(track, step, &notes[..count]);
     }
@@ -262,10 +282,34 @@ impl GrooveboxStream {
         })
     }
 
-    /// Lets go of every sounding note on every track.
+    /// Lets go of every sounding note on every track, and ends every roll.
     #[func]
     fn all_notes_off(&self) -> bool {
         self.controls.all_notes_off()
+    }
+
+    /// A pad is held with repeat on: the track is hit again and again, at
+    /// the rate of the `roll_rate` parameter, until `roll_off`. While the
+    /// sequencer runs the hits are on that grid of the song, exact to the
+    /// sample, from the first grid line after the call; while it is stopped
+    /// they begin at once. Calling it again for a track that is rolling
+    /// changes the velocity (and on a synth the pitch) and keeps the time.
+    /// Returns false if the event was dropped, like `note_on`.
+    #[func]
+    fn roll_on(&self, track: i32, pitch: i32, velocity: i32) -> bool {
+        usize::try_from(track).is_ok_and(|track| {
+            self.controls.roll_on(
+                track,
+                pitch.clamp(0, 127) as u8,
+                velocity.clamp(1, 127) as u8,
+            )
+        })
+    }
+
+    /// The pad comes back up.
+    #[func]
+    fn roll_off(&self, track: i32) -> bool {
+        usize::try_from(track).is_ok_and(|track| self.controls.roll_off(track))
     }
 
     /// Puts every parameter back to its default, empties every pattern and
@@ -294,7 +338,8 @@ impl GrooveboxStream {
     /// 0), `beat_phase` (0 to 1, unswung), and per track, in engine order,
     /// `levels`, `notes` (the MIDI note last played, -1 if none yet) and
     /// `voices` (how many are sounding). Then `cutoff` (master filter, Hz),
-    /// `fx` (0 to 1), `peak`, `frames_rendered` and `block_frames`.
+    /// `fx` (0 to 1), `fill` (whether the step that is sounding is being
+    /// played as a fill), `peak`, `frames_rendered` and `block_frames`.
     ///
     /// `levels` (each track's envelope after velocity and level, 0 to 1) and
     /// `peak` (the output) are the loudest they have been since the previous
@@ -323,6 +368,7 @@ impl GrooveboxStream {
             "voices" => &voices.to_variant(),
             "cutoff" => state.cutoff,
             "fx" => state.fx,
+            "fill" => state.fill,
             "peak" => state.peak,
             "frames_rendered" => state.frames_rendered as i64,
             "block_frames" => state.block_frames,

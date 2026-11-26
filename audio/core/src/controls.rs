@@ -23,6 +23,11 @@ pub const STEPS_PER_BAR: usize = 16;
 pub const NOTES_PER_STEP: usize = 6;
 /// How many live events can wait for the engine's next block.
 pub const LIVE_QUEUE: usize = 64;
+/// The furthest a note can be nudged off its step, either way, in hundredths
+/// of a step: half way to the next one.
+pub const MAX_NUDGE: i8 = 50;
+/// The most hits a note can play inside its step.
+pub const MAX_REPEAT: u8 = 8;
 
 const NO_STEP: i32 = -1;
 const NO_NOTE: i8 = -1;
@@ -46,16 +51,42 @@ pub struct Note {
     /// How likely the note is to play each time the pattern comes round, in
     /// percent, 1 to 100.
     pub chance: u8,
+    /// How far off its step the note starts, in hundredths of a step:
+    /// negative is early, positive late, up to [`MAX_NUDGE`] either way.
+    pub nudge: i8,
+    /// How many times the note is hit inside its step, evenly spaced: 1 is a
+    /// plain note, 2 a drag, more a roll. Up to [`MAX_REPEAT`].
+    pub repeat: u8,
 }
 
 impl Note {
-    /// A note that always plays. Out-of-range values are brought into range.
+    /// A note that always plays, once, right on its step. Out-of-range
+    /// values are brought into range.
     pub fn new(pitch: u8, velocity: u8, length: u8) -> Self {
         Self {
             pitch: pitch.min(127),
             velocity: velocity.clamp(1, 127),
             length: length.clamp(1, MAX_STEPS as u8),
             chance: 100,
+            nudge: 0,
+            repeat: 1,
+        }
+    }
+
+    /// The same note, starting `hundredths` of a step early (negative) or
+    /// late.
+    pub fn with_nudge(self, hundredths: i8) -> Self {
+        Self {
+            nudge: hundredths.clamp(-MAX_NUDGE, MAX_NUDGE),
+            ..self
+        }
+    }
+
+    /// The same note, hit `times` inside its step.
+    pub fn with_repeat(self, times: u8) -> Self {
+        Self {
+            repeat: times.clamp(1, MAX_REPEAT),
+            ..self
         }
     }
 
@@ -68,14 +99,20 @@ impl Note {
     }
 
     /// A slot is 64 bits: pitch, velocity, length and chance take a byte
-    /// each. The upper half is spare, for per-note fields still to come (a
-    /// timing nudge, a repeat count), and is written as zero.
+    /// each in the lower half. Above them come the nudge and the repeats
+    /// less one, a byte each, so a plain note leaves the upper half zero.
+    /// The top two bytes are spare.
     fn pack(self) -> u64 {
-        let note = Note::new(self.pitch, self.velocity, self.length).with_chance(self.chance);
+        let note = Note::new(self.pitch, self.velocity, self.length)
+            .with_chance(self.chance)
+            .with_nudge(self.nudge)
+            .with_repeat(self.repeat);
         u64::from(note.pitch)
             | u64::from(note.velocity) << 8
             | u64::from(note.length) << 16
             | u64::from(note.chance) << 24
+            | u64::from(note.nudge as u8) << 32
+            | u64::from(note.repeat - 1) << 40
     }
 
     /// A velocity of zero marks an empty slot.
@@ -86,6 +123,8 @@ impl Note {
             velocity,
             length: (packed >> 16 & 0xFF) as u8,
             chance: (packed >> 24 & 0xFF) as u8,
+            nudge: ((packed >> 32 & 0xFF) as u8 as i8).clamp(-MAX_NUDGE, MAX_NUDGE),
+            repeat: ((packed >> 40 & 0xFF) as u8).min(MAX_REPEAT - 1) + 1,
         })
     }
 }
@@ -112,6 +151,16 @@ pub(crate) enum LiveEvent {
     },
     /// Let go of every note on every track.
     AllOff,
+    /// A pad is held with repeat on: the track is hit again and again, in
+    /// time, until its `RollOff`.
+    RollOn {
+        track: usize,
+        pitch: u8,
+        velocity: u8,
+    },
+    RollOff {
+        track: usize,
+    },
 }
 
 impl LiveEvent {
@@ -133,6 +182,12 @@ impl LiveEvent {
                 steps,
             } => (2, track, pitch, velocity, steps),
             LiveEvent::AllOff => (3, 0, 0, 0, 0),
+            LiveEvent::RollOn {
+                track,
+                pitch,
+                velocity,
+            } => (4, track, pitch, velocity, 0),
+            LiveEvent::RollOff { track } => (5, track, 0, 0, 0),
         };
         Self::VALID
             | kind << 28
@@ -147,7 +202,7 @@ impl LiveEvent {
         let pitch = (packed >> 16 & 0xFF) as u8;
         let velocity = (packed >> 8 & 0xFF) as u8;
         let steps = (packed & 0xFF) as u8;
-        match packed >> 28 & 0x3 {
+        match packed >> 28 & 0x7 {
             0 => LiveEvent::NoteOn {
                 track,
                 pitch,
@@ -160,6 +215,12 @@ impl LiveEvent {
                 velocity,
                 steps,
             },
+            4 => LiveEvent::RollOn {
+                track,
+                pitch,
+                velocity,
+            },
+            5 => LiveEvent::RollOff { track },
             _ => LiveEvent::AllOff,
         }
     }
@@ -194,6 +255,8 @@ pub struct Snapshot {
     pub cutoff: f32,
     /// How far the held effect has taken over the output, 0 to 1.
     pub fx: f32,
+    /// Whether the step that is sounding is being played as a fill.
+    pub fill: bool,
     /// The loudest output sample since the previous snapshot, 0 to 1, held
     /// the same way.
     pub peak: f32,
@@ -281,6 +344,7 @@ pub struct Controls {
     voices: [AtomicU8; TRACKS],
     cutoff: AtomicF32,
     fx: AtomicF32,
+    fill: AtomicBool,
     peak: HeldPeak,
     frames_rendered: AtomicU64,
     block_frames: AtomicU32,
@@ -323,6 +387,7 @@ impl Controls {
             voices: std::array::from_fn(|_| AtomicU8::new(0)),
             cutoff: AtomicF32::new(GlobalParam::Cutoff.spec().default),
             fx: AtomicF32::new(0.0),
+            fill: AtomicBool::new(false),
             peak: HeldPeak::new(),
             frames_rendered: AtomicU64::new(0),
             block_frames: AtomicU32::new(0),
@@ -495,9 +560,30 @@ impl Controls {
     }
 
     /// Lets go of every sounding note on every track, held by hand or by the
-    /// pattern. They fade with their own release.
+    /// pattern, and ends every roll. Notes fade with their own release.
     pub fn all_notes_off(&self) -> bool {
         self.push_live(LiveEvent::AllOff)
+    }
+
+    /// A pad is held down with repeat on: the track is hit again and again
+    /// until [`Controls::roll_off`], at the rate of the `roll_rate`
+    /// parameter. While the transport runs the hits sit on that grid of the
+    /// song, exact to the sample, beginning with the first grid line after
+    /// this call; while it is stopped they begin at once and keep the tempo.
+    /// A second call for the same track changes the velocity and the pitch
+    /// without disturbing the timing. A track has one roll at a time.
+    pub fn roll_on(&self, track: usize, pitch: u8, velocity: u8) -> bool {
+        track < TRACKS
+            && self.push_live(LiveEvent::RollOn {
+                track,
+                pitch: pitch.min(127),
+                velocity: velocity.clamp(1, 127),
+            })
+    }
+
+    /// The pad comes back up.
+    pub fn roll_off(&self, track: usize) -> bool {
+        track < TRACKS && self.push_live(LiveEvent::RollOff { track })
     }
 
     /// Any thread may call this. A producer first claims a place in line,
@@ -560,6 +646,7 @@ impl Controls {
             voices: std::array::from_fn(|track| self.voices[track].load(ORDER)),
             cutoff: self.cutoff.get(),
             fx: self.fx.get(),
+            fill: self.fill.load(ORDER),
             peak: self.peak.take(),
             frames_rendered: self.frames_rendered.load(ORDER),
             block_frames: self.block_frames.load(ORDER),
@@ -578,6 +665,7 @@ impl Controls {
         }
         self.cutoff.set(state.cutoff);
         self.fx.set(state.fx);
+        self.fill.store(state.fill, ORDER);
         self.peak.write(state.peak);
         self.frames_rendered.fetch_add(state.frames, ORDER);
         self.block_frames
@@ -603,6 +691,7 @@ pub(crate) struct Published {
     pub voices: [u8; TRACKS],
     pub cutoff: f32,
     pub fx: f32,
+    pub fill: bool,
     pub peak: f32,
     pub frames: u64,
 }
@@ -622,7 +711,22 @@ mod tests {
         }
         let rare = Note::new(60, 90, 14).with_chance(35);
         assert_eq!(Note::unpack(rare.pack()), Some(rare));
-        assert_eq!(rare.pack() >> 32, 0, "the spare bits stay clear");
+        assert_eq!(
+            rare.pack() >> 32,
+            0,
+            "a plain note leaves the upper half clear"
+        );
+        for (nudge, repeat) in [(-50, 1), (50, 8), (-1, 2), (17, 3), (0, 4)] {
+            let fancy = rare.with_nudge(nudge).with_repeat(repeat);
+            assert_eq!((fancy.nudge, fancy.repeat), (nudge, repeat));
+            assert_eq!(Note::unpack(fancy.pack()), Some(fancy));
+            assert_eq!(fancy.pack() >> 48, 0, "the spare bits stay clear");
+            assert_eq!(fancy.pack() as u32, rare.pack() as u32);
+        }
+        assert_eq!(rare.with_nudge(-128).nudge, -MAX_NUDGE);
+        assert_eq!(rare.with_nudge(127).nudge, MAX_NUDGE);
+        assert_eq!(rare.with_repeat(0).repeat, 1);
+        assert_eq!(rare.with_repeat(200).repeat, MAX_REPEAT);
         assert_eq!(Note::new(60, 90, 1).chance, 100);
         assert_eq!(Note::new(60, 90, 1).with_chance(0).chance, 1);
         assert_eq!(Note::new(60, 90, 1).with_chance(200).chance, 100);
@@ -635,7 +739,7 @@ mod tests {
     fn live_events_survive_packing() {
         let events = [
             LiveEvent::NoteOn {
-                track: 5,
+                track: TRACKS - 1,
                 pitch: 127,
                 velocity: 127,
             },
@@ -647,6 +751,12 @@ mod tests {
                 steps: 255,
             },
             LiveEvent::AllOff,
+            LiveEvent::RollOn {
+                track: TRACKS - 1,
+                pitch: 60,
+                velocity: 99,
+            },
+            LiveEvent::RollOff { track: TRACKS - 1 },
         ];
         for event in events {
             assert_ne!(event.pack(), 0);

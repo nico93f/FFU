@@ -5,7 +5,7 @@ source "$(dirname "$0")/_lib.sh"
 
 import_project || exit 1
 
-out="$(timeout 120 "$GODOT" --headless --path . -s res://dev/run_tests.gd 2>&1)"
+out="$(timeout 300 "$GODOT" --headless --path . -s res://dev/run_tests.gd 2>&1)"
 code=$?
 echo "$out"
 

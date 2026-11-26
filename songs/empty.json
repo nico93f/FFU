@@ -1,6 +1,7 @@
 {
   "format": 1,
   "name": "Empty",
+  "kit": "Punchy",
   "tempo": 100,
   "swing": 0.0,
   "length": 16,
@@ -47,6 +48,22 @@
       "notes": []
     },
     {
+      "id": "clap",
+      "patch": "Tight clap",
+      "params": {
+        "level": 0.32,
+        "echo": 0,
+        "reverb": 0.1,
+        "vel_amp": 0.7,
+        "tone": 1200,
+        "sharp": 0.45,
+        "bursts": 4,
+        "spread": 0.011,
+        "decay": 0.3
+      },
+      "notes": []
+    },
+    {
       "id": "hat",
       "patch": "Closed hat",
       "params": {
@@ -58,6 +75,75 @@
         "tone": 7500,
         "high_cut": 18000,
         "metal": 0
+      },
+      "notes": []
+    },
+    {
+      "id": "open_hat",
+      "patch": "Open hat",
+      "params": {
+        "level": 0.3,
+        "echo": 0,
+        "reverb": 0,
+        "vel_amp": 0.9,
+        "decay": 0.9,
+        "tone": 6800,
+        "high_cut": 18000,
+        "metal": 0.25
+      },
+      "notes": []
+    },
+    {
+      "id": "tom",
+      "patch": "Punchy tom",
+      "params": {
+        "level": 0.6,
+        "echo": 0,
+        "reverb": 0,
+        "vel_amp": 0.7,
+        "pitch": 110,
+        "sweep": 9,
+        "sweep_time": 0.09,
+        "attack": 0,
+        "decay": 0.55,
+        "drive": 0.1,
+        "click": 0.15,
+        "tone": 6000
+      },
+      "notes": []
+    },
+    {
+      "id": "perc",
+      "patch": "Conga",
+      "params": {
+        "level": 0.4,
+        "echo": 0,
+        "reverb": 0,
+        "vel_amp": 0.7,
+        "pitch": 320,
+        "sweep": 4,
+        "sweep_time": 0.03,
+        "body": 0.9,
+        "body_decay": 0.22,
+        "noise": 0.12,
+        "noise_decay": 0.04,
+        "noise_low": 1500,
+        "noise_high": 8000
+      },
+      "notes": []
+    },
+    {
+      "id": "cymbal",
+      "patch": "Crash",
+      "params": {
+        "level": 0.28,
+        "echo": 0,
+        "reverb": 0.1,
+        "vel_amp": 0.7,
+        "decay": 2.2,
+        "tone": 4500,
+        "high_cut": 16000,
+        "metal": 0.6
       },
       "notes": []
     },

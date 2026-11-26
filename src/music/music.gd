@@ -15,9 +15,11 @@ extends Node
 ## little before it reaches the speakers, so its reports are held back by the
 ## output delay before they are published.
 ##
-## Tracks are numbers here, 0 to 5 in the engine's order; `song.track_index`
-## turns an id such as `&"keys"` into one. Parameters are the engine's own, by
-## name and in its units; `describe()` lists them.
+## Tracks are numbers here, in the engine's order: the eight drums and then
+## the bass, the keys and the lead. Do not write the numbers down:
+## `song.track_index` turns an id such as `&"keys"` into one, and
+## `song.tracks` lists whatever the engine has. Parameters are the engine's
+## own, by name and in its units; `describe()` lists them.
 
 ## The playhead reached a new step, as heard.
 signal step_started(step: int)
@@ -44,9 +46,14 @@ const CEILING_HALF_LIFE: float = 8.0
 const CEILING_FLOOR: float = 0.001
 ## Parameters in this group are played, not written into the song.
 const PERFORM_GROUP: String = "perform"
+## The track parameter that silences a track.
+const MUTE: String = "mute"
 ## A recorded note is written a moment after its step has gone by, so the
 ## pattern does not play it on top of the hand that is still playing it.
 const RECORD_MARGIN: float = 0.05
+## Steps between two hits of a roll, for each value of the `roll_rate`
+## parameter (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T, 1/64).
+const ROLL_SPACINGS: Array[float] = [4.0, 2.0, 4.0 / 3.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25]
 
 
 ## A note played by hand while recording, on its way into the pattern.
@@ -62,6 +69,16 @@ class Take:
 	var due_at: float
 	## In steps. 0 while the key is still down.
 	var length: int = 0
+
+
+## A roll that is being held.
+class Roll:
+	var pitch: int
+	var velocity: int
+	## How far its hits have been written into the pattern while recording:
+	## a place in the pattern in steps, not wrapped at the loop point. NAN
+	## while nothing is being recorded.
+	var written_to: float = NAN
 
 
 ## The song that is playing. Read anything; change it through the functions
@@ -94,6 +111,8 @@ var bar_phase: float = 0.0
 var filter_open: float = 1.0
 ## How much the held effect has taken over, 0 to 1.
 var fx: float = 0.0
+## Whether the step being heard is part of a fill (see `set_fill`).
+var filling: bool = false
 
 var _stream: GrooveboxStream
 var _player: AudioStreamPlayer
@@ -111,6 +130,10 @@ var _reports: Array[Dictionary] = []
 var _published_at: float = 0.0
 ## Notes being recorded that are not in the pattern yet.
 var _takes: Array[Take] = []
+## The rolls being held, by track.
+var _rolls: Dictionary[int, Roll] = {}
+## The tracks that are soloed. While there are any, the others are silent.
+var _solo: Dictionary[int, bool] = {}
 var _quitting: bool = false
 
 
@@ -158,6 +181,7 @@ func _process(delta: float) -> void:
 	_publish(_reports[0]["state"], loudest, delta)
 	_published_at = now
 	_write_takes(now)
+	_write_rolls(now, 0.0)
 
 
 # --- reading the song as it plays ---
@@ -202,6 +226,23 @@ func set_playing(on: bool) -> void:
 	_stream.set_playing(on)
 	if not on:
 		_finish_takes()
+		for roll: Roll in _rolls.values():
+			roll.written_to = NAN
+
+
+## Hold or let go of the fill. While it is held, the last steps of every bar
+## (as many as the `fill_length` parameter says) are played as a drum fill
+## instead of what the pattern has there: on the snare and the tom, building
+## towards the bar line, which is then marked with a cymbal and a kick. Every
+## fill is different. It is played, not written into the song; `filling`
+## says when one is being heard.
+func set_fill(on: bool) -> void:
+	_stream.set_global("fill", 1.0 if on else 0.0)
+
+
+## Whether the fill is being held.
+func fill_held() -> bool:
+	return _stream.get_global("fill") >= 0.5
 
 
 # --- playing by hand ---
@@ -247,9 +288,53 @@ func preview_note(
 	return _stream.play_note(track, midi_pitch, velocity, steps)
 
 
-## Lets go of every sounding note on every track.
+## Lets go of every sounding note on every track, and ends every roll.
 func all_notes_off() -> void:
 	_stream.all_notes_off()
+	_rolls.clear()
+
+
+## Hold a track's pad with repeat on: the track is hit again and again until
+## `roll_off`, at the rate of the `roll_rate` parameter (a division of the
+## beat: `set_param("roll_rate", ...)`). While the loop runs the hits are on
+## that grid of the song, exact to the sample, from the next grid line on;
+## while it is stopped they begin at once. Calling it again while the roll is
+## held changes how hard it hits (for a pad that feels pressure) and keeps
+## the time. On a synth track `midi_pitch` is the note that is struck. With
+## record on, the hits are written into the pattern as they are heard.
+## Returns false if the engine could not take it.
+func roll_on(
+	track: int, velocity: int = Note.DEFAULT_VELOCITY, midi_pitch: int = Note.DRUM_PITCH
+) -> bool:
+	if not _stream.roll_on(track, midi_pitch, velocity):
+		return false
+	var roll: Roll = _rolls.get(track)
+	if roll == null:
+		roll = Roll.new()
+		_rolls[track] = roll
+		if recording and playing and _stream.is_playing():
+			if _roll_hits_per_step() == 0:
+				_warn("a roll at this rate cannot be written into the pattern")
+			# The engine starts on the first grid line after it is told to,
+			# and it runs ahead of what is heard by the output delay.
+			roll.written_to = _heard_place(_now()) + _output_delay() / _step_seconds()
+	roll.pitch = midi_pitch
+	roll.velocity = velocity
+	return true
+
+
+## Let go of a roll.
+func roll_off(track: int) -> bool:
+	if _rolls.has(track):
+		# What the engine has already played of it has not all been heard.
+		_write_rolls(_now(), _output_delay() / _step_seconds())
+		_rolls.erase(track)
+	return _stream.roll_off(track)
+
+
+## Whether a roll is being held on a track.
+func is_rolling(track: int) -> bool:
+	return _rolls.has(track)
 
 
 # --- editing the song ---
@@ -261,17 +346,24 @@ func all_notes_off() -> void:
 ## fit: no such track, a step outside the pattern, or a step that already
 ## starts as many notes as it can. It does not play the note; call
 ## `play_note` for that.
+##
+## `nudge` moves the note off its step, in hundredths of a step from -50
+## (early) to 50 (late). `repeat` is how many times it is hit inside its
+## step, 1 to 8, evenly spaced: 2 is a drag, 3 a triplet, more a roll. Both
+## work on drums and on synth notes.
 func put_note(
 	track: int,
 	at_step: int,
 	midi_pitch: int = Note.DRUM_PITCH,
 	velocity: int = Note.DEFAULT_VELOCITY,
 	length: int = 1,
-	chance: int = Note.MAX_CHANCE
+	chance: int = Note.MAX_CHANCE,
+	nudge: int = 0,
+	repeat: int = 1
 ) -> Note:
 	if not _has_track(track) or at_step < 0 or at_step >= song.length:
 		return null
-	var wanted: Note = Note.new(at_step, midi_pitch, velocity, length, chance)
+	var wanted: Note = Note.new(at_step, midi_pitch, velocity, length, chance, nudge, repeat)
 	var stored: Note = song.tracks[track].put(wanted)
 	if stored == null:
 		return null
@@ -314,7 +406,7 @@ func set_length(steps: int, repeat: bool = false) -> void:
 		for at_step: int in range(old, song.length):
 			track.clear_step(at_step)
 			for note: Note in track.notes_at(at_step % old):
-				track.put(Note.new(at_step, note.pitch, note.velocity, note.length, note.chance))
+				track.put(note.moved_to(at_step))
 		_push_notes(index)
 	song_changed.emit()
 
@@ -365,7 +457,10 @@ func set_param(param: String, value: float, track: int = GLOBAL) -> bool:
 	var fitted: float = Param.fit(info, value)
 	if track != GLOBAL:
 		song.tracks[track].params[param] = fitted
-		_stream.set_track_param(track, param, fitted)
+		if param == MUTE:
+			_push_mute(track)
+		else:
+			_stream.set_track_param(track, param, fitted)
 	else:
 		match param:
 			"tempo":
@@ -398,6 +493,56 @@ func get_param(param: String, track: int = GLOBAL) -> float:
 	return own.get(param, song.params.get(param, info["default"]))
 
 
+# --- mute and solo ---
+
+
+## Mute or unmute a track. A muted track is silent at once, sends included,
+## and no longer ducks or chokes other tracks; its notes keep their place, so
+## a held chord is there again when it is unmuted. The mute is a parameter of
+## the track (`mute`) and is saved with the song.
+func set_mute(track: int, on: bool) -> void:
+	set_param(MUTE, 1.0 if on else 0.0, track)
+
+
+## Whether a track is muted in the song. Solo does not change this.
+func is_muted(track: int) -> bool:
+	return _has_track(track) and get_param(MUTE, track) >= 0.5
+
+
+## Solo a track, or take its solo away. While any track is soloed, every
+## track that is not is silent, whatever its mute says; a muted track stays
+## muted even when soloed. Several tracks can be soloed together. Solo is
+## played, not saved: it is forgotten when a song is loaded.
+func set_solo(track: int, on: bool) -> void:
+	if not _has_track(track) or on == _solo.has(track):
+		return
+	if on:
+		_solo[track] = true
+	else:
+		_solo.erase(track)
+	_push_mutes()
+	song_changed.emit()
+
+
+func is_solo(track: int) -> bool:
+	return _solo.has(track)
+
+
+## Take every solo away.
+func clear_solo() -> void:
+	if _solo.is_empty():
+		return
+	_solo.clear()
+	_push_mutes()
+	song_changed.emit()
+
+
+## Whether a track is let through right now: not muted, and soloed if
+## anything is.
+func is_audible(track: int) -> bool:
+	return _has_track(track) and not is_muted(track) and (_solo.is_empty() or _solo.has(track))
+
+
 # --- patches ---
 
 
@@ -413,6 +558,35 @@ func apply_patch(track: int, patch: Patch) -> bool:
 	song.tracks[track].patch = patch.name
 	song_changed.emit()
 	return true
+
+
+## Put a kit on the drums: every drum track the kit names gets that patch
+## (`Kit.library()` lists the kits, `Kit.find("Dusty")` gets one). The song
+## remembers the kit's name in `song.kit`. Returns false, and warns, if one of
+## its patches is missing; the others are applied all the same.
+func apply_kit(kit: Kit) -> bool:
+	if kit == null:
+		_warn("there is no such kit")
+		return false
+	var complete: bool = true
+	for index: int in song.tracks.size():
+		var track: Track = song.tracks[index]
+		if not kit.patches.has(track.id):
+			continue
+		var patch: Patch = Patch.find(track.kind, kit.patches[track.id])
+		if patch == null:
+			_warn(
+				(
+					'kit "%s": there is no %s patch "%s"'
+					% [kit.name, track.kind, kit.patches[track.id]]
+				)
+			)
+			complete = false
+		else:
+			apply_patch(index, patch)
+	song.kit = kit.name
+	song_changed.emit()
+	return complete
 
 
 ## Keep a track's sound as a patch under a name: every parameter of the sound,
@@ -449,6 +623,8 @@ func load_song(new_song: Song) -> void:
 	for message: String in song.warnings:
 		_warn(message)
 	_takes.clear()
+	_rolls.clear()
+	_solo.clear()
 	_push_song()
 	_ceilings.fill(0.0)
 	if playing:
@@ -499,22 +675,22 @@ func shut_down() -> void:
 # --- the engine ---
 
 
-## Reads what the engine has and checks that `Song` agrees with it.
+## Reads what the engine has and checks that `Song` and `Note` agree with it.
+## The tracks need no checking: a song is built from the same description.
 func _read_description() -> void:
 	_description = _stream.describe()
 	assert(_description["max_steps"] == Song.MAX_STEPS, "Song.MAX_STEPS must be the engine's")
 	assert(_description["notes_per_step"] == Song.NOTES_PER_STEP, "Song.NOTES_PER_STEP likewise")
 	assert(_description["steps_per_bar"] == Song.STEPS_PER_BAR, "Song.STEPS_PER_BAR likewise")
+	assert(_description["max_nudge"] == Note.MAX_NUDGE, "Note.MAX_NUDGE likewise")
+	assert(_description["max_repeat"] == Note.MAX_REPEAT, "Note.MAX_REPEAT likewise")
 	for info: Dictionary in _description["globals"]:
 		_globals[info["name"]] = _tidy(info)
+	var rates: PackedStringArray = _globals["roll_rate"]["choices"]
+	assert(rates.size() == ROLL_SPACINGS.size(), "ROLL_SPACINGS must list the engine's roll rates")
 	var described: Array = _description["tracks"]
-	assert(described.size() == song.tracks.size(), "Song must list the engine's tracks")
+	assert(described.size() == song.tracks.size(), "a song has the engine's tracks")
 	for index: int in described.size():
-		var track: Track = song.tracks[index]
-		var same: bool = (
-			track.id == described[index]["id"] and track.kind == described[index]["kind"]
-		)
-		assert(same, "Song must list the engine's tracks, in the engine's order")
 		var by_name: Dictionary[String, Dictionary] = {}
 		for info: Dictionary in described[index]["params"]:
 			by_name[info["name"]] = _tidy(info)
@@ -556,6 +732,17 @@ func _push_song() -> void:
 		for param: String in track.params:
 			_stream.set_track_param(index, param, track.params[param])
 		_push_notes(index)
+	_push_mutes()
+
+
+## Tell the engine whether a track is to be heard: its own mute, and solo.
+func _push_mute(track: int) -> void:
+	_stream.set_track_param(track, MUTE, 0.0 if is_audible(track) else 1.0)
+
+
+func _push_mutes() -> void:
+	for index: int in song.tracks.size():
+		_push_mute(index)
 
 
 ## Puts right the parameters of a song that is being loaded: drops the ones
@@ -602,12 +789,16 @@ func _push_step(track: int, at_step: int) -> void:
 	var velocities: PackedInt32Array = PackedInt32Array()
 	var lengths: PackedInt32Array = PackedInt32Array()
 	var chances: PackedInt32Array = PackedInt32Array()
+	var nudges: PackedInt32Array = PackedInt32Array()
+	var repeats: PackedInt32Array = PackedInt32Array()
 	for note: Note in song.tracks[track].notes_at(at_step):
 		pitches.append(note.pitch)
 		velocities.append(note.velocity)
 		lengths.append(note.length)
 		chances.append(note.chance)
-	_stream.set_step_notes(track, at_step, pitches, velocities, lengths, chances)
+		nudges.append(note.nudge)
+		repeats.append(note.repeat)
+	_stream.set_step_notes(track, at_step, pitches, velocities, lengths, chances, nudges, repeats)
 
 
 # --- recording ---
@@ -627,11 +818,7 @@ func _begin_take(track: int, midi_pitch: int, velocity: int, length: int) -> voi
 	if not recording or not playing or not _stream.is_playing():
 		return
 	var now: float = _now()
-	# Where the loop is as heard, in steps: the step the playhead is on plus
-	# how far into it, read off the beat, which runs evenly.
-	var into_beat: float = beat_phase * Song.STEPS_PER_BEAT - step % Song.STEPS_PER_BEAT
-	into_beat = fposmod(into_beat + 2.0, Song.STEPS_PER_BEAT) - 2.0
-	var heard: float = step + into_beat + (now - _published_at) / _step_seconds()
+	var heard: float = _heard_place(now)
 	# The nearest step, given that swing makes every second one late.
 	var nearest: int = 0
 	var ahead: float = INF
@@ -649,6 +836,15 @@ func _begin_take(track: int, midi_pitch: int, velocity: int, length: int) -> voi
 	take.due_at = now + maxf(ahead, 0.0) * _step_seconds() + RECORD_MARGIN
 	take.length = length
 	_takes.append(take)
+
+
+## Where the loop is as heard, in steps from the start of the pattern: the
+## step the playhead is on plus how far into it, read off the beat, which
+## runs evenly.
+func _heard_place(now: float) -> float:
+	var into_beat: float = beat_phase * Song.STEPS_PER_BEAT - step % Song.STEPS_PER_BEAT
+	into_beat = fposmod(into_beat + 2.0, Song.STEPS_PER_BEAT) - 2.0
+	return step + into_beat + (now - _published_at) / _step_seconds()
 
 
 func _steps_held(take: Take, now: float) -> int:
@@ -673,9 +869,70 @@ func _finish_takes() -> void:
 	_takes.clear()
 
 
+## How many hits of a roll at the current rate go into one step when it is
+## written into the pattern: 1 for a rate of a step or slower (each hit is a
+## note of its own, nudged where it falls between steps), 2 to 4 for a faster
+## one (a note that repeats), and 0 for the one rate a pattern cannot hold:
+## 1/16T is three hits over two steps, and a step has room for one.
+func _roll_hits_per_step() -> int:
+	var spacing: float = ROLL_SPACINGS[int(get_param("roll_rate"))]
+	if spacing >= 1.0:
+		return 1
+	var per_step: float = 1.0 / spacing
+	return roundi(per_step) if is_equal_approx(per_step, roundf(per_step)) else 0
+
+
+## While recording, write the hits of the rolls being held into the pattern,
+## as far as they have been heard, or `ahead` steps further than that.
+func _write_rolls(now: float, ahead: float) -> void:
+	if _rolls.is_empty():
+		return
+	var per_step: int = _roll_hits_per_step()
+	if not recording or not playing or not _stream.is_playing() or per_step == 0:
+		for roll: Roll in _rolls.values():
+			roll.written_to = NAN
+		return
+	var spacing: float = ROLL_SPACINGS[int(get_param("roll_rate"))]
+	var length: float = song.length
+	var delay: float = _output_delay() / _step_seconds()
+	var heard: float = _heard_place(now)
+	for track: int in _rolls:
+		var roll: Roll = _rolls[track]
+		if is_nan(roll.written_to):
+			# Record came on while the roll was held: from here on.
+			roll.written_to = heard + delay
+			continue
+		# How far the loop has moved on since, the short way round.
+		var from: float = roll.written_to
+		var moved: float = fposmod(heard + ahead - from + length / 2.0, length) - length / 2.0
+		if moved <= 0.0:
+			continue
+		roll.written_to = from + moved
+		for line: int in range(
+			ceili(from / spacing - 0.001), ceili((from + moved) / spacing - 0.001)
+		):
+			if line % per_step != 0:
+				continue
+			var place: float = fposmod(line * spacing, length)
+			var at_step: int = floori(place + 0.5)
+			var nudge: int = roundi((place - at_step) * 100.0)
+			put_note(
+				track,
+				posmod(at_step, song.length),
+				roll.pitch,
+				roll.velocity,
+				1,
+				Note.MAX_CHANCE,
+				nudge,
+				per_step
+			)
+
+
 ## Seconds between the engine reporting a sound and that sound being heard:
 ## on average half a mix block, plus the output device's own delay.
 func _output_delay() -> float:
+	if _reports.is_empty():
+		return AudioServer.get_output_latency()
 	var block_frames: int = _reports[0]["state"]["block_frames"]
 	return block_frames / AudioServer.get_mix_rate() / 2.0 + AudioServer.get_output_latency()
 
@@ -688,6 +945,7 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	var beat: int = (new_step % Song.STEPS_PER_BAR) / Song.STEPS_PER_BEAT
 	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)
 	fx = state["fx"]
+	filling = state["fill"]
 	filter_open = Param.position(_globals["cutoff"], state["cutoff"])
 	# The engine reports each track's level after its velocity and volume, so
 	# it tops out somewhere below 1 that depends on both. Measuring it against

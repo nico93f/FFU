@@ -1,7 +1,8 @@
 class_name Note
 extends RefCounted
 ## One note of a pattern: where it starts, what it plays, how hard, for how
-## long, and how likely it is to play each time the pattern comes round.
+## long, how likely it is to play each time the pattern comes round, how far
+## off its step it sits, and how many times it is hit inside its step.
 ##
 ## Notes read out of a song are the song's own objects. Treat them as
 ## read-only: to change one, call `Music.put_note` again with the same step and
@@ -11,6 +12,11 @@ const MIN_VELOCITY: int = 1
 const MAX_VELOCITY: int = 127
 const MAX_PITCH: int = 127
 const MAX_CHANCE: int = 100
+## The furthest a note can be nudged off its step either way, in hundredths of
+## a step: half way to the next one.
+const MAX_NUDGE: int = 50
+## The most hits a note can play inside its step.
+const MAX_REPEAT: int = 8
 const DEFAULT_VELOCITY: int = 100
 ## Drum tracks ignore pitch. This is what their notes carry instead.
 const DRUM_PITCH: int = 60
@@ -26,6 +32,12 @@ var velocity: int
 var length: int
 ## Percent, 1 to 100: how often it plays when the pattern comes round.
 var chance: int
+## How far off its step it starts, in hundredths of a step: -50 (half a step
+## early) to 50 (half a step late). On top of swing and the track's offset.
+var nudge: int
+## How many times it is hit inside its step, evenly spaced, 1 to 8: 2 is a
+## drag, 3 a triplet, 4 and more a roll.
+var repeat: int
 
 
 func _init(
@@ -33,13 +45,17 @@ func _init(
 	midi_pitch: int = DRUM_PITCH,
 	hit_velocity: int = DEFAULT_VELOCITY,
 	steps_held: int = 1,
-	chance_percent: int = MAX_CHANCE
+	chance_percent: int = MAX_CHANCE,
+	nudged: int = 0,
+	repeats: int = 1
 ) -> void:
 	step = clampi(at_step, 0, Song.MAX_STEPS - 1)
 	pitch = clampi(midi_pitch, 0, MAX_PITCH)
 	velocity = clampi(hit_velocity, MIN_VELOCITY, MAX_VELOCITY)
 	length = clampi(steps_held, 1, Song.MAX_STEPS)
 	chance = clampi(chance_percent, 1, MAX_CHANCE)
+	nudge = clampi(nudged, -MAX_NUDGE, MAX_NUDGE)
+	repeat = clampi(repeats, 1, MAX_REPEAT)
 
 
 ## The step after the last one the note is held over. Not wrapped: it can be
@@ -55,7 +71,12 @@ func covers(at_step: int, pattern_length: int) -> bool:
 
 
 func copy() -> Note:
-	return Note.new(step, pitch, velocity, length, chance)
+	return Note.new(step, pitch, velocity, length, chance, nudge, repeat)
+
+
+## The same note on another step.
+func moved_to(at_step: int) -> Note:
+	return Note.new(at_step, pitch, velocity, length, chance, nudge, repeat)
 
 
 func same_as(other: Note) -> bool:
@@ -66,15 +87,19 @@ func same_as(other: Note) -> bool:
 		and velocity == other.velocity
 		and length == other.length
 		and chance == other.chance
+		and nudge == other.nudge
+		and repeat == other.repeat
 	)
 
 
-## As written in a song file: `[step, pitch, velocity, length]`, with the
-## chance as a fifth number only when it is not 100.
+## As written in a song file: `[step, pitch, velocity, length]`, then the
+## chance, the nudge and the repeats, as far as the last one that is not its
+## default (100, 0 and 1).
 func to_array() -> Array[int]:
-	var fields: Array[int] = [step, pitch, velocity, length]
-	if chance < MAX_CHANCE:
-		fields.append(chance)
+	var fields: Array[int] = [step, pitch, velocity, length, chance, nudge, repeat]
+	var plain: Array[int] = [MAX_CHANCE, 0, 1]
+	while fields.size() > 4 and fields[-1] == plain[fields.size() - 5]:
+		fields.pop_back()
 	return fields
 
 

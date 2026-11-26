@@ -77,6 +77,128 @@ One job: playing and writing notes on the three synth tracks (bass, keys, lead).
 - Kits as data: a named set of patches for the eight drum tracks.
 - The game's song model lists whatever tracks the engine describes, so adding a track later is not a change to the game.
 
+#### As built by package A
+
+Everything in the list above is in the engine, the binding, the song model and `Music`. This is the reference for whoever builds the drum machine. The iteration 2 spec still describes the rest (the synth, the master effects, `SongKey`, `Param`, how the flat panel works); where the two disagree, this one is newer. `tools/render.sh --describe` prints every parameter straight from the engine.
+
+**Tracks.** Eleven, in this order. The order is the track index everywhere, so the bass, the keys and the lead moved from 3, 4, 5 to 8, 9, 10. Never write an index down: `Music.song.track_index(&"keys")`, or walk `Music.song.tracks`.
+
+| Index | Id | Kind | Made by | Sound it starts with |
+|---|---|---|---|---|
+| 0 | `kick` | `kick` | the kick generator | Punchy kick |
+| 1 | `snare` | `snare` | the snare generator | Snappy snare |
+| 2 | `clap` | `clap` | the clap generator (new) | Tight clap |
+| 3 | `hat` | `hat` | the hat generator | Closed hat |
+| 4 | `open_hat` | `open_hat` | the hat generator, left to ring | Open hat |
+| 5 | `tom` | `tom` | the kick generator, tuned higher | Punchy tom |
+| 6 | `perc` | `perc` | the snare generator | Conga |
+| 7 | `cymbal` | `cymbal` | the hat generator, long and metallic | Crash |
+| 8 | `bass` | `synth` | the synth | Pluck bass |
+| 9 | `keys` | `synth` | the synth | Dusty keys |
+| 10 | `lead` | `synth` | the synth | Bright pluck |
+
+- Every drum is a kind of its own, so `Patch.library(track.kind)` offers a tom only tom sounds. A drum's kind is the same word as its id. Kinds that share a generator share its parameters: the tom has the kick's (`pitch` now reaches 400 Hz), the open hat and the cymbal the hat's (`decay` now reaches 6 s), the percussion voice the snare's (`pitch` now reaches 3 kHz; with no body it is a shaker, with a short high body a clave).
+- The clap is a few bursts of noise through a band-pass filter, the last one ringing out: `tone` (the middle of the band), `sharp` (how narrow), `bursts` (1 to 6), `spread` (seconds between bursts), `decay` (the tail).
+- The closed hat cuts off the open hat: whenever `hat` plays, from the pattern or by hand, `open_hat` fades out within 30 ms. Hit at the same moment, the open hat is the one heard. Which track chokes which is in the engine's track table (`chokes`), and described.
+- Only the kick ducks the tracks that have `duck` turned up. The tom is the same generator but does not.
+- The engine describes each track's colour and home pitch as well, so the game keeps no list of tracks: `describe()["tracks"][i]` has `color` (a `Color`), `home_pitch` and `chokes` (an id, or "") next to `id`, `label`, `kind` and `params`. The six old tracks keep the colours they had.
+
+**A note** is now `(step, pitch, velocity, length, chance, nudge, repeat)`.
+
+- `nudge`: how far off its step the note starts, in hundredths of a step, -50 (half a step early) to 50 (half a step late). Default 0.
+- `repeat`: how many times it is hit inside its step, 1 to 8, evenly spaced and all at the note's velocity: 2 is a drag, 3 a triplet, 4 and up a roll. Default 1.
+- Both work on drum hits and on synth notes (a repeated synth note is struck again each time; it still ends once, where its length says). A nudge moves where a note starts, not where it ends.
+- Where a hit lands, in steps from the start of the song: `step + swing + offset + nudge / 100 + k / repeat` for `k` from 0 to `repeat - 1`, where `swing` and `offset` are the track's (below). It sounds on the first sample at or after that. Tests check this to the sample, in Rust and through Godot.
+- A note that is early on the very first step of the song has nowhere to be early to and plays at once; from then on it plays before the pattern comes round.
+
+**Per track**, three parameters every kind of track has. They are set like any other (`Music.set_param("swing", 0.3, track)`), saved with the song, and left alone by patches and kits.
+
+| Name | Group | Range | What it does |
+|---|---|---|---|
+| `swing` | `feel` | -1 to 1, default 0 | Added to the song's `swing` for this track; the sum is kept between 0 and 1. So 0 follows the song, a positive value swings the track harder, and -1 always plays it straight. |
+| `offset` | `feel` | -0.5 to 0.5 steps, default 0 | "Lazy to rushed": moves everything the track plays from the pattern. Above zero is late (lazy), below is early (rushed). A synth note's end moves with it. |
+| `mute` | `mix` | off, on | Silences the track: its output and its sends fade in about 10 ms. Its notes go on underneath, so a held chord is there again when it is unmuted. A muted kick does not duck and a muted closed hat does not choke. `Music.level` of a muted track is 0. |
+
+**The fill.** `Music.set_fill(true)` holds it, `false` lets go. While it is held and the loop runs, the last `fill_length` steps of every bar (a parameter of the song, 1 to 16, default 8) are played as a fill:
+
+- The fill is on the `snare` and the `tom`. The engine tunes the tom for each hit (5 semitones down, as set, 4 up, 7 up), so one tom track is four toms. That is the only place a drum's pitch changes: notes in the pattern still ignore pitch on drum tracks.
+- Under it, what the pattern has on `snare`, `clap`, `hat`, `open_hat`, `tom` and `perc` is not played. The kick, the cymbal and the synths play on.
+- It builds: few hits and soft at first, every sixteenth and loud by the last steps, with doubled hits near the end. There are four shapes (down the toms, a snare roll, up the toms, back and forth).
+- It lands: the step after a fill, the bar line, gets a `cymbal` hit and a `kick`, each only if the pattern has nothing of its own on that step. This happens even if the button came up a moment before the bar line.
+- Every step of a fill depends only on the seed, on which bar line it leads to and on how many steps are left before it. So each bar's fill is different, the same seed plays the same fills (offline renders are repeatable), and it does not matter when in the bar the button went down. `Music.set_playing(true)` picks a new seed, so in the game every take has new fills.
+- Holding a fill does not change which notes with a chance play elsewhere.
+- `Music.filling` says whether the step being heard is part of a fill. `fill` is in the `perform` group like `fx`: played, never saved.
+
+**The live roll.** `Music.roll_on(track, velocity = 100, midi_pitch = 60)` holds a track's pad with repeat on; `Music.roll_off(track)` lets go. The track is hit again and again at the rate of the song parameter `roll_rate`, whose values are `1/4`, `1/8`, `1/8T`, `1/16` (the default), `1/16T`, `1/32`, `1/32T`, `1/64` (`Music.param_info("roll_rate")["choices"]`).
+
+- While the loop runs the hits are on that grid counted from the start of the song, exact to the sample, beginning with the first grid line after the call. The grid is straight: a roll takes no swing and no track offset.
+- While the loop is stopped the roll begins at once and keeps the tempo.
+- Calling `roll_on` again for a track that is rolling changes the velocity (and on a synth the pitch) and keeps the time. Turning `roll_rate` while a roll is held moves it to the new grid. A track has one roll at a time. `Music.all_notes_off()` ends every roll. `Music.is_rolling(track)`.
+- On a synth track the note is struck again each time and held for half the gap.
+- With record on and the loop running, `Music` writes what the roll plays into the pattern as it is heard: a rate of a sixteenth or slower as one note per hit, on the nearest step, nudged where the hit falls between steps (`1/8T`); a faster rate as one note per step that repeats (`1/32` is `repeat` 2, `1/32T` 3, `1/64` 4). `1/16T` is three hits over two steps and a step holds one hit, so it cannot be written: `Music` warns and records nothing for it.
+
+**Kits.** A kit is a named choice of patch for each drum track: `res://kits/<name>.json`, `{"name": "Dusty", "patches": {"kick": "Dusty kick", "snare": "Dusty snare", ...}}`. The patches are named, not copied, and looked up among those of the track's kind.
+
+- `Kit.library() -> Array[Kit]` (shipped ones first, then `user://kits/`), `Kit.find("Dusty")`, `Kit.load_file(path)`; a `Kit` has `name`, `patches: Dictionary[StringName, String]` and `path`, and `save_file(path)`.
+- `Music.apply_kit(kit) -> bool` puts it on the drums in one call and sets `Music.song.kit` to its name. False, with a warning, if one of its patches is missing; the others are applied all the same. The synth tracks are not touched.
+- Two kits ship. **Punchy** is the sounds the engine starts with: Punchy kick, Snappy snare, Tight clap, Closed hat, Open hat, Punchy tom, Conga, Crash. **Dusty** is for lo-fi: Dusty kick, Dusty snare, Dusty clap, Soft hat, Dusty open hat, Dusty tom, Shaker, Dusty ride. There is also a Clave for the percussion track.
+- The offline renderer takes `--kit kits/dusty.json`, and `--fill BAR` to hold the fill through a bar.
+
+Each drum alone in a two-bar test beat at 100 BPM, every hit at velocity 100 (`tools/render.sh`; peak is linear and is one hit, "ear" is the A-weighted level over the two bars, so it also depends on how many hits the beat gave that drum):
+
+| | Punchy peak | Punchy ear | Dusty peak | Dusty ear |
+|---|---|---|---|---|
+| kick | 0.529 | -40.2 dBA | 0.505 | -39.0 dBA |
+| snare | 0.356 | -37.1 | 0.468 | -36.1 |
+| clap | 0.311 | -36.3 | 0.275 | -37.1 |
+| hat | 0.149 | -44.5 | 0.200 | -40.9 |
+| open hat | 0.116 | -44.6 | 0.127 | -42.7 |
+| tom | 0.370 | -40.6 | 0.358 | -42.0 |
+| perc | 0.227 | -40.0 | 0.186 | -46.2 |
+| cymbal | 0.142 | -45.2 | 0.111 | -46.3 |
+
+Balanced by these numbers only. Nobody has heard a clap, a tom, a cymbal, a kit, a fill or a roll yet.
+
+**Song files** stay format 1, and a file from iteration 2 loads as it did (tracks are matched by id; the new tracks are simply empty).
+
+- A note is `[step, pitch, velocity, length]` and may go on with `chance`, then `nudge`, then `repeat`. A later one needs the earlier ones: `[4, 60, 100, 1, 100, -12]` is a nudged note, `[4, 60, 100, 1, 100, 0, 2]` a drag. The game writes a note only as long as it has to be.
+- `swing`, `offset` and `mute` go in a track's `params` like any parameter. `fill_length` and `roll_rate` go in the song's `params`.
+- An optional `"kit": "Dusty"` after the name is a label, like a track's `patch`: the song still carries every value itself.
+- A patch file's `for` is `synth` or a kind of drum. A patch lists every parameter of its kind except `pan`, `duck`, `mute`, `swing` and `offset`, which belong to the song.
+- The three templates name a kit and list all eleven tracks. `tools/make_songs.py` builds them from `kits/` and `patches/`.
+
+**`Music`**, what is new (everything from iteration 2 is still there and unchanged):
+
+| | |
+|---|---|
+| `put_note(track, step, pitch = 60, velocity = 100, length = 1, chance = 100, nudge = 0, repeat = 1) -> Note` | The two new arguments. There is no way to change one field of a note: to change a hit's velocity, call `put_note` again with **all** of its fields, or its nudge and repeat go back to 0 and 1. |
+| `set_mute(track, on)`, `is_muted(track)` | The track's `mute` parameter: saved with the song. |
+| `set_solo(track, on)`, `is_solo(track)`, `clear_solo()` | Solo is `Music` muting the others, over all eleven tracks. Several tracks can be soloed. It is played, not saved, and forgotten when a song is loaded. A muted track stays muted when soloed. |
+| `is_audible(track)` | Not muted, and soloed if anything is: what a pad's light should show. |
+| `set_fill(on)`, `fill_held()`, `filling: bool` | Above. |
+| `roll_on(track, velocity = 100, midi_pitch = 60) -> bool`, `roll_off(track) -> bool`, `is_rolling(track)` | Above. |
+| `apply_kit(kit) -> bool` | Above. |
+| `set_param("swing" / "offset" / "mute", value, track)`, `set_param("fill_length" / "roll_rate", value)` | The new parameters, by name like the rest. |
+
+No new signals: `song_changed` fires for all of the above that change the song or what is heard of it (mute, solo, kit, notes, parameters), `step_started` is as before.
+
+`Song`: `tracks` are whatever `Song.layout()` (the engine's description) lists; `drum_tracks() -> Array[int]`; `kit: String`. `Track`: `color` and `home_pitch` come from the engine; `chokes: StringName`; `kind` is `Track.SYNTH` or the drum's own id. `Note`: `nudge`, `repeat`, `Note.MAX_NUDGE` (50), `Note.MAX_REPEAT` (8), `moved_to(step)`; `Note.new(step, pitch, velocity, length, chance, nudge, repeat)`.
+
+**Binding** (`GrooveboxStream`, only `Music` uses it): `set_step_notes` takes two more arrays, `nudges` and `repeats`, after `chances` (eight arguments in all; each may be empty). New: `roll_on(track, pitch, velocity) -> bool`, `roll_off(track) -> bool`. `get_state()` has `fill`. `describe()` has `max_nudge` and `max_repeat`, and per track `color`, `home_pitch` and `chokes`.
+
+**Things that are not obvious**
+
+- **The engine reads the pattern one step ahead**, which is what lets a note be early. So a note written less than a step before it is due is first heard the next time round. Pressing a pad should still preview the hit (`Music.preview_note`), as the flat panel does.
+- **Values are 32-bit.** An `offset` of 0.1 is really 0.100000001, which is one sample later than a tenth of a step. Halves, quarters and eighths are exact. Timing is exact to the engine's own arithmetic, which is what the tests mirror.
+- **Mute is in the song; solo is not.** `Music.get_param("mute", track)` is the song's own mute. What the engine is told is `not is_audible(track)`.
+- **`Music.level` of a muted or soloed-away track is 0**, since the level is measured after the mute. `Music.voices` still counts its notes.
+- **A fill's hits are harder than a pattern's usual hits** (up to velocity 123 or so on the last step), so a fill is louder than the beat around it. With both shipped songs the mix still peaks under 0.81.
+- **A fill silences the hats.** If that turns out wrong by ear, the list of what a fill replaces is one line in `audio/core/src/fill.rs`.
+- **`fill_length` and `roll_rate` are saved with the song**; `fill` is not.
+- **The flat panel** shows eight drum rows, eleven track buttons (four to a row, smaller), and its number keys go on with 7, 8, 9, 0 and minus. With `KEYS` on, `A S D F G H J K` are the eight drums. It keeps a note's nudge and repeat when it changes its velocity, length or chance, but has no controls for them, or for swing, offset, mute, fills, rolls and kits other than the raw `swing`, `offset`, `mute`, `fill_length` and `roll_rate` encoders that appear by themselves.
+- **The lo-fi song** names the Dusty kit and has two open-hat hits (the last "and" of bars 2 and 4). With the open hat silenced it renders byte for byte as before; the starter loop renders byte for byte as before.
+- **Not built:** a second note on one drum step (which is what a recorded `1/16T` roll would need), swing or offset on rolls, pitch on drum notes, saving a kit from `Music`, per-track fill settings.
+
 ### The room
 
 Still a test room. Put the drum machine and the keyboard where they can be walked to easily, clear of the dance floor and the booth, a few steps apart. Do not restyle anything.
@@ -103,6 +225,6 @@ After A and B are merged. The drum machine under "The drum machine", built on B'
 
 ## Status
 
-- [ ] A. Drum engine and the song model
+- [x] A. Drum engine and the song model (2026-11-26). Eleven tracks, nudge and repeat on every note, swing, offset and mute per track, the hat's choke, the fill, the live roll and two kits, through the binding and `Music`; the game's song lists the engine's tracks. Verified by tests (Rust and through Godot), renders and numbers, and by screenshots of the room and the flat panel. Nobody has listened to any of it. The reference is "As built by package A" above.
 - [ ] B. The gear framework and the keyboard
 - [ ] C. The drum machine

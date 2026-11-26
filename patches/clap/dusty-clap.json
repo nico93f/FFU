@@ -1,0 +1,15 @@
+{
+  "name": "Dusty clap",
+  "for": "clap",
+  "params": {
+    "level": 0.4,
+    "echo": 0,
+    "reverb": 0.15,
+    "vel_amp": 0.7,
+    "tone": 900,
+    "sharp": 0.3,
+    "bursts": 3,
+    "spread": 0.014,
+    "decay": 0.22
+  }
+}

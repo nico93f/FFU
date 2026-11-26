@@ -1,0 +1,14 @@
+{
+  "name": "Dusty open hat",
+  "for": "open_hat",
+  "params": {
+    "level": 0.55,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.6,
+    "tone": 5200,
+    "high_cut": 9000,
+    "metal": 0.15
+  }
+}

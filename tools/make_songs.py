@@ -3,10 +3,11 @@
 
 A song file carries its own parameter values and does not depend on patch
 files (see docs/specs/02-notes-and-lofi.md). This script is where the shipped
-templates are written down in a readable form: which patch each track uses,
-what the song changes on top of it, and the notes by name. Run it after
-changing a patch or a song below; it overwrites songs/empty.json,
-songs/starter.json and songs/lofi.json, so edit those songs here, not there.
+templates are written down in a readable form: which kit the drums use and
+which patch each other track uses, what the song changes on top of that, and
+the notes by name. Run it after changing a patch, a kit or a song below; it
+overwrites songs/empty.json, songs/starter.json and songs/lofi.json, so edit
+those songs here, not there.
 
     tools/make_songs.py
 
@@ -18,8 +19,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TRACKS = ["kick", "snare", "hat", "bass", "keys", "lead"]
-KINDS = {"kick": "kick", "snare": "snare", "hat": "hat", "bass": "synth", "keys": "synth", "lead": "synth"}
+DRUMS = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
+SYNTHS = ["bass", "keys", "lead"]
+TRACKS = DRUMS + SYNTHS
+# Every drum is a kind of its own; the three synths share one.
+KINDS = {**{track: track for track in DRUMS}, **{track: "synth" for track in SYNTHS}}
 NOTE_NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 
@@ -41,14 +45,31 @@ def patches() -> dict[str, dict]:
     return found
 
 
-def hits(steps_and_velocities: dict[int, int], chances: dict[int, int] | None = None) -> list[list[int]]:
-    """Drum hits: {step: velocity}, and optionally {step: chance in percent}."""
+def kits() -> dict[str, dict[str, str]]:
+    """Each kit's patch names by drum track, by the kit's name."""
+    found = {}
+    for path in sorted((ROOT / "kits").glob("*.json")):
+        kit = json.loads(path.read_text())
+        found[kit["name"]] = kit["patches"]
+    return found
+
+
+def hits(
+    steps_and_velocities: dict[int, int],
+    chances: dict[int, int] | None = None,
+    nudges: dict[int, int] | None = None,
+    repeats: dict[int, int] | None = None,
+) -> list[list[int]]:
+    """Drum hits: {step: velocity}, and optionally {step: chance in percent},
+    {step: nudge in hundredths of a step, negative is early} and {step: how
+    many times it is hit inside the step}. A note is written only as long as
+    it needs to be: [step, pitch, velocity, length, chance, nudge, repeat]."""
     notes = []
     for step, velocity in sorted(steps_and_velocities.items()):
-        note = [step, 60, velocity, 1]
-        if chances and step in chances:
-            note.append(chances[step])
-        notes.append(note)
+        extra = [(chances or {}).get(step, 100), (nudges or {}).get(step, 0), (repeats or {}).get(step, 1)]
+        while extra and extra[-1] == [100, 0, 1][len(extra) - 1]:
+            extra.pop()
+        notes.append([step, 60, velocity, 1, *extra])
     return notes
 
 
@@ -82,10 +103,8 @@ EMPTY = {
     "length": 16,
     "key": {"root": 0, "scale": "major"},
     "params": {},
+    "kit": "Punchy",
     "tracks": {
-        "kick": {"patch": "Punchy kick"},
-        "snare": {"patch": "Snappy snare"},
-        "hat": {"patch": "Closed hat"},
         "bass": {"patch": "Round bass", "params": {"duck": 0.4}},
         "keys": {"patch": "Dusty keys", "params": {"duck": 0.2}},
         "lead": {"patch": "Soft lead", "params": {"duck": 0.2}},
@@ -101,10 +120,11 @@ STARTER = {
     "length": 16,
     "key": {"root": 9, "scale": "minor_pentatonic"},
     "params": {},
+    "kit": "Punchy",
     "tracks": {
-        "kick": {"patch": "Punchy kick", "notes": hits({0: 100, 4: 100, 8: 100, 12: 100})},
-        "snare": {"patch": "Snappy snare", "notes": hits({4: 100, 12: 100})},
-        "hat": {"patch": "Closed hat", "notes": hits({2: 100, 6: 100, 10: 100, 14: 100})},
+        "kick": {"notes": hits({0: 100, 4: 100, 8: 100, 12: 100})},
+        "snare": {"notes": hits({4: 100, 12: 100})},
+        "hat": {"notes": hits({2: 100, 6: 100, 10: 100, 14: 100})},
         "bass": {
             "patch": "Pluck bass",
             "params": {"duck": 0.5},
@@ -157,9 +177,9 @@ LOFI = {
         "tape_hiss": 0.3,
         "tape_crackle": 0.3,
     },
+    "kit": "Dusty",
     "tracks": {
         "kick": {
-            "patch": "Dusty kick",
             "notes": hits(
                 bars(
                     {0: 110, 7: 70, 10: 100},
@@ -171,7 +191,6 @@ LOFI = {
             ),
         },
         "snare": {
-            "patch": "Dusty snare",
             "notes": hits(
                 bars(
                     {4: 96, 12: 100},
@@ -182,7 +201,6 @@ LOFI = {
             ),
         },
         "hat": {
-            "patch": "Soft hat",
             "params": {"pan": 0.35},
             "notes": hits(
                 bars(
@@ -193,6 +211,12 @@ LOFI = {
                 ),
                 chances={27: 50, 51: 50},
             ),
+        },
+        # The hat opens on the last "and" of the second and fourth bars. The
+        # closed hat a sixteenth later shuts it again.
+        "open_hat": {
+            "params": {"pan": 0.35},
+            "notes": hits({30: 84, 62: 92}),
         },
         "bass": {
             "patch": "Round bass",
@@ -250,10 +274,13 @@ LOFI = {
 SONGS = [EMPTY, STARTER, LOFI]
 
 
-def build(song: dict, library: dict) -> str:
+def build(song: dict, library: dict, kit_library: dict) -> str:
     tracks = []
+    kit = kit_library[song["kit"]]
     for track_id in TRACKS:
-        entry = song["tracks"][track_id]
+        # A drum the song says nothing about still gets its kit's sound.
+        entry = song["tracks"].get(track_id, {})
+        entry = {"patch": kit.get(track_id), **entry}
         patch = library[(KINDS[track_id], entry["patch"])]
         params = dict(patch["params"])
         params.update(entry.get("params", {}))
@@ -273,6 +300,7 @@ def build(song: dict, library: dict) -> str:
         "{\n"
         '  "format": 1,\n'
         f'  "name": {json.dumps(song["name"])},\n'
+        f'  "kit": {json.dumps(song["kit"])},\n'
         f'  "tempo": {json.dumps(song["tempo"])},\n'
         f'  "swing": {json.dumps(song["swing"])},\n'
         f'  "length": {json.dumps(song["length"])},\n'
@@ -285,10 +313,11 @@ def build(song: dict, library: dict) -> str:
 
 def main() -> int:
     library = patches()
+    kit_library = kits()
     out_dir = ROOT / "songs"
     out_dir.mkdir(exist_ok=True)
     for song in SONGS:
-        text = build(song, library)
+        text = build(song, library, kit_library)
         json.loads(text)
         (out_dir / song["file"]).write_text(text)
         print(f"wrote songs/{song['file']}")

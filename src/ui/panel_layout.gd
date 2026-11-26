@@ -198,11 +198,12 @@ func _build_matrix(drum_rows: int) -> void:
 	var gap: float = ROW_GAP
 	var y: float = MATRIX_Y
 	if drum_rows > 0:
-		# A few big rows, in the middle of where the sixteen would be.
-		y += (rows * ROW_HEIGHT - drum_rows * DRUM_ROW_HEIGHT) / 2.0
+		# A few big rows, in the middle of where the sixteen would be: as
+		# tall as they like while they fit, lower when there are many.
+		row_height = minf(DRUM_ROW_HEIGHT, rows * ROW_HEIGHT / drum_rows)
+		gap = DRUM_ROW_GAP if row_height == DRUM_ROW_HEIGHT else DRUM_ROW_GAP / 2.0
+		y += (rows * ROW_HEIGHT - drum_rows * row_height) / 2.0
 		rows = drum_rows
-		row_height = DRUM_ROW_HEIGHT
-		gap = DRUM_ROW_GAP
 	for row: int in rows:
 		var pad_size: Vector2 = Vector2(PAD_WIDTH, row_height - gap)
 		_add(KEY, Rect2(EDGE, y, KEY_WIDTH, pad_size.y), row)
@@ -260,9 +261,16 @@ func _build_sequencer() -> void:
 
 func _build_tracks(top: float) -> void:
 	plates.append(Rect2(6.0, top + 4.0, 262.0, CONSOLE_HEIGHT - 8.0))
-	for index: int in Music.song.tracks.size():
-		var corner: Vector2 = Vector2(EDGE + (index % 3) * 86.0, top + 12.0 + (index / 3) * 48.0)
-		_add(TRACK, Rect2(corner, Vector2(78.0, 40.0)), index)
+	# However many tracks the engine has, their buttons share this space:
+	# three to a row while two rows are enough, four to a row after that.
+	var count: int = Music.song.tracks.size()
+	var columns: int = 3 if count <= 6 else 4
+	var rows: int = maxi(ceili(count / float(columns)), 2)
+	var pitch: Vector2 = Vector2(258.0 / columns, 96.0 / rows)
+	for index: int in count:
+		var corner: Vector2 = Vector2(EDGE + (index % columns) * pitch.x, top + 12.0)
+		corner.y += (index / columns) * pitch.y
+		_add(TRACK, Rect2(corner, pitch - Vector2(8.0, 8.0)), index)
 	_add(MASTER, Rect2(EDGE, top + 108.0, 250.0, 32.0))
 	_add(PATCH, Rect2(EDGE, top + 148.0, 40.0, 34.0), -1)
 	readouts[&"patch"] = Rect2(56.0, top + 148.0, 162.0, 34.0)

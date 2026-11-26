@@ -11,9 +11,9 @@ const SCRATCH: String = "res://.shots/tests/panel_songs"
 const TIMEOUT_SECONDS: float = 5.0
 const KICK: int = 0
 const SNARE: int = 1
-const HAT: int = 2
-const KEYS: int = 4
-const LEAD: int = 5
+const HAT: int = 3
+const KEYS: int = 9
+const LEAD: int = 10
 const C3: int = 48
 const BOTTOM: int = NoteGrid.ROWS - 1
 
@@ -148,7 +148,7 @@ func test_the_drum_pads() -> void:
 	var kick: Track = Music.song.tracks[KICK]
 	var snare: Track = Music.song.tracks[SNARE]
 	var hat: Track = Music.song.tracks[HAT]
-	eq(_panel.grid.rows(), 3, "one row of pads for each drum")
+	eq(_panel.grid.rows(), 8, "one row of pads for each drum")
 
 	_click("pad:3:0")
 	check(kick.has_note(3), "a pad on the first row is a kick")
@@ -166,20 +166,20 @@ func test_the_drum_pads() -> void:
 	eq(snare.note_at(6).velocity, 60, "new hits are as hard as the last one was made")
 	check(await _until(func() -> bool: return Music.voices(&"snare") > 0), "and it is heard")
 
-	_drag("pad:8:2", "pad:11:2")
+	_drag("pad:8:%d" % HAT, "pad:11:%d" % HAT)
 	for step: int in [8, 9, 10, 11]:
 		check(hat.has_note(step), "a stroke along a row paints hits: step %d" % step)
-	_drag("pad:9:2", "pad:10:2")
+	_drag("pad:9:%d" % HAT, "pad:10:%d" % HAT)
 	check(hat.has_note(8) and hat.has_note(11), "a stroke from a hit erases")
 	check(not hat.has_note(9) and not hat.has_note(10), "what it passes over")
 
 	# A stroke a person makes takes many frames.
-	_press("pad:8:2")
+	_press("pad:8:%d" % HAT)
 	for column: int in [9, 10, 11]:
 		await get_tree().process_frame
 		await get_tree().process_frame
-		_move(_panel.center_of("pad:%d:2" % column), Vector2(50.0, 0.0))
-	_release("pad:11:2")
+		_move(_panel.center_of("pad:%d:%d" % [column, HAT]), Vector2(50.0, 0.0))
+	_release("pad:11:%d" % HAT)
 	check(hat.is_empty(), "a slow stroke erases every hit it passes over too")
 
 	_press("key:0")
@@ -377,14 +377,17 @@ func test_the_song_controls() -> void:
 
 func test_the_track_buttons_and_keys() -> void:
 	await _sit(KEYS)
-	_click("track:5")
+	_click("track:%d" % LEAD)
 	eq(Music.selected, LEAD, "a track button selects its track")
 	_key(KEY_2)
 	eq(Music.selected, SNARE, "and so does its number")
 	_key(KEY_TAB)
-	eq(Music.selected, HAT, "Tab is the next track")
+	eq(Music.selected, SNARE + 1, "Tab is the next track")
 	_key(KEY_Q)
 	eq(Music.selected, SNARE, "Q the one before")
+	_key(KEY_0)
+	eq(Music.selected, KEYS, "0 is the tenth track")
+	_key(KEY_2)
 	_click("master")
 	check(_panel.bank.master, "MASTER puts the encoders on the whole song")
 	eq(Music.selected, SNARE, "and leaves the pads where they were")

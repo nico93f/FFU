@@ -42,7 +42,12 @@ fn render_does_not_allocate() {
     for step in 0..MAX_STEPS {
         for track in 0..TRACKS {
             if step % 2 == 0 {
-                let chord = [45, 52, 57, 60].map(|pitch| Note::new(pitch, 100, 3).with_chance(70));
+                let chord = [45, 52, 57, 60].map(|pitch| {
+                    Note::new(pitch, 100, 3)
+                        .with_chance(70)
+                        .with_nudge(pitch as i8 - 52)
+                        .with_repeat(1 + pitch % 8)
+                });
                 controls.set_step_notes(track, step, &chord);
             }
         }
@@ -69,6 +74,14 @@ fn render_does_not_allocate() {
             controls.note_off(3 + block % 3, 40 + (block % 40) as u8);
         }
         controls.play_note(block % TRACKS, 50 + (block % 20) as u8, 80, 2);
+        // Rolls on every track, held and let go, and a fill held half the
+        // time:
+        if block % 5 == 0 {
+            controls.roll_on(block % TRACKS, 60, 100);
+        }
+        if block % 31 == 30 {
+            controls.roll_off((block / 31) % TRACKS);
+        }
         if block % 150 == 149 {
             controls.all_notes_off();
         }

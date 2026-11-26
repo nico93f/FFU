@@ -4,8 +4,8 @@ extends RefCounted
 ## Ableton lays it out: A S D F G H J K are the white keys from C up to the
 ## next C, and W E T Y U the black keys between them.
 ##
-## On a drum track the first white keys are the drums instead: A the kick,
-## S the snare, D the hat.
+## On a drum track the white keys are the drums instead, in the order of the
+## tracks: A the kick, S the snare, D the clap, and so on up to K.
 ##
 ## It is behind a switch (`on`), since those keys do other things otherwise.
 ## What is played goes through `Music.note_on` and `note_off`, so it is
@@ -29,7 +29,7 @@ const SEMITONES: Dictionary[Key, int] = {
 	KEY_K: 12,
 }
 ## The keys that play the drum tracks, in the order of the tracks.
-const DRUM_KEYS: Array[Key] = [KEY_A, KEY_S, KEY_D]
+const DRUM_KEYS: Array[Key] = [KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K]
 
 var on: bool = false:
 	set(value):

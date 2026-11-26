@@ -1,5 +1,7 @@
 # Iteration 2: real notes, and a groovebox you can write lo-fi on
 
+> **Since iteration 3** (`docs/specs/03-gear-in-the-world.md`, "As built by package A") the engine has eleven tracks, not six: eight drums (`kick`, `snare`, `clap`, `hat`, `open_hat`, `tom`, `perc`, `cymbal`) and then `bass`, `keys`, `lead`, so the three synths are tracks 8, 9 and 10. A note also has a nudge and a repeat count, every track has `swing`, `offset` and `mute`, and there are fills, rolls and kits. This document is still the reference for everything else, and has been corrected below where iteration 3 changed what it says. Read "0 to 5" and "six tracks" in the older passages as history.
+
 ## Goal
 
 After this iteration the user can sit at the groovebox and write a nice chill lo-fi track from nothing: held chords with a warm electric-piano sound, a round bass, a melody, drums that swing and breathe, over a few bars, with some tape character over the whole thing.
@@ -33,6 +35,8 @@ Six, in this order. The order is the track index everywhere.
 | 5 | `lead` | synth | the same |
 
 All three synth tracks are the same polyphonic instrument with different settings. Keep the code a table of tracks so more can be added later.
+
+Iteration 3 added five drums to that table; see the note at the top.
 
 ### Notes
 
@@ -81,14 +85,14 @@ Everything is our own code. No GPL sources, no ports of GPL code. The licence ga
 
 ### Binding API
 
-`GrooveboxStream` as built by package A (`audio/godot/src/lib.rs`). Every call is safe from any thread and returns at once; a change is heard from the engine's next mix block (about 10 ms). Tracks are numbers, 0 to 5, in the order of the table above.
+`GrooveboxStream` as built by package A (`audio/godot/src/lib.rs`). Every call is safe from any thread and returns at once; a change is heard from the engine's next mix block (about 10 ms). Tracks are numbers in the engine's order (0 to 10 since iteration 3).
 
 **Describing the engine**
 
 - `describe() -> Dictionary`:
   - `globals`: Array of parameter dictionaries.
-  - `tracks`: Array of `{index: int, id: String, label: String, kind: String, params: Array}`, in engine order. `kind` is `kick`, `snare`, `hat` or `synth`. `params` are parameter dictionaries whose `default` is that track's own.
-  - `max_steps` (64), `steps_per_beat` (4), `steps_per_bar` (16), `notes_per_step` (6), `voices` (12, per synth track).
+  - `tracks`: Array of `{index: int, id: String, label: String, kind: String, color: Color, home_pitch: int, chokes: String, params: Array}`, in engine order. `kind` is `synth`, or for a drum the kind of drum, which is also its id. `params` are parameter dictionaries whose `default` is that track's own. (`color`, `home_pitch` and `chokes` are iteration 3's.)
+  - `max_steps` (64), `steps_per_beat` (4), `steps_per_bar` (16), `notes_per_step` (6), `voices` (12, per synth track), and since iteration 3 `max_nudge` (50) and `max_repeat` (8).
   - A parameter dictionary is `{name, label, group, min, max, default, curve, unit, choices}`. `curve` is `"lin"`, `"exp"` (move the knob evenly in ratio; `min` is above zero) or `"step"` (whole numbers only). `choices` is a `PackedStringArray` naming each value of a stepped parameter from `min` up, or empty. `unit` is `Hz`, `s`, `st` (semitones), `ct` (cents), `oct`, `BPM`, `steps` or empty.
 - `get_track_count() -> int`
 
@@ -105,7 +109,7 @@ Everything is our own code. No GPL sources, no ports of GPL code. The licence ga
 
 **The pattern**
 
-- `set_step_notes(track, step, pitches, velocities, lengths, chances)`: replaces every note that starts on that step. Four `PackedInt32Array`s, one entry per note. `lengths` and `chances` may be shorter than `pitches` or empty: a missing length is 1, a missing chance 100, a missing velocity 100. Empty `pitches` clears the step. At most 6 notes are kept. A drum track plays the first note only and uses its velocity and chance.
+- `set_step_notes(track, step, pitches, velocities, lengths, chances, nudges, repeats)`: replaces every note that starts on that step. Six `PackedInt32Array`s, one entry per note (`nudges` and `repeats` are iteration 3's). All but `pitches` may be shorter than it or empty: a missing length is 1, a missing chance 100, a missing velocity 100, a missing nudge 0, a missing repeat 1. Empty `pitches` clears the step. At most 6 notes are kept. A drum track plays the first note only and uses its velocity and chance.
 - `clear_track(track)`
 - `set_seed(seed)`, `get_seed() -> int`: the dice for notes with a chance below 100. They are thrown afresh from the seed every time the sequencer starts, so the same seed plays the same song. The default is fixed; the game sets a new seed when it wants a different take.
 
@@ -114,11 +118,12 @@ Everything is our own code. No GPL sources, no ports of GPL code. The licence ga
 - `note_on(track, pitch, velocity) -> bool`, `note_off(track, pitch) -> bool`. On a drum track `note_on` is a hit and `note_off` does nothing. `note_off` only ends notes started by `note_on`, never the pattern's.
 - `play_note(track, pitch, velocity, steps) -> bool`: a note that lets go by itself after that many sixteenths at the current tempo. For "placing a note plays it" and for pads.
 - `all_notes_off() -> bool`: the panic button.
+- Since iteration 3: `roll_on(track, pitch, velocity) -> bool` and `roll_off(track) -> bool`, a hit repeated in time for as long as a pad is held.
 - These go through a queue of 64 events that the engine empties once per mix block. They return false if the event was dropped (no such track, or the queue is full).
 
 **What is playing**
 
-- `get_state() -> Dictionary`: `playing`, `step` (place in the pattern, -1 while stopped), `bar` (from 0), `beat_phase` (0 to 1; runs evenly, swing does not bend it), per track `levels` (`PackedFloat32Array`: the track's envelope after velocity and level, 0 to 1), `notes` (`PackedInt32Array`: last pitch, -1 if none yet) and `voices` (`PackedInt32Array`: how many are sounding), `cutoff` (master filter in Hz, as applied), `fx` (0 to 1), `peak` (the output), `frames_rendered`, `block_frames`.
+- `get_state() -> Dictionary`: `playing`, `step` (place in the pattern, -1 while stopped), `bar` (from 0), `beat_phase` (0 to 1; runs evenly, swing does not bend it), per track `levels` (`PackedFloat32Array`: the track's envelope after velocity and level, 0 to 1), `notes` (`PackedInt32Array`: last pitch, -1 if none yet) and `voices` (`PackedInt32Array`: how many are sounding), `cutoff` (master filter in Hz, as applied), `fx` (0 to 1), `fill` (since iteration 3: whether the step sounding is part of a fill), `peak` (the output), `frames_rendered`, `block_frames`.
 - `levels` and `peak` are **held until read**: each is the loudest it has been since the previous `get_state()`, however many blocks Godot mixed in between (eight at a time when headless, possibly several on a real device). So a hit shorter than the gap between two reads is still reported, exactly once. With no block mixed in between, they repeat the last block's level rather than dropping to zero. Reading takes the held peaks, so `get_state()` has one owner: `Music`. Anything else that called it would steal hits from the room's lights. Everything else in the state describes the last block only.
 
 **Where this departs from the first draft**
@@ -146,13 +151,15 @@ Times for anything that fades (`decay`, `release` and the like) are the time to 
 
 **Every track** (`mix` and `send` groups)
 
-`level`, `pan` (-1 left to 1 right), `echo` and `reverb` (sends, after the level), `duck` (how far each kick pushes this track down for a moment), `vel_amp` (how much velocity changes loudness: 0 not at all, 1 fully).
+`level`, `pan` (-1 left to 1 right), `echo` and `reverb` (sends, after the level), `duck` (how far each kick pushes this track down for a moment), `vel_amp` (how much velocity changes loudness: 0 not at all, 1 fully). Since iteration 3 also `mute`, and in a `feel` group `swing` and `offset`; and the song has `fill`, `fill_length` and `roll_rate`. See the iteration 3 spec.
 
 **Kick**: `pitch` (where it settles, Hz), `sweep` (how many semitones above that it starts), `sweep_time`, `attack` (softens the front), `decay`, `drive` (saturation), `click` (noise on the front), `tone` (low-pass over the drum). Low sweep, some attack and a low tone is a soft dusty kick; a big fast sweep with drive and click is a punchy one.
 
 **Snare**: a pitched body (`pitch`, `sweep`, `sweep_time`, `body` level, `body_decay`) under noise (`noise` level, `noise_decay`, kept between `noise_low` and `noise_high`). A high, short body with little noise is a rim.
 
 **Hat**: `decay`, `tone` (everything below is cut), `high_cut`, `metal` (0 noise, 1 a metallic cluster of square waves).
+
+Since iteration 3 the tom has the kick's parameters, the open hat and the cymbal the hat's, the percussion track the snare's, and the clap its own (`tone`, `sharp`, `bursts`, `spread`, `decay`).
 
 **Synth** (bass, keys, lead)
 
@@ -194,7 +201,7 @@ One JSON format, read and written by the game and read by the offline renderer. 
 ```
 
 - `params` are engine parameters by name; anything missing is the engine's default. An unknown name is an error in the renderer and a warning in the game.
-- `notes` are `[step, pitch, velocity, length]`, with an optional fifth number: chance in percent. Missing means 100.
+- `notes` are `[step, pitch, velocity, length]`, with an optional fifth number: chance in percent. Missing means 100. Since iteration 3 an optional sixth (nudge, in hundredths of a step) and seventh (repeat) as well.
 - `key.root` is a pitch class, 0 for C to 11 for B. The engine ignores `key`.
 - `patch` is only a label for display. The song carries its own parameter values and does not depend on the patch file.
 - Templates that ship with the game live in `res://songs/`. Songs the player saves live in `user://songs/`.
@@ -218,9 +225,9 @@ As built by package B (the game, `src/music/song.gd`):
 
 ### Patches
 
-A patch is a named set of parameter values for one kind of track: `res://patches/<kind>/<name>.json` with `{"name", "for", "params"}`, where `for` is `synth`, `kick`, `snare` or `hat`. Choosing a patch copies its values onto the track.
+A patch is a named set of parameter values for one kind of track: `res://patches/<kind>/<name>.json` with `{"name", "for", "params"}`, where `for` is `synth`, `kick`, `snare` or `hat` (and since iteration 3 `clap`, `open_hat`, `tom`, `perc` or `cymbal`). Choosing a patch copies its values onto the track.
 
-As built by package A: a patch lists every parameter of its kind except `pan` and `duck`, which belong to the song. So choosing one never leaves part of the previous sound behind, and never moves the track in the mix other than its level and sends. A test enforces this for every file under `patches/`. The first set:
+As built by package A: a patch lists every parameter of its kind except `pan` and `duck` (and since iteration 3 `mute`, `swing` and `offset`), which belong to the song. So choosing one never leaves part of the previous sound behind, and never moves the track in the mix other than its level and sends. A test enforces this for every file under `patches/`. The first set:
 
 | Kind | Patches |
 |---|---|
@@ -229,7 +236,7 @@ As built by package A: a patch lists every parameter of its kind except `pan` an
 | `hat` | Closed hat (the first prototype's), Soft hat, Metal hat |
 | `synth` | Pluck bass and Bright pluck (the first prototype's bass and lead), Round bass, Dusty keys (the electric piano), Warm pad, Soft lead |
 
-The engine's own defaults for the six tracks are Punchy kick, Snappy snare, Closed hat, Pluck bass, Dusty keys and Bright pluck, also enforced by a test.
+The engine's own defaults for the six tracks are Punchy kick, Snappy snare, Closed hat, Pluck bass, Dusty keys and Bright pluck, also enforced by a test. (The five drums iteration 3 added start as Tight clap, Open hat, Punchy tom, Conga and Crash.)
 
 As built by package B: patches the player saves go to `user://patches/<kind>/<name as a file name>.json`, in the same format, with every parameter of the kind except `pan` and `duck`. A saved patch wins over a shipped one of the same name.
 
@@ -247,7 +254,7 @@ Anything that plays or edits goes through `Music` and nothing else: the panel to
 
 ### The game-side interface
 
-As built by package B. This is everything package C builds on. Tracks are numbers, 0 to 5 in the engine's order, wherever something is played or edited; the world reads by id (`&"kick"`). `Music.song.track_index(&"keys")` turns one into the other.
+As built by package B. This is everything package C builds on. Tracks are numbers in the engine's order wherever something is played or edited (0 to 10 since iteration 3, which put five more drums before the synths: do not write the numbers down); the world reads by id (`&"kick"`). `Music.song.track_index(&"keys")` turns one into the other. What iteration 3 added to `Music`, `Song`, `Track` and `Note` is in its own spec.
 
 The rule: **read anything, change only through `Music`.** `Music.song` and everything in it (tracks, notes, key, parameter dictionaries) may be read freely, every frame. The functions on `Track` and `Song` that change them are for `Music` itself and for building a song in code before `Music.load_song`; calling them on the running song changes the data without telling the engine.
 
@@ -311,7 +318,7 @@ Patches and songs:
 #### `Song`, `Track`, `Note` (`src/music/`)
 
 - `Song`: `name`, `tempo`, `swing`, `length`, `key: SongKey`, `params: Dictionary[String, float]` (global parameters the song sets, other than tempo, swing and length), `tracks: Array[Track]`, `warnings` (from reading a file). `track_index(id)`, `track(id)`, `bars()`, `copy()`. Files: `Song.load_file(path)` (null if not a song), `save_file(path)`, `from_json(text)`, `to_json()`, `Song.list_files(dir)`, `Song.file_name(title)`. Constants: `STEPS_PER_BEAT` 4, `STEPS_PER_BAR` 16, `MAX_STEPS` 64, `NOTES_PER_STEP` 6, `LENGTHS`, `TEMPLATE_DIR`, `USER_DIR`.
-- `Track`: `id`, `title` ("KEYS"), `kind` (`kick`, `snare`, `hat`, `synth`), `color`, `home_pitch` (the C where a view of the track should start: 24 bass, 48 keys, 60 lead), `patch` (a label), `params`, `notes: Array[Note]` (sorted by step, then pitch). Reading: `is_drum()`, `notes_per_step()`, `is_empty()`, `note_at(step, pitch = 60)` and `has_note(step, pitch = 60)` (the note that *starts* there; constant time, fine to call for every pad every frame; a drum ignores the pitch), `notes_at(step)`, `note_over(step, pitch, song.length)` (the note that starts there *or is still held there*, wrapping over the loop point: what a pad shows), `pitch_range()`.
+- `Track`: `id`, `title` ("KEYS"), `kind` (`synth`, or the drum's own id), `color`, `home_pitch` (the C where a view of the track should start: 24 bass, 48 keys, 60 lead), `patch` (a label), `params`, `notes: Array[Note]` (sorted by step, then pitch). Reading: `is_drum()`, `notes_per_step()`, `is_empty()`, `note_at(step, pitch = 60)` and `has_note(step, pitch = 60)` (the note that *starts* there; constant time, fine to call for every pad every frame; a drum ignores the pitch), `notes_at(step)`, `note_over(step, pitch, song.length)` (the note that starts there *or is still held there*, wrapping over the loop point: what a pad shows), `pitch_range()`.
 - `Note`: `step`, `pitch` (MIDI, 60 is middle C), `velocity` 1 to 127, `length` in steps (may run over the loop point), `chance` 1 to 100. `end()`, `covers(step, pattern_length)`, `copy()`, `same_as(other)`, `to_array()`. `Note.new(step, pitch, velocity, length, chance)` clamps everything into range. Notes read from the song are the song's own objects: do not assign to their fields, call `Music.put_note` again.
 
 #### `SongKey` (`src/music/song_key.gd`), the key helper
@@ -347,7 +354,7 @@ Two parts.
 
 | Section | What is on it |
 |---|---|
-| Tracks (left) | Six track buttons in the tracks' colours, each with a light that follows its track. `MASTER`. A patch readout between a previous and a next button. |
+| Tracks (left) | A button for every track (eleven since iteration 3, four to a row) in the tracks' colours, each with a light that follows its track. `MASTER`. A patch readout between a previous and a next button. |
 | Display and encoders (middle) | A display: one line about what the encoders are on, the page, tempo, swing, key and bar, with a light per track and four beat lights; under it eight places, one over each encoder, with the group, name, value and a bar for what that encoder turns. Eight buttons under the display choose the page. Eight encoders under those. |
 | Performing (right) | `PLAY`, `REC`, `KEYS`, `PADS`, the `FX` pad (hold), and the master `FILTER` knob. |
 
@@ -384,7 +391,7 @@ Drag an encoder up and down (the whole range in 200 pixels), or turn the wheel o
 | Key | Does |
 |---|---|
 | Space | Play, stop |
-| 1 to 6, Tab, Q | Select a track; next track; previous track |
+| 1 to 9, 0, minus, Tab, Q | Select a track (the first to the eleventh); next track; previous track |
 | Enter | Pad matrix out or away |
 | Left, Right | Previous, next bar |
 | Up, Down | Rows up, down by one |
@@ -396,7 +403,7 @@ Drag an encoder up and down (the whole range in 200 pixels), or turn the wheel o
 | M | Computer keyboard as a piano, on or off |
 | E, Esc | Get up |
 
-With `KEYS` on, `A W S E D F T G Y H U J K` play the selected track from a C upwards; the row pads show which key plays which row. On a drum track `A S D` are kick, snare and hat. With `CHORD` on a key plays the chord. `E` and `F` are notes then, so Esc gets up and B holds the effect. With `REC` on and the loop running, what is played (keys, or the row pads) is written into the pattern by `Music`.
+With `KEYS` on, `A W S E D F T G Y H U J K` play the selected track from a C upwards; the row pads show which key plays which row. On a drum track the white keys `A S D F G H J K` are the eight drums in track order. With `CHORD` on a key plays the chord. `E` and `F` are notes then, so Esc gets up and B holds the effect. With `REC` on and the loop running, what is played (keys, or the row pads) is written into the pattern by `Music`.
 
 ### Sounds and songs
 
@@ -415,7 +422,7 @@ All first guesses, made to have something to try.
 - **Velocity sticks, length and chance do not.** New notes are one step, 100 %, at the last velocity set. Long notes are made by dragging.
 - **With `CHORD` on a pad is a chord** in every way: written, selected, edited, removed and played live together.
 - **Fold hides notes** that are outside the key. Nothing shows that they exist.
-- **Drums stay plain**: three rows, velocity and chance, paint and erase. Nothing else, since the drum machine is next.
+- **Drums stay plain**: a row per drum (eight since iteration 3), velocity and chance, paint and erase. Nothing else, since the drum machine is next.
 - **Tempo and swing are only on the master page** (its first page, so `MASTER` shows them at once). The key and the 1, 2, 4 bar buttons are beside the matrix, so they cannot be reached with the matrix away; the pattern length can, as a raw parameter.
 - **`fx` is also an encoder** on the master page, because every described parameter is. Turning it holds the stutter until it is turned back.
 - **Keys.** The filter moved from Z and X to `,` and `.`. Z and X are octaves, as in Ableton, which is also where M, C and V come from. The effect is on B as well as F.

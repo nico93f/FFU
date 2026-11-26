@@ -1,0 +1,15 @@
+{
+  "name": "Tight clap",
+  "for": "clap",
+  "params": {
+    "level": 0.32,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "tone": 1200,
+    "sharp": 0.45,
+    "bursts": 4,
+    "spread": 0.011,
+    "decay": 0.3
+  }
+}

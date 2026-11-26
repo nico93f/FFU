@@ -65,11 +65,14 @@ func _paint_track(spot: PanelLayout.Spot) -> void:
 	var track: Track = Music.song.tracks[spot.a]
 	var chosen: bool = spot.a == Music.selected
 	var level: float = Music.level(track.id)
-	Gear.button(
-		_panel, spot.rect, track.title, track.color, 1.0 if chosen else 0.1 + 0.3 * level, 13
-	)
-	var corner: Rect2 = Rect2(spot.rect.position + Vector2(5.0, 2.0), Vector2(12.0, 12.0))
-	_text(corner, str(spot.a + 1), 9, Gear.DARK_TEXT if chosen else Gear.INK)
+	# With many tracks the buttons are small: smaller letters, and no room
+	# for the track's number.
+	var small: bool = spot.rect.size.x < 70.0
+	var glow: float = 1.0 if chosen else 0.1 + 0.3 * level
+	Gear.button(_panel, spot.rect, track.title, track.color, glow, 9 if small else 13)
+	if not small:
+		var corner: Rect2 = Rect2(spot.rect.position + Vector2(5.0, 2.0), Vector2(12.0, 12.0))
+		_text(corner, str(spot.a + 1), 9, Gear.DARK_TEXT if chosen else Gear.INK)
 	# The light along the bottom is the track playing.
 	var light: Rect2 = Rect2(spot.rect.position.x + 6.0, spot.rect.end.y - 7.0, 0.0, 3.0)
 	light.size.x = (spot.rect.size.x - 12.0) * level

@@ -1,13 +1,14 @@
-//! The songs and patches that ship with the game: every file must load, stay
-//! in range and make sound, and the renderer must give the same file twice.
+//! The songs, patches and kits that ship with the game: every file must
+//! load, stay in range and make sound, and the renderer must give the same
+//! file twice.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
 use groovebox_core::params::{mix, track_default};
-use groovebox_core::song::{Patch, Song};
-use groovebox_core::{Controls, Engine, GlobalParam, Kind, Note, TRACK_TABLE, TRACKS};
+use groovebox_core::song::{Kit, Patch, Song};
+use groovebox_core::{Controls, DRUM_TRACKS, Engine, GlobalParam, Kind, Note, TRACK_TABLE, TRACKS};
 
 const RATE: f32 = 48_000.0;
 
@@ -131,7 +132,16 @@ fn every_song_renders_in_range_and_audibly_on_each_track_it_uses() {
             assert!(loudest > 0.2, "{name}: the mix is too quiet: {loudest}");
         }
         if name == "lofi.json" {
-            assert_eq!(used, TRACKS, "the lo-fi song uses every track");
+            for id in ["kick", "snare", "hat", "bass", "keys", "lead"] {
+                let entry = song
+                    .tracks
+                    .iter()
+                    .find(|entry| TRACK_TABLE[entry.track].id == id);
+                assert!(
+                    entry.is_some_and(|entry| !entry.notes.is_empty()),
+                    "the lo-fi song uses its {id}"
+                );
+            }
             assert_eq!(song.length, 64);
             assert!((70.0..=85.0).contains(&song.tempo));
             assert!(song.swing > 0.0);
@@ -162,7 +172,7 @@ fn every_patch_is_complete_and_makes_a_sound() {
         // (pan, ducking) is the song's business.
         for (index, spec) in patch.kind.specs().iter().enumerate() {
             let listed = patch.params.iter().any(|(param, _)| *param == index);
-            let song_owned = index == mix::PAN || index == mix::DUCK;
+            let song_owned = mix::SONG_OWNED.contains(&spec.name);
             assert_eq!(listed, !song_owned, "{name}: {}", spec.name);
         }
 
@@ -201,11 +211,17 @@ fn each_track_starts_with_the_sound_of_a_patch() {
     let starting = [
         "kick/punchy-kick.json",
         "snare/snappy-snare.json",
+        "clap/tight-clap.json",
         "hat/closed-hat.json",
+        "open_hat/open-hat.json",
+        "tom/punchy-tom.json",
+        "perc/conga.json",
+        "cymbal/crash.json",
         "synth/pluck-bass.json",
         "synth/dusty-keys.json",
         "synth/bright-pluck.json",
     ];
+    assert_eq!(starting.len(), TRACKS);
     for (track, file) in starting.iter().enumerate() {
         let patch = Patch::parse(&read(&project().join("patches").join(file))).unwrap();
         assert_eq!(patch.kind, TRACK_TABLE[track].kind, "{file}");
@@ -214,6 +230,153 @@ fn each_track_starts_with_the_sound_of_a_patch() {
             assert_eq!(*value, track_default(track, *param), "{file}: {name}");
         }
     }
+}
+
+fn library() -> Vec<Patch> {
+    files(&project().join("patches"))
+        .iter()
+        .map(|path| Patch::parse(&read(path)).unwrap())
+        .collect()
+}
+
+#[test]
+fn every_kit_gives_all_eight_drums_a_sound_that_is_heard() {
+    let library = library();
+    let mut names = Vec::new();
+    for path in files(&project().join("kits")) {
+        let file = path.file_name().unwrap().to_str().unwrap().to_string();
+        let kit = Kit::parse(&read(&path)).unwrap_or_else(|error| panic!("{file}: {error}"));
+        names.push(kit.name.clone());
+        // The eight drums, each once, in the tracks' own order.
+        let tracks: Vec<usize> = kit.patches.iter().map(|(track, _)| *track).collect();
+        assert_eq!(tracks, (0..DRUM_TRACKS).collect::<Vec<_>>(), "{file}");
+
+        let controls = Arc::new(Controls::new());
+        // Start from something else, to see that the kit sets everything.
+        for (track, info) in TRACK_TABLE.iter().enumerate().take(DRUM_TRACKS) {
+            let specs = info.kind.specs();
+            for (param, spec) in specs.iter().enumerate().skip(mix::COUNT) {
+                controls.set_track_param(track, param, spec.min);
+            }
+        }
+        kit.apply(&controls, &library)
+            .unwrap_or_else(|error| panic!("{file}: {error}"));
+        for (track, wanted) in &kit.patches {
+            let kind = TRACK_TABLE[*track].kind;
+            let patch = library
+                .iter()
+                .find(|patch| patch.kind == kind && patch.name == *wanted)
+                .unwrap();
+            for (param, value) in &patch.params {
+                assert_eq!(controls.track_param(*track, *param), Some(*value));
+            }
+        }
+
+        // One drum after the other, two beats apart: each is heard.
+        controls.set_global(GlobalParam::Length, 64.0);
+        for track in 0..DRUM_TRACKS {
+            controls.set_step_notes(track, track * 8, &[Note::new(60, 110, 1)]);
+        }
+        controls.set_playing(true);
+        let sound = render(&controls, 64 * 6_000);
+        for track in 0..DRUM_TRACKS {
+            let hit = &sound[track * 48_000..track * 48_000 + 12_000];
+            let id = TRACK_TABLE[track].id;
+            assert!(peak(hit) > 0.04, "{file}: {id} peaks at {}", peak(hit));
+            assert!(peak(hit) < 0.7, "{file}: {id} peaks at {}", peak(hit));
+        }
+        // Every drum at once, as hard as it can be hit: the soft ceiling
+        // holds.
+        for track in 0..DRUM_TRACKS {
+            controls.set_step_notes(track, 0, &[Note::new(60, 127, 1)]);
+        }
+        let together = render(&controls, 24_000);
+        assert!(peak(&together) < 1.0, "{file}: {}", peak(&together));
+    }
+    for wanted in ["Dusty", "Punchy"] {
+        assert!(names.iter().any(|name| name == wanted), "the {wanted} kit");
+    }
+
+    // The punchy kit is the sounds the engine starts with.
+    let punchy = Kit::parse(&read(&project().join("kits/punchy.json"))).unwrap();
+    let controls = Controls::new();
+    punchy.apply(&controls, &library).unwrap();
+    let fresh = Controls::new();
+    for (track, info) in TRACK_TABLE.iter().enumerate() {
+        for param in 0..info.kind.specs().len() {
+            assert_eq!(
+                controls.track_param(track, param),
+                fresh.track_param(track, param)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_song_with_feel_is_read_and_played_as_written() {
+    // The same file the game's tests load and save: see
+    // tests/test_song.gd. It uses everything iteration 3 added to a song
+    // file: nudged and repeated notes, and a track's swing, offset and
+    // mute.
+    let text = read(&project().join("tests/data/feel.json"));
+    let song = Song::parse(&text).unwrap();
+    let notes = |id: &str| {
+        let entry = song
+            .tracks
+            .iter()
+            .find(|entry| TRACK_TABLE[entry.track].id == id)
+            .unwrap_or_else(|| panic!("the song has no {id}"));
+        entry.notes.clone()
+    };
+    assert!(notes("hat").iter().any(|note| note.note.nudge != 0));
+    assert!(notes("snare").iter().any(|note| note.note.repeat > 1));
+    assert!(
+        notes("tom")
+            .iter()
+            .any(|note| note.note.nudge < 0 && note.note.repeat > 1)
+    );
+    assert!(notes("keys").iter().any(|note| note.note.nudge != 0));
+
+    let load = || {
+        let controls = Arc::new(Controls::new());
+        song.apply(&controls);
+        controls.set_playing(true);
+        controls
+    };
+    let controls = load();
+    let named = |id: &str, name: &str| {
+        let track = TRACK_TABLE.iter().position(|track| track.id == id).unwrap();
+        controls.track_param_named(track, name).unwrap()
+    };
+    assert!(named("hat", "swing") != 0.0);
+    assert!(named("snare", "offset") > 0.0);
+    assert_eq!(named("perc", "mute"), 1.0);
+
+    let frames = 2 * 16 * 6_000;
+    let first = render(&controls, frames);
+    assert!(first == render(&load(), frames), "it plays the same twice");
+    assert!(peak(&first) > 0.2 && peak(&first) < 0.9);
+
+    // The feel is heard: the same song with its nudges, repeats and track
+    // settings taken out plays differently.
+    let plain = load();
+    for entry in &song.tracks {
+        for note in &entry.notes {
+            let straight = note.note.with_nudge(0).with_repeat(1);
+            plain.set_step_notes(entry.track, note.step, &[straight]);
+        }
+    }
+    assert!(first != render(&plain, frames));
+    let unmuted = load();
+    let perc = TRACK_TABLE
+        .iter()
+        .position(|track| track.id == "perc")
+        .unwrap();
+    unmuted.set_track_param(perc, mix::MUTE, 0.0);
+    assert!(first != render(&unmuted, frames));
+    let level = load();
+    level.set_track_param(perc, mix::LEVEL, 0.0);
+    assert!(first == render(&level, frames), "the muted track is silent");
 }
 
 #[test]
@@ -227,7 +390,9 @@ fn the_renderer_gives_the_same_file_twice() {
             "tracks": [
               {"id": "hat", "notes": [[0,60,100,1,50],[2,60,100,1,50],[4,60,100,1,50],[6,60,100,1,50],
                                       [8,60,100,1,50],[10,60,100,1,50],[12,60,100,1,50],[14,60,100,1,50]]},
-              {"id": "keys", "notes": [[0,60,100,4,70],[0,64,100,4,30],[8,67,100,4,50]]}
+              {"id": "keys", "notes": [[0,60,100,4,70],[0,64,100,4,30],[8,67,100,4,50]]},
+              {"id": "tom", "params": {"offset": 0.2, "swing": 0.5},
+               "notes": [[3,60,100,1,50,-30,3],[11,60,90,1,100,40]]}
             ]}"#,
     )
     .unwrap();
@@ -261,6 +426,29 @@ fn the_renderer_gives_the_same_file_twice() {
         first != render("fourth.wav", Some("5")),
         "another seed plays it differently"
     );
+
+    // A kit changes the drums, and a fill is played the same every time.
+    let with = |name: &str, extra: &[&str]| {
+        let out = out_dir.join(name);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_groovebox-render"));
+        command.arg("--song").arg(&song).arg("--out").arg(&out);
+        command.args(["--rate", "16000", "--bars", "8", "--no-stats"]);
+        command.args(extra);
+        let output = command.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        std::fs::read(&out).unwrap()
+    };
+    let kit = project().join("kits/dusty.json");
+    let dusty = with("dusty.wav", &["--kit", kit.to_str().unwrap()]);
+    assert!(dusty != first, "the kit is heard");
+    assert!(dusty == with("dusty-again.wav", &["--kit", kit.to_str().unwrap()]));
+    let filled = with("filled.wav", &["--fill", "2", "--fill", "7"]);
+    assert!(filled != first, "the fill is heard");
+    assert!(filled == with("filled-again.wav", &["--fill", "2", "--fill", "7"]));
 
     // An unknown parameter is an error, not something to ignore.
     let broken = out_dir.join("broken.json");

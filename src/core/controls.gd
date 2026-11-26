@@ -28,9 +28,22 @@ const BAR_PREV: StringName = &"bar_prev"
 const BAR_NEXT: StringName = &"bar_next"
 const VELOCITY_DOWN: StringName = &"velocity_down"
 const VELOCITY_UP: StringName = &"velocity_up"
-## One action per track, in track order: the number keys.
+## One action per track, in track order: the number keys, then 0 and minus.
 const TRACKS: Array[StringName] = [
-	&"track_1", &"track_2", &"track_3", &"track_4", &"track_5", &"track_6"
+	&"track_1",
+	&"track_2",
+	&"track_3",
+	&"track_4",
+	&"track_5",
+	&"track_6",
+	&"track_7",
+	&"track_8",
+	&"track_9",
+	&"track_10",
+	&"track_11"
+]
+const TRACK_KEYS: Array[Key] = [
+	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS
 ]
 ## Actions that go on happening while their key is held down.
 const REPEATING: Array[StringName] = [ROW_DOWN, ROW_UP, OCTAVE_DOWN, OCTAVE_UP]
@@ -67,7 +80,7 @@ func _enter_tree() -> void:
 	_bind(VELOCITY_DOWN, [KEY_C])
 	_bind(VELOCITY_UP, [KEY_V])
 	for index: int in TRACKS.size():
-		_bind(TRACKS[index], [(KEY_1 + index) as Key])
+		_bind(TRACKS[index], [TRACK_KEYS[index]])
 
 
 func _bind(action: StringName, keys: Array[Key]) -> void:

@@ -7,11 +7,15 @@
 #   tools/render.sh --song songs/lofi.json --solo keys --name keys
 #   tools/render.sh --song songs/lofi.json --set tape_hiss=0 --set keys.level=0.2
 #   tools/render.sh --song songs/lofi.json --patch keys=patches/synth/warm-pad.json
+#   tools/render.sh --song songs/starter.json --kit kits/dusty.json --fill 4
+#                                                   a kit on the drums, and the
+#                                                   fill held through bar 4
 #   tools/render.sh --name closed --cutoff 300      output is .shots/audio/closed.*
 #   tools/render.sh --describe                      every parameter, as tables
 #
 # Other options are passed to the renderer (--bars, --tail, --bpm, --rate,
-# --seed, --mute, --sweep, --hold, --no-stats; see audio/core/src/bin/render.rs).
+# --seed, --mute, --sweep, --hold, --fill, --no-stats; see
+# audio/core/src/bin/render.rs).
 # Writes three files and prints their paths, after the numbers: peak, loudness
 # and where the energy sits, for the mix and for each track alone.
 #
@@ -33,7 +37,7 @@ while [[ $# -gt 0 ]]; do
 		--name) name="$2"; shift 2 ;;
 		--song) song="$2"; shift 2 ;;
 		--describe | --describe-json) renderer "$1"; exit $? ;;
-		-h | --help) sed -n '2,20p' "$0"; exit 0 ;;
+		-h | --help) sed -n '2,24p' "$0"; exit 0 ;;
 		*) args+=("$1"); shift ;;
 	esac
 done

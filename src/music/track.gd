@@ -6,21 +6,28 @@ extends RefCounted
 ## which also tells the engine; the functions here that change the track are
 ## for `Music`, and for building a song in code before it is loaded.
 
+## The kind of the three melodic tracks. A drum's kind is the drum it is
+## (`kick`, `snare`, `clap`, `hat`, `open_hat`, `tom`, `perc`, `cymbal`), and
+## the same as its id.
+const SYNTH: StringName = &"synth"
 const KICK: StringName = &"kick"
 const SNARE: StringName = &"snare"
 const HAT: StringName = &"hat"
-const SYNTH: StringName = &"synth"
 ## Semitones from `home_pitch` to the top of the track's home register.
 const HOME_SPAN: int = 24
 
-## The engine's name for the track: `kick`, `snare`, `hat`, `bass`, `keys`,
-## `lead`.
+## The engine's name for the track: `kick`, `snare`, `clap`, `hat`,
+## `open_hat`, `tom`, `perc`, `cymbal`, `bass`, `keys`, `lead`.
 var id: StringName
-## What to call it on a display.
+## What to call it on a display: "KEYS", "OPEN HAT".
 var title: String
-## The kind of sound: `kick`, `snare`, `hat` or `synth`. Patches are per kind.
+## The kind of sound: `synth`, or the kind of drum. Patches are per kind.
 var kind: StringName
+## The colour of the track's lights, as the engine describes it.
 var color: Color
+## The id of the track this one cuts off whenever it plays (the closed hat
+## cuts off the open hat), or empty.
+var chokes: StringName = &""
 ## The C at the bottom of the two octaves the track mostly lives in. A view of
 ## the track starts here, and `Music.pitch` measures from here. Notes may go
 ## anywhere.
@@ -50,6 +57,20 @@ func _init(
 	kind = track_kind
 	color = tint
 	home_pitch = home
+
+
+## A track as the engine describes it: one entry of `Song.layout()`.
+static func described(entry: Dictionary) -> Track:
+	var label: String = entry["label"]
+	var track: Track = Track.new(
+		StringName(entry["id"]),
+		label.to_upper(),
+		StringName(entry["kind"]),
+		entry["color"],
+		entry["home_pitch"]
+	)
+	track.chokes = StringName(entry["chokes"])
+	return track
 
 
 ## A drum track plays one sound: a step holds one hit, and pitch and length

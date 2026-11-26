@@ -1,0 +1,13 @@
+{
+  "name": "Dusty",
+  "patches": {
+    "kick": "Dusty kick",
+    "snare": "Dusty snare",
+    "clap": "Dusty clap",
+    "hat": "Soft hat",
+    "open_hat": "Dusty open hat",
+    "tom": "Dusty tom",
+    "perc": "Shaker",
+    "cymbal": "Dusty ride"
+  }
+}

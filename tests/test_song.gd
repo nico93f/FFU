@@ -1,11 +1,39 @@
 extends TestCase
-## The song as data: notes, tracks, the key and its chords, and the song and
-## patch files. Nothing here needs the engine.
+## The song as data: notes, tracks, the key and its chords, and the song,
+## patch and kit files. Nothing here needs the engine to make a sound.
 
 ## Scratch files go here: inside the project, and ignored by git.
 const SCRATCH: String = "res://.shots/tests"
 const C: int = 60
 const A: int = 57
+## A song that uses everything iteration 3 added to a song file. The engine's
+## own tests read the same file (audio/core/tests/songs.rs).
+const FEEL: String = "res://tests/data/feel.json"
+## A song file as iteration 2 wrote them: six tracks, and notes of four or
+## five numbers.
+const OLD_SONG: String = """{
+  "format": 1,
+  "name": "From before",
+  "tempo": 96,
+  "swing": 0.2,
+  "length": 32,
+  "key": {"root": 2, "scale": "dorian"},
+  "params": {"cutoff": 7000, "reverb_time": 2.5},
+  "tracks": [
+    {"id": "kick", "patch": "Dusty kick", "params": {"level": 0.8, "pitch": 52},
+     "notes": [[0, 60, 110, 1], [10, 60, 96, 1, 60]]},
+    {"id": "snare", "patch": "Rim", "params": {"body": 0.8}, "notes": [[4, 60, 100, 1]]},
+    {"id": "hat", "patch": "Soft hat", "params": {"pan": 0.35, "metal": 0.5},
+     "notes": [[2, 60, 100, 1], [6, 60, 64, 1, 50]]},
+    {"id": "bass", "patch": "Round bass", "params": {"duck": 0.45},
+     "notes": [[0, 38, 104, 6]]},
+    {"id": "keys", "patch": "Dusty keys", "params": {"level": 0.21},
+     "notes": [[0, 53, 92, 14], [0, 57, 88, 14], [16, 60, 84, 9, 70]]},
+    {"id": "lead", "patch": "Soft lead", "params": {"pan": 0.25},
+     "notes": [[6, 76, 92, 3]]}
+  ]
+}
+"""
 
 
 func test_shipped_songs_round_trip_through_load_and_save() -> void:
@@ -102,6 +130,162 @@ func test_a_song_file_with_mistakes_is_put_right_with_warnings() -> void:
 	check(Song.from_json("[1, 2, 3]") == null, "a list is not a song")
 	check(Song.from_json('{"format": 2}') == null, "another format is not read")
 	check(Song.load_file(SCRATCH.path_join("no-such-song.json")) == null, "nor a missing file")
+
+
+func test_a_song_has_the_tracks_the_engine_describes() -> void:
+	var described: Array = GrooveboxStream.new().describe()["tracks"]
+	var song: Song = Song.new()
+	eq(song.tracks.size(), described.size(), "a track for every track of the engine")
+	eq(Song.layout().size(), described.size(), "the layout is the engine's")
+	var colors: Array[Color] = []
+	var ids: Array[String] = []
+	for index: int in described.size():
+		var entry: Dictionary = described[index]
+		var track: Track = song.tracks[index]
+		ids.append(String(track.id))
+		eq(String(track.id), entry["id"], "track %d has the engine's id" % index)
+		eq(String(track.kind), entry["kind"], "%s has the engine's kind" % track.id)
+		eq(track.color, entry["color"], "%s has the engine's colour" % track.id)
+		eq(track.title, String(entry["label"]).to_upper(), "%s has a title" % track.id)
+		eq(track.home_pitch, entry["home_pitch"], "%s has its home pitch" % track.id)
+		eq(track.is_drum(), entry["kind"] != "synth", "%s knows whether it is a drum" % track.id)
+		eq(song.track_index(track.id), index, "%s is found by its id" % track.id)
+		check(not track.color in colors, "%s has a colour of its own" % track.id)
+		colors.append(track.color)
+	var drums: Array[String] = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
+	var synths: Array[String] = ["bass", "keys", "lead"]
+	eq(ids, drums + synths, "eight drums, then the bass, the keys and the lead")
+	eq(song.drum_tracks(), [0, 1, 2, 3, 4, 5, 6, 7] as Array[int], "the drums come first")
+	eq(song.track(&"hat").chokes, &"open_hat", "the closed hat cuts off the open hat")
+	eq(song.track(&"kick").chokes, &"", "and the kick cuts off nothing")
+	eq(song.track(&"open_hat").title, "OPEN HAT", "a title is the label in capitals")
+	eq(song.track(&"bass").home_pitch, 24, "the bass lives low")
+	eq(song.track_index(&"cowbell"), -1, "a track the engine does not have is not found")
+
+
+func test_a_note_can_be_nudged_and_repeated() -> void:
+	var note: Note = Note.new(3, C, 90, 2, 80, -20, 3)
+	eq([note.nudge, note.repeat], [-20, 3], "a note keeps its nudge and its repeats")
+	eq(note.to_array(), [3, C, 90, 2, 80, -20, 3], "and writes them after the chance")
+	# A note is written only as long as it needs to be.
+	eq(Note.new(3, C, 90, 2).to_array(), [3, C, 90, 2], "a plain note")
+	eq(Note.new(3, C, 90, 2, 50).to_array(), [3, C, 90, 2, 50], "one with a chance")
+	eq(Note.new(3, C, 90, 2, 100, 5).to_array(), [3, C, 90, 2, 100, 5], "a nudged one")
+	eq(Note.new(3, C, 90, 2, 100, 0, 2).to_array(), [3, C, 90, 2, 100, 0, 2], "a repeated one")
+	var plain: Note = Note.new(3, C, 90, 2)
+	eq([plain.nudge, plain.repeat], [0, 1], "a note is on its step, once, unless told otherwise")
+
+	var wild: Note = Note.new(0, C, 100, 1, 100, -99, 99)
+	eq([wild.nudge, wild.repeat], [-Note.MAX_NUDGE, Note.MAX_REPEAT], "both are clamped")
+	eq(Note.new(0, C, 100, 1, 100, 99, 0).to_array(), [0, C, 100, 1, 100, 50], "at both ends")
+	check(note.same_as(note.copy()), "a copy is the same note")
+	check(not note.same_as(Note.new(3, C, 90, 2, 80, -19, 3)), "another nudge is another note")
+	check(not note.same_as(Note.new(3, C, 90, 2, 80, -20, 2)), "and so is another repeat")
+	eq(note.moved_to(9).to_array(), [9, C, 90, 2, 80, -20, 3], "a note can be moved whole")
+
+	# A drum hit has no pitch or length of its own, but it keeps these.
+	var song: Song = Song.new()
+	var stored: Note = song.track(&"snare").put(Note.new(4, 72, 110, 8, 100, 15, 2))
+	eq(stored.to_array(), [4, Note.DRUM_PITCH, 110, 1, 100, 15, 2], "a flam on the snare")
+
+
+func test_old_song_files_still_load() -> void:
+	var song: Song = Song.from_json(OLD_SONG)
+	check(song != null, "a song from before the drums grew still loads")
+	if song == null:
+		return
+	eq(song.warnings, PackedStringArray(), "without complaint")
+	eq(song.tracks.size(), Song.layout().size(), "into a song with every track there is now")
+	eq([song.name, song.length, song.key.label()], ["From before", 32, "D dorian"], "the song")
+	near(song.tempo, 96.0, 0.0, "its tempo")
+	near(song.swing, 0.2, 0.0, "its swing")
+	eq(song.params, {"cutoff": 7000.0, "reverb_time": 2.5}, "its parameters")
+	eq(song.kit, "", "it names no kit")
+	# Tracks are matched by id, wherever they now sit.
+	eq(song.track(&"kick").note_at(10).to_array(), [10, 60, 96, 1, 60], "the kick's notes")
+	eq(song.track(&"hat").notes.size(), 2, "the hat's")
+	eq(song.track(&"hat").patch, "Soft hat", "its patch label")
+	eq(song.track(&"hat").params, {"pan": 0.35, "metal": 0.5}, "and its parameters")
+	eq(song.track(&"bass").note_at(0, 38).length, 6, "the bass line")
+	eq(song.track(&"keys").notes_at(0).size(), 2, "the keys' chord")
+	eq(song.track(&"keys").note_at(16, 60).chance, 70, "a note with a chance")
+	eq(song.track(&"lead").note_at(6, 76).velocity, 92, "the lead")
+	for id: StringName in [&"clap", &"open_hat", &"tom", &"perc", &"cymbal"]:
+		var added: Track = song.track(id)
+		check(added.is_empty() and added.params.is_empty(), "%s is there, and empty" % id)
+	for track: Track in song.tracks:
+		for note: Note in track.notes:
+			eq([note.nudge, note.repeat], [0, 1], "an old note is plain")
+	# Written again it is the same song, and still has no need of the new
+	# fields.
+	var again: Song = Song.from_json(song.to_json())
+	check(JSON.parse_string(again.to_json()) == JSON.parse_string(OLD_SONG), "it is unchanged")
+
+
+func test_a_song_with_feel_is_written_back_exactly() -> void:
+	var text: String = FileAccess.get_file_as_string(FEEL)
+	var song: Song = Song.load_file(FEEL)
+	check(song != null, "the song loads")
+	if song == null:
+		return
+	eq(song.warnings, PackedStringArray(), "without complaint")
+	# Byte for byte: so what the game saves is what the engine's own reader
+	# is tested on, and the two play the same song.
+	eq(song.to_json(), text, "it is written back exactly as it was")
+	eq(song.track(&"hat").note_at(2).nudge, -12, "an early hat")
+	eq(song.track(&"hat").note_at(14).repeat, 3, "a triplet on the hat")
+	eq(song.track(&"snare").note_at(12).to_array(), [12, 60, 105, 1, 100, 0, 2], "a drag")
+	eq(song.track(&"tom").note_at(15).to_array(), [15, 60, 100, 1, 100, -20, 2], "a tom pickup")
+	eq(song.track(&"keys").note_at(8, 64).to_array(), [8, 64, 90, 4, 80, -10, 2], "a synth note")
+	near(song.track(&"hat").params["swing"], 0.3, 0.0, "a track's own swing")
+	near(song.track(&"snare").params["offset"], 0.08, 0.0, "a lazy snare")
+	near(song.track(&"perc").params["mute"], 1.0, 0.0, "a muted track")
+	near(song.params["fill_length"], 4.0, 0.0, "how long a fill is")
+	near(song.params["roll_rate"], 5.0, 0.0, "how fast a roll is")
+
+	# Numbers that are out of range are put right, and said to be.
+	var wrong: String = text.replace("[2, 60, 90, 1, 100, -12]", "[2, 60, 90, 1, 100, -80, 40]")
+	check(wrong != text, "the file has the note this test changes")
+	var fixed: Song = Song.from_json(wrong)
+	eq(fixed.track(&"hat").note_at(2).to_array(), [2, 60, 90, 1, 100, -50, 8], "clamped")
+	eq(fixed.warnings.size(), 1, "and reported: %s" % [fixed.warnings])
+	var long: String = text.replace("[7, 60, 80, 1]", "[7, 60, 80, 1, 100, 0, 1, 5]")
+	check(
+		Song.from_json(long).track(&"open_hat").is_empty(),
+		"a note with too many numbers is not one"
+	)
+
+
+func test_kits_name_a_patch_for_every_drum() -> void:
+	var kits: Array[Kit] = Kit.library()
+	var names: Array[String] = []
+	var drums: Array[Track] = []
+	var song: Song = Song.new()
+	for index: int in song.drum_tracks():
+		drums.append(song.tracks[index])
+	for kit: Kit in kits:
+		names.append(kit.name)
+		eq(kit.patches.size(), drums.size(), "%s has a sound for every drum" % kit.name)
+		for drum: Track in drums:
+			check(kit.patches.has(drum.id), "%s has a %s" % [kit.name, drum.id])
+			var patch: Patch = Patch.find(drum.kind, kit.patches.get(drum.id, ""))
+			check(patch != null, "%s: the %s patch exists" % [kit.name, drum.id])
+	check("Dusty" in names and "Punchy" in names, "the two kits are found: %s" % [names])
+	eq(Kit.find("Dusty").patches[&"kick"], "Dusty kick", "a kit is found by name")
+	check(Kit.find("No such kit") == null, "an unknown name finds nothing")
+	check(Kit.load_file("res://songs/empty.json") == null, "a song is not a kit")
+	for drum: Track in drums:
+		check(Patch.library(drum.kind).size() >= 2, "there are %s patches to choose from" % drum.id)
+
+	var kit: Kit = Kit.new()
+	kit.name = "Test kit"
+	kit.patches = {&"kick": "Dusty kick", &"tom": "Punchy tom"}
+	var path: String = SCRATCH.path_join("test-kit.json")
+	eq(kit.save_file(path), OK, "a kit is written")
+	var loaded: Kit = Kit.load_file(path)
+	check(loaded != null, "and read back")
+	if loaded != null:
+		eq([loaded.name, loaded.patches], ["Test kit", kit.patches], "with its name and patches")
 
 
 func test_notes_on_a_track() -> void:
@@ -225,7 +409,12 @@ func test_the_chord_helper_builds_chords_from_the_key() -> void:
 
 
 func test_patches_are_found_by_kind() -> void:
-	for kind: StringName in [Track.KICK, Track.SNARE, Track.HAT, Track.SYNTH]:
+	var kinds: Array[StringName] = []
+	for track: Track in Song.new().tracks:
+		if not track.kind in kinds:
+			kinds.append(track.kind)
+	eq(kinds.size(), 9, "every drum is a kind of its own, and the synths share one")
+	for kind: StringName in kinds:
 		var library: Array[Patch] = Patch.library(kind)
 		check(library.size() >= 2, "there are %s patches" % kind)
 		for patch: Patch in library:

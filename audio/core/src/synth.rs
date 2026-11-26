@@ -601,6 +601,11 @@ impl Synth {
         Ends::AtSample(self.clock + (f64::from(steps) * samples_per_step) as u64)
     }
 
+    /// When a note started now would end if it is held for `samples`.
+    pub fn after_samples(&self, samples: f64) -> Ends {
+        Ends::AtSample(self.clock + samples.max(0.0) as u64)
+    }
+
     /// Lines the LFO up with the song, if it is set to follow it. `position`
     /// is how far the song has played, in steps.
     pub fn sync_lfo(&mut self, position: f64) {

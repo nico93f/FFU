@@ -321,7 +321,17 @@ func _rewrite(note: Note, new_velocity: int, length: int, chance: int) -> void:
 	if note.velocity == new_velocity and note.length == length and note.chance == chance:
 		return
 	_edited = true
-	Music.put_note(_selected_track, note.step, note.pitch, new_velocity, length, chance)
+	# The note keeps the nudge and the repeats another instrument gave it.
+	Music.put_note(
+		_selected_track,
+		note.step,
+		note.pitch,
+		new_velocity,
+		length,
+		chance,
+		note.nudge,
+		note.repeat
+	)
 
 
 func _select(track_index: int, step: int, pitches: PackedInt32Array) -> void:

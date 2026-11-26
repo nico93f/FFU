@@ -1,0 +1,19 @@
+{
+  "name": "Conga",
+  "for": "perc",
+  "params": {
+    "level": 0.4,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 320,
+    "sweep": 4,
+    "sweep_time": 0.03,
+    "body": 0.9,
+    "body_decay": 0.22,
+    "noise": 0.12,
+    "noise_decay": 0.04,
+    "noise_low": 1500,
+    "noise_high": 8000
+  }
+}

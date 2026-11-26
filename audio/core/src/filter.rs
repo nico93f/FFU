@@ -51,6 +51,8 @@ pub struct Svf {
 #[derive(Clone, Copy, Debug)]
 pub struct SvfOut {
     pub low: f32,
+    /// What is around the cutoff, at the same level whatever the resonance.
+    pub band: f32,
     pub high: f32,
 }
 
@@ -63,6 +65,7 @@ impl Svf {
         self.ic2 = flush(2.0 * v2 - self.ic2);
         SvfOut {
             low: v2,
+            band: coefs.k * v1,
             high: input - coefs.k * v1 - v2,
         }
     }

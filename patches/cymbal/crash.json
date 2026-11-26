@@ -1,0 +1,14 @@
+{
+  "name": "Crash",
+  "for": "cymbal",
+  "params": {
+    "level": 0.28,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "decay": 2.2,
+    "tone": 4500,
+    "high_cut": 16000,
+    "metal": 0.6
+  }
+}

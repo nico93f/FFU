@@ -4,11 +4,12 @@
 use std::f32::consts::TAU;
 use std::fs::File;
 use std::io::BufWriter;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
 
-use groovebox_core::song::{Patch, Song};
+use groovebox_core::song::{Kit, Patch, Song};
 use groovebox_core::{
     Controls, Engine, GlobalParam, Kind, ParamSpec, STEPS_PER_BAR, TRACK_TABLE, TRACKS,
     track_param_index, wav,
@@ -28,12 +29,15 @@ usage: groovebox-render --song FILE --out FILE [options]
   --set NAME=VALUE    override a global parameter, or TRACK.NAME=VALUE for a
                       track's (repeatable), e.g. --set swing=0.6 --set keys.level=0.2
   --patch TRACK=FILE  put a patch file on a track (repeatable)
+  --kit FILE          put a kit on the drums; its patches are looked for in the
+                      patches folder next to the folder the kit is in
   --solo TRACK        silence every other track (repeatable)
   --mute TRACK        silence a track (repeatable)
   --cutoff HZ         master filter cutoff, same as --set cutoff=HZ
   --resonance N       master filter resonance, same as --set resonance=N
   --sweep             sweep the master filter from closed to open instead
   --hold BAR          hold the stutter effect for that bar (the first bar is 1)
+  --fill BAR          hold the fill through that bar (repeatable)
   --no-stats          skip the per-track numbers (they render the song once per track)
   --describe          print every parameter of the engine as Markdown tables
   --describe-json     the same as JSON, in the shape of GrooveboxStream.describe()
@@ -58,10 +62,12 @@ struct Options {
     bpm: Option<f32>,
     sets: Vec<(String, f32)>,
     patches: Vec<(String, String)>,
+    kit: Option<String>,
     solo: Vec<usize>,
     mute: Vec<usize>,
     sweep: bool,
     hold: Option<u32>,
+    fills: Vec<u32>,
     stats: bool,
     describe: bool,
     describe_json: bool,
@@ -78,10 +84,12 @@ fn parse_args() -> Result<Options, String> {
         bpm: None,
         sets: Vec::new(),
         patches: Vec::new(),
+        kit: None,
         solo: Vec::new(),
         mute: Vec::new(),
         sweep: false,
         hold: None,
+        fills: Vec::new(),
         stats: true,
         describe: false,
         describe_json: false,
@@ -134,6 +142,8 @@ fn parse_args() -> Result<Options, String> {
             "--cutoff" => options.sets.push(("cutoff".into(), number()?)),
             "--resonance" => options.sets.push(("resonance".into(), number()?)),
             "--hold" => options.hold = Some(whole()?),
+            "--fill" => options.fills.push(whole()?),
+            "--kit" => options.kit = Some(value.clone()),
             "--solo" => options.solo.push(track()?),
             "--mute" => options.mute.push(track()?),
             "--patch" => options.patches.push(pair()?),
@@ -196,6 +206,10 @@ fn load(options: &Options) -> Result<(Song, Arc<Controls>), String> {
         Song::parse(&read(&options.song)?).map_err(|error| format!("{}: {error}", options.song))?;
     let controls = Arc::new(Controls::new());
     song.apply(&controls);
+    if let Some(path) = &options.kit {
+        let kit = Kit::parse(&read(path)?).map_err(|error| format!("{path}: {error}"))?;
+        kit.apply(&controls, &patches_beside(Path::new(path))?)?;
+    }
     for (track_id, path) in &options.patches {
         let track = TRACK_TABLE
             .iter()
@@ -214,6 +228,42 @@ fn load(options: &Options) -> Result<(Song, Arc<Controls>), String> {
         controls.set_seed(seed);
     }
     Ok((song, controls))
+}
+
+/// Every patch in the `patches` folder that sits next to the folder a kit
+/// file is in.
+fn patches_beside(kit: &Path) -> Result<Vec<Patch>, String> {
+    let kits = kit.parent().unwrap_or(Path::new("."));
+    let root = kits.join("..").join("patches");
+    let list = |dir: &Path| {
+        std::fs::read_dir(dir)
+            .map_err(|error| format!("{}: {error}", dir.display()))
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|entry| entry.path())
+                    .collect::<Vec<_>>()
+            })
+    };
+    let mut patches = Vec::new();
+    for dir in list(&root)? {
+        if !dir.is_dir() {
+            continue;
+        }
+        for file in list(&dir)? {
+            if file
+                .extension()
+                .is_some_and(|extension| extension == "json")
+            {
+                let text = std::fs::read_to_string(&file)
+                    .map_err(|error| format!("{}: {error}", file.display()))?;
+                let patch =
+                    Patch::parse(&text).map_err(|error| format!("{}: {error}", file.display()))?;
+                patches.push(patch);
+            }
+        }
+    }
+    Ok(patches)
 }
 
 /// A copy of the controls' song with only some tracks audible and, for
@@ -257,6 +307,11 @@ fn render(controls: &Arc<Controls>, timeline: &Timeline, options: &Options) -> V
         if let Some(bar) = options.hold {
             let now = (done as f64 / bar_frames) as u32 + 1;
             controls.set_global(GlobalParam::Fx, if now == bar { 1.0 } else { 0.0 });
+        }
+        if !options.fills.is_empty() {
+            let now = (done as f64 / bar_frames) as u32 + 1;
+            let held = options.fills.contains(&now);
+            controls.set_global(GlobalParam::Fill, if held { 1.0 } else { 0.0 });
         }
         engine.render(block);
         done += block.len();
@@ -489,6 +544,18 @@ fn describe() {
             |index| kind.specs()[index].default,
         );
     }
+    println!("\n#### Tracks\n");
+    println!("| Index | Id | Label | Kind | Chokes |");
+    println!("|---|---|---|---|---|");
+    for (index, track) in TRACK_TABLE.iter().enumerate() {
+        println!(
+            "| {index} | `{}` | {} | {} | {} |",
+            track.id,
+            track.label,
+            track.kind.name(),
+            track.chokes.unwrap_or("")
+        );
+    }
     println!("\n#### Where a track's defaults differ from its kind's\n");
     for track in TRACK_TABLE {
         let values: Vec<String> = track
@@ -539,11 +606,19 @@ fn describe_json() {
         .enumerate()
         .map(|(track, info)| {
             format!(
-                "{{\"index\": {track}, \"id\": \"{}\", \"label\": \"{}\", \"kind\": \"{}\", \"params\": {}}}",
+                "{{\"index\": {track}, \"id\": \"{}\", \"label\": \"{}\", \"kind\": \"{}\", \
+                 \"color\": [{}, {}, {}], \"home_pitch\": {}, \"chokes\": \"{}\", \"params\": {}}}",
                 info.id,
                 info.label,
                 info.kind.name(),
-                json_specs(info.kind.specs(), |param| groovebox_core::params::track_default(track, param)),
+                info.color[0],
+                info.color[1],
+                info.color[2],
+                info.home_pitch,
+                info.chokes.unwrap_or(""),
+                json_specs(info.kind.specs(), |param| {
+                    groovebox_core::params::track_default(track, param)
+                }),
             )
         })
         .collect();
@@ -559,13 +634,16 @@ fn describe_json() {
         .collect();
     println!(
         "{{\n  \"globals\": {globals},\n  \"tracks\": [\n    {}\n  ],\n  \"kinds\": {{\n    {}\n  }},\n  \
-         \"max_steps\": {},\n  \"notes_per_step\": {},\n  \"steps_per_beat\": {},\n  \"voices\": {}\n}}",
+         \"max_steps\": {},\n  \"notes_per_step\": {},\n  \"steps_per_beat\": {},\n  \"voices\": {},\n  \
+         \"max_nudge\": {},\n  \"max_repeat\": {}\n}}",
         tracks.join(",\n    "),
         kinds.join(",\n    "),
         groovebox_core::MAX_STEPS,
         groovebox_core::NOTES_PER_STEP,
         groovebox_core::STEPS_PER_BEAT,
         groovebox_core::VOICES,
+        groovebox_core::MAX_NUDGE,
+        groovebox_core::MAX_REPEAT,
     );
 }
 

@@ -9,11 +9,13 @@ extends RefCounted
 ## folder per kind of track.
 const SHIPPED_DIR: String = "res://patches"
 const USER_DIR: String = "user://patches"
-## A patch is a sound, not a place in the mix: it leaves these to the song.
-const NOT_IN_A_PATCH: Array[String] = ["pan", "duck"]
+## A patch is a sound, not a place in the mix or in time: it leaves these to
+## the song.
+const NOT_IN_A_PATCH: Array[String] = ["pan", "duck", "mute", "swing", "offset"]
 
 var name: String = ""
-## `kick`, `snare`, `hat` or `synth`: the tracks it fits.
+## The kind of track it fits: `synth`, or a kind of drum (`kick`, `snare`,
+## `clap`, `hat`, `open_hat`, `tom`, `perc`, `cymbal`).
 var kind: StringName = Track.SYNTH
 var params: Dictionary[String, float] = {}
 ## Where it was read from, or empty.

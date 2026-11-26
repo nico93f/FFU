@@ -194,6 +194,9 @@ macro_rules! track_params {
                 Reverb => ParamSpec::lin("reverb", "Reverb", "send", (0.0, 1.0, 0.0), ""),
                 Duck => ParamSpec::lin("duck", "Duck", "mix", (0.0, 1.0, 0.0), ""),
                 VelAmp => ParamSpec::lin("vel_amp", "Vel>Amp", "mix", (0.0, 1.0, 0.7), ""),
+                Mute => ParamSpec::choice("mute", "Mute", "mix", ON_OFF, 0),
+                Swing => ParamSpec::lin("swing", "Swing", "feel", (-1.0, 1.0, 0.0), ""),
+                Offset => ParamSpec::lin("offset", "Offset", "feel", (-0.5, 0.5, 0.0), "steps"),
                 $($variant => $spec,)+
             }
         }
@@ -214,7 +217,25 @@ pub mod mix {
     pub const DUCK: usize = 4;
     /// How much a note's velocity changes its loudness: 0 not at all, 1 fully.
     pub const VEL_AMP: usize = 5;
+    /// 1 silences the track: its output and its sends, and whatever it does
+    /// to other tracks (the kick's ducking, the closed hat's choke).
+    pub const MUTE: usize = 6;
+    /// Added to the song's swing for this track. The sum is kept between 0
+    /// and 1, so -1 always plays the track straight.
+    pub const SWING: usize = 7;
+    /// Moves everything the track plays from the pattern, in steps: below
+    /// zero is early ("rushed"), above is late ("lazy").
+    pub const OFFSET: usize = 8;
+    /// How many parameters every kind of track starts with.
+    pub const COUNT: usize = 9;
+
+    /// The parameters that say where a track sits in the song rather than
+    /// what it sounds like. A patch leaves them alone.
+    pub const SONG_OWNED: [&str; 5] = ["pan", "duck", "mute", "swing", "offset"];
 }
+
+/// The values of a switch.
+pub const ON_OFF: &[&str] = &["off", "on"];
 
 /// The stepped values of [`GlobalParam::Fx`].
 pub const FX_CHOICES: &[&str] = &["off", "stutter"];
@@ -235,6 +256,9 @@ params! {
         // The held effect. While on, the output stutters on a short loop of
         // what was just playing.
         Fx => ParamSpec::choice("fx", "FX", "perform", FX_CHOICES, 0),
+        // Held as well. While on, the end of every bar is played as a drum
+        // fill instead of what the pattern has there.
+        Fill => ParamSpec::choice("fill", "Fill", "perform", ON_OFF, 0),
         // Echo time of the left side in sixteenths; the right side is twice it.
         EchoTime => ParamSpec::steps("echo_time", "Time", "echo", (1.0, 16.0, 3.0), "steps"),
         EchoFeedback => ParamSpec::lin("echo_feedback", "Repeat", "echo", (0.0, 0.9, 0.45), ""),
@@ -251,14 +275,27 @@ params! {
         TapeDrive => ParamSpec::lin("tape_drive", "Drive", "tape", (0.0, 1.0, 0.0), ""),
         TapeHiss => ParamSpec::lin("tape_hiss", "Hiss", "tape", (0.0, 1.0, 0.0), ""),
         TapeCrackle => ParamSpec::lin("tape_crackle", "Crackle", "tape", (0.0, 1.0, 0.0), ""),
+        // How many steps before the bar line a held fill takes over.
+        FillLength => ParamSpec::steps("fill_length", "Fill len", "live", (1.0, 16.0, 8.0), "steps"),
+        // How fast a held roll repeats.
+        RollRate => ParamSpec::choice("roll_rate", "Roll", "live", ROLL_RATES, 3),
     }
 }
 
+/// The stepped values of [`GlobalParam::RollRate`].
+pub const ROLL_RATES: &[&str] = &[
+    "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64",
+];
+/// The time between two hits of a roll, in sixteenths, for each of
+/// [`ROLL_RATES`].
+pub const ROLL_RATE_STEPS: [f64; 8] = [4.0, 2.0, 4.0 / 3.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25];
+
 track_params! {
     /// A sine that drops in pitch, with an optional click and saturation.
+    /// Tuned low it is a kick, higher a tom.
     pub enum KickParam {
         // The pitch the kick settles on.
-        Pitch => ParamSpec::exp("pitch", "Pitch", "pitch", (25.0, 120.0, 46.0), "Hz"),
+        Pitch => ParamSpec::exp("pitch", "Pitch", "pitch", (25.0, 400.0, 46.0), "Hz"),
         // How far above that it starts.
         Sweep => ParamSpec::lin("sweep", "Sweep", "pitch", (0.0, 48.0, 21.0), "st"),
         SweepTime => ParamSpec::exp("sweep_time", "Sweep T", "pitch", (0.005, 0.5, 0.2), "s"),
@@ -273,9 +310,10 @@ track_params! {
 }
 
 track_params! {
-    /// A pitched body under a burst of filtered noise.
+    /// A pitched body under a burst of filtered noise: a snare, or with
+    /// other settings a rim, a conga, a clave or a shaker.
     pub enum SnareParam {
-        Pitch => ParamSpec::exp("pitch", "Pitch", "body", (80.0, 1_200.0, 185.0), "Hz"),
+        Pitch => ParamSpec::exp("pitch", "Pitch", "body", (80.0, 3_000.0, 185.0), "Hz"),
         Sweep => ParamSpec::lin("sweep", "Sweep", "body", (0.0, 24.0, 10.0), "st"),
         SweepTime => ParamSpec::exp("sweep_time", "Sweep T", "body", (0.005, 0.5, 0.14), "s"),
         Body => ParamSpec::lin("body", "Body", "body", (0.0, 1.0, 0.6), ""),
@@ -289,14 +327,32 @@ track_params! {
 }
 
 track_params! {
-    /// A tick of noise, or of a metallic cluster of square waves.
+    /// A tick of noise, or of a metallic cluster of square waves. Short it
+    /// is a closed hat, longer an open one, long and metallic a cymbal.
     pub enum HatParam {
-        Decay => ParamSpec::exp("decay", "Decay", "amp", (0.01, 2.0, 0.2), "s"),
+        Decay => ParamSpec::exp("decay", "Decay", "amp", (0.01, 6.0, 0.2), "s"),
         // Everything below this is removed.
         Tone => ParamSpec::exp("tone", "Tone", "tone", (1_000.0, 14_000.0, 7_500.0), "Hz"),
         HighCut => ParamSpec::exp("high_cut", "High cut", "tone", (2_000.0, 18_000.0, 18_000.0), "Hz"),
         // 0 is pure noise, 1 is pure metal.
         Metal => ParamSpec::lin("metal", "Metal", "tone", (0.0, 1.0, 0.0), ""),
+    }
+}
+
+track_params! {
+    /// A hand clap: a few quick bursts of noise through a band-pass filter,
+    /// the last one ringing out.
+    pub enum ClapParam {
+        // The middle of the band the noise is kept to.
+        Tone => ParamSpec::exp("tone", "Tone", "tone", (400.0, 6_000.0, 1_200.0), "Hz"),
+        // How narrow that band is.
+        Sharp => ParamSpec::lin("sharp", "Sharp", "tone", (0.0, 1.0, 0.45), ""),
+        // How many bursts there are, the tail included.
+        Bursts => ParamSpec::steps("bursts", "Bursts", "amp", (1.0, 6.0, 4.0), ""),
+        // The time from one burst to the next.
+        Spread => ParamSpec::exp("spread", "Spread", "amp", (0.003, 0.04, 0.011), "s"),
+        // How long the last burst rings.
+        Decay => ParamSpec::exp("decay", "Decay", "amp", (0.03, 2.0, 0.3), "s"),
     }
 }
 
@@ -395,26 +451,50 @@ const _: () = {
     assert!(KickParam::COUNT <= MAX_TRACK_PARAMS);
     assert!(SnareParam::COUNT <= MAX_TRACK_PARAMS);
     assert!(HatParam::COUNT <= MAX_TRACK_PARAMS);
+    assert!(ClapParam::COUNT <= MAX_TRACK_PARAMS);
+    assert!(KickParam::Pitch.index() == mix::COUNT);
 };
 
-/// What makes a track's sound.
+/// What a track is: the family its patches belong to. Every drum voice is
+/// a kind of its own, so a tom is offered tom sounds; several of them are
+/// made by the same generator (see [`Kind::specs`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Kick,
     Snare,
+    Clap,
     Hat,
+    OpenHat,
+    Tom,
+    Perc,
+    Cymbal,
     Synth,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::Kick, Kind::Snare, Kind::Hat, Kind::Synth];
+    pub const ALL: [Kind; 9] = [
+        Kind::Kick,
+        Kind::Snare,
+        Kind::Clap,
+        Kind::Hat,
+        Kind::OpenHat,
+        Kind::Tom,
+        Kind::Perc,
+        Kind::Cymbal,
+        Kind::Synth,
+    ];
 
     /// The name used in patch files (`"for"`) and in `describe()`.
     pub fn name(self) -> &'static str {
         match self {
             Kind::Kick => "kick",
             Kind::Snare => "snare",
+            Kind::Clap => "clap",
             Kind::Hat => "hat",
+            Kind::OpenHat => "open_hat",
+            Kind::Tom => "tom",
+            Kind::Perc => "perc",
+            Kind::Cymbal => "cymbal",
             Kind::Synth => "synth",
         }
     }
@@ -429,11 +509,15 @@ impl Kind {
         self == Kind::Synth
     }
 
+    /// The parameters of the kind. A tom is the kick's generator tuned
+    /// higher, an open hat and a cymbal are the hat's left to ring, and the
+    /// percussion voice is the snare's, so those share a table.
     pub fn specs(self) -> &'static [ParamSpec] {
         match self {
-            Kind::Kick => KickParam::SPECS,
-            Kind::Snare => SnareParam::SPECS,
-            Kind::Hat => HatParam::SPECS,
+            Kind::Kick | Kind::Tom => KickParam::SPECS,
+            Kind::Snare | Kind::Perc => SnareParam::SPECS,
+            Kind::Clap => ClapParam::SPECS,
+            Kind::Hat | Kind::OpenHat | Kind::Cymbal => HatParam::SPECS,
             Kind::Synth => SynthParam::SPECS,
         }
     }
@@ -450,51 +534,211 @@ pub struct TrackInfo {
     pub id: &'static str,
     pub label: &'static str,
     pub kind: Kind,
+    /// A colour for the track's lights, as red, green and blue from 0 to 1.
+    /// The engine does nothing with it: it is here so that whatever shows
+    /// the tracks needs no list of its own.
+    pub color: [f32; 3],
+    /// The C at the bottom of the two octaves a synth track mostly plays
+    /// in: where a view of it should start. Drums ignore pitch and say 60.
+    pub home_pitch: u8,
+    /// Starts the track's noise. Each track has its own, written out here
+    /// so that a track sounds the same whatever is added around it.
+    pub seed: u32,
+    /// The track this one cuts off whenever it plays, by id.
+    pub chokes: Option<&'static str>,
+    /// Whether its hits push down the tracks that have `duck` turned up.
+    pub ducks: bool,
     /// Where this track's defaults differ from its kind's: the sound it has
     /// before a song or a patch sets anything.
     pub defaults: &'static [(&'static str, f32)],
 }
 
+impl TrackInfo {
+    const fn drum(
+        id: &'static str,
+        label: &'static str,
+        kind: Kind,
+        color: [f32; 3],
+        seed: u32,
+        defaults: &'static [(&'static str, f32)],
+    ) -> Self {
+        Self {
+            id,
+            label,
+            kind,
+            color,
+            home_pitch: 60,
+            seed,
+            chokes: None,
+            ducks: false,
+            defaults,
+        }
+    }
+
+    const fn synth(
+        id: &'static str,
+        label: &'static str,
+        color: [f32; 3],
+        home_pitch: u8,
+        seed: u32,
+        defaults: &'static [(&'static str, f32)],
+    ) -> Self {
+        Self {
+            id,
+            label,
+            kind: Kind::Synth,
+            color,
+            home_pitch,
+            seed,
+            chokes: None,
+            ducks: false,
+            defaults,
+        }
+    }
+}
+
+/// The seed of the `number`th synth track. (The three synths were tracks 3
+/// to 5 before the drums grew to eight, and keep the noise they had.)
+const fn synth_seed(number: u32) -> u32 {
+    0x6C8E_9CF5 ^ (number + 1).wrapping_mul(0x9E37_79B9)
+}
+
 /// How many tracks there are. A track's position in [`TRACK_TABLE`] is its
 /// index everywhere.
-pub const TRACKS: usize = 6;
+pub const TRACKS: usize = 11;
+/// The drums come first.
+pub const DRUM_TRACKS: usize = 8;
 
 pub const KICK: usize = 0;
 pub const SNARE: usize = 1;
-pub const HAT: usize = 2;
-pub const BASS: usize = 3;
-pub const KEYS: usize = 4;
-pub const LEAD: usize = 5;
+pub const CLAP: usize = 2;
+pub const HAT: usize = 3;
+pub const OPEN_HAT: usize = 4;
+pub const TOM: usize = 5;
+pub const PERC: usize = 6;
+pub const CYMBAL: usize = 7;
+pub const BASS: usize = 8;
+pub const KEYS: usize = 9;
+pub const LEAD: usize = 10;
 
 /// The tracks, in order. To add one, add a row (and raise [`TRACKS`]).
 ///
-/// The default sounds are the first prototype's: a punchy kick, a snappy
-/// snare, a short hat, a plucked bass and a bright plucked lead. The keys
-/// default to an electric piano.
+/// The default sounds of the kick, snare, hat, bass and lead are the first
+/// prototype's: a punchy kick, a snappy snare, a short hat, a plucked bass
+/// and a bright plucked lead. The keys default to an electric piano. The
+/// other drums default to the sounds that go with those: together the eight
+/// are the "Punchy" kit.
 pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
     TrackInfo {
-        id: "kick",
-        label: "Kick",
-        kind: Kind::Kick,
-        defaults: &[("level", 0.9), ("vel_amp", 0.6)],
+        ducks: true,
+        ..TrackInfo::drum(
+            "kick",
+            "Kick",
+            Kind::Kick,
+            [1.0, 0.36, 0.3],
+            0x51ED_270B,
+            &[("level", 0.9), ("vel_amp", 0.6)],
+        )
     },
+    TrackInfo::drum(
+        "snare",
+        "Snare",
+        Kind::Snare,
+        [1.0, 0.75, 0.25],
+        0x9E37_79B9,
+        &[("level", 0.5)],
+    ),
+    TrackInfo::drum(
+        "clap",
+        "Clap",
+        Kind::Clap,
+        [1.0, 0.45, 0.75],
+        0x3C6E_F372,
+        &[("level", 0.32), ("reverb", 0.1)],
+    ),
     TrackInfo {
-        id: "snare",
-        label: "Snare",
-        kind: Kind::Snare,
-        defaults: &[("level", 0.5)],
+        chokes: Some("open_hat"),
+        ..TrackInfo::drum(
+            "hat",
+            "Hat",
+            Kind::Hat,
+            [0.95, 0.95, 0.6],
+            0x2545_F491,
+            &[("level", 0.3), ("vel_amp", 0.9)],
+        )
     },
-    TrackInfo {
-        id: "hat",
-        label: "Hat",
-        kind: Kind::Hat,
-        defaults: &[("level", 0.3), ("vel_amp", 0.9)],
-    },
-    TrackInfo {
-        id: "bass",
-        label: "Bass",
-        kind: Kind::Synth,
-        defaults: &[
+    TrackInfo::drum(
+        "open_hat",
+        "Open hat",
+        Kind::OpenHat,
+        [0.7, 0.95, 0.35],
+        0xA54F_F53A,
+        &[
+            ("level", 0.3),
+            ("vel_amp", 0.9),
+            ("decay", 0.9),
+            ("tone", 6_800.0),
+            ("metal", 0.25),
+        ],
+    ),
+    TrackInfo::drum(
+        "tom",
+        "Tom",
+        Kind::Tom,
+        [1.0, 0.55, 0.2],
+        0x510E_527F,
+        &[
+            ("level", 0.6),
+            ("pitch", 110.0),
+            ("sweep", 9.0),
+            ("sweep_time", 0.09),
+            ("decay", 0.55),
+            ("drive", 0.1),
+            ("click", 0.15),
+            ("tone", 6_000.0),
+        ],
+    ),
+    TrackInfo::drum(
+        "perc",
+        "Perc",
+        Kind::Perc,
+        [0.35, 0.9, 0.45],
+        0x1F83_D9AB,
+        &[
+            ("level", 0.4),
+            ("pitch", 320.0),
+            ("sweep", 4.0),
+            ("sweep_time", 0.03),
+            ("body", 0.9),
+            ("body_decay", 0.22),
+            ("noise", 0.12),
+            ("noise_decay", 0.04),
+            ("noise_low", 1_500.0),
+            ("noise_high", 8_000.0),
+        ],
+    ),
+    TrackInfo::drum(
+        "cymbal",
+        "Cymbal",
+        Kind::Cymbal,
+        [0.55, 0.85, 1.0],
+        0x5BE0_CD19,
+        &[
+            ("level", 0.28),
+            ("reverb", 0.1),
+            ("decay", 2.2),
+            ("tone", 4_500.0),
+            ("high_cut", 16_000.0),
+            ("metal", 0.6),
+        ],
+    ),
+    TrackInfo::synth(
+        "bass",
+        "Bass",
+        [0.35, 0.6, 1.0],
+        24,
+        synth_seed(3),
+        &[
             ("level", 0.5),
             ("duck", 0.5),
             ("osc2_level", 0.7),
@@ -507,12 +751,14 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
             ("sustain", 0.0),
             ("release", 1.4),
         ],
-    },
-    TrackInfo {
-        id: "keys",
-        label: "Keys",
-        kind: Kind::Synth,
-        defaults: &[
+    ),
+    TrackInfo::synth(
+        "keys",
+        "Keys",
+        [0.3, 0.9, 0.75],
+        48,
+        synth_seed(4),
+        &[
             ("level", 0.3),
             ("duck", 0.2),
             ("reverb", 0.4),
@@ -536,12 +782,14 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
             ("spread", 0.8),
             ("chorus", 0.45),
         ],
-    },
-    TrackInfo {
-        id: "lead",
-        label: "Lead",
-        kind: Kind::Synth,
-        defaults: &[
+    ),
+    TrackInfo::synth(
+        "lead",
+        "Lead",
+        [0.85, 0.4, 1.0],
+        60,
+        synth_seed(5),
+        &[
             ("level", 0.36),
             ("duck", 0.5),
             ("echo", 0.35),
@@ -559,7 +807,7 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
             ("sustain", 0.0),
             ("release", 1.6),
         ],
-    },
+    ),
 ];
 
 pub fn track_index(id: &str) -> Option<usize> {
@@ -631,10 +879,15 @@ mod tests {
     #[test]
     fn every_kind_of_track_starts_with_the_mix_parameters() {
         for kind in Kind::ALL {
-            let names: Vec<&str> = kind.specs()[..6].iter().map(|spec| spec.name).collect();
+            let names: Vec<&str> = kind.specs()[..mix::COUNT]
+                .iter()
+                .map(|spec| spec.name)
+                .collect();
             assert_eq!(
                 names,
-                ["level", "pan", "echo", "reverb", "duck", "vel_amp"],
+                [
+                    "level", "pan", "echo", "reverb", "duck", "vel_amp", "mute", "swing", "offset"
+                ],
                 "{}",
                 kind.name()
             );
@@ -644,13 +897,25 @@ mod tests {
             assert_eq!(kind.param_index("reverb"), Some(mix::REVERB));
             assert_eq!(kind.param_index("duck"), Some(mix::DUCK));
             assert_eq!(kind.param_index("vel_amp"), Some(mix::VEL_AMP));
+            assert_eq!(kind.param_index("mute"), Some(mix::MUTE));
+            assert_eq!(kind.param_index("swing"), Some(mix::SWING));
+            assert_eq!(kind.param_index("offset"), Some(mix::OFFSET));
+            for name in mix::SONG_OWNED {
+                assert!(
+                    kind.param_index(name)
+                        .is_some_and(|index| index < mix::COUNT)
+                );
+            }
         }
     }
 
     #[test]
     fn enums_index_their_own_tables() {
         assert_eq!(GlobalParam::Cutoff.spec().name, "cutoff");
-        assert_eq!(GlobalParam::TapeCrackle.index(), GlobalParam::COUNT - 1);
+        assert_eq!(GlobalParam::RollRate.index(), GlobalParam::COUNT - 1);
+        assert_eq!(GlobalParam::Fill.spec().name, "fill");
+        assert_eq!(ClapParam::Decay.spec().name, "decay");
+        assert_eq!(ROLL_RATE_STEPS.len(), ROLL_RATES.len());
         assert_eq!(KickParam::Tone.spec().name, "tone");
         assert_eq!(SnareParam::NoiseHigh.spec().name, "noise_high");
         assert_eq!(HatParam::Metal.spec().name, "metal");
@@ -668,10 +933,25 @@ mod tests {
     fn track_defaults_name_real_parameters_and_stay_in_range() {
         assert_eq!(
             TRACK_TABLE.map(|track| track.id),
-            ["kick", "snare", "hat", "bass", "keys", "lead"]
+            [
+                "kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "bass",
+                "keys", "lead"
+            ]
         );
         for (index, track) in TRACK_TABLE.iter().enumerate() {
             assert_eq!(track_index(track.id), Some(index));
+            assert_eq!(track.kind.is_synth(), index >= DRUM_TRACKS, "{}", track.id);
+            assert!(track.color.iter().all(|part| (0.0..=1.0).contains(part)));
+            assert_ne!(track.seed, 0, "{}: a seed of zero makes no noise", track.id);
+            let same_seed = TRACK_TABLE.iter().filter(|other| other.seed == track.seed);
+            assert_eq!(same_seed.count(), 1, "{}: its own seed", track.id);
+            if let Some(choked) = track.chokes {
+                assert!(
+                    track_index(choked).is_some(),
+                    "{} chokes {choked}",
+                    track.id
+                );
+            }
             for (name, value) in track.defaults {
                 let param = track
                     .kind

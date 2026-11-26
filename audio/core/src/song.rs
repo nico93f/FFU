@@ -1,14 +1,16 @@
-//! Reading song and patch files, and loading them into [`Controls`].
+//! Reading song, patch and kit files, and loading them into [`Controls`].
 //!
 //! The engine itself never touches files or text: this module is for the
 //! offline renderer and the tests. The game has its own reader for the same
-//! format. See `docs/specs/02-notes-and-lofi.md` for the format.
+//! formats. See `docs/specs/02-notes-and-lofi.md` for the song and patch
+//! formats and `docs/specs/03-gear-in-the-world.md` for what iteration 3
+//! added to them, and for kits.
 //!
 //! Reading is strict: an unknown parameter, a value outside its range or a
 //! note that does not fit is an error, with the place it was found, so a typo
 //! in a shipped file is caught instead of quietly ignored.
 
-use crate::controls::{Controls, MAX_STEPS, NOTES_PER_STEP, Note};
+use crate::controls::{Controls, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note};
 use crate::params::{GlobalParam, Kind, ParamSpec, TRACK_TABLE, TRACKS, track_index};
 
 /// The `format` number this reader understands.
@@ -240,8 +242,10 @@ impl Parser<'_> {
     }
 }
 
-/// One note of a song file: `[step, pitch, velocity, length]`, with an
-/// optional fifth number, the chance in percent.
+/// One note of a song file: `[step, pitch, velocity, length]`, and then, each
+/// only if the ones before it are there: the chance in percent, the nudge in
+/// hundredths of a step (negative is early), and how many times the note is
+/// hit inside its step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SongNote {
     pub step: usize,
@@ -422,11 +426,11 @@ impl Song {
         for (index, item) in items.iter().enumerate() {
             let what = format!("{id}: note {}", index + 1);
             let fields = match item {
-                Json::Array(fields) if (4..=5).contains(&fields.len()) => fields,
+                Json::Array(fields) if (4..=7).contains(&fields.len()) => fields,
                 _ => {
                     return Err(format!(
-                        "{what} must be [step, pitch, velocity, length] or \
-                         [step, pitch, velocity, length, chance]"
+                        "{what} must be [step, pitch, velocity, length] with up to three \
+                         more numbers: chance, nudge, repeat"
                     ));
                 }
             };
@@ -438,6 +442,20 @@ impl Song {
                 Some(chance) => whole(chance, 1..=100, &format!("{what}: chance"))?,
                 None => 100,
             };
+            let most = f64::from(MAX_NUDGE);
+            let nudge = match fields.get(5) {
+                Some(nudge) => nudge
+                    .number()
+                    .filter(|number| number.fract() == 0.0 && number.abs() <= most)
+                    .ok_or_else(|| {
+                        format!("{what}: nudge must be a whole number from -{most} to {most}")
+                    })?,
+                None => 0.0,
+            };
+            let repeat = match fields.get(6) {
+                Some(repeat) => whole(repeat, 1..=MAX_REPEAT as usize, &format!("{what}: repeat"))?,
+                None => 1,
+            };
             per_step[step] += 1;
             let room = if kind.is_synth() { NOTES_PER_STEP } else { 1 };
             if per_step[step] > room {
@@ -448,7 +466,10 @@ impl Song {
             }
             notes.push(SongNote {
                 step,
-                note: Note::new(pitch as u8, velocity as u8, held as u8).with_chance(chance as u8),
+                note: Note::new(pitch as u8, velocity as u8, held as u8)
+                    .with_chance(chance as u8)
+                    .with_nudge(nudge as i8)
+                    .with_repeat(repeat as u8),
             });
         }
         Ok(notes)
@@ -512,7 +533,10 @@ impl Patch {
             .get("for")
             .and_then(Json::text)
             .and_then(Kind::from_name)
-            .ok_or("\"for\" must be synth, kick, snare or hat")?;
+            .ok_or_else(|| {
+                let kinds: Vec<&str> = Kind::ALL.iter().map(|kind| kind.name()).collect();
+                format!("\"for\" must be one of: {}", kinds.join(", "))
+            })?;
         let params = track_params(kind, json.get("params"), &name)?;
         Ok(Patch { name, kind, params })
     }
@@ -539,10 +563,71 @@ impl Patch {
     }
 }
 
+/// A kit file: a named choice of patch for each drum track, by the patch's
+/// name. `{"name": "Dusty", "patches": {"kick": "Dusty kick", ...}}`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kit {
+    pub name: String,
+    /// The index of a drum track, and the name of the patch it gets. A
+    /// patch is looked up among those for the track's kind.
+    pub patches: Vec<(usize, String)>,
+}
+
+impl Kit {
+    pub fn parse(text: &str) -> Result<Kit, String> {
+        let json = Json::parse(text)?;
+        let name = json
+            .get("name")
+            .and_then(Json::text)
+            .filter(|name| !name.is_empty())
+            .ok_or("a kit needs a \"name\"")?
+            .to_string();
+        let mut patches: Vec<(usize, String)> = Vec::new();
+        for (id, patch) in members(json.get("patches"), &format!("{name}: patches"))? {
+            let track = track_index(id)
+                .filter(|track| !TRACK_TABLE[*track].kind.is_synth())
+                .ok_or_else(|| format!("{name}: there is no drum track \"{id}\""))?;
+            if patches.iter().any(|(other, _)| *other == track) {
+                return Err(format!("{name}: \"{id}\" is listed twice"));
+            }
+            let patch = patch
+                .text()
+                .filter(|patch| !patch.is_empty())
+                .ok_or_else(|| format!("{name}: the patch for \"{id}\" must be a name"))?;
+            patches.push((track, patch.to_string()));
+        }
+        if patches.is_empty() {
+            return Err(format!("{name}: a kit needs \"patches\""));
+        }
+        Ok(Kit { name, patches })
+    }
+
+    /// Puts the kit's sounds on its tracks. `library` is every patch there
+    /// is to choose from; a patch the kit names must be in it, for the kind
+    /// of the track it is for.
+    pub fn apply(&self, controls: &Controls, library: &[Patch]) -> Result<(), String> {
+        for (track, wanted) in &self.patches {
+            let kind = TRACK_TABLE[*track].kind;
+            let patch = library
+                .iter()
+                .find(|patch| patch.kind == kind && patch.name == *wanted)
+                .ok_or_else(|| {
+                    format!(
+                        "{}: there is no {} patch \"{wanted}\"",
+                        self.name,
+                        kind.name()
+                    )
+                })?;
+            patch.apply(controls, *track)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::params::{KEYS, SynthParam};
+    use crate::params::{HAT, KEYS, KICK, SynthParam, TOM};
 
     const SONG: &str = r#"{
         "format": 1,
@@ -559,7 +644,12 @@ mod tests {
                 "params": { "level": 0.5, "osc1_shape": 0 },
                 "notes": [[0, 62, 90, 14], [0, 65, 80, 14, 50], [63, 60, 1, 1]]
             },
-            { "id": "kick", "notes": [[0, 36, 127, 1]] }
+            { "id": "kick", "notes": [[0, 36, 127, 1]] },
+            {
+                "id": "hat",
+                "params": { "swing": -0.25, "offset": 0.1, "mute": 1 },
+                "notes": [[2, 60, 90, 1, 100, -20], [4, 60, 90, 1, 60, 35, 3]]
+            }
         ]
     }"#;
 
@@ -599,7 +689,23 @@ mod tests {
             None,
             "old notes are cleared"
         );
-        assert_eq!(controls.step_notes(0, 0)[0], Some(Note::new(36, 127, 1)));
+        assert_eq!(controls.step_notes(KICK, 0)[0], Some(Note::new(36, 127, 1)));
+        assert_eq!(
+            controls.step_notes(HAT, 2)[0],
+            Some(Note::new(60, 90, 1).with_nudge(-20))
+        );
+        assert_eq!(
+            controls.step_notes(HAT, 4)[0],
+            Some(
+                Note::new(60, 90, 1)
+                    .with_chance(60)
+                    .with_nudge(35)
+                    .with_repeat(3)
+            )
+        );
+        assert_eq!(controls.track_param_named(HAT, "swing"), Some(-0.25));
+        assert_eq!(controls.track_param_named(HAT, "offset"), Some(0.1));
+        assert_eq!(controls.track_param_named(HAT, "mute"), Some(1.0));
     }
 
     #[test]
@@ -621,6 +727,14 @@ mod tests {
         assert!(broken("[63, 60, 1, 1]", "[63, 60, 1, 1, 0]").contains("chance"));
         assert!(broken("[63, 60, 1, 1]", "[63, 60, 1, 1, 101]").contains("chance"));
         assert!(broken("[63, 60, 1, 1]", "[63, 60, 1]").contains("note 3"));
+        assert!(broken("[63, 60, 1, 1]", "[63, 60, 1, 1, 100, 0, 1, 0]").contains("note 3"));
+        assert!(broken("[63, 60, 1, 1]", "[63, 60, 1, 1, 100, 51]").contains("nudge"));
+        assert!(broken("[63, 60, 1, 1]", "[63, 60, 1, 1, 100, -51]").contains("nudge"));
+        assert!(broken("[63, 60, 1, 1]", "[63, 60, 1, 1, 100, 0.5]").contains("nudge"));
+        assert!(broken("[63, 60, 1, 1]", "[63, 60, 1, 1, 100, 0, 0]").contains("repeat"));
+        assert!(broken("[63, 60, 1, 1]", "[63, 60, 1, 1, 100, 0, 9]").contains("repeat"));
+        assert!(broken("\"mute\": 1", "\"mute\": 0.5").contains("mute"));
+        assert!(broken("\"offset\": 0.1", "\"offset\": 0.6").contains("offset"));
         assert!(broken("[[0, 36, 127, 1]]", "[[0, 36, 127, 1], [0, 36, 90, 1]]").contains("kick"));
         assert!(broken("\"format\": 1", "\"format\": 2").contains("format"));
         assert!(broken("\"tempo\": 78", "\"tempo\": 780").contains("tempo"));
@@ -638,8 +752,60 @@ mod tests {
         patch.apply(&controls, KEYS).unwrap();
         assert_eq!(controls.track_param_named(KEYS, "cutoff"), Some(800.0));
         assert!(patch.apply(&controls, 0).is_err());
-        assert!(Patch::parse(r#"{"name": "x", "for": "organ"}"#).is_err());
+        assert!(
+            Patch::parse(r#"{"name": "x", "for": "organ"}"#)
+                .unwrap_err()
+                .contains("open_hat")
+        );
         assert!(Patch::parse(r#"{"name": "x", "for": "hat", "params": {"cutoff": 1}}"#).is_err());
+    }
+
+    #[test]
+    fn a_kit_puts_a_patch_on_each_drum_it_names() {
+        let kit =
+            Kit::parse(r#"{"name": "Tiny", "patches": {"kick": "Low kick", "tom": "High tom"}}"#)
+                .unwrap();
+        assert_eq!(kit.name, "Tiny");
+        assert_eq!(
+            kit.patches,
+            [
+                (KICK, "Low kick".to_string()),
+                (TOM, "High tom".to_string())
+            ]
+        );
+        let patch = |name: &str, kind: &str, pitch: f32| {
+            Patch::parse(&format!(
+                r#"{{"name": "{name}", "for": "{kind}", "params": {{"pitch": {pitch}}}}}"#
+            ))
+            .unwrap()
+        };
+        // A kick and a tom are made the same way, but a kit only takes a
+        // patch of the track's own kind.
+        let library = [
+            patch("High tom", "kick", 99.0),
+            patch("Low kick", "kick", 40.0),
+            patch("High tom", "tom", 200.0),
+        ];
+        let controls = Controls::new();
+        kit.apply(&controls, &library).unwrap();
+        assert_eq!(controls.track_param_named(KICK, "pitch"), Some(40.0));
+        assert_eq!(controls.track_param_named(TOM, "pitch"), Some(200.0));
+        assert!(
+            kit.apply(&controls, &library[..2])
+                .unwrap_err()
+                .contains("High tom")
+        );
+
+        for bad in [
+            r#"{"patches": {"kick": "x"}}"#,
+            r#"{"name": "x"}"#,
+            r#"{"name": "x", "patches": {"keys": "Warm pad"}}"#,
+            r#"{"name": "x", "patches": {"cowbell": "More"}}"#,
+            r#"{"name": "x", "patches": {"kick": 3}}"#,
+            r#"{"name": "x", "patches": {"kick": "a", "kick": "b"}}"#,
+        ] {
+            assert!(Kit::parse(bad).is_err(), "{bad} should not parse");
+        }
     }
 
     #[test]

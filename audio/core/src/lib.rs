@@ -11,7 +11,7 @@
 //! Time is counted in samples, never in wall-clock time or game frames, so a
 //! step lands on the same sample however the output is chopped into blocks.
 //!
-//! The signal path: six tracks (three drums and three instances of one
+//! The signal path: eleven tracks (eight drums and three instances of one
 //! polyphonic synth, see [`params::TRACK_TABLE`]) are mixed, each with its
 //! own level, pan and sends to a shared echo and reverb. Then the whole mix
 //! goes through the tape section, the held stutter, a low-pass filter and a
@@ -24,6 +24,7 @@
 mod controls;
 mod drums;
 mod engine;
+mod fill;
 mod filter;
 mod fx;
 pub mod params;
@@ -34,12 +35,12 @@ mod tape;
 pub mod wav;
 
 pub use controls::{
-    Controls, LIVE_QUEUE, MAX_STEPS, NOTES_PER_STEP, Note, STEPS_PER_BAR, STEPS_PER_BEAT, Snapshot,
-    track_param_index,
+    Controls, LIVE_QUEUE, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, STEPS_PER_BAR,
+    STEPS_PER_BEAT, Snapshot, track_param_index,
 };
 pub use engine::Engine;
 pub use params::{
-    Curve, GlobalParam, HatParam, KickParam, Kind, ParamSpec, SnareParam, SynthParam, TRACK_TABLE,
-    TRACKS, TrackInfo,
+    ClapParam, Curve, DRUM_TRACKS, GlobalParam, HatParam, KickParam, Kind, ParamSpec, SnareParam,
+    SynthParam, TRACK_TABLE, TRACKS, TrackInfo,
 };
 pub use synth::VOICES;

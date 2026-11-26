@@ -1,8 +1,14 @@
 class_name Song
 extends RefCounted
 ## The song as data: tempo, swing, length, key, the engine parameters it sets,
-## and six tracks of notes. It reads and writes the JSON song format that the
-## offline renderer also reads (see docs/specs/02-notes-and-lofi.md).
+## and a track of notes for every track the engine has. It reads and writes
+## the JSON song format that the offline renderer also reads (see
+## docs/specs/02-notes-and-lofi.md, and docs/specs/03-gear-in-the-world.md for
+## what iteration 3 added).
+##
+## Which tracks there are, what they are called and their colours come from
+## the engine's own description (`layout()`), not from a list here: a track
+## added to the engine is a track in every song.
 ##
 ## This is the model. The audio engine only plays it. Reading is free; the
 ## running song (`Music.song`) is changed through `Music`, which also tells
@@ -23,7 +29,13 @@ const TEMPLATE_DIR: String = "res://songs"
 const USER_DIR: String = "user://songs"
 const EXTENSION: String = "json"
 
+## What the engine says its tracks are, read once. See `layout()`.
+static var _layout: Array[Dictionary] = []
+
 var name: String = ""
+## The name of the kit the drums' sounds came from. Only a label, like a
+## track's `patch`: the values are in the tracks' `params`.
+var kit: String = ""
 ## Beats per minute.
 var tempo: float = 120.0
 ## 0 (straight) to 1 (triplet feel).
@@ -42,17 +54,32 @@ var warnings: PackedStringArray = PackedStringArray()
 
 
 func _init() -> void:
-	tracks = [
-		Track.new(&"kick", "KICK", Track.KICK, Color(1.0, 0.36, 0.3)),
-		Track.new(&"snare", "SNARE", Track.SNARE, Color(1.0, 0.75, 0.25)),
-		Track.new(&"hat", "HAT", Track.HAT, Color(0.95, 0.95, 0.6)),
-		Track.new(&"bass", "BASS", Track.SYNTH, Color(0.35, 0.6, 1.0), 24),
-		Track.new(&"keys", "KEYS", Track.SYNTH, Color(0.3, 0.9, 0.75), 48),
-		Track.new(&"lead", "LEAD", Track.SYNTH, Color(0.85, 0.4, 1.0), 60),
-	]
+	for entry: Dictionary in layout():
+		tracks.append(Track.described(entry))
+
+
+## The engine's tracks, in the engine's order: one dictionary each with `id`,
+## `label`, `kind`, `color`, `home_pitch` and `chokes`, as
+## `GrooveboxStream.describe()` lists them. A song has exactly these tracks.
+static func layout() -> Array[Dictionary]:
+	if _layout.is_empty():
+		# Describing needs no sound: this stream is never played.
+		var described: Array = GrooveboxStream.new().describe()["tracks"]
+		for entry: Dictionary in described:
+			_layout.append(entry)
+	return _layout
 
 
 # --- reading ---
+
+
+## The indices of the drum tracks, in order.
+func drum_tracks() -> Array[int]:
+	var found: Array[int] = []
+	for index: int in tracks.size():
+		if tracks[index].is_drum():
+			found.append(index)
+	return found
 
 
 ## The index of a track by its id, or -1.
@@ -141,6 +168,8 @@ func read_json(text: String) -> bool:
 
 	if data.get("name") is String:
 		name = data["name"]
+	if data.get("kit") is String:
+		kit = data["kit"]
 	tempo = _read_number(data, "tempo", tempo, "song")
 	swing = _read_number(data, "swing", swing, "song")
 	var length_read: int = roundi(_read_number(data, "length", length, "song"))
@@ -189,6 +218,8 @@ func to_json() -> String:
 	var lines: PackedStringArray = PackedStringArray(["{"])
 	lines.append('  "format": %d,' % FORMAT)
 	lines.append('  "name": %s,' % JSON.stringify(name))
+	if not kit.is_empty():
+		lines.append('  "kit": %s,' % JSON.stringify(kit))
 	lines.append('  "tempo": %s,' % number_text(tempo))
 	lines.append('  "swing": %s,' % number_text(swing))
 	lines.append('  "length": %d,' % length)
@@ -326,17 +357,22 @@ func _read_track(into: Track, entry: Dictionary) -> void:
 ## ignores pitch and length, so those are not looked at.
 func _as_written(note: Note, fields: Array, drum: bool) -> bool:
 	var kept: bool = note.velocity == roundi(fields[2])
-	if fields.size() == 5:
+	if fields.size() > 4:
 		kept = kept and note.chance == roundi(fields[4])
+	if fields.size() > 5:
+		kept = kept and note.nudge == roundi(fields[5])
+	if fields.size() > 6:
+		kept = kept and note.repeat == roundi(fields[6])
 	if not drum:
 		kept = kept and note.pitch == roundi(fields[1]) and note.length == roundi(fields[3])
 	return kept
 
 
-## A note from its `[step, pitch, velocity, length]` or `[..., chance]` form,
-## clamped into range. Null if it is not that, or starts outside the pattern.
+## A note from its `[step, pitch, velocity, length]` form, which may go on
+## with a chance, a nudge and a repeat count, clamped into range. Null if it
+## is not that, or starts outside the pattern.
 func _read_note(fields: Variant) -> Note:
-	if not fields is Array or fields.size() < 4 or fields.size() > 5:
+	if not fields is Array or fields.size() < 4 or fields.size() > 7:
 		return null
 	for field: Variant in fields:
 		if not is_number(field):
@@ -344,5 +380,9 @@ func _read_note(fields: Variant) -> Note:
 	var step: int = roundi(fields[0])
 	if step < 0 or step >= length:
 		return null
-	var chance: int = roundi(fields[4]) if fields.size() == 5 else Note.MAX_CHANCE
-	return Note.new(step, roundi(fields[1]), roundi(fields[2]), roundi(fields[3]), chance)
+	var chance: int = roundi(fields[4]) if fields.size() > 4 else Note.MAX_CHANCE
+	var nudge: int = roundi(fields[5]) if fields.size() > 5 else 0
+	var repeat: int = roundi(fields[6]) if fields.size() > 6 else 1
+	return Note.new(
+		step, roundi(fields[1]), roundi(fields[2]), roundi(fields[3]), chance, nudge, repeat
+	)
