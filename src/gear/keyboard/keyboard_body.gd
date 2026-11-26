@@ -183,7 +183,6 @@ func _light_keys(mine: Track) -> void:
 	for index: int in keys.size():
 		var key: GearKey = keys[index]
 		var pitch: int = _keyboard.base + index
-		key.held = _keyboard.live.is_holding(_keyboard.track, pitch) or key == _keyboard.active
 		if key.held:
 			key.show_as(1.0, mine.color.lerp(Color.WHITE, 0.3), 1.7)
 		elif playing.has(pitch):

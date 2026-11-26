@@ -22,7 +22,14 @@ extends Focusable
 ## `_press`, letting go `_release`. A knob is turned here, by dragging up and
 ## down, by the wheel, and put back by a double click. Any other part can
 ## take a drag for itself (`_drag`), or let the pointer slide on to the next
-## part (`_slides`). The player's hands go to whatever is touched.
+## part (`_slides`).
+##
+## What is down. Whatever presses a part says so with `hold`, under a name of
+## its own (the pointer, a key of the computer keyboard), and `let_go` when
+## it comes up. That is the one place that knows what is down right now
+## (`held_parts`): a part shows it (`GearPart.held`), and the player's hands
+## put a finger on each (`GearHands`). The pointer's hold is seen to here;
+## an instrument adds the ones its keys make.
 ##
 ## The red button. An instrument that has a `WipeButton` on it gets the
 ## whole of that here: a press or its key arms it and a second one takes
@@ -83,6 +90,8 @@ var close_view: View = View.new(Vector3(0.0, 2.0, 0.7), Vector3(0.0, 1.0, 0.0), 
 var room_view: View = View.new(Vector3(0.0, 1.8, 0.8), Vector3(0.0, 1.3, -2.5), 70.0, 0.0)
 
 var _parts: Dictionary[String, GearPart] = {}
+## The parts that are down, by the name of what holds them down.
+var _holds: Dictionary[Variant, Array] = {}
 var _rig: CameraRig = null
 ## Shift and Ctrl as their own key events last left them.
 var _shift_key: bool = false
@@ -199,12 +208,69 @@ func capture_point(id: String) -> Vector2:
 	return point_of(id.trim_prefix(prefix))
 
 
+# --- what is down ---
+
+
+## Something goes down on one part or several (a chord) and stays until
+## `let_go` is called with the same name. `what` is whatever the caller
+## likes: the pointer, a key of the computer keyboard. Holding again under
+## the same name moves the hold. The parts show that they are down, and a
+## finger goes to each.
+func hold(what: Variant, parts: Array[GearPart]) -> void:
+	var before: Array = _holds.get(what, [])
+	_holds[what] = parts.filter(func(part: GearPart) -> bool: return part != null)
+	for part: GearPart in _holds[what]:
+		part.held = true
+		if hands != null:
+			hands.touched(part)
+	for part: GearPart in before:
+		part.held = is_held(part)
+
+
+## It comes back up.
+func let_go(what: Variant) -> void:
+	var before: Array = _holds.get(what, [])
+	_holds.erase(what)
+	for part: GearPart in before:
+		part.held = is_held(part)
+
+
+## Everything comes up, except what the pointer is still down on.
+func let_go_of_everything() -> void:
+	for what: Variant in _holds.keys():
+		if active == null or not is_same(what, POINTER):
+			let_go(what)
+
+
+## Every part that is down right now, whatever holds it down, each once.
+func held_parts() -> Array[GearPart]:
+	var down: Array[GearPart] = []
+	for parts: Array in _holds.values():
+		for part: GearPart in parts:
+			if not down.has(part):
+				down.append(part)
+	return down
+
+
+func is_held(part: GearPart) -> bool:
+	for parts: Array in _holds.values():
+		if parts.has(part):
+			return true
+	return false
+
+
+## A part is worked for a moment with nothing held down: the wheel over a
+## knob, a key that stands for a button. A finger is seen going to it.
+func poke(poked: GearPart) -> void:
+	if poked != null and hands != null and focused and not looking_at_room:
+		hands.touched(poked)
+
+
 ## The pointer, or anything standing in for it, goes down on a part.
 func press(pressed: GearPart, double_click: bool = false) -> void:
 	release()
 	active = pressed
-	pressed.held = true
-	hands.touch(POINTER, pressed.touch_point())
+	hold(POINTER, [pressed])
 	var knob: GearKnob = pressed as GearKnob
 	if wipe != null and pressed != wipe:
 		wipe.disarm()
@@ -220,12 +286,11 @@ func press(pressed: GearPart, double_click: bool = false) -> void:
 func release() -> void:
 	if active == null:
 		return
-	var let_go: GearPart = active
+	var up: GearPart = active
 	active = null
-	let_go.held = false
-	hands.lift(POINTER)
-	if not let_go is GearKnob:
-		_release(let_go)
+	let_go(POINTER)
+	if not up is GearKnob:
+		_release(up)
 
 
 # --- focus ---
@@ -249,6 +314,7 @@ func leave(player: Player, rig: CameraRig) -> void:
 	if wipe != null:
 		wipe.disarm()
 	_hover(null)
+	let_go_of_everything()
 	hands.lift_all()
 	hands.visible = false
 	focused = false
@@ -331,6 +397,7 @@ func _wipe_key(event: InputEvent) -> bool:
 		return false
 	if event.is_action_pressed(Controls.WIPE) and not looking_at_room:
 		_push_wipe()
+		poke(wipe)
 		return true
 	if event.is_pressed() and not event.is_echo():
 		wipe.disarm()
@@ -365,6 +432,7 @@ func _mouse_button(button: InputEventMouseButton) -> bool:
 	var over: GearPart = part_at(button.position)
 	if over != null:
 		_wheel(over, notches, button.shift_pressed)
+		poke(over)
 	return over != null
 
 

@@ -40,6 +40,20 @@ const PAGE: StringName = &"page"
 const CONFIRM_MSEC: int = 2500
 ## What the screen asks while the red button is armed.
 const WIPE_QUESTION: String = "WIPE EVERY DRUM HIT?"
+## The button or knob each key of the computer keyboard stands for, by its
+## action: a finger goes to it when the key is pressed.
+const KEY_PARTS: Dictionary[StringName, String] = {
+	Controls.PLAY_TOGGLE: "play",
+	Controls.RECORD: "record",
+	Controls.ROLL_LATCH: "roll",
+	Controls.ROLL_SLOWER: "rate",
+	Controls.ROLL_FASTER: "rate",
+	Controls.FOLLOW_TOGGLE: "follow",
+	Controls.LENGTH_TOGGLE: "length",
+	Controls.ERASE: "clear",
+	Controls.PAGE_PREV: "page:-1",
+	Controls.PAGE_NEXT: "page:1",
+}
 ## How hard new hits are, from softest to hardest: what C and V step through.
 const STAMPS: Array[int] = [BeatWriter.GHOST, BeatWriter.PLAIN, BeatWriter.ACCENT]
 
@@ -106,7 +120,7 @@ func _init() -> void:
 	_build_dials()
 	var rest: float = DrumBody.TABLE_TOP + 0.015
 	var front: float = DrumBody.NEAR + 0.035
-	hands = GearHands.new(Vector3(-0.5, rest, front), Vector3(0.5, rest, front), 0.95)
+	hands = GearHands.new(Vector3(-0.5, rest, front), Vector3(0.5, rest, front))
 	hands.visible = false
 	add_child(hands)
 	_build_actions()
@@ -305,6 +319,11 @@ func _key(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
 	if key != null and _play_from_typing(key):
 		return true
+	# Shift and Ctrl are ACCENT and GHOST held down.
+	if key != null and not key.echo and key.physical_keycode == KEY_SHIFT:
+		_hold_while(KEY_SHIFT, key.pressed, "accent")
+	elif key != null and not key.echo and key.physical_keycode == KEY_CTRL:
+		_hold_while(KEY_CTRL, key.pressed, "ghost")
 	# With LENGTH lit the number keys are bars, not what the pads show.
 	if pager.length_key(event) or _held_keys(event):
 		return true
@@ -313,8 +332,25 @@ func _key(event: InputEvent) -> bool:
 			if action != Controls.ERASE:
 				_armed_until = 0
 			_actions[action].call()
+			poke(part(_part_for(action)))
 			return true
 	return false
+
+
+## The id of the part a key stands for right now, by its action, or "".
+func _part_for(action: StringName) -> String:
+	match action:
+		Controls.VOICE_MUTE:
+			return "mute:%d" % voice
+		Controls.VOICE_SOLO:
+			return "solo:%d" % voice
+		Controls.BAR_PREV, Controls.BAR_NEXT:
+			return "bar:%d" % pager.bar()
+		Controls.VELOCITY_DOWN, Controls.VELOCITY_UP:
+			if _stamp == BeatWriter.PLAIN:
+				return ""
+			return "accent" if _stamp == BeatWriter.ACCENT else "ghost"
+	return KEY_PARTS.get(action, "")
 
 
 ## The keys that do something for as long as they are down: the fill, and
@@ -322,6 +358,7 @@ func _key(event: InputEvent) -> bool:
 func _held_keys(event: InputEvent) -> bool:
 	if event.is_action(Controls.FILL_HOLD) and not event.is_echo():
 		Music.set_fill(event.is_pressed())
+		_hold_while(Controls.FILL_HOLD, event.is_pressed(), "fill")
 		return true
 	for index: int in Controls.HIT_MODES.size():
 		if not event.is_action(Controls.HIT_MODES[index]) or event.is_echo():
@@ -330,8 +367,18 @@ func _held_keys(event: InputEvent) -> bool:
 			_mode_key_down(index)
 		else:
 			_mode_key_up(index)
+		_hold_while(Controls.HIT_MODES[index], event.is_pressed(), "mode:%d" % index)
 		return true
 	return false
+
+
+## A key that is a button for as long as it is down: the button is down
+## with it, with a finger on it.
+func _hold_while(what: Variant, down: bool, id: String) -> void:
+	if down:
+		hold(what, [part(id)])
+	else:
+		let_go(what)
 
 
 func _focus_changed() -> void:
@@ -397,10 +444,10 @@ func _play_from_typing(key: InputEventKey) -> bool:
 		return false
 	if key.pressed and not key.echo and index < body.lives.size():
 		_play(key.physical_keycode, index)
-		hands.touch(key.physical_keycode, body.lives[index].touch_point())
+		hold(key.physical_keycode, [body.lives[index]])
 	elif not key.pressed:
 		_stop(key.physical_keycode)
-		hands.lift(key.physical_keycode)
+		let_go(key.physical_keycode)
 	return true
 
 
@@ -437,7 +484,7 @@ func _let_go() -> void:
 	for what: Variant in _rolls.keys():
 		_stop(what)
 	live.release_all()
-	hands.lift_all()
+	let_go_of_everything()
 	Music.set_fill(false)
 	step_hand.let_go()
 	_armed_until = 0
