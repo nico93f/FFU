@@ -50,3 +50,10 @@ jolt_physics_3d/simulation/sleep_velocity_threshold=0.05
 [rendering]
 
 limits/global_shader_variables/buffer_size=262144
+
+[shader_globals]
+
+crowd_glow={
+"type": "float",
+"value": 0.0
+}

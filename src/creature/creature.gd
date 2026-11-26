@@ -27,6 +27,11 @@ extends Node3D
 ## Longer frames than this are animated as if they were this long: the
 ## springs below fall over on a long step.
 const MAX_DELTA: float = 1.0 / 30.0
+## A creature that is not `fine` is far away and run less often: it may take
+## steps this long. Its springs are sloppier for it, which nobody can see
+## from there, and the fastest of them (a reaching hand) is slowed to bear
+## it.
+const MAX_DELTA_COARSE: float = 1.0 / 15.0
 ## Moved further than this in one frame, it was put somewhere, not walked.
 const TELEPORT: float = 2.0
 
@@ -107,6 +112,11 @@ var self_driven: bool = true:
 ## halves what a creature that nobody is close to costs. More than 2 at 60
 ## frames a second and it starts to move in slow motion (see `MAX_DELTA`).
 var update_every: int = 1
+## False leaves out what cannot be seen from far away: the eyes do not look
+## about or blink, and antennae, tails and the like hold still. About a
+## sixth cheaper, and it may then be run as seldom as fifteen times a second
+## without falling behind.
+var fine: bool = true
 ## Off the floor: the legs dangle and kick, and landing squashes.
 var airborne: bool = false
 ## Sitting: the hips rest `seat_height` above the floor and the legs dangle.
@@ -114,6 +124,10 @@ var seated: bool = false
 var seat_height: float = 0.5
 ## Walks on the spot as if moving at this velocity, in its own space.
 var treadmill: Vector3 = Vector3.ZERO
+
+## Whether it is looking at something it was told to (`watch`), and not
+## about as it pleases. For reading.
+var watching: bool = false
 
 ## How it is moving, for motions to read. Velocities are metres a second in
 ## the world; `walk` is 0 standing to 1 at full walking speed; `turn_rate`
@@ -160,6 +174,9 @@ var _gait: float = 0.0
 var _lead: int = 0
 var _was_moving: bool = false
 var _still: float = 0.0
+## Every foot is planted and none wants to step, and where it stood then.
+var _feet_rest: bool = false
+var _rest_here: Transform3D
 var _support: Vector3
 
 var _hips: Vector3
@@ -174,7 +191,6 @@ var _squash_speed: float = 0.0
 var _wobble: Vector2
 var _wobble_speed: Vector2
 
-var _watching: bool = false
 var _watch_point: Vector3
 var _wander: Vector2
 var _wander_in: float = 0.0
@@ -241,13 +257,13 @@ func remove_motion(motion: CreatureMotion) -> void:
 ## Look at a point in the world, with the head and the eyes, until told
 ## otherwise.
 func watch(point: Vector3) -> void:
-	_watching = true
+	watching = true
 	_watch_point = point
 
 
 ## Stop watching: look around as it pleases.
 func look_around() -> void:
-	_watching = false
+	watching = false
 
 
 ## Send a hand to a point in the world and keep it there, the arm stretching
@@ -320,6 +336,15 @@ func crown() -> Vector3:
 	return _frames[-1] * Vector3(0.0, recipe.segments[-1].size.y, 0.0)
 
 
+## -1 for a left arm or leg, 1 for a right one, 0 for a leg in the middle.
+func arm_side(hand: int) -> float:
+	return _arms[hand].side
+
+
+func leg_side(leg: int) -> float:
+	return _legs[leg].side
+
+
 ## How brightly it shines by itself. The recipe's own glow is where it starts.
 func set_glow(glow: float) -> void:
 	for part: GeometryInstance3D in _glowing:
@@ -331,6 +356,7 @@ func set_glow(glow: float) -> void:
 func settle() -> void:
 	var here: Transform3D = _here()
 	_placed = true
+	_feet_rest = false
 	_last_origin = here.origin
 	_last_yaw = here.basis.get_euler().y
 	_body_velocity = Vector3.ZERO
@@ -358,7 +384,7 @@ func settle() -> void:
 
 ## Move everything on by `delta` seconds.
 func advance(delta: float) -> void:
-	delta = minf(delta, MAX_DELTA)
+	delta = minf(delta, MAX_DELTA if fine else MAX_DELTA_COARSE)
 	if delta <= 0.0:
 		return
 	_time += delta
@@ -378,7 +404,8 @@ func advance(delta: float) -> void:
 	_move_head(back, delta)
 	_place_legs(back)
 	_move_arms(here, back, delta)
-	_move_extras(delta)
+	if fine:
+		_move_extras(delta)
 
 
 # --- the animation ---
@@ -437,6 +464,12 @@ func _step_legs(here: Transform3D, back: Transform3D, delta: float) -> void:
 		return
 	var free: bool = airborne or _seat > 0.5
 	var moving: bool = speed > MOVING or absf(turn_rate) > TURNING
+	# Standing where it stood, on feet that have settled: nothing has
+	# changed, and most of a crowd is doing just that.
+	if _feet_rest and not moving and not free and here == _rest_here and treadmill == Vector3.ZERO:
+		_still += delta
+		return
+	_feet_rest = false
 	var cadence: float = _cadence()
 	if moving and not _was_moving:
 		# Set off at once, with the other foot from last time.
@@ -522,6 +555,9 @@ func _step_legs(here: Transform3D, back: Transform3D, delta: float) -> void:
 	if standing > 0:
 		_support /= standing
 		_support.y = 0.0
+	if standing == _legs.size() and stepping == 0 and not moving and _still > SETTLE_AFTER:
+		_feet_rest = true
+		_rest_here = here
 
 
 ## A foot comes down: the hips dip, and the hands jump.
@@ -657,7 +693,7 @@ func _frame_body() -> void:
 func _move_head(back: Transform3D, delta: float) -> void:
 	var yaw: float = 0.0
 	var pitch: float = 0.0
-	if _watching:
+	if watching:
 		var to: Vector3 = back * _watch_point - _frames[-1].origin
 		to.y -= recipe.segments[-1].size.y * 0.5
 		yaw = atan2(-to.x, -to.z)
@@ -686,6 +722,8 @@ func _move_head(back: Transform3D, delta: float) -> void:
 		* delta
 	)
 	_head += _head_speed * delta
+	if not fine:
+		return
 
 	# The eyes get there first.
 	var look: Vector2 = Vector2(
@@ -763,7 +801,7 @@ func _move_arms(here: Transform3D, back: Transform3D, delta: float) -> void:
 		var ring: float = HAND_RING
 		if arm.reaching:
 			goal = arm.reach_at
-			fast = REACH_FAST
+			fast = REACH_FAST if fine else minf(REACH_FAST, 1.3 / delta)
 			ring = REACH_RING
 		else:
 			var length: float = recipe.arm_length

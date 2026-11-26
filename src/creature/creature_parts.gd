@@ -22,6 +22,12 @@ const PUPIL: StringName = &"pupil"
 const WHITE: StringName = &"white"
 const DARK: StringName = &"dark"
 const SKIN: StringName = &"skin"
+const SHINE: StringName = &"shine"
+const FADE: StringName = &"fade"
+const FACETS: StringName = &"facets"
+## How much a box's edges are picked out, so that it reads as a box where
+## nothing lights it but its own glow.
+const BOX_FACETS: float = 0.35
 
 ## How round things are. A creature is a dozen or so of these, and a crowd is
 ## hundreds of creatures.
@@ -60,6 +66,8 @@ static func blob(
 	made.set_instance_shader_parameter(GLOW, glow)
 	if taper != 0.0:
 		made.set_instance_shader_parameter(TAPER, taper)
+	if shape == CreatureRecipe.Shape.BOX:
+		made.set_instance_shader_parameter(FACETS, BOX_FACETS)
 	if split > 0.0:
 		made.set_instance_shader_parameter(TINT_LOW, low)
 		made.set_instance_shader_parameter(SPLIT, split - 0.5)

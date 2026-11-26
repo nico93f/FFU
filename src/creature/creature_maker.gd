@@ -8,6 +8,9 @@ extends RefCounted
 ## What can come out is decided by `CreatureRanges`. Changing a range, or the
 ## order things are drawn in below, changes what every seed gives.
 
+## Eyes this far apart, against their own width, touch.
+const TOUCHING: float = 0.9
+
 
 static func random(seed: int, ranges: CreatureRanges = null) -> CreatureRecipe:
 	if ranges == null:
@@ -121,7 +124,19 @@ static func _face(
 	elif recipe.eye_layout == CreatureRecipe.EyeLayout.STACK:
 		# One above the other, they have to fit up the face instead.
 		room = 1.5 * recipe.segments[-1].size.y / head
-	size = minf(size, room / (4.0 * gap * maxi(across, 1)))
+	var fits: float = room / (4.0 * gap * maxi(across, 1))
+	if fits < ranges.eye_least:
+		# Too many for this face at that distance apart: closer together,
+		# and if they were one above the other, side by side.
+		if (
+			recipe.eye_layout == CreatureRecipe.EyeLayout.STACK
+			and ranges.eye_layouts.has(CreatureRecipe.EyeLayout.ROW)
+		):
+			recipe.eye_layout = CreatureRecipe.EyeLayout.ROW
+			room = 1.9
+		gap = clampf(room / (4.0 * ranges.eye_least * maxi(across, 1)), TOUCHING, gap)
+		fits = room / (4.0 * gap * maxi(across, 1))
+	size = minf(size, fits)
 	recipe.eye_radius = head * size
 	recipe.eye_spread = 4.0 * size * gap
 	recipe.eye_height = _in(rng, ranges.eye_height)
@@ -131,6 +146,8 @@ static func _face(
 	recipe.pupil = _in(rng, ranges.pupil)
 	if rng.randf() < ranges.lid_chance:
 		recipe.lid = _in(rng, ranges.lid)
+		if size < ranges.lid_least:
+			recipe.lid = 0.0
 	if rng.randf() < ranges.derp_chance:
 		recipe.derp = _in(rng, ranges.derp)
 	recipe.stalk = head * _in(rng, ranges.stalk)

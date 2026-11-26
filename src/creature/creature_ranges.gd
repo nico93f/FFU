@@ -90,6 +90,14 @@ var eye_layouts: Array[CreatureRecipe.EyeLayout] = [
 var eye_size: Vector2 = Vector2(0.1, 0.3)
 ## The gap between neighbouring eyes: 1 they touch, 2 an eye's width apart.
 var eye_gap: Vector2 = Vector2(0.95, 1.9)
+## Many eyes on a small face: they are moved together, and a stack of them
+## laid out as a row instead, before any is made smaller than this against
+## the head's width. Below about 0.07 an eye is a dot and a row of them a
+## seam. 0 lets them shrink as far as they must.
+var eye_least: float = 0.075
+## Eyes smaller than this, against the head's width, never have sleepy
+## lids: on a small eye a lid is all there is to see.
+var lid_least: float = 0.1
 ## How high on the head, as an angle up from straight ahead.
 var eye_height: Vector2 = Vector2(-0.05, 0.6)
 ## 0 sunk half into the head, 1 standing half out of it.

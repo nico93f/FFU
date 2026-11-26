@@ -74,10 +74,12 @@ const LENGTH_BUTTON: Vector3 = Vector3(0.086, 0.01, 0.05)
 const LENGTH_X: float = 0.395
 ## The page buttons of the knobs, and at the far left of their row (a
 ## little above it, clear of the step pads' lettering) the red button that
-## starts a new song.
+## wipes its tracks.
 const PAGE_X: float = -0.555
-const NEW_SONG_X: float = -0.7
-const NEW_SONG_Z: float = KNOB_Z - 0.014
+const WIPE_X: float = -0.7
+## What is printed on the red button under WIPE: what it empties.
+const WIPES: String = "SYNTHS"
+const WIPE_Z: float = KNOB_Z - 0.014
 const KNOB_PITCH: float = SCREEN_SIZE.x / KnobPages.SLOTS
 const KNOB_RADIUS: float = 0.03
 
@@ -181,7 +183,6 @@ func _light_keys(mine: Track) -> void:
 	for index: int in keys.size():
 		var key: GearKey = keys[index]
 		var pitch: int = _keyboard.base + index
-		key.held = _keyboard.live.is_holding(_keyboard.track, pitch) or key == _keyboard.active
 		if key.held:
 			key.show_as(1.0, mine.color.lerp(Color.WHITE, 0.3), 1.7)
 		elif playing.has(pitch):
@@ -376,7 +377,7 @@ func _build_steps() -> void:
 
 
 ## Left of the screen: which track, which sound, which octave, which page of
-## knobs, and the red button that starts a new song.
+## knobs, and the red button that wipes the keyboard's tracks.
 func _build_left() -> void:
 	var synths: Array[int] = _keyboard.synth_tracks()
 	var numbers: PackedStringArray = PackedStringArray()
@@ -394,10 +395,10 @@ func _build_left() -> void:
 	_caption("OCTAVE", "Z X", Vector2(-SIDE_X + 0.08, ROW_B_Z))
 	_pair("page", "<", ">", PAGE_X, KNOB_Z)
 	_caption("KNOBS", ", .", Vector2(PAGE_X, KNOB_Z))
-	_keyboard.add_part(NewSongButton.new(), panel, Vector3(NEW_SONG_X, 0.0, NEW_SONG_Z))
-	_print(NewSongButton.KEY_HINT, Vector2(NEW_SONG_X, NEW_SONG_Z - CAPTION), GearLook.HINT)
-	var under: float = NEW_SONG_Z + NewSongButton.SIZE.z / 2.0 + 0.014
-	_print(NewSongButton.UNDER, Vector2(NEW_SONG_X, under), GearLook.INK, 0, 0.011)
+	_keyboard.add_part(WipeButton.new(WIPES), panel, Vector3(WIPE_X, 0.0, WIPE_Z))
+	_print(WipeButton.KEY_HINT, Vector2(WIPE_X, WIPE_Z - CAPTION), GearLook.HINT)
+	var under: float = WIPE_Z + WipeButton.SIZE.z / 2.0 + 0.014
+	_print(WipeButton.UNDER, Vector2(WIPE_X, under), GearLook.INK, 0, 0.011)
 
 
 ## Right of the screen: transport, the chord helper, and the three knobs of

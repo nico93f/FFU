@@ -385,11 +385,22 @@ func remove_note(track: int, at_step: int, midi_pitch: int = Note.DRUM_PITCH) ->
 
 ## Take away every note of a track.
 func clear_track(track: int) -> void:
-	if not _has_track(track):
-		return
-	song.tracks[track].clear()
-	_stream.clear_track(track)
-	song_changed.emit()
+	clear_tracks([track])
+
+
+## Take away every note of several tracks at once, in every bar: what the
+## red button of an instrument does to the tracks it writes. Nothing else
+## about the song changes, and `song_changed` is emitted once. Tracks the
+## song does not have are skipped.
+func clear_tracks(tracks: Array[int]) -> void:
+	var cleared: bool = false
+	for track: int in tracks:
+		if _has_track(track):
+			song.tracks[track].clear()
+			_stream.clear_track(track)
+			cleared = true
+	if cleared:
+		song_changed.emit()
 
 
 ## Change the pattern length, in steps. Notes past a shorter end are kept, not

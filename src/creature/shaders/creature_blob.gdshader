@@ -13,17 +13,37 @@ instance uniform float split = -1.0;
 instance uniform float taper = 0.0;
 // How much it shines by itself, so that it reads in a dark room.
 instance uniform float glow = 0.3;
+// How much of the crowd's glow it takes on top of its own. The crowd's glow
+// is one number for everybody in it (`crowd_glow`, set by `Crowd`), so a
+// thousand guests brighten with one call. The player takes none.
+instance uniform float shine = 0.0;
+// How much of it is there: below 1 it is drawn full of holes, so that what
+// is behind it shows through.
+instance uniform float fade = 1.0;
+// For a box, whose faces would each be one flat colour by their own glow:
+// how much lighter its edges are, and how much darker it gets towards the
+// bottom. 0, the usual, leaves it alone.
+instance uniform float facets = 0.0;
+global uniform float crowd_glow;
 
 varying float height;
+varying vec3 place;
 
 void vertex() {
 	height = VERTEX.y;
+	place = VERTEX;
 	float reach = dot(NORMAL.xz, VERTEX.xz);
 	VERTEX.xz *= 1.0 - taper * VERTEX.y * 2.0;
 	NORMAL = normalize(NORMAL + vec3(0.0, 2.0 * taper * reach, 0.0));
 }
 
 void fragment() {
+	if (fade < 0.995) {
+		float holes = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (fade <= holes) {
+			discard;
+		}
+	}
 	vec3 colour = mix(tint_low, tint, smoothstep(split - 0.004, split + 0.004, height));
 	ALBEDO = colour;
 	ROUGHNESS = 0.6;
@@ -31,5 +51,15 @@ void fragment() {
 	// as round even where no lamp reaches it.
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = colour * glow * (0.62 + 0.38 * up + rim * 0.5);
+	float lit = 0.62 + 0.38 * up + rim * 0.5;
+	if (facets > 0.0) {
+		// How far it is to the nearest edge of the unit box: the middle one
+		// of the three distances to its faces.
+		vec3 in_from = 0.5 - abs(place);
+		float least = min(in_from.x, min(in_from.y, in_from.z));
+		float most = max(in_from.x, max(in_from.y, in_from.z));
+		float to_edge = in_from.x + in_from.y + in_from.z - least - most;
+		lit *= 1.0 + facets * (1.0 - smoothstep(0.0, 0.07, to_edge)) - facets * (0.5 - height) * 0.6;
+	}
+	EMISSION = colour * (glow + crowd_glow * shine) * lit;
 }

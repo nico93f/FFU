@@ -9,8 +9,8 @@ extends Instrument
 ## writes what is played; sixteen step pads write and fix notes a step at a
 ## time; eight knobs page through every parameter the engine has for the
 ## track, with names and values on the screen. LENGTH and a bar button set
-## how many bars the pattern has (`BarPager`), and a red button starts a new
-## song (`NewSongButton`).
+## how many bars the pattern has (`BarPager`), and a red button takes every
+## note of the synth tracks away (`WipeButton`).
 ##
 ## This class is what the parts do. The object and its lights are
 ## `KeyboardBody`, the screen `KeyboardScreen`, writing by steps `StepWriter`,
@@ -47,6 +47,22 @@ const KEY_VELOCITY: int = 10
 const CONFIRM_MSEC: int = 2500
 ## How long a note written on a step is heard for, in steps.
 const PREVIEW_STEPS: int = 2
+## The button each key of the computer keyboard stands for, by its action:
+## a finger goes to it when the key is pressed.
+const KEY_PARTS: Dictionary[StringName, String] = {
+	Controls.PLAY_TOGGLE: "play",
+	Controls.RECORD: "record",
+	Controls.OCTAVE_DOWN: "octave:-1",
+	Controls.OCTAVE_UP: "octave:1",
+	Controls.VELOCITY_DOWN: "note:0",
+	Controls.VELOCITY_UP: "note:0",
+	Controls.LENGTH_TOGGLE: "length",
+	Controls.ERASE: "clear",
+	Controls.SOUND_PREV: "sound:-1",
+	Controls.SOUND_NEXT: "sound:1",
+	Controls.PAGE_PREV: "page:-1",
+	Controls.PAGE_NEXT: "page:1",
+}
 
 ## The track it plays, as an index into the song's tracks.
 var track: int = 0
@@ -164,6 +180,11 @@ func synth_tracks() -> Array[int]:
 	return found
 
 
+## The red button empties every synth track, not only the one being played.
+func wipes() -> Array[int]:
+	return synth_tracks()
+
+
 ## Point the keyboard at a track of the song, by its index there.
 func choose_track(index: int) -> void:
 	if index == track or not index in synth_tracks():
@@ -260,12 +281,26 @@ func _key(event: InputEvent) -> bool:
 	for index: int in mini(Controls.TRACKS.size(), synth_tracks().size()):
 		if event.is_action_pressed(Controls.TRACKS[index]):
 			choose_track(synth_tracks()[index])
+			poke(part("track:%d" % index))
 			return true
 	for action: StringName in _actions:
 		if event.is_action_pressed(action, action in Controls.REPEATING):
 			_actions[action].call()
+			poke(part(_part_for(action)))
 			return true
 	return false
+
+
+## The id of the button a key stands for right now, by its action, or "".
+func _part_for(action: StringName) -> String:
+	if action == Controls.CHORD_NEXT:
+		# The chord's own button, or the last one, which the key turns off.
+		return "chord:%d" % (chord if chord > 0 else SongKey.NINTH)
+	if action in [Controls.STEP_WRITE, Controls.STEP_PREV, Controls.STEP_NEXT]:
+		if writer.step == StepWriter.NONE:
+			return ""
+		return "step:%d" % (writer.step % Song.STEPS_PER_BAR)
+	return KEY_PARTS.get(action, "")
 
 
 func _focus_changed() -> void:
@@ -286,12 +321,10 @@ func _play_from_typing(key: InputEventKey) -> bool:
 	if semitone < 0 or key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
 		return false
 	if key.pressed and not key.echo:
-		var pitch: int = base + TYPING_FROM + semitone
-		_key_down(code, pitch)
-		hands.touch(code, _where(pitch))
+		_key_down(code, base + TYPING_FROM + semitone)
 	elif not key.pressed:
 		live.stop(code)
-		hands.lift(code)
+		let_go(code)
 	return true
 
 
@@ -299,39 +332,32 @@ func _play_from_typing(key: InputEventKey) -> bool:
 ## (`what` says which, so it can be let go again). Live, it sounds until it
 ## comes up, and is recorded if record is on. With a step chosen it is
 ## written on the step instead, or taken off it.
+##
+## Either way every key it stands for is down for as long as it is held: one
+## key, or with the chord helper on each key of the chord, a finger on each.
 func _key_down(what: Variant, pitch: int) -> void:
 	if pitch > Note.MAX_PITCH:
-		return
-	if writer.step == StepWriter.NONE:
-		live.start(what, track, pitch, writer.velocity, chord)
 		return
 	var pitches: PackedInt32Array = PackedInt32Array([pitch])
 	if chord > 0:
 		pitches = Music.song.key.chord(pitch, chord)
+	var keys: Array[GearPart] = []
+	for each: int in pitches:
+		var key: GearPart = part(key_id(each))
+		if key != null:
+			keys.append(key)
+	hold(what, keys)
+	if writer.step == StepWriter.NONE:
+		live.start(what, track, pitch, writer.velocity, chord)
+		return
 	writer.toggle(track, pitches)
 	for each: int in pitches:
 		Music.preview_note(track, each, writer.velocity, PREVIEW_STEPS)
 
 
-## Where a hand goes to play a pitch: its key, or the middle of the chord it
-## makes.
-func _where(pitch: int) -> Vector3:
-	var pitches: PackedInt32Array = PackedInt32Array([pitch])
-	if chord > 0:
-		pitches = Music.song.key.chord(pitch, chord)
-	var sum: Vector3 = Vector3.ZERO
-	var count: int = 0
-	for each: int in pitches:
-		var key: GearPart = part(key_id(each))
-		if key != null:
-			sum += key.touch_point()
-			count += 1
-	return sum / count if count > 0 else hands.fingertip(1)
-
-
 func _let_go() -> void:
 	live.release_all()
-	hands.lift_all()
+	let_go_of_everything()
 
 
 # --- the buttons ---
