@@ -42,6 +42,7 @@ The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-s
 - 2026-11-25: iteration 1 committed (`25233ae`). The user played it and liked it as a starting point.
 - 2026-11-25: iteration 2 specified and started. See the spec's own "Status" section for its work packages.
 - 2026-11-25: iteration 2, package A done: the engine plays real notes (pitch, velocity, length, chance) over 1 to 4 bars with swing on six tracks, through a polyphonic synth and parameterised drums, with reverb and a tape section; every parameter is named and described by the engine; `tools/render.sh` renders song files and prints mix numbers; first patches and three songs exist. Verified by tests and renders only. Nobody has listened to it yet, and the game still shows the first prototype's one-bar panel on top of it. Next: package B.
+- 2026-11-25: iteration 2, package B done: the game's song is real data (`Song`, `Track`, `Note`, a key with a chord helper), loaded from and saved to the JSON song format, with patches; `Music` drives the whole engine API (parameters by name, live notes, live recording) and the game boots into `songs/lofi.json`. In the room the crowd now glows with the keys. Verified by tests through the real engine and by screenshots. Nobody has listened to it or played it by hand yet; the panel is still the first prototype's, adapted to keep working. Next: package C, which builds on the interface documented in the spec under "The game-side interface".
 
 ## Phase 2: real levels (later)
 
@@ -62,3 +63,4 @@ Ideas that have come up and are not scheduled. See `docs/vision.md` for the bigg
 Things the user has said are far ahead of the plan. Do not design for them, build towards them or bring them up.
 
 - Connecting real hardware to the game: MIDI keyboards, the user's electronic drum kit, controllers. "Gear" in the vision means instruments inside the game.
+- Everything around the songwriting: the game loop, story, characters and their personalities (including the sidekick idea), cutscenes, dialogue. The user: "we are focusing 100% on the part of the game where you are focused in the songwriting and composition, that's our core, all the things around will appear eventually."

@@ -1,12 +1,16 @@
 class_name Dancer
 extends StaticBody3D
-## A party guest made of primitives. Hops on the beat, jumps on the kick, and
-## stands around looking bored when the music stops.
+## A party guest made of primitives. Hops on the beat, jumps on the kick, glows
+## with the chords of the keys, and stands around looking bored when the music
+## stops.
 
 const RADIUS: float = 0.3
+const GLOW: float = 0.35
+const KEYS_GLOW: float = 1.1
 
 var _figure: Node3D
 var _head: Node3D
+var _skin: StandardMaterial3D
 var _height: float
 var _phase: float
 var _sway: float
@@ -28,15 +32,15 @@ func _init(color: Color, height: float, phase: float) -> void:
 
 	_figure = Node3D.new()
 	add_child(_figure)
-	var skin: StandardMaterial3D = Shapes.paint(color, 0.35, 0.5)
-	var torso: MeshInstance3D = Shapes.capsule(RADIUS, height * 0.75, skin)
+	_skin = Shapes.paint(color, GLOW, 0.5)
+	var torso: MeshInstance3D = Shapes.capsule(RADIUS, height * 0.75, _skin)
 	torso.position.y = height * 0.4
 	_figure.add_child(torso)
 
 	_head = Node3D.new()
 	_head.position.y = height * 0.88
 	_figure.add_child(_head)
-	_head.add_child(Shapes.sphere(RADIUS * 0.85, skin))
+	_head.add_child(Shapes.sphere(RADIUS * 0.85, _skin))
 	for side: float in [-1.0, 1.0]:
 		var eye: MeshInstance3D = Shapes.sphere(0.07, Shapes.paint(Color.WHITE, 1.2))
 		eye.position = Vector3(side * 0.1, 0.04, -RADIUS * 0.72)
@@ -52,3 +56,4 @@ func _process(delta: float) -> void:
 	_figure.rotation.z = sin(Music.bar_phase * TAU * 2.0 + _phase * TAU) * 0.14 * _sway * _energy
 	_figure.scale.y = 1.0 - Music.level(&"kick") * 0.06 * _energy
 	_head.rotation.x = sin(beat * TAU) * 0.25 * _energy
+	_skin.emission_energy_multiplier = GLOW + Music.level(&"keys") * KEYS_GLOW

@@ -3,8 +3,13 @@ extends Control
 ## The groovebox as you play it when seated: track tabs, a step grid, knobs,
 ## transport and the held effect. Drawn entirely in code.
 ##
-## Drum tracks share one grid, a row each. A melodic track gets a note grid:
-## one note per step, low notes at the bottom, every row already in key.
+## Drum tracks share one grid, a row each. A synth track gets a note grid: the
+## notes of the song's key, low notes at the bottom, one bar at a time.
+##
+## This is still the first prototype's panel, kept working on top of the real
+## note model until the core groovebox replaces it. It shows only notes that
+## are in the key and in the track's home register, and writes only short
+## notes at one velocity.
 
 enum Drag { NONE, PAINT, KNOB }
 
@@ -32,23 +37,39 @@ const TEXT: Color = Color(1.0, 1.0, 1.0, 0.92)
 const DIM_TEXT: Color = Color(1.0, 1.0, 1.0, 0.5)
 const FX_COLOR: Color = Color(0.3, 1.0, 0.9)
 const FONT_SIZE: int = 14
+const STEPS: int = Song.STEPS_PER_BAR
+## Rows of the note grid: this many notes of the key, up from the track's
+## home pitch.
+const NOTE_ROWS: int = 12
+const BAR_WIDTH: float = 100.0
+## The engine parameter of the held effect: 0 is off, 1 the stutter.
+const FX: String = "fx"
 
 
+## A knob for one of the engine's song parameters, by name.
 class Knob:
 	var label: String
-	var read: Callable
-	var write: Callable
+	var param: String
 
-	func _init(knob_label: String, reader: Callable, writer: Callable) -> void:
+	func _init(knob_label: String, param_name: String) -> void:
 		label = knob_label
-		read = reader
-		write = writer
+		param = param_name
+
+	func read() -> float:
+		return Param.position(Music.param_info(param), Music.get_param(param))
+
+	func write(position: float) -> void:
+		Music.set_param(param, Param.value(Music.param_info(param), position))
 
 
 var _knobs: Array[Knob] = []
 var _drag: Drag = Drag.NONE
-var _paint_value: int = Track.EMPTY
-var _paint_row: int = -1
+## The bar of the pattern the grid shows.
+var _bar: int = 0
+## Whether the stroke being painted places notes or removes them, and the
+## drum track it stays on.
+var _paint_on: bool = true
+var _paint_track: int = 0
 var _knob: int = -1
 var _fx_pressed: bool = false
 var _font: Font
@@ -63,9 +84,7 @@ func _init() -> void:
 	offset_top = -MARGIN - HEIGHT
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_knobs = [
-		Knob.new("FILTER", func() -> float: return Music.cutoff, Music.set_cutoff),
-		Knob.new("RESO", func() -> float: return Music.resonance, Music.set_resonance),
-		Knob.new("TEMPO", _read_tempo, _write_tempo),
+		Knob.new("FILTER", "cutoff"), Knob.new("RESO", "resonance"), Knob.new("TEMPO", "tempo")
 	]
 
 
@@ -77,10 +96,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_bar = clampi(_bar, 0, Music.song.bars() - 1)
 	# The filter can be played from the keyboard, leaving the mouse free.
 	var turn: float = Input.get_axis(Controls.FILTER_DOWN, Controls.FILTER_UP)
 	if turn != 0.0:
-		Music.set_cutoff(Music.cutoff + turn * KEY_TURN_SPEED * delta)
+		_nudge_knob(0, turn * KEY_TURN_SPEED * delta)
 	queue_redraw()
 
 
@@ -90,13 +110,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(Controls.PLAY_TOGGLE):
 		Music.set_playing(not Music.playing)
 	elif event.is_action_pressed(Controls.FX_HOLD):
-		Music.hold_fx(true)
+		Music.set_param(FX, 1.0)
 	elif event.is_action_released(Controls.FX_HOLD):
-		Music.hold_fx(false)
+		Music.set_param(FX, 0.0)
 	elif event.is_action_pressed(Controls.TRACK_NEXT):
-		Music.select(Music.selected + 1)
+		Music.selected += 1
 	elif event.is_action_pressed(Controls.TRACK_PREV):
-		Music.select(Music.selected - 1)
+		Music.selected -= 1
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -137,14 +157,17 @@ func _draw() -> void:
 func _press(at: Vector2) -> void:
 	for i: int in Music.song.tracks.size():
 		if _tab_rect(i).has_point(at):
-			Music.select(i)
+			Music.selected = i
 			return
 	if _play_rect().has_point(at):
 		Music.set_playing(not Music.playing)
 		return
+	if _bar_rect().has_point(at):
+		_bar = (_bar + 1) % Music.song.bars()
+		return
 	if _fx_rect().has_point(at):
 		_fx_pressed = true
-		Music.hold_fx(true)
+		Music.set_param(FX, 1.0)
 		return
 	var knob: int = _knob_at(at)
 	if knob >= 0:
@@ -154,14 +177,11 @@ func _press(at: Vector2) -> void:
 	var cell: Vector2i = _cell_at(at)
 	if cell.x < 0:
 		return
-	var track_index: int = _track_for_row(cell.y)
-	var track: Track = Music.song.tracks[track_index]
-	var value: int = _value_for_row(cell.y)
-	Music.select(track_index)
-	_paint_value = Track.EMPTY if track.steps[cell.x] == value else value
-	_paint_row = cell.y
+	_paint_track = _track_for_row(cell.y)
+	Music.selected = _paint_track
+	_paint_on = not _lit(_paint_track, cell)
 	_drag = Drag.PAINT
-	Music.set_step(track_index, cell.x, _paint_value)
+	_paint(cell)
 
 
 func _drag_to(at: Vector2, relative: Vector2) -> void:
@@ -169,24 +189,34 @@ func _drag_to(at: Vector2, relative: Vector2) -> void:
 		_nudge_knob(_knob, -relative.y * KNOB_DRAG_SPEED)
 		return
 	var cell: Vector2i = _cell_at(at)
-	if cell.x < 0:
+	if cell.x >= 0:
+		_paint(cell)
+
+
+## Place or remove the note of one cell, as the stroke in progress does. A
+## stroke on a drum stays on the row it started on.
+func _paint(cell: Vector2i) -> void:
+	if _lit(_paint_track, cell) == _paint_on:
 		return
-	var track_index: int = Music.selected
-	var track: Track = Music.song.tracks[track_index]
-	if track.kind == Track.Kind.DRUM:
-		# Painting stays on the row it started on.
-		Music.set_step(track_index, cell.x, _paint_value)
-	elif _paint_value == Track.EMPTY:
-		if track.steps[cell.x] == _value_for_row(cell.y):
-			Music.set_step(track_index, cell.x, Track.EMPTY)
-	else:
-		Music.set_step(track_index, cell.x, _value_for_row(cell.y))
+	var step: int = _step_for_column(cell.x)
+	var pitch: int = _pitch_for_row(cell.y)
+	if not _paint_on:
+		Music.remove_note(_paint_track, step, pitch)
+	elif Music.put_note(_paint_track, step, pitch) != null and not Music.playing:
+		# With the loop stopped the new note is played once, so writing is
+		# never silent.
+		Music.play_note(_paint_track, pitch)
+
+
+## Whether a note starts in a cell of the grid, read as a cell of `track`.
+func _lit(track: int, cell: Vector2i) -> bool:
+	return Music.song.tracks[track].has_note(_step_for_column(cell.x), _pitch_for_row(cell.y))
 
 
 func _release() -> void:
 	if _fx_pressed:
 		_fx_pressed = false
-		Music.hold_fx(false)
+		Music.set_param(FX, 0.0)
 	_drag = Drag.NONE
 	_knob = -1
 
@@ -194,25 +224,16 @@ func _release() -> void:
 func _on_visibility_changed() -> void:
 	if not visible:
 		_release()
-		Music.hold_fx(false)
+		Music.set_param(FX, 0.0)
 
 
 func _nudge_knob(index: int, amount: float) -> void:
 	var knob: Knob = _knobs[index]
-	var value: float = knob.read.call()
-	knob.write.call(clampf(value + amount, 0.0, 1.0))
+	knob.write(clampf(knob.read() + amount, 0.0, 1.0))
 
 
 func _is_wheel(button_index: MouseButton) -> bool:
 	return button_index == MOUSE_BUTTON_WHEEL_UP or button_index == MOUSE_BUTTON_WHEEL_DOWN
-
-
-func _read_tempo() -> float:
-	return inverse_lerp(Song.MIN_TEMPO, Song.MAX_TEMPO, Music.song.tempo)
-
-
-func _write_tempo(value: float) -> void:
-	Music.set_tempo(lerpf(Song.MIN_TEMPO, Song.MAX_TEMPO, value))
 
 
 # --- layout ---
@@ -235,6 +256,12 @@ func _play_rect() -> Rect2:
 	return Rect2(size.x - PAD - 120.0, PAD, 120.0, TAB_SIZE.y)
 
 
+## The button that steps through the bars of the pattern.
+func _bar_rect() -> Rect2:
+	var play: Rect2 = _play_rect()
+	return Rect2(play.position.x - 140.0 - BAR_WIDTH, play.position.y, BAR_WIDTH, play.size.y)
+
+
 func _fx_rect() -> Rect2:
 	var side: Rect2 = _side_rect()
 	return Rect2(side.position.x, side.end.y - 58.0, side.size.x, 58.0)
@@ -253,6 +280,11 @@ func _knob_at(at: Vector2) -> int:
 	return -1
 
 
+## The track the groovebox is pointed at.
+func _track() -> Track:
+	return Music.song.tracks[Music.selected]
+
+
 ## The area the step cells fill, to the right of the row labels.
 func _cells_rect() -> Rect2:
 	var top: float = _body_top()
@@ -262,17 +294,17 @@ func _cells_rect() -> Rect2:
 
 
 func _row_count() -> int:
-	if Music.selected_track().kind == Track.Kind.DRUM:
+	if _track().is_drum():
 		return _drum_tracks().size()
-	return Song.NOTE_ROWS
+	return NOTE_ROWS
 
 
 func _cell_rect(column: int, row: int) -> Rect2:
 	var area: Rect2 = _cells_rect()
-	var beats: int = Song.STEPS / Music.STEPS_PER_BEAT
-	var width: float = (area.size.x - (beats - 1) * BEAT_GAP) / Song.STEPS
+	var beats: int = STEPS / Song.STEPS_PER_BEAT
+	var width: float = (area.size.x - (beats - 1) * BEAT_GAP) / STEPS
 	var height: float = area.size.y / _row_count()
-	var x: float = column * width + (column / Music.STEPS_PER_BEAT) * BEAT_GAP
+	var x: float = column * width + (column / Song.STEPS_PER_BEAT) * BEAT_GAP
 	var cell: Rect2 = Rect2(area.position + Vector2(x, row * height), Vector2(width, height))
 	return cell.grow(-CELL_GAP / 2.0)
 
@@ -280,7 +312,7 @@ func _cell_rect(column: int, row: int) -> Rect2:
 ## The cell under a point as (column, row), or (-1, -1).
 func _cell_at(at: Vector2) -> Vector2i:
 	for row: int in _row_count():
-		for column: int in Song.STEPS:
+		for column: int in STEPS:
 			if _cell_rect(column, row).grow(CELL_GAP / 2.0).has_point(at):
 				return Vector2i(column, row)
 	return Vector2i(-1, -1)
@@ -289,24 +321,32 @@ func _cell_at(at: Vector2) -> Vector2i:
 func _drum_tracks() -> Array[int]:
 	var found: Array[int] = []
 	for i: int in Music.song.tracks.size():
-		if Music.song.tracks[i].kind == Track.Kind.DRUM:
+		if Music.song.tracks[i].is_drum():
 			found.append(i)
 	return found
 
 
 ## Which track a grid row edits.
 func _track_for_row(row: int) -> int:
-	if Music.selected_track().kind == Track.Kind.DRUM:
+	if _track().is_drum():
 		return _drum_tracks()[row]
 	return Music.selected
 
 
-## The step value a grid row stands for: a drum hit, or a note row counted
-## from the bottom.
-func _value_for_row(row: int) -> int:
-	if Music.selected_track().kind == Track.Kind.DRUM:
-		return 0
-	return Song.NOTE_ROWS - 1 - row
+## The pitch a grid row stands for. The note grid lists the notes of the key
+## upwards from the track's home pitch, highest at the top. A drum row has no
+## pitch of its own.
+func _pitch_for_row(row: int) -> int:
+	var track: Track = _track()
+	if track.is_drum():
+		return Note.DRUM_PITCH
+	var in_key: PackedInt32Array = Music.song.key.pitches(track.home_pitch, Note.MAX_PITCH)
+	return in_key[mini(NOTE_ROWS - 1 - row, in_key.size() - 1)]
+
+
+## The step of the pattern a grid column stands for, in the bar being shown.
+func _step_for_column(column: int) -> int:
+	return _bar * STEPS + column
 
 
 # --- drawing ---
@@ -333,43 +373,55 @@ func _draw_transport() -> void:
 	_text(rect, label + "  space", Color(0.05, 0.04, 0.09) if Music.playing else TEXT)
 	var tempo: Rect2 = Rect2(rect.position.x - 130.0, rect.position.y, 120.0, rect.size.y)
 	_text(tempo, "%d BPM" % roundi(Music.song.tempo), DIM_TEXT)
+	var bar: Rect2 = _bar_rect()
+	_fill(bar, Color(1.0, 1.0, 1.0, 0.14), 8)
+	_text(bar, "BAR %d / %d" % [_bar + 1, Music.song.bars()], TEXT)
 
 
 func _draw_grid() -> void:
 	var area: Rect2 = _cells_rect()
-	var drums: bool = Music.selected_track().kind == Track.Kind.DRUM
+	var drums: bool = _track().is_drum()
+	var length: int = Music.song.length
+	var head: int = Music.step - _bar * STEPS if Music.playing else -1
 	for row: int in _row_count():
 		var track: Track = Music.song.tracks[_track_for_row(row)]
-		var value: int = _value_for_row(row)
+		var pitch: int = _pitch_for_row(row)
 		var first: Rect2 = _cell_rect(0, row)
 		var label: Rect2 = Rect2(PAD, first.position.y, LABEL_WIDTH - 8.0, first.size.y)
 		if drums:
 			var current: bool = _track_for_row(row) == Music.selected
 			_text(label, track.title, TEXT if current else DIM_TEXT)
-		elif value % Song.SCALE.size() == 0:
-			# Rows on the scale's root note get a marker: the "home" notes.
-			var stripe: Rect2 = Rect2(area.position.x, first.position.y, area.size.x, first.size.y)
-			draw_rect(stripe, ROOT_ROW)
-			_text(label, "home", DIM_TEXT)
-		for column: int in Song.STEPS:
-			var cell: Rect2 = _cell_rect(column, row)
-			var lit: bool = track.steps[column] == value
-			var fill: Color = CELL_DOWNBEAT if column % Music.STEPS_PER_BEAT == 0 else CELL_OFF
-			if lit:
-				fill = track.color
-			if Music.playing and column == Music.step:
-				fill = fill.lerp(Color.WHITE, 0.55 if lit else 0.12)
-			_fill(cell, fill, 5)
-	if Music.playing:
-		var head: Rect2 = _cell_rect(Music.step, 0)
-		draw_rect(Rect2(head.position.x, area.position.y, head.size.x, area.size.y), PLAYHEAD)
+		else:
+			# Rows on the key's root note get a marker: the "home" notes.
+			var home: bool = Music.song.key.is_root(pitch)
+			if home:
+				var stripe: Rect2 = Rect2(
+					area.position.x, first.position.y, area.size.x, first.size.y
+				)
+				draw_rect(stripe, ROOT_ROW)
+			_text(label, SongKey.pitch_name(pitch), TEXT if home else DIM_TEXT)
+		for column: int in STEPS:
+			var step: int = _step_for_column(column)
+			var note: Note = track.note_over(step, pitch, length) if step < length else null
+			var fill: Color = CELL_DOWNBEAT if column % Song.STEPS_PER_BEAT == 0 else CELL_OFF
+			if step >= length:
+				fill = Color(fill, fill.a * 0.3)
+			elif note != null:
+				# A held note shows dimmer after the step it starts on.
+				fill = track.color if note.step == step else Color(track.color, 0.45)
+			if column == head:
+				fill = fill.lerp(Color.WHITE, 0.55 if note != null else 0.12)
+			_fill(_cell_rect(column, row), fill, 5)
+	if head >= 0 and head < STEPS:
+		var top: Rect2 = _cell_rect(head, 0)
+		draw_rect(Rect2(top.position.x, area.position.y, top.size.x, area.size.y), PLAYHEAD)
 
 
 func _draw_knobs() -> void:
 	for i: int in _knobs.size():
 		var knob: Knob = _knobs[i]
 		var center: Vector2 = _knob_center(i)
-		var value: float = knob.read.call()
+		var value: float = knob.read()
 		var end: float = KNOB_SWEEP_START + KNOB_SWEEP * value
 		var track: float = KNOB_SWEEP_START + KNOB_SWEEP
 		draw_arc(center, KNOB_RADIUS, KNOB_SWEEP_START, track, 40, CELL_DOWNBEAT, 6.0, true)

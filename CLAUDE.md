@@ -4,7 +4,7 @@ A Godot 4.7 game, built mostly by agents with the user doing tweaking and taste 
 
 **Read `docs/vision.md` first, then `docs/roadmap.md`** for where the work is and how to pick it up. The game is a groovebox inside a 3D world that reacts to the music. There is no game loop yet, on purpose. Much is still open: do not add enemies, scoring, goals or anything else the user has not asked for.
 
-What exists is the first prototype: a party room you walk around in third person, a booth you sit at to play a groovebox, and a room that reacts to the song. Under it, since iteration 2, is an engine that goes much further than that panel shows: six tracks, real notes with velocity, length and chance, patterns of up to four bars with swing, a polyphonic synth, reverb and tape. The game side (`src/music/`, `src/ui/`) has not caught up yet; see `docs/specs/02-notes-and-lofi.md`.
+What exists is the first prototype: a party room you walk around in third person, a booth you sit at to play a groovebox, and a room that reacts to the song. Under it, since iteration 2, is an engine that goes much further than that panel shows: six tracks, real notes with velocity, length and chance, patterns of up to four bars with swing, a polyphonic synth, reverb and tape. The game's model of the song (`src/music/`) covers all of it and the game boots into a four-bar lo-fi song. The panel (`src/ui/`) has not caught up yet: it is the first prototype's, adapted to keep working. See `docs/specs/02-notes-and-lofi.md`.
 
 **Current phase: the groovebox core** (engine, patterns, sounds), until writing any kind of music in it feels good. The party room in `src/room/` is only a test room: its look is not the game's style, so do not polish or restyle it. Visual design comes later, with the user, one element at a time.
 
@@ -26,7 +26,7 @@ Always go through these scripts rather than calling `godot` directly. They refre
 ## Layout
 
 - `src/` — the game.
-  - `music/` — `Music` (autoload), `Song`, `Track`. See "The music contract".
+  - `music/` — `Music` (autoload), and the song as data: `Song`, `Track`, `Note`, `SongKey` (the key and its chords), `Patch` (a named sound), `Param` (knob maths for an engine parameter). See "The music contract".
   - `groovebox/station.gd` — the booth and the groovebox "hardware" in the world.
   - `ui/` — `Hud`, and `GrooveboxPanel`, the groovebox as you play it when seated.
   - `player/` — `Player`, its placeholder body, `CameraRig`.
@@ -35,7 +35,7 @@ Always go through these scripts rather than calling `godot` directly. They refre
 - `dev/` — dev-only code that runs inside the engine: screenshot and scripted-input autoload, test base class, test runner.
 - `tests/` — `test_*.gd` scripts extending `TestCase`, with `test_*` methods using `check`, `eq`, `near`.
 - `tools/` — shell entry points.
-- `songs/` — song templates (JSON), read by the offline renderer today and by the game from package B on. `patches/<kind>/` — named sounds (JSON) for `kick`, `snare`, `hat` and `synth` tracks. The formats are in the iteration 2 spec.
+- `songs/` — song templates (JSON), read by the game and by the offline renderer; the game starts with `songs/lofi.json`. `patches/<kind>/` — named sounds (JSON) for `kick`, `snare`, `hat` and `synth` tracks. The formats are in the iteration 2 spec. What the player saves goes to `user://songs/` and `user://patches/`.
 - `audio/` — Rust workspace, invisible to Godot (`.gdignore`).
   - `audio/core` (`groovebox-core`) — the audio engine. Pure Rust, no Godot, no dependencies. `Engine` renders on the audio thread; `Controls` (all atomics) is how every other thread sets parameters and notes and reads back state. Tested by rendering offline.
     - `params.rs` is the single source of truth for every knob: the track table and one table of named parameters per kind of track. A new parameter is one line there plus reading it where it is used; `describe()`, the renderer's `--set` and song files pick it up by name.
@@ -49,13 +49,17 @@ Always go through these scripts rather than calling `godot` directly. They refre
 
 Three layers, and each only talks to the next:
 
-1. **`Song`** is the data: tracks, 16-step patterns, tempo, the scale. Melodic steps store a row of the note grid, never a raw pitch, so everything the player writes is in key. (This is still the first prototype's model. Package B of iteration 2 replaces it with real notes and song files.)
-2. **`Music`** (autoload) owns the song, pushes it to the engine, and publishes what is being heard: `step`, `beat_phase`, `bar_phase`, `level(track)`, `pitch(track)`, `filter_open`, `fx`. It is the only code that touches `GrooveboxStream`.
-3. **The world** reads `Music` every frame and never anything else. A new reactive object is a node whose `_process` reads those values; see `src/room/` for examples. Editing goes through `Music.set_step`, `set_cutoff`, `hold_fx` and friends.
+1. **`Song`** is the data: tempo, swing, a pattern of up to 64 steps, the key, six `Track`s of `Note`s (real pitches, velocity, length, chance), and the engine parameters the song sets, by name. It reads and writes the JSON song format. The key (`SongKey`) exists only here: it says which notes to highlight and builds chords; the engine plays any pitch.
+2. **`Music`** (autoload) owns the song, pushes it to the engine, and publishes what is being heard: `step`, `bar`, `beat_phase`, `bar_phase`, `level(track)`, `pitch(track)`, `voices(track)`, `filter_open`, `fx`. It is the only code that touches `GrooveboxStream`.
+3. **The world** reads `Music` every frame and never anything else. A new reactive object is a node whose `_process` reads those values; see `src/room/` for examples.
 
-What each thing in the room follows today: kick → speakers, floor flash, lens; snare → wall neon; hat → booth trim; bass → floor colour; lead → ceiling bars and moving lights; filter → fog, blur, darkness; held effect → glitch, colour split, wide lens.
+Read anything, change only through `Music`. Whatever plays or edits (the panel today, an instrument lying in the room later) calls `Music`: `note_on`, `note_off`, `play_note`, `put_note`, `remove_note`, `set_param`, `apply_patch`, `open_song`, `save_song` and a few more. The functions on `Song` and `Track` that change them do not tell the engine; they are for `Music` and for building a song in code before `Music.load_song`. The whole interface is documented in the iteration 2 spec under "The game-side interface".
 
-`Song.tracks` must list the engine's tracks in the engine's order (kick, snare, hat, bass, keys, lead); `Music` asserts the count.
+`Music.level(track)` is each track measured against the loudest it has been lately, so it fills 0 to 1 at any velocity and volume. Good for lights, wrong for a mixer meter.
+
+What each thing in the room follows today: kick → speakers, floor flash, lens; snare → wall neon; hat → booth trim; bass → floor colour; keys → the crowd's glow; lead → ceiling bars and moving lights; filter → fog, blur, darkness; held effect → glitch, colour split, wide lens.
+
+`Song` lists the engine's tracks in the engine's order (kick, snare, hat, bass, keys, lead) and repeats a few of its sizes; `Music` asserts that they match what the engine describes.
 
 ## Conventions
 
@@ -63,7 +67,8 @@ What each thing in the room follows today: kick → speakers, floor flash, lens;
 - All art is generated by code: `_draw()`, shaders, particles, procedural meshes and animation. Do not add image or model assets without asking.
 - Keep `.tscn` files thin and build node trees in code where practical. Hand-edited scene files are easy to corrupt.
 - Commit the `.uid` files Godot creates next to scripts.
-- Knob ranges and curves are "helping wheels" and belong to the game, in `Music` and `Song`: the engine takes physical units (Hz, 0 to 1) and stays neutral.
+- "Helping wheels" (narrower knob ranges, guard rails) belong to the game, never to the engine, which takes physical units (Hz, 0 to 1) and stays neutral. There are none at the moment: the core groovebox shows the engine's own ranges, and `Param` maps them to knob travel.
+- `songs/*.json` and `patches/` are generated or tuned by hand elsewhere (`tools/make_songs.py`). Tests must not depend on the exact notes or levels in them; build a song in code instead (see `_beat()` in `tests/test_music.gd`).
 
 ## Gotchas
 
@@ -80,4 +85,9 @@ What each thing in the room follows today: kick → speakers, floor flash, lens;
 - Godot reports the playback of any stream still playing at exit as a leaked instance, and the tools treat that as an error. Anything that quits the game must `await Music.shut_down()` first (the dev tools and the window's close button do).
 - No GPL, LGPL or AGPL code or crates under `audio/` (the game may be sold). `tools/licenses.py` enforces it for crates; it cannot see copied code.
 - A GDScript runtime error aborts the current function without throwing. A test that crashes can look like a pass, which is why a test with no assertions counts as a failure.
+- Under `--headless` Godot's dummy audio driver mixes about 93 ms at a time (eight engine blocks back to back), and only the last block's report is ever seen. So in tests `Music.step` can skip a step at fast tempos and a short peak can be missed: wait for a condition, never count steps or frames.
+- The lo-fi song's tape hiss and crackle keep sounding while the loop is stopped. A test that needs silence loads a song built in code (`Song.new()` has no tape).
+- `Music` reports problems (an unknown parameter, a song file that had to be clamped) through its `warned` signal and a printed line starting `music:`. Those lines in the test output are tests provoking them on purpose.
+- Tests that write files write to `res://.shots/tests/` (ignored by git), never to `user://`, which is outside the project.
+- Songs and patches are plain JSON read with `FileAccess`, not imported resources. An export preset will have to include `*.json` explicitly, or the built game finds no songs.
 - In tests, send mouse clicks with `get_viewport().push_input(event, true)`: the headless window is 64 pixels wide, and without `true` positions are scaled to it.

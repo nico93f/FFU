@@ -4,7 +4,8 @@ extends Node3D
 ## Origin at floor level. The DJ sits on the -Z side and faces +Z.
 ##
 ## The device here is the "hardware" the player sees in the world. Its pads
-## mirror the pattern being edited and the playhead.
+## mirror the playhead and the bar that is playing, on the track the groovebox
+## is pointed at.
 
 const TABLE: Vector3 = Vector3(2.6, 0.95, 0.9)
 const DEVICE: Vector3 = Vector3(1.36, 0.1, 0.62)
@@ -47,7 +48,7 @@ func _init() -> void:
 
 	# Steps run left to right as the DJ sees them, which is +X to -X.
 	var top: float = DEVICE.y / 2.0
-	for i: int in Music.STEPS_PER_BAR:
+	for i: int in Song.STEPS_PER_BAR:
 		var material: StandardMaterial3D = Shapes.paint(PAD_OFF, 0.2, 0.4)
 		var pad: MeshInstance3D = Shapes.box(Vector3(PAD_SIZE, 0.03, PAD_SIZE), material)
 		var column: int = i % PAD_COLUMNS
@@ -70,13 +71,15 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
+	var track: Track = Music.song.tracks[Music.selected]
+	var first_step: int = Music.bar * Song.STEPS_PER_BAR
 	for i: int in _pads.size():
 		var color: Color = PAD_OFF
 		var glow: float = 0.2
-		if Music.pad_lit(i):
-			color = Music.selected_color()
+		if not track.notes_at(first_step + i).is_empty():
+			color = track.color
 			glow = 1.6
-		if Music.playing and i == Music.step:
+		if Music.playing and i == Music.step - first_step:
 			color = color.lerp(Color.WHITE, 0.75)
 			glow = 4.0
 		_pads[i].albedo_color = color

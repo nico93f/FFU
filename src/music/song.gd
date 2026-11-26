@@ -1,61 +1,348 @@
 class_name Song
 extends RefCounted
-## The song as data: tracks, their patterns, tempo and the scale notes snap to.
+## The song as data: tempo, swing, length, key, the engine parameters it sets,
+## and six tracks of notes. It reads and writes the JSON song format that the
+## offline renderer also reads (see docs/specs/02-notes-and-lofi.md).
 ##
-## This is the model. The audio engine only plays it; anything that edits the
-## song changes this and `Music` pushes the change to the engine.
-##
-## The scale is the first "helping wheel": melodic tracks can only place notes
-## that belong to it, so whatever the player draws is in key.
+## This is the model. The audio engine only plays it. Reading is free; the
+## running song (`Music.song`) is changed through `Music`, which also tells
+## the engine. A song that is not loaded yet can be built or changed directly
+## and then handed to `Music.load_song`.
 
-const STEPS: int = 16
-const NOTE_ROWS: int = 8
-const MIN_TEMPO: float = 70.0
-const MAX_TEMPO: float = 170.0
-## Minor pentatonic: any combination of these notes sounds fine together.
-const SCALE: Array[int] = [0, 3, 5, 7, 10]
+const FORMAT: int = 1
+const STEPS_PER_BEAT: int = 4
+const STEPS_PER_BAR: int = 16
+const MAX_STEPS: int = 64
+## How many notes a synth track can start on one step.
+const NOTES_PER_STEP: int = 6
+## The pattern lengths the game offers: one, two and four bars. The engine and
+## the file format take any length from 1 to `MAX_STEPS`.
+const LENGTHS: Array[int] = [16, 32, 64]
+## Templates that ship with the game, and songs the player saved.
+const TEMPLATE_DIR: String = "res://songs"
+const USER_DIR: String = "user://songs"
+const EXTENSION: String = "json"
 
-var tempo: float = 118.0
+var name: String = ""
+## Beats per minute.
+var tempo: float = 120.0
+## 0 (straight) to 1 (triplet feel).
+var swing: float = 0.0
+## Pattern length in steps, the same for every track.
+var length: int = STEPS_PER_BAR
+var key: SongKey = SongKey.new()
+## Engine parameters of the whole song by name, where they differ from the
+## engine's defaults. Tempo, swing and length are not in here: they are the
+## properties above. Change them with `Music.set_param`.
+var params: Dictionary[String, float] = {}
+## The engine's tracks, in the engine's order.
 var tracks: Array[Track] = []
+## What was put right or left out while reading the song from a file.
+var warnings: PackedStringArray = PackedStringArray()
 
 
 func _init() -> void:
 	tracks = [
-		Track.new(&"kick", "KICK", Track.Kind.DRUM, Color(1.0, 0.36, 0.3)),
-		Track.new(&"snare", "SNARE", Track.Kind.DRUM, Color(1.0, 0.75, 0.25)),
-		Track.new(&"hat", "HAT", Track.Kind.DRUM, Color(0.95, 0.95, 0.6)),
-		Track.new(&"bass", "BASS", Track.Kind.NOTES, Color(0.35, 0.6, 1.0), 33),
-		Track.new(&"keys", "KEYS", Track.Kind.NOTES, Color(0.3, 0.9, 0.75), 45),
-		Track.new(&"lead", "LEAD", Track.Kind.NOTES, Color(0.85, 0.4, 1.0), 57),
+		Track.new(&"kick", "KICK", Track.KICK, Color(1.0, 0.36, 0.3)),
+		Track.new(&"snare", "SNARE", Track.SNARE, Color(1.0, 0.75, 0.25)),
+		Track.new(&"hat", "HAT", Track.HAT, Color(0.95, 0.95, 0.6)),
+		Track.new(&"bass", "BASS", Track.SYNTH, Color(0.35, 0.6, 1.0), 24),
+		Track.new(&"keys", "KEYS", Track.SYNTH, Color(0.3, 0.9, 0.75), 48),
+		Track.new(&"lead", "LEAD", Track.SYNTH, Color(0.85, 0.4, 1.0), 60),
 	]
 
 
-## A loop to start from, so the room is alive before the player touches anything.
-static func starter() -> Song:
-	var song: Song = Song.new()
-	for step: int in [0, 4, 8, 12]:
-		song.tracks[0].steps[step] = 0
-	for step: int in [4, 12]:
-		song.tracks[1].steps[step] = 0
-	for step: int in [2, 6, 10, 14]:
-		song.tracks[2].steps[step] = 0
-	var bass: Dictionary[int, int] = {0: 0, 3: 0, 6: 2, 8: 0, 11: 0, 14: 3}
-	for step: int in bass:
-		song.tracks[song.track_index(&"bass")].steps[step] = bass[step]
-	var lead: Dictionary[int, int] = {0: 3, 2: 5, 5: 4, 8: 3, 10: 6, 13: 5}
-	for step: int in lead:
-		song.tracks[song.track_index(&"lead")].steps[step] = lead[step]
-	return song
+# --- reading ---
 
 
+## The index of a track by its id, or -1.
 func track_index(id: StringName) -> int:
-	for i: int in tracks.size():
-		if tracks[i].id == id:
-			return i
+	for index: int in tracks.size():
+		if tracks[index].id == id:
+			return index
 	return -1
 
 
-## The MIDI note a NOTES track plays for a row of the note grid.
-func note_for(track: Track, row: int) -> int:
-	var octave: int = row / SCALE.size()
-	return track.base_note + octave * 12 + SCALE[row % SCALE.size()]
+## A track by its id, or null.
+func track(id: StringName) -> Track:
+	var index: int = track_index(id)
+	return tracks[index] if index >= 0 else null
+
+
+## How many bars the pattern is, rounded up.
+func bars() -> int:
+	return ceili(length / float(STEPS_PER_BAR))
+
+
+## An independent copy.
+func copy() -> Song:
+	return Song.from_json(to_json())
+
+
+# --- files ---
+
+
+## Reads a song file. Returns null if it cannot be opened or is not a song.
+## Anything smaller that is wrong with it is put right and listed in
+## `warnings`.
+static func load_file(path: String) -> Song:
+	if not FileAccess.file_exists(path):
+		return null
+	return from_json(FileAccess.get_file_as_string(path))
+
+
+## Writes the song as a song file, creating the folder if needed.
+func save_file(path: String) -> Error:
+	return write_text(path, to_json())
+
+
+## The song files in a folder, as full paths in alphabetical order.
+static func list_files(dir: String) -> PackedStringArray:
+	var found: PackedStringArray = PackedStringArray()
+	if not DirAccess.dir_exists_absolute(dir):
+		return found
+	for file: String in DirAccess.get_files_at(dir):
+		if file.get_extension() == EXTENSION:
+			found.append(dir.path_join(file))
+	found.sort()
+	return found
+
+
+## A file name for a song or patch name: "Lo-fi starter" gives "lo-fi-starter".
+static func file_name(title: String) -> String:
+	var slug: String = ""
+	for character: String in title.to_lower():
+		var code: int = character.unicode_at(0)
+		var plain: bool = (code >= 97 and code <= 122) or (code >= 48 and code <= 57)
+		if plain:
+			slug += character
+		elif not slug.is_empty() and not slug.ends_with("-"):
+			slug += "-"
+	slug = slug.trim_suffix("-")
+	return "untitled" if slug.is_empty() else slug
+
+
+## Reads the text of a song file. Returns null if it is not a song.
+static func from_json(text: String) -> Song:
+	var song: Song = Song.new()
+	return song if song.read_json(text) else null
+
+
+## Fills this song from the text of a song file, on top of what it holds.
+## Returns false, and changes nothing, if the text is not a song. Use
+## `from_json` to get a new one.
+func read_json(text: String) -> bool:
+	var json: JSON = JSON.new()
+	if json.parse(text) != OK or not json.data is Dictionary:
+		return false
+	var data: Dictionary = json.data
+	if not is_number(data.get("format")) or int(data["format"]) != FORMAT:
+		return false
+
+	if data.get("name") is String:
+		name = data["name"]
+	tempo = _read_number(data, "tempo", tempo, "song")
+	swing = _read_number(data, "swing", swing, "song")
+	var length_read: int = roundi(_read_number(data, "length", length, "song"))
+	length = clampi(length_read, 1, MAX_STEPS)
+	if length != length_read:
+		warnings.append("song: a length of %d is out of range" % length_read)
+	_read_key(data.get("key"))
+	_read_params(data.get("params"), params, "params")
+	var listed: Variant = data.get("tracks", [])
+	if not listed is Array:
+		warnings.append('"tracks" is not a list')
+		return true
+	var seen: Array[int] = []
+	for entry: Variant in listed:
+		var id: Variant = entry.get("id") if entry is Dictionary else null
+		var index: int = track_index(id) if id is String else -1
+		if index < 0:
+			warnings.append('there is no track "%s"' % [id])
+		elif index in seen:
+			warnings.append('track "%s" is listed twice' % [id])
+		else:
+			seen.append(index)
+			_read_track(tracks[index], entry)
+	return true
+
+
+## The song as the text of a song file. Notes that start past the end of the
+## pattern are left out: the file format has no place for them.
+func to_json() -> String:
+	var track_texts: PackedStringArray = PackedStringArray()
+	for item: Track in tracks:
+		if item.patch.is_empty() and item.params.is_empty() and item.is_empty():
+			continue
+		var note_texts: PackedStringArray = PackedStringArray()
+		for note: Note in item.notes:
+			if note.step < length:
+				note_texts.append(JSON.stringify(note.to_array()).replace(",", ", "))
+		var fields: PackedStringArray = PackedStringArray(["    {"])
+		fields.append('      "id": %s,' % JSON.stringify(String(item.id)))
+		if not item.patch.is_empty():
+			fields.append('      "patch": %s,' % JSON.stringify(item.patch))
+		fields.append('      "params": %s,' % params_text(item.params, "      "))
+		fields.append('      "notes": [%s]' % ", ".join(note_texts))
+		fields.append("    }")
+		track_texts.append("\n".join(fields))
+	var lines: PackedStringArray = PackedStringArray(["{"])
+	lines.append('  "format": %d,' % FORMAT)
+	lines.append('  "name": %s,' % JSON.stringify(name))
+	lines.append('  "tempo": %s,' % number_text(tempo))
+	lines.append('  "swing": %s,' % number_text(swing))
+	lines.append('  "length": %d,' % length)
+	lines.append('  "key": {"root": %d, "scale": %s},' % [key.root, JSON.stringify(key.scale)])
+	lines.append('  "params": %s,' % params_text(params, ""))
+	lines.append('  "tracks": [')
+	lines.append(",\n".join(track_texts))
+	lines.append("  ]")
+	lines.append("}")
+	return "\n".join(lines) + "\n"
+
+
+# --- shared with Patch ---
+
+
+static func is_number(value: Variant) -> bool:
+	return value is float or value is int
+
+
+## A number as JSON, without a pointless ".0".
+static func number_text(value: float) -> String:
+	if is_finite(value) and value == roundf(value) and absf(value) < 1e15:
+		return "%d" % value
+	return JSON.stringify(value)
+
+
+## A set of parameters as a JSON object. With an `indent` it is written one
+## parameter to a line, each indented two spaces further than that.
+static func params_text(values: Dictionary[String, float], indent: String) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for param: String in values:
+		parts.append("%s: %s" % [JSON.stringify(param), number_text(values[param])])
+	if parts.is_empty():
+		return "{}"
+	if indent.is_empty():
+		return "{%s}" % ", ".join(parts)
+	var inner: String = "\n" + indent + "  "
+	return "{%s%s\n%s}" % [inner, ("," + inner).join(parts), indent]
+
+
+## A value read back from the engine, without the noise of its 32-bit
+## floats: 0.30000001192 becomes 0.3.
+static func tidy(value: float) -> float:
+	if value == 0.0 or not is_finite(value):
+		return value
+	var decimals: int = clampi(6 - ceili(log(absf(value)) / log(10.0)), 0, 12)
+	return float(String.num(value, decimals))
+
+
+static func write_text(path: String, text: String) -> Error:
+	var made: Error = DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	if made != OK:
+		return made
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(text)
+	file.close()
+	return OK
+
+
+## Copies the numbers of a JSON object of parameters into `into`. Returns the
+## names of entries that were not numbers.
+static func read_params(source: Variant, into: Dictionary[String, float]) -> PackedStringArray:
+	var bad: PackedStringArray = PackedStringArray()
+	if source == null:
+		return bad
+	if not source is Dictionary:
+		bad.append("(not an object)")
+		return bad
+	var values: Dictionary = source
+	for param: Variant in values:
+		if is_number(values[param]):
+			into[str(param)] = float(values[param])
+		else:
+			bad.append(str(param))
+	return bad
+
+
+# --- reading a file, piece by piece ---
+
+
+func _read_number(data: Dictionary, field: String, fallback: float, where: String) -> float:
+	if not data.has(field):
+		return fallback
+	if not is_number(data[field]):
+		warnings.append('%s: "%s" is not a number' % [where, field])
+		return fallback
+	return data[field]
+
+
+func _read_key(source: Variant) -> void:
+	if source == null:
+		return
+	if not source is Dictionary:
+		warnings.append('"key" is not an object')
+		return
+	var data: Dictionary = source
+	var scale: Variant = data.get("scale", SongKey.DEFAULT_SCALE)
+	if not scale is String or not SongKey.SCALES.has(scale):
+		warnings.append('there is no scale "%s"' % [scale])
+		scale = SongKey.DEFAULT_SCALE
+	key = SongKey.new(roundi(_read_number(data, "root", 0.0, "key")), scale)
+
+
+func _read_params(source: Variant, into: Dictionary[String, float], where: String) -> void:
+	for param: String in read_params(source, into):
+		warnings.append("%s: %s is not a number" % [where, param])
+
+
+func _read_track(into: Track, entry: Dictionary) -> void:
+	if entry.get("patch") is String:
+		into.patch = entry["patch"]
+	_read_params(entry.get("params"), into.params, String(into.id))
+	var listed: Variant = entry.get("notes", [])
+	if not listed is Array:
+		warnings.append('%s: "notes" is not a list' % into.id)
+		return
+	var dropped: int = 0
+	var clamped: int = 0
+	for fields: Variant in listed:
+		var note: Note = _read_note(fields)
+		var fits: bool = note != null and not into.has_note(note.step, note.pitch)
+		if not fits or into.put(note) == null:
+			dropped += 1
+		elif not _as_written(note, fields, into.is_drum()):
+			clamped += 1
+	if dropped > 0:
+		warnings.append("%s: %d notes did not fit and were left out" % [into.id, dropped])
+	if clamped > 0:
+		warnings.append("%s: %d notes were out of range and were put right" % [into.id, clamped])
+
+
+## Whether a note read from `fields` kept the values the file gave it. A drum
+## ignores pitch and length, so those are not looked at.
+func _as_written(note: Note, fields: Array, drum: bool) -> bool:
+	var kept: bool = note.velocity == roundi(fields[2])
+	if fields.size() == 5:
+		kept = kept and note.chance == roundi(fields[4])
+	if not drum:
+		kept = kept and note.pitch == roundi(fields[1]) and note.length == roundi(fields[3])
+	return kept
+
+
+## A note from its `[step, pitch, velocity, length]` or `[..., chance]` form,
+## clamped into range. Null if it is not that, or starts outside the pattern.
+func _read_note(fields: Variant) -> Note:
+	if not fields is Array or fields.size() < 4 or fields.size() > 5:
+		return null
+	for field: Variant in fields:
+		if not is_number(field):
+			return null
+	var step: int = roundi(fields[0])
+	if step < 0 or step >= length:
+		return null
+	var chance: int = roundi(fields[4]) if fields.size() == 5 else Note.MAX_CHANCE
+	return Note.new(step, roundi(fields[1]), roundi(fields[2]), roundi(fields[3]), chance)

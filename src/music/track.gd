@@ -1,33 +1,166 @@
 class_name Track
 extends RefCounted
-## One track of the song: what it is and its 16-step pattern.
+## One track of the song: what it is, the sound it has, and its notes.
+##
+## Reading is free. Anything in the running song is changed through `Music`,
+## which also tells the engine; the functions here that change the track are
+## for `Music`, and for building a song in code before it is loaded.
 
-enum Kind { DRUM, NOTES }
+const KICK: StringName = &"kick"
+const SNARE: StringName = &"snare"
+const HAT: StringName = &"hat"
+const SYNTH: StringName = &"synth"
+## Semitones from `home_pitch` to the top of the track's home register.
+const HOME_SPAN: int = 24
 
-const EMPTY: int = -1
-
+## The engine's name for the track: `kick`, `snare`, `hat`, `bass`, `keys`,
+## `lead`.
 var id: StringName
+## What to call it on a display.
 var title: String
-var kind: Kind
+## The kind of sound: `kick`, `snare`, `hat` or `synth`. Patches are per kind.
+var kind: StringName
 var color: Color
-## For NOTES tracks, the MIDI note of the scale's root on the bottom row.
-var base_note: int
-## One entry per step. EMPTY for silence. DRUM tracks store 0 for a hit;
-## NOTES tracks store the row, counted up from the bottom of the note grid.
-var steps: PackedInt32Array = PackedInt32Array()
+## The C at the bottom of the two octaves the track mostly lives in. A view of
+## the track starts here, and `Music.pitch` measures from here. Notes may go
+## anywhere.
+var home_pitch: int
+## The name of the patch the sound started from. Only a label: the values are
+## in `params`.
+var patch: String = ""
+## Engine parameters of this track by name, where they differ from the
+## engine's defaults. Change them with `Music.set_track_param`.
+var params: Dictionary[String, float] = {}
+## Every note, sorted by step and then by pitch.
+var notes: Array[Note] = []
+
+## The same notes by where they start, for `note_at`.
+var _by_cell: Dictionary[int, Note] = {}
 
 
 func _init(
-	track_id: StringName, track_title: String, track_kind: Kind, tint: Color, base: int = 0
+	track_id: StringName,
+	track_title: String,
+	track_kind: StringName,
+	tint: Color,
+	home: int = Note.DRUM_PITCH
 ) -> void:
 	id = track_id
 	title = track_title
 	kind = track_kind
 	color = tint
-	base_note = base
-	steps.resize(Song.STEPS)
-	steps.fill(EMPTY)
+	home_pitch = home
 
 
-func is_on(step: int) -> bool:
-	return steps[step] != EMPTY
+## A drum track plays one sound: a step holds one hit, and pitch and length
+## mean nothing to it.
+func is_drum() -> bool:
+	return kind != SYNTH
+
+
+## How many notes may start on one step.
+func notes_per_step() -> int:
+	return 1 if is_drum() else Song.NOTES_PER_STEP
+
+
+func is_empty() -> bool:
+	return notes.is_empty()
+
+
+## The note that starts on `step` at `pitch`, or null. On a drum track the
+## pitch is ignored.
+func note_at(step: int, pitch: int = Note.DRUM_PITCH) -> Note:
+	return _by_cell.get(_cell(step, pitch))
+
+
+func has_note(step: int, pitch: int = Note.DRUM_PITCH) -> bool:
+	return _by_cell.has(_cell(step, pitch))
+
+
+## Every note that starts on `step`, lowest first.
+func notes_at(step: int) -> Array[Note]:
+	var found: Array[Note] = []
+	for note: Note in notes:
+		if note.step == step:
+			found.append(note)
+		elif note.step > step:
+			break
+	return found
+
+
+## The note at `pitch` that starts on `step` or is still held there, or null:
+## what a note grid shows in that cell. `pattern_length` is the song's length,
+## since a note can be held over the loop point.
+func note_over(step: int, pitch: int, pattern_length: int) -> Note:
+	var starting: Note = note_at(step, pitch)
+	if starting != null or is_drum():
+		return starting
+	for note: Note in notes:
+		if note.pitch == pitch and note.length > 1 and note.covers(step, pattern_length):
+			return note
+	return null
+
+
+## The lowest and highest pitch used, as (low, high), or (-1, -1) if the track
+## is empty.
+func pitch_range() -> Vector2i:
+	if notes.is_empty():
+		return Vector2i(-1, -1)
+	var low: int = Note.MAX_PITCH
+	var high: int = 0
+	for note: Note in notes:
+		low = mini(low, note.pitch)
+		high = maxi(high, note.pitch)
+	return Vector2i(low, high)
+
+
+## Add a note, replacing the one that starts on the same step at the same
+## pitch (on a drum track: the one on the same step). Returns the note as it
+## is now stored, or null if the step already starts as many notes as it can.
+func put(note: Note) -> Note:
+	var stored: Note = note.copy()
+	if is_drum():
+		stored.pitch = Note.DRUM_PITCH
+		stored.length = 1
+	var cell: int = _cell(stored.step, stored.pitch)
+	var old: Note = _by_cell.get(cell)
+	if old != null:
+		notes.erase(old)
+	elif notes_at(stored.step).size() >= notes_per_step():
+		return null
+	_by_cell[cell] = stored
+	notes.insert(notes.bsearch_custom(stored, _before), stored)
+	return stored
+
+
+## Take away the note that starts on `step` at `pitch`. Returns whether there
+## was one.
+func remove(step: int, pitch: int = Note.DRUM_PITCH) -> bool:
+	var cell: int = _cell(step, pitch)
+	var old: Note = _by_cell.get(cell)
+	if old == null:
+		return false
+	_by_cell.erase(cell)
+	notes.erase(old)
+	return true
+
+
+## Take away every note that starts on `step`. Returns whether there was one.
+func clear_step(step: int) -> bool:
+	var found: Array[Note] = notes_at(step)
+	for note: Note in found:
+		remove(note.step, note.pitch)
+	return not found.is_empty()
+
+
+func clear() -> void:
+	notes.clear()
+	_by_cell.clear()
+
+
+static func _before(a: Note, b: Note) -> bool:
+	return a.step < b.step or (a.step == b.step and a.pitch < b.pitch)
+
+
+func _cell(step: int, pitch: int) -> int:
+	return step * (Note.MAX_PITCH + 1) + (Note.DRUM_PITCH if is_drum() else pitch)
