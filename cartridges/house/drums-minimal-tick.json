@@ -1,0 +1,183 @@
+{
+  "format": 1,
+  "for": "drums",
+  "name": "Minimal tick",
+  "author": "found",
+  "genre": "house",
+  "bars": 1,
+  "kit": "Deep",
+  "params": {"tempo": 118, "swing": 0.1, "fill_length": 8, "roll_rate": 3},
+  "tracks": {
+    "kick": {
+      "patch": "Deep kick",
+      "params": {
+        "level": 0.85,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.6,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 52,
+        "sweep": 24,
+        "sweep_time": 0.045,
+        "attack": 0,
+        "decay": 0.38,
+        "drive": 0.3,
+        "click": 0.25,
+        "tone": 7000
+      },
+      "notes": [[0, 106], [4, 106], [8, 106], [12, 106]]
+    },
+    "snare": {
+      "patch": "Rim",
+      "params": {
+        "level": 0.5,
+        "pan": 0.15,
+        "echo": 0.15,
+        "reverb": 0.08,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 480,
+        "sweep": 6,
+        "sweep_time": 0.02,
+        "body": 0.8,
+        "body_decay": 0.06,
+        "noise": 0.35,
+        "noise_decay": 0.03,
+        "noise_low": 1800,
+        "noise_high": 9000
+      },
+      "notes": [[3, 82], [6, 70], [10, 82], [14, 70]]
+    },
+    "clap": {
+      "patch": "Deep clap",
+      "params": {
+        "level": 0.3,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.25,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "tone": 1100,
+        "sharp": 0.4,
+        "bursts": 4,
+        "spread": 0.012,
+        "decay": 0.45
+      },
+      "notes": []
+    },
+    "hat": {
+      "patch": "Crisp hat",
+      "params": {
+        "level": 0.7,
+        "pan": -0.15,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.9,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.08,
+        "tone": 6500,
+        "high_cut": 16000,
+        "metal": 0.3
+      },
+      "notes": [[2, 82], [6, 82], [10, 82], [14, 82]]
+    },
+    "open_hat": {
+      "patch": "Tight open hat",
+      "params": {
+        "level": 0.3,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.9,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.35,
+        "tone": 7000,
+        "high_cut": 18000,
+        "metal": 0.3
+      },
+      "notes": []
+    },
+    "tom": {
+      "patch": "Punchy tom",
+      "params": {
+        "level": 0.6,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 110,
+        "sweep": 9,
+        "sweep_time": 0.09,
+        "attack": 0,
+        "decay": 0.55,
+        "drive": 0.1,
+        "click": 0.15,
+        "tone": 6000
+      },
+      "notes": []
+    },
+    "perc": {
+      "patch": "Shaker",
+      "params": {
+        "level": 0.3,
+        "pan": 0.3,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.8,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 400,
+        "sweep": 0,
+        "sweep_time": 0.02,
+        "body": 0,
+        "body_decay": 0.05,
+        "noise": 1,
+        "noise_decay": 0.11,
+        "noise_low": 4500,
+        "noise_high": 11000
+      },
+      "notes": [[0, 34], [1, 46], [2, 34], [3, 46], [4, 34], [5, 46], [6, 34], [7, 46], [8, 34], [9, 46], [10, 34], [11, 46], [12, 34], [13, 46], [14, 34], [15, 46]]
+    },
+    "cymbal": {
+      "patch": "Ride",
+      "params": {
+        "level": 0.3,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.1,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 1.2,
+        "tone": 5000,
+        "high_cut": 14000,
+        "metal": 0.85
+      },
+      "notes": []
+    }
+  }
+}

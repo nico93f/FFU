@@ -406,6 +406,10 @@ track_params! {
         // is not an octave or a fifth sounds more like metal.
         TineSemi => ParamSpec::steps("tine_semi", "Tine semi", "osc", (0.0, 60.0, 36.0), "st"),
         TineDecay => ParamSpec::exp("tine_decay", "Tine decay", "osc", (0.01, 10.0, 0.6), "s"),
+        // How long a note takes to slide from the note before it, when it
+        // starts while that one is still held (a tie in the pattern, or
+        // keys played legato). 0 never slides. For lines, not chords.
+        Glide => ParamSpec::lin("glide", "Glide", "osc", (0.0, 1.0, 0.0), "s"),
 
         Cutoff => ParamSpec::exp("cutoff", "Cutoff", "filter", (30.0, 18_000.0, 18_000.0), "Hz"),
         Resonance => ParamSpec::lin("resonance", "Reso", "filter", (0.0, 1.0, 0.1), ""),

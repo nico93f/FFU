@@ -1,0 +1,18 @@
+{
+  "name": "Tape kick",
+  "for": "kick",
+  "params": {
+    "level": 1,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.6,
+    "pitch": 54,
+    "sweep": 20,
+    "sweep_time": 0.12,
+    "attack": 0.003,
+    "decay": 0.5,
+    "drive": 0.2,
+    "click": 0.22,
+    "tone": 3200
+  }
+}
