@@ -41,7 +41,7 @@ const TOLD: Dictionary[String, String] = {
 	"clear": "CLEAR|press twice: empty the voice",
 	"follow": "FOLLOW|the pads follow the song",
 	"length": "LENGTH|then a BAR button: 1 to 4",
-	"new_song": "NEW SONG|press twice: wipe the song",
+	"wipe": "WIPE DRUMS|press twice: every hit goes",
 	"ghost": "GHOST|new hits are soft",
 	"accent": "ACCENT|new hits are hard",
 	"roll": "ROLL|a held voice rolls",
@@ -75,7 +75,7 @@ func _draw() -> void:
 	for slot: int in DrumKnobs.SLOTS:
 		_draw_cell(slot, mine)
 	if _machine.is_wiping():
-		_machine.new_song.draw_warning(self, WARNING, BIG, MEDIUM)
+		_machine.wipe.draw_warning(self, WARNING, _machine.wipe_question(), BIG, MEDIUM)
 
 
 ## The two lines about what the hand is on: its name, and what it is set to
@@ -86,7 +86,7 @@ func focus_lines() -> PackedStringArray:
 	var knob: GearKnob = on as GearKnob
 	var lines: PackedStringArray = PackedStringArray(["WRITE HITS", "click a pad, drag: louder"])
 	if _machine.is_wiping():
-		return PackedStringArray([NewSongButton.ASK, NewSongButton.HOW])
+		return PackedStringArray([_machine.wipe_question(), _machine.wipe.how()])
 	if _machine.mode != DrumMachine.HITS:
 		lines = PackedStringArray([_mode_name(), "click a hit, drag, wheel"])
 	if _machine.pager.sets_length:

@@ -24,9 +24,10 @@ extends Focusable
 ## take a drag for itself (`_drag`), or let the pointer slide on to the next
 ## part (`_slides`). The player's hands go to whatever is touched.
 ##
-## Starting again. An instrument that has a `NewSongButton` on it gets the
-## whole of that here: a press or its key arms it and a second one wipes the
-## song, and any other press, any other key, or leaving stands it down.
+## The red button. An instrument that has a `WipeButton` on it gets the
+## whole of that here: a press or its key arms it and a second one takes
+## every note of the instrument's own tracks away (`wipes`), and any other
+## press, any other key, or leaving stands it down.
 ##
 ## Tests and screenshot runs. `point_of("step:3")` is where a part is on the
 ## screen, to send a real mouse event to. `tools/shot.sh --input` reaches it
@@ -71,8 +72,8 @@ var hovered: GearPart = null
 var shift: bool = false
 var ctrl: bool = false
 var hands: GearHands
-## The red button that starts a new song, if one was put on the instrument.
-var new_song: NewSongButton = null
+## The red button that empties the instrument, if one was put on it.
+var wipe: WipeButton = null
 ## Where the player stands while focused, and where they are put on leaving,
 ## in the instrument's space.
 var stand_at: Vector3 = Vector3(0.0, 0.0, 0.8)
@@ -106,7 +107,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey or event is InputEventAction:
 		# The red button's key, which no instrument uses; then the instrument,
 		# which may use the key for something of its own.
-		handled = _new_song_key(event) or _key(event)
+		handled = _wipe_key(event) or _key(event)
 		if not handled and event.is_action_pressed(Controls.GEAR_VIEW):
 			show_room(not looking_at_room)
 			handled = true
@@ -123,8 +124,8 @@ func add_part(part: GearPart, onto: Node3D, at: Vector3) -> GearPart:
 	part.position = at
 	onto.add_child(part)
 	_parts[part.id] = part
-	if part is NewSongButton:
-		new_song = part
+	if part is WipeButton:
+		wipe = part
 	return part
 
 
@@ -133,9 +134,28 @@ func part(id: String) -> GearPart:
 	return _parts.get(id)
 
 
-## Whether the red button is armed: its next press wipes the song.
+## Whether the red button is armed: its next press empties the instrument.
 func is_wiping() -> bool:
-	return new_song != null and new_song.is_armed()
+	return wipe != null and wipe.is_armed()
+
+
+## The tracks this instrument writes, as indices into the song's tracks: the
+## ones its red button empties.
+func wipes() -> Array[int]:
+	return []
+
+
+## What the screen asks while the red button is armed. It has to say what
+## will really go.
+func wipe_question() -> String:
+	var titles: PackedStringArray = PackedStringArray()
+	for track: int in wipes():
+		titles.append(Music.song.tracks[track].title.to_upper())
+	if titles.size() < 2:
+		return "WIPE %s?" % " ".join(titles)
+	var last: String = titles[titles.size() - 1]
+	titles.remove_at(titles.size() - 1)
+	return "WIPE %s AND %s?" % [", ".join(titles), last]
 
 
 # --- the pointer ---
@@ -186,10 +206,10 @@ func press(pressed: GearPart, double_click: bool = false) -> void:
 	pressed.held = true
 	hands.touch(POINTER, pressed.touch_point())
 	var knob: GearKnob = pressed as GearKnob
-	if new_song != null and pressed != new_song:
-		new_song.disarm()
-	if pressed == new_song:
-		new_song.push()
+	if wipe != null and pressed != wipe:
+		wipe.disarm()
+	if pressed == wipe:
+		_push_wipe()
 	if knob == null:
 		_press(pressed)
 	elif double_click and knob.dial != null:
@@ -226,8 +246,8 @@ func enter(player: Player, rig: CameraRig) -> void:
 
 func leave(player: Player, rig: CameraRig) -> void:
 	release()
-	if new_song != null:
-		new_song.disarm()
+	if wipe != null:
+		wipe.disarm()
 	_hover(null)
 	hands.lift_all()
 	hands.visible = false
@@ -297,18 +317,32 @@ func _focus_changed() -> void:
 	pass
 
 
+## The red button did its work: the notes of `wipes()` are gone. For an
+## instrument that has something to let go of then.
+func _wiped() -> void:
+	pass
+
+
 ## The key that presses the red button. Any other key stands the button
 ## down, and is left for whoever uses it. The key does nothing in the view
 ## of the room: neither the button nor the screen's question is seen there.
-func _new_song_key(event: InputEvent) -> bool:
-	if new_song == null:
+func _wipe_key(event: InputEvent) -> bool:
+	if wipe == null:
 		return false
-	if event.is_action_pressed(Controls.NEW_SONG) and not looking_at_room:
-		new_song.push()
+	if event.is_action_pressed(Controls.WIPE) and not looking_at_room:
+		_push_wipe()
 		return true
 	if event.is_pressed() and not event.is_echo():
-		new_song.disarm()
+		wipe.disarm()
 	return false
+
+
+## A press of the red button, by the pointer or its key: the second one
+## takes every note of the instrument's tracks away, and nothing else.
+func _push_wipe() -> void:
+	if wipe.push():
+		Music.clear_tracks(wipes())
+		_wiped()
 
 
 func _mouse_button(button: InputEventMouseButton) -> bool:

@@ -50,7 +50,7 @@ func _draw() -> void:
 	for slot: int in KnobPages.SLOTS:
 		_draw_cell(slot, _keyboard.pages.dial(_keyboard.track, slot))
 	if _keyboard.is_wiping():
-		_keyboard.new_song.draw_warning(self, WARNING, BIG, MEDIUM)
+		_keyboard.wipe.draw_warning(self, WARNING, _keyboard.wipe_question(), BIG, MEDIUM)
 
 
 ## Where a note of the track is drawn, or a rectangle of no size if its
@@ -76,7 +76,7 @@ func note_box(note: Note) -> Rect2:
 func status() -> String:
 	var writer: StepWriter = _keyboard.writer
 	if _keyboard.is_wiping():
-		return "%s  %s" % [NewSongButton.ASK, NewSongButton.HOW]
+		return "%s  %s" % [_keyboard.wipe_question(), _keyboard.wipe.how()]
 	if writer.pager.sets_length:
 		var bars: int = Music.song.bars()
 		return "LENGTH: %d %s   PRESS BAR 1 TO 4" % [bars, "BAR" if bars == 1 else "BARS"]

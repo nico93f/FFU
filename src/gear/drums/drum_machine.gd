@@ -12,7 +12,8 @@ extends Instrument
 ## while ROLL is on), its mute and its solo. Knobs shape the chosen voice
 ## and its feel, flip the kit, and set tempo, swing, the roll's rate and the
 ## fill's length. LENGTH and a bar button set how many bars the pattern has
-## (`BarPager`), and a red button starts a new song (`NewSongButton`).
+## (`BarPager`), and a red button takes every hit of every voice away
+## (`WipeButton`).
 ##
 ## This class is what the parts and the keys do. What the pointer does to
 ## the step pads is `StepHand`, the object is `DrumBody`, its lights
@@ -37,6 +38,8 @@ const MODE: StringName = &"mode"
 const PAGE: StringName = &"page"
 ## How long CLEAR waits for the second press.
 const CONFIRM_MSEC: int = 2500
+## What the screen asks while the red button is armed.
+const WIPE_QUESTION: String = "WIPE EVERY DRUM HIT?"
 ## How hard new hits are, from softest to hardest: what C and V step through.
 const STAMPS: Array[int] = [BeatWriter.GHOST, BeatWriter.PLAIN, BeatWriter.ACCENT]
 
@@ -148,6 +151,15 @@ func hint() -> String:
 ## first of them.
 func tracks() -> Array[int]:
 	return Music.song.drum_tracks()
+
+
+## The red button empties every voice.
+func wipes() -> Array[int]:
+	return tracks()
+
+
+func wipe_question() -> String:
+	return WIPE_QUESTION
 
 
 ## The track of the chosen voice, as an index into the song's tracks.
@@ -512,6 +524,11 @@ func _clear() -> void:
 		selected = NO_HIT
 	else:
 		_armed_until = Time.get_ticks_msec() + CONFIRM_MSEC
+
+
+func _wiped() -> void:
+	selected = NO_HIT
+	step_hand.let_go()
 
 
 func _on_song_loaded() -> void:

@@ -9,8 +9,8 @@ extends Instrument
 ## writes what is played; sixteen step pads write and fix notes a step at a
 ## time; eight knobs page through every parameter the engine has for the
 ## track, with names and values on the screen. LENGTH and a bar button set
-## how many bars the pattern has (`BarPager`), and a red button starts a new
-## song (`NewSongButton`).
+## how many bars the pattern has (`BarPager`), and a red button takes every
+## note of the synth tracks away (`WipeButton`).
 ##
 ## This class is what the parts do. The object and its lights are
 ## `KeyboardBody`, the screen `KeyboardScreen`, writing by steps `StepWriter`,
@@ -162,6 +162,11 @@ func synth_tracks() -> Array[int]:
 		if not Music.song.tracks[index].is_drum():
 			found.append(index)
 	return found
+
+
+## The red button empties every synth track, not only the one being played.
+func wipes() -> Array[int]:
+	return synth_tracks()
 
 
 ## Point the keyboard at a track of the song, by its index there.

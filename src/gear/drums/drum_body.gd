@@ -17,7 +17,7 @@ extends Node3D
 ## - a running light over every column
 ## - the screen, the eight knobs of the voice, the knobs of the whole
 ##   machine, and in the far right corner, out of the way of everything, the
-##   red button that starts a new song
+##   red button that wipes the drums
 ##
 ## All measurements are metres. It is built large, to the scale of the
 ## character's hands and of a pointer that has to hit one pad of 128.
@@ -63,10 +63,12 @@ const VOICE_KNOB_X: float = 0.035
 const KNOB_PITCH: float = 0.082
 const KNOB_RADIUS: float = 0.027
 ## The knobs of the whole machine, right of the voice's, and right of those
-## the red button that starts a new song.
+## the red button that wipes the drums.
 const WHOLE_X: float = 0.385
 const WHOLE_PITCH: float = 0.092
-const NEW_SONG_X: float = 0.652
+const WIPE_X: float = 0.652
+## What is printed on the red button under WIPE: what it empties.
+const WIPES: String = "DRUMS"
 ## From a knob to its name, up the deck.
 const KNOB_NAME: float = 0.052
 
@@ -357,16 +359,10 @@ func _build_knobs() -> void:
 			_print(titles[index], Vector2(x + 0.004, z - KNOB_NAME), GearLook.INK, -1, 0.012)
 			_print(hints[index], Vector2(x + 0.014, z - KNOB_NAME), GearLook.HINT, 1, 0.012)
 	# The red button, alone in the far corner.
-	_machine.add_part(NewSongButton.new(), deck, Vector3(NEW_SONG_X, 0.0, KNOB_ROWS[0]))
-	_print(
-		NewSongButton.KEY_HINT,
-		Vector2(NEW_SONG_X, KNOB_ROWS[0] - KNOB_NAME),
-		GearLook.HINT,
-		0,
-		0.012
-	)
-	var under: float = KNOB_ROWS[0] + NewSongButton.SIZE.z / 2.0 + 0.014
-	_print(NewSongButton.UNDER, Vector2(NEW_SONG_X, under), GearLook.INK, 0, 0.011)
+	_machine.add_part(WipeButton.new(WIPES), deck, Vector3(WIPE_X, 0.0, KNOB_ROWS[0]))
+	_print(WipeButton.KEY_HINT, Vector2(WIPE_X, KNOB_ROWS[0] - KNOB_NAME), GearLook.HINT, 0, 0.012)
+	var under: float = KNOB_ROWS[0] + WipeButton.SIZE.z / 2.0 + 0.014
+	_print(WipeButton.UNDER, Vector2(WIPE_X, under), GearLook.INK, 0, 0.011)
 	# The voice's knobs have more pages than the first.
 	for direction: int in [-1, 1]:
 		var button: GearButton = GearButton.new(
