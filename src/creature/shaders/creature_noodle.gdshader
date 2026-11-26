@@ -9,6 +9,11 @@ instance uniform vec3 tint : source_color = vec3(1.0, 0.5, 0.2);
 // end, as a part of z (below 1 it tapers).
 instance uniform vec4 shape = vec4(0.0, 1.0, 0.05, 1.0);
 instance uniform float glow = 0.3;
+// As in `creature_blob`: its share of the crowd's glow, and how much of it
+// is there.
+instance uniform float shine = 0.0;
+instance uniform float fade = 1.0;
+global uniform float crowd_glow;
 
 void vertex() {
 	float along = VERTEX.y + 0.5;
@@ -25,9 +30,15 @@ void vertex() {
 }
 
 void fragment() {
+	if (fade < 0.995) {
+		float holes = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		if (fade <= holes) {
+			discard;
+		}
+	}
 	ALBEDO = tint;
 	ROUGHNESS = 0.6;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = tint * glow * (0.62 + 0.38 * up + rim * 0.5);
+	EMISSION = tint * (glow + crowd_glow * shine) * (0.62 + 0.38 * up + rim * 0.5);
 }

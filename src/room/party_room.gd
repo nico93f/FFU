@@ -18,11 +18,12 @@ const KEYBOARD_TURN: float = PI / 2.0
 ## its player looking across the floor too.
 const DRUM_MACHINE_POSITION: Vector3 = Vector3(7.3, 0.0, -1.7)
 const DRUM_MACHINE_TURN: float = PI / 2.0
-const DANCER_COUNT: int = 11
-const DANCER_SEED: int = 7
 const WALL_COLOR: Color = Color(0.1, 0.08, 0.16)
 const NEON: Array[Color] = [Color(1.0, 0.2, 0.7), Color(0.15, 0.85, 1.0)]
 const NEON_GLOW: float = 2.2
+
+## The guests.
+var crowd: Crowd
 
 var _neon: Array[StandardMaterial3D] = []
 
@@ -56,7 +57,7 @@ func _init() -> void:
 	add_child(equalizer)
 
 	_build_booth_light()
-	_spawn_dancers()
+	_invite_guests()
 
 
 func _build_shell() -> void:
@@ -113,30 +114,24 @@ func _build_booth_light() -> void:
 	add_child(light)
 
 
-func _spawn_dancers() -> void:
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = DANCER_SEED
+## The aliens: on the dance floor, with a lane down the middle so the way to
+## the booth stays clear. A bigger crowd than the floor holds gets the whole
+## room, apart from where the gear is and where the player comes in.
+func _invite_guests() -> void:
+	crowd = Crowd.new()
 	var reach: float = DanceFloor.extent() / 2.0 - 0.6
-	var placed: Array[Vector3] = []
-	while placed.size() < DANCER_COUNT:
-		var offset: Vector3 = Vector3(
-			rng.randf_range(-reach, reach), 0.0, rng.randf_range(-reach, reach)
-		)
-		# Leave a lane down the middle so the way to the booth stays clear.
-		if absf(offset.x) < 1.1:
-			continue
-		var crowded: bool = false
-		for other: Vector3 in placed:
-			if other.distance_to(offset) < 1.0:
-				crowded = true
-		if crowded:
-			continue
-		placed.append(offset)
-		var color: Color = Color.from_hsv(rng.randf(), 0.55, 1.0)
-		var dancer: Dancer = Dancer.new(color, rng.randf_range(1.1, 1.75), rng.randf())
-		dancer.position = DANCE_FLOOR_CENTER + offset
-		dancer.rotation.y = rng.randf_range(-0.6, 0.6)
-		add_child(dancer)
+	var center: Vector2 = Vector2(DANCE_FLOOR_CENTER.x, DANCE_FLOOR_CENTER.z)
+	crowd.floor_area = Rect2(center - Vector2(reach, reach), Vector2(reach, reach) * 2.0)
+	crowd.hall = Rect2(-HALF_WIDTH, -HALF_DEPTH, HALF_WIDTH * 2.0, HALF_DEPTH * 2.0).grow(-1.0)
+	crowd.lane = Vector2(0.0, 1.1)
+	crowd.stage = BOOTH_POSITION + Vector3(0.0, 1.4, 0.0)
+	crowd.keep_clear = [
+		Vector3(BOOTH_POSITION.x, 5.0, BOOTH_POSITION.z - 1.0),
+		Vector3(KEYBOARD_POSITION.x + 0.8, 2.2, KEYBOARD_POSITION.z),
+		Vector3(DRUM_MACHINE_POSITION.x + 0.8, 2.2, DRUM_MACHINE_POSITION.z),
+		Vector3(SPAWN_POSITION.x, 1.4, SPAWN_POSITION.z),
+	]
+	add_child(crowd)
 
 
 func _place(node: Node3D, at: Vector3) -> void:
