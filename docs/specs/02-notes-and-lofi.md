@@ -294,7 +294,7 @@ Editing the pattern:
 
 - `put_note(track, step, pitch = 60, velocity = 100, length = 1, chance = 100) -> Note`. Adds a note, or replaces the one on the same step at the same pitch; that is also how to change a note's velocity, length or chance. On a drum track it replaces the hit on that step, and pitch and length are ignored (`Music.put_note(0, 4)` is a kick on step 4). Returns the note as stored, or null if it does not fit: a step outside the pattern, no such track, or a synth step that already starts 6 notes. **It does not play the note**; call `play_note` when the player should hear it.
 - `remove_note(track, step, pitch = 60) -> bool`. A note that is sounding at that moment still plays to its end.
-- `clear_track(track)`.
+- `clear_track(track)`, and `clear_tracks(tracks)` for several at once with one `song_changed` (the red button of an instrument, since iteration 4).
 - `set_length(steps, repeat = false)`. Any length from 1 to 64; `Song.LENGTHS` (16, 32, 64) is what to offer. Making the pattern shorter keeps the notes past the end (not played, not saved) and they come back when it is made longer again. With `repeat`, a longer pattern is filled by repeating what was there.
 - `set_key(root, scale)`. Changes highlighting and the chord helper only; written notes stay.
 
