@@ -287,10 +287,12 @@ var _adrift: float = 0.0
 var _falling: float = 0.0
 
 
-func _init(from_seed: int) -> void:
-	super(CreatureMaker.random(from_seed))
+## With `design` (an alien from the lab, see `AlienFiles.make`) it takes that
+## body and dance; without, the kit's own for `from_seed`.
+func _init(from_seed: int, design: AlienDesign = null) -> void:
+	super(design.recipe() if design != null else CreatureMaker.random(from_seed))
 	self_driven = false
-	style = DanceStyle.random(from_seed)
+	style = design.style() if design != null else DanceStyle.random(from_seed)
 	dance = Dance.new(style, recipe)
 	add_motion(dance)
 	var widest: float = 0.0

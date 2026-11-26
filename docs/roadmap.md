@@ -22,9 +22,7 @@ How the user likes to work:
 
 **Iteration 4: characters, and how it feels to move** (`docs/specs/04-characters.md`) is complete: packages A to F are on `main` (`30e4135`) and in the safe play copy. The creature kit and the player, fingers at the instruments, alien guests that dance, grabbing with physics things and gravity, aliens that are knocked about and can be carried, lift-off, a bigger room with a DJ stand, sandbox keys (things, aliens, gravity, lift-off, next song, the effect and the filter on foot), and nine song templates. It is waiting for the user's hour of playtesting; their feedback comes first.
 
-Still being built when this was written (check `git worktree list` and `git branch`):
-
-- **The alien lab** (`docs/specs/06-alien-lab.md`), on a worktree branch: a workshop tool for making aliens and generators of aliens. When it reports: check, merge, run the full `tools/check.sh`, move the safe play copy forward. One follow-up after it merges: let the party's crowd be made from saved generators (a line or two in `src/crowd/crowd.gd`, which the lab agent was told not to touch), and add the lines it lists for `CLAUDE.md`.
+**The alien lab** (`docs/specs/06-alien-lab.md`) is merged too: a workshop tool for making aliens and recipes (generators) of aliens, opened with `tools/lab.sh`. `Alien` can now take a lab design (`Alien.new(seed, AlienFiles.make(name, seed))`), but the party's crowd is still made from the kit's own seeds: filling it from saved recipes is a small follow-up, best decided with the user once they have made a few.
 
 **Next, already given the go-ahead:** iteration 5, cartridges, the rack and the effects laptop (`docs/specs/05-cartridges.md`, a draft with the user's decisions and what the iteration must deliver). It starts while the user playtests iteration 4. Its work packages are not written yet; the open points in the draft are to be decided and reported, not asked.
 
