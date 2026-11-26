@@ -1,7 +1,10 @@
 class_name GrooveboxStation
-extends Node3D
+extends Focusable
 ## The DJ booth: a table with the groovebox on it and a stool behind it.
 ## Origin at floor level. The DJ sits on the -Z side and faces +Z.
+##
+## Sitting down here brings up the flat groovebox (`panel`), the "mother
+## groovebox" with every parameter of the engine.
 ##
 ## The device here is the "hardware" the player sees in the world. Its pads
 ## mirror the playhead and the bar that is playing, on the track the groovebox
@@ -22,12 +25,16 @@ const BODY_COLOR: Color = Color(0.85, 0.85, 0.8)
 const PAD_OFF: Color = Color(0.2, 0.2, 0.24)
 const TRIM_GLOW: float = 2.0
 
+## The flat groovebox this booth opens. Set by whoever builds the room.
+var panel: GrooveboxPanel = null
+
 var _pads: Array[StandardMaterial3D] = []
 var _screen: StandardMaterial3D
 var _trim: StandardMaterial3D
 
 
 func _init() -> void:
+	reach = INTERACT_RANGE
 	var table: StaticBody3D = Shapes.solid_box(TABLE, Shapes.paint(Color(0.09, 0.08, 0.12)))
 	table.position.y = TABLE.y / 2.0
 	add_child(table)
@@ -89,8 +96,25 @@ func _process(_delta: float) -> void:
 	_trim.emission_energy_multiplier = TRIM_GLOW + Music.level(&"hat") * 9.0
 
 
-func in_range(spot: Vector3) -> bool:
-	return global_position.distance_to(spot) < INTERACT_RANGE
+func prompt() -> String:
+	return "E  sit at the groovebox"
+
+
+func hint() -> String:
+	return panel.hint()
+
+
+func enter(player: Player, rig: CameraRig) -> void:
+	player.sit(seat())
+	rig.enter_seated(view())
+	panel.visible = true
+
+
+func leave(player: Player, rig: CameraRig) -> void:
+	var facing: float = player.global_rotation.y
+	player.stand(exit_spot())
+	rig.enter_follow(facing)
+	panel.visible = false
 
 
 ## Where the player sits: floor level, facing out over the room.

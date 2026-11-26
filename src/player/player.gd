@@ -1,6 +1,7 @@
 class_name Player
 extends CharacterBody3D
-## The player: walks around the room, or sits at the groovebox.
+## The player: walks around the room, or stays at a piece of gear (seated at
+## the booth, standing at an instrument).
 
 const WALK_SPEED: float = 4.5
 const ACCELERATION: float = 16.0
@@ -12,8 +13,11 @@ const HEIGHT: float = 1.7
 
 ## Direction the camera looks along, as a yaw. Movement input is relative to it.
 var view_yaw: float = 0.0
+## At a piece of gear, and not walking. On a seat or standing: see `sit`.
 var seated: bool = false
 var body: PlayerBody
+
+var _on_a_seat: bool = false
 
 
 func _init() -> void:
@@ -31,7 +35,7 @@ func _init() -> void:
 func _physics_process(delta: float) -> void:
 	if seated:
 		velocity = Vector3.ZERO
-		body.animate(delta, 0.0, true)
+		body.animate(delta, 0.0, _on_a_seat)
 		return
 
 	var input: Vector2 = Input.get_vector(
@@ -57,9 +61,12 @@ func _physics_process(delta: float) -> void:
 	body.animate(delta, speed, false)
 
 
-## Sit down at `seat`: a transform at floor level whose -Z is where to face.
-func sit(seat: Transform3D) -> void:
+## Stop walking and settle at `seat`: a transform at floor level whose -Z is
+## where to face. With `on_a_seat` false the player stands there instead of
+## sitting, as at an instrument.
+func sit(seat: Transform3D, on_a_seat: bool = true) -> void:
 	seated = true
+	_on_a_seat = on_a_seat
 	velocity = Vector3.ZERO
 	global_transform = seat
 	body.rotation.y = 0.0

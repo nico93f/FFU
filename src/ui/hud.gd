@@ -1,7 +1,8 @@
 class_name Hud
 extends CanvasLayer
 ## Everything drawn over the 3D view: the one-line prompt telling the player
-## what the keys do, and the groovebox's faceplate shown while seated.
+## what the keys do, and the flat groovebox's faceplate, shown while seated
+## at the booth.
 
 const TEXT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.92)
 const PLATE_COLOR: Color = Color(0.04, 0.03, 0.08, 0.72)
@@ -44,3 +45,8 @@ func _init() -> void:
 func set_prompt(text: String) -> void:
 	_prompt.text = text
 	_prompt.visible = not text.is_empty()
+
+
+## The hint that is showing.
+func prompt() -> String:
+	return _prompt.text

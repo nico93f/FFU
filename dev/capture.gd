@@ -17,10 +17,17 @@ extends Node
 ##   between a `tap=...+` and a `tap=...-`: a drag.
 ## - `60:wheel=dial:2*-3` turns the mouse wheel over something, that many
 ##   clicks; down if negative.
+## - `70:hover=play` moves the pointer onto something with no button held.
+## - `80:look=300x-40` drags with the right mouse button by that many pixels
+##   across and down: looking around, on foot or at a piece of gear.
 ##
 ## The ids belong to whatever node is in the group `capture_targets` and has
 ## a `capture_point(id) -> Vector2` that says where on the screen that thing
-## is: the groovebox panel, see `PanelLayout`.
+## is. The flat groovebox at the booth answers to plain ids (`play`,
+## `pad:3:0`: see `PanelLayout`). An instrument in the room answers, while
+## the player is focused on it, to its name, a slash and the id of one of
+## its parts: `tap=keyboard/step:3`, `wheel=keyboard/knob:0*2` (see
+## `Instrument`, and `KeyboardBody` for the keyboard's parts).
 ##
 ## Use through `tools/shot.sh`.
 
@@ -30,6 +37,8 @@ const KEY_PREFIX: String = "key="
 const TAP_PREFIX: String = "tap="
 const MOVE_PREFIX: String = "move="
 const WHEEL_PREFIX: String = "wheel="
+const HOVER_PREFIX: String = "hover="
+const LOOK_PREFIX: String = "look="
 
 ## True while a capture run is in progress. Game code can check it to avoid
 ## things that only make sense with a person at the keyboard, like grabbing
@@ -72,6 +81,10 @@ func _process(_delta: float) -> void:
 	for entry: String in _inputs.get(_frame, []):
 		if entry.begins_with(MOVE_PREFIX):
 			_send_move(entry.trim_prefix(MOVE_PREFIX))
+		elif entry.begins_with(HOVER_PREFIX):
+			_send_move(entry.trim_prefix(HOVER_PREFIX), false)
+		elif entry.begins_with(LOOK_PREFIX):
+			_send_look(entry.trim_prefix(LOOK_PREFIX))
 		elif entry.begins_with(WHEEL_PREFIX):
 			_send_wheel(entry.trim_prefix(WHEEL_PREFIX))
 		elif entry.ends_with("+"):
@@ -137,14 +150,29 @@ func _send_click(id: String, pressed: bool, button: MouseButton = MOUSE_BUTTON_L
 	get_viewport().push_input(event, true)
 
 
-func _send_move(id: String) -> void:
+func _send_move(id: String, held: bool = true) -> void:
 	var at: Vector2 = _point(id)
 	if at == Vector2.INF:
 		return
 	var event: InputEventMouseMotion = InputEventMouseMotion.new()
 	event.position = at
 	event.global_position = at
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	get_viewport().push_input(event, true)
+
+
+## `ACROSSxDOWN`: a drag with the right button from the middle of the screen,
+## in pixels.
+func _send_look(spec: String) -> void:
+	var pieces: PackedStringArray = spec.split("x")
+	if pieces.size() != 2:
+		push_error("bad --shot-input look entry: %s" % spec)
+		return
+	var event: InputEventMouseMotion = InputEventMouseMotion.new()
+	event.position = get_viewport().get_visible_rect().size / 2.0
+	event.global_position = event.position
+	event.relative = Vector2(pieces[0].to_float(), pieces[1].to_float())
+	event.button_mask = MOUSE_BUTTON_MASK_RIGHT
 	get_viewport().push_input(event, true)
 
 

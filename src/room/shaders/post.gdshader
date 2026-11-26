@@ -6,12 +6,15 @@
 //   fx      the held stutter: colours split apart and bands of the image
 //           jump sideways, restarting with every repeat of the loop
 //   kick    a small colour split on every kick
+//   steady  holds the blur, the split and the jumping back, for when the
+//           player is reading something close up; the dark edges stay
 shader_type canvas_item;
 
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform float closed : hint_range(0.0, 1.0) = 0.0;
 uniform float fx : hint_range(0.0, 1.0) = 0.0;
 uniform float kick : hint_range(0.0, 1.0) = 0.0;
+uniform float steady : hint_range(0.0, 1.0) = 0.0;
 
 const float BANDS = 22.0;
 const float JUMPS_PER_SECOND = 16.0;
@@ -27,10 +30,11 @@ void fragment() {
 	float tick = floor(TIME * JUMPS_PER_SECOND);
 	float band = floor(uv.y * BANDS);
 	float chosen = step(0.62, hash(vec2(band, tick)));
-	uv.x += (hash(vec2(tick, band)) - 0.5) * 0.09 * chosen * fx;
+	float loose = 1.0 - steady;
+	uv.x += (hash(vec2(tick, band)) - 0.5) * 0.09 * chosen * fx * loose;
 
-	float split = 0.006 * fx + 0.0018 * kick;
-	float blur = closed * 3.2;
+	float split = (0.006 * fx + 0.0018 * kick) * loose;
+	float blur = closed * 3.2 * loose;
 	vec3 color;
 	color.r = textureLod(screen, uv + vec2(split, 0.0), blur).r;
 	color.g = textureLod(screen, uv, blur).g;

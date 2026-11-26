@@ -1,0 +1,318 @@
+class_name Instrument
+extends Focusable
+## A piece of gear standing in the room: an object the player walks up to,
+## focuses on and works with their hands. Everything instruments have in
+## common is here; one instrument is a subclass that builds its parts and
+## says what they do. See "How to build an instrument" in
+## docs/specs/03-gear-in-the-world.md.
+##
+## The object. Its origin is on the floor, in the middle of it. The player
+## stands on its +Z side and faces -Z. Its pads, keys, buttons and knobs are
+## `GearPart`s, added with `add_part`.
+##
+## Focus. `enter` stands the player at `stand_at` and moves the camera to the
+## close view: the player's own, looking down on the instrument the way one
+## looks at gear on a table, with their hands on it (`GearHands`; the rest of
+## the body is not drawn meanwhile). A second view from the same spot looks up
+## over it at the room (`show_room`, the Tab key). Holding the right mouse
+## button looks around in either.
+##
+## The pointer. While focused the mouse works the parts where they are in the
+## world: `part_at` finds the part under a point of the screen. A press calls
+## `_press`, letting go `_release`. A knob is turned here, by dragging up and
+## down, by the wheel, and put back by a double click. The player's hands go
+## to whatever is touched.
+##
+## Tests and screenshot runs. `point_of("step:3")` is where a part is on the
+## screen, to send a real mouse event to. `tools/shot.sh --input` reaches it
+## as `tap=keyboard/step:3`: the instrument's `gear_name`, a slash, the part.
+
+## The screenshot tool presses things on nodes in this group by id.
+const CAPTURE_GROUP: StringName = &"capture_targets"
+## Knob travel per pixel of drag: the whole range in 200 pixels.
+const DRAG_TRAVEL: float = 0.005
+## The name of the pointer's touch, for the hands.
+const POINTER: StringName = &"pointer"
+
+
+## A place for the camera, in the instrument's space.
+class View:
+	var from: Vector3
+	var at: Vector3
+	var fov: float
+	## How much of the lens breathing and of the room's full-screen effects
+	## is held back, 0 to 1, so that what is in view can be read and clicked.
+	var steady: float
+
+	func _init(camera_at: Vector3, looks_at: Vector3, lens: float, held_steady: float) -> void:
+		from = camera_at
+		at = looks_at
+		fov = lens
+		steady = held_steady
+
+
+## What tests and screenshot runs call this instrument: `keyboard`.
+var gear_name: String = ""
+var focused: bool = false
+## Whether the camera is looking up at the room instead of down at the
+## instrument.
+var looking_at_room: bool = false
+## The part the pointer is holding down, or null.
+var active: GearPart = null
+## The part the pointer is over, or null.
+var hovered: GearPart = null
+var hands: GearHands
+## Where the player stands while focused, and where they are put on leaving,
+## in the instrument's space.
+var stand_at: Vector3 = Vector3(0.0, 0.0, 0.8)
+var exit_at: Vector3 = Vector3(0.0, 0.0, 1.3)
+## The two views.
+var close_view: View = View.new(Vector3(0.0, 2.0, 0.7), Vector3(0.0, 1.0, 0.0), 50.0, 1.0)
+var room_view: View = View.new(Vector3(0.0, 1.8, 0.8), Vector3(0.0, 1.3, -2.5), 70.0, 0.0)
+
+var _parts: Dictionary[String, GearPart] = {}
+var _rig: CameraRig = null
+
+
+func _init() -> void:
+	add_to_group(CAPTURE_GROUP)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not focused:
+		return
+	var handled: bool = false
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if button != null:
+		handled = _mouse_button(button)
+	elif motion != null:
+		handled = _mouse_motion(motion)
+	elif event is InputEventKey or event is InputEventAction:
+		# The instrument first: it may use the key for something of its own.
+		handled = _key(event)
+		if not handled and event.is_action_pressed(Controls.GEAR_VIEW):
+			show_room(not looking_at_room)
+			handled = true
+	if handled:
+		get_viewport().set_input_as_handled()
+
+
+# --- building ---
+
+
+## Put a part on the instrument: at `at` in the space of `onto`, which is the
+## instrument or something on it.
+func add_part(part: GearPart, onto: Node3D, at: Vector3) -> GearPart:
+	part.position = at
+	onto.add_child(part)
+	_parts[part.id] = part
+	return part
+
+
+## The part with that id, or null.
+func part(id: String) -> GearPart:
+	return _parts.get(id)
+
+
+# --- the pointer ---
+
+
+## The part under a point of the screen, or null.
+func part_at(screen: Vector2) -> GearPart:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return null
+	var from: Vector3 = camera.project_ray_origin(screen)
+	var direction: Vector3 = camera.project_ray_normal(screen)
+	var nearest: GearPart = null
+	var nearest_distance: float = INF
+	for candidate: GearPart in _parts.values():
+		if not candidate.is_visible_in_tree():
+			continue
+		var distance: float = candidate.ray_distance(from, direction)
+		if distance < nearest_distance:
+			nearest = candidate
+			nearest_distance = distance
+	return nearest
+
+
+## Where on the screen a part is, by its id: the spot a finger lands on. Or
+## `Vector2.INF` if there is no such part or it is behind the camera.
+func point_of(id: String) -> Vector2:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var found: GearPart = part(id)
+	if camera == null or found == null or camera.is_position_behind(found.touch_point()):
+		return Vector2.INF
+	return camera.unproject_position(found.touch_point())
+
+
+## The same for the screenshot tool, which calls a part `keyboard/step:3`.
+## Only a focused instrument answers.
+func capture_point(id: String) -> Vector2:
+	var prefix: String = gear_name + "/"
+	if not focused or not id.begins_with(prefix):
+		return Vector2.INF
+	return point_of(id.trim_prefix(prefix))
+
+
+## The pointer, or anything standing in for it, goes down on a part.
+func press(pressed: GearPart, double_click: bool = false) -> void:
+	release()
+	active = pressed
+	pressed.held = true
+	hands.touch(POINTER, pressed.touch_point())
+	var knob: GearKnob = pressed as GearKnob
+	if knob == null:
+		_press(pressed)
+	elif double_click and knob.dial != null:
+		knob.dial.reset()
+
+
+## It comes back up.
+func release() -> void:
+	if active == null:
+		return
+	var let_go: GearPart = active
+	active = null
+	let_go.held = false
+	hands.lift(POINTER)
+	if not let_go is GearKnob:
+		_release(let_go)
+
+
+# --- focus ---
+
+
+func enter(player: Player, rig: CameraRig) -> void:
+	focused = true
+	looking_at_room = false
+	_rig = rig
+	var stand: Vector3 = global_transform * stand_at
+	player.sit(Transform3D(global_transform.basis.orthonormalized(), stand), false)
+	# The view is the player's own from here on: only their hands are seen.
+	player.body.visible = false
+	hands.visible = true
+	_point_camera()
+	_focus_changed()
+
+
+func leave(player: Player, rig: CameraRig) -> void:
+	release()
+	_hover(null)
+	hands.lift_all()
+	hands.visible = false
+	focused = false
+	_rig = null
+	var facing: float = player.global_rotation.y
+	player.stand(global_transform * exit_at)
+	player.body.visible = true
+	rig.enter_follow(facing)
+	_focus_changed()
+
+
+## Look up over the instrument at the room, or back down at it.
+func show_room(on: bool) -> void:
+	looking_at_room = on
+	_point_camera()
+
+
+# --- for the instrument itself ---
+
+
+## The pointer went down on a part that is not a knob.
+func _press(_pressed: GearPart) -> void:
+	pass
+
+
+## The pointer came up from it.
+func _release(_released: GearPart) -> void:
+	pass
+
+
+## Whether dragging the pointer from one held part onto another lets go of
+## the first and presses the second, the way a finger slides along piano
+## keys.
+func _slides(_from: GearPart, _onto: GearPart) -> bool:
+	return false
+
+
+## The wheel was turned over a part, `notches` clicks up. `fine` is with
+## Shift held.
+func _wheel(over: GearPart, notches: int, fine: bool) -> void:
+	var knob: GearKnob = over as GearKnob
+	if knob != null and knob.dial != null:
+		knob.dial.click(notches, fine)
+
+
+## A key of the computer keyboard or an input action, while focused. Return
+## true if the instrument used it; nothing else sees it then.
+func _key(_event: InputEvent) -> bool:
+	return false
+
+
+## Focus was just gained or lost (see `focused`).
+func _focus_changed() -> void:
+	pass
+
+
+func _mouse_button(button: InputEventMouseButton) -> bool:
+	if button.button_index == MOUSE_BUTTON_LEFT:
+		if not button.pressed:
+			var held: bool = active != null
+			release()
+			return held
+		var under: GearPart = part_at(button.position)
+		if under != null:
+			press(under, button.double_click)
+		return under != null
+	var notches: int = 0
+	if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+		notches = 1
+	elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		notches = -1
+	if notches == 0 or not button.pressed:
+		return false
+	var over: GearPart = part_at(button.position)
+	if over != null:
+		_wheel(over, notches, button.shift_pressed)
+	return over != null
+
+
+func _mouse_motion(motion: InputEventMouseMotion) -> bool:
+	var knob: GearKnob = active as GearKnob
+	var dragging: bool = active != null and motion.button_mask & MOUSE_BUTTON_MASK_LEFT
+	if dragging and knob != null:
+		# The pointer may wander off a knob while it is being turned.
+		if knob.dial != null:
+			var travel: float = -motion.relative.y * DRAG_TRAVEL
+			knob.dial.turn(travel * (Dial.FINE if motion.shift_pressed else 1.0))
+		return true
+	var over: GearPart = part_at(motion.position)
+	_hover(over)
+	if not dragging:
+		return false
+	if over != null and over != active and _slides(active, over):
+		press(over)
+	return true
+
+
+func _hover(over: GearPart) -> void:
+	if over == hovered:
+		return
+	if hovered != null:
+		hovered.hovered = false
+	hovered = over
+	if hovered != null:
+		hovered.hovered = true
+
+
+func _point_camera() -> void:
+	if _rig == null:
+		return
+	var view: View = room_view if looking_at_room else close_view
+	var from: Vector3 = global_transform * view.from
+	var looking: Transform3D = Transform3D(Basis.IDENTITY, from).looking_at(
+		global_transform * view.at
+	)
+	_rig.enter_seated(looking, view.fov, view.steady)
