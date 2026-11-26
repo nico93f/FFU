@@ -20,14 +20,11 @@ How the user likes to work:
 
 ## Where the work is now (2026-11-26, evening)
 
-**Iteration 4: characters, and how it feels to move** (`docs/specs/04-characters.md`). Packages A to E are merged on `main` and in the safe play copy: the creature kit and the player, fingers at the instruments, alien guests that dance, grabbing with physics things and gravity, aliens that are knocked about and can be carried, lift-off, a next-song key, and six more song templates. The user has played parts of it and loves it as a starting point.
+**Iteration 4: characters, and how it feels to move** (`docs/specs/04-characters.md`) is complete: packages A to F are on `main` (`30e4135`) and in the safe play copy. The creature kit and the player, fingers at the instruments, alien guests that dance, grabbing with physics things and gravity, aliens that are knocked about and can be carried, lift-off, a bigger room with a DJ stand, sandbox keys (things, aliens, gravity, lift-off, next song, the effect and the filter on foot), and nine song templates. It is waiting for the user's hour of playtesting; their feedback comes first.
 
-Still being built when this was written (check `git status`, `git worktree list` and `git branch` to see what landed):
+Still being built when this was written (check `git worktree list` and `git branch`):
 
-- **Package F, the bigger room with a DJ stand** (`docs/specs/04-characters-package-f-the-room.md`, to be folded into the iteration's spec), in the main checkout, uncommitted until checked. It also carries two small sandbox additions the user asked for: the held effect (and perhaps the filter) on a key while walking, and a key that spawns a random alien.
-- **The alien lab** (`docs/specs/06-alien-lab.md`), on a worktree branch: a workshop tool for making aliens and generators of aliens. After it merges, one follow-up: let the party's crowd be made from saved generators (it needs a line or two in `src/crowd/crowd.gd`, which the lab agent was told not to touch).
-
-When F is checked and committed and the lab is merged: run the full `tools/check.sh`, move the safe play copy forward, and tell the user iteration 4 is ready for their hour of playtesting, with the controls.
+- **The alien lab** (`docs/specs/06-alien-lab.md`), on a worktree branch: a workshop tool for making aliens and generators of aliens. When it reports: check, merge, run the full `tools/check.sh`, move the safe play copy forward. One follow-up after it merges: let the party's crowd be made from saved generators (a line or two in `src/crowd/crowd.gd`, which the lab agent was told not to touch), and add the lines it lists for `CLAUDE.md`.
 
 **Next, already given the go-ahead:** iteration 5, cartridges, the rack and the effects laptop (`docs/specs/05-cartridges.md`, a draft with the user's decisions and what the iteration must deliver). It starts while the user playtests iteration 4. Its work packages are not written yet; the open points in the draft are to be decided and reported, not asked.
 
