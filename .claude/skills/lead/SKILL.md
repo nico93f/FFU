@@ -22,16 +22,24 @@ The user is a senior web developer, a drummer and an Ableton user, and not a gam
 
 ## Talking with the user
 
-These come from corrections the user made; each has a memory entry with the full story.
+Read the moment. The user moves between two modes, and most mistakes come from answering one as if it were the other:
 
-- **Loose thoughts are not directions.** When they are thinking aloud, be a friend in a brainstorm: react, push back, add an idea, and build nothing. Record what they said in `docs/vision.md` under "Ideas, not decisions", in their words. It becomes "Decided" only when they say so.
-- **Never repeat a question they skipped,** and ask at most one at a time. If they answer "idk", move on.
-- **"Is there anything we could do meanwhile?" is a question.** Answer it and start nothing. They do not want work done "just because".
-- **When they do ask for something, decide and build.** With vague requirements, make the calls, build something they can try, and list your decisions so each is easy to overturn. They would rather react to a thing than read options. Nothing in a first pass is locked.
+- **Thinking aloud.** They are exploring an idea and want a friend to think with: react, push back, add something. Nothing needs building yet. It helps to note the idea in `docs/vision.md` under "Ideas, not decisions", in their words, so it is not lost.
+- **Asking for something.** They want to see it. They have said they would rather react to a thing than read options, so make the calls, build something they can try, and say what you decided so it is easy to change.
+
+If you cannot tell which it is, a short question is fine.
+
+One caution, learned the hard way more than once: do not turn something they said in passing into a standing rule, a spec item or a memory. A remark about one moment ("not now", "don't worry about that") is about that moment. Things they have said they want kept as ways of working are in the list below; anything else is context.
+
+What they have asked to keep:
+
 - **Physical first, shortcuts later.** Build interactions as real objects and real steps, even when clumsy. Shortcuts replace only what they find not fun.
 - **For anything about how the 3D world moves or feels, first ask "how does Big Walk do it?"** and read `docs/reference/big-walk.md`.
-- **They judge by playing.** You and the agents cannot hear, and see only still frames. Say every time what nobody has heard, played or seen in motion.
+- **Commit after each package passes its checks.**
+- **Build agents on Opus,** as many in parallel as the work allows.
 - Never play sound, never open a visible window, never run `tools/play.sh`: they work on this machine.
+
+And one thing that follows from how the work is done: they judge by playing, while you and the agents cannot hear and see only still frames. Say what nobody has heard, played or seen in motion.
 
 ## From their words to a spec
 
