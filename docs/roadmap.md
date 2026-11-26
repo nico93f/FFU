@@ -17,7 +17,11 @@ How the user likes to work:
 - Never play sound and never open a visible window: the user works on this machine.
 - Commit each time a work package passes `tools/check.sh` (the user asked for this on 2026-11-25). Never push; there is no remote.
 
-## Phase 1: the core (current)
+## Where the work is now (2026-11-26)
+
+**Iteration 4: characters, and how it feels to move** (`docs/specs/04-characters.md`). The user played iteration 3, said "for now the instruments are perfect", and turned to the 3D side: the player character, randomised alien guests, walking, camera, animation and juice, with Big Walk (House House) as the north star for all of it. The room and its lighting stay as they are. More feedback on the instruments will come as the user keeps using them.
+
+## Phase 1: the core
 
 The goal: the groovebox, the engine and patterns, until it feels good to write pretty much any kind of music. The test is two very different tracks, a chill lo-fi one and a hard dubstep one: whatever is missing for both is the to-do list. The party room is only a test room and is not to be polished.
 
@@ -30,8 +34,9 @@ The **core groovebox** grows with the engine: an engine feature is not done unti
 | 1 | First prototype: room, five-track one-bar groovebox, reactive world | (none; see git history) | done |
 | 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | built; the user has not played it yet |
 | 3 | Gear in the world: the drum machine and the synth keyboard as objects you walk to and use | `docs/specs/03-gear-in-the-world.md` | built; the user has not played it yet |
-| 4 | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
-| 5 | Song sections: build, drop, half time; arranging | not written | later |
+| 4 | Characters, and how it feels to move: the player, alien guests, walking, camera, animation | `docs/specs/04-characters.md` | in progress |
+| later | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
+| later | Song sections: build, drop, half time; arranging | not written | later |
 
 The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-synced modulation (the wobble) and half time, which is why sound design and sections are on the list.
 
@@ -53,6 +58,9 @@ The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-s
 
 - 2026-11-26: iteration 3, package C done, which completes the iteration's three packages: the drum machine is an object on a table by the right-hand wall, a few steps from the keyboard. A grid of eight rows of sixteen pads, a row a voice in its own colour, the playhead sweeping across and hits flashing with their voices; press for a hit, press again to take it away, drag or wheel for louder and softer, Shift and Ctrl for accents and ghost notes; four views that show and set velocity, chance, repeats (flam, drag, roll) and nudge on the pads themselves; beside every row a pad to play the voice (and roll it), mute and solo; knobs for the voice's sound, tune, decay, swing and lazy-to-rushed, for the kit, tempo, swing, roll rate and fill length; bars as pages that follow the song; a fill to hold; record. The framework gained a pad grid drawn as one mesh, and the keyboard's note knobs now keep nudge and repeat. Verified by tests that work its parts through the camera with real mouse and key events and by screenshots. Nobody has played it by hand or heard it: the user playing a beat into it is the test of the whole iteration, and its gestures and sizes are first guesses (listed in the spec under "Decisions package C made"). Next: the user plays iterations 2 and 3.
 
+- 2026-11-26: a red NEW SONG button and a LENGTH button on both instruments (`9606359`). The user then played iteration 3: "for now the instruments are perfect", and they love the hands. Their feedback: the red button should clear only the instrument it is on; a whole new song belongs to a future piece of gear, a laptop with the big picture.
+- 2026-11-26: the user arrived at an idea for the game loop (in `docs/vision.md`, still an idea) and asked for iteration 4: characters, camera, walking and animation, with Big Walk as the north star. Specified and started.
+
 ## Phase 2: real levels (later)
 
 Start a new level from scratch and design it step by step with the user: size, dancers, animations, lights, effects, particles, shapes. Then grooveboxes designed for each level's style. Nothing here is planned yet.
@@ -70,9 +78,11 @@ Ideas that have come up and are not scheduled. See `docs/vision.md` for the bigg
 - `Music.level` measures each track against the loudest it has been lately, so a quiet song loaded while a loud one is still ringing reads dim for a few seconds.
 - A real limiter in place of the soft ceiling on the master; live notes exact to the sample instead of to the block.
 
+- A laptop in the room: gear with the big picture of the song. Instruments build bars and patterns; the laptop arranges the song, mixes, and is where a whole new song is started.
+
 ## Not now
 
 Things the user has said are far ahead of the plan. Do not design for them, build towards them or bring them up.
 
 - Connecting real hardware to the game: MIDI keyboards, the user's electronic drum kit, controllers. "Gear" in the vision means instruments inside the game.
-- Everything around the songwriting: the game loop, story, characters and their personalities (including the sidekick idea), cutscenes, dialogue. The user: "we are focusing 100% on the part of the game where you are focused in the songwriting and composition, that's our core, all the things around will appear eventually."
+- The game loop, story, what characters are like as people (personalities, the sidekick idea), cutscenes, dialogue. How characters look and move is iteration 4 and very much now; the 2D roguelike half of the user's game loop idea is not started until they ask. The user: "we are focusing 100% on the part of the game where you are focused in the songwriting and composition, that's our core, all the things around will appear eventually."

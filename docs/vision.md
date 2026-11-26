@@ -27,12 +27,17 @@ The player should end up with something that sounds like a real song they would 
 - **The audio core is a separate Rust project**, bound into Godot.
 - **It is our own code, and it may be sold.** A Steam release is possible if the game turns out good enough. No GPL code, ports of GPL code, or GPL presets. Dependencies must allow a closed-source commercial release (MIT, Apache-2.0, BSD, CC0, MPL-2.0 are fine). Other products are studied for ideas only.
 
+- **Big Walk is the north star for the 3D side** (2026-11-26): camera, movement, animation, feel, juice, how you interact with characters and the world. "When something is not well defined or clear on how to move, animate, juice up, etc anything related with how to move, interact or feel in the 3D space, first thing we need to ask is: How Big Walk does it?" It is also the example for characters made of basic shapes in code. We give it our own style.
+- **The player is a goofy humanoid who is amazing with instruments.** Fingers that stretch any length and pop out when needed, up to five a hand, and the feet join in when ten are not enough. The funny hands flying to notes and knobs are loved as they are.
+- **Guests are aliens from the same kit, randomised:** shapes, number of eyes, colours, animations. We set the ranges and let the results surprise us. The far goal is a huge rave arena full of them dancing.
+
 ## Where we are: the core comes first
 
 Decided 2026-11-25, after the first prototype.
 
 - **Now:** the groovebox, the engine and patterns, until it feels good to write pretty much any kind of music. This core is what later gets grown and forked into different styles, levels and vibes, with a groovebox designed for each level's style.
 - **Later:** real levels, started from scratch and built step by step with the user: size, dancers, animations, lights, effects, particles, shapes. They are to have the user's own style.
+- **Since 2026-11-26 the work is on characters, camera and movement** (iteration 4), with the instruments left as they are while the user keeps using them. The room and its lighting are not touched yet.
 - **The current party room is a test room.** Nothing about how it looks is the game's style, and nothing in the first prototype is locked in. Do not polish or restyle it; change it only when a core feature needs something to react.
 
 ## First prototype
@@ -66,6 +71,7 @@ Shortcuts taken to get there, none of them decisions:
 - A wacky alien party theme, with wacky characters and environments.
 - A song you can play back, share or download at the end.
 - Using a hardware MIDI controller.
+- A laptop as gear, with the big picture: you build bars and patterns on the instruments, and arrange the song, mix and start a new song on the laptop.
 
 ### A game loop the user came to on 2026-11-26
 
