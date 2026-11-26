@@ -38,6 +38,7 @@ Decided 2026-11-25, after the first prototype.
 - **Now:** the groovebox, the engine and patterns, until it feels good to write pretty much any kind of music. This core is what later gets grown and forked into different styles, levels and vibes, with a groovebox designed for each level's style.
 - **Later:** real levels, started from scratch and built step by step with the user: size, dancers, animations, lights, effects, particles, shapes. They are to have the user's own style.
 - **Since 2026-11-26 the work is on characters, camera and movement** (iteration 4), with the instruments left as they are while the user keeps using them. The room and its lighting are not touched yet.
+- **The sandbox is the user's own playground, and it keeps growing** (2026-11-26): "I want to keep growing the sandbox in space, crowd and features and make it so fun for me to just make music and have fun in the sandbox like a DJ god, and then build the progression by removing pretty much everything not essential and build up in the real progression game. This will forever be my god DJ playground." Alongside it, an alien lab for making aliens and generators of aliens (`docs/specs/06-alien-lab.md`).
 - **The current party room is a test room.** Nothing about how it looks is the game's style, and nothing in the first prototype is locked in. Do not polish or restyle it; change it only when a core feature needs something to react.
 
 ## First prototype
@@ -75,6 +76,9 @@ Shortcuts taken to get there, none of them decisions:
 - A half-time section with low gravity: the player, the aliens and the objects all float for a minute, in sync with the music.
 - The current room as a sandbox: "not like a real level for player, but a sandbox for personal use and exploration to get ideas to keep improving those mechanics".
 - A last level like a huge Burning Man rave: thousands of aliens dancing, effects, shaders, lights, objects everywhere. Performance has to be kept in mind from now on.
+- Progression by venue (2026-11-26): "from playing in shady places with a few aliens to the grand final of a full set on the moon as the burning man kind of party on the desert with thousands of aliens, gigantic screens and speakers".
+- Progression at home too: "your room or your house also start in a tiny apartment with a laptop to a mansion with a room only for parties at the end game".
+- A signal the user noted the same day, after the first pass of characters: "just moving around, looking at the wacky aliens and playing with the sounds is fun af... we can find the game loop but just being in this world is fun." Everything in that pass (alien bodies, animations, dancing, reacting to music, effects, lighting) is a first iteration they mean to fine-tune.
 - A laptop as gear, with the big picture: you build bars and patterns on the instruments, and arrange the song, mix and start a new song on the laptop.
 
 ### A game loop the user came to on 2026-11-26
