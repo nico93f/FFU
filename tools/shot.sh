@@ -18,6 +18,12 @@
 #                                          to something while a tap is held,
 #                                          `wheel=ID*-3` turns the wheel
 #                                          over it (see dev/capture.gd)
+#   tools/shot.sh --input 180:interact,260:tap=keyboard/step:3,300:key=Tab
+#                                          an instrument in the room, once
+#                                          focused on, is clicked by its name,
+#                                          a slash and a part's id.
+#                                          `look=300x-40` drags with the right
+#                                          button: it turns the camera
 #   tools/shot.sh --realtime               run at real speed, so the music and
 #                                          the picture stay in step
 #
@@ -54,7 +60,7 @@ while [[ $# -gt 0 ]]; do
 		--input) input="$2"; shift 2 ;;
 		--visible) visible=1; shift ;;
 		--realtime) realtime=1; shift ;;
-		-h | --help) sed -n '2,38p' "$0"; exit 0 ;;
+		-h | --help) sed -n '2,43p' "$0"; exit 0 ;;
 		*) scene="$1"; shift ;;
 	esac
 done

@@ -28,6 +28,19 @@ const BAR_PREV: StringName = &"bar_prev"
 const BAR_NEXT: StringName = &"bar_next"
 const VELOCITY_DOWN: StringName = &"velocity_down"
 const VELOCITY_UP: StringName = &"velocity_up"
+## At an instrument in the room (`Instrument`): look up at the room and back.
+const GEAR_VIEW: StringName = &"gear_view"
+## At the synth keyboard: the chord helper, writing by steps, the sound, the
+## page of knobs.
+const CHORD_NEXT: StringName = &"chord_next"
+const STEP_WRITE: StringName = &"step_write"
+const STEP_PREV: StringName = &"step_prev"
+const STEP_NEXT: StringName = &"step_next"
+const ERASE: StringName = &"erase"
+const SOUND_PREV: StringName = &"sound_prev"
+const SOUND_NEXT: StringName = &"sound_next"
+const PAGE_PREV: StringName = &"page_prev"
+const PAGE_NEXT: StringName = &"page_next"
 ## One action per track, in track order: the number keys, then 0 and minus.
 const TRACKS: Array[StringName] = [
 	&"track_1",
@@ -46,7 +59,9 @@ const TRACK_KEYS: Array[Key] = [
 	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS
 ]
 ## Actions that go on happening while their key is held down.
-const REPEATING: Array[StringName] = [ROW_DOWN, ROW_UP, OCTAVE_DOWN, OCTAVE_UP]
+const REPEATING: Array[StringName] = [
+	ROW_DOWN, ROW_UP, OCTAVE_DOWN, OCTAVE_UP, STEP_PREV, STEP_NEXT
+]
 
 
 func _enter_tree() -> void:
@@ -79,6 +94,18 @@ func _enter_tree() -> void:
 	_bind(BAR_NEXT, [KEY_RIGHT])
 	_bind(VELOCITY_DOWN, [KEY_C])
 	_bind(VELOCITY_UP, [KEY_V])
+	# At an instrument the letters are notes too (see `SynthKeyboard`), so
+	# everything else it needs is on keys around them.
+	_bind(GEAR_VIEW, [KEY_TAB])
+	_bind(CHORD_NEXT, [KEY_Q])
+	_bind(STEP_WRITE, [KEY_ENTER, KEY_KP_ENTER])
+	_bind(STEP_PREV, [KEY_LEFT])
+	_bind(STEP_NEXT, [KEY_RIGHT])
+	_bind(ERASE, [KEY_BACKSPACE, KEY_DELETE])
+	_bind(SOUND_PREV, [KEY_BRACKETLEFT])
+	_bind(SOUND_NEXT, [KEY_BRACKETRIGHT])
+	_bind(PAGE_PREV, [KEY_COMMA])
+	_bind(PAGE_NEXT, [KEY_PERIOD])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 

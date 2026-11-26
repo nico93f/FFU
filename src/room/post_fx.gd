@@ -7,6 +7,11 @@ extends CanvasLayer
 const SHADER: Shader = preload("res://src/room/shaders/post.gdshader")
 const LAYER: int = 1
 
+## How much the effects that make the picture hard to read (blur, colour
+## split, jumping bands) are held back, 0 to 1. The camera sets it: 1 while
+## the player is looking closely at an instrument.
+static var steady: float = 0.0
+
 var _material: ShaderMaterial = ShaderMaterial.new()
 
 
@@ -24,3 +29,4 @@ func _process(_delta: float) -> void:
 	_material.set_shader_parameter(&"closed", 1.0 - Music.filter_open)
 	_material.set_shader_parameter(&"fx", Music.fx)
 	_material.set_shader_parameter(&"kick", Music.level(&"kick"))
+	_material.set_shader_parameter(&"steady", steady)

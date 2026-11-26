@@ -1,0 +1,440 @@
+class_name SynthKeyboard
+extends Instrument
+## The synth keyboard: an instrument standing in the room that plays and
+## writes notes on the song's synth tracks (bass, keys, lead).
+##
+## Three octaves of keys, played with the pointer or with the computer
+## keyboard laid out as a piano. Buttons choose the track, its sound and the
+## octave; a chord helper makes one key a chord from the song's key; record
+## writes what is played; sixteen step pads write and fix notes a step at a
+## time; eight knobs page through every parameter the engine has for the
+## track, with names and values on the screen.
+##
+## This class is what the parts do. The object and its lights are
+## `KeyboardBody`, the screen `KeyboardScreen`, writing by steps `StepWriter`,
+## the knobs `KnobPages`. Everything that plays or edits goes through
+## `Music`; the keyboard keeps only what it is showing.
+##
+## Docs: "How the keyboard works" in docs/specs/03-gear-in-the-world.md.
+
+const NAME: String = "keyboard"
+## The track it is pointed at to begin with, if the song has it.
+const HOME_TRACK: StringName = &"keys"
+## The kinds of part: see `KeyboardBody` for where they are.
+const KEY: StringName = &"key"
+const STEP: StringName = &"step"
+const BAR: StringName = &"bar"
+const TRACK: StringName = &"track"
+const SOUND: StringName = &"sound"
+const OCTAVE: StringName = &"octave"
+const PAGE: StringName = &"page"
+const PLAY: StringName = &"play"
+const RECORD: StringName = &"record"
+const CLEAR: StringName = &"clear"
+const CHORD: StringName = &"chord"
+## Semitones from the lowest key to the one the A of the computer keyboard
+## plays: the computer keyboard is the middle octave.
+const TYPING_FROM: int = 12
+## Ableton's piano goes on past K.
+const MORE_KEYS: Dictionary[Key, int] = {KEY_O: 13, KEY_L: 14, KEY_P: 15}
+const OCTAVE_SPAN: int = SongKey.NOTES_PER_OCTAVE
+## Velocity per press of the velocity keys.
+const KEY_VELOCITY: int = 10
+## How long CLEAR waits for the second press.
+const CONFIRM_MSEC: int = 2500
+## How long a note written on a step is heard for, in steps.
+const PREVIEW_STEPS: int = 2
+
+## The track it plays, as an index into the song's tracks.
+var track: int = 0
+## The pitch of its lowest key: always a C.
+var base: int = 36
+## The chord helper: 0 off, or how many notes a key plays (3, 4, 5).
+var chord: int = 0
+var writer: StepWriter = StepWriter.new()
+var pages: KnobPages = KnobPages.new()
+## What is held down right now, by the pointer or the computer keyboard.
+var live: LiveKeys = LiveKeys.new()
+var body: KeyboardBody
+var screen: KeyboardScreen
+
+## Octaves each track has been moved from its home, by track index.
+var _octaves: Dictionary[int, int] = {}
+var _armed_until: int = 0
+## What each input action does when its key goes down.
+var _actions: Dictionary[StringName, Callable] = {}
+
+
+func _init() -> void:
+	super()
+	gear_name = NAME
+	reach = 2.6
+	var top: float = KeyboardBody.TOP
+	var near: float = KeyboardBody.HINGE_Z + KeyboardBody.NEAR_Z
+	stand_at = Vector3(0.0, 0.0, near + 0.43)
+	exit_at = Vector3(0.0, 0.0, near + 0.95)
+	close_view = View.new(
+		Vector3(0.0, top + 0.98, 0.72), Vector3(0.0, top + 0.09, -0.02), 46.0, 1.0
+	)
+	room_view = View.new(Vector3(0.0, top + 0.9, 0.95), Vector3(0.0, top - 0.35, -2.5), 72.0, 0.0)
+	# It starts on the keys if the song has such a track, or on its first
+	# synth.
+	track = Music.song.track_index(HOME_TRACK)
+	if not track in synth_tracks():
+		track = synth_tracks()[0]
+	base = _home_base()
+
+	screen = KeyboardScreen.new(self)
+	body = KeyboardBody.new(self, screen)
+	add_child(body)
+	var names: Array[String] = ["VELOCITY", "LENGTH", "CHANCE"]
+	var dials: Array[NumberDial] = [
+		NumberDial.new(
+			names[0],
+			Note.MIN_VELOCITY,
+			Note.MAX_VELOCITY,
+			func() -> int: return writer.shown_velocity(track),
+			func(value: int) -> void: writer.set_velocity(track, value)
+		),
+		NumberDial.new(
+			names[1],
+			1,
+			Song.MAX_STEPS,
+			func() -> int: return writer.shown_length(track),
+			func(value: int) -> void: writer.set_length(track, value)
+		),
+		NumberDial.new(
+			names[2],
+			1,
+			Note.MAX_CHANCE,
+			func() -> int: return writer.shown_chance(track),
+			func(value: int) -> void: writer.set_chance(track, value)
+		),
+	]
+	dials[0].notch = 4
+	dials[2].notch = 5
+	dials[2].suffix = "%"
+	for index: int in dials.size():
+		body.note_knobs[index].dial = dials[index]
+
+	hands = GearHands.new(Vector3(-0.52, top, near + 0.01), Vector3(0.52, top, near + 0.01))
+	hands.visible = false
+	add_child(hands)
+	_build_actions()
+
+
+func _ready() -> void:
+	Music.song_loaded.connect(_on_song_loaded)
+
+
+func _process(_delta: float) -> void:
+	writer.keep_inside()
+
+
+# --- for the rest of the game, tests and the screenshot tool ---
+
+
+func prompt() -> String:
+	return "E  play the keyboard"
+
+
+func hint() -> String:
+	if looking_at_room:
+		return "A-K  play      Tab  back to the keys      right mouse  look      Esc  leave"
+	if writer.step != StepWriter.NONE:
+		return (
+			"a key  write it on the step      Left Right  step      Backspace  empty the step"
+			+ "      Enter  done      Esc  leave"
+		)
+	return (
+		"A-K  play      Z X  octave      C V  velocity      Q  chord      R  record"
+		+ "      Enter  write by steps      Tab  look up      Esc  leave"
+	)
+
+
+## The indices of the song's synth tracks, in the song's order.
+func synth_tracks() -> Array[int]:
+	var found: Array[int] = []
+	for index: int in Music.song.tracks.size():
+		if not Music.song.tracks[index].is_drum():
+			found.append(index)
+	return found
+
+
+## Point the keyboard at a track of the song, by its index there.
+func choose_track(index: int) -> void:
+	if index == track or not index in synth_tracks():
+		return
+	_let_go()
+	track = index
+	base = _home_base()
+
+
+## Move every key up or down by octaves.
+func shift_octave(by: int) -> void:
+	var lowest: int = -_home() / OCTAVE_SPAN
+	var highest: int = (Note.MAX_PITCH + 1 - KeyboardBody.KEY_COUNT - _home()) / OCTAVE_SPAN
+	_let_go()
+	_octaves[track] = clampi(_octaves.get(track, 0) + by, lowest, highest)
+	base = _home_base()
+
+
+## The id of the key that plays a pitch right now, or "" if it is off the
+## ends of the keyboard.
+func key_id(pitch: int) -> String:
+	var index: int = pitch - base
+	return "key:%d" % index if index >= 0 and index < KeyboardBody.KEY_COUNT else ""
+
+
+## The letter of the computer keyboard printed on a key, or "": the keys are
+## counted from the lowest.
+func letter_for(key_index: int) -> String:
+	var semitone: int = key_index - TYPING_FROM
+	var found: Variant = LiveKeys.SEMITONES.find_key(semitone)
+	if found == null:
+		found = MORE_KEYS.find_key(semitone)
+	return OS.get_keycode_string(found) if found != null else ""
+
+
+## Whether CLEAR is waiting for its second press.
+func is_armed() -> bool:
+	return Time.get_ticks_msec() < _armed_until
+
+
+# --- the parts ---
+
+
+func _press(pressed: GearPart) -> void:
+	if pressed.kind != CLEAR:
+		_armed_until = 0
+	match pressed.kind:
+		KEY:
+			_key_down(POINTER, base + pressed.index)
+		STEP:
+			_choose_step(writer.bar() * Song.STEPS_PER_BAR + pressed.index)
+		BAR:
+			writer.hold_bar(pressed.index)
+		TRACK:
+			choose_track(synth_tracks()[pressed.index])
+		SOUND:
+			_step_sound(pressed.index)
+		OCTAVE:
+			shift_octave(pressed.index)
+		PAGE:
+			pages.turn(track, pressed.index)
+		PLAY:
+			Music.set_playing(not Music.playing)
+		RECORD:
+			Music.recording = not Music.recording
+		CLEAR:
+			_clear()
+		CHORD:
+			chord = 0 if chord == pressed.index else pressed.index
+	var button: GearButton = pressed as GearButton
+	if button != null and pressed.kind in [SOUND, OCTAVE, PAGE, CLEAR]:
+		button.flash(0.6)
+
+
+func _release(released: GearPart) -> void:
+	if released.kind == KEY:
+		live.stop(POINTER)
+
+
+## A finger slides from key to key.
+func _slides(from: GearPart, onto: GearPart) -> bool:
+	return from.kind == KEY and onto.kind == KEY
+
+
+func _key(event: InputEvent) -> bool:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and _play_from_typing(key):
+		return true
+	for index: int in mini(Controls.TRACKS.size(), synth_tracks().size()):
+		if event.is_action_pressed(Controls.TRACKS[index]):
+			choose_track(synth_tracks()[index])
+			return true
+	for action: StringName in _actions:
+		if event.is_action_pressed(action, action in Controls.REPEATING):
+			_actions[action].call()
+			return true
+	return false
+
+
+func _focus_changed() -> void:
+	if not focused:
+		_let_go()
+		writer.stop()
+
+
+# --- playing ---
+
+
+## The computer keyboard as a piano. Returns true if the key is one of the
+## piano's, whether or not it played anything.
+func _play_from_typing(key: InputEventKey) -> bool:
+	var code: Key = key.physical_keycode
+	var semitone: int = LiveKeys.SEMITONES.get(code, MORE_KEYS.get(code, -1))
+	if semitone < 0 or key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
+		return false
+	if key.pressed and not key.echo:
+		var pitch: int = base + TYPING_FROM + semitone
+		_key_down(code, pitch)
+		hands.touch(code, _where(pitch))
+	elif not key.pressed:
+		live.stop(code)
+		hands.lift(code)
+	return true
+
+
+## A key goes down, under the pointer or a finger of the computer keyboard
+## (`what` says which, so it can be let go again). Live, it sounds until it
+## comes up, and is recorded if record is on. With a step chosen it is
+## written on the step instead, or taken off it.
+func _key_down(what: Variant, pitch: int) -> void:
+	if pitch > Note.MAX_PITCH:
+		return
+	if writer.step == StepWriter.NONE:
+		live.start(what, track, pitch, writer.velocity, chord)
+		return
+	var pitches: PackedInt32Array = PackedInt32Array([pitch])
+	if chord > 0:
+		pitches = Music.song.key.chord(pitch, chord)
+	writer.toggle(track, pitches)
+	for each: int in pitches:
+		Music.preview_note(track, each, writer.velocity, PREVIEW_STEPS)
+
+
+## Where a hand goes to play a pitch: its key, or the middle of the chord it
+## makes.
+func _where(pitch: int) -> Vector3:
+	var pitches: PackedInt32Array = PackedInt32Array([pitch])
+	if chord > 0:
+		pitches = Music.song.key.chord(pitch, chord)
+	var sum: Vector3 = Vector3.ZERO
+	var count: int = 0
+	for each: int in pitches:
+		var key: GearPart = part(key_id(each))
+		if key != null:
+			sum += key.touch_point()
+			count += 1
+	return sum / count if count > 0 else hands.fingertip(1)
+
+
+func _let_go() -> void:
+	live.release_all()
+	hands.lift_all()
+
+
+# --- the buttons ---
+
+
+func _build_actions() -> void:
+	_actions = {
+		Controls.PLAY_TOGGLE: func() -> void: Music.set_playing(not Music.playing),
+		Controls.RECORD: func() -> void: Music.recording = not Music.recording,
+		Controls.OCTAVE_DOWN: shift_octave.bind(-1),
+		Controls.OCTAVE_UP: shift_octave.bind(1),
+		Controls.VELOCITY_DOWN:
+		func() -> void: writer.set_velocity(track, writer.shown_velocity(track) - KEY_VELOCITY),
+		Controls.VELOCITY_UP:
+		func() -> void: writer.set_velocity(track, writer.shown_velocity(track) + KEY_VELOCITY),
+		Controls.CHORD_NEXT: _next_chord,
+		Controls.STEP_WRITE: _toggle_writing,
+		Controls.STEP_PREV: _move_step.bind(-1),
+		Controls.STEP_NEXT: _move_step.bind(1),
+		Controls.ERASE: _clear,
+		Controls.SOUND_PREV: _step_sound.bind(-1),
+		Controls.SOUND_NEXT: _step_sound.bind(1),
+		Controls.PAGE_PREV: func() -> void: pages.turn(track, -1),
+		Controls.PAGE_NEXT: func() -> void: pages.turn(track, 1),
+	}
+
+
+## Off, triad, seventh, ninth, and round again.
+func _next_chord() -> void:
+	chord = 0 if chord == SongKey.NINTH else maxi(chord + 1, SongKey.TRIAD)
+
+
+## A step pad: choose the step and hear what is on it, or let go of it.
+func _choose_step(at: int) -> void:
+	_let_go()
+	if writer.choose(at):
+		_hear_step()
+
+
+func _toggle_writing() -> void:
+	_let_go()
+	if writer.step == StepWriter.NONE:
+		writer.move(0)
+		_hear_step()
+	else:
+		writer.stop()
+
+
+func _move_step(by: int) -> void:
+	_let_go()
+	writer.move(by)
+	_hear_step()
+
+
+## Sound what is written on the chosen step, unless the loop is there to do
+## it.
+func _hear_step() -> void:
+	if Music.playing:
+		return
+	for note: Note in writer.notes(track):
+		Music.preview_note(track, note.pitch, note.velocity, PREVIEW_STEPS)
+
+
+## CLEAR: empty the chosen step. With none chosen, empty the whole track,
+## on a second press.
+func _clear() -> void:
+	if writer.step != StepWriter.NONE:
+		writer.clear(track)
+	elif is_armed():
+		_armed_until = 0
+		Music.clear_track(track)
+	else:
+		_armed_until = Time.get_ticks_msec() + CONFIRM_MSEC
+
+
+## Give the track the previous or next sound that fits it, and play it if
+## the loop is not there to show it off.
+func _step_sound(direction: int) -> void:
+	var mine: Track = Music.song.tracks[track]
+	var library: Array[Patch] = Patch.library(mine.kind)
+	if library.is_empty():
+		return
+	var current: int = -1
+	for index: int in library.size():
+		if library[index].name == mine.patch:
+			current = index
+	if current < 0 and direction < 0:
+		current = 0
+	Music.apply_patch(track, library[posmod(current + direction, library.size())])
+	if not Music.playing:
+		var pitch: int = base + TYPING_FROM
+		Music.preview_note(track, pitch, writer.velocity, Song.STEPS_PER_BEAT)
+
+
+# --- housekeeping ---
+
+
+## The track's home C, where the computer keyboard starts when no octave has
+## been asked for.
+func _home() -> int:
+	var home: int = Music.song.tracks[track].home_pitch - TYPING_FROM
+	return clampi(home - posmod(home, OCTAVE_SPAN), 0, Note.MAX_PITCH)
+
+
+func _home_base() -> int:
+	return _home() + _octaves.get(track, 0) * OCTAVE_SPAN
+
+
+func _on_song_loaded() -> void:
+	_let_go()
+	writer.stop()
+	_armed_until = 0
+	if not track in synth_tracks():
+		track = synth_tracks()[0]
+	base = _home_base()

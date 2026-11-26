@@ -1,0 +1,210 @@
+class_name KeyboardScreen
+extends Control
+## What the synth keyboard's screen shows: all of its text.
+##
+## Top line: the track and its sound, the song's key, the keys' range, where
+## the loop is. Middle: the track's notes over the whole pattern, a column a
+## step and a row a key of the keyboard, with the bar the step pads stand for
+## picked out, the playhead, and the chosen step. A line about what the keys
+## do now. Bottom: one place over each of the eight knobs, with the name and
+## value of what it turns.
+##
+## Drawn at `KeyboardBody.SCREEN_PIXELS` and shown on the instrument by a
+## `GearScreen`.
+
+const WIDTH: float = 800.0
+const MARGIN: float = 10.0
+const ROLL: Rect2 = Rect2(MARGIN, 48.0, WIDTH - MARGIN * 2.0, 132.0)
+const STATUS: Rect2 = Rect2(MARGIN, 183.0, WIDTH - MARGIN * 2.0, 30.0)
+const CELLS: Rect2 = Rect2(0.0, 216.0, WIDTH, 84.0)
+const BIG: int = 26
+const MEDIUM: int = 21
+const SMALL: int = 17
+const BACK: Color = Color(0.02, 0.03, 0.045)
+const LANE: Color = Color(1.0, 1.0, 1.0, 0.035)
+const SHOWN_BAR: Color = Color(1.0, 1.0, 1.0, 0.07)
+const LINE: Color = Color(1.0, 1.0, 1.0, 0.14)
+const DIM: Color = Color(1.0, 1.0, 1.0, 0.6)
+## The least height a note is drawn at, so that it can be seen.
+const NOTE_HEIGHT: float = 5.0
+
+var _keyboard: SynthKeyboard
+
+
+func _init(keyboard: SynthKeyboard) -> void:
+	_keyboard = keyboard
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), BACK)
+	var mine: Track = Music.song.tracks[_keyboard.track]
+	_draw_header(mine)
+	_draw_roll(mine)
+	_draw_status(mine)
+	for slot: int in KnobPages.SLOTS:
+		_draw_cell(slot, _keyboard.pages.dial(_keyboard.track, slot))
+
+
+## Where a note of the track is drawn, or a rectangle of no size if its
+## pitch is off the ends of the keyboard (those are drawn as marks along the
+## top or bottom edge instead).
+func note_box(note: Note) -> Rect2:
+	var row: int = note.pitch - _keyboard.base
+	if row < 0 or row >= KeyboardBody.KEY_COUNT or note.step >= Music.song.length:
+		return Rect2()
+	var column: float = ROLL.size.x / Music.song.length
+	var lane: float = ROLL.size.y / KeyboardBody.KEY_COUNT
+	var steps: int = mini(note.length, Music.song.length - note.step)
+	var top: float = ROLL.end.y - (row + 1) * lane
+	return Rect2(
+		ROLL.position.x + note.step * column,
+		top - maxf(NOTE_HEIGHT - lane, 0.0) / 2.0,
+		maxf(steps * column - 1.0, 2.0),
+		maxf(lane, NOTE_HEIGHT)
+	)
+
+
+## The line of text under the notes: what the keys do now.
+func status() -> String:
+	var writer: StepWriter = _keyboard.writer
+	if _keyboard.is_armed():
+		var title: String = Music.song.tracks[_keyboard.track].title
+		return "CLEAR ALL OF %s?  PRESS CLEAR AGAIN" % title
+	if writer.step == StepWriter.NONE:
+		var live: String = "LIVE"
+		if Music.recording:
+			live = "RECORDING" if Music.playing else "RECORD IS ARMED: PRESS PLAY"
+		return live if _keyboard.chord == 0 else "%s   %s" % [live, _chord_name()]
+	var names: PackedStringArray = PackedStringArray()
+	for note: Note in writer.notes(_keyboard.track):
+		names.append(SongKey.pitch_name(note.pitch))
+	var where: String = (
+		"STEP %d.%d.%d"
+		% [
+			writer.step / Song.STEPS_PER_BAR + 1,
+			(writer.step % Song.STEPS_PER_BAR) / Song.STEPS_PER_BEAT + 1,
+			writer.step % Song.STEPS_PER_BEAT + 1
+		]
+	)
+	var holds: String = "EMPTY: PLAY A KEY" if names.is_empty() else " ".join(names)
+	return "%s   %s" % [where, holds]
+
+
+func _chord_name() -> String:
+	match _keyboard.chord:
+		SongKey.TRIAD:
+			return "CHORD: TRIAD"
+		SongKey.SEVENTH:
+			return "CHORD: 7TH"
+		SongKey.NINTH:
+			return "CHORD: 9TH"
+	return ""
+
+
+func _draw_header(mine: Track) -> void:
+	var song: Song = Music.song
+	var chip: Rect2 = Rect2(MARGIN, 8.0, 96.0, 32.0)
+	Gear.fill(self, chip, mine.color, 6)
+	Gear.text(self, chip, mine.title, BIG, Gear.DARK_TEXT)
+	var sound: String = mine.patch if not mine.patch.is_empty() else "no name"
+	_left(Rect2(118.0, 8.0, 250.0, 32.0), sound, BIG, mine.color)
+	_left(Rect2(380.0, 8.0, 150.0, 32.0), song.key.label(), MEDIUM, Gear.TEXT)
+	var top: int = _keyboard.base + KeyboardBody.KEY_COUNT - 1
+	var keys: String = "%s to %s" % [SongKey.pitch_name(_keyboard.base), SongKey.pitch_name(top)]
+	_left(Rect2(540.0, 8.0, 120.0, 32.0), keys, SMALL, DIM)
+	var bar: String = "BAR %d/%d" % [_keyboard.writer.bar() + 1, song.bars()]
+	Gear.text(self, Rect2(664.0, 8.0, 96.0, 32.0), bar, MEDIUM, Gear.TEXT)
+	var light: Color = Gear.RING
+	if Music.recording:
+		light = Gear.RECORD
+	elif Music.playing:
+		light = Color(Gear.GO, 1.0 - 0.6 * Music.beat_phase)
+	draw_circle(Vector2(WIDTH - 20.0, 24.0), 8.0, light)
+
+
+func _draw_roll(mine: Track) -> void:
+	var song: Song = Music.song
+	var writer: StepWriter = _keyboard.writer
+	var column: float = ROLL.size.x / song.length
+	var lane: float = ROLL.size.y / KeyboardBody.KEY_COUNT
+	draw_rect(ROLL, Color(0.0, 0.0, 0.0, 0.5))
+	var shown: float = ROLL.position.x + writer.bar() * Song.STEPS_PER_BAR * column
+	var shown_width: float = minf(Song.STEPS_PER_BAR * column, ROLL.end.x - shown)
+	draw_rect(Rect2(shown, ROLL.position.y, shown_width, ROLL.size.y), SHOWN_BAR)
+	# A faint lane for every C, so the octaves can be told apart.
+	for row: int in range(0, KeyboardBody.KEY_COUNT, SongKey.NOTES_PER_OCTAVE):
+		var y: float = ROLL.end.y - (row + 1) * lane
+		draw_rect(Rect2(ROLL.position.x, y, ROLL.size.x, lane), LANE)
+	for step: int in range(0, song.length + 1, Song.STEPS_PER_BEAT):
+		var x: float = ROLL.position.x + step * column
+		var strong: bool = step % Song.STEPS_PER_BAR == 0
+		draw_line(
+			Vector2(x, ROLL.position.y), Vector2(x, ROLL.end.y), LINE if strong else LANE, 1.0
+		)
+	if writer.step != StepWriter.NONE:
+		var chosen: float = ROLL.position.x + writer.step * column
+		draw_rect(Rect2(chosen, ROLL.position.y, column, ROLL.size.y), Color(1.0, 1.0, 1.0, 0.2))
+	for note: Note in mine.notes:
+		_draw_note(note, mine.color, column)
+	if Music.playing:
+		var head: float = ROLL.position.x + (Music.step + 0.5) * column
+		draw_line(Vector2(head, ROLL.position.y), Vector2(head, ROLL.end.y), Color.WHITE, 2.0)
+
+
+func _draw_note(note: Note, tint: Color, column: float) -> void:
+	if note.step >= Music.song.length:
+		return
+	var strength: float = 0.45 + 0.55 * note.velocity / float(Note.MAX_VELOCITY)
+	var color: Color = tint.lerp(Color.WHITE, 0.15) * strength
+	color.a = 1.0 if note.chance >= Note.MAX_CHANCE else 0.55
+	var box: Rect2 = note_box(note)
+	if box.has_area():
+		draw_rect(box, color)
+		return
+	# Off the ends of the keyboard: a mark on the edge it is beyond.
+	var below: bool = note.pitch < _keyboard.base
+	var y: float = ROLL.end.y - 2.0 if below else ROLL.position.y
+	var x: float = ROLL.position.x + note.step * column
+	draw_rect(Rect2(x, y, maxf(column - 1.0, 2.0), 2.0), Color(color, 0.6))
+
+
+func _draw_status(mine: Track) -> void:
+	var page: DialBank.Page = _keyboard.pages.page(_keyboard.track)
+	var count: int = _keyboard.pages.pages(_keyboard.track).size()
+	var knobs: String = (
+		"%s  %d/%d" % [page.title, _keyboard.pages.index(_keyboard.track) + 1, count]
+	)
+	_left(Rect2(STATUS.position, Vector2(260.0, STATUS.size.y)), knobs, SMALL, DIM)
+	var alarm: bool = _keyboard.is_armed() or Music.recording
+	var tint: Color = Gear.WARN if alarm else mine.color
+	var line: Rect2 = Rect2(
+		STATUS.position + Vector2(260.0, 0.0), STATUS.size - Vector2(260.0, 0.0)
+	)
+	Gear.text(self, line, status(), MEDIUM, tint, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## One knob's place: its name, its value, and a bar that follows it.
+func _draw_cell(slot: int, dial: Dial) -> void:
+	var width: float = CELLS.size.x / KnobPages.SLOTS
+	var cell: Rect2 = Rect2(CELLS.position.x + slot * width, CELLS.position.y, width, CELLS.size.y)
+	draw_line(cell.position, Vector2(cell.position.x, cell.end.y), LINE, 1.0)
+	if dial == null:
+		return
+	var tint: Color = Gear.group_tint(dial.group)
+	var inner: Rect2 = cell.grow_individual(-4.0, 0.0, -4.0, 0.0)
+	var name_line: Rect2 = Rect2(inner.position + Vector2(0.0, 2.0), Vector2(inner.size.x, 24.0))
+	Gear.text(self, name_line, dial.label, SMALL, tint)
+	var value_line: Rect2 = Rect2(inner.position + Vector2(0.0, 28.0), Vector2(inner.size.x, 30.0))
+	Gear.text(self, value_line, dial.text(), MEDIUM)
+	var track: Rect2 = Rect2(inner.position + Vector2(4.0, 66.0), Vector2(inner.size.x - 8.0, 7.0))
+	draw_rect(track, Gear.RING)
+	var filled: float = track.size.x * clampf(dial.position(), 0.0, 1.0)
+	draw_rect(Rect2(track.position, Vector2(filled, track.size.y)), tint)
+
+
+func _left(rect: Rect2, string: String, font_size: int, color: Color) -> void:
+	Gear.text(self, rect, string, font_size, color, HORIZONTAL_ALIGNMENT_LEFT)

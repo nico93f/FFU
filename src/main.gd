@@ -1,19 +1,33 @@
 extends Node3D
-## The prototype: a party room you can walk around, with a groovebox you can
-## sit at. The loop keeps playing when you get up.
+## The prototype: a party room you can walk around, with gear in it that you
+## walk up to and focus on: the booth with the flat groovebox, the synth
+## keyboard. The loop keeps playing when you leave.
 
 var station: GrooveboxStation
+var keyboard: SynthKeyboard
 var player: Player
 var rig: CameraRig
 var hud: Hud
+## Everything in the room that can be walked up to and focused on.
+var gear: Array[Focusable] = []
+## What the player is focused on, or null while they walk.
+var focused: Focusable = null
 
 
 func _ready() -> void:
 	add_child(PartyRoom.new())
 
+	hud = Hud.new()
 	station = GrooveboxStation.new()
 	station.position = PartyRoom.BOOTH_POSITION
+	station.panel = hud.panel
 	add_child(station)
+
+	keyboard = SynthKeyboard.new()
+	keyboard.position = PartyRoom.KEYBOARD_POSITION
+	keyboard.rotation.y = PartyRoom.KEYBOARD_TURN
+	add_child(keyboard)
+	gear = [station, keyboard]
 
 	player = Player.new()
 	player.position = PartyRoom.SPAWN_POSITION
@@ -23,49 +37,78 @@ func _ready() -> void:
 	rig.target = player
 	add_child(rig)
 
-	hud = Hud.new()
 	add_child(hud)
 
 
 func _process(_delta: float) -> void:
-	if player.seated:
-		hud.set_prompt(hud.panel.hint())
-	elif station.in_range(player.global_position):
-		hud.set_prompt("E  sit at the groovebox")
+	var near: Focusable = nearest_in_reach()
+	if focused != null:
+		hud.set_prompt(focused.hint())
+	elif near != null:
+		hud.set_prompt(near.prompt())
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hud.set_prompt("click to look around      WASD  move")
 	else:
 		hud.set_prompt("")
 
 
+## What is focused on sees keys first and takes the ones it uses: at the
+## keyboard E is a note, so only Esc leaves there.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(Controls.INTERACT):
-		if player.seated:
-			stand_up()
-		elif station.in_range(player.global_position):
-			sit_down()
+		if focused != null:
+			leave()
+		elif nearest_in_reach() != null:
+			focus(nearest_in_reach())
 	elif event.is_action_pressed(Controls.CANCEL):
-		if player.seated:
-			stand_up()
+		if focused != null:
+			leave()
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.is_pressed() and not player.seated:
+	elif event is InputEventMouseButton and event.is_pressed() and focused == null:
 		_grab_mouse()
 
 
-func sit_down() -> void:
-	player.sit(station.seat())
-	rig.enter_seated(station.view())
-	hud.panel.visible = true
+## The nearest piece of gear the player is close enough to focus on, or null.
+func nearest_in_reach() -> Focusable:
+	var nearest: Focusable = null
+	for thing: Focusable in gear:
+		if not thing.in_range(player.global_position):
+			continue
+		if nearest == null or _distance(thing) < _distance(nearest):
+			nearest = thing
+	return nearest
+
+
+## Give a piece of gear the player's attention: they stop walking, the camera
+## goes where the gear wants it, and the mouse is free to work it.
+func focus(thing: Focusable) -> void:
+	if focused != null:
+		leave()
+	focused = thing
+	thing.enter(player, rig)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func stand_up() -> void:
-	var facing: float = player.global_rotation.y
-	player.stand(station.exit_spot())
-	rig.enter_follow(facing)
-	hud.panel.visible = false
+## Back to walking. The song keeps playing.
+func leave() -> void:
+	if focused == null:
+		return
+	focused.leave(player, rig)
+	focused = null
 	_grab_mouse()
+
+
+func sit_down() -> void:
+	focus(station)
+
+
+func stand_up() -> void:
+	leave()
+
+
+func _distance(thing: Focusable) -> float:
+	return thing.global_position.distance_to(player.global_position)
 
 
 ## Take the mouse for looking around. Never during a capture run: there is no
