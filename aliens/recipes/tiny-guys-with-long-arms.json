@@ -1,0 +1,18 @@
+{
+	"kind": "recipe",
+	"name": "Tiny guys with long arms",
+	"variation": 0.25,
+	"rules": {
+		"segments": {"choices": [1, 2]},
+		"hips": {"range": [0.2, 0.3]},
+		"legs": {"choices": [1, 2]},
+		"leg_length": {"range": [0.08, 0.2]},
+		"arms": {"choices": [2, 4]},
+		"arm_length": {"range": [0.9, 1.5]},
+		"arm_thick": {"range": [0.06, 0.09]},
+		"hand_big": {"range": [2.2, 3.4]}
+	},
+	"every segment": {
+		"tall": {"range": [0.8, 1.3]}
+	}
+}

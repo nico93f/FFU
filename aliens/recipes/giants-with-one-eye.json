@@ -1,0 +1,25 @@
+{
+	"kind": "recipe",
+	"name": "Giants with one eye",
+	"variation": 0.25,
+	"rules": {
+		"segments": {"choices": [2, 3]},
+		"hips": {"range": [0.85, 1.15]},
+		"leg_length": {"range": [0.9, 1.4]},
+		"leg_thick": {"range": [0.1, 0.14]},
+		"eyes": {"fixed": 1},
+		"eye_layout": {"fixed": "ROW"},
+		"eye_size": {"range": [0.3, 0.42]},
+		"eye_pop": {"range": [0.6, 0.9]},
+		"arms": {"fixed": 2},
+		"arm_length": {"range": [1.0, 1.6]},
+		"bounce": {"range": [0.4, 0.8]},
+		"pace": {"range": [0.6, 0.8]},
+		"groove": {"choices": ["STOMP", "ROCK", "SWAY"]},
+		"groove_beats": {"choices": [2.0, 4.0]}
+	},
+	"every segment": {
+		"step": {"range": [0.75, 1.0]},
+		"tall": {"range": [0.8, 1.2]}
+	}
+}

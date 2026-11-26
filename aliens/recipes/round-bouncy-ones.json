@@ -1,0 +1,24 @@
+{
+	"kind": "recipe",
+	"name": "Round bouncy ones",
+	"variation": 0.25,
+	"rules": {
+		"segments": {"choices": [1, 2]},
+		"hips": {"range": [0.45, 0.7]},
+		"legs": {"choices": [1, 2]},
+		"leg_length": {"range": [0.1, 0.25]},
+		"arms": {"choices": [0, 2]},
+		"arm_length": {"range": [0.2, 0.45]},
+		"bounce": {"range": [2.2, 3.0]},
+		"floppy": {"range": [1.8, 2.8]},
+		"groove": {"choices": ["BOUNCE", "HOP", "PUMP"]},
+		"accent_move": {"choices": ["JUMP", "SPIN"]},
+		"accent_bars": {"choices": [1, 2]}
+	},
+	"every segment": {
+		"shape": {"fixed": "BALL"},
+		"tall": {"range": [0.9, 1.1]},
+		"deep": {"range": [0.9, 1.0]},
+		"taper": {"range": [-0.1, 0.1]}
+	}
+}
