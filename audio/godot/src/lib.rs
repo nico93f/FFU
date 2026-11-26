@@ -19,8 +19,8 @@ use godot::meta::conv::RawPtr;
 use godot::prelude::*;
 use groovebox_core::params::track_default;
 use groovebox_core::{
-    Controls, Engine, GlobalParam, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note,
-    ParamSpec, STEPS_PER_BAR, STEPS_PER_BEAT, TRACK_TABLE, TRACKS, VOICES,
+    Controls, DECK_VALUES, Engine, GlobalParam, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP,
+    Note, ParamSpec, STEPS_PER_BAR, STEPS_PER_BEAT, TRACK_TABLE, TRACKS, VOICES,
 };
 
 struct GrooveboxExtension;
@@ -88,6 +88,7 @@ impl GrooveboxStream {
     ///   defaults.
     /// - `max_steps`, `steps_per_beat`, `steps_per_bar`, `notes_per_step`,
     ///   `voices`, `max_nudge`, `max_repeat`: the engine's fixed sizes.
+    /// - `deck`: the names of what `get_state()["deck"]` reports, in order.
     #[func]
     fn describe(&self) -> VarDictionary {
         let globals: VarArray = GlobalParam::SPECS
@@ -131,6 +132,7 @@ impl GrooveboxStream {
             "voices" => VOICES as i64,
             "max_nudge" => i64::from(MAX_NUDGE),
             "max_repeat" => i64::from(MAX_REPEAT),
+            "deck" => &DECK_VALUES.iter().map(|name| GString::from(*name)).collect::<PackedStringArray>(),
         }
     }
 
@@ -339,7 +341,9 @@ impl GrooveboxStream {
     /// `levels`, `notes` (the MIDI note last played, -1 if none yet) and
     /// `voices` (how many are sounding). Then `cutoff` (master filter, Hz),
     /// `fx` (0 to 1), `fill` (whether the step that is sounding is being
-    /// played as a fill), `peak`, `frames_rendered` and `block_frames`.
+    /// played as a fill), `peak`, `frames_rendered` and `block_frames`, and
+    /// `deck`: what each whole-song effect is doing, named in order by
+    /// `describe()["deck"]`.
     ///
     /// `levels` (each track's envelope after velocity and level, 0 to 1) and
     /// `peak` (the output) are the loudest they have been since the previous
@@ -372,6 +376,7 @@ impl GrooveboxStream {
             "peak" => state.peak,
             "frames_rendered" => state.frames_rendered as i64,
             "block_frames" => state.block_frames,
+            "deck" => &state.deck.into_iter().collect::<PackedFloat32Array>(),
         }
     }
 }

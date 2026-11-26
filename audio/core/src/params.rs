@@ -279,6 +279,24 @@ params! {
         FillLength => ParamSpec::steps("fill_length", "Fill len", "live", (1.0, 16.0, 8.0), "steps"),
         // How fast a held roll repeats.
         RollRate => ParamSpec::choice("roll_rate", "Roll", "live", ROLL_RATES, 3),
+        // The whole-song effects the laptop holds (see `deck.rs` and
+        // `speed.rs`), played like `fx` and never saved with a song. Bass
+        // only, highs only and the crusher go as far as they are turned.
+        Lows => ParamSpec::lin("lows", "Lows", "perform", (0.0, 1.0, 0.0), ""),
+        Highs => ParamSpec::lin("highs", "Highs", "perform", (0.0, 1.0, 0.0), ""),
+        Crush => ParamSpec::lin("crush", "Crush", "perform", (0.0, 1.0, 0.0), ""),
+        // The music chopped into sixteenths, on and off on a sixteenth.
+        Gate => ParamSpec::choice("gate", "Gate", "perform", ON_OFF, 0),
+        // What plays while it is held is thrown into a ping-pong echo.
+        Throw => ParamSpec::choice("throw", "Echo", "perform", ON_OFF, 0),
+        // A beat of the music caught in a cloud that holds still.
+        Freeze => ParamSpec::choice("freeze", "Freeze", "perform", ON_OFF, 0),
+        // The record flung backwards; the music is back on the next beat.
+        Rewind => ParamSpec::choice("rewind", "Rewind", "perform", ON_OFF, 0),
+        // The whole song slower, pitch and tempo, down to half speed.
+        Slow => ParamSpec::lin("slow", "Slow", "perform", (0.0, 1.0, 0.0), ""),
+        // The tape stops, and gets going again.
+        Stop => ParamSpec::choice("stop", "Stop", "perform", ON_OFF, 0),
     }
 }
 
@@ -912,7 +930,7 @@ mod tests {
     #[test]
     fn enums_index_their_own_tables() {
         assert_eq!(GlobalParam::Cutoff.spec().name, "cutoff");
-        assert_eq!(GlobalParam::RollRate.index(), GlobalParam::COUNT - 1);
+        assert_eq!(GlobalParam::Stop.index(), GlobalParam::COUNT - 1);
         assert_eq!(GlobalParam::Fill.spec().name, "fill");
         assert_eq!(ClapParam::Decay.spec().name, "decay");
         assert_eq!(ROLL_RATE_STEPS.len(), ROLL_RATES.len());

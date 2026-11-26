@@ -13,6 +13,7 @@ use std::sync::atomic::{
     AtomicBool, AtomicI8, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering,
 };
 
+use crate::deck::{DECK_AT_REST, DECK_VALUE_COUNT};
 use crate::params::{GlobalParam, MAX_TRACK_PARAMS, TRACK_TABLE, TRACKS, track_default};
 
 /// The longest pattern, in steps. A step is a sixteenth note.
@@ -265,6 +266,9 @@ pub struct Snapshot {
     /// Size in frames of the last block the host asked for. Everything above
     /// is only as fresh as one block.
     pub block_frames: u32,
+    /// What the whole-song effects are doing, in the order of
+    /// [`crate::DECK_VALUES`].
+    pub deck: [f32; DECK_VALUE_COUNT],
 }
 
 /// A level that remembers the loudest it has been until someone looks.
@@ -348,6 +352,7 @@ pub struct Controls {
     peak: HeldPeak,
     frames_rendered: AtomicU64,
     block_frames: AtomicU32,
+    deck: [AtomicF32; DECK_VALUE_COUNT],
 }
 
 impl Default for Controls {
@@ -391,6 +396,7 @@ impl Controls {
             peak: HeldPeak::new(),
             frames_rendered: AtomicU64::new(0),
             block_frames: AtomicU32::new(0),
+            deck: DECK_AT_REST.map(AtomicF32::new),
         }
     }
 
@@ -650,6 +656,21 @@ impl Controls {
             peak: self.peak.take(),
             frames_rendered: self.frames_rendered.load(ORDER),
             block_frames: self.block_frames.load(ORDER),
+            deck: self.deck(),
+        }
+    }
+
+    /// What the whole-song effects are doing, in the order of
+    /// [`crate::DECK_VALUES`]. Unlike the levels this takes nothing away:
+    /// anyone may read it.
+    pub fn deck(&self) -> [f32; DECK_VALUE_COUNT] {
+        std::array::from_fn(|index| self.deck[index].get())
+    }
+
+    /// Called by the engine once per rendered block.
+    pub(crate) fn report_deck(&self, values: &[f32; DECK_VALUE_COUNT]) {
+        for (slot, value) in self.deck.iter().zip(values) {
+            slot.set(*value);
         }
     }
 

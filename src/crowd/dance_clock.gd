@@ -35,6 +35,10 @@ const WARM: float = 2.5
 const COOL: float = 0.6
 ## How fast a hit fades, per second.
 const PUNCH_FADE: float = 7.0
+## The laptop's spin-back at full spin runs the dances backwards this many
+## times as fast as they go forwards (the record's own speed, in the
+## engine's `deck.rs`).
+const SPUN_BACK: float = 3.2
 
 static var _shared: DanceClock = null
 
@@ -84,8 +88,18 @@ func tick(delta: float) -> void:
 		_bars += 1
 	_last_phase = phase
 	playing = now_playing
-	beat = (_bars + phase) * BEATS_A_BAR
 	beats_a_second = Music.song.tempo / 60.0
+	# The laptop's freeze holds everybody still where they are, and its
+	# spin-back runs them backwards, and holds them there once it has
+	# stopped spinning; let go, they are back in time with the song at once.
+	# (The slowdown and the tape stop need nothing here: the song's own beat
+	# slows and stops.)
+	if Music.deck(&"freeze") > 0.5:
+		pass
+	elif Music.deck(&"rewind") > 0.5:
+		beat -= Music.deck(&"spin") * SPUN_BACK * beats_a_second * delta
+	else:
+		beat = (_bars + phase) * BEATS_A_BAR
 	energy = move_toward(energy, 1.0 if playing else 0.0, delta * (WAKE if playing else WIND_DOWN))
 	open = Music.filter_open
 	fx = Music.fx

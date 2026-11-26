@@ -1694,6 +1694,22 @@ fn output_stays_finite_and_in_range_with_everything_turned_up() {
         controls.set_global(GlobalParam::Length, 16.0);
         controls.set_global(GlobalParam::Fx, 0.0);
         controls.set_tempo(120.0);
+        // The laptop's effects at their extremes stop the tape or take the
+        // music away, by design: they have their own test of everything
+        // held at once (tests/deck.rs).
+        for param in [
+            GlobalParam::Lows,
+            GlobalParam::Highs,
+            GlobalParam::Crush,
+            GlobalParam::Gate,
+            GlobalParam::Throw,
+            GlobalParam::Freeze,
+            GlobalParam::Rewind,
+            GlobalParam::Slow,
+            GlobalParam::Stop,
+        ] {
+            controls.set_global(param, 0.0);
+        }
         if extreme == "min" {
             // Everything at its minimum is silence; bring the faders up to
             // hear the rest of the minimums.

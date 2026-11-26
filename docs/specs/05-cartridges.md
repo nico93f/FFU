@@ -120,11 +120,13 @@ Territory, so parallel packages do not collide. A owns `audio/core/src/engine.rs
 
 ### D. The laptop: whole-song effects on the sound and the party
 
-- [ ] A small laptop on the DJ stand. Focused on it, the camera shows the whole party.
-- [ ] Keys on the laptop (and the computer's keys) each fire an effect, held: a slowdown, bass only, highs only, the glitch that exists, and as many more as are good (a tape stop, a freeze or wash, a crusher, an echo throw, a gate...). Each sounds good going in and coming out, in time.
-- [ ] Each effect has its own picture, on the screen and in the party: "I love the glitchy shader we have now, we need more of those." Where it fits, the party itself takes part (the crowd in slow motion with the slowdown).
-- [ ] It works on foot too, in a first form, as the sandbox's Q does for the glitch.
-- [ ] What each effect costs, sound and picture.
+- [x] A small laptop on the DJ stand. Focused on it, the camera shows the whole party.
+- [x] Keys on the laptop (and the computer's keys) each fire an effect, held: a slowdown, bass only, highs only, the glitch that exists, and as many more as are good (a tape stop, a freeze or wash, a crusher, an echo throw, a gate...). Each sounds good going in and coming out, in time.
+- [x] Each effect has its own picture, on the screen and in the party: "I love the glitchy shader we have now, we need more of those." Where it fits, the party itself takes part (the crowd in slow motion with the slowdown).
+- [x] It works on foot too, in a first form, as the sandbox's Q does for the glitch.
+- [x] What each effect costs, sound and picture.
+
+See "As built by package D" below.
 
 ### E. Cartridges as objects (after A, B and C)
 
@@ -140,6 +142,117 @@ Territory, so parallel packages do not collide. A owns `audio/core/src/engine.rs
 - [ ] On the DJ stand, a rack of slots: a row for each instrument of the party, and columns that are the sections of the song. Cartridges go in as objects.
 - [ ] Playing, it pours each section into the instruments on the bar line, and lights what is playing.
 - [ ] Enough to build a small simple song from cartridges, then play on top and fire the laptop's effects, and watch the party.
+
+## As built by package D
+
+The laptop is the effects desk on the DJ stand: eleven whole-song effects, each held for as long as its key is down, any number at once, each with a sound and a picture of its own, and the party taking part where it fits. Played from the laptop, or on foot from the number row.
+
+### Where it is
+
+- **The laptop** stands at the front of the section beyond the top of the right-hand ramp (`PartyRoom.LAPTOP_POSITION`, (9.3, 1.3, -6.8)), behind the rail, turned to look across the whole room at the middle of the dance floor (`LAPTOP_TURN`). The section beyond the left-hand ramp is left for the rack. Walking from the door: up the right-hand ramp and stop at its top, where it is in reach (`CLAUDE.md` has the `--input` walk).
+- **The object** (`LaptopBody`): a small wooden table, and on it a laptop 1.08 m wide (the instruments' scale, a little smaller than the keyboard) with its lid folded far back, so that it hides as little of the room as it can. Its number row is the effects: eleven keys, each lit in its effect's colour with the name on it and the number of the computer key printed in front of it; the rest of the keyboard is plain keys that do nothing (one mesh). The screen on the lid says what is held. A lamp hangs over it, it glows in the colour of the strongest effect going, and a strip along its front lights with it.
+- **Focused on it** the camera stands over the player's head behind the laptop and looks past it at the party: the dance floor and the crowd fill the picture, the booth and the drum machine at its side, the keys and the hands along the bottom. The picture is not held steady (`View.steady` 0), so every effect is seen whole, the lens breathes with the kick as in the room. Tab looks down at the keys and the screen instead, and back.
+- **The screen** (`LaptopScreen`): the names of what is held, big, in their colours, pulsing on the beat (or `HOLD A KEY`); the tempo as it is heard (half of it while slowed, `STOPPED`) and four beat lights; the song's tracks as bars behind the names; a tile for every effect in key order, its key, its name, lit while held, with a bar for how far it has taken over the sound.
+
+### The effects
+
+| Key | On the key | Engine parameter | The sound | In and out | The picture (`DeckFx`) | The party |
+|---|---|---|---|---|---|---|
+| 1 | LOWS | `lows` (0 to 1) | Bass only: a 24 dB an octave low-pass sweeps from 20 kHz down to 180 Hz, and the rest is made 3.5 dB louder | sweeps in over two steps, out over one | dark, heavy and soft, gone blood red, the edges closing in, thumping with the kick | |
+| 2 | HIGHS | `highs` (0 to 1) | Highs only: a 24 dB an octave high-pass sweeps up to 1.2 kHz, 4.6 dB louder | two steps in, one out | only the edges are left: a blueprint, thin dark lines on washed-out white, finely lined | |
+| 3 | FILTER | `cutoff` | The master filter closes to 220 Hz, as the sandbox's Z always did | 0.25 s closed, 0.4 s open again to where it was | the room's own: fog, blur, dark | the crowd sinks |
+| 4 | CRUSH | `crush` (0 to 1) | Every sample held up to 14 times and four bits left | one step in, half out | big pixels (12 at 720 lines), five steps of each colour, dithered: an old console | |
+| 5 | GLITCH | `fx` | The held stutter that was always there | | the glitch that was always there | hands up |
+| 6 | GATE | `gate` | The music chopped into sixteenths in a pattern (`x.xx x.xx x.x. xxxx`), each open step letting 60% of itself through, 1 ms in and 3 ms out | on and off on a sixteenth | while it is shut the lights are cut: only what glows is left | |
+| 7 | ECHO | `throw` | An echo throw: what plays while it is held is thrown into a ping-pong echo a dotted eighth apart (feedback 0.62), each repeat losing its lows (280 Hz) and highs (5 kHz); the music goes on, and the repeats ring on after it is let go | the send opens and shuts in 4 ms | copies of the picture ping-pong out of it, teal and pink, fainter each time, moving out together until the next repeat | |
+| 8 | FREEZE | `freeze` | A beat of the music is taken into a cloud (a feedback network of eight delay lines) that does not fade while it is held; the music fades out under it in two steps | let go, the music is back on the next beat line and the cloud fades over 2.4 s | iced over: pale and blue, frost growing in from the corners like a window | everybody holds still where they are, and dances on, in time, when it is let go |
+| 9 | SLOW | `slow` (0 to 1) | The whole song slows down like a tape, pitch and tempo together, to half speed (an octave down) | an S-curve over two beats in, one out | syrup: purple, the picture dripping, sagging and waving | the crowd dances in slow motion and the moving lights slow, by themselves: the song's own beat slows |
+| 0 | STOP | `stop` | The tape stops: the speed falls to nothing in a beat (and the sound fades with it below a third of speed), and while it is held there is silence; let go, it gets going again in half a beat, from where it stopped | | the picture shuts down like an old television: squeezed to a bright line, then to a dot | everybody stops dead (the beat stops), and goes on |
+| - | REWIND | `rewind` | A spin-back: the record is grabbed and flung backwards, what was just played (up to a second and a half of it) screams back past at up to 3.2 times speed, slowing to a stop in 1.1 s; then nothing while it is held | let go, the song drops in again from the top, on the one | the room swirls backwards round the middle as fast as it spins, with tape lines rolling up it; stopped, a paused tape, grey and snowy | the crowd dances backwards with the spin, then holds |
+
+Everything can be held at once without blowing up (tested). Held together, bass only and highs only leave nothing: that is what they are.
+
+### How it works
+
+- **The `Deck`** (`src/gear/laptop/deck.gd`, `main.deck`) is the one place that knows what is held and by whom (`hold(effect, who)`, `let_go`, `held()`): the laptop's pointer, its keys, the number row on foot, and Q and Z, which moved there from the sandbox. Each effect is on while anybody holds it, and `Music` is told only of changes: `Music.set_param(name, 1)` and back to 0. The glitch is `fx` as before; the filter is the closing and opening the sandbox did (its constants are now `Deck.FILTER_CLOSED`, `FILTER_CLOSE`, `FILTER_OPEN`); letting go of the spin-back stops and starts the song (`Music.set_playing(false)` then `true`). A song loaded while something is held gets it again. Leaving the laptop lets go of whatever it held.
+- **The engine** shapes every going in and out, so the timing is to the sample: the effects on the master bus are in `audio/core/src/deck.rs` (`Deck`, after the held stutter and before the master filter), the slowdown and the stop in `audio/core/src/speed.rs`. Each new parameter is in the `perform` group of `params.rs`, so it is played and never saved with a song, and the booth's encoders reach them too (two pages, `PERFORM A` and `B`). The ones that switch (`gate`, `throw`, `freeze`, `rewind`, `stop`) are on at 0.5 and above; `lows`, `highs`, `crush` and `slow` go as far as they are turned.
+- **The slowdown and the stop change the speed of the whole engine.** `Engine::render` asks `Speed` whether the output can be handed through as it is (always, with neither asked for: then nothing at all is done differently). If not, the engine renders fewer frames than are asked for (`render_block`) and they are spread over the output by a four-point curve; the plain and the resampled sound are cross-faded over 5 ms on the way in and out, while the speed is still all but normal. So the sequencer, the synths, the echoes and the reverb all slow together, and so does the beat the engine reports: the crowd and the lights slow down and stop with the sound without being told. Stopped, the engine renders nothing (the song waits exactly where it was), and what it reports as rendered is still the frames of output, so `Music`'s timing is unchanged.
+- **The gate, the freeze and the spin-back keep time** by the place in the song the engine hands the deck with every sample (`Engine::place`): the sixteenth line for the gate, the next beat line for letting the music back in.
+- **What is heard** is reported back: `Music.deck(name)` is what the engine says each is doing right now, as heard (held back by the output delay like the rest), 0 to 1: `slow`, `stop`, `speed` (1 normal, 0 stopped), `lows`, `highs`, `crush`, `gate` and `gate_open`, `throw` and `echo` (how loud its repeats are), `freeze`, `rewind` and `spin`. Underneath it is `get_state()["deck"]`, named by `describe()["deck"]` (`DECK_VALUES` in `deck.rs`). `Deck.amount(effect)` turns those into one amount per key, the glitch and the filter included.
+- **The pictures** are one full-screen pass of their own over the room's (`src/room/deck_fx.gd`, `shaders/deck.gdshader`, layer 2, a `BackBufferCopy` before it so it sees the room's pass), hidden and free while nothing is going. Everything it shows comes from `Music.deck`, so a picture comes and goes with its sound, rings on with the echo and stops with the tape. Its own clock slows and stops with the speed. It respects `PostFx.steady` (over another instrument it only colours the picture).
+- **The crowd** reads it all through `DanceClock`, which reads `Music` only: the freeze holds its beat, the spin-back runs it backwards (`DanceClock.SPUN_BACK`), and let go it is back in time with the song at once.
+- **On foot**, the number row holds the same effects as at the laptop (`Controls.DECK`, actions `deck_lows` to `deck_rewind`), and Q and Z still the glitch and the filter; read as held keys, so letting go anywhere lets go; nothing while seated. The hints gained a fourth line, `hold  1 lows  2 highs  3 filter  4 crush  5 glitch  6 gate  7 echo  8 freeze  9 slow  0 stop  - rewind`.
+- **The renderer** holds any global parameter over a stretch of bars: `tools/render.sh --press slow=2:4 --press gate=3:4` (bars count from 1 and may be fractions).
+
+### The laptop's ids and keys
+
+Its parts are its keys, by effect: `lows`, `highs`, `filter`, `crush`, `glitch`, `gate`, `echo`, `freeze`, `slow`, `stop`, `rewind` (`tap=laptop/slow+` holds the slowdown in a screenshot run, `tap=laptop/slow-` lets go). Held with the pointer, a key is down while the button is; sliding the pointer along the row holds each key in turn.
+
+| Key | Does |
+|---|---|
+| `1` to `9`, `0`, `-` | Hold an effect, as above. Any number at once. |
+| Tab | Look down at the keys and the screen, and back at the party |
+| `E` or Esc | Leave (letting go of everything the laptop held) |
+| Right mouse button | Look around |
+
+### What it costs
+
+The engine, rendered offline (`tools/render.sh`, 64 bars with the effect held the whole time, the fastest of three, on this machine while three other agents ran their tests): on the empty song, where the tracks cost next to nothing, so the effect's own cost shows, and on the house song.
+
+| Held | Empty song (153.6 s of audio) | Share of one core | House song (123.9 s, one run) |
+|---|---|---|---|
+| nothing | 2014 ms | 1.31% | 3135 ms |
+| lows | 2087 ms | 1.36% | 3186 ms |
+| highs | 2117 ms | 1.38% | 3236 ms |
+| crush | 2003 ms | 1.30% | 3582 ms (noise) |
+| gate | 2104 ms | 1.37% | 3209 ms |
+| throw (echo) | 2070 ms | 1.35% | 3206 ms |
+| freeze | 2203 ms | 1.43% | 3289 ms |
+| rewind | 2029 ms | 1.32% | 3092 ms |
+| slow (half speed) | 1130 ms | 0.74% | 1657 ms |
+| stop, a bar of it | 2023 ms | 1.32% | 3102 ms |
+| everything (with the glitch) | 1455 ms | 0.95% | 1998 ms |
+
+- Each effect costs at most about a tenth of a percent of one core (the freeze, the dearest, about 1.2 ms per second of sound); the differences are close to the noise of a busy machine. Slowed to half speed the engine has half as many frames to make, so it costs half. Off, an effect costs a comparison a sample (the spin-back also keeps the last four seconds, one store a sample).
+- Memory, allocated when the engine is made: the spin-back's four seconds of stereo (1.5 MB at 48 kHz), the echo's two 2.4 s lines (0.9 MB), the cloud's eight lines (0.1 MB), the speed's chunk of 1024 frames.
+
+The pictures, measured with `dev/rave.tscn` (hidden window, 1280 by 720, the lo-fi song, crowd seed 3, from the laptop's own view with `rave-place` and `rave-measure`, the effect held from the start with `rave-set`; the last six seconds of 900 frames, a frame each):
+
+| Held | Frame |
+|---|---|
+| nothing | 5.3 to 5.5 ms |
+| lows, highs, crush | 5.4 to 5.7 ms |
+| gate, echo, freeze | 5.0 to 5.4 ms |
+| rewind, slow, stop | 5.2 to 5.8 ms |
+| everything | 5.3 to 5.4 ms |
+
+- The pass costs less than the frame-to-frame noise of a busy machine (a few tenths of a millisecond at most); it is switched off entirely while nothing is going. The laptop itself (a table, a laptop, eleven keys, one mesh for the other keys, a screen drawn every frame, a lamp and two small lights) adds nothing that shows.
+
+### Decisions package D made
+
+All first guesses, made to have something to try; each is the user's to overturn.
+
+- **Eleven effects, on the number row**, at the laptop and on foot alike, so there is one map to learn: tone on the left hand (lows, highs, filter, crush, glitch), time on the right (gate, echo, freeze, slow, stop), the spin-back out at the end. Q and Z still do the glitch and the filter on foot.
+- **The camera** is over the player's head behind the laptop, looking at the dance floor; the laptop takes the bottom quarter of the picture so the keys and the hands are seen. Tab is the other way round from the instruments: down at the keys.
+- **The slowdown goes to half speed** (an octave down), over two beats, and comes back over one. It is the engine running slower, not an effect on the output, so the crowd and the lights slow with it; the song falls behind the clock on the wall and does not catch up.
+- **The tape stop pauses the song**: let go, it goes on from where it stopped, not from where it would have been.
+- **Letting go of the spin-back starts the song again from the top**, as a DJ drops a tune again after a rewind (the rack, when it comes, starts its first section). Inside the engine alone, the music is let back in on the next beat line.
+- **The echo leaves the music playing** and throws it into the echo (a dub throw), rather than an echo out that takes the music away; its repeats are thinned so they do not muddy the bass.
+- **The freeze holds one beat** (a frozen cloud), rather than a wash that keeps soaking up the music; the music fades out under it.
+- **Bass only and highs only are sweeps** you hear move (two steps in), not instant kills, and both are made louder so taking half the music away does not just sound quieter.
+- **The gate's pattern** is fixed, and its picture never goes fully black (what glows stays lit), to stay away from a hard strobe.
+- **The pictures**: syrup for the slowdown, an old television for the stop, a swirl and tape lines for the spin-back, dark red for the lows, a blueprint for the highs, an old console for the crusher, the lights cut for the gate, ghosts for the echo, ice for the freeze.
+
+### Limits
+
+- Recording notes while the song is slowed or stopped lands them on the wrong steps: `Music` turns seconds into steps by the song's tempo, not the engine's speed.
+- When package A makes one engine follow another's clock, a follower of a slowed or stopped party follows its slowed clock but not its pitch.
+- The gate's pattern, the echo's time and the slowdown's depth are constants in `deck.rs` and `speed.rs`, not knobs.
+- The spin-back plays back what the master bus heard before the deck (so not the deck's own effects).
+
+### What nobody has verified
+
+Nobody has heard any of it or seen any of it move. The sounds were judged from spectrograms, waveforms and numbers (`tools/render.sh --press`), the pictures from still frames a second or two apart, the crowd's slow motion, freeze and spin-back from tests that read its clock. Whether each effect is a joy to hold, whether the timings feel musical (the sweeps, the half-speed slowdown, the stop's brake, the spin), whether the echo and the freeze are loud enough against the music, whether the gate's picture flickers too much, whether the camera over the laptop shows enough of the party, and whether the spin-back starting the song again is wanted: all the user's to say.
 
 ## Status
 
