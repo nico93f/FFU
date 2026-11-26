@@ -11,10 +11,13 @@ const DANCE_FLOOR_CENTER: Vector3 = Vector3(0.0, 0.0, 1.5)
 const BOOTH_POSITION: Vector3 = Vector3(0.0, 0.0, -5.5)
 const SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 6.6)
 ## Where the synth keyboard stands: beside the dance floor, its player with
-## their back to the wall, looking across the floor. The same strip of floor
-## further along the wall (towards -Z) is free for the next instrument.
+## their back to the wall, looking across the floor.
 const KEYBOARD_POSITION: Vector3 = Vector3(7.0, 0.0, 2.4)
 const KEYBOARD_TURN: float = PI / 2.0
+## Where the drum machine's table stands: a few steps along the same wall,
+## its player looking across the floor too.
+const DRUM_MACHINE_POSITION: Vector3 = Vector3(7.3, 0.0, -1.7)
+const DRUM_MACHINE_TURN: float = PI / 2.0
 const DANCER_COUNT: int = 11
 const DANCER_SEED: int = 7
 const WALL_COLOR: Color = Color(0.1, 0.08, 0.16)

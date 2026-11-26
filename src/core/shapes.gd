@@ -48,6 +48,17 @@ static func capsule(radius: float, height: float, material: Material) -> MeshIns
 	return _instance(mesh, material)
 
 
+## A wedge `size.x` wide that rises by `size.y` over `size.z`, highest at
+## its far (-Z) end. Its origin is the middle of the box around it.
+static func wedge(size: Vector3, material: Material) -> MeshInstance3D:
+	var prism: PrismMesh = PrismMesh.new()
+	prism.size = Vector3(size.z, size.y, size.x)
+	prism.left_to_right = 1.0
+	var made: MeshInstance3D = _instance(prism, material)
+	made.rotation.y = PI / 2.0
+	return made
+
+
 ## A box you can walk into: mesh plus a matching static collider.
 static func solid_box(size: Vector3, material: Material) -> StaticBody3D:
 	var body: StaticBody3D = StaticBody3D.new()

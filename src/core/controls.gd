@@ -41,6 +41,17 @@ const SOUND_PREV: StringName = &"sound_prev"
 const SOUND_NEXT: StringName = &"sound_next"
 const PAGE_PREV: StringName = &"page_prev"
 const PAGE_NEXT: StringName = &"page_next"
+## At the drum machine: hold a voice as a roll and how fast it rolls, hold the
+## fill, mute and solo the chosen voice, let the pads follow the song.
+const ROLL_LATCH: StringName = &"roll_latch"
+const ROLL_SLOWER: StringName = &"roll_slower"
+const ROLL_FASTER: StringName = &"roll_faster"
+const FILL_HOLD: StringName = &"fill_hold"
+const VOICE_MUTE: StringName = &"voice_mute"
+const VOICE_SOLO: StringName = &"voice_solo"
+const FOLLOW_TOGGLE: StringName = &"follow_toggle"
+## What its pads show of every hit: velocity, chance, repeat, nudge.
+const HIT_MODES: Array[StringName] = [&"hit_velocity", &"hit_chance", &"hit_repeat", &"hit_nudge"]
 ## One action per track, in track order: the number keys, then 0 and minus.
 const TRACKS: Array[StringName] = [
 	&"track_1",
@@ -106,8 +117,19 @@ func _enter_tree() -> void:
 	_bind(SOUND_NEXT, [KEY_BRACKETRIGHT])
 	_bind(PAGE_PREV, [KEY_COMMA])
 	_bind(PAGE_NEXT, [KEY_PERIOD])
+	# The drum machine plays its voices from A to K, so its other keys are
+	# around those too.
+	_bind(ROLL_LATCH, [KEY_Q])
+	_bind(ROLL_SLOWER, [KEY_Z])
+	_bind(ROLL_FASTER, [KEY_X])
+	_bind(FILL_HOLD, [KEY_ENTER, KEY_KP_ENTER])
+	_bind(VOICE_MUTE, [KEY_M])
+	_bind(VOICE_SOLO, [KEY_N])
+	_bind(FOLLOW_TOGGLE, [KEY_P])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
+	for index: int in HIT_MODES.size():
+		_bind(HIT_MODES[index], [TRACK_KEYS[index]])
 
 
 func _bind(action: StringName, keys: Array[Key]) -> void:

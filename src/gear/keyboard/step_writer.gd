@@ -12,26 +12,21 @@ const NONE: int = -1
 
 ## The chosen step of the pattern, or `NONE` while playing live.
 var step: int = NONE
-## Whether the bar on show follows the bar that is playing.
-var follow: bool = true
+## Which bar the step buttons stand for while no step is chosen.
+var pager: BarPager = BarPager.new()
 ## What a note gets when it is written, and how hard a key is hit when it is
 ## played.
 var velocity: int = Note.DEFAULT_VELOCITY
 var length: int = 1
 var chance: int = Note.MAX_CHANCE
 
-var _bar: int = 0
-
 
 ## The bar the step buttons stand for: the chosen step's, the one that is
 ## playing, or the one that was asked for.
 func bar() -> int:
-	var shown: int = _bar
 	if step != NONE:
-		shown = step / Song.STEPS_PER_BAR
-	elif follow and Music.playing:
-		shown = Music.bar
-	return clampi(shown, 0, Music.song.bars() - 1)
+		return clampi(step / Song.STEPS_PER_BAR, 0, Music.song.bars() - 1)
+	return pager.bar()
 
 
 ## A bar button: show that bar and stay on it. With a step chosen, the same
@@ -43,11 +38,8 @@ func hold_bar(index: int) -> void:
 	if step != NONE:
 		var moved: int = index * Song.STEPS_PER_BAR + step % Song.STEPS_PER_BAR
 		step = mini(moved, Music.song.length - 1)
-	elif not follow and _bar == index:
-		follow = true
 	else:
-		_bar = index
-		follow = false
+		pager.hold(index)
 
 
 ## A step button: choose that step of the pattern, or let go of it if it is
@@ -66,9 +58,9 @@ func choose(at: int) -> bool:
 ## until the song moves on.
 func stop() -> void:
 	if step != NONE:
-		_bar = step / Song.STEPS_PER_BAR
+		pager.show(step / Song.STEPS_PER_BAR)
 	step = NONE
-	follow = true
+	pager.follow = true
 
 
 ## Step forwards or backwards through the pattern, round the ends. With no
@@ -133,20 +125,29 @@ func shown_chance(track: int) -> int:
 
 
 ## Turning a knob: the notes on the chosen step change, and so does what the
-## next note gets.
+## next note gets. A note is replaced whole, so everything else about it is
+## passed back as it was.
 func set_velocity(track: int, value: int) -> void:
 	velocity = clampi(value, Note.MIN_VELOCITY, Note.MAX_VELOCITY)
 	for note: Note in notes(track):
-		Music.put_note(track, note.step, note.pitch, velocity, note.length, note.chance)
+		_rewrite(track, note, velocity, note.length, note.chance)
 
 
 func set_length(track: int, value: int) -> void:
 	length = clampi(value, 1, Song.MAX_STEPS)
 	for note: Note in notes(track):
-		Music.put_note(track, note.step, note.pitch, note.velocity, length, note.chance)
+		_rewrite(track, note, note.velocity, length, note.chance)
 
 
 func set_chance(track: int, value: int) -> void:
 	chance = clampi(value, 1, Note.MAX_CHANCE)
 	for note: Note in notes(track):
-		Music.put_note(track, note.step, note.pitch, note.velocity, note.length, chance)
+		_rewrite(track, note, note.velocity, note.length, chance)
+
+
+## Write a note again with another velocity, length or chance, keeping its
+## nudge and its repeat.
+func _rewrite(track: int, note: Note, new_velocity: int, new_length: int, new_chance: int) -> void:
+	Music.put_note(
+		track, note.step, note.pitch, new_velocity, new_length, new_chance, note.nudge, note.repeat
+	)

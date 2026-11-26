@@ -214,20 +214,22 @@ As built by package B: the framework every piece of gear in the room shares. It 
 | `Focusable` | Anything the player walks up to and focuses on with `E`. `Main` keeps a list (`gear`) and only knows this much: `in_range`, `prompt()` (what `E` will do), `hint()` (the line shown while focused), `enter(player, rig)`, `leave(player, rig)`. The booth (`GrooveboxStation`) is one, and opens the flat panel. |
 | `Instrument` | A `Focusable` that is an object you work with your hands. Holds the parts, turns the pointer into "which part", does focus, the two views and the hands. One instrument is a subclass. |
 | `GearPart` | One thing that can be pressed or turned. It has an `id` (`play`, `step:3`: a kind, and after a colon which one), a box the pointer hits, and the point a finger lands on. The kinds: `GearButton` (a cap with lettering that lights in any colour and can `flash`), `GearPad` (the same in rubber, for hitting), `GearKey` (a piano key that tips and lights), `GearKnob` (an encoder with a ring of light; it turns whatever `Dial` it is given). |
+| `GearPadField`, `GearCell` | A field of pads drawn as one mesh, for a grid of a hundred pads and more (added by package C). Each pad is still a part (`GearCell`) with its own colour, glow and flash, and its face can show a value as well as a colour: a bar that fills, a pad cut into blocks, a block to one side, a hollow pad (`GearPadField.look`). |
 | `GearLight` | A small light that only shows something. |
 | `GearScreen` | The display: any `Control` drawn into a picture and shown on a sheet of glass on the object. All of an instrument's text goes here. |
 | `GearHands` | The player's two hands. They wait at the edge of the instrument and go to what is touched. |
-| `GearLook` | Colours, the plastic parts are made of, and `print_on` for lettering printed on the object. |
+| `GearLook` | Colours, the plastic parts are made of, `print_on` and `print_at` for lettering printed on the object, and `lamp` for the lamp that hangs over it. |
+| `BarPager` | Which bar of the pattern a row of sixteen step pads stands for: bars are pages. It follows the bar that is playing until one is asked for, and can be held still while the pointer is on the pads (`frozen`). Both instruments use it. |
 
 ### Steps
 
 1. **Subclass `Instrument`.** In `_init` call `super()`, set `gear_name` (what tools call it), `reach`, `stand_at` and `exit_at` (where the player stands and where they are put on leaving), `close_view` and `room_view` (camera position, what it looks at, lens, and how steady the picture is held), and make `hands = GearHands.new(left_rest, right_rest)`, hidden, as a child. The instrument's origin is on the floor in its middle; the player stands on its +Z side and faces -Z.
 2. **Build the object** from `Shapes` and put the parts on it with `add_part(part, onto, at)`. `onto` can be any node of the object, so a tilted surface is one tilted `Node3D` with everything on it placed flat. Lettering: `GearLook.print_on(text, height)`, a child of whatever it is printed on.
-3. **Say what the parts do** by overriding `_press(part)` and `_release(part)` (match on `part.kind`, use `part.index`), `_slides(from, onto)` if a held pointer may slide from part to part, `_wheel` for the wheel over anything that is not a knob, and `_key(event)` for the computer keyboard (return true for what you use; nothing else sees it then). Knobs need none of this: give a knob a `Dial` (`ParamDial` for an engine parameter, `NumberDial` for a number of your own; both in `src/ui/`) and dragging, the wheel, Shift for fine and a double click to reset all work.
+3. **Say what the parts do** by overriding `_press(part)` and `_release(part)` (match on `part.kind`, use `part.index`, and `part.second` for a part of a grid, whose id is `step:2:11`), `_slides(from, onto)` if a held pointer may slide from part to part, `_drag(part, by, fine)` if a held part takes a drag for itself (return true and the pointer may wander off it, as off a knob), `_wheel` for the wheel over anything that is not a knob, and `_key(event)` for the computer keyboard (return true for what you use; nothing else sees it then). `shift` and `ctrl` say whether those keys are down, for parts that do something else with one held. Knobs need none of this: give a knob a `Dial` (`ParamDial` for an engine parameter, `NumberDial` for a number of your own; both in `src/ui/`) and dragging, the wheel, Shift for fine and a double click to reset all work.
 4. **Light it every frame** from `Music` (`step`, `bar`, `beat_phase`, `level(id)`) and from the song: `button.light(color, glow)`, `pad.flash()`, `key.show_as(...)`. A glow of 1 is clearly lit; 3 blooms.
 5. **Hands.** The pointer's touch is handled for you. For anything else that plays (keys of the computer keyboard), call `hands.touch(name, world_point)` and `hands.lift(name)`.
-6. **Put it in the room.** A position constant in `src/room/party_room.gd`, and in `src/main.gd` create it, place it and add it to `gear`. That is all `Main` needs. The strip of floor along the +X wall towards -Z from the keyboard (around `Vector3(7, 0, -1.5)`) is free and was left for the drum machine.
-7. **Test it** with real events: `instrument.point_of("step:3")` is where that part is on the screen through the camera; send a mouse event there with `get_viewport().push_input(event, true)`. See the helpers at the end of `tests/test_synth_keyboard.gd`. Screenshot runs press parts as `tap=keyboard/step:3`, `wheel=keyboard/knob:0*2`, `hover=keyboard/play` (the instrument's `gear_name`, a slash, the part), and only while the player is focused on it. `look=300x-40` drags with the right button, `key=Tab` switches the view, and the `interact` action leaves.
+6. **Put it in the room.** A position constant in `src/room/party_room.gd`, and in `src/main.gd` create it, place it and add it to `gear`. That is all `Main` needs. The +X wall has the keyboard and, a few steps towards -Z, the drum machine; the -X wall is free.
+7. **Test it** with real events: `instrument.point_of("step:3")` is where that part is on the screen through the camera; send a mouse event there with `get_viewport().push_input(event, true)`. The helpers are in `tests/gear_case.gd` (`GearCase`: `_click`, `_press`, `_release`, `_move`, `_hover`, `_wheel`, `_turn`, `_key`, `_tap`, `_until`); a test extends it and sets `_gear`. `tools/test.sh --only keyboard` runs only the test files with that in their name. Screenshot runs press parts as `tap=keyboard/step:3`, `wheel=keyboard/knob:0*2`, `hover=keyboard/play` (the instrument's `gear_name`, a slash, the part), and only while the player is focused on it. `look=300x-40` drags with the right button, `key=Tab` switches the view, and the `interact` action leaves.
 
 ### What is decided for you, and can be changed in one place
 
@@ -243,7 +245,12 @@ As built by package B: the framework every piece of gear in the room shares. It 
 - An instrument sees keys before `Main` does and takes the ones it uses. On the keyboard `E` is a note, so only `Esc` leaves there. An instrument that does not use `E` is left with `E` as well.
 - `Instrument` handles `Tab` itself after the instrument has had its chance at the key.
 - A test file that loads a song must sort after `tests/test_music.gd` (see `CLAUDE.md`): hence `test_synth_keyboard.gd`.
-- Knob pages for a track's parameters: `KnobPages` (built from `Music.describe()` through `DialBank.build`) is not keyboard-specific and can be reused as it is.
+- Knob pages for a track's parameters: `KnobPages` (built from `Music.describe()` through `DialBank.build`) is not keyboard-specific and can be reused as it is. The drum machine puts a page of its own in front of them (`DrumKnobs`).
+- More than a few dozen lit parts: use a `GearPadField`, not a `GearPad` each. A `GearPad` is a node, a mesh and a material; the field is one mesh, and its pads are lit by a colour and four numbers each.
+- An object that is not a node (`RefCounted`) must not hand out functions of its own to dials it keeps: the two would hold each other and never be freed, which Godot reports at exit as resources still in use. Use static functions (see `DrumKnobs`).
+- The room's moving lights are turned down to a fifth while the picture is held steady (`PostFx.steady`, in `StageLights`): a beam sweeping across an instrument once a bar made its pads hard to read.
+- Screens for encoders: `Gear.dial_cell` draws a knob's place (name, value, bar), and `PickDial` is a dial that picks from a list of names (a kit, a sound).
+- `GearHands.new(left, right, arm_length)`: give a deep instrument longer forearms, or the arm ends inside the picture when a hand reaches the far edge.
 
 ## How the keyboard works
 
@@ -344,6 +351,175 @@ Not built: saving a sound, mute, a sustain or hold, an arpeggiator, wheels, movi
 
 `src/gear/keyboard/`: `SynthKeyboard` (what the parts and the keys do), `KeyboardBody` (the object, where every part is, and its lights), `KeyboardScreen` (what the screen draws), `StepWriter` (writing by steps, and which bar the pads stand for), `KnobPages` (the pages of knobs). Tests: `tests/test_synth_keyboard.gd`.
 
+## How the drum machine works
+
+As built by package C. Walk to the table by the right-hand wall, a few steps past the keyboard, `E`. It writes and plays the song's drum tracks: whatever tracks the song says are drums (`Song.drum_tracks()`), found by kind, never by number. Everything goes through `Music`; the machine keeps only what it is showing (which voice, which bar, what the pads show).
+
+### The object
+
+A black slab 1.4 m wide that leans towards the player on a table, under a lamp. From the edge nearest the player up:
+
+| Where | What is there |
+|---|---|
+| Along the front | `PLAY`, `REC`, `CLEAR`; the four `BAR` buttons and `FOLLOW`; `GHOST` and `ACCENT`; `ROLL`; a wide `FILL`. |
+| The grid | Eight rows, one for each voice, the kick nearest the player and the cymbal furthest. A row is, from the left: the pad that plays the voice (with its name on it, and beside it the key that plays it), its `M` (mute) and `S` (solo) pads, and its sixteen step pads in four beats. Every voice has its own colour, which is the engine's for the track, made more vivid. |
+| Right of the grid | `VELOCITY`, `CHANCE`, `REPEAT`, `NUDGE`: what the pads show. |
+| Over the grid | A running light for each column. |
+| Top left | The screen, standing up. |
+| Top middle | The eight knobs of the chosen voice, in two rows of four, laid out as their places on the screen are. |
+| Top right | `KIT`, `TEMPO`, `SWING`; `KNOBS` < >, `ROLL` (how fast), `FILL LEN`. |
+
+The keys of the computer keyboard are printed in green where they act.
+
+### Writing a beat
+
+The pads show one bar. Each pad is a step of its voice.
+
+| Do this | And this happens |
+|---|---|
+| Press an empty pad | A hit is put there, and heard at once. |
+| Press a pad that has a hit | The hit is taken away. |
+| Drag up or down on a pad, or turn the wheel over it | Its hit gets louder or softer. Dragging up from an empty pad puts a hit and sets how hard it is in one go. |
+| Hold `Shift` and press | An accent (velocity 127). On a hit that is not one, the press makes it one. |
+| Hold `Ctrl` and press | A ghost note (velocity 45), the same way. |
+| Slide along a row | From an empty pad, every pad passed gets a hit. From a pad with a hit, every hit passed is taken away. |
+| Hold a pad down without moving | Its hit is chosen and not taken away: the screen shows it. |
+
+`ACCENT` and `GHOST` are Shift and Ctrl that stay on, for a hand that is only on the mouse; `C` and `V` step between ghost, plain and accent. They also set how hard the voices are played by hand.
+
+A pad shows everything about its hit at once: the harder the brighter (an accent is nearly white and blooms), cut into blocks if the hit repeats, hollow if it only plays sometimes, and lit towards the right or the left if it is late or early. The pad under the playhead is lifted, and a hit flashes with the sound of its voice as it fires, so a hit that the dice left out does not flash.
+
+### What a hit has: the four views
+
+`VELOCITY`, `CHANCE`, `REPEAT` and `NUDGE` (or the keys `1` to `4`) turn the pads into a picture of that one thing, and the empty pads take the colour of the view. In a view:
+
+| | The pads show | A press on a hit steps it through | Drag and wheel |
+|---|---|---|---|
+| `VELOCITY` | a bar as tall as the hit is hard | plain (100), accent (127), ghost (45) | up and down, 1 to 127 |
+| `CHANCE` | a bar as tall as the hit is likely | 100%, 75%, 50%, 25% | up and down, 1 to 100% |
+| `REPEAT` | the pad cut into as many blocks as the hit is hit | x1, x2 (the screen: `FLAM`), x3 (`DRAG`), x4 (`ROLL`) | up and down, 1 to 8 |
+| `NUDGE` | a mark in the middle of the pad, which grows to the right the later the hit is and to the left the earlier | on the grid, 20 late, 20 early | left and right (the wheel: up is later), 50 early to 50 late, in hundredths of a step |
+
+- A press never takes a hit away in a view. A press on an empty pad still puts a plain hit.
+- Pressing the lit button, or its key, goes back to the hits.
+- **Held, a number key is a function button:** the view lasts while the key is down, and the pads go back to what they showed when it comes up. So `2` held and the wheel over a hit sets its chance without leaving the hits. A short tap switches the view for good.
+- Changing one thing about a hit leaves the others as they were (`BeatWriter` passes the whole note back to `Music.put_note`).
+- A new hit is always plain: certain, once, on the grid. Only how hard it is can be set beforehand.
+
+### The voices
+
+- **Play.** Press a voice's pad, or `A S D F G H J K` for the eight voices from the kick up. It is heard at once whether or not the loop runs, and the character's hand goes to the pad. Playing a voice also chooses it.
+- **Roll.** `ROLL` (or `Q`) stays on. While it is on, a held voice rolls at the rate of the `ROLL` knob (`Z` and `X`: slower, faster): `1/4` to `1/64`, triplets among them.
+- **Record.** With `REC` and `PLAY` both on, what is played is written into the pattern by `Music`: a hit on the nearest step at the velocity it was played with, a roll hit by hit (or as repeats, for the fast rates). A roll at `1/16T` cannot be written (a step holds one hit); the screen says so.
+- **Mute and solo.** The `M` and `S` pads of each row; `M` and `N` on the keyboard do it for the chosen voice. A row that is not heard goes grey. Mute is saved with the song, solo is not (that is `Music`'s rule).
+- **Choose.** Anything touched on a row chooses that voice; `Up` and `Down` move the choice. The chosen row is a little brighter, and it is the voice the eight knobs turn and `CLEAR` empties.
+- **Clear.** `CLEAR` (or Backspace) twice takes every hit of the chosen voice away, in every bar.
+
+### Knobs
+
+The eight voice knobs are the chosen voice's. Their first page is the same eight things for every drum:
+
+| Knob | Turns |
+|---|---|
+| Sound | the voice's sound, from the patches there are for that drum (`[` and `]` step it too). Played when changed, if the loop is stopped. |
+| Level | `level` |
+| Tune | the drum's `pitch`, or `tone` for those that have no pitch (hats, the cymbal, the clap) |
+| Decay | `decay`, or the snare's `noise_decay` |
+| (its own name) | one knob of character: `drive` for kick and tom, `noise` for snare and percussion, `sharp` for the clap, `metal` for hats and the cymbal |
+| Reverb | `reverb` |
+| Swing | the voice's own `swing`, on top of the song's |
+| Feel | the voice's `offset`: lazy (behind the beat) to rushed (ahead), shown as "lazy 12", "rush 8", "on beat", in hundredths of a step |
+
+`KNOBS` < > (or `,` and `.`) goes on to further pages, which are every parameter the engine describes for the voice, as on the keyboard. Drag a knob up and down, or turn the wheel over it; Shift is finer; a double click puts it back. The place of the knob under the pointer lights up on the screen.
+
+`KIT` flips every drum to another kit (`Kit.library()`), and leaves each voice's feel alone. `TEMPO` and `SWING` are the song's, the same ones the booth has. `ROLL` is how fast a held voice rolls and `FILL LEN` how many steps of the bar a fill takes.
+
+### Bars, the playhead and the fill
+
+- The four `BAR` buttons choose which bar the pads stand for and hold it; `Left` and `Right` do too. A bar the pattern does not have stays dark. The pattern's length is set at the booth.
+- `FOLLOW` (or `P`) lets the pads follow the bar that is playing, which is how it starts. **While the pointer is on a step pad the page holds still**, so a pad never changes under a finger on its way down; it catches up when the pointer leaves the grid. The `BAR` button of the bar that is playing pulses, the one on the pads is lit.
+- The running light over a column is lit while its step plays, and the pads of that column are lifted.
+- `FILL` is a button to hold (`Enter` too): while it is down the end of every bar is one of the engine's fills, and the last steps of the bar, where the fill will be, turn amber on the pads. Nothing is written.
+
+### The screen
+
+Top line: the chosen voice and its sound, the kit, the tempo, the bar on the pads, and a light for playing and recording. Under it on the left, the whole pattern in small: a row a voice, the kick lowest as on the pads, brighter the harder, paler with a chance, the bar on the pads picked out, the playhead. On the right, **what the hand is on**: for a hit, its voice and place ("SNARE 2.3.1": bar, beat, sixteenth) and its four values in the colours of their buttons ("127 ACCENT", "75%", "x2 FLAM", "+12 LATE"); for a knob its name and value; for a button what it does; with the hand on nothing, the hit that was last put or changed. Then a line with the page of knobs and what the pads show, and the eight places of the voice knobs with name, value and a bar.
+
+### Lights
+
+Every pad is lit from what is written, from whether its voice is heard (`Music.is_audible`) and from how loud the voice is right now (`Music.level`). The voice pads flash with their voices. `PLAY` and the bar buttons pulse on the beat; `REC`, `ROLL` and `FILL` light while they act. Round the foot of the case a strip jumps with the kick. On the back, which faces the room, there is a light for each voice that flashes with it, and under the table a glow in the colours of what is playing.
+
+All 152 pads are one `GearPadField`: one mesh, lit by a colour and four numbers a pad, and only what changed is sent to the renderer. Lighting the whole machine is about 0.4 ms of script a frame (measured headless with the lo-fi song playing: 0.38 ms for `DrumLights`, 0.1 ms for the field).
+
+### Keys
+
+| Key | Does |
+|---|---|
+| `A S D F G H J K` | Play the voices, kick to cymbal. With `ROLL` on, roll while held |
+| `Shift`, `Ctrl` (held) | Accent, ghost: for a press on a pad and for a played voice |
+| `C`, `V` | New hits softer, harder: ghost, plain, accent |
+| `1` `2` `3` `4` | The pads show velocity, chance, repeat, nudge. A tap switches, a hold shows it while held |
+| `Up`, `Down` | Choose the voice above, below |
+| `M`, `N` | Mute, solo the chosen voice |
+| `Left`, `Right` | The bar before, after |
+| `P` | The pads follow the song, or not |
+| `Q` | `ROLL` on, off |
+| `Z`, `X` | A slower, faster roll |
+| Enter (held) | Fill |
+| Space | Play, stop |
+| `R` | Record on, off |
+| `[`, `]` | Previous, next sound of the chosen voice |
+| `,` and `.` | Previous, next page of voice knobs |
+| Backspace, Delete | Clear the chosen voice (twice) |
+| Tab | Look up at the room, and back |
+| `E`, Esc | Leave |
+| Right mouse button | Look around |
+
+### Part ids
+
+The machine is `drums` to the tools: `tap=drums/step:1:4`. `step:V:C` is the step pad of voice `V` (0 the kick, 7 the cymbal: the song's drum tracks in order) on column `C` (0 to 15) of the bar on the pads. `voice:V`, `mute:V`, `solo:V`. `bar:0` to `bar:3`, `follow`, `play`, `record`, `clear`, `ghost`, `accent`, `roll`, `fill`. `mode:0` to `mode:3` (velocity, chance, repeat, nudge). `knob:0` to `knob:7` (the voice's: the far row is 0 to 3), `page:-1` and `page:1`, `kit`, `tempo`, `swing`, `rate`, `fill_length`.
+
+`5:move_right+,112:move_right-,115:move_forward+,232:move_forward-,250:interact` walks to it and focuses on it. `key=Shift+` and `key=Shift-` hold and let go of Shift.
+
+### Decisions package C made
+
+All first guesses, made to have something to try.
+
+- **No knob for a hit's values.** Hardware has you hold a pad and turn a knob; a mouse is one finger. So a hit's values are set on its own pad, in a view of that value: a press steps through the usual settings, a drag or the wheel sets any. The number keys held are the "function button". Four knobs for the chosen hit were built first and taken out: they said nothing the pads did not, and cost a sixth of the width.
+- **The kick is nearest the player**, the cymbal furthest, as in a drum rack or a piano roll. Hardware grids usually have the first track at the top.
+- **Big.** 1.4 m by 0.8 m, pads 5.2 by 4.6 cm: about 45 by 38 pixels in the focused view, and the pointer hits a pad anywhere up to the next one.
+- **A short, still press takes a hit away.** Shorter than 350 ms and moving less than 8 pixels. Longer chooses the hit; further is a drag.
+- **Up and down is the value, along the row is painting.** The first 8 pixels of a drag decide which.
+- **A pad shows all four values at once** when no view is on, so flams, late hits and maybe-hits can be seen in the beat itself.
+- **Accent 127, plain 100, ghost 45.** The screen calls 115 and up an accent and 60 and down a ghost.
+- **Flam, drag, roll are x2, x3, x4 and up**, a drummer's names. The engine's repeats are evenly spaced and all as loud as each other, so the "flam" is two even strokes inside the step, not a soft grace note just before the hit. A real flam would be an engine change.
+- **Nothing sticks but how hard.** A new hit is certain, single and on the grid, whatever the last one was.
+- **A new hit is always heard**, also while the loop plays, so the hand always gets a sound.
+- **The pads follow the song and hold still under the pointer.** The alternative is no following until asked.
+- **`ROLL` stays on; `FILL` has to be held.** `FILL` cannot be locked on.
+- **`CLEAR` empties the voice in every bar**, not only the bar on the pads.
+- **The first page of knobs is chosen by hand** (the table above), and the same for every drum, so the hand learns it. Everything else is on the pages after it.
+- **`KIT` is a knob**, as the user's first description had it ("a few knobs to change feel, bank sound").
+- **Tempo and the song's swing are on the machine**, though they belong to the whole song. Pattern length, key, loading and saving are not: those are at the booth.
+- **The machine has its own chosen voice**, apart from the track the booth is pointed at.
+- **"THUMP 8 / BEAT ENGINE"** is printed on it. A placeholder: gear has a name on it.
+- **The back is for the room:** eight lights, one a voice. From the dance floor that and the glow under the table are what is seen of it.
+- **The room's moving lights dim to a fifth in the focused view** of any instrument (see "Things to know"). A change to the test room, made because a beam crossed the pads once a bar.
+- **The screen is drawn at 560 by 240** for a sheet that covers about 500 by 210 pixels: a little denser than the keyboard's rule, so its 17 pixel text is about 15 on screen.
+- **Mute, solo and the views stay as they are on leaving.** Held things (a roll, the fill, a held pad) are let go.
+
+Not built: copying a bar, moving a hit, undo, the pattern's length, saving a kit or a sound, a hit that is a real flam, a second hit on one step (so a `1/16T` roll is not recorded), swing on rolls, per-step sound changes, random variation, a choke shown on the pads.
+
+### Where it is in the code
+
+`src/gear/drums/`: `DrumMachine` (what the parts and the keys do), `DrumBody` (the object and where every part is), `DrumLights` (how it is lit, every frame), `DrumScreen` (what the screen draws), `StepHand` (what a press, a hold, a drag, a slide and the wheel do to a step pad), `BeatWriter` (changing a hit, through `Music`), `DrumKnobs` (the pages of voice knobs) and `FeelDial`. From the framework: `GearPadField`, `BarPager`, `PickDial`. Tests: `tests/test_the_drum_machine.gd` (named to sort after `test_music.gd`).
+
+### What package C changed in the keyboard
+
+- Its three note knobs keep a note's nudge and repeat (they wrote the note back without them). There is a test.
+- `StepWriter` keeps the bar on show in a `BarPager`. One thing behaves differently: when the song stops, the pads stay on the bar that was playing instead of going back to the bar last asked for.
+- `KeyboardBody` and `KeyboardScreen` use the shared helpers (`Shapes.wedge`, `GearLook.lamp`, `GearLook.print_at`, `Gear.dial_cell`); its tests use `GearCase`. Nothing about how it looks or plays changed.
+
 ## Work packages
 
 Each ends with `tools/check.sh` passing, this file's "Status" updated, and a report of what was verified, what was not, and what was decided.
@@ -368,4 +544,4 @@ After A and B are merged. The drum machine under "The drum machine", built on B'
 
 - [x] A. Drum engine and the song model (2026-11-26). Eleven tracks, nudge and repeat on every note, swing, offset and mute per track, the hat's choke, the fill, the live roll and two kits, through the binding and `Music`; the game's song lists the engine's tracks. Verified by tests (Rust and through Godot), renders and numbers, and by screenshots of the room and the flat panel. Nobody has listened to any of it. The reference is "As built by package A" above.
 - [x] B. The gear framework and the keyboard (2026-11-25). See "How to build an instrument" and "How the keyboard works".
-- [ ] C. The drum machine
+- [x] C. The drum machine (2026-11-26). See "How the drum machine works". All eleven items of the list are on it. Verified by tests that walk up to it and work its parts through the camera with real mouse and key events, and by screenshots of every state. Nobody has played it by hand or heard it: the size of things, the camera, every gesture and how a flam, a fill, a roll or a kit sounds from here are all still to be judged by the user.

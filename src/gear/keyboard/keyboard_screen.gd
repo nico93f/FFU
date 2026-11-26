@@ -192,18 +192,8 @@ func _draw_cell(slot: int, dial: Dial) -> void:
 	var width: float = CELLS.size.x / KnobPages.SLOTS
 	var cell: Rect2 = Rect2(CELLS.position.x + slot * width, CELLS.position.y, width, CELLS.size.y)
 	draw_line(cell.position, Vector2(cell.position.x, cell.end.y), LINE, 1.0)
-	if dial == null:
-		return
-	var tint: Color = Gear.group_tint(dial.group)
-	var inner: Rect2 = cell.grow_individual(-4.0, 0.0, -4.0, 0.0)
-	var name_line: Rect2 = Rect2(inner.position + Vector2(0.0, 2.0), Vector2(inner.size.x, 24.0))
-	Gear.text(self, name_line, dial.label, SMALL, tint)
-	var value_line: Rect2 = Rect2(inner.position + Vector2(0.0, 28.0), Vector2(inner.size.x, 30.0))
-	Gear.text(self, value_line, dial.text(), MEDIUM)
-	var track: Rect2 = Rect2(inner.position + Vector2(4.0, 66.0), Vector2(inner.size.x - 8.0, 7.0))
-	draw_rect(track, Gear.RING)
-	var filled: float = track.size.x * clampf(dial.position(), 0.0, 1.0)
-	draw_rect(Rect2(track.position, Vector2(filled, track.size.y)), tint)
+	if dial != null:
+		Gear.dial_cell(self, cell, dial, Gear.group_tint(dial.group), SMALL, MEDIUM)
 
 
 func _left(rect: Rect2, string: String, font_size: int, color: Color) -> void:

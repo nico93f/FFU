@@ -1,0 +1,515 @@
+class_name DrumMachine
+extends Instrument
+## The drum machine: an instrument on a table in the room that writes and
+## plays the song's drum tracks, whichever tracks the song says are drums.
+##
+## Its heart is a grid: a row for each voice, sixteen pads a row, a pad a
+## step. A press puts a hit or takes it away; a drag up or down, or the
+## wheel, makes it louder or softer. Four buttons turn the pads into a view
+## of one thing every hit has (velocity, chance, repeat, nudge), which is
+## then set on the pads themselves: a press steps it, a drag or the wheel
+## turns it. Beside each row are a pad that plays the voice (and rolls it
+## while ROLL is on), its mute and its solo. Knobs shape the chosen voice
+## and its feel, flip the kit, and set tempo, swing, the roll's rate and the
+## fill's length.
+##
+## This class is what the parts and the keys do. What the pointer does to
+## the step pads is `StepHand`, the object is `DrumBody`, its lights
+## `DrumLights`, the screen `DrumScreen`, changing a hit `BeatWriter`, the
+## voice knobs `DrumKnobs`. Everything that plays or edits
+## goes through `Music`; the machine keeps only what it is showing.
+##
+## Docs: "How the drum machine works" in docs/specs/03-gear-in-the-world.md.
+
+const NAME: String = "drums"
+## `mode` while the pads show hits, not one thing about them.
+const HITS: int = -1
+## `selected` while no hit is chosen.
+const NO_HIT: Vector2i = Vector2i(-1, -1)
+## The kinds of part: see `DrumBody` for where they are.
+const STEP: StringName = &"step"
+const VOICE: StringName = &"voice"
+const MUTE: StringName = &"mute"
+const SOLO: StringName = &"solo"
+const BAR: StringName = &"bar"
+const MODE: StringName = &"mode"
+const PAGE: StringName = &"page"
+## How long CLEAR waits for the second press.
+const CONFIRM_MSEC: int = 2500
+## How hard new hits are, from softest to hardest: what C and V step through.
+const STAMPS: Array[int] = [BeatWriter.GHOST, BeatWriter.PLAIN, BeatWriter.ACCENT]
+
+## The chosen voice, counted from the kick: the one the voice knobs turn.
+var voice: int = 0
+## What the pads show: `HITS`, or one `BeatWriter.Field`.
+var mode: int = HITS
+## The hit that was last put or changed, as (track, step): the one the screen
+## shows while the hand is on nothing else.
+var selected: Vector2i = NO_HIT
+## Whether a held voice rolls.
+var roll: bool = false
+var pager: BarPager = BarPager.new()
+var writer: BeatWriter = BeatWriter.new()
+var knobs: DrumKnobs = DrumKnobs.new()
+## What is held down right now, by the pointer or the computer keyboard.
+var live: LiveKeys = LiveKeys.new()
+## What the pointer does to the step pads.
+var step_hand: StepHand
+var body: DrumBody
+var screen: DrumScreen
+
+## How hard a new hit is unless Shift or Ctrl says otherwise.
+var _stamp: int = BeatWriter.PLAIN
+## A key that shows one thing on the pads while it is held: which thing,
+## what the pads showed before, when it went down, and whether anything was
+## changed meanwhile. A short tap of the key switches the view for good.
+var _mode_key: int = HITS
+var _mode_before: int = HITS
+var _mode_key_at: int = 0
+var _mode_edits: int = 0
+## The voices being rolled, by what holds them.
+var _rolls: Dictionary[Variant, int] = {}
+var _armed_until: int = 0
+var _kits: Array[Kit] = []
+## What each input action does when its key goes down.
+var _actions: Dictionary[StringName, Callable] = {}
+
+
+func _init() -> void:
+	super()
+	gear_name = NAME
+	reach = 2.5
+	var edge: float = DrumBody.TABLE.z / 2.0
+	stand_at = Vector3(0.0, 0.0, edge + 0.36)
+	exit_at = Vector3(0.0, 0.0, edge + 0.85)
+	close_view = View.new(
+		Vector3(0.0, DrumBody.DECK_Y + 1.12, 0.66),
+		DrumBody.on_deck(Vector2(0.0, -DrumBody.DEPTH * 0.53)),
+		46.0,
+		1.0
+	)
+	room_view = View.new(
+		Vector3(0.0, DrumBody.DECK_Y + 0.98, edge + 0.52),
+		Vector3(0.0, DrumBody.DECK_Y - 0.42, -2.6),
+		72.0,
+		0.0
+	)
+	_kits = Kit.library()
+	step_hand = StepHand.new(self)
+	screen = DrumScreen.new(self)
+	body = DrumBody.new(self, screen)
+	add_child(body)
+	_build_dials()
+	var rest: float = DrumBody.TABLE_TOP + 0.015
+	var front: float = DrumBody.NEAR + 0.035
+	hands = GearHands.new(Vector3(-0.5, rest, front), Vector3(0.5, rest, front), 0.95)
+	hands.visible = false
+	add_child(hands)
+	_build_actions()
+
+
+func _ready() -> void:
+	Music.song_loaded.connect(_on_song_loaded)
+
+
+func _process(_delta: float) -> void:
+	# The page holds still under the pointer, though it follows the song.
+	pager.frozen = _is_step(hovered) or _is_step(active)
+	if selected != NO_HIT and writer.hit(selected.x, selected.y) == null:
+		selected = NO_HIT
+
+
+# --- for the rest of the game, the screen, tests and the screenshot tool ---
+
+
+func prompt() -> String:
+	return "E  play the drum machine"
+
+
+func hint() -> String:
+	if looking_at_room:
+		return (
+			"A-K  play      Enter  fill      Tab  back to the pads      right mouse  look"
+			+ "      E  leave"
+		)
+	if mode != HITS:
+		return (
+			"click a hit  step its %s      drag, wheel  set it      %d  back to hits      E  leave"
+			% [BeatWriter.NAMES[mode].to_lower(), mode + 1]
+		)
+	return (
+		"click  hit on, off      drag, wheel  louder, softer      Shift  accent      Ctrl  ghost"
+		+ "      A-K  play      Enter  fill      Tab  look up      E  leave"
+	)
+
+
+## The indices of the song's drum tracks, in the song's order: voice 0 is the
+## first of them.
+func tracks() -> Array[int]:
+	return Music.song.drum_tracks()
+
+
+## The track of the chosen voice, as an index into the song's tracks.
+func track() -> int:
+	var found: Array[int] = tracks()
+	return found[clampi(voice, 0, found.size() - 1)]
+
+
+func choose_voice(index: int) -> void:
+	voice = clampi(index, 0, mini(tracks().size(), DrumBody.VOICES) - 1)
+
+
+## Show one thing about every hit on the pads, or (asked for again, or with
+## `HITS`) the hits themselves.
+func show_mode(wanted: int) -> void:
+	mode = HITS if wanted == mode else wanted
+
+
+## How hard a hit put or played right now is: an accent with Shift held or
+## ACCENT lit, a ghost with Ctrl or GHOST.
+func stamp() -> int:
+	if shift:
+		return BeatWriter.ACCENT
+	return BeatWriter.GHOST if ctrl else _stamp
+
+
+## The hit the screen is about, as (track, step): the one under the pointer
+## or a held pad, or, while the hand is on nothing at all, the one that was
+## last put or changed. `NO_HIT` if there is none, or the hand is on
+## something else.
+func shown_hit() -> Vector2i:
+	var on: GearPart = active if active != null else hovered
+	if on == null:
+		return selected
+	if _is_step(on) and writer.hit(_track_of(on), _step_of(on)) != null:
+		return place_of(on)
+	return NO_HIT
+
+
+## The track and the step of the pattern a step pad stands for right now.
+func place_of(pad: GearPart) -> Vector2i:
+	return Vector2i(_track_of(pad), _step_of(pad))
+
+
+## Whether a voice is being played by hand right now.
+func is_playing_voice(index: int) -> bool:
+	var found: Array[int] = tracks()
+	if index >= found.size():
+		return false
+	return live.is_holding(found[index], Note.DRUM_PITCH) or found[index] in _rolls.values()
+
+
+func is_rolling() -> bool:
+	return not _rolls.is_empty()
+
+
+## Whether CLEAR is waiting for its second press.
+func is_armed() -> bool:
+	return Time.get_ticks_msec() < _armed_until
+
+
+## The names of the kits there are.
+func kit_names() -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray()
+	for kit: Kit in _kits:
+		names.append(kit.name)
+	return names
+
+
+# --- the parts ---
+
+
+func _press(pressed: GearPart) -> void:
+	if pressed.id != "clear":
+		_armed_until = 0
+	match pressed.kind:
+		STEP:
+			if _is_step(pressed):
+				step_hand.press(pressed)
+		VOICE:
+			_play(POINTER, pressed.index)
+		MUTE:
+			_toggle_mute(pressed.index)
+		SOLO:
+			_toggle_solo(pressed.index)
+		BAR:
+			pager.hold(pressed.index)
+		MODE:
+			show_mode(pressed.index)
+		PAGE:
+			knobs.turn(track(), pressed.index)
+	match pressed.id:
+		"play":
+			Music.set_playing(not Music.playing)
+		"record":
+			Music.recording = not Music.recording
+		"clear":
+			_clear()
+		"follow":
+			pager.follow = not pager.follow
+		"ghost":
+			_stamp = BeatWriter.PLAIN if _stamp == BeatWriter.GHOST else BeatWriter.GHOST
+		"accent":
+			_stamp = BeatWriter.PLAIN if _stamp == BeatWriter.ACCENT else BeatWriter.ACCENT
+		"roll":
+			_toggle_roll()
+		"fill":
+			Music.set_fill(true)
+	var button: GearButton = pressed as GearButton
+	if button != null and pressed.kind == PAGE:
+		button.flash(0.6)
+
+
+func _release(released: GearPart) -> void:
+	match released.kind:
+		STEP:
+			step_hand.release()
+		VOICE:
+			_stop(POINTER)
+	if released.id == "fill":
+		Music.set_fill(false)
+
+
+## Along a row, the pointer slides from step pad to step pad.
+func _slides(from: GearPart, onto: GearPart) -> bool:
+	return _is_step(from) and _is_step(onto) and step_hand.slides(from, onto)
+
+
+func _drag(held: GearPart, by: Vector2, fine: bool) -> bool:
+	return _is_step(held) and step_hand.drag(by, fine)
+
+
+func _wheel(over: GearPart, notches: int, fine: bool) -> void:
+	if _is_step(over):
+		step_hand.wheel(over, notches, fine)
+	else:
+		super(over, notches, fine)
+
+
+func _key(event: InputEvent) -> bool:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and _play_from_typing(key):
+		return true
+	if _held_keys(event):
+		return true
+	for action: StringName in _actions:
+		if event.is_action_pressed(action, action in Controls.REPEATING):
+			if action != Controls.ERASE:
+				_armed_until = 0
+			_actions[action].call()
+			return true
+	return false
+
+
+## The keys that do something for as long as they are down: the fill, and
+## the number keys that show one thing on the pads.
+func _held_keys(event: InputEvent) -> bool:
+	if event.is_action(Controls.FILL_HOLD) and not event.is_echo():
+		Music.set_fill(event.is_pressed())
+		return true
+	for index: int in Controls.HIT_MODES.size():
+		if not event.is_action(Controls.HIT_MODES[index]) or event.is_echo():
+			continue
+		if event.is_pressed():
+			_mode_key_down(index)
+		else:
+			_mode_key_up(index)
+		return true
+	return false
+
+
+func _focus_changed() -> void:
+	if focused:
+		# The player may have saved a kit or a sound since.
+		_kits = Kit.library()
+		knobs.refresh()
+	else:
+		_let_go()
+
+
+# --- the grid ---
+
+
+## A number key goes down: the pads show its thing at once.
+func _mode_key_down(index: int) -> void:
+	_mode_key = index
+	_mode_before = mode
+	_mode_key_at = Time.get_ticks_msec()
+	_mode_edits = step_hand.edits
+	mode = index
+
+
+## And comes up. After a tap the view stays (or, if it was showing already,
+## goes back to the hits). After a hold, or if a hit was changed meanwhile,
+## the pads show what they did before: the key was held like a function
+## button.
+func _mode_key_up(index: int) -> void:
+	if _mode_key != index:
+		return
+	_mode_key = HITS
+	var long: bool = Time.get_ticks_msec() - _mode_key_at >= StepHand.HOLD_MSEC
+	var held: bool = long or step_hand.edits != _mode_edits
+	if held:
+		mode = _mode_before
+	elif _mode_before == index:
+		mode = HITS
+
+
+## Whether a part is a step pad of a row that has a voice.
+func _is_step(pad: GearPart) -> bool:
+	return pad != null and pad.kind == STEP and pad.index < tracks().size()
+
+
+func _track_of(pad: GearPart) -> int:
+	var found: Array[int] = tracks()
+	return found[mini(pad.index, found.size() - 1)]
+
+
+func _step_of(pad: GearPart) -> int:
+	return pager.first_step() + pad.second
+
+
+# --- playing ---
+
+
+## The computer keyboard plays the voices: A the first, K the eighth, harder
+## with Shift held and softer with Ctrl. Returns true if the key is one of
+## those, whether or not it played.
+func _play_from_typing(key: InputEventKey) -> bool:
+	var index: int = LiveKeys.DRUM_KEYS.find(key.physical_keycode)
+	if index < 0 or key.alt_pressed or key.meta_pressed:
+		return false
+	if key.pressed and not key.echo and index < body.lives.size():
+		_play(key.physical_keycode, index)
+		hands.touch(key.physical_keycode, body.lives[index].touch_point())
+	elif not key.pressed:
+		_stop(key.physical_keycode)
+		hands.lift(key.physical_keycode)
+	return true
+
+
+## A voice's pad goes down, under the pointer or a finger of the computer
+## keyboard (`what` says which, so it can be let go again). With ROLL on it
+## rolls until it comes up.
+func _play(what: Variant, index: int) -> void:
+	var found: Array[int] = tracks()
+	if index >= found.size():
+		return
+	choose_voice(index)
+	if not roll:
+		live.start(what, found[index], Note.DRUM_PITCH, stamp())
+	elif Music.roll_on(found[index], stamp()):
+		_rolls[what] = found[index]
+
+
+func _stop(what: Variant) -> void:
+	if _rolls.has(what):
+		Music.roll_off(_rolls[what])
+		_rolls.erase(what)
+	live.stop(what)
+
+
+## ROLL: whether a held voice rolls. Whatever is being held changes over at
+## once.
+func _toggle_roll() -> void:
+	roll = not roll
+	for what: Variant in _rolls.keys():
+		_stop(what)
+
+
+func _let_go() -> void:
+	for what: Variant in _rolls.keys():
+		_stop(what)
+	live.release_all()
+	hands.lift_all()
+	Music.set_fill(false)
+	step_hand.let_go()
+	_armed_until = 0
+	if _mode_key != HITS:
+		mode = _mode_before
+		_mode_key = HITS
+
+
+# --- the buttons and the knobs ---
+
+
+func _build_actions() -> void:
+	_actions = {
+		Controls.PLAY_TOGGLE: func() -> void: Music.set_playing(not Music.playing),
+		Controls.RECORD: func() -> void: Music.recording = not Music.recording,
+		Controls.ROLL_LATCH: _toggle_roll,
+		Controls.ROLL_SLOWER: _step_rate.bind(-1),
+		Controls.ROLL_FASTER: _step_rate.bind(1),
+		Controls.VELOCITY_DOWN: _step_stamp.bind(-1),
+		Controls.VELOCITY_UP: _step_stamp.bind(1),
+		Controls.ROW_UP: func() -> void: choose_voice(voice + 1),
+		Controls.ROW_DOWN: func() -> void: choose_voice(voice - 1),
+		Controls.BAR_PREV: pager.turn.bind(-1),
+		Controls.BAR_NEXT: pager.turn.bind(1),
+		Controls.FOLLOW_TOGGLE: func() -> void: pager.follow = not pager.follow,
+		Controls.VOICE_MUTE: func() -> void: _toggle_mute(voice),
+		Controls.VOICE_SOLO: func() -> void: _toggle_solo(voice),
+		Controls.ERASE: _clear,
+		Controls.SOUND_PREV: func() -> void: knobs.step_sound(track(), -1),
+		Controls.SOUND_NEXT: func() -> void: knobs.step_sound(track(), 1),
+		Controls.PAGE_PREV: func() -> void: knobs.turn(track(), -1),
+		Controls.PAGE_NEXT: func() -> void: knobs.turn(track(), 1),
+	}
+
+
+## The knobs of the whole machine: the kit, tempo and swing, how fast a roll
+## is and how long a fill.
+func _build_dials() -> void:
+	var kit: PickDial = PickDial.new(
+		"Kit",
+		kit_names,
+		func() -> int: return kit_names().find(Music.song.kit),
+		func(picked: int) -> void: Music.apply_kit(_kits[picked])
+	)
+	(part("kit") as GearKnob).dial = kit
+	var whole: Dictionary[String, String] = {
+		"tempo": "tempo", "swing": "swing", "rate": "roll_rate", "fill_length": "fill_length"
+	}
+	for id: String in whole:
+		var knob: GearKnob = part(id) as GearKnob
+		knob.dial = ParamDial.new(Music.param_info(whole[id]), Music.GLOBAL)
+		knob.tint = Gear.ACCENT
+	(part("kit") as GearKnob).tint = Gear.WARN
+
+
+func _toggle_mute(index: int) -> void:
+	var found: Array[int] = tracks()
+	if index < found.size():
+		Music.set_mute(found[index], not Music.is_muted(found[index]))
+
+
+func _toggle_solo(index: int) -> void:
+	var found: Array[int] = tracks()
+	if index < found.size():
+		Music.set_solo(found[index], not Music.is_solo(found[index]))
+
+
+func _step_rate(by: int) -> void:
+	Music.set_param("roll_rate", Music.get_param("roll_rate") + by)
+
+
+## Softer or harder: ghost, plain, accent.
+func _step_stamp(by: int) -> void:
+	_stamp = STAMPS[clampi(STAMPS.find(_stamp) + by, 0, STAMPS.size() - 1)]
+
+
+## CLEAR: take every hit of the chosen voice away, on a second press.
+func _clear() -> void:
+	if is_armed():
+		_armed_until = 0
+		writer.clear(track())
+		selected = NO_HIT
+	else:
+		_armed_until = Time.get_ticks_msec() + CONFIRM_MSEC
+
+
+func _on_song_loaded() -> void:
+	_let_go()
+	selected = NO_HIT
+	choose_voice(voice)
+	pager.follow = true

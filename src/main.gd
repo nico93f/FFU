@@ -1,10 +1,11 @@
 extends Node3D
 ## The prototype: a party room you can walk around, with gear in it that you
 ## walk up to and focus on: the booth with the flat groovebox, the synth
-## keyboard. The loop keeps playing when you leave.
+## keyboard, the drum machine. The loop keeps playing when you leave.
 
 var station: GrooveboxStation
 var keyboard: SynthKeyboard
+var drums: DrumMachine
 var player: Player
 var rig: CameraRig
 var hud: Hud
@@ -27,7 +28,12 @@ func _ready() -> void:
 	keyboard.position = PartyRoom.KEYBOARD_POSITION
 	keyboard.rotation.y = PartyRoom.KEYBOARD_TURN
 	add_child(keyboard)
-	gear = [station, keyboard]
+
+	drums = DrumMachine.new()
+	drums.position = PartyRoom.DRUM_MACHINE_POSITION
+	drums.rotation.y = PartyRoom.DRUM_MACHINE_TURN
+	add_child(drums)
+	gear = [station, keyboard, drums]
 
 	player = Player.new()
 	player.position = PartyRoom.SPAWN_POSITION

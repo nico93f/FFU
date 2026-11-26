@@ -1,0 +1,313 @@
+class_name DrumScreen
+extends Control
+## What the drum machine's screen shows: all of its text.
+##
+## Top line: the chosen voice and its sound, the kit, the tempo, the bar on
+## the pads, a light for playing and recording. Under it, on the left, the
+## whole pattern in small (every bar, a row a voice), with the bar on the
+## pads picked out and the playhead; on the right, what the hand is on: the
+## hit under the pointer or the chosen one with its four values, or what the
+## button or knob under the pointer does. Then the page of voice knobs, and
+## a place for each of the eight, laid out in two rows of four as the knobs
+## are.
+##
+## Drawn at `DrumBody.SCREEN_PIXELS` and shown on the instrument by a
+## `GearScreen`.
+
+const WIDTH: float = 560.0
+const MARGIN: float = 8.0
+const HEADER: Rect2 = Rect2(0.0, 0.0, WIDTH, 34.0)
+const MAP: Rect2 = Rect2(MARGIN, 40.0, 192.0, 88.0)
+const FOCUS: Rect2 = Rect2(208.0, 38.0, WIDTH - 208.0 - MARGIN, 92.0)
+const STATUS: Rect2 = Rect2(MARGIN, 133.0, WIDTH - MARGIN * 2.0, 24.0)
+const CELLS: Rect2 = Rect2(0.0, 158.0, WIDTH, 82.0)
+const BIG: int = 22
+const MEDIUM: int = 19
+const SMALL: int = 17
+const BACK: Color = Color(0.02, 0.03, 0.045)
+const SHOWN_BAR: Color = Color(1.0, 1.0, 1.0, 0.09)
+const LINE: Color = Color(1.0, 1.0, 1.0, 0.14)
+const DIM: Color = Color(1.0, 1.0, 1.0, 0.6)
+## The one rate of a roll that a pattern cannot hold: three hits over two
+## steps, and a step holds one. `Music` records nothing for it.
+const UNWRITTEN_RATE: String = "1/16T"
+## What the parts are called and what they do, by id or by kind.
+const TOLD: Dictionary[String, String] = {
+	"play": "PLAY|start and stop the loop",
+	"record": "RECORD|write what is played",
+	"clear": "CLEAR|press twice: empty the voice",
+	"follow": "FOLLOW|the pads follow the song",
+	"ghost": "GHOST|new hits are soft",
+	"accent": "ACCENT|new hits are hard",
+	"roll": "ROLL|a held voice rolls",
+	"fill": "FILL|hold: the bar ends in a fill",
+	"bar": "BAR|the bar on the pads",
+	"page": "KNOBS|the next page of knobs",
+	"mode": "PADS|show it on the pads",
+	"mute": "MUTE|silence the voice",
+	"solo": "SOLO|hear only this voice",
+	"voice": "PLAY IT|hit the voice",
+}
+
+var _machine: DrumMachine
+
+
+func _init(machine: DrumMachine) -> void:
+	_machine = machine
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), BACK)
+	var mine: Track = Music.song.tracks[_machine.track()]
+	_draw_header(mine)
+	_draw_map()
+	_draw_focus()
+	_draw_status(mine)
+	for slot: int in DrumKnobs.SLOTS:
+		_draw_cell(slot, mine)
+
+
+## The two lines about what the hand is on: its name, and what it is set to
+## or what it does.
+func focus_lines() -> PackedStringArray:
+	var at: Vector2i = _machine.shown_hit()
+	var on: GearPart = _machine.active if _machine.active != null else _machine.hovered
+	var knob: GearKnob = on as GearKnob
+	var lines: PackedStringArray = PackedStringArray(["WRITE HITS", "click a pad, drag: louder"])
+	if _machine.mode != DrumMachine.HITS:
+		lines = PackedStringArray([_mode_name(), "click a hit, drag, wheel"])
+	if at != DrumMachine.NO_HIT:
+		var note: Note = _machine.writer.hit(at.x, at.y)
+		var values: PackedStringArray = PackedStringArray()
+		for field: int in BeatWriter.FIELDS:
+			var amount: int = BeatWriter.value(note, field as BeatWriter.Field)
+			values.append(BeatWriter.describe(field as BeatWriter.Field, amount))
+		lines = PackedStringArray([_place(at), "   ".join(values)])
+	elif knob != null and (knob.dial == null or not knob.dial.available()):
+		lines = PackedStringArray(["KNOB", "choose a hit first"])
+	elif knob != null:
+		lines = PackedStringArray([knob.dial.label.to_upper(), knob.dial.text()])
+	elif on != null and on.kind == DrumMachine.STEP:
+		lines = PackedStringArray([_place(_machine.place_of(on)), "empty: press for a hit"])
+	elif on != null:
+		lines = _told(on)
+	elif _machine.is_armed():
+		lines = PackedStringArray(["CLEAR?", "press CLEAR again"])
+	return lines
+
+
+## Everything the screen says about what the hand is on, as one line.
+func says() -> String:
+	return "  ".join(focus_lines())
+
+
+## Where a hit of the pattern is drawn in the small picture of the pattern.
+func map_box(voice: int, step: int) -> Rect2:
+	var column: float = MAP.size.x / Song.MAX_STEPS
+	var lane: float = MAP.size.y / DrumBody.VOICES
+	return Rect2(
+		MAP.position.x + step * column,
+		MAP.end.y - (voice + 1) * lane + 1.0,
+		maxf(column - 1.0, 2.0),
+		lane - 2.0
+	)
+
+
+## "SNARE 2.3.1": the voice, and the bar, beat and sixteenth of a step.
+func _place(at: Vector2i) -> String:
+	return (
+		"%s  %d.%d.%d"
+		% [
+			Music.song.tracks[at.x].title,
+			at.y / Song.STEPS_PER_BAR + 1,
+			(at.y % Song.STEPS_PER_BAR) / Song.STEPS_PER_BEAT + 1,
+			at.y % Song.STEPS_PER_BEAT + 1
+		]
+	)
+
+
+func _mode_name() -> String:
+	return "HITS" if _machine.mode == DrumMachine.HITS else BeatWriter.NAMES[_machine.mode]
+
+
+## What a button or a pad that is not a step is, and how it stands.
+func _told(on: GearPart) -> PackedStringArray:
+	var entry: String = TOLD.get(on.id, TOLD.get(String(on.kind), "|"))
+	var lines: PackedStringArray = entry.split("|")
+	var tracks: Array[int] = _machine.tracks()
+	match on.kind:
+		DrumMachine.MODE:
+			lines[0] = BeatWriter.NAMES[on.index]
+		DrumMachine.BAR:
+			lines[0] = "BAR %d" % (on.index + 1)
+		DrumMachine.VOICE, DrumMachine.MUTE, DrumMachine.SOLO:
+			if on.index < tracks.size():
+				lines[0] = "%s  %s" % [lines[0], Music.song.tracks[tracks[on.index]].title]
+	if on.id == "roll":
+		lines[0] = "ROLL  %s" % _roll_rate()
+	elif on.id == "fill":
+		lines[0] = "FILL  %d steps" % int(Music.get_param("fill_length"))
+	return lines
+
+
+## How fast a roll is, as the engine calls it: "1/16".
+func _roll_rate() -> String:
+	return Param.choice(Music.param_info("roll_rate"), Music.get_param("roll_rate"))
+
+
+func _draw_header(mine: Track) -> void:
+	var song: Song = Music.song
+	var chip: Rect2 = Rect2(MARGIN, 4.0, 118.0, 27.0)
+	Gear.fill(self, chip, mine.color, 6)
+	Gear.text(self, chip.grow(-3.0), mine.title, BIG, Gear.DARK_TEXT)
+	var sound: String = mine.patch if not mine.patch.is_empty() else "no name"
+	_left(Rect2(132.0, 4.0, 150.0, 27.0), sound, MEDIUM, mine.color)
+	var kit: String = song.kit if not song.kit.is_empty() else "no kit"
+	_left(Rect2(288.0, 4.0, 78.0, 27.0), kit, SMALL, Gear.WARN)
+	var tempo: String = ParamDial.format(Music.param_info("tempo"), song.tempo)
+	_left(Rect2(370.0, 4.0, 84.0, 27.0), tempo, SMALL, Gear.TEXT)
+	var bar: String = "BAR %d/%d" % [_machine.pager.bar() + 1, song.bars()]
+	_left(Rect2(456.0, 4.0, 78.0, 27.0), bar, SMALL, Gear.TEXT)
+	var light: Color = Gear.RING
+	if Music.recording:
+		light = Gear.RECORD
+	elif Music.playing:
+		light = Color(Gear.GO, 1.0 - 0.6 * Music.beat_phase)
+	draw_circle(Vector2(WIDTH - 15.0, 17.0), 7.0, light)
+	draw_line(Vector2(0.0, HEADER.end.y), Vector2(WIDTH, HEADER.end.y), LINE, 1.0)
+
+
+## The whole pattern in small: a row a voice, the kick lowest, as on the
+## pads.
+func _draw_map() -> void:
+	var song: Song = Music.song
+	var column: float = MAP.size.x / Song.MAX_STEPS
+	draw_rect(MAP, Color(0.0, 0.0, 0.0, 0.5))
+	var shown: float = MAP.position.x + _machine.pager.first_step() * column
+	draw_rect(Rect2(shown, MAP.position.y, Song.STEPS_PER_BAR * column, MAP.size.y), SHOWN_BAR)
+	var lane: float = MAP.size.y / DrumBody.VOICES
+	var chosen: float = MAP.end.y - (_machine.voice + 1) * lane
+	draw_rect(Rect2(MAP.position.x, chosen, song.length * column, lane), SHOWN_BAR)
+	for step: int in range(0, song.length + 1, Song.STEPS_PER_BAR):
+		var x: float = MAP.position.x + step * column
+		draw_line(Vector2(x, MAP.position.y), Vector2(x, MAP.end.y), LINE, 1.0)
+	var tracks: Array[int] = _machine.tracks()
+	for voice: int in mini(tracks.size(), DrumBody.VOICES):
+		var track: Track = song.tracks[tracks[voice]]
+		var heard: bool = Music.is_audible(tracks[voice])
+		for note: Note in track.notes:
+			if note.step >= song.length:
+				continue
+			var strength: float = 0.45 + 0.55 * note.velocity / float(Note.MAX_VELOCITY)
+			var color: Color = (track.color if heard else DrumLights.MUTED) * strength
+			color.a = 1.0 if note.chance >= Note.MAX_CHANCE else 0.55
+			draw_rect(map_box(voice, note.step), color)
+	if Music.playing:
+		var head: float = MAP.position.x + (Music.step + 0.5) * column
+		draw_line(Vector2(head, MAP.position.y), Vector2(head, MAP.end.y), Color.WHITE, 2.0)
+
+
+## What the hand is on: a hit with its four values, each in the colour of its
+## button, or two lines about a button or a knob.
+func _draw_focus() -> void:
+	var lines: PackedStringArray = focus_lines()
+	var at: Vector2i = _machine.shown_hit()
+	var title: Rect2 = Rect2(FOCUS.position, Vector2(FOCUS.size.x, 30.0))
+	if at == DrumMachine.NO_HIT:
+		_left(title, lines[0], BIG, Gear.TEXT)
+		var told: Rect2 = Rect2(FOCUS.position + Vector2(0.0, 34.0), Vector2(FOCUS.size.x, 28.0))
+		_left(told, lines[1], MEDIUM, Gear.ACCENT)
+		return
+	var track: Track = Music.song.tracks[at.x]
+	_left(title, lines[0], BIG, track.color)
+	var note: Note = _machine.writer.hit(at.x, at.y)
+	var width: float = FOCUS.size.x / BeatWriter.FIELDS
+	for field: int in BeatWriter.FIELDS:
+		var tile: Rect2 = Rect2(
+			FOCUS.position.x + field * width, FOCUS.position.y + 32.0, width - 6.0, 58.0
+		)
+		var tint: Color = DrumLights.FIELD_COLORS[field]
+		var on_pads: bool = _machine.mode == field
+		Gear.fill(self, tile, Color(tint, 0.3 if on_pads else 0.1), 5)
+		var name_line: Rect2 = Rect2(
+			tile.position + Vector2(3.0, 2.0), Vector2(tile.size.x - 6.0, 24.0)
+		)
+		Gear.text(self, name_line, BeatWriter.NAMES[field], SMALL, tint)
+		var amount: int = BeatWriter.value(note, field as BeatWriter.Field)
+		var value_line: Rect2 = Rect2(
+			tile.position + Vector2(3.0, 28.0), Vector2(tile.size.x - 6.0, 28.0)
+		)
+		var said: String = BeatWriter.describe(field as BeatWriter.Field, amount)
+		Gear.text(self, value_line, said, MEDIUM)
+
+
+## The line over the knobs' places: which voice and page they are on, and
+## what the pads show.
+func _draw_status(mine: Track) -> void:
+	var track: int = _machine.track()
+	var page: String = (
+		"%s KNOBS  %s  %d/%d"
+		% [
+			mine.title,
+			_machine.knobs.title(track),
+			_machine.knobs.index(track) + 1,
+			_machine.knobs.count(track)
+		]
+	)
+	_left(Rect2(STATUS.position, Vector2(330.0, STATUS.size.y)), page, SMALL, DIM)
+	var pads: String = "PADS: %s" % _mode_name()
+	if _machine.is_armed():
+		pads = "CLEAR %s? AGAIN" % mine.title
+	elif Music.recording and _machine.roll and _roll_rate() == UNWRITTEN_RATE:
+		pads = "%s ROLLS: NOT WRITTEN" % UNWRITTEN_RATE
+	elif Music.recording:
+		pads = "RECORDING" if Music.playing else "REC ARMED: PLAY"
+	var tint: Color = Gear.TEXT
+	if _machine.is_armed() or Music.recording:
+		tint = Gear.WARN
+	elif _machine.mode != DrumMachine.HITS:
+		tint = DrumLights.FIELD_COLORS[_machine.mode]
+	var right: Rect2 = Rect2(
+		STATUS.position + Vector2(336.0, 0.0), STATUS.size - Vector2(336.0, 0.0)
+	)
+	Gear.text(self, right, pads, SMALL, tint, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## One knob's place: its name and its value side by side, and a bar under
+## them.
+func _draw_cell(slot: int, mine: Track) -> void:
+	var width: float = CELLS.size.x / 4.0
+	var height: float = CELLS.size.y / 2.0
+	var cell: Rect2 = Rect2(
+		CELLS.position.x + (slot % 4) * width, CELLS.position.y + (slot / 4) * height, width, height
+	)
+	draw_line(cell.position, Vector2(cell.end.x, cell.position.y), LINE, 1.0)
+	draw_line(cell.position, Vector2(cell.position.x, cell.end.y), LINE, 1.0)
+	var dial: Dial = _machine.knobs.dial(_machine.track(), slot)
+	if dial == null:
+		return
+	var tint: Color = mine.color if _machine.knobs.first else Gear.group_tint(dial.group)
+	# The place of the knob under the hand is lit, so that it is plain which
+	# knob is which.
+	var on: GearPart = _machine.active if _machine.active != null else _machine.hovered
+	if on != null and on.id == "knob:%d" % slot:
+		draw_rect(cell.grow(-1.0), Color(tint, 0.28))
+	var inner: Rect2 = cell.grow_individual(-6.0, 0.0, -6.0, 0.0)
+	var half: Vector2 = Vector2(inner.size.x * 0.42, 28.0)
+	_left(Rect2(inner.position + Vector2(0.0, 2.0), half), dial.label, SMALL, tint)
+	var value: Rect2 = Rect2(
+		inner.position + Vector2(half.x, 2.0), Vector2(inner.size.x - half.x, 28.0)
+	)
+	Gear.text(self, value, dial.text(), MEDIUM, Gear.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	var track: Rect2 = Rect2(inner.position + Vector2(0.0, 31.0), Vector2(inner.size.x, 5.0))
+	draw_rect(track, Gear.RING)
+	var filled: float = track.size.x * clampf(dial.position(), 0.0, 1.0)
+	draw_rect(Rect2(track.position, Vector2(filled, track.size.y)), tint)
+
+
+func _left(rect: Rect2, string: String, font_size: int, color: Color) -> void:
+	Gear.text(self, rect, string, font_size, color, HORIZONTAL_ALIGNMENT_LEFT)

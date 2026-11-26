@@ -72,9 +72,8 @@ const BAR_PITCH: float = 0.062
 const KNOB_PITCH: float = SCREEN_SIZE.x / KnobPages.SLOTS
 const KNOB_RADIUS: float = 0.03
 
-const LETTERS: float = 0.015
+const LETTERS: float = GearLook.LETTERS
 const IVORY: Color = Color(1.0, 0.96, 0.85)
-const LAMP: Color = Color(1.0, 0.9, 0.78)
 
 ## The keys, lowest first.
 var keys: Array[GearKey] = []
@@ -275,16 +274,8 @@ func _build_stand() -> void:
 
 	# A lamp over the instrument, so it can be found from across the room and
 	# read close up, and the instrument's own glow in its track's colour.
-	var lamp: SpotLight3D = SpotLight3D.new()
-	lamp.light_color = LAMP
-	lamp.light_energy = 2.6
-	lamp.spot_range = 5.5
-	lamp.spot_angle = 17.0
-	lamp.spot_attenuation = 0.6
-	lamp.shadow_enabled = true
-	lamp.light_volumetric_fog_energy = 5.0
+	var lamp: SpotLight3D = GearLook.lamp()
 	lamp.position = Vector3(0.0, 5.0, middle + 0.2)
-	lamp.rotation.x = -PI / 2.0
 	add_child(lamp)
 	_glow = OmniLight3D.new()
 	_glow.omni_range = 3.2
@@ -307,7 +298,7 @@ func _build_case() -> void:
 	var block: MeshInstance3D = Shapes.box(Vector3(width, PANEL_Y - bed_y, -far), shell)
 	block.position = Vector3(0.0, (PANEL_Y + bed_y) / 2.0, far / 2.0)
 	deck.add_child(block)
-	var slope: MeshInstance3D = _wedge(Vector3(width, rise, -far), plate)
+	var slope: MeshInstance3D = Shapes.wedge(Vector3(width, rise, -far), plate)
 	slope.position = Vector3(0.0, PANEL_Y + rise / 2.0, far / 2.0)
 	deck.add_child(slope)
 
@@ -440,7 +431,7 @@ func _build_screen(face: Control) -> void:
 	var run: float = SCREEN_SIZE.y * cos(SCREEN_TILT)
 	var rise: float = SCREEN_SIZE.y * sin(SCREEN_TILT)
 	var width: float = SCREEN_SIZE.x + GearScreen.BEZEL * 2.0
-	var support: MeshInstance3D = _wedge(
+	var support: MeshInstance3D = Shapes.wedge(
 		Vector3(width, rise, run), Shapes.paint(GearLook.CHASSIS, 0.0, 0.5)
 	)
 	support.position = Vector3(0.0, rise / 2.0, SCREEN_Z - run / 2.0)
@@ -450,19 +441,6 @@ func _build_screen(face: Control) -> void:
 	screen.rotation.x = SCREEN_TILT
 	screen.translate_object_local(Vector3(0.0, GearScreen.THICKNESS + 0.001, 0.0))
 	panel.add_child(screen)
-
-
-## A wedge `size.x` wide that rises by `size.y` over `size.z`, highest at
-## its far (-Z) end. Its origin is the middle of the box around it.
-func _wedge(size: Vector3, material: Material) -> MeshInstance3D:
-	var prism: PrismMesh = PrismMesh.new()
-	prism.size = Vector3(size.z, size.y, size.x)
-	prism.left_to_right = 1.0
-	var wedge: MeshInstance3D = MeshInstance3D.new()
-	wedge.mesh = prism
-	wedge.material_override = material
-	wedge.rotation.y = PI / 2.0
-	return wedge
 
 
 ## Two small buttons side by side that step something down and up:
@@ -488,18 +466,8 @@ func _caption(text: String, keys_hint: String, row: Vector2) -> void:
 	_print(keys_hint, at + Vector2(shift + 0.006, 0.0), GearLook.HINT, 1)
 
 
-## Lettering printed on the panel at `at` (across, up the panel). `side` is
-## -1 for lettering that ends there, 1 for lettering that starts there and 0
-## for centred.
+## Lettering printed on the panel: see `GearLook.print_at`.
 func _print(
 	text: String, at: Vector2, color: Color = GearLook.INK, side: int = 0, height: float = LETTERS
 ) -> Label3D:
-	var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
-	if side < 0:
-		align = HORIZONTAL_ALIGNMENT_RIGHT
-	elif side > 0:
-		align = HORIZONTAL_ALIGNMENT_LEFT
-	var label: Label3D = GearLook.print_on(text, height, color, align)
-	label.position = Vector3(at.x, GearLook.PRINT_LIFT, at.y)
-	panel.add_child(label)
-	return label
+	return GearLook.print_at(panel, text, at, color, side, height)

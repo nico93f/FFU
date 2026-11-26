@@ -20,8 +20,9 @@ extends Focusable
 ## The pointer. While focused the mouse works the parts where they are in the
 ## world: `part_at` finds the part under a point of the screen. A press calls
 ## `_press`, letting go `_release`. A knob is turned here, by dragging up and
-## down, by the wheel, and put back by a double click. The player's hands go
-## to whatever is touched.
+## down, by the wheel, and put back by a double click. Any other part can
+## take a drag for itself (`_drag`), or let the pointer slide on to the next
+## part (`_slides`). The player's hands go to whatever is touched.
 ##
 ## Tests and screenshot runs. `point_of("step:3")` is where a part is on the
 ## screen, to send a real mouse event to. `tools/shot.sh --input` reaches it
@@ -61,6 +62,10 @@ var looking_at_room: bool = false
 var active: GearPart = null
 ## The part the pointer is over, or null.
 var hovered: GearPart = null
+## Whether Shift and Ctrl are down, for parts that do something else with
+## one of them held.
+var shift: bool = false
+var ctrl: bool = false
 var hands: GearHands
 ## Where the player stands while focused, and where they are put on leaving,
 ## in the instrument's space.
@@ -72,6 +77,9 @@ var room_view: View = View.new(Vector3(0.0, 1.8, 0.8), Vector3(0.0, 1.3, -2.5), 
 
 var _parts: Dictionary[String, GearPart] = {}
 var _rig: CameraRig = null
+## Shift and Ctrl as their own key events last left them.
+var _shift_key: bool = false
+var _ctrl_key: bool = false
 
 
 func _init() -> void:
@@ -81,6 +89,7 @@ func _init() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not focused:
 		return
+	_read_modifiers(event)
 	var handled: bool = false
 	var button: InputEventMouseButton = event as InputEventMouseButton
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
@@ -203,6 +212,10 @@ func leave(player: Player, rig: CameraRig) -> void:
 	hands.lift_all()
 	hands.visible = false
 	focused = false
+	_shift_key = false
+	_ctrl_key = false
+	shift = false
+	ctrl = false
 	_rig = null
 	var facing: float = player.global_rotation.y
 	player.stand(global_transform * exit_at)
@@ -234,6 +247,14 @@ func _release(_released: GearPart) -> void:
 ## the first and presses the second, the way a finger slides along piano
 ## keys.
 func _slides(_from: GearPart, _onto: GearPart) -> bool:
+	return false
+
+
+## The pointer moved by `by` pixels while holding a part that is not a knob.
+## Return true to keep the drag for that part: the pointer may then wander
+## off it, as it may off a knob, and nothing slides. `fine` is with Shift
+## held.
+func _drag(_held: GearPart, _by: Vector2, _fine: bool) -> bool:
 	return false
 
 
@@ -288,6 +309,8 @@ func _mouse_motion(motion: InputEventMouseMotion) -> bool:
 			var travel: float = -motion.relative.y * DRAG_TRAVEL
 			knob.dial.turn(travel * (Dial.FINE if motion.shift_pressed else 1.0))
 		return true
+	if dragging and _drag(active, motion.relative, motion.shift_pressed):
+		return true
 	var over: GearPart = part_at(motion.position)
 	_hover(over)
 	if not dragging:
@@ -295,6 +318,19 @@ func _mouse_motion(motion: InputEventMouseMotion) -> bool:
 	if over != null and over != active and _slides(active, over):
 		press(over)
 	return true
+
+
+## Shift and Ctrl, from their own key events and from what a mouse event
+## says was held with it.
+func _read_modifiers(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and key.physical_keycode == KEY_SHIFT:
+		_shift_key = key.pressed
+	elif key != null and key.physical_keycode == KEY_CTRL:
+		_ctrl_key = key.pressed
+	var with: InputEventWithModifiers = event as InputEventWithModifiers
+	shift = _shift_key or (key == null and with != null and with.shift_pressed)
+	ctrl = _ctrl_key or (key == null and with != null and with.ctrl_pressed)
 
 
 func _hover(over: GearPart) -> void:

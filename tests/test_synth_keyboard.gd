@@ -1,4 +1,4 @@
-extends TestCase
+extends GearCase
 ## The synth keyboard in the room, used the way a person uses it: walked up
 ## to, focused on, and worked with real mouse and key events. The tests find
 ## its parts by id (`Instrument.point_of`), which says where on the screen a
@@ -7,12 +7,9 @@ extends TestCase
 ## Songs are built here in code, so nothing depends on the shipped templates.
 ## Tracks are found by id, never by number: the engine may grow more of them.
 
-const MAIN: PackedScene = preload("res://src/main.tscn")
-const TIMEOUT_SECONDS: float = 5.0
 const C3: int = 48
 const NONE: int = StepWriter.NONE
 
-var _main: Node3D
 var _keyboard: SynthKeyboard
 ## The index of the keys track, and the track.
 var _keys: int
@@ -347,6 +344,18 @@ func test_writing_changing_and_removing_notes_by_steps() -> void:
 	check(_track.is_empty(), "and empties the track on the second press")
 
 
+func test_the_note_knobs_keep_a_notes_nudge_and_repeat() -> void:
+	await _start()
+	var e3: int = C3 + 4
+	Music.put_note(_keys, 4, e3, 100, 2, 100, -12, 3)
+	_click("step:4")
+	_wheel("note:0", -2)
+	eq(_track.note_at(4, e3).to_array(), [4, e3, 92, 2, 100, -12, 3], "VELOCITY leaves them")
+	_wheel("note:1", 1)
+	_wheel("note:2", -1)
+	eq(_track.note_at(4, e3).to_array(), [4, e3, 92, 3, 95, -12, 3], "so do LENGTH and CHANCE")
+
+
 func test_the_knobs_reach_every_parameter_of_the_track() -> void:
 	await _start()
 	var described: Array = Music.describe()["tracks"][_keys]["params"]
@@ -485,6 +494,7 @@ func _start(focus: bool = true) -> void:
 	add_child(_main)
 	await get_tree().process_frame
 	_keyboard = _main.keyboard
+	_gear = _keyboard
 	_keys = Music.song.track_index(&"keys")
 	_track = Music.song.tracks[_keys]
 	_keyboard.choose_track(_keys)
@@ -494,100 +504,9 @@ func _start(focus: bool = true) -> void:
 		await _frames(2)
 
 
-func _frames(count: int) -> void:
-	for frame: int in count:
-		await get_tree().process_frame
-
-
 func _sounding(voices: int) -> bool:
 	return await _until(func() -> bool: return Music.voices(&"keys") >= voices)
 
 
 func _silent() -> bool:
 	return await _until(func() -> bool: return Music.voices(&"keys") == 0)
-
-
-func _mouse(id: String, button: MouseButton, pressed: bool, shift: bool = false) -> void:
-	var at: Vector2 = _keyboard.point_of(id)
-	check(at != Vector2.INF, "%s is on the instrument and in view" % id)
-	var event: InputEventMouseButton = InputEventMouseButton.new()
-	event.button_index = button
-	event.pressed = pressed
-	event.shift_pressed = shift
-	event.position = at
-	event.global_position = at
-	get_viewport().push_input(event, true)
-
-
-func _press(id: String, double_click: bool = false) -> void:
-	if not double_click:
-		_mouse(id, MOUSE_BUTTON_LEFT, true)
-		return
-	var event: InputEventMouseButton = InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = true
-	event.double_click = true
-	event.position = _keyboard.point_of(id)
-	event.global_position = event.position
-	get_viewport().push_input(event, true)
-
-
-func _release(id: String) -> void:
-	_mouse(id, MOUSE_BUTTON_LEFT, false)
-
-
-func _click(id: String) -> void:
-	_press(id)
-	_release(id)
-
-
-func _wheel(id: String, notches: int, shift: bool = false) -> void:
-	var button: MouseButton = MOUSE_BUTTON_WHEEL_UP if notches > 0 else MOUSE_BUTTON_WHEEL_DOWN
-	for notch: int in absi(notches):
-		_mouse(id, button, true, shift)
-		_mouse(id, button, false, shift)
-
-
-## Move the pointer onto a part with the button held.
-func _move(id: String, relative: Vector2 = Vector2.ZERO) -> void:
-	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
-	motion.position = _keyboard.point_of(id) + relative
-	motion.global_position = motion.position
-	motion.relative = relative
-	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
-	get_viewport().push_input(motion, true)
-
-
-## Press on a knob and drag by `pixels` (down is positive), then let go.
-func _turn(id: String, pixels: float) -> void:
-	_press(id)
-	_move(id, Vector2(0.0, pixels))
-	_release(id)
-
-
-## A key of the computer keyboard: down, up, or (by default) both.
-func _key(code: Key, pressed: Variant = null) -> void:
-	for down: bool in [true, false] if pressed == null else [pressed]:
-		var event: InputEventKey = InputEventKey.new()
-		event.keycode = code
-		event.physical_keycode = code
-		event.pressed = down
-		get_viewport().push_input(event, true)
-
-
-func _tap(action: StringName) -> void:
-	for pressed: bool in [true, false]:
-		var event: InputEventAction = InputEventAction.new()
-		event.action = action
-		event.pressed = pressed
-		Input.parse_input_event(event)
-		await _frames(2)
-
-
-func _until(condition: Callable) -> bool:
-	var deadline: int = Time.get_ticks_msec() + int(TIMEOUT_SECONDS * 1000.0)
-	while Time.get_ticks_msec() < deadline:
-		if condition.call():
-			return true
-		await get_tree().process_frame
-	return condition.call()

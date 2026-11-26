@@ -18,7 +18,6 @@ const RETURN_SPEED: float = 6.0
 const LINGER: float = 0.4
 ## How far a waiting hand sways with the beat.
 const GROOVE: float = 0.012
-const ARM_LENGTH: float = 0.55
 const ARM_RADIUS: float = 0.03
 
 
@@ -42,11 +41,14 @@ class Hand:
 
 
 var _hands: Array[Hand] = []
+var _arm_length: float
 
 
 ## The two points where the hands wait, the left one first, in the
-## instrument's space.
-func _init(left_rest: Vector3, right_rest: Vector3) -> void:
+## instrument's space. `arm_length` is how much forearm there is behind each
+## hand: enough to reach out of the picture from the furthest part.
+func _init(left_rest: Vector3, right_rest: Vector3, arm_length: float = 0.55) -> void:
+	_arm_length = arm_length
 	var skin: StandardMaterial3D = Shapes.paint(SKIN, 0.12, 0.6)
 	for side: float in [-1.0, 1.0]:
 		var hand: Hand = Hand.new()
@@ -134,7 +136,7 @@ func _build(side: float, skin: StandardMaterial3D) -> Node3D:
 		_limb(Vector3(-side * 0.035, 0.04, 0.125), Vector3(-side * 0.06, 0.028, 0.07), 0.017, skin)
 	)
 	var wrist: Vector3 = Vector3(side * 0.022, 0.058, 0.17)
-	var elbow: Vector3 = wrist + Vector3(side * 0.35, 0.12, 1.0).normalized() * ARM_LENGTH
+	var elbow: Vector3 = wrist + Vector3(side * 0.35, 0.12, 1.0).normalized() * _arm_length
 	hand.add_child(_limb(wrist, elbow, ARM_RADIUS, skin))
 	return hand
 

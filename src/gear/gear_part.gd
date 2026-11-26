@@ -5,23 +5,27 @@ extends Node3D
 ## by where it is in the world (`Instrument.part_at`).
 ##
 ## A part has an id, such as `play` or `step:3`: a kind, and after a colon a
-## number saying which one of that kind. Tests and screenshot runs press
-## parts by id.
+## number saying which one of that kind. A part of a grid has two numbers,
+## `step:2:11`: which row, then which one along it. Tests and screenshot runs
+## press parts by id.
 ##
 ## The part only knows how it looks. What pressing it does is the
 ## instrument's business (`Instrument._press`).
 
-## `play`, `step:3`, `octave:-1`.
+## `play`, `step:3`, `octave:-1`, `step:2:11`.
 var id: String = "":
 	set(value):
 		id = value
 		var pieces: PackedStringArray = value.split(":")
 		kind = StringName(pieces[0])
 		index = pieces[1].to_int() if pieces.size() > 1 else 0
+		second = pieces[2].to_int() if pieces.size() > 2 else 0
 ## The id up to the colon.
 var kind: StringName = &""
 ## The number after the colon, or 0.
 var index: int = 0
+## The number after the second colon, or 0.
+var second: int = 0
 ## The box the pointer hits, in the part's own space.
 var hit: AABB = AABB()
 ## Where a finger lands on it, in the part's own space.

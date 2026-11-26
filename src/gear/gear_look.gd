@@ -25,6 +25,10 @@ const FONT_SIZE: int = 44
 const CAP_HEIGHT: float = 0.72
 ## Lettering floats this far above what it is printed on.
 const PRINT_LIFT: float = 0.0012
+## Lettering on a panel is this tall unless it says otherwise.
+const LETTERS: float = 0.015
+## The lamp that hangs over an instrument.
+const LAMP: Color = Color(1.0, 0.9, 0.78)
 
 static var _font: Font = null
 
@@ -68,6 +72,44 @@ static func print_on(
 	label.rotation.x = -PI / 2.0
 	label.position.y = PRINT_LIFT
 	return label
+
+
+## Lettering printed on a surface at `at` (across it, and up it). `side` is
+## -1 for lettering that ends there, 1 for lettering that starts there and 0
+## for centred.
+static func print_at(
+	onto: Node3D,
+	text: String,
+	at: Vector2,
+	color: Color = INK,
+	side: int = 0,
+	height: float = LETTERS
+) -> Label3D:
+	var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
+	if side < 0:
+		align = HORIZONTAL_ALIGNMENT_RIGHT
+	elif side > 0:
+		align = HORIZONTAL_ALIGNMENT_LEFT
+	var label: Label3D = print_on(text, height, color, align)
+	label.position = Vector3(at.x, PRINT_LIFT, at.y)
+	onto.add_child(label)
+	return label
+
+
+## A lamp to hang over an instrument, shining straight down, so that it can
+## be found from across the room and read close up, and a hand casts a shadow
+## on it. `angle` is half the width of its cone, in degrees.
+static func lamp(angle: float = 17.0, energy: float = 2.6) -> SpotLight3D:
+	var light: SpotLight3D = SpotLight3D.new()
+	light.light_color = LAMP
+	light.light_energy = energy
+	light.spot_range = 5.5
+	light.spot_angle = angle
+	light.spot_attenuation = 0.6
+	light.shadow_enabled = true
+	light.light_volumetric_fog_energy = 5.0
+	light.rotation.x = -PI / 2.0
+	return light
 
 
 ## The game's font, with smaller copies of itself to draw from when the

@@ -7,6 +7,9 @@ extends Node3D
 const MOVER_COUNT: int = 4
 const MOVER_SPREAD: float = 5.5
 const WASH_COUNT: int = 2
+## How much of the lights is left while the picture is held steady, as it is
+## over an instrument: a beam sweeping across pads makes them hard to read.
+const STEADY_SHARE: float = 0.2
 
 var _movers: Array[SpotLight3D] = []
 var _washes: Array[OmniLight3D] = []
@@ -37,6 +40,7 @@ func _process(_delta: float) -> void:
 	var kick: float = Music.level(&"kick")
 	var lead: float = Music.level(&"lead")
 	var live: float = 1.0 if Music.playing else 0.25
+	live *= lerpf(1.0, STEADY_SHARE, PostFx.steady)
 	for i: int in MOVER_COUNT:
 		var spot: SpotLight3D = _movers[i]
 		var turn: float = Music.bar_phase * TAU + i * TAU / MOVER_COUNT

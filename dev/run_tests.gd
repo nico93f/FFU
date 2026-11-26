@@ -1,12 +1,14 @@
 extends SceneTree
 ## Minimal test runner. Use through `tools/test.sh`.
 ##
-## Runs every `test_*` method of every `test_*.gd` script under `res://tests`.
+## Runs every `test_*` method of every `test_*.gd` script under `res://tests`,
+## or with `-- --only=drum` only the scripts whose file name contains that.
 ## A test fails if an assertion fails or if it makes no assertions at all
 ## (a GDScript runtime error aborts the method silently, so "no assertions"
 ## usually means the test crashed early).
 
 const TESTS_DIR: String = "res://tests"
+const ONLY: String = "--only="
 
 
 func _initialize() -> void:
@@ -16,7 +18,13 @@ func _initialize() -> void:
 func _run() -> void:
 	var failed: Array[String] = []
 	var total: int = 0
+	var only: String = ""
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with(ONLY):
+			only = arg.trim_prefix(ONLY)
 	for path: String in _find_tests(TESTS_DIR):
+		if not only.is_empty() and not path.get_file().contains(only):
+			continue
 		var script: GDScript = load(path) as GDScript
 		if script == null:
 			failed.append("%s: could not load script" % path)

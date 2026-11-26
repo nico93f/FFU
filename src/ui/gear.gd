@@ -138,6 +138,32 @@ static func encoder(
 	on.draw_line(from, center + toward * (radius - 6.0), TEXT, 2.5, true)
 
 
+## An encoder's place on a display: the name of what it turns, its value, and
+## a bar that follows it, one under the other from the top of `cell`. A null
+## dial leaves the place empty. `tint` colours the name and the bar.
+static func dial_cell(
+	on: CanvasItem, cell: Rect2, dial: Dial, tint: Color, name_size: int, value_size: int
+) -> void:
+	if dial == null:
+		return
+	var inner: Rect2 = cell.grow_individual(-4.0, 0.0, -4.0, 0.0)
+	var name_line: Rect2 = Rect2(
+		inner.position + Vector2(0.0, 2.0), Vector2(inner.size.x, name_size + 7.0)
+	)
+	text(on, name_line, dial.label, name_size, tint)
+	var value_line: Rect2 = Rect2(
+		inner.position + Vector2(0.0, name_size + 11.0), Vector2(inner.size.x, value_size + 9.0)
+	)
+	text(on, value_line, dial.text(), value_size)
+	var track: Rect2 = Rect2(
+		inner.position + Vector2(4.0, name_size + value_size + 28.0),
+		Vector2(inner.size.x - 8.0, 7.0)
+	)
+	on.draw_rect(track, RING)
+	var filled: float = track.size.x * clampf(dial.position(), 0.0, 1.0)
+	on.draw_rect(Rect2(track.position, Vector2(filled, track.size.y)), tint)
+
+
 ## A colour for a group of parameters, the same every time for the same name,
 ## so a new group in the engine gets one without anyone choosing it.
 static func group_tint(group: String) -> Color:
