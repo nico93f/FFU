@@ -8,16 +8,34 @@
 //! sound: the step, plus the swing, plus the track's own offset, plus the
 //! note's nudge, and again for each of its repeats. The lists are emptied
 //! sample by sample. Reading ahead is what lets a note be early.
+//!
+//! Each track loops a pattern of its own length: it plays the song's step
+//! modulo that length, so a one-bar drum loop plays four times under a
+//! four-bar chord progression. The song is as long as its longest track.
+//!
+//! A handover (see `Controls::begin_handover`) lands in two moments. Its
+//! notes and lengths come in when the engine reads the bar line's step, a
+//! step ahead like every step, so that notes of the new part that are early
+//! are early. Its sound, every parameter, and the song's parameters it
+//! brings, the tempo among them, come in on the sample of the bar line.
+//!
+//! An engine that follows another's clock takes the leader's tempo map and
+//! transport from the record the leader publishes after every block,
+//! translated by how many frames the leader is ahead, and reads its own
+//! pattern on the leader's steps.
 
 use std::sync::Arc;
 
+use crate::clock::{Reading, Record, UNKNOWN};
 use crate::controls::{
-    Controls, LiveEvent, MAX_STEPS, NOTES_PER_STEP, Published, STEPS_PER_BAR, STEPS_PER_BEAT,
+    Controls, LiveEvent, MAX_STEPS, NOTES_PER_STEP, Published, SONG_LENGTH, STEPS_PER_BAR,
+    STEPS_PER_BEAT,
 };
 use crate::drums::{Clap, Hat, Kick, Snare};
 use crate::fill::{self, FillHit};
 use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
+use crate::handover::{HANDOVERS, NOT_ON_A_BAR, Stage, bits};
 use crate::params::{
     GlobalParam, Kind, MAX_TRACK_PARAMS, ROLL_RATE_STEPS, SynthParam, TRACK_TABLE, TRACKS, mix,
     track_index,
@@ -192,6 +210,49 @@ struct Report {
     fill: bool,
 }
 
+/// A handover the engine has taken on and not landed yet.
+#[derive(Clone, Copy)]
+struct Landing {
+    /// The generation its slot had, to tell it from a later use of the slot.
+    generation: u64,
+    /// The bar line it lands on, as a step counted from the transport's
+    /// start.
+    count: u64,
+    /// Its notes are in: the bar line's step has been read from them.
+    read: bool,
+    /// It starts the song again from the top on its bar line.
+    restart: bool,
+}
+
+/// Where the engine this one follows is, at the frame a block of this one
+/// begins.
+#[derive(Clone, Copy, PartialEq)]
+struct LeaderNow {
+    /// Which leader, packed, and how many frames it is ahead: a change in
+    /// either is a new link.
+    clock: u64,
+    offset: i64,
+    playing: bool,
+    run: u32,
+    position: u64,
+    anchor: f64,
+    anchor_count: u64,
+    per_step: f64,
+    tempo: f32,
+    top: u64,
+    change: Option<(u64, f32)>,
+    restart: Option<u64>,
+}
+
+impl LeaderNow {
+    fn advanced(self, frames: u64) -> Self {
+        Self {
+            position: self.position + if self.playing { frames } else { 0 },
+            ..self
+        }
+    }
+}
+
 enum Sound {
     Kick(Kick),
     Snare(Snare),
@@ -292,8 +353,17 @@ impl Channel {
     }
 }
 
+/// The parameters a track plays with: from the half of the storage the
+/// engine plays from.
 fn read_params(track: usize, controls: &Controls) -> [f32; MAX_TRACK_PARAMS] {
-    std::array::from_fn(|param| controls.track_param(track, param).unwrap_or(0.0))
+    let count = TRACK_TABLE[track].kind.specs().len();
+    std::array::from_fn(|param| {
+        if param < count {
+            controls.playing_param(track, param)
+        } else {
+            0.0
+        }
+    })
 }
 
 pub struct Engine {
@@ -321,6 +391,13 @@ pub struct Engine {
     /// `controls` holds.
     smoothed: [f32; GlobalParam::COUNT],
     smoothing: f32,
+    /// What `controls` held for the song's parameters when this block began,
+    /// or when a handover last landed, and what is worked out from it.
+    targets: [f32; GlobalParam::COUNT],
+    roll_spacing: f64,
+    echo_samples: [usize; 2],
+    stutter_samples: usize,
+    hold: bool,
 
     /// Samples rendered since the engine was made.
     clock: u64,
@@ -358,24 +435,53 @@ pub struct Engine {
     /// The step that is sounding, and the one after it.
     current: Option<Report>,
     swing: f64,
+    /// Each track's pattern length in steps, as it plays now, and the
+    /// song's: the longest of them.
+    lengths: [usize; TRACKS],
     length: usize,
+    /// The step, counted from the transport's start, on which the song last
+    /// started again from its top, and for an engine that follows, the one
+    /// its leader will start again on next.
+    top: u64,
+    next_top: Option<u64>,
+    /// How many times the transport has started from the top, or joined its
+    /// leader: what tells an engine that follows this one to join afresh.
+    run: u32,
     fill_held: bool,
     fill_length: usize,
     /// Whether the last step read was played as a fill.
     was_filling: bool,
     /// Decides whether a note with a chance below 100 plays.
     dice: Noise,
+    /// Handovers taken on and not landed yet, by slot.
+    landings: [Option<Landing>; HANDOVERS],
+    /// While a bar line's step is read for a handover: the swing and offset
+    /// the tracks it brings will have, and the song's swing if it brings one.
+    incoming: [Option<(f32, f32)>; TRACKS],
+    incoming_swing: Option<f64>,
+    /// A tempo that comes in on a bar line whose step has been read: from a
+    /// handover, or for an engine that follows, from its leader.
+    tempo_change: Option<(u64, f32)>,
+    /// The leader this engine follows, as it was at the start of this block.
+    lead: Option<LeaderNow>,
+    /// `controls`' frame count and this engine's own clock when the block
+    /// began, and how long the last block was.
+    block_frames: u64,
+    block_clock: u64,
+    last_block: u64,
 }
 
 impl Engine {
     pub fn new(sample_rate: f32, controls: Arc<Controls>) -> Self {
-        let smoothed = std::array::from_fn(|param| controls.global(GlobalParam::ALL[param]));
+        let smoothed =
+            std::array::from_fn(|param| controls.playing_global(GlobalParam::ALL[param]));
         let buffer = (BUFFER_SECONDS * sample_rate) as usize;
-        let per_step = samples_per_step(sample_rate, controls.tempo());
+        let per_step = samples_per_step(sample_rate, controls.playing_global(GlobalParam::Tempo));
         let channels =
             std::array::from_fn(|track| Channel::new(track, sample_rate, &controls, per_step));
         let starts_seen = controls.starts();
-        Self {
+        controls.recover_handovers(controls.frames_rendered());
+        let mut engine = Self {
             controls,
             sample_rate,
             channels,
@@ -393,6 +499,11 @@ impl Engine {
             duck_attack: 1.0 - (-1.0 / (DUCK_ATTACK_SECONDS * sample_rate)).exp(),
             smoothed,
             smoothing: 1.0 - (-1.0 / (SMOOTHING_SECONDS * sample_rate)).exp(),
+            targets: smoothed,
+            roll_spacing: 1.0,
+            echo_samples: [0; 2],
+            stutter_samples: 0,
+            hold: false,
             clock: 0,
             starts_seen,
             was_playing: false,
@@ -411,12 +522,26 @@ impl Engine {
             free_due: f64::INFINITY,
             current: None,
             swing: 0.0,
+            lengths: [MAX_STEPS; TRACKS],
             length: MAX_STEPS,
+            top: 0,
+            next_top: None,
+            run: 0,
             fill_held: false,
             fill_length: 1,
             was_filling: false,
             dice: Noise::new(1),
-        }
+            landings: [None; HANDOVERS],
+            incoming: [None; TRACKS],
+            incoming_swing: None,
+            tempo_change: None,
+            lead: None,
+            block_frames: 0,
+            block_clock: 0,
+            last_block: 0,
+        };
+        engine.read_lengths();
+        engine
     }
 
     pub fn sample_rate(&self) -> f32 {
@@ -429,72 +554,58 @@ impl Engine {
     /// Controls are sampled once per call, so a change made from another
     /// thread is heard from the next block on.
     pub fn render(&mut self, out: &mut [[f32; 2]]) {
-        let playing = self.controls.is_playing();
+        self.block_frames = self.controls.frames_rendered();
+        self.block_clock = self.clock;
+        let lead = self.read_leader();
         let starts = self.controls.starts();
         let restarted = starts != self.starts_seen;
         self.starts_seen = starts;
-        if self.was_playing && (!playing || restarted) {
+        // An engine that follows plays while its leader does.
+        let playing = self.controls.is_playing() && lead.is_none_or(|now| now.playing);
+        let joining = playing && lead.is_some_and(|now| self.must_join(&now));
+        let starting = playing && (restarted || !self.was_playing || joining);
+        if self.was_playing && (!playing || starting) {
             self.release_pattern();
         }
-        if playing && (restarted || !self.was_playing) {
-            self.position = 0;
-            self.anchor = 0.0;
-            self.anchor_count = 0;
-            self.read_count = 0;
-            self.read_step = 0;
-            self.read_at = 0.0;
+        // Handovers: take on the ones that are new. While the transport is
+        // stopped, and when it starts or stops, they land at once.
+        self.adopt_handovers();
+        if !playing || starting {
+            self.land_at_once();
+        }
+        self.lead = lead;
+        self.read_globals();
+        if starting {
+            match lead {
+                Some(now) => self.join(&now),
+                None => self.start_from_top(),
+            }
+            self.run = self.run.wrapping_add(1);
             // The same seed gives the same song every time it is started.
             // Scrambled so that nearby seeds differ, and never zero.
             self.dice = Noise::new(self.controls.seed().wrapping_mul(0x9E37_79B9) | 1);
+        } else if playing && let Some(now) = lead {
+            self.keep_up(&now);
         }
         if !playing {
             self.current = None;
         }
-        if playing != self.was_playing || restarted {
+        if playing != self.was_playing || restarted || starting {
             // A held roll finds its place again on the new clock.
             for roll in &mut self.rolls {
                 roll.fresh = true;
             }
         }
         self.was_playing = playing;
+        self.retime();
 
-        let targets: [f32; GlobalParam::COUNT] =
-            std::array::from_fn(|param| self.controls.global(GlobalParam::ALL[param]));
-        let target = |param: GlobalParam| targets[param.index()];
-        let tempo = target(GlobalParam::Tempo);
-        if tempo != self.anchor_tempo {
-            // A new tempo counts from the step that is about to be read:
-            // what is already waiting keeps its place in the song, and is
-            // found on the new map.
-            self.anchor_tempo = tempo;
-            self.anchor = self.read_at;
-            self.anchor_count = self.read_count.saturating_sub(1);
-        }
-        self.samples_per_step = samples_per_step(self.sample_rate, tempo);
-        self.swing = f64::from(target(GlobalParam::Swing));
-        self.length = (target(GlobalParam::Length) as usize).clamp(1, MAX_STEPS);
-        self.fill_held = target(GlobalParam::Fill) >= 0.5;
-        self.fill_length = (target(GlobalParam::FillLength) as usize).clamp(1, STEPS_PER_BAR);
-        let roll_rate = (target(GlobalParam::RollRate) as usize).min(ROLL_RATE_STEPS.len() - 1);
-        let roll_spacing = ROLL_RATE_STEPS[roll_rate];
-        let echo_left = f64::from(target(GlobalParam::EchoTime)) * self.samples_per_step;
-        let echo_samples = [echo_left as usize, (echo_left * 2.0) as usize];
-        let stutter_samples = (STUTTER_STEPS * self.samples_per_step) as usize;
-        let hold = target(GlobalParam::Fx) >= 0.5;
-        self.reverb.configure(
-            target(GlobalParam::ReverbTime),
-            target(GlobalParam::ReverbDamp),
-        );
-
-        for (track, channel) in self.channels.iter_mut().enumerate() {
-            channel.params = read_params(track, &self.controls);
-            channel.configure(self.samples_per_step);
+        for channel in &mut self.channels {
             channel.heard = 0.0;
         }
         while let Some(event) = self.controls.pop_live() {
             self.play_live(event);
         }
-        self.aim_rolls(playing, roll_spacing);
+        self.aim_rolls(playing, self.roll_spacing);
         let rolling = self.rolls.iter().any(|roll| roll.on);
         self.find_due(playing);
 
@@ -509,7 +620,7 @@ impl Engine {
                 self.run_free_rolls();
             }
             self.clock += 1;
-            for (value, target) in self.smoothed.iter_mut().zip(targets) {
+            for (value, target) in self.smoothed.iter_mut().zip(self.targets) {
                 glide(value, target, self.smoothing);
             }
 
@@ -562,7 +673,8 @@ impl Engine {
             let feedback = self.global(GlobalParam::EchoFeedback);
             let feedbacks = [feedback, feedback * ECHO_RIGHT_FEEDBACK];
             for side in 0..2 {
-                let echo = self.echo[side].tick(echo_send, echo_samples[side], feedbacks[side]);
+                let echo =
+                    self.echo[side].tick(echo_send, self.echo_samples[side], feedbacks[side]);
                 mix[side] += echo * ECHO_LEVEL + room[side] * self.global(GlobalParam::ReverbLevel);
             }
 
@@ -574,7 +686,7 @@ impl Engine {
                 crackle: self.global(GlobalParam::TapeCrackle),
             };
             let mix = self.tape.tick(mix, &amounts);
-            let mix = self.stutter.tick(mix, hold, stutter_samples);
+            let mix = self.stutter.tick(mix, self.hold, self.stutter_samples);
 
             let set = (
                 self.global(GlobalParam::Cutoff),
@@ -596,6 +708,8 @@ impl Engine {
 
         self.controls.publish(&Published {
             step: self.current.map(|report| report.step),
+            count: self.current.map(|report| report.count),
+            following: self.lead.is_some(),
             beat_phase: self.beat_phase(),
             levels: std::array::from_fn(|track| self.channels[track].heard),
             notes: std::array::from_fn(|track| self.channels[track].last_note),
@@ -606,10 +720,463 @@ impl Engine {
             peak,
             frames: out.len() as u64,
         });
+        // For whoever follows this engine.
+        if let Some(clock) = self.controls.published_clock() {
+            clock.publish(&Record {
+                frames: self.block_frames + out.len() as u64,
+                playing: self.was_playing,
+                starts: self.starts_seen,
+                run: self.run,
+                position: self.position,
+                anchor: self.anchor,
+                anchor_count: self.anchor_count,
+                per_step: self.samples_per_step,
+                tempo: if self.lead.is_some() {
+                    self.anchor_tempo
+                } else {
+                    self.target(GlobalParam::Tempo)
+                },
+                top: self.top,
+                change: self.tempo_change,
+                restart: if self.lead.is_some() {
+                    self.next_top
+                } else {
+                    self.landings
+                        .iter()
+                        .flatten()
+                        .filter(|landing| landing.restart && !landing.read)
+                        .map(|landing| landing.count)
+                        .min()
+                },
+            });
+        }
+        self.last_block = out.len() as u64;
     }
 
     fn global(&self, param: GlobalParam) -> f32 {
         self.smoothed[param.index()]
+    }
+
+    fn target(&self, param: GlobalParam) -> f32 {
+        self.targets[param.index()]
+    }
+
+    /// Where in `controls`' count of frames the sample being rendered is.
+    fn frame(&self) -> u64 {
+        self.block_frames + (self.clock - self.block_clock)
+    }
+
+    /// Reads the song's parameters as the engine plays them, and what
+    /// follows from them. Once per block, and again when a handover lands.
+    fn read_globals(&mut self) {
+        for (index, target) in self.targets.iter_mut().enumerate() {
+            *target = self.controls.playing_global(GlobalParam::ALL[index]);
+        }
+        // An engine that follows takes its tempo from its leader.
+        if self.lead.is_none() {
+            let tempo = self.target(GlobalParam::Tempo);
+            if tempo != self.anchor_tempo {
+                // A new tempo counts from the step that is about to be read:
+                // what is already waiting keeps its place in the song, and
+                // is found on the new map.
+                self.anchor_tempo = tempo;
+                self.anchor = self.read_at;
+                self.anchor_count = self.read_count.saturating_sub(1);
+            }
+            self.samples_per_step = samples_per_step(self.sample_rate, tempo);
+        }
+        self.swing = f64::from(self.target(GlobalParam::Swing));
+        self.read_lengths();
+        self.fill_held = self.target(GlobalParam::Fill) >= 0.5;
+        self.fill_length = (self.target(GlobalParam::FillLength) as usize).clamp(1, STEPS_PER_BAR);
+        let roll_rate =
+            (self.target(GlobalParam::RollRate) as usize).min(ROLL_RATE_STEPS.len() - 1);
+        self.roll_spacing = ROLL_RATE_STEPS[roll_rate];
+        self.hold = self.target(GlobalParam::Fx) >= 0.5;
+        self.reverb.configure(
+            self.target(GlobalParam::ReverbTime),
+            self.target(GlobalParam::ReverbDamp),
+        );
+    }
+
+    /// What depends on the tempo, and every track's parameters.
+    fn retime(&mut self) {
+        let echo_left = f64::from(self.target(GlobalParam::EchoTime)) * self.samples_per_step;
+        self.echo_samples = [echo_left as usize, (echo_left * 2.0) as usize];
+        self.stutter_samples = (STUTTER_STEPS * self.samples_per_step) as usize;
+        for (track, channel) in self.channels.iter_mut().enumerate() {
+            channel.params = read_params(track, &self.controls);
+            channel.configure(self.samples_per_step);
+        }
+    }
+
+    /// Every track's own length, and the song's: the longest.
+    fn read_lengths(&mut self) {
+        let song = (self.target(GlobalParam::Length) as usize).clamp(1, MAX_STEPS);
+        for (track, length) in self.lengths.iter_mut().enumerate() {
+            let own = self.controls.playing_length(track);
+            *length = if own == SONG_LENGTH { song } else { own };
+        }
+        self.length = self.lengths.iter().copied().max().unwrap_or(song);
+    }
+
+    /// The transport starts from the top on its own clock.
+    fn start_from_top(&mut self) {
+        self.position = 0;
+        self.anchor = 0.0;
+        self.anchor_count = 0;
+        self.read_count = 0;
+        self.read_step = 0;
+        self.read_at = 0.0;
+        self.top = 0;
+        self.tempo_change = None;
+    }
+
+    // --- handovers ---
+
+    /// Takes on the handovers that have been queued since the last block,
+    /// working out which bar line each lands on, and lets go of any that
+    /// were called off meanwhile.
+    fn adopt_handovers(&mut self) {
+        for slot in 0..HANDOVERS {
+            if let Some(landing) = self.landings[slot] {
+                let stage = if landing.read {
+                    Stage::Read
+                } else {
+                    Stage::Adopted
+                };
+                if self
+                    .controls
+                    .handover_slot(slot)
+                    .is(landing.generation, stage)
+                {
+                    continue;
+                }
+                // Called off. One whose notes are in gives them back.
+                if landing.read {
+                    let frame = self.frame();
+                    self.controls
+                        .land_sound(slot, landing.generation, NOT_ON_A_BAR, frame);
+                }
+                self.landings[slot] = None;
+            }
+            if let Some((generation, bar)) = self.controls.adopt_handover(slot) {
+                // The first bar line whose step has not been read, or the
+                // one asked for if that is no earlier.
+                let bar_steps = STEPS_PER_BAR as u64;
+                let next = self.read_count.next_multiple_of(bar_steps);
+                let count = bar.map_or(next, |bar| bar.saturating_mul(bar_steps).max(next));
+                self.landings[slot] = Some(Landing {
+                    generation,
+                    count,
+                    read: false,
+                    restart: self.controls.handover_restarts(slot),
+                });
+            }
+        }
+    }
+
+    /// Lands every handover that has been taken on, whatever bar it waits
+    /// for: the transport is stopped, or starts or stops on this block.
+    fn land_at_once(&mut self) {
+        let frame = self.frame();
+        for slot in 0..HANDOVERS {
+            let Some(landing) = self.landings[slot].take() else {
+                continue;
+            };
+            if landing.read || self.controls.land_notes(slot, landing.generation) {
+                self.controls
+                    .land_sound(slot, landing.generation, NOT_ON_A_BAR, frame);
+            }
+        }
+        if self.lead.is_none() {
+            self.tempo_change = None;
+        }
+    }
+
+    /// The bar line's step `count` is about to be read: handovers waiting
+    /// for it bring their notes and lengths now. The old part's held notes
+    /// end on the bar line, and the bar line's step is placed with the swing
+    /// and offset of what comes in.
+    fn land_notes(&mut self, count: u64) {
+        let mut landed = false;
+        for slot in 0..HANDOVERS {
+            let Some(landing) = self.landings[slot] else {
+                continue;
+            };
+            if landing.read || landing.count > count {
+                continue;
+            }
+            if !self.controls.land_notes(slot, landing.generation) {
+                self.landings[slot] = None;
+                continue;
+            }
+            self.landings[slot] = Some(Landing {
+                count,
+                read: true,
+                ..landing
+            });
+            landed = true;
+            let tracks = self.controls.handover_tracks(slot);
+            for track in bits(u64::from(tracks), TRACKS) {
+                self.end_notes_by(track, count);
+                self.incoming[track] = Some((
+                    self.controls.incoming_param(track, mix::SWING),
+                    self.controls.incoming_param(track, mix::OFFSET),
+                ));
+            }
+            let globals = self.controls.handover_globals(slot);
+            let brings = |param: GlobalParam| globals & 1 << param.index() != 0;
+            if brings(GlobalParam::Swing) {
+                let swing = self.controls.incoming_global(GlobalParam::Swing);
+                self.incoming_swing = Some(f64::from(swing));
+            }
+            // An engine that follows keeps its leader's tempo and top.
+            if self.lead.is_none() {
+                if brings(GlobalParam::Tempo) {
+                    let tempo = self.controls.incoming_global(GlobalParam::Tempo);
+                    self.tempo_change = Some((count, tempo));
+                }
+                if landing.restart {
+                    self.read_step = 0;
+                    self.top = count;
+                }
+            }
+        }
+        if landed {
+            self.read_lengths();
+        }
+    }
+
+    /// A synth track's notes from the pattern, sounding or waiting to, end
+    /// by step `count` at the latest.
+    fn end_notes_by(&mut self, track: usize, count: u64) {
+        if let Sound::Synth(synth) = &mut self.channels[track].sound {
+            synth.end_pattern_by(count);
+            let line = &mut self.lines[track];
+            for item in &mut line.items[..line.len] {
+                if let Action::Hit { ends, .. } = &mut item.action {
+                    *ends = (*ends).min(count);
+                }
+            }
+        }
+    }
+
+    /// The bar line of a handover whose notes are in has come: its sound
+    /// and the song's parameters it brings take over on this sample.
+    fn land_sounds(&mut self, now: f64) {
+        let mut landed = false;
+        for slot in 0..HANDOVERS {
+            let Some(landing) = self.landings[slot] else {
+                continue;
+            };
+            if !landing.read || now < self.sample_of(landing.count as f64) {
+                continue;
+            }
+            self.landings[slot] = None;
+            let frame = self.frame();
+            self.controls
+                .land_sound(slot, landing.generation, landing.count, frame);
+            if self.lead.is_none()
+                && self
+                    .tempo_change
+                    .is_some_and(|(count, _)| count == landing.count)
+            {
+                self.tempo_change = None;
+            }
+            landed = true;
+        }
+        if landed {
+            // A new tempo is picked up here, from this very bar line: the
+            // step on it has been read and is about to begin.
+            self.read_globals();
+            self.retime();
+        }
+    }
+
+    // --- following another engine ---
+
+    /// Where the leader is at the frame this block begins, if this engine
+    /// follows one.
+    fn read_leader(&mut self) -> Option<LeaderNow> {
+        let (clock, offset) = self.controls.leader()?;
+        let record = match clock.read() {
+            // The leader has not said where it is yet: wait for it, quietly.
+            Reading::Record(record) if record.frames == UNKNOWN => {
+                return Some(LeaderNow {
+                    clock: clock.pack(),
+                    offset,
+                    playing: false,
+                    run: record.run,
+                    position: 0,
+                    anchor: 0.0,
+                    anchor_count: 0,
+                    per_step: 1.0,
+                    tempo: record.tempo,
+                    top: 0,
+                    change: None,
+                    restart: None,
+                });
+            }
+            Reading::Record(record) => record,
+            // Being written on another thread: carry on as before.
+            Reading::Busy => return self.lead.map(|before| before.advanced(self.last_block)),
+            Reading::Gone => {
+                self.controls.lost_leader(clock);
+                return None;
+            }
+        };
+        let mut now = LeaderNow {
+            clock: clock.pack(),
+            offset,
+            playing: record.playing,
+            run: record.run,
+            position: record.position,
+            anchor: record.anchor,
+            anchor_count: record.anchor_count,
+            per_step: record.per_step,
+            tempo: record.tempo,
+            top: record.top,
+            change: record.change,
+            restart: record.restart,
+        };
+        // How far the frame this block begins on is past the end of the
+        // leader's latest block. Not negative: the leader has yet to render
+        // this frame (it is mixed after this engine), and on its next block
+        // it starts or stops as it has been asked.
+        let ahead = self.block_frames as i64 + offset - record.frames as i64;
+        if ahead >= 0 {
+            let (starts, playing) = clock.asked();
+            if playing && (!record.playing || starts != record.starts) {
+                now = LeaderNow {
+                    playing: true,
+                    run: record.run.wrapping_add(1),
+                    position: ahead as u64,
+                    anchor: 0.0,
+                    anchor_count: 0,
+                    per_step: samples_per_step(self.sample_rate, record.tempo),
+                    top: 0,
+                    change: None,
+                    restart: None,
+                    ..now
+                };
+            } else if !playing {
+                now.playing = false;
+            } else if record.playing {
+                now.position = record.position + ahead as u64;
+            }
+        } else if record.playing {
+            match record.position.checked_sub(ahead.unsigned_abs()) {
+                Some(position) => now.position = position,
+                // It started after this frame.
+                None => now.playing = false,
+            }
+        }
+        Some(now)
+    }
+
+    /// Whether to drop what this engine had coming and join its leader
+    /// afresh: a new link, a new run of the leader's transport, or (which
+    /// should not happen) a place that does not agree with the leader's.
+    fn must_join(&self, now: &LeaderNow) -> bool {
+        !self.was_playing
+            || self.lead.is_none_or(|before| {
+                before.clock != now.clock || before.offset != now.offset || before.run != now.run
+            })
+            || self.position != now.position
+    }
+
+    /// Takes the leader's tempo map.
+    fn adopt_map(&mut self, now: &LeaderNow) {
+        self.anchor = now.anchor;
+        self.anchor_count = now.anchor_count;
+        self.samples_per_step = now.per_step;
+        self.anchor_tempo = now.tempo;
+    }
+
+    /// Joins the leader where it is: every step that has yet to begin is
+    /// read, the first of them at once.
+    fn join(&mut self, now: &LeaderNow) {
+        self.position = now.position;
+        self.adopt_map(now);
+        self.top = now.top;
+        self.next_top = now.restart;
+        self.tempo_change = now.change;
+        let position = self.position as f64;
+        let place = self.anchor_count as f64 + (position - self.anchor) / self.samples_per_step;
+        let mut first = place.ceil().max(0.0) as u64;
+        while first > 0 && self.sample_of((first - 1) as f64) >= position {
+            first -= 1;
+        }
+        while self.sample_of(first as f64) < position {
+            first += 1;
+        }
+        self.read_count = first;
+        self.read_at = position;
+        self.reports = [None; 2];
+        // The step sounding as it joins, so its beat is reported at once.
+        self.current = first.checked_sub(1).map(|count| {
+            let step = self.song_step(count);
+            Report {
+                place: count as f64 + self.swing_delay(step, self.swing),
+                count,
+                step,
+                next_step: self.song_step(first),
+                fill: false,
+            }
+        });
+    }
+
+    /// Keeps up with the leader from block to block: its tempo map, should
+    /// it have changed, a tempo change it has coming on a bar line, and a
+    /// bar line it starts again from the top on.
+    fn keep_up(&mut self, now: &LeaderNow) {
+        self.top = now.top;
+        self.next_top = now.restart;
+        self.tempo_change = now.change;
+        let map = (self.anchor, self.anchor_count, self.samples_per_step);
+        if map != (now.anchor, now.anchor_count, now.per_step) {
+            if now.anchor > self.position as f64 {
+                // A change on a step that has yet to begin here (the leader
+                // has rendered past this block already): made there.
+                self.tempo_change = Some((now.anchor_count, now.tempo));
+            } else {
+                // One that has begun: as soon as this engine hears of it.
+                self.adopt_map(now);
+                if self.read_count > 0 {
+                    self.read_at = self.sample_of((self.read_count - 1) as f64);
+                }
+            }
+        }
+    }
+
+    /// For an engine that follows: the leader's tempo changes on a bar line,
+    /// and this one with it, on the same sample.
+    fn change_tempo(&mut self, now: f64) {
+        if self.lead.is_none() {
+            return;
+        }
+        let Some((count, tempo)) = self.tempo_change else {
+            return;
+        };
+        if now < self.sample_of(count as f64) {
+            return;
+        }
+        self.tempo_change = None;
+        self.anchor = self.sample_of(count as f64);
+        self.anchor_count = count;
+        self.anchor_tempo = tempo;
+        self.samples_per_step = samples_per_step(self.sample_rate, tempo);
+        if self.read_count > 0 {
+            self.read_at = self.sample_of((self.read_count - 1) as f64);
+        }
+        self.retime();
+    }
+
+    /// The step of an engine that follows, for a count of steps: the
+    /// leader's steps since its song's top, wrapped at this song's length.
+    fn song_step(&self, count: u64) -> usize {
+        (count.saturating_sub(self.top) % self.length as u64) as usize
     }
 
     /// The sample a place in the song falls on, on the transport's clock.
@@ -637,14 +1204,28 @@ impl Engine {
         for line in &self.lines {
             place = place.min(line.earliest());
         }
+        // The bar lines of handovers whose notes are in, and of a tempo
+        // change from the leader.
+        for landing in self.landings.iter().flatten() {
+            if landing.read {
+                place = place.min(landing.count as f64);
+            }
+        }
+        if self.lead.is_some()
+            && let Some((count, _)) = self.tempo_change
+        {
+            place = place.min(count as f64);
+        }
         self.due = self.read_at.min(self.sample_of(place));
     }
 
-    /// Does everything that is due on this sample: reads the pattern a step
-    /// ahead, moves the step that is reported, and plays what the tracks
-    /// have waiting.
+    /// Does everything that is due on this sample: lands what comes in on a
+    /// bar line, reads the pattern a step ahead, moves the step that is
+    /// reported, and plays what the tracks have waiting.
     fn run_due(&mut self) {
         let now = self.position as f64;
+        self.land_sounds(now);
+        self.change_tempo(now);
         while now >= self.read_at {
             self.read_step();
         }
@@ -694,10 +1275,10 @@ impl Engine {
         self.find_due(false);
     }
 
-    /// How late a step of the pattern starts by the song's swing, in steps.
-    fn swing_delay(&self, step: usize) -> f64 {
+    /// How late a step of the song starts by the song's swing, in steps.
+    fn swing_delay(&self, step: usize, swing: f64) -> f64 {
         if step % 2 == 1 {
-            self.swing * FULL_SWING
+            swing * FULL_SWING
         } else {
             0.0
         }
@@ -705,24 +1286,47 @@ impl Engine {
 
     /// How late a step starts on one track, in steps: the song's swing and
     /// the track's own (together never less than none or more than full),
-    /// plus the track's offset, which may make it early.
-    fn track_delay(&self, track: usize, step: usize) -> f64 {
+    /// plus the track's offset, which may make it early. On a bar line that
+    /// a handover lands on, a track it brings is placed by its new swing and
+    /// offset.
+    fn track_delay(&self, track: usize, step: usize, swing: f64) -> f64 {
         let params = &self.channels[track].params;
+        let (own, offset) =
+            self.incoming[track].unwrap_or((params[mix::SWING], params[mix::OFFSET]));
         let swing = if step % 2 == 1 {
-            (self.swing + f64::from(params[mix::SWING])).clamp(0.0, 1.0) * FULL_SWING
+            (swing + f64::from(own)).clamp(0.0, 1.0) * FULL_SWING
         } else {
             0.0
         };
-        swing + f64::from(params[mix::OFFSET])
+        swing + f64::from(offset)
     }
 
     /// Reads the next step from the pattern and lines up what it holds, a
     /// whole step before it is due: a note may be up to that early.
     fn read_step(&mut self) {
         let count = self.read_count;
-        let step = self.read_step;
+        self.land_notes(count);
+        if self.lead.is_some()
+            && let Some(top) = self.next_top
+            && count >= top
+        {
+            self.top = top;
+            self.next_top = None;
+        }
+        // The song's step: carried on from the last one, or for an engine
+        // that follows, its leader's steps since the top. Where the song has
+        // just become shorter than the step, it keeps its place in the bar.
+        let mut step = if self.lead.is_some() {
+            self.song_step(count)
+        } else {
+            self.read_step
+        };
+        if step >= self.length {
+            step %= self.length;
+        }
         let next_step = if step + 1 >= self.length { 0 } else { step + 1 };
         let place = count as f64;
+        let swing = self.incoming_swing.take().unwrap_or(self.swing);
 
         // A fill takes over the last steps before the bar line (or before
         // the pattern starts again, if that comes first).
@@ -733,7 +1337,7 @@ impl Engine {
         self.was_filling = filling;
 
         let report = Report {
-            place: place + self.swing_delay(step),
+            place: place + self.swing_delay(step, swing),
             count,
             step,
             next_step,
@@ -745,14 +1349,17 @@ impl Engine {
         }
 
         for (track, info) in TRACK_TABLE.iter().enumerate() {
-            let starts = place + self.track_delay(track, step);
+            let starts = place + self.track_delay(track, step, swing);
             let drum = !info.kind.is_synth();
             if !drum {
                 // Notes ending here let go before new ones start, so a note
                 // can follow another of the same pitch.
                 self.lines[track].push(Waiting::once(starts, Action::StepStarts(count)));
             }
-            let notes = self.controls.step_notes(track, step);
+            // Each track loops its own length from the top of the song.
+            let notes = self
+                .controls
+                .playing_notes(track, step % self.lengths[track]);
             let take = if drum { 1 } else { NOTES_PER_STEP };
             let replaced = filling && fill::replaces(track);
             let mut written = false;
@@ -795,16 +1402,16 @@ impl Engine {
                 .into_iter()
                 .flatten()
             {
-                let starts = place + self.track_delay(hit.track, step);
+                let starts = place + self.track_delay(hit.track, step, swing);
                 self.push_fill(hit.track, starts, count, hit);
             }
         }
+        self.incoming = [None; TRACKS];
 
         self.read_count = count + 1;
         self.read_step = next_step;
         // The step after this one is read when this one begins.
-        let steps = (count - self.anchor_count) as f64;
-        self.read_at = self.anchor + steps * self.samples_per_step;
+        self.read_at = self.sample_of(place);
     }
 
     fn push_fill(&mut self, track: usize, starts: f64, count: u64, hit: FillHit) {

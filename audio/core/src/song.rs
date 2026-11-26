@@ -10,8 +10,13 @@
 //! note that does not fit is an error, with the place it was found, so a typo
 //! in a shipped file is caught instead of quietly ignored.
 
-use crate::controls::{Controls, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note};
-use crate::params::{GlobalParam, Kind, ParamSpec, TRACK_TABLE, TRACKS, track_index};
+use crate::controls::{
+    Controls, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH,
+};
+use crate::handover::HandoverId;
+use crate::params::{
+    DRUM_TRACKS, GlobalParam, Kind, ParamSpec, TRACK_TABLE, TRACKS, mix, track_index,
+};
 
 /// The `format` number this reader understands.
 pub const FORMAT: u32 = 1;
@@ -261,6 +266,21 @@ pub struct SongTrack {
     /// Parameter indices for the track's kind, and their values.
     pub params: Vec<(usize, f32)>,
     pub notes: Vec<SongNote>,
+    /// The track's own pattern length in steps, if it has one: a track
+    /// entry's optional `"length"`. Without one, it is as long as the song.
+    pub length: Option<usize>,
+}
+
+impl SongTrack {
+    fn empty(track: usize) -> Self {
+        Self {
+            track,
+            patch: String::new(),
+            params: Vec::new(),
+            notes: Vec::new(),
+            length: None,
+        }
+    }
 }
 
 /// A song file, checked against the engine's tracks and parameters.
@@ -269,10 +289,55 @@ pub struct Song {
     pub name: String,
     pub tempo: f32,
     pub swing: f32,
-    /// Pattern length in steps.
+    /// Pattern length in steps: of every track that has no length of its
+    /// own.
     pub length: usize,
     pub params: Vec<(GlobalParam, f32)>,
     pub tracks: Vec<SongTrack>,
+    /// What the song plays one after the other, if it says (`"sections"`).
+    /// The game reads the tracks above and leaves these to the renderer.
+    pub sections: Vec<Section>,
+}
+
+/// A stretch of a song that plays for some bars, and what changes on the
+/// bar line it starts on: some tracks replaced whole (notes, length and
+/// every parameter, as a cartridge does), the tempo, the swing, other song
+/// parameters. The rest plays on as it was.
+///
+/// ```json
+/// {"bars": 4, "restart": true, "tempo": 124, "swing": 0.1,
+///  "params": {"cutoff": 4000},
+///  "tracks": [{"id": "kick", "length": 16, "params": {...}, "notes": [...]}],
+///  "from": "house.json", "take": ["drums", "bass", "tempo", "swing"]}
+/// ```
+///
+/// Everything but `bars` may be left out. A track entry is read like one in
+/// the song's own `tracks`, parameters it does not list being the engine's
+/// defaults. `from` names another song file, beside this one, to take whole
+/// tracks from as `take` lists them: track ids, `"drums"` for the eight drum
+/// tracks, `"synths"` for the three others, and `"tempo"` and `"swing"`.
+/// `restart` (true unless it says false) starts the song again from its top
+/// on the section's bar line, so that every track starts its own loop there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Section {
+    pub bars: usize,
+    pub restart: bool,
+    pub tempo: Option<f32>,
+    pub swing: Option<f32>,
+    pub params: Vec<(GlobalParam, f32)>,
+    pub tracks: Vec<SongTrack>,
+    /// The song file named by `from`, as written, and what to take from it.
+    /// [`Section::take_from`] does that.
+    pub from: Option<String>,
+    pub take: Vec<Take>,
+}
+
+/// One thing a section takes from another song file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Take {
+    Track(usize),
+    Tempo,
+    Swing,
 }
 
 /// A parameter value from a file: it must be a number inside the range.
@@ -314,6 +379,16 @@ fn track_params(kind: Kind, value: Option<&Json>, what: &str) -> Result<Vec<(usi
             )
         })?;
         params.push((index, param_value(&kind.specs()[index], value, what)?));
+    }
+    Ok(params)
+}
+
+fn global_params(value: Option<&Json>, what: &str) -> Result<Vec<(GlobalParam, f32)>, String> {
+    let mut params = Vec::new();
+    for (name, value) in members(value, what)? {
+        let param = GlobalParam::from_name(name)
+            .ok_or_else(|| format!("{what}: there is no global parameter \"{name}\""))?;
+        params.push((param, param_value(param.spec(), value, what)?));
     }
     Ok(params)
 }
@@ -363,43 +438,17 @@ impl Song {
         let swing = top(GlobalParam::Swing)?;
         let length = top(GlobalParam::Length)? as usize;
 
-        let mut params = Vec::new();
-        for (name, value) in members(json.get("params"), "params")? {
-            let param = GlobalParam::from_name(name)
-                .ok_or_else(|| format!("params: there is no global parameter \"{name}\""))?;
-            params.push((param, param_value(param.spec(), value, "params")?));
-        }
-
-        let mut tracks: Vec<SongTrack> = Vec::new();
-        let listed = match json.get("tracks") {
-            None => &[][..],
-            Some(Json::Array(items)) => items,
-            Some(_) => return Err("\"tracks\" must be an array".into()),
+        let params = global_params(json.get("params"), "params")?;
+        let tracks = Self::tracks(json.get("tracks"), length, "")?;
+        let sections = match json.get("sections") {
+            None => Vec::new(),
+            Some(Json::Array(items)) => items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| Section::parse(item, length, index + 1))
+                .collect::<Result<_, _>>()?,
+            Some(_) => return Err("\"sections\" must be an array".into()),
         };
-        for item in listed {
-            let id = item
-                .get("id")
-                .and_then(Json::text)
-                .ok_or("every track needs an \"id\"")?;
-            let track = track_index(id).ok_or_else(|| format!("there is no track \"{id}\""))?;
-            if tracks.iter().any(|other| other.track == track) {
-                return Err(format!("track \"{id}\" is listed twice"));
-            }
-            let kind = TRACK_TABLE[track].kind;
-            let patch = item
-                .get("patch")
-                .and_then(Json::text)
-                .unwrap_or("")
-                .to_string();
-            let params = track_params(kind, item.get("params"), id)?;
-            let notes = Self::notes(item.get("notes"), id, kind, length)?;
-            tracks.push(SongTrack {
-                track,
-                patch,
-                params,
-                notes,
-            });
-        }
         Ok(Song {
             name,
             tempo,
@@ -407,7 +456,51 @@ impl Song {
             length,
             params,
             tracks,
+            sections,
         })
+    }
+
+    /// The entries of a `"tracks"` array: of the song, or of a section
+    /// (`within` says which, for messages).
+    fn tracks(value: Option<&Json>, length: usize, within: &str) -> Result<Vec<SongTrack>, String> {
+        let mut tracks: Vec<SongTrack> = Vec::new();
+        let listed = match value {
+            None => &[][..],
+            Some(Json::Array(items)) => items,
+            Some(_) => return Err(format!("{within}\"tracks\" must be an array")),
+        };
+        for item in listed {
+            let id = item
+                .get("id")
+                .and_then(Json::text)
+                .ok_or_else(|| format!("{within}every track needs an \"id\""))?;
+            let track =
+                track_index(id).ok_or_else(|| format!("{within}there is no track \"{id}\""))?;
+            if tracks.iter().any(|other| other.track == track) {
+                return Err(format!("{within}track \"{id}\" is listed twice"));
+            }
+            let what = format!("{within}{id}");
+            let kind = TRACK_TABLE[track].kind;
+            let patch = item
+                .get("patch")
+                .and_then(Json::text)
+                .unwrap_or("")
+                .to_string();
+            let params = track_params(kind, item.get("params"), &what)?;
+            let own = match item.get("length") {
+                None => None,
+                Some(value) => Some(whole(value, 1..=MAX_STEPS, &format!("{what}: length"))?),
+            };
+            let notes = Self::notes(item.get("notes"), &what, kind, own.unwrap_or(length))?;
+            tracks.push(SongTrack {
+                track,
+                patch,
+                params,
+                notes,
+                length: own,
+            });
+        }
+        Ok(tracks)
     }
 
     fn notes(
@@ -475,15 +568,21 @@ impl Song {
         Ok(notes)
     }
 
-    /// How many bars the pattern is, rounded up.
+    /// How many bars the song is, rounded up: its longest track.
     pub fn bars(&self) -> usize {
-        self.length.div_ceil(crate::controls::STEPS_PER_BAR)
+        let longest = self
+            .tracks
+            .iter()
+            .filter_map(|track| track.length)
+            .fold(self.length, usize::max);
+        longest.div_ceil(crate::controls::STEPS_PER_BAR)
     }
 
     /// Loads the song into `controls`: tempo, swing, length, every parameter
-    /// the file sets, and every track's notes. Tracks and parameters the file
-    /// does not mention are left as they are, so use fresh `Controls` to get
-    /// the engine's defaults for them.
+    /// the file sets, and every track's notes and length. Tracks and
+    /// parameters the file does not mention are left as they are, so use
+    /// fresh `Controls` to get the engine's defaults for them. Sections are
+    /// not handed over: see [`Section::hand_over`].
     pub fn apply(&self, controls: &Controls) {
         controls.set_global(GlobalParam::Tempo, self.tempo);
         controls.set_global(GlobalParam::Swing, self.swing);
@@ -498,16 +597,180 @@ impl Song {
             for (param, value) in &track.params {
                 controls.set_track_param(track.track, *param, *value);
             }
+            controls.set_track_length(track.track, track.length.unwrap_or(SONG_LENGTH));
             for step in 0..MAX_STEPS {
-                let notes: Vec<Note> = track
-                    .notes
-                    .iter()
-                    .filter(|note| note.step == step)
-                    .map(|note| note.note)
-                    .collect();
-                controls.set_step_notes(track.track, step, &notes);
+                controls.set_step_notes(track.track, step, &track.notes_at(step));
             }
         }
+    }
+}
+
+impl SongTrack {
+    /// The notes that start on a step, in the order they were written.
+    pub fn notes_at(&self, step: usize) -> Vec<Note> {
+        self.notes
+            .iter()
+            .filter(|note| note.step == step)
+            .map(|note| note.note)
+            .collect()
+    }
+}
+
+impl Section {
+    fn parse(item: &Json, length: usize, number: usize) -> Result<Section, String> {
+        let what = format!("section {number}");
+        if !matches!(item, Json::Object(_)) {
+            return Err(format!("{what} must be an object"));
+        }
+        let bars = whole(
+            item.get("bars").unwrap_or(&Json::Null),
+            1..=10_000,
+            &format!("{what}: bars"),
+        )?;
+        let restart = match item.get("restart") {
+            None => true,
+            Some(Json::Bool(restart)) => *restart,
+            Some(_) => return Err(format!("{what}: restart must be true or false")),
+        };
+        let top = |param: GlobalParam| -> Result<Option<f32>, String> {
+            item.get(param.spec().name)
+                .map(|value| param_value(param.spec(), value, &what))
+                .transpose()
+        };
+        let tempo = top(GlobalParam::Tempo)?;
+        let swing = top(GlobalParam::Swing)?;
+        let params = global_params(item.get("params"), &format!("{what}: params"))?;
+        if params
+            .iter()
+            .any(|(param, _)| *param == GlobalParam::Length)
+        {
+            return Err(format!(
+                "{what}: a section hands its tracks their lengths, not the song's"
+            ));
+        }
+        let tracks = Song::tracks(item.get("tracks"), length, &format!("{what}: "))?;
+        let from = match item.get("from") {
+            None => None,
+            Some(Json::String(path)) => Some(path.clone()),
+            Some(_) => return Err(format!("{what}: from must be the name of a song file")),
+        };
+        let mut take = Vec::new();
+        let listed = match item.get("take") {
+            None => &[][..],
+            Some(Json::Array(items)) => items,
+            Some(_) => return Err(format!("{what}: take must be a list")),
+        };
+        for name in listed {
+            let name = name
+                .text()
+                .ok_or_else(|| format!("{what}: take lists names"))?;
+            match name {
+                "tempo" => take.push(Take::Tempo),
+                "swing" => take.push(Take::Swing),
+                "drums" => take.extend((0..DRUM_TRACKS).map(Take::Track)),
+                "synths" => take.extend((DRUM_TRACKS..TRACKS).map(Take::Track)),
+                id => take
+                    .push(Take::Track(track_index(id).ok_or_else(|| {
+                        format!("{what}: take: there is no track \"{id}\"")
+                    })?)),
+            }
+        }
+        if take.is_empty() != from.is_none() {
+            return Err(format!("{what}: from and take go together"));
+        }
+        Ok(Section {
+            bars,
+            restart,
+            tempo,
+            swing,
+            params,
+            tracks,
+            from,
+            take,
+        })
+    }
+
+    /// Takes what `take` lists from `other`, the song file `from` names:
+    /// each track whole, at that song's length where it has none of its
+    /// own, and its tempo and swing.
+    pub fn take_from(&mut self, other: &Song) -> Result<(), String> {
+        for take in &self.take {
+            match *take {
+                Take::Tempo => self.tempo = Some(other.tempo),
+                Take::Swing => self.swing = Some(other.swing),
+                Take::Track(track) => {
+                    if self.tracks.iter().any(|entry| entry.track == track) {
+                        return Err(format!(
+                            "{} is both taken and written out",
+                            TRACK_TABLE[track].id
+                        ));
+                    }
+                    let mut entry = other
+                        .tracks
+                        .iter()
+                        .find(|entry| entry.track == track)
+                        .cloned()
+                        .unwrap_or_else(|| SongTrack::empty(track));
+                    entry.length = Some(entry.length.unwrap_or(other.length));
+                    self.tracks.push(entry);
+                }
+            }
+        }
+        self.take.clear();
+        self.from = None;
+        Ok(())
+    }
+
+    /// Hands the section to `controls`, to take over on bar `bar` (counted
+    /// from the transport's start): its tracks whole, and the song's
+    /// parameters it sets. A track marked in `silent` keeps no level, as the
+    /// renderer's `--solo` and `--mute` and its numbers for each track alone
+    /// need. Fails if the engine has no room, or a track or parameter is in
+    /// a handover that has not been finished.
+    pub fn hand_over(
+        &self,
+        controls: &Controls,
+        bar: u64,
+        silent: &[bool; TRACKS],
+    ) -> Result<HandoverId, String> {
+        let id = controls
+            .begin_handover()
+            .ok_or("too many handovers on their way at once")?;
+        let refused = |what: &str| {
+            controls.cancel_handover(id);
+            Err(format!("a handover could not take {what}"))
+        };
+        for entry in &self.tracks {
+            let track = entry.track;
+            if !controls.handover_track(id, track, entry.length.unwrap_or(SONG_LENGTH)) {
+                return refused(TRACK_TABLE[track].id);
+            }
+            for (param, value) in &entry.params {
+                controls.handover_param(id, track, *param, *value);
+            }
+            if silent[track] {
+                controls.handover_param(id, track, mix::LEVEL, 0.0);
+            }
+            for step in 0..MAX_STEPS {
+                let notes = entry.notes_at(step);
+                if !notes.is_empty() {
+                    controls.handover_step(id, track, step, &notes);
+                }
+            }
+        }
+        let globals = self
+            .tempo
+            .map(|tempo| (GlobalParam::Tempo, tempo))
+            .into_iter()
+            .chain(self.swing.map(|swing| (GlobalParam::Swing, swing)))
+            .chain(self.params.iter().copied());
+        for (param, value) in globals {
+            if !controls.handover_global(id, param, value) {
+                return refused(param.spec().name);
+            }
+        }
+        controls.queue_handover(id, Some(bar), self.restart);
+        Ok(id)
     }
 }
 
@@ -627,7 +890,7 @@ impl Kit {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::params::{HAT, KEYS, KICK, SynthParam, TOM};
+    use crate::params::{HAT, KEYS, KICK, LEAD, SynthParam, TOM};
 
     const SONG: &str = r#"{
         "format": 1,
@@ -739,6 +1002,101 @@ mod tests {
         assert!(broken("\"format\": 1", "\"format\": 2").contains("format"));
         assert!(broken("\"tempo\": 78", "\"tempo\": 780").contains("tempo"));
         assert!(broken("\"swing\": 0.35,", "\"swing\": 0.35").contains("line 6"));
+    }
+
+    #[test]
+    fn a_track_can_have_a_length_of_its_own() {
+        let short = |length: &str| {
+            SONG.replace(
+                "\"id\": \"kick\", \"notes\"",
+                &format!("\"id\": \"kick\", \"length\": {length}, \"notes\""),
+            )
+        };
+        let song = Song::parse(&short("16")).unwrap();
+        assert_eq!(song.tracks[1].length, Some(16));
+        assert_eq!(song.tracks[0].length, None);
+        assert_eq!(song.bars(), 4);
+        let controls = Controls::new();
+        song.apply(&controls);
+        assert_eq!(controls.track_length(KICK), Some(16));
+        assert_eq!(controls.track_length(KEYS), Some(SONG_LENGTH));
+        // A track longer than the song makes the song longer.
+        let longer = Song::parse(
+            &SONG
+                .replace("\"length\": 64", "\"length\": 16")
+                .replace("\"id\": \"keys\",", "\"id\": \"keys\", \"length\": 64,"),
+        )
+        .unwrap();
+        assert_eq!(longer.bars(), 4);
+        for bad in ["0", "65", "8.5"] {
+            assert!(Song::parse(&short(bad)).unwrap_err().contains("length"));
+        }
+        // A note must start inside its own track's pattern.
+        let late = short("16").replace("[[0, 36, 127, 1]]", "[[16, 36, 127, 1]]");
+        assert!(Song::parse(&late).unwrap_err().contains("step"));
+    }
+
+    #[test]
+    fn a_song_can_be_a_list_of_sections() {
+        let text = SONG.replace(
+            "\"tracks\": [",
+            r#""sections": [
+                {"bars": 2},
+                {"bars": 4, "restart": false, "tempo": 90, "swing": 0.2,
+                 "params": {"cutoff": 3000},
+                 "tracks": [{"id": "hat", "length": 16, "notes": [[4, 60, 100, 1]]}]},
+                {"bars": 1, "from": "other.json", "take": ["drums", "lead", "tempo"]}
+            ],
+            "tracks": ["#,
+        );
+        let song = Song::parse(&text).unwrap();
+        assert_eq!(song.sections.len(), 3);
+        let [first, second, third] = &song.sections[..] else {
+            unreachable!()
+        };
+        assert_eq!((first.bars, first.restart), (2, true));
+        assert!(first.tracks.is_empty() && first.tempo.is_none());
+        assert_eq!((second.bars, second.restart), (4, false));
+        assert_eq!((second.tempo, second.swing), (Some(90.0), Some(0.2)));
+        assert_eq!(second.params, [(GlobalParam::Cutoff, 3000.0)]);
+        assert_eq!(second.tracks[0].track, HAT);
+        assert_eq!(second.tracks[0].length, Some(16));
+        assert_eq!(third.from.as_deref(), Some("other.json"));
+        assert_eq!(third.take.len(), 10);
+        assert!(third.take.contains(&Take::Track(LEAD)));
+
+        // Taking from another song: its tracks whole, at its length.
+        let other = Song::parse(SONG).unwrap();
+        let mut third = third.clone();
+        third.take_from(&other).unwrap();
+        assert_eq!(third.tempo, Some(78.0));
+        assert_eq!(third.tracks.len(), 9);
+        let kick = third
+            .tracks
+            .iter()
+            .find(|entry| entry.track == KICK)
+            .unwrap();
+        assert_eq!(kick.length, Some(64));
+        assert_eq!(kick.notes.len(), 1);
+
+        // Handed over, it lands on its bar; a track can be in one at a time.
+        let controls = Controls::new();
+        let id = third.hand_over(&controls, 3, &[false; TRACKS]).unwrap();
+        assert_eq!(controls.handover(id), crate::HandoverState::Waiting);
+        assert!(third.hand_over(&controls, 4, &[false; TRACKS]).is_err());
+
+        let broken = |from: &str, to: &str| {
+            assert!(text.contains(from), "{from}");
+            Song::parse(&text.replace(from, to)).unwrap_err()
+        };
+        assert!(broken("{\"bars\": 2}", "{\"bars\": 0}").contains("bars"));
+        assert!(broken("{\"bars\": 2}", "{}").contains("bars"));
+        assert!(broken("\"restart\": false", "\"restart\": 0").contains("restart"));
+        assert!(broken("\"tempo\": 90", "\"tempo\": 900").contains("tempo"));
+        assert!(broken("\"cutoff\": 3000", "\"length\": 32").contains("length"));
+        assert!(broken("\"lead\", \"tempo\"", "\"organ\"").contains("organ"));
+        assert!(broken(", \"take\": [\"drums\", \"lead\", \"tempo\"]", "").contains("take"));
+        assert!(broken("[[4, 60, 100, 1]]", "[[16, 60, 100, 1]]").contains("section 2"));
     }
 
     #[test]

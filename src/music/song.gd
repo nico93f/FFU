@@ -3,8 +3,9 @@ extends RefCounted
 ## The song as data: tempo, swing, length, key, the engine parameters it sets,
 ## and a track of notes for every track the engine has. It reads and writes
 ## the JSON song format that the offline renderer also reads (see
-## docs/specs/02-notes-and-lofi.md, and docs/specs/03-gear-in-the-world.md for
-## what iteration 3 added).
+## docs/specs/02-notes-and-lofi.md, docs/specs/03-gear-in-the-world.md for
+## what iteration 3 added, and docs/specs/05-cartridges.md for a track's own
+## length).
 ##
 ## Which tracks there are, what they are called and their colours come from
 ## the engine's own description (`layout()`), not from a list here: a track
@@ -40,8 +41,17 @@ var kit: String = ""
 var tempo: float = 120.0
 ## 0 (straight) to 1 (triplet feel).
 var swing: float = 0.0
-## Pattern length in steps, the same for every track.
-var length: int = STEPS_PER_BAR
+## How many steps long the song is: its longest track (each track loops its
+## own `Track.length` from the top of the song). Setting it sets every track
+## to that length, as the instruments' `LENGTH` does through
+## `Music.set_length`. For one track, `set_track_length`.
+var length: int:
+	get:
+		return _length
+	set(steps):
+		_length = clampi(steps, 1, MAX_STEPS)
+		for track: Track in tracks:
+			track.length = _length
 var key: SongKey = SongKey.new()
 ## Engine parameters of the whole song by name, where they differ from the
 ## engine's defaults. Tempo, swing and length are not in here: they are the
@@ -51,6 +61,8 @@ var params: Dictionary[String, float] = {}
 var tracks: Array[Track] = []
 ## What was put right or left out while reading the song from a file.
 var warnings: PackedStringArray = PackedStringArray()
+
+var _length: int = STEPS_PER_BAR
 
 
 func _init() -> void:
@@ -96,9 +108,26 @@ func track(id: StringName) -> Track:
 	return tracks[index] if index >= 0 else null
 
 
-## How many bars the pattern is, rounded up.
+## How many bars the song is, rounded up.
 func bars() -> int:
 	return ceili(length / float(STEPS_PER_BAR))
+
+
+## Make one track `steps` long (1 to `MAX_STEPS`); the song is then as long
+## as its longest track. For a song that is not playing: the running song's
+## tracks change length through `Music.set_track_length`.
+func set_track_length(index: int, steps: int) -> void:
+	tracks[index].length = clampi(steps, 1, MAX_STEPS)
+	update_length()
+
+
+## The song is as long as its longest track: call this after giving a track
+## a length of its own some other way (`Track.take`).
+func update_length() -> void:
+	var longest: int = 1
+	for track: Track in tracks:
+		longest = maxi(longest, track.length)
+	_length = longest
 
 
 ## An independent copy.
@@ -196,19 +225,23 @@ func read_json(text: String) -> bool:
 	return true
 
 
-## The song as the text of a song file. Notes that start past the end of the
-## pattern are left out: the file format has no place for them.
+## The song as the text of a song file. Notes that start past the end of
+## their track's pattern are left out: the file format has no place for them.
+## A track shorter than the song says how long it is.
 func to_json() -> String:
 	var track_texts: PackedStringArray = PackedStringArray()
 	for item: Track in tracks:
-		if item.patch.is_empty() and item.params.is_empty() and item.is_empty():
+		var own_length: bool = item.length != length
+		if item.patch.is_empty() and item.params.is_empty() and item.is_empty() and not own_length:
 			continue
 		var note_texts: PackedStringArray = PackedStringArray()
 		for note: Note in item.notes:
-			if note.step < length:
+			if note.step < item.length:
 				note_texts.append(JSON.stringify(note.to_array()).replace(",", ", "))
 		var fields: PackedStringArray = PackedStringArray(["    {"])
 		fields.append('      "id": %s,' % JSON.stringify(String(item.id)))
+		if own_length:
+			fields.append('      "length": %d,' % item.length)
 		if not item.patch.is_empty():
 			fields.append('      "patch": %s,' % JSON.stringify(item.patch))
 		fields.append('      "params": %s,' % params_text(item.params, "      "))
@@ -334,6 +367,12 @@ func _read_track(into: Track, entry: Dictionary) -> void:
 	if entry.get("patch") is String:
 		into.patch = entry["patch"]
 	_read_params(entry.get("params"), into.params, String(into.id))
+	if entry.has("length"):
+		var own: int = roundi(_read_number(entry, "length", into.length, String(into.id)))
+		into.length = clampi(own, 1, MAX_STEPS)
+		if into.length != own:
+			warnings.append("%s: a length of %d is out of range" % [into.id, own])
+		update_length()
 	var listed: Variant = entry.get("notes", [])
 	if not listed is Array:
 		warnings.append('%s: "notes" is not a list' % into.id)
@@ -341,7 +380,7 @@ func _read_track(into: Track, entry: Dictionary) -> void:
 	var dropped: int = 0
 	var clamped: int = 0
 	for fields: Variant in listed:
-		var note: Note = _read_note(fields)
+		var note: Note = _read_note(fields, into.length)
 		var fits: bool = note != null and not into.has_note(note.step, note.pitch)
 		if not fits or into.put(note) == null:
 			dropped += 1
@@ -370,15 +409,15 @@ func _as_written(note: Note, fields: Array, drum: bool) -> bool:
 
 ## A note from its `[step, pitch, velocity, length]` form, which may go on
 ## with a chance, a nudge and a repeat count, clamped into range. Null if it
-## is not that, or starts outside the pattern.
-func _read_note(fields: Variant) -> Note:
+## is not that, or starts outside its track's pattern, `steps` long.
+func _read_note(fields: Variant, steps: int) -> Note:
 	if not fields is Array or fields.size() < 4 or fields.size() > 7:
 		return null
 	for field: Variant in fields:
 		if not is_number(field):
 			return null
 	var step: int = roundi(fields[0])
-	if step < 0 or step >= length:
+	if step < 0 or step >= steps:
 		return null
 	var chance: int = roundi(fields[4]) if fields.size() > 4 else Note.MAX_CHANCE
 	var nudge: int = roundi(fields[5]) if fields.size() > 5 else 0

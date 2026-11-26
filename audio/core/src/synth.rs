@@ -596,6 +596,20 @@ impl Synth {
         }
     }
 
+    /// Notes of the pattern that would be held past `step` end there
+    /// instead: a part that is handed over on a bar line takes its notes
+    /// with it.
+    pub fn end_pattern_by(&mut self, step: u64) {
+        for voice in &mut self.voices {
+            if voice.held
+                && let Ends::AtStep(end) = voice.ends
+                && end > step
+            {
+                voice.ends = Ends::AtStep(step);
+            }
+        }
+    }
+
     /// When a note of `steps` sixteenths started now would end.
     pub fn after_steps(&self, steps: u8, samples_per_step: f64) -> Ends {
         Ends::AtSample(self.clock + (f64::from(steps) * samples_per_step) as u64)

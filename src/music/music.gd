@@ -1,6 +1,7 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-public-methods,max-file-lines
 # (The whole game plays, edits and reads the music through this one node, so
-# it has more public functions than the linter likes in a class.)
+# it has more public functions, and lines, than the linter likes in a class.
+# What can live on its own does: `Handovers`, `Param`, `Song`.)
 extends Node
 ## Autoload. The one place the rest of the game talks to the music.
 ##
@@ -20,6 +21,12 @@ extends Node
 ## `song.track_index` turns an id such as `&"keys"` into one, and
 ## `song.tracks` lists whatever the engine has. Parameters are the engine's
 ## own, by name and in its units; `describe()` lists them.
+##
+## Each track loops a pattern of its own length (`set_track_length`). A group
+## of tracks can be handed a whole new pattern and sound to take over on a
+## bar line, exactly (`hand_over`); `song` changes when that is heard. Another
+## stream can be made to play to this one's clock (`lead`). See
+## docs/specs/05-cartridges.md, "As built by package A".
 
 ## The playhead reached a new step, as heard.
 signal step_started(step: int)
@@ -30,6 +37,10 @@ signal song_changed
 ## Something was put right or refused: an unknown parameter, a song file that
 ## had to be clamped. Also printed, as a line starting "music:".
 signal warned(message: String)
+## A handover (`hand_over`) has taken over, as heard: `song` now has what it
+## brought. `bar` is the bar line it took over on, counted like `bar_count`,
+## or -1 if the loop was stopped (or starting).
+signal handed_over(id: int, bar: int)
 
 ## The song the game starts with.
 const DEFAULT_SONG: String = "res://songs/lofi.json"
@@ -54,6 +65,11 @@ const RECORD_MARGIN: float = 0.05
 ## Steps between two hits of a roll, for each value of the `roll_rate`
 ## parameter (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T, 1/64).
 const ROLL_SPACINGS: Array[float] = [4.0, 2.0, 4.0 / 3.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25]
+## For `hand_over`: the first bar line the engine has not reached yet.
+const NEXT_BAR: int = -1
+## For `hand_over`: the kit's label, which it may take as well as the song's
+## parameters by name.
+const KIT_LABEL: String = "kit"
 
 
 ## A note played by hand while recording, on its way into the pattern.
@@ -101,10 +117,16 @@ var recording: bool = false:
 		if not on:
 			_finish_takes()
 
-## The song as it is being heard right now.
+## The song as it is being heard right now: its step, 0 to `song.length - 1`.
+## A track shorter than the song is at this step modulo its own length
+## (`track_step`).
 var step: int = 0
-## Which bar of the pattern `step` is in, from 0.
+## Which bar of the song `step` is in, from 0.
 var bar: int = 0
+## How many bar lines have gone by since the loop started: 0 in the first
+## bar, and it does not go back at the loop point. `hand_over` counts bars
+## this way. Rests at 0 while stopped.
+var bar_count: int = 0
 var beat_phase: float = 0.0
 var bar_phase: float = 0.0
 ## How open the master filter is, 0 (closed, muffled) to 1 (open).
@@ -134,11 +156,14 @@ var _takes: Array[Take] = []
 var _rolls: Dictionary[int, Roll] = {}
 ## The tracks that are soloed. While there are any, the others are silent.
 var _solo: Dictionary[int, bool] = {}
+## Handovers on their way.
+var _handovers: Handovers
 var _quitting: bool = false
 
 
 func _ready() -> void:
 	_stream = GrooveboxStream.new()
+	_handovers = Handovers.new(_stream)
 	_read_description()
 	var count: int = _stream.get_track_count()
 	_levels.resize(count)
@@ -182,6 +207,8 @@ func _process(delta: float) -> void:
 	_published_at = now
 	_write_takes(now)
 	_write_rolls(now, 0.0)
+	for flight: Handovers.Flight in _handovers.heard(_reports[0]["state"]["frames_rendered"]):
+		_take(flight)
 
 
 # --- reading the song as it plays ---
@@ -223,7 +250,11 @@ func set_playing(on: bool) -> void:
 	if on and not _stream.is_playing():
 		_stream.set_seed(randi())
 	playing = on
+	# With the mixer held, a stream that follows this one (`lead`) cannot be
+	# mixed between hearing of the start and this stream starting.
+	AudioServer.lock()
 	_stream.set_playing(on)
+	AudioServer.unlock()
 	if not on:
 		_finish_takes()
 		for roll: Roll in _rolls.values():
@@ -343,9 +374,9 @@ func is_rolling(track: int) -> bool:
 ## Put a note in the pattern, replacing the one that starts on the same step
 ## at the same pitch (on a drum track: the hit on that step, and pitch and
 ## length are ignored). Returns the note as stored, or null if it does not
-## fit: no such track, a step outside the pattern, or a step that already
-## starts as many notes as it can. It does not play the note; call
-## `play_note` for that.
+## fit: no such track, a step outside the track's own pattern
+## (`Track.length`), or a step that already starts as many notes as it can.
+## It does not play the note; call `play_note` for that.
 ##
 ## `nudge` moves the note off its step, in hundredths of a step from -50
 ## (early) to 50 (late). `repeat` is how many times it is hit inside its
@@ -361,7 +392,7 @@ func put_note(
 	nudge: int = 0,
 	repeat: int = 1
 ) -> Note:
-	if not _has_track(track) or at_step < 0 or at_step >= song.length:
+	if not _has_track(track) or at_step < 0 or at_step >= song.tracks[track].length:
 		return null
 	var wanted: Note = Note.new(at_step, midi_pitch, velocity, length, chance, nudge, repeat)
 	var stored: Note = song.tracks[track].put(wanted)
@@ -403,23 +434,40 @@ func clear_tracks(tracks: Array[int]) -> void:
 		song_changed.emit()
 
 
-## Change the pattern length, in steps. Notes past a shorter end are kept, not
-## played, and come back if the pattern is made longer again. With `repeat`,
-## a longer pattern is filled by repeating what was there, the way doubling a
-## pattern works on most grooveboxes.
+## Change the pattern length of every track, in steps. Notes past a shorter
+## end are kept, not played, and come back if the pattern is made longer
+## again. With `repeat`, a longer pattern is filled by repeating what was
+## there, the way doubling a pattern works on most grooveboxes.
 func set_length(steps: int, repeat: bool = false) -> void:
-	var old: int = song.length
-	set_param("length", steps)
-	if not repeat or song.length <= old:
-		return
+	var fitted: int = int(Param.fit(_globals["length"], steps))
 	for index: int in song.tracks.size():
-		var track: Track = song.tracks[index]
-		for at_step: int in range(old, song.length):
-			track.clear_step(at_step)
-			for note: Note in track.notes_at(at_step % old):
-				track.put(note.moved_to(at_step))
-		_push_notes(index)
+		_resize(index, fitted, repeat)
+	_push_lengths()
 	song_changed.emit()
+
+
+## Change one track's pattern length, in steps (1 to 64; the instruments offer
+## whole bars), as `set_length` does for all of them. The track loops that
+## many steps from the top of the song, and the song is as long as its
+## longest track (`song.length`), so a one-bar drum loop plays four times
+## under a four-bar chord progression.
+func set_track_length(track: int, steps: int, repeat: bool = false) -> void:
+	if not _has_track(track):
+		_warn("there is no track %d" % track)
+		return
+	_resize(track, int(Param.fit(_globals["length"], steps)), repeat)
+	_push_lengths()
+	song_changed.emit()
+
+
+## Where a track is in its own loop, as heard: `step` modulo its length.
+func track_step(track: int) -> int:
+	return step % song.tracks[track].length if _has_track(track) else 0
+
+
+## Which bar of its own loop a track is in, from 0.
+func track_bar(track: int) -> int:
+	return track_step(track) / Song.STEPS_PER_BAR
 
 
 ## Change the key. It only changes what is highlighted and what the chord
@@ -456,9 +504,9 @@ func param_info(param: String, track: int = GLOBAL) -> Dictionary:
 ## Set a parameter, in the engine's units: of the whole song, or of a track if
 ## one is given. The value is clamped to the parameter's range, and the song
 ## remembers it. Tempo, swing and pattern length are song parameters too
-## (`tempo`, `swing`, `length`), and so is the held effect (`fx`), which is
-## played and not remembered. Returns false, and warns, if there is no such
-## parameter.
+## (`tempo`, `swing`, `length`: the length of every track), and so is the
+## held effect (`fx`), which is played and not remembered. Returns false, and
+## warns, if there is no such parameter.
 func set_param(param: String, value: float, track: int = GLOBAL) -> bool:
 	var info: Dictionary = param_info(param, track)
 	if info.is_empty():
@@ -480,6 +528,7 @@ func set_param(param: String, value: float, track: int = GLOBAL) -> bool:
 				song.swing = fitted
 			"length":
 				song.length = int(fitted)
+				_push_lengths()
 			_:
 				if info["group"] != PERFORM_GROUP:
 					song.params[param] = fitted
@@ -636,6 +685,8 @@ func load_song(new_song: Song) -> void:
 	_takes.clear()
 	_rolls.clear()
 	_solo.clear()
+	# The engine's reset calls off whatever was on its way.
+	_handovers.forget()
 	_push_song()
 	_ceilings.fill(0.0)
 	if playing:
@@ -681,6 +732,141 @@ func shut_down() -> void:
 	var deadline: int = Time.get_ticks_msec() + SHUT_DOWN_TIMEOUT_MSEC
 	while playback.get_ref() != null and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
+
+
+## Name the kit the drums' sounds came from. Only a label, like a track's
+## patch: for whatever sets the drums' sounds itself (a cartridge does).
+func set_kit_label(label: String) -> void:
+	song.kit = label
+	song_changed.emit()
+
+
+# --- handing over on a bar line ---
+
+
+## Hand some tracks a whole new pattern and sound, to take over together
+## exactly on a bar line: what a cartridge poured into an instrument, or a
+## rack moving on to its next section, does. `source` is a song that is not
+## the one playing; each of its `tracks` is taken whole: notes, length, every
+## parameter (one it does not set is the engine's default) and patch label.
+## `settings` names song-wide values to take from it too: `tempo`, `swing`,
+## `kit` (the label) or any other parameter of the song but `length`. The
+## tempo changes exactly on the bar line.
+##
+## `at_bar` counts like `bar_count`: 0 is the first bar since the loop
+## started. With `NEXT_BAR` it is the first bar line the engine has not
+## reached. The engine reads a step ahead of what is heard (and the output
+## delay comes on top), so one asked for less than about a step before its
+## bar line is heard, or for a bar that has gone by, takes over on the next
+## bar line. With `restart` the song starts again from its top on that bar
+## line, so every track starts its loop there. While the loop is stopped, or
+## as it starts or stops, it takes over at once.
+##
+## A new part comes in where the song is: a four-bar part handed over on the
+## song's third bar starts on its own third bar, unless `restart`. The notes
+## the old part was holding end on the bar line.
+##
+## Until it is heard taking over, `song` keeps what is playing, and edits to
+## those tracks are heard as usual until the bar line, then replaced; edits
+## made between the bar line and `handed_over` are lost. Then `song` has
+## what it brought and `handed_over` is emitted.
+##
+## Returns an id for `handed_over` and `cancel_hand_over`, or -1, with a
+## warning, if it cannot be done: a track or setting that is on its way in
+## another handover (`is_handing_over`), or too many at once (8).
+func hand_over(
+	source: Song,
+	tracks: Array[int],
+	at_bar: int = NEXT_BAR,
+	settings: PackedStringArray = PackedStringArray(),
+	restart: bool = false
+) -> int:
+	var flight: Handovers.Flight = _handovers.begin()
+	if flight == null:
+		_warn("too many handovers on their way at once")
+		return -1
+	for track: int in tracks:
+		if not _has_track(track) or not _hand_over_track(flight, source.tracks[track], track):
+			_handovers.drop(flight)
+			_warn("track %d cannot be handed over now" % track)
+			return -1
+	for setting: String in settings:
+		if not _hand_over_setting(flight, source, setting):
+			_handovers.drop(flight)
+			_warn('"%s" cannot be handed over now' % setting)
+			return -1
+	_handovers.queue(flight, at_bar, restart)
+	return flight.id
+
+
+## Call off a handover that has not started taking over. True if it will
+## not; false if it is taking over (in the step before its bar line, or
+## after) or is gone.
+func cancel_hand_over(id: int) -> bool:
+	return _handovers.cancel(id)
+
+
+## Whether a track is on its way in a handover that has not been heard
+## taking over yet: it cannot be handed over again until it has.
+func is_handing_over(track: int) -> bool:
+	return _handovers.holds(track)
+
+
+## Have another stream play to this one's clock: at this song's tempo, on the
+## same steps and the same place in the bar, starting and stopping with this
+## loop, with its own notes and sounds, and never drifting. Its own
+## sequencer must be started too (`set_playing(true)` on it). Start its
+## `AudioStreamPlayer` (on a bus of its own) first, and call this again
+## whenever that player has been stopped or paused: the two are lined up by
+## the frames each has mixed. `stream.follow(null)` lets it play on its own
+## again. Returns false if it could not be done.
+func lead(stream: GrooveboxStream) -> bool:
+	# Both streams' frame counts are read while nothing is being mixed.
+	AudioServer.lock()
+	var done: bool = stream.follow(_stream)
+	AudioServer.unlock()
+	return done
+
+
+func _hand_over_track(flight: Handovers.Flight, from: Track, track: int) -> bool:
+	var copy: Track = from.copy()
+	copy.length = int(Param.fit(_globals["length"], from.length))
+	_load_params(copy.params, _track_params[track], String(copy.id))
+	var heard: bool = copy.params.get(MUTE, 0.0) < 0.5 and (_solo.is_empty() or _solo.has(track))
+	return _handovers.add_track(flight, track, copy, heard)
+
+
+func _hand_over_setting(flight: Handovers.Flight, source: Song, setting: String) -> bool:
+	if setting == KIT_LABEL:
+		flight.settings[setting] = source.kit
+		return true
+	var info: Dictionary = param_info(setting)
+	if info.is_empty() or setting == "length" or info["group"] == PERFORM_GROUP:
+		return false
+	var own: Dictionary[String, float] = {"tempo": source.tempo, "swing": source.swing}
+	var value: float = own.get(setting, source.params.get(setting, info["default"]))
+	return _handovers.add_global(flight, setting, Param.fit(info, value))
+
+
+## A handover has been heard taking over: the song is what it brought.
+func _take(flight: Handovers.Flight) -> void:
+	for index: int in flight.tracks.size():
+		song.tracks[flight.tracks[index]].take(flight.copies[index])
+	song.update_length()
+	for setting: String in flight.settings:
+		match setting:
+			"tempo":
+				song.tempo = flight.settings[setting]
+			"swing":
+				song.swing = flight.settings[setting]
+			KIT_LABEL:
+				song.kit = flight.settings[setting]
+			_:
+				song.params[setting] = flight.settings[setting]
+	# A solo may have changed while it was on its way.
+	_push_mutes()
+	handed_over.emit(flight.id, flight.bar)
+	song_changed.emit()
 
 
 # --- the engine ---
@@ -730,10 +916,12 @@ func _push_song() -> void:
 	_stream.reset()
 	song.tempo = _load_value(_globals["tempo"], song.tempo, "song")
 	song.swing = _load_value(_globals["swing"], song.swing, "song")
-	song.length = int(_load_value(_globals["length"], song.length, "song"))
+	for track: Track in song.tracks:
+		track.length = int(_load_value(_globals["length"], track.length, track.id))
+	song.update_length()
 	_stream.set_global("tempo", song.tempo)
 	_stream.set_global("swing", song.swing)
-	_stream.set_global("length", song.length)
+	_push_lengths()
 	_load_params(song.params, _globals, "song")
 	for param: String in song.params:
 		_stream.set_global(param, song.params[param])
@@ -784,6 +972,30 @@ func _load_value(info: Dictionary, value: float, where: String) -> float:
 	return fitted
 
 
+## Give the engine every track's length, and the song's (the longest), which
+## the engine needs for none of them but keeps in step.
+func _push_lengths() -> void:
+	_stream.set_global("length", song.length)
+	for index: int in song.tracks.size():
+		_stream.set_track_length(index, song.tracks[index].length)
+
+
+## Make one track `steps` long, filling what is new by repeating what was
+## there if asked, as `set_length` describes. Tells the engine the notes, not
+## the length.
+func _resize(index: int, steps: int, repeat: bool) -> void:
+	var track: Track = song.tracks[index]
+	var old: int = track.length
+	song.set_track_length(index, steps)
+	if not repeat or steps <= old:
+		return
+	for at_step: int in range(old, steps):
+		track.clear_step(at_step)
+		for note: Note in track.notes_at(at_step % old):
+			track.put(note.moved_to(at_step))
+	_push_notes(index)
+
+
 ## Give the engine every note of a track.
 func _push_notes(track: int) -> void:
 	_stream.clear_track(track)
@@ -796,20 +1008,12 @@ func _push_notes(track: int) -> void:
 
 ## Give the engine the notes that start on one step of a track.
 func _push_step(track: int, at_step: int) -> void:
-	var pitches: PackedInt32Array = PackedInt32Array()
-	var velocities: PackedInt32Array = PackedInt32Array()
-	var lengths: PackedInt32Array = PackedInt32Array()
-	var chances: PackedInt32Array = PackedInt32Array()
-	var nudges: PackedInt32Array = PackedInt32Array()
-	var repeats: PackedInt32Array = PackedInt32Array()
-	for note: Note in song.tracks[track].notes_at(at_step):
-		pitches.append(note.pitch)
-		velocities.append(note.velocity)
-		lengths.append(note.length)
-		chances.append(note.chance)
-		nudges.append(note.nudge)
-		repeats.append(note.repeat)
-	_stream.set_step_notes(track, at_step, pitches, velocities, lengths, chances, nudges, repeats)
+	var arrays: Array[PackedInt32Array] = Handovers.note_fields(
+		song.tracks[track].notes_at(at_step)
+	)
+	_stream.set_step_notes(
+		track, at_step, arrays[0], arrays[1], arrays[2], arrays[3], arrays[4], arrays[5]
+	)
 
 
 # --- recording ---
@@ -842,7 +1046,7 @@ func _begin_take(track: int, midi_pitch: int, velocity: int, length: int) -> voi
 	take.track = track
 	take.pitch = midi_pitch
 	take.velocity = velocity
-	take.step = posmod(nearest, song.length)
+	take.step = posmod(nearest, song.tracks[track].length)
 	take.pressed_at = now
 	take.due_at = now + maxf(ahead, 0.0) * _step_seconds() + RECORD_MARGIN
 	take.length = length
@@ -929,7 +1133,7 @@ func _write_rolls(now: float, ahead: float) -> void:
 			var nudge: int = roundi((place - at_step) * 100.0)
 			put_note(
 				track,
-				posmod(at_step, song.length),
+				posmod(at_step, song.tracks[track].length),
 				roll.pitch,
 				roll.velocity,
 				1,
@@ -953,6 +1157,7 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	var new_step: int = maxi(engine_step, 0)
 	beat_phase = state["beat_phase"]
 	bar = new_step / Song.STEPS_PER_BAR
+	bar_count = maxi(state["count"], 0) / Song.STEPS_PER_BAR
 	var beat: int = (new_step % Song.STEPS_PER_BAR) / Song.STEPS_PER_BEAT
 	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)
 	fx = state["fx"]

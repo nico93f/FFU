@@ -40,6 +40,12 @@ var patch: String = ""
 var params: Dictionary[String, float] = {}
 ## Every note, sorted by step and then by pitch.
 var notes: Array[Note] = []
+## How many steps long the track's pattern is, 1 to `Song.MAX_STEPS`. It
+## loops that many steps from the top of the song: it is at `Music.step`
+## modulo this (`Music.track_step`). The song is as long as its longest
+## track. Change it with `Music.set_track_length`, or for a song that is not
+## playing yet with `Song.set_track_length`.
+var length: int = Song.STEPS_PER_BAR
 
 ## The same notes by where they start, for `note_at`.
 var _by_cell: Dictionary[int, Note] = {}
@@ -177,6 +183,26 @@ func clear_step(step: int) -> bool:
 func clear() -> void:
 	notes.clear()
 	_by_cell.clear()
+
+
+## Becomes what another track of the same kind is: its notes, its sound, its
+## patch label and its length. For building a song in code, and for `Music`
+## when a handover takes over.
+func take(other: Track) -> void:
+	patch = other.patch
+	params = other.params.duplicate()
+	length = other.length
+	clear()
+	for note: Note in other.notes:
+		put(note)
+
+
+## An independent copy.
+func copy() -> Track:
+	var twin: Track = Track.new(id, title, kind, color, home_pitch)
+	twin.chokes = chokes
+	twin.take(self)
+	return twin
 
 
 static func _before(a: Note, b: Note) -> bool:
