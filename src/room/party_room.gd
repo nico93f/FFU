@@ -141,4 +141,8 @@ func _spawn_dancers() -> void:
 
 func _place(node: Node3D, at: Vector3) -> void:
 	node.position = at
+	# The shell of the room is what the camera stays in front of.
+	var solid: StaticBody3D = node as StaticBody3D
+	if solid != null:
+		solid.collision_layer |= CameraRig.BLOCKS_VIEW
 	add_child(node)

@@ -3,21 +3,48 @@ extends Node3D
 ## Third-person camera. Orbits the player while walking; while the player is
 ## at a piece of gear it sits at a fixed spot that the gear chooses (behind
 ## the booth, over an instrument) and can look around from there.
+##
+## On foot it turns with the mouse at once, and follows the player a little
+## late: they pull ahead when they set off and it catches up when they stop.
+## It hardly rises with a jump, so that the jump is seen, and dips when they
+## land. Moving fast opens the lens a touch.
 
 enum Mode { FOLLOW, SEATED }
 
 const MOUSE_SENSITIVITY: float = 0.0028
-const FOLLOW_DISTANCE: float = 4.6
-const FOLLOW_HEIGHT: float = 1.55
+const FOLLOW_DISTANCE: float = 3.0
+const FOLLOW_HEIGHT: float = 1.25
+const FOLLOW_PITCH: float = -0.2
 const FOLLOW_PITCH_MIN: float = -1.2
 const FOLLOW_PITCH_MAX: float = 0.35
+## How fast the camera catches up with the player, per second: across the
+## floor, and up and down.
+const FOLLOW_CATCH_UP: float = 9.0
+const FOLLOW_CATCH_UP_HEIGHT: float = 2.6
+## It never falls further behind than this, however they got away.
+const FOLLOW_SLACK: float = 1.1
+## How fast it comes back out after a wall pushed it in, metres a second.
+const REACH_BACK: float = 5.0
 const SEATED_YAW_LIMIT: float = 2.3
 const SEATED_PITCH_LIMIT: float = 0.7
 const WALL_MARGIN: float = 0.25
+## The physics layer of what the camera may not go behind: the room's walls,
+## not the people and the things in it.
+const BLOCKS_VIEW: int = 1 << 4
+## How fast the camera glides to a new view (sitting down, getting up), and
+## how tightly it holds the view while following, per second.
 const SMOOTHING: float = 9.0
+const FOLLOW_HOLD: float = 38.0
 const BASE_FOV: float = 70.0
 const KICK_FOV: float = 0.9
 const FX_FOV: float = 7.0
+## Degrees the lens opens at full walking speed.
+const SPEED_FOV: float = 3.0
+## How far it dips for each m/s of a landing, and the spring it comes back
+## on.
+const LAND_DIP: float = 0.022
+const DIP_FAST: float = 15.0
+const DIP_RING: float = 0.45
 
 var mode: Mode = Mode.FOLLOW
 var target: Player
@@ -25,7 +52,7 @@ var camera: Camera3D
 
 ## Orbit angles while following. Yaw 0 looks along -Z.
 var yaw: float = 0.0
-var pitch: float = -0.22
+var pitch: float = FOLLOW_PITCH
 
 var _seat_view: Transform3D
 var _seat_yaw: float = 0.0
@@ -37,6 +64,18 @@ var _wanted_steady: float = 0.0
 ## The same as they are right now, on their way there.
 var _fov: float = BASE_FOV
 var _steady: float = 0.0
+## The point the camera orbits while following: the player, a little late.
+var _pivot: Vector3
+var _pivot_set: bool = false
+## How far out it is, after walls.
+var _reach: float = FOLLOW_DISTANCE
+## How tightly it holds its view right now, per second.
+var _hold: float = SMOOTHING
+var _speed_fov: float = 0.0
+var _dip: float = 0.0
+var _dip_speed: float = 0.0
+var _fall: float = 0.0
+var _was_on_floor: bool = true
 
 
 func _init() -> void:
@@ -67,19 +106,49 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if target == null:
 		return
-	var goal: Transform3D = _seated_goal() if mode == Mode.SEATED else _follow_goal()
-	var weight: float = 1.0 if _snap else 1.0 - exp(-SMOOTHING * delta)
+	_follow_pivot(delta)
+	var goal: Transform3D = _seated_goal() if mode == Mode.SEATED else _follow_goal(delta)
+	# Gliding to a new view is slow; once there, following holds it tight.
+	_hold = move_toward(_hold, FOLLOW_HOLD if mode == Mode.FOLLOW else SMOOTHING, delta * 45.0)
+	var weight: float = 1.0 if _snap else 1.0 - exp(-_hold * delta)
+	var slow: float = 1.0 if _snap else 1.0 - exp(-SMOOTHING * delta)
 	_snap = false
 	camera.global_transform = camera.global_transform.interpolate_with(goal, weight)
-	_fov = lerpf(_fov, _wanted_fov, weight)
-	_steady = lerpf(_steady, _wanted_steady, weight)
+	_fov = lerpf(_fov, _wanted_fov, slow)
+	_steady = lerpf(_steady, _wanted_steady, slow)
 	if mode == Mode.FOLLOW:
 		target.view_yaw = yaw
 	# The lens breathes with the kick and pulls wide while the effect is held,
 	# unless the view is to be held steady.
-	var breathing: float = Music.level(&"kick") * KICK_FOV + Music.fx * FX_FOV
+	var breathing: float = Music.level(&"kick") * KICK_FOV + Music.fx * FX_FOV + _speed_fov
 	camera.fov = _fov + breathing * (1.0 - _steady)
 	PostFx.steady = _steady
+
+
+## Keep the orbit point near the player, catching up late; feel a landing.
+func _follow_pivot(delta: float) -> void:
+	var at: Vector3 = target.global_position + Vector3(0.0, FOLLOW_HEIGHT, 0.0)
+	if not _pivot_set or mode == Mode.SEATED:
+		_pivot = at
+		_pivot_set = true
+	var flat: float = 1.0 - exp(-FOLLOW_CATCH_UP * delta)
+	_pivot.x = lerpf(_pivot.x, at.x, flat)
+	_pivot.z = lerpf(_pivot.z, at.z, flat)
+	_pivot.y = lerpf(_pivot.y, at.y, 1.0 - exp(-FOLLOW_CATCH_UP_HEIGHT * delta))
+	var behind: Vector3 = _pivot - at
+	if behind.length() > FOLLOW_SLACK:
+		_pivot = at + behind.normalized() * FOLLOW_SLACK
+
+	var on_floor: bool = target.is_on_floor() or target.seated
+	if on_floor and not _was_on_floor:
+		_dip_speed -= clampf(-_fall, 0.0, 14.0) * LAND_DIP * DIP_FAST
+	_was_on_floor = on_floor
+	_fall = target.velocity.y
+	_dip_speed += (-_dip * DIP_FAST * DIP_FAST - _dip_speed * 2.0 * DIP_RING * DIP_FAST) * delta
+	_dip += _dip_speed * delta
+	var pace: float = Vector2(target.velocity.x, target.velocity.z).length() / Player.WALK_SPEED
+	var wide: float = clampf(pace, 0.0, 1.2) * SPEED_FOV if mode == Mode.FOLLOW else 0.0
+	_speed_fov = lerpf(_speed_fov, wide, 1.0 - exp(-3.0 * delta))
 
 
 ## Sit the camera at `view`, a transform that looks where it should: out over
@@ -99,9 +168,11 @@ func enter_seated(view: Transform3D, fov: float = BASE_FOV, steady: float = 0.0)
 func enter_follow(facing_yaw: float) -> void:
 	mode = Mode.FOLLOW
 	yaw = facing_yaw
-	pitch = -0.22
+	pitch = FOLLOW_PITCH
 	_wanted_fov = BASE_FOV
 	_wanted_steady = 0.0
+	_hold = SMOOTHING
+	_pivot_set = false
 
 
 ## Be where the view wants the camera on the next frame, without gliding
@@ -110,20 +181,24 @@ func snap() -> void:
 	_snap = true
 
 
-func _follow_goal() -> Transform3D:
-	var pivot: Vector3 = target.global_position + Vector3(0.0, FOLLOW_HEIGHT, 0.0)
+func _follow_goal(delta: float) -> Transform3D:
+	var pivot: Vector3 = _pivot + Vector3(0.0, _dip, 0.0)
 	var orbit: Basis = Basis.from_euler(Vector3(pitch, yaw, 0.0))
-	var wanted: Vector3 = pivot + orbit * Vector3(0.0, 0.0, FOLLOW_DISTANCE)
+	var out: Vector3 = orbit * Vector3(0.0, 0.0, 1.0)
 
-	# Pull the camera in front of anything between it and the player.
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(pivot, wanted)
-	query.exclude = [target.get_rid()]
+	# Pull the camera in front of anything between it and the player: in at
+	# once, back out gently.
+	var reach: float = FOLLOW_DISTANCE
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		pivot, pivot + out * FOLLOW_DISTANCE
+	)
+	query.collision_mask = BLOCKS_VIEW
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		var hit_position: Vector3 = hit["position"]
-		var reach: float = maxf(pivot.distance_to(hit_position) - WALL_MARGIN, 0.4)
-		wanted = pivot + (wanted - pivot).normalized() * reach
-	return Transform3D(orbit, wanted)
+		reach = maxf(pivot.distance_to(hit_position) - WALL_MARGIN, 0.4)
+	_reach = minf(reach, _reach + REACH_BACK * delta)
+	return Transform3D(orbit, pivot + out * _reach)
 
 
 func _seated_goal() -> Transform3D:

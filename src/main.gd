@@ -48,6 +48,11 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var near: Focusable = nearest_in_reach()
+	# The player glances at whatever they could use from here.
+	if near != null and focused == null:
+		player.body.watch(near.global_position + Vector3(0.0, 1.0, 0.0))
+	else:
+		player.body.look_around()
 	if focused != null:
 		hud.set_prompt(focused.hint())
 	elif near != null:

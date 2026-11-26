@@ -39,13 +39,13 @@ It is a reference for feel and for how much character a few plain shapes can car
 
 ### A. The creature kit, and the player
 
-- [ ] A kit for building a creature from data, in a new `src/creature/`: a recipe (body segments and their shapes and sizes, how many legs and how long, arms, how many eyes and where, extras such as noses, antennae, tails, colours) and a node that builds itself from a recipe out of primitives.
-- [ ] Procedural animation shared by every creature: noodle limbs that bend and stretch, a walk driven by speed and turning (feet that step, a body that bobs and leans), idling that is never still, eyes that look at things and blink, squash and stretch on landing and stopping.
-- [ ] Random recipes from a seed and a set of ranges. The ranges are data in one place, easy for the user to widen or narrow.
-- [ ] A line-up scene for looking at them (`dev/`): a row or grid of creatures from consecutive seeds, standing and walking on the spot, for `tools/shot.sh`. This is how the user and agents browse what the ranges produce.
-- [ ] The player is one fixed recipe: a goofy humanoid, two legs, two long arms, our own design. It replaces `PlayerBody`.
-- [ ] Walking and the camera get the Big Walk question asked of them: acceleration, turning, how the body leans and the legs keep up, what the camera does when you start, stop, turn and jump. Controls stay as they are (see `Controls`).
-- [ ] Sitting at the booth and standing at an instrument still work; the body is still hidden while focused on an instrument.
+- [x] A kit for building a creature from data, in a new `src/creature/`: a recipe (body segments and their shapes and sizes, how many legs and how long, arms, how many eyes and where, extras such as noses, antennae, tails, colours) and a node that builds itself from a recipe out of primitives.
+- [x] Procedural animation shared by every creature: noodle limbs that bend and stretch, a walk driven by speed and turning (feet that step, a body that bobs and leans), idling that is never still, eyes that look at things and blink, squash and stretch on landing and stopping.
+- [x] Random recipes from a seed and a set of ranges. The ranges are data in one place, easy for the user to widen or narrow.
+- [x] A line-up scene for looking at them (`dev/`): a row or grid of creatures from consecutive seeds, standing and walking on the spot, for `tools/shot.sh`. This is how the user and agents browse what the ranges produce.
+- [x] The player is one fixed recipe: a goofy humanoid, two legs, two long arms, our own design. It replaces `PlayerBody`.
+- [x] Walking and the camera get the Big Walk question asked of them: acceleration, turning, how the body leans and the legs keep up, what the camera does when you start, stop, turn and jump. Controls stay as they are (see `Controls`).
+- [x] Sitting at the booth and standing at an instrument still work; the body is still hidden while focused on an instrument.
 
 ### B. Fingers at the instruments, and the red button
 
@@ -64,6 +64,173 @@ After A, on its kit.
 - [ ] They notice the player in small ways: eyes follow, a step aside when walked into. No talking, no dialogue, no personalities yet.
 - [ ] The foundation for a huge crowd: measure how many the room can hold (frame time with 30, 100 and 300 aliens, hidden window, same machine) and write down the numbers and what would have to change for thousands.
 
+### D. Grabbing, and things to grab
+
+After A, on its player. Added 2026-11-26 from the user's second message:
+
+> "The way characters in big walk grab object is so fucking funny on itself that you grabbing things from the world is a great feature because it's instantly funny. How they put it above its head with rapid movements, it just fucking works. I want that. Put a few things in the world like a disco ball, a plastic chair, random stuff, and let me grab them like that and release it somewhere. Also we need real physics for those objects because dropping them and having a real world feeling of throwing an object with that size and that weight could have some hilarious moment, specially if the NPCs and rest of the world also collide in a realistic way."
+
+- [ ] Things in the room to grab, all built from primitives, each a real rigid body with a believable size, weight, friction and bounce: a disco ball, a plastic chair, and a handful of other party junk of clearly different sizes and weights. They collide with the room, with each other and with the player.
+- [ ] Grabbing the Big Walk way: both noodle arms shoot out to the thing, snatch it and whip it up over the head with rapid movement, and it is carried there. Find out exactly how Big Walk does it (the reach, the snatch, how the held thing wobbles, how walking changes) before deciding anything.
+- [ ] Letting go: put it down, drop it, or throw it, and the throw must feel like that size and that weight (a chair tumbles and clatters, a disco ball thuds and rolls, something light floats off). Heavy things should show in the body carrying them.
+- [ ] Gravity is one thing for the whole world, and can change: anything that falls reads the world's gravity every physics frame, never a constant of its own, so that lowering it makes the player, the things (and later the aliens) float together. A sandbox control turns it down to low and to almost nothing and back, smoothly.
+- [ ] Sandbox controls (keys shown in the hints): make another random thing appear, change gravity, put everything back. The room is the user's playground for trying these mechanics; it is not a level.
+- [ ] Cost: resting things must sleep; measure the frame time with 50 and 200 things in the room and write the numbers down.
+
+### E. Everything together
+
+After C and D.
+
+> "Real physics simulation would be insane, I picture a half time with a low gravity effect and everybody, the player, the aliens, the objects fly around like in 0 gravity for a minute, in sync with the music."
+
+- [ ] Aliens are part of the physical world: a thrown chair knocks one back or over and it gets up again, they push and are pushed, they shove things that roll into them.
+- [ ] The low-gravity moment: on a sandbox control, everybody and everything lifts off and drifts, moving with the music (pulses on the kick, a slow turn with the bar), and comes down again. How a song asks for it (a half-time section) comes later, when songs have sections; build it so that is one call.
+- [ ] Whether an alien can be grabbed and carried like any other thing: try it if it is cheap, because it would be funny.
+
+## The crowd of thousands
+
+The far goal is a rave with thousands of aliens, effects, lights and things lying around, so nothing here may assume a small room.
+
+- A creature must be cheap when nobody is close: few nodes, few draw calls, animation that can run in a shader or be skipped at a distance.
+- A full physical body for each of thousands is not affordable. The plan to keep open: aliens are cheap dancers by default and become physical only when something happens to them (hit, grabbed, floating near the player).
+- The user wants "all those textbook performance tricks, like pools, make the physical objects only when needed, reuse stuff": things and creatures come from pools and are reused instead of made and freed, meshes and materials are shared between instances, and whatever is far away or not looked at does less work.
+- Each package measures what it adds and writes the numbers in this spec. Nobody optimises blind, and nobody builds the thousand-alien version yet.
+
+## As built by package A
+
+The kit is `src/creature/`, the player is `src/player/`, the line-up is `dev/lineup.tscn`.
+
+### How a creature is put together
+
+A `CreatureRecipe` is plain data, and a `Creature` (a `Node3D`) builds itself from one and never changes it. The creature stands on its origin and faces -Z.
+
+- **The body** is a stack of `Segment`s, the hips first and the head last. Each is one of four shapes (`BALL`, `PILL`, `BOX`, `DRUM`) stretched to a size, with a `taper` (a tapered ball is an egg or a pear, a tapered drum a cone), how far it sinks into the one under it, and optionally its lower part in the second colour (trousers).
+- **Legs**: how many, how long, how thick, how bent standing, how wide the stance, knees forwards or sideways, the size of a foot. **Arms**: how many (pairs), length, thickness, hand size, which segment they grow from and how high.
+- **The face** is on the last segment: how many eyes and their layout (`ROW`, `STACK`, `RING`, `STALKS`), size, how far they stand out, pupil size, sleepy lids, how wall-eyed; a mouth, a nose (`BUTTON`, `CONE`, `TRUNK`), ears (`HORNS`, `BALLS`).
+- **Extras**: antennae with a bobble, a tail, headphones with a dangling lead.
+- **Colours**: skin, a second colour, an accent, the eyes' white and dark, and `glow` (how much it shines by itself, so it reads in a dark room).
+- **How it carries itself**: `bounce`, `floppy`, `pace`, `swagger`, `twitchy`. These scale the shared animation; they are not a dance.
+
+Everything is drawn with four shared meshes and three shared shader materials (`shaders/creature_blob`, `creature_noodle`, `creature_eye`); what differs between parts (colour, taper, how a noodle bends, where an eye looks, how far its lids are shut) is a per-instance shader parameter. A noodle is one straight tube that its shader bends into an arc between two points (`CreatureParts.bend`): bowed when the ends are nearer than its length, stretched and thinned when they are further. An eye is one ball: the pupil, the highlight and the lids (in the skin colour) are drawn by its shader.
+
+`recipe.to_dict()` and `CreatureRecipe.from_dict()` turn a recipe into plain values and back (`var_to_str` writes it as text), for something that must look the same even after the ranges have changed.
+
+### A creature from a seed, and the ranges
+
+```gdscript
+var alien: Creature = Creature.new(CreatureMaker.random(42))
+add_child(alien)
+```
+
+The same seed gives the same creature. What can come out is decided by **`src/creature/creature_ranges.gd`**, and that is the one file to edit: every entry is either a range (`Vector2(least, most)`) or a bag (`[1, 2, 2, 3]`, where a value written more often comes up more often). Most sizes are given against another part (a leg's thickness against the hips' width). `CreatureMaker.random(seed, ranges)` takes a `CreatureRanges` of your own for a different population; `ranges.problems(recipe)` says what in a recipe is outside them.
+
+### The animation every creature shares
+
+Move and turn the node however you like and the creature works the rest out from how its origin moved: feet are planted in the world and step, on a walk clock, to where they will be needed (they never slide; a foot left out of place is moved back when the creature stands still); the hips dip on every footfall and shift over the standing foot; the body leans into speeding up, braking and turning on a spring, and the top of the stack follows late; hands follow their targets on springs in the world, so they are left behind and catch up; antennae, tails and the like swing against the body. Standing, it breathes, shifts its weight, looks around and blinks.
+
+What its owner may tell it:
+
+| | |
+|---|---|
+| `airborne` | Off the floor. The legs tuck up, and after about half a second in the air start to run on nothing, slower and slower; arms rise; landing squashes by how fast it came down. |
+| `seated`, `seat_height` | Sitting: the hips rest at that height and the legs dangle (or reach the floor in front, if they are long enough). |
+| `treadmill` | A velocity in its own space: it walks on the spot as if moving at it. |
+| `watch(point)`, `look_around()` | Look at a point in the world with the head and the eyes, or go back to looking about. |
+| `reach(hand, point)`, `release(hand)` | See "Driving the hands". |
+| `add_motion(motion)`, `remove_motion(motion)` | See "Layering motion". |
+| `set_glow(value)` | How brightly it shines by itself (the recipe's `glow` is where it starts). |
+| `self_driven` | True: it animates itself every frame. False: call `advance(delta)` yourself, as `Player` does from its physics frame. |
+| `update_every` | Animate only every so many frames (2 halves the cost). |
+| `settle()` | Forget all motion and stand at rest: after putting it somewhere. Moving it more than two metres in a frame does this by itself. |
+
+Readable: `velocity`, `speed`, `walk` (0 to 1), `turn_rate`, `hand_position(i)`, `foot_position(i)`, `foot_lifted(i)`, `shoulder(i)`, `crown()`, `arm_count()`, `leg_count()`, `recipe`.
+
+### Layering motion (for the aliens' dances)
+
+A dance is a `CreatureMotion`: extend it, override `apply(pose, creature, delta)`, and add to the `CreaturePose` it is handed. The pose starts empty every frame; the creature then moves towards the result on its own springs, so whatever a motion asks for arrives with lag, overshoot and wobble for free, and walking, breathing and looking carry on underneath.
+
+```gdscript
+class_name Bounce
+extends CreatureMotion
+
+func apply(pose: CreaturePose, creature: Creature, _delta: float) -> void:
+	var down: float = sin(Music.beat_phase * TAU) * amount
+	pose.hips.y -= 0.05 * down      # the hips
+	pose.roll += 0.1 * down         # lean to its right
+	pose.hands[0].y += 0.4          # a hand in the air
+	pose.feet[1].y += 0.1 * maxf(down, 0.0)  # tap a foot
+```
+
+A motion shared by creatures of all shapes checks `pose.hands.size()` and `pose.feet.size()` before it writes to them. The pose has: `hips` (an offset), `pitch`, `roll`, `twist`, `squash`, the head's `nod`, `turn`, `tilt`, an offset for each hand (`hands`), a place for each hand to go instead (`reach(hand, point, pull)`), an offset for each foot (`feet`), `lids` and `mouth`. All in the creature's own space. `BeatBob` (`src/creature/beat_bob.gd`) is the smallest example, and is what the player does when the music plays. A motion must not keep the creature (the creature keeps the motion); one motion with no state of its own can be shared by many creatures.
+
+### Driving the hands (for grabbing)
+
+`creature.reach(hand, point)` sends that hand (0 the left, 1 the right) to a point in the world and holds it there; the arm stretches as far as it must, with no limit. It gets there in about a tenth of a second and does not overshoot, as Big Walk's arms do. Call it again whenever the point moves (every physics frame for a thing being carried). `creature.release(hand)` (or `release()` for all) lets it go: the hand recoils up and out, then settles into its swing. `is_reaching(hand)` and `hand_position(hand)` say where things are. The rest of the body carries on: it walks, leans and jumps with its hands held where they were told. A motion can do the same softly with `pose.reach(hand, point_in_its_own_space, pull)`, which is how the hands come to rest on the groovebox at the booth.
+
+### The line-up
+
+```
+tools/shot.sh res://dev/lineup.tscn
+tools/shot.sh --realtime --frames 120 --arg lineup-seed=200 --arg lineup-count=40 res://dev/lineup.tscn
+tools/shot.sh --arg lineup-player --arg lineup-walk=all res://dev/lineup.tscn
+tools/shot.sh --realtime --arg lineup-stage=side --input 30:move_right+,90:move_right-,120:jump --frames 40,60,125 res://dev/lineup.tscn
+```
+
+A grid of creatures from consecutive seeds, each with its seed under it, every other row walking on the spot, in plain light. `--arg name=value` is new in `tools/shot.sh` and hands the scene `--name=value`. The line-up reads `lineup-seed`, `lineup-count`, `lineup-columns`, `lineup-walk=none|rows|all`, `lineup-turn=DEGREES`, `lineup-close`, `lineup-sit`, `lineup-player` (the player from the front, the side and the back), `lineup-stage=side|front|back` (the real `Player` on a tiled floor with a camera beside it, driven by `--input`: how it starts, stops, turns and jumps), `lineup-gravity=0.2` (the stage's gravity against normal) and `lineup-measure` (writes frame time, draw calls and nodes to `.shots/lineup_measure.txt`). The defaults are constants at the top of `dev/lineup.gd`.
+
+### What a creature costs
+
+Measured in the line-up on this machine, hidden window, 1280 by 720, one shadowed sun, half of them walking:
+
+| Creatures | Frame | Draw calls | Nodes |
+|---|---|---|---|
+| 1 | 0.5 ms | 21 | 32 |
+| 30 | 2.2 ms | 100 | 732 |
+| 100 | 4.7 ms | 256 | 2361 |
+| 300 | 16.7 ms | 647 | 7209 |
+
+- A creature is about 23 nodes, 20 of them drawn (from 300 random ones; the player is 22), and about 8,000 triangles before shadows.
+- Its animation is about 35 microseconds of GDScript a frame: 10.5 ms for 300. **That is the limit today**, not the drawing: parts that share a mesh and a material are drawn together, so 300 creatures are about 650 draw calls.
+- Every part uses per-instance shader parameters, and the engine has a fixed buffer for those: `rendering/limits/global_shader_variables/buffer_size` in `project.godot`, raised to 262144 (about 16,000 parts, 800 creatures). With the default the 300th creature's parts fail to draw and the engine prints errors.
+
+For thousands, in the order I would try: (1) animate far creatures less often (`update_every`, or `self_driven = false` and a manager that calls `advance` on a budget) and not at all off screen; (2) simpler meshes at a distance, and no shadows from small parts; (3) for the far crowd, no nodes at all: one `MultiMesh` per mesh with the recipe's sizes and colours as instance data and the dance done in the vertex shader from a beat phase, keeping real `Creature`s only near the player. The recipe is plain data so that both can be built from the same one. None of this is built.
+
+### The player
+
+`PlayerBody` (`src/player/player_body.gd`) is a `Creature` from one hand-written recipe, `PlayerBody.design()`: an orange pear in blue shorts on short bandy legs with big pale shoes, a wide head with two close-set eyes that stand up out of it, headphones with a lead that swings, and two long noodle arms with big hands that hang to its ankles. No nose, no mouth. `PlayerBody.SKIN` is still the colour the hands at the instruments use.
+
+`Player` steers plainly (the velocity goes straight to where the keys point: 4.2 m/s, up to speed in about 0.2 s, a short slide to a stop) and the body does the comedy: it lunges into a start with its arms left behind, rears back and throws its arms forward on a stop, leans into a turn, and its arms stream out behind at a run. A steady walk is calm, as in Big Walk: nearly upright, a small bob.
+
+- **Jump**: at once, no wind-up. Counts if pressed up to 0.12 s before landing or 0.1 s after walking off an edge; letting go early cuts it short. The body stretches on the way up, tucks its legs, its arms trail and then fly up, and it squashes on landing.
+- **Gravity is the world's**: `Player` reads `get_gravity()` every physics frame and multiplies it by `GRAVITY_FEEL` (2.25, which gives the old snappy jump at normal gravity). Turn the world's gravity down and the jump goes floaty by itself; walking does not change. At a quarter of normal gravity a jump is four times as high and long (tested). At zero gravity a jump never comes down: something else has to bring the player back.
+- **Physics is Jolt** (`physics/3d/physics_engine` in `project.godot`). Nothing misbehaved: the capsule on the floor, walls, the booth's seat and the instruments' standing spots all work as before, and every existing test passes on it. The room has no stairs or edges to try.
+- **At the booth** the body sits on the stool with its legs dangling and its hands on the groovebox, tapping on alternate steps. **At an instrument** it is hidden, as before.
+- **Near a piece of gear** the player looks at it (`Main` calls `body.watch`).
+
+### The camera
+
+Still third person, still the mouse. On foot (`CameraRig`, `Mode.FOLLOW`): it turns with the mouse at once (it used to lag), sits 3 m behind the player (it was 4.6) and follows a little late, so they pull ahead setting off and it catches up when they stop; it hardly rises with a jump, so the jump is seen, and dips on landing; the lens opens 3 degrees at full speed. It stays in front of the room's walls but no longer pulls in for guests or gear in the way (a physics layer, `CameraRig.BLOCKS_VIEW`, that only the room's shell is on). The seated views, the glide between views and `PostFx.steady` are unchanged.
+
+### Decisions package A made
+
+All first guesses, none locked.
+
+- **The player's look**: orange (kept from the placeholder, and from the hands), shorts, headphones, no nose and no mouth, eyes close together. Two segments, not Big Walk's three balls, and no snout.
+- **Bouncier than Big Walk at the moments, calm in between.** Big Walk's body is deadpan and only its limbs snap. Ours squashes, leans and flails when it starts, stops, turns, jumps and lands, and walks calmly in between. Every amount is a constant at the top of `src/creature/creature.gd` (`LEAN_ACCEL`, `LEAN_TURN`, `FOOTFALL`, `WADDLE`, the springs).
+- **Arms stream behind at a run** instead of swinging by the sides or pumping at the chest.
+- **Walking speed 4.2 m/s**, about twice Big Walk's walk: the room is big and the instruments are far apart.
+- **No run button, no crouch**: the controls stayed as they were.
+- **The camera does not turn by itself** to get behind the player; the mouse owns it.
+- **The camera is nearer** (3 m), to see the character. Big Walk's footage suggests nearer still.
+- **The camera ignores guests and gear.** It used to jump in front of anything between it and the player, which with a crowd would be constant. Now a guest can stand between the camera and the player and hide them.
+- **The player glances at gear in reach.**
+- **Aliens' ranges** are wide on purpose: one to six legs, one to six eyes, up to four body segments, 30 cm to over 2 m tall.
+- **`PlayerBody` kept its name** so that `player.body` and `PlayerBody.SKIN` keep working for the instruments.
+
+### What nobody has verified
+
+Nobody has steered it by hand. Whether walking feels responsive, whether the camera's lag and nearness are pleasant with a real mouse, whether the body's wobble is funny or tiring after ten minutes: all judged from still frames a few frames apart. The low-gravity jump has been seen in stills and tested for height and length only.
+
 ## Status
 
-Nothing built yet.
+- 2026-11-26: package A done (the creature kit, the line-up, the player, walking and the camera). See "As built by package A".

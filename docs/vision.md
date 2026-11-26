@@ -71,6 +71,10 @@ Shortcuts taken to get there, none of them decisions:
 - A wacky alien party theme, with wacky characters and environments.
 - A song you can play back, share or download at the end.
 - Using a hardware MIDI controller.
+- Grabbing things is funny in itself (the Big Walk way, up over the head with rapid movements), with real physics for throwing and dropping. Later, things lying around the party to interact with could become side quests.
+- A half-time section with low gravity: the player, the aliens and the objects all float for a minute, in sync with the music.
+- The current room as a sandbox: "not like a real level for player, but a sandbox for personal use and exploration to get ideas to keep improving those mechanics".
+- A last level like a huge Burning Man rave: thousands of aliens dancing, effects, shaders, lights, objects everywhere. Performance has to be kept in mind from now on.
 - A laptop as gear, with the big picture: you build bars and patterns on the instruments, and arrange the song, mix and start a new song on the laptop.
 
 ### A game loop the user came to on 2026-11-26

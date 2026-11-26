@@ -35,10 +35,13 @@ The **core groovebox** grows with the engine: an engine feature is not done unti
 | 2 | Real notes and a lo-fi-capable groovebox | `docs/specs/02-notes-and-lofi.md` | built; the user has not played it yet |
 | 3 | Gear in the world: the drum machine and the synth keyboard as objects you walk to and use | `docs/specs/03-gear-in-the-world.md` | built; the user has not played it yet |
 | 4 | Characters, and how it feels to move: the player, alien guests, walking, camera, animation | `docs/specs/04-characters.md` | in progress |
+| 5 | Using the things found in the wild: patterns, sounds, instruments and effects you come back to the party with, and plug in | `docs/specs/05-cartridges.md` (draft from the brainstorm) | next: starts when iteration 4 is done, while the user playtests it |
 | later | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
 | later | Song sections: build, drop, half time; arranging | not written | later |
 
 The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-synced modulation (the wobble) and half time, which is why sound design and sections are on the list.
+
+**Iteration 5**, in the user's words (2026-11-26): whatever the game outside the party turns out to be (2D action, 3D exploring like Big Walk, both, more: not decided, and it does not matter here), "you come back to the party with stuff to use: MIDI patterns you can plug in an instrument and get a nice sound, maybe a drum loop or a sick bass line, you might come back with some instrument, a sick bass with a NES sound, a crazy lead synth, a cool arpeggio to plug in the keys, whatever: tools." "You can plug it in and expand the loop, start a fresh one, it doesn't matter, you have new stuff to use. And this stuff is dead easy, anyone that has no idea of music theory can use it." Examples: "a simple object I can plug in the keyboard and get a beautiful lofi chord progression with complex chord shapes", "a funky bass line I can plug and play and tweak a bit with the same instrument". Design it for a player who knows music, like the user; the helping sidekick for players who do not is left out. It is to be worked on while the user playtests iteration 4, after a brainstorm about how it works and feels.
 
 **Iteration 3** started as the user's wish for "the sickest most badass fantasy drum pattern gear that any drummer, producer, DJ, beat maker would love to use", and grew when they saw iteration 2's flat groovebox: instruments are to be objects in the room. The spec has both.
 
@@ -60,6 +63,8 @@ The order after iteration 3 is a proposal, not a decision. Dubstep needs tempo-s
 
 - 2026-11-26: a red NEW SONG button and a LENGTH button on both instruments (`9606359`). The user then played iteration 3: "for now the instruments are perfect", and they love the hands. Their feedback: the red button should clear only the instrument it is on; a whole new song belongs to a future piece of gear, a laptop with the big picture.
 - 2026-11-26: the user arrived at an idea for the game loop (in `docs/vision.md`, still an idea) and asked for iteration 4: characters, camera, walking and animation, with Big Walk as the north star. Specified and started.
+
+- 2026-11-26: iteration 4, package A done: a kit for creatures built in code from a recipe (`src/creature/`: a stack of blobs, noodle legs and arms, eyes that look and blink, noses, antennae, tails), random recipes from a seed inside ranges kept in one file, and a shared animation that works from how the creature is moved (feet that plant and step, a body that leans, squashes and settles, hands that lag and catch up) with a way to layer a dance on top. A line-up scene shows what the ranges produce. The player is one fixed recipe, an orange pear in shorts and headphones with arms to its ankles; walking, the jump and the follow camera were redone around it, gravity is read from the world, and 3D physics is Jolt. Verified by tests and by screenshots a few frames apart. Nobody has steered it by hand: how it feels is the user's to judge. Next: C (aliens) and D (grabbing) on this kit; see "As built by package A" in the spec.
 
 ## Phase 2: real levels (later)
 

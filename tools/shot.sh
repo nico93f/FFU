@@ -26,6 +26,10 @@
 #                                          button: it turns the camera
 #   tools/shot.sh --realtime               run at real speed, so the music and
 #                                          the picture stay in step
+#   tools/shot.sh --arg lineup-seed=200 res://dev/lineup.tscn
+#                                          `--arg name=value` hands the scene
+#                                          `--name=value`; the line-up of
+#                                          creatures reads a few (dev/lineup.gd)
 #
 # Runs at a fixed 60 fps timestep with vsync off, so frame N is always the same
 # moment in game time and a run takes far less than real time. Prints the path
@@ -51,6 +55,7 @@ frames="30"
 out=".shots"
 scene=""
 input=""
+extra=()
 visible=0
 realtime=0
 while [[ $# -gt 0 ]]; do
@@ -58,9 +63,10 @@ while [[ $# -gt 0 ]]; do
 		--frames) frames="$2"; shift 2 ;;
 		--out) out="$2"; shift 2 ;;
 		--input) input="$2"; shift 2 ;;
+		--arg) extra+=("--$2"); shift 2 ;;
 		--visible) visible=1; shift ;;
 		--realtime) realtime=1; shift ;;
-		-h | --help) sed -n '2,43p' "$0"; exit 0 ;;
+		-h | --help) sed -n '2,47p' "$0"; exit 0 ;;
 		*) scene="$1"; shift ;;
 	esac
 done
@@ -79,6 +85,7 @@ fi
 [[ -n "$scene" ]] && cmd+=("$scene")
 cmd+=(-- "--shot-dir=$out" "--shot-frames=$frames")
 [[ -n "$input" ]] && cmd+=("--shot-input=$input")
+cmd+=("${extra[@]}")
 
 # Hyprland starts the hidden run, so it is not a child of this script. A small
 # generated script writes the log and exit code to files this one waits for.
