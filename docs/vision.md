@@ -67,9 +67,23 @@ Shortcuts taken to get there, none of them decisions:
 - A song you can play back, share or download at the end.
 - Using a hardware MIDI controller.
 
+### A game loop the user came to on 2026-11-26
+
+The user's words after a long chat: "I think I got it. I have the full vision for the game loop." Still an idea until they say it is decided, and no work on it starts until they ask: the core comes first.
+
+- **Two halves.** The party is what exists now: a good-looking 3D party you are in, where you play live, use effects and build loops. Outside it you fight enemies in a 2D roguelike "like Hades or Cult of the Lamb".
+- **Runs feed the party.** Each level is randomly generated "but with a structure that lets you build the next part of the section of the song". Levels give you sounds, MIDI patterns, effects: different hat patterns, kick patterns, kick sounds. They are laid out so you get what you need, "but also each player and each run will sound and feel different and you need to make music with what you got".
+- **Bosses** give "sick fx that completely transform the party for a few seconds".
+- Thoughts from the same chat that led here, looser:
+  - The game cannot judge whether a beat is good, and should not try. It can tell whether the music is changing and staying fresh, like a live DJ set.
+  - Wacky things going on all over an alien party (bathroom, reception, bar, dance floor) that pull you around to keep it alive. If this ever exists it is real game design, not filler mini-games.
+  - Enemies that each match a sound, possibly thousands of them; beating one gives you its sound.
+  - Gear that limits what you can do, so someone with no music theory can press buttons, feel it and not sound awful, and so the game can steer how a song builds. The mother groovebox is the far, unlocked end for experienced players.
+  - Using the sounds bundled with Ableton Live in the game looks not allowed (they may not be passed on as playable sounds); sounds would come from our own engine.
+
 ## Open
 
-- What pushes back. There is no game loop yet and none is wanted until the groovebox and the reactive world feel good.
+- What pushes back. The user has an idea for the game loop (above); nothing of it is to be built until the groovebox and the reactive world feel good and they ask for it.
 
 ## Inspirations
 
