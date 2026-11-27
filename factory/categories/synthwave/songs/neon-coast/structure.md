@@ -1,6 +1,6 @@
 # Neon coast: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
+**The plan F0 wrote** (iteration 7, package F0, 2026-11-27), **pressed by package F** (2026-11-28): the full song is `song.json` beside this file (the loop is `loop.json`), made by `full_session.py`; `notes.md` says how it was judged. Where the song differs from the plan: the verse also mutes the gated clap with the arp (bars 1 to 8; verse 2 bars 1 to 4); the pre-chorus's riser is HIGHS IN over its last two bars (the lane goes to 0.7, not 0.3); the bridge's first eight bars are the pad and the arp in the clear (LOWS held hid the new chords), with the echo thrown on bar 8's last beat and HIGHS IN over bars 15 and 16 in place of LOWS going out; the last chorus is a copy of the chorus with four on the floor (CHORUS 2); the outro keeps FROM A LOOP's crash on its bar 1; no ECHO send on the arp (a lane cannot reach a track's knob). How to read the plan: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
 
 | | |
 |---|---|

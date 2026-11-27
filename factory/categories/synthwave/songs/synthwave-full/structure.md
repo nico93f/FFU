@@ -1,6 +1,6 @@
 # Synthwave, full: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. It extends the shipped `songs/synthwave.json` (made by `tools/make_songs.py`), which stays as it is; the full song is to be saved here as `song.json`. Nothing in it has been pressed or heard. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
+**The plan F0 wrote** (iteration 7, package F0, 2026-11-27), **pressed by package F** (2026-11-28): the full song is `song.json` beside this file, made by `full_session.py`; `notes.md` says how it was judged. Where the song differs from the plan: the verse's bass is half notes on the loop's roots (the pump only in the choruses), which the plan did not have; the break's first eight bars are clear (no LOWS held), with the echo thrown on bar 8's last beat and HIGHS IN over bars 15 and 16; the outro keeps the hats to bar 4 and FROM A LOOP's crash on its bar 1. How to read the plan: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
 
 | | |
 |---|---|
