@@ -13,8 +13,12 @@ extends Node3D
 ## - the seven chords, each a block in its colour with its number and name,
 ##   the one being heard framed;
 ## - ten named progressions, five lo-fi and five house;
-## - SLOWER, PLAY (the space bar) and FASTER;
+## - SLOWER, PLAY (the space bar) and FASTER, between two rockers: NOW / BAR
+##   for the named progressions, and the screen's page, CHORDS / ARRANGE;
 ## - the trackpad, which is the tempo too: drag it, or tap it in time.
+##
+## On the ARRANGE page the screen is a touchscreen: its parts
+## (`ScreenSpot`s, made by `ArrangePage`) lie on `surface`, over the glass.
 ##
 ## Its origin is on the floor in the middle of the table, the player on its
 ## +Z side. The keys lie on `deck`, the top of the laptop: its origin is the
@@ -92,6 +96,8 @@ var chord_keys: Array[GearProgression.Block] = []
 var named_keys: Array[GearButton] = []
 var deck: Node3D
 var lid: Node3D
+## What the ARRANGE page's spots lie on: the screen's glass, in its space.
+var surface: Node3D
 ## The mark under the bar the next chord goes into.
 var cursor_mark: MeshInstance3D
 
@@ -99,6 +105,7 @@ var _laptop: StudioLaptop
 var _buttons: Dictionary[String, GearButton] = {}
 var _pad: Pad
 var _landing: GearProgression.Switch
+var _page_switch: GearProgression.Switch
 var _glow: OmniLight3D
 var _screen_light: OmniLight3D
 var _strip_light: StandardMaterial3D
@@ -161,6 +168,10 @@ func _process(delta: float) -> void:
 	play.light(Gear.GO, 0.45 + pulse * 0.5 if music.playing else 0.12)
 	_light_pad()
 	_light_landing(delta)
+	_light_page(delta)
+	var arranging: bool = _laptop.page == StudioLaptop.ARRANGE_PAGE
+	if surface.visible != arranging:
+		surface.visible = arranging
 	_place_mark(pulse)
 	_light_back(music, heard >= 0, pulse)
 	var tint_now: Color = Chord.color_of(heard) if heard >= 0 else PLAIN_LIGHT
@@ -188,6 +199,22 @@ func rename_chords() -> void:
 ## A key by its id (not the chords, the named progressions or the pad).
 func button(id: String) -> GearButton:
 	return _buttons.get(id)
+
+
+## The middle of the screen's picture, in the instrument's space.
+static func screen_middle() -> Vector3:
+	var on_lid: Vector3 = Vector3(0.0, GearScreen.THICKNESS * 0.5, -LID.z / 2.0)
+	return _lid_origin() + Basis(Vector3.RIGHT, LID_OPEN) * on_lid
+
+
+## The way the screen faces, in the instrument's space.
+static func screen_facing() -> Vector3:
+	return Basis(Vector3.RIGHT, LID_OPEN) * Vector3.UP
+
+
+## Where the lid's hinge is, in the instrument's space.
+static func _lid_origin() -> Vector3:
+	return Vector3(0.0, TOP, BASE_Z - BASE.z / 2.0)
 
 
 # --- lighting ---
@@ -372,6 +399,7 @@ func _build_play_row() -> void:
 		_buttons[id] = key
 		_hint(StudioLaptop.KEY_HINTS[id], Vector2(side * offset, ROW_PLAY + 0.043))
 	_build_landing(-offset - TEMPO_KEY.x / 2.0 - 0.1)
+	_build_page_switch(offset + TEMPO_KEY.x / 2.0 + 0.1)
 	_pad = Pad.new(StudioLaptop.PAD_ID)
 	_laptop.add_part(_pad, deck, Vector3(0.0, 0.0, PAD_Z))
 	var words: Array[Array] = [["TEMPO", -0.03, 0.014], ["DRAG IT, OR TAP IT IN TIME", 0.01, 0.009]]
@@ -394,6 +422,34 @@ func _build_landing(x: float) -> void:
 		deck, "NAMED ONES\nLAND", Vector2(x - 0.052, ROW_PLAY), GearLook.INK, -1, CAPTION_LETTERS
 	)
 	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+## The screen's page: a rocker like the other, CHORDS on its far half,
+## ARRANGE on its near half.
+func _build_page_switch(x: float) -> void:
+	_page_switch = GearProgression.Switch.new(StudioLaptop.PAGE_ID)
+	_page_switch.song_word.text = "CHORDS"
+	_page_switch.own_word.text = "ARRANGE"
+	for word: Label3D in [_page_switch.song_word, _page_switch.own_word]:
+		word.pixel_size *= 0.8
+	_laptop.add_part(_page_switch, deck, Vector3(x, 0.0, ROW_PLAY))
+	_hint(StudioLaptop.KEY_HINTS[StudioLaptop.PAGE_ID], Vector2(x, ROW_PLAY + 0.043))
+	var words: Label3D = GearLook.print_at(
+		deck, "THE\nSCREEN", Vector2(x + 0.052, ROW_PLAY), GearLook.INK, 1, CAPTION_LETTERS
+	)
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+func _light_page(delta: float) -> void:
+	var arranging: bool = _laptop.page == StudioLaptop.ARRANGE_PAGE
+	var lit: Color = ArrangeScreen.LOOP_TINT
+	var unlit: Color = Color(GearLook.INK, 0.35)
+	_page_switch.song_word.modulate = unlit if arranging else GearProgression.SONG_LIGHT
+	_page_switch.own_word.modulate = lit if arranging else unlit
+	_page_switch.cap.rotation.x = GearProgression.ROCK if arranging else -GearProgression.ROCK
+	var down: float = GearProgression.SWITCH.y / 2.0 - (TRAVEL if _page_switch.held else 0.0)
+	_page_switch.cap.position.y = move_toward(_page_switch.cap.position.y, down, SPEED * delta)
+	GearLook.light(_page_switch.paint, Color.WHITE, 0.25 if _page_switch.hovered else 0.0)
 
 
 ## The switch: tipped down on the one chosen, which is lit.
@@ -437,6 +493,11 @@ func _build_lid(face: Control) -> void:
 	var screen: GearScreen = GearScreen.new(SCREEN_SIZE, SCREEN_PIXELS, face)
 	screen.position = Vector3(0.0, GearScreen.THICKNESS * 0.5, -(LID.z - SCREEN_SIZE.y) / 2.0)
 	lid.add_child(screen)
+	surface = Node3D.new()
+	surface.position = screen.position
+	surface.visible = false
+	lid.add_child(surface)
+	_laptop.arrange.surface = surface
 	# The song's progression on its back, facing the room: read from there,
 	# so the first bar is on the room's left, the player's right.
 	for bar: int in Progression.MOST:
