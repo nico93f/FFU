@@ -345,12 +345,14 @@ See "As built by package D" below.
 
 ### E. Cartridges as objects (after A, B and C)
 
-- [ ] A cartridge is a thing in the room that you carry the Big Walk way and slam into a slot on its instrument: shape for its kind, colour for where it goes. In, it pours; out, it goes back to being a thing.
-- [ ] Over your head it quietly plays what it is, in time with the loop where you are (the party's or the studio's), so you hear it before plugging it in.
-- [ ] Empty cartridges are infinite (a box of them somewhere). An empty one in a slot saves what the instrument is doing, once. You name it, at the hardware.
-- [ ] The library: a shelf in the studio, as real objects with physics, where cartridges are stored and organised.
-- [ ] The party gets a keyboard for each synth part, and each instrument's `LENGTH` sets its own length.
-- [ ] A sandbox key drops random found cartridges into the room.
+- [x] A cartridge is a thing in the room that you carry the Big Walk way and slam into a slot on its instrument: shape for its kind, colour for where it goes. In, it pours; out, it goes back to being a thing.
+- [x] Over your head it quietly plays what it is, in time with the loop where you are (the party's or the studio's), so you hear it before plugging it in.
+- [x] Empty cartridges are infinite (a box of them somewhere). An empty one in a slot saves what the instrument is doing, once. You name it, at the hardware.
+- [x] The library: a shelf in the studio, as real objects with physics, where cartridges are stored and organised.
+- [x] The party gets a keyboard for each synth part, and each instrument's `LENGTH` sets its own length.
+- [x] A sandbox key drops random found cartridges into the room.
+
+See "As built by package E" below.
 
 ### F. The rack (after E)
 
@@ -597,9 +599,156 @@ All first guesses, made to have something to try; each is the user's to overturn
 
 Nobody has heard any of it or seen any of it move. The sounds were judged from spectrograms, waveforms and numbers (`tools/render.sh --press`), the pictures from still frames a second or two apart, the crowd's slow motion, freeze and spin-back from tests that read its clock. Whether each effect is a joy to hold, whether the timings feel musical (the sweeps, the half-speed slowdown, the stop's brake, the spin), whether the echo and the freeze are loud enough against the music, whether the gate's picture flickers too much, whether the camera over the laptop shows enough of the party, and whether the spin-back starting the song again is wanted: all the user's to say.
 
+## As built by package E
+
+Cartridges as things in the room: the slot on every instrument (the part F builds on), slamming in, pouring on the bar line, the one held up over the head playing, empties that are written and named, the library shelf in the studio, a keyboard for each part in the party, each instrument's own length, and a sandbox key for random finds. The new code is `src/cartridges/` (`Cartridges`, `CartridgeThing`, `CartridgeKinds`, `CartridgePool`, `CartridgeLabels`, `CartridgePreview`, `CartridgeShelf`, `BlankBox`) and `src/gear/gear_slot.gd` (`GearSlot`). Tests: `tests/test_slamming_cartridges.gd`. Nobody has played or heard any of it.
+
+### How it plays
+
+| | |
+|---|---|
+| **The shelf** | In the studio, against the wall at -X (`Studio.SHELF`). Every found cartridge (B's 37) and every one of the player's stands on it, label out, at the start: a board for each kind (the drum machine's at the bottom, then bass, keys, lead), lo-fi on the left half and house on the right as you face it, a sign along each board's edge; the player's own on the top ("YOURS"), more on the floor in front when the top is full. Real boards: put a cartridge down on it, knock them off, throw them. |
+| **F** at a cartridge | Grab it, as anything else: it whips overhead (Big Walk's lift). The hint names it: `F  grab Sunday morning Rhodes`. |
+| **Held overhead** | It plays, quietly, in time with the loop of where you are: the party's, or the studio's. In the studio, whose song is stopped to begin with, it plays alone at that song's tempo. Through the door it follows the other room's song. Lowered to the chest (F) or let go of, it stops. |
+| **R near an instrument** | Dropped, put down, thrown or kicked: if it comes within 1.3 m of an instrument's slot (`GearSlot.REACH`) it is pulled in and slammed home (0.11 s, faster and faster), the instrument jumps with a flash in its colour and its screen says the name and `drops in on the one`; on the next bar line it pours (every note, knob, the sound, the length; for drums the tempo, swing and kit too) and the screen says `IN`. With the loop stopped it goes in at once. A slot that is full has its old cartridge knocked out, up and over the player's side, by the new one. Near a slot that would take it, the hint says `R  drop it in`. |
+| **A wrong one** | Pulled to the lip, stopped, and spat back the way it came with a red flash and the instrument shaking its head. No message. A slot beckons (its mouth breathes) when what you carry would go in. |
+| **F at a cartridge in a slot** | Takes it out (it is a thing in the room like the rest). The instrument keeps what it was poured. |
+| **The crate of empties** | On the studio's back table (`Studio.TABLES[1]`): four grey empty cartridges standing in a crate that says `EMPTY CARTRIDGES   TAKE ONE`. Take one and another drops in 0.7 s later; it never runs out. |
+| **An empty one in a slot** | Pours nothing; the screen says `EMPTY CARTRIDGE  play something, then press WRITE`, the mouth glows white and the WRITE button beside it blinks. Focus on the instrument (E), play and change it as always, press **WRITE**: what the instrument holds is captured into the cartridge, once and for ever, saved as a file of the player's at once, and the grey shell becomes the instrument's colour with a crooked yellow sticker. |
+| **Naming** | Right after WRITE, the computer keyboard types: letters (Shift for capitals), digits, spaces, punctuation, Backspace to rub out, **Enter** to keep it (Esc too, without leaving). Nothing plays meanwhile. The name shows on the screen and, letter by letter, in pen on the cartridge's sticker. Nothing typed: it keeps the name it was written under, `My drums 1`. Leaving, pressing another part or pulling the cartridge out also keeps what was typed. WRITE again on a written cartridge does nothing. |
+| **C** on foot | Four random found cartridges of one genre that play together (a drum loop, a bass line, chords, a lead: B's `CartridgeFinds`) drop from above in front of the player. Sixteen at most lie about; the oldest go. |
+| **H** | Also puts every cartridge back on the shelf where it belongs (the player's new ones among them), empties the slots (the instruments keep what they were poured), fills the crate, and takes away what C dropped. |
+
+The hints' second line is now `T  new thing      Y  new alien      C  cartridges      G  gravity: normal      L  lift off`.
+
+### A cartridge as a thing
+
+- **`CartridgeThing`** (`extends Thing`): `cartridge` (B's data; null for an empty one), `slot` (the `GearSlot` it is in), `home` (its place on the shelf), `dropped` (by C), `flying` (seconds since it left the hands while a slot may catch it), `refused_by`. `is_blank()`, `hold_cartridge(c)` (what writing does: it changes kind where it is), `title()`, `called()` (what the hints call it). Made only by `CartridgePool` (`take_cartridge(cartridge, place)`), a `ThingPool` of its own with a cap of 600, so the junk's cap of 60 never takes a cartridge of the collection away.
+- **`CartridgeKinds`**: the `ThingKind` of a lane and a look (`for_cartridge(c)`, `named(lane, look)`). Shape for the kind: a synth part's is tall and narrow, 0.24 × 0.29 × 0.06 m, with grip ridges; a drum machine's wide and squat, 0.32 × 0.24 × 0.065, its top part narrower like an old console's. Colour for where it goes: the shell is its lane's colour in the song (`Song.layout()`: the kick's red for the drums, the bass's blue, the keys' teal, the lead's violet). The look: found ones a printed white label with a band of the shell's colour, the player's a crooked yellow sticker, empties grey with a blank label (one shape, synth-sized, that fits every slot). 0.5 kg, one box to collide, gold contacts on the back. Nine kinds in all, one mesh each, the one material every thing has.
+- **The name** (`CartridgeLabels`): every cartridge of a kind shares one mesh and one material, so the name is lettering (`Label3D`) lent to the cartridges near the player, the way the crowd lends bodies: `LENT` (36) labels, to the written cartridges within `NEAR` (4.2 m) of the player, nearest first, and always to the one in the hands. A lent label is a child of the cartridge, so it moves with it for nothing; who has one is looked at again every 0.15 s. Two lines: the name, wrapped to the label (in pen on the player's), and `BASS   LO-FI   4 BARS` under it.
+
+### The slot (`GearSlot`), for F
+
+A `Node3D`: a dark pod with a mouth on top lit in the colour of what it takes (warm white for several kinds), and on a flat in front of the mouth a WRITE button when an instrument puts it there. Its origin is the middle of the mouth, its +Y out of it, its +Z towards the player: a cartridge stands in it upright, sunk `SINK` (7.5 cm), its label to +Z.
+
+```gdscript
+var slot: GearSlot = GearSlot.new([Cartridge.BASS])      # the kinds it takes; [] is every kind
+slot.takes_blanks = true          # whether an empty one goes in (default)
+slot.music = Music                # pours into / writes from this; null: it only holds
+slot.into = func() -> int: ...    # the synth track a synth cartridge pours into (default: its own kind's)
+slot.writes_as = func() -> StringName: ...   # what an empty one is written as (default: the one kind it takes)
+slot.reach = 0.3                  # how near a cartridge must come to be caught (default 1.3 m)
+slot.host = some_node             # what jumps with the clunk (an instrument's body)
+add_child(slot)                   # it joins the group GearSlot.GROUP
+```
+
+- **Signals**: `went_in(thing)` (slammed home, before any pouring), `came_out(thing)` (grabbed out, knocked out, ejected, or `let_out`), `refused(thing)` (spat out), `poured(cartridge, bar)` (what went in took over the song as heard: `bar` counted like `SongPlayer.bar_count`, -1 if the loop was stopped), `written(cartridge)`.
+- **State**: `docked` (the `CartridgeThing` in it, or null), `pending` (the handover on its way, or -1), `is_pouring()`, `beckoning` (set by `Cartridges`), `naming` and `typed`, `went_in_at`, `poured_at`, `refused_at` (msec, for whatever lights itself by them).
+- **Calls**: `accepts(thing)`, `mouth()`, `can_catch(thing)`, `catch(thing)` (pull it in, or to the lip and spit it out), `insert(thing)` (in at once, no flight: for laying things out and tests), `let_out(thing)` (it was taken out), `eject()` (out, up and away), `write()` (an empty one in it captures `music`, saved to `Cartridge.save_dir`, named "My bass 3" until named; null if there is nothing to write), `rename(title)`, `start_naming()`, `type_key(event)`, `finish_naming()`, `draw(canvas, rect, big, small)` (for a screen: the name being typed, or a moment's banner), and `GearSlot.best_for(thing, slots)`, `GearSlot.rename_cartridge(cartridge, title)`, `GearSlot.first_name(kind)`.
+- **Pouring** is `CartridgeSlot.pour_on_bar(cartridge, into, at_bar)` (new in B's class): it stages a copy of the song with the cartridge poured in (`CartridgeSlot.staged`, exactly what `pour` would leave, tested) and hands its tracks over with A's `hand_over` at the next bar line, the drums with `tempo`, `swing`, `fill_length`, `roll_rate` and the kit's label. While stopped A's handover lands at once. A second cartridge slammed into the same slot before the first has landed calls the first off (`cancel_hand_over`) or, if it is landing already, waits for it and goes in on the bar after. A cartridge pulled out before its bar line still lands: the instrument read it when it went in.
+- **For a rack**: give each slot `music = null`, a small `reach` (the slots are close together; a cartridge goes to the nearest slot that would catch it), and listen to `went_in` and `came_out`; pour yourself with `CartridgeSlot.pour_on_bar(cartridge, -1, bar)` on the bars of your sections. Several slots in a row need no more than this: `Cartridges` finds every slot in the game by its group.
+- **On an instrument**: `instrument.add_slot(slot, onto, at, jumps, lean)` puts it there with a WRITE button (`write`, the id the tools use: `tap=drums/write`), points it at the instrument's song player and makes the instrument jump with it. `Instrument` then sends every key to the slot first while a name is typed (`GearSlot.type_key`), finishes naming on leaving or on any other press, and calls `_cartridge_in(thing)` on the instrument when something goes in (the studio's keyboard turns to the cartridge's part there). The screen draws `slot.draw(...)` over itself (both instruments' screens do).
+
+**Catching** is not the slot's to watch for. `Cartridges` hears the grabber's `released` (every way but tossing over the shoulder) and follows that cartridge for `FLIGHT` (2.5 s, or until it sleeps); every physics frame it offers it to `GearSlot.best_for` among the game's slots, and the nearest that would catch it does. So a cartridge dropped, put down, thrown or kicked near a slot goes in, and one lying about, or knocked against a slot by something else, does not. On the grabber's `grabbed` it tells the slot (`let_out`).
+
+### Where the slots are
+
+- **Keyboard**: behind the far edge of the panel at its left end (over the TRACK buttons), raised a little and leaning 0.5 rad towards the player (`KeyboardBody.SLOT_AT`, `SLOT_LEAN`), so that in the close view the cartridge stands up at the top left with its label to the camera and WRITE in front of it; on foot it sticks up from the back of the instrument, seen from the crowd too.
+- **Drum machine**: on the table behind the faceplate, over the voice knobs (`DrumBody.SLOT_AT`, `SLOT_LEAN`).
+- A keyboard's slot takes its own part's cartridges (the party's three) or any synth part's (the studio's, which turns to that part); the drum machine's takes drum cartridges. All take empties.
+
+### Writing and naming
+
+`slot.write()` is `CartridgeSlot.capture(kind, "My bass 3", Cartridge.PLAYER)` of the instrument's song player, saved at once with `Cartridge.save_file(Cartridge.free_path(title, Cartridge.save_dir))`; the thing then changes kind (`Thing.change_kind`, new: a thing can become another kind where it is). Naming writes the file again under the new name and removes the old one (`GearSlot.rename_cartridge`). Typing: the slot takes the key's `unicode`, or for a key event without one (a test's, a screenshot run's `key=M`) the letter, digit or space of the key, lowercase unless Shift is held. `Cartridge.save_dir` (new: a static, `USER_DIR` unless a test points it elsewhere) is where the player's cartridges are written and read from; the tests use `res://.shots/tests/my_cartridges` and put it back, and a screenshot run or a headless game that does not say otherwise writes to `res://.shots/cartridges` (`Cartridges.LOOKING_DIR`), never into the player's folder.
+
+### The preview over the head
+
+`CartridgePreview` (`cartridges.preview`) watches the grabber: a written cartridge in the hands, over the head (carrying or winding up a throw), plays. It is A's recipe: a `SongPlayer` of its own, `songs/empty.json`, stopped, on a bus `Preview` (made once, into Master, at -7 dB, `CartridgePreview.VOLUME_DB`), the song's key set to the leader's and the cartridge poured in at once (B's `pour`), then `follow(leader)` and `set_playing(true)`. The leader is `main.music_at(player)`: the party's song, or the studio's. Each frame: through the door it follows the other one (and pours again if the key differs); a stopped leader makes it play alone (`follow(null)`, at the leader's tempo, or a drum cartridge's own), and it follows again when the leader starts. Lowered or let go of, the player is freed (`queue_free`; its playback goes with it). One at a time: only one thing is ever in the hands.
+
+### The party's keyboards
+
+`SynthKeyboard.new(plays, part)` plays one part (`fixed_part`): its TRACK buttons are one, `PART`, lit in its colour; the number keys do not switch it; its red button is `WIPE BASS` (its own track only); its prompt is `E  play the bass keyboard`. With no part it is as before (the studio's: all three, and the red button wipes all three). `playable_tracks()` is what it can play.
+
+| | Origin | The player stands | Tools call it |
+|---|---|---|---|
+| Keys keyboard (front row, as before) | (-3.8, 1.3, -8.0) | (-3.8, 1.3, -8.8) | `keyboard` |
+| Bass keyboard (second row, behind the drum machine) | (5.8, 1.3, -10.6) | (5.8, 1.3, -11.4) | `bass_keyboard` |
+| Lead keyboard (second row, behind the keys) | (-5.8, 1.3, -10.6) | (-5.8, 1.3, -11.4) | `lead_keyboard` |
+
+The outer places of the second row package F kept, each reached from the top of the ramp on its side; the inner two and the left section beyond the ramp top (for F's rack) stay free. The chair and the cone that stood behind the gear moved to (3.0, -12.1) and (-3.0, -12.3). **A keyboard is in reach only from the side its keys are on** (`SynthKeyboard.in_range`, `FAR_SIDE`): without that, the second row's keyboards were nearer than the front row's gear at the end of the walks to it. `main.keyboard`, `main.bass_keyboard`, `main.lead_keyboard`.
+
+### Each instrument's own length
+
+`BarPager.tracks` (a function returning the instrument's track indices: the drum machine's eight, a keyboard's one) makes `LENGTH` set those tracks' length only (`SongPlayer.set_track_length`, with the same rule for repeating into empty bars) and makes the pages, the bar buttons, the step lights, the playhead and the screens show the instrument's own loop: `pager.length()`, `bars()`, `step()` (the song's step modulo its length), `playing_bar()`. The song is as long as its longest track.
+
+### Edits outside the new files
+
+- `src/props/thing.gd`: `change_kind(kind)` (what `_init` did, callable again) and `called()` (what the hints call it). `src/props/grabber.gd`: the hint uses `called()`. `src/props/thing_pool.gd`: `_make(kind)` for a pool of something more than `Thing`, and its loops skip frozen things (held, or put away in a slot) rather than held ones.
+- `src/music/cartridge_slot.gd`: `pour_on_bar`, `staged`, `tracks_for`. `src/music/cartridge.gd`: `save_dir`.
+- `src/gear/instrument.gd`: `add_slot`, the WRITE press, keys to the slot while naming, `_cartridge_in` (it has exactly the linter's 20 public functions now). `src/gear/bar_pager.gd`: own lengths. `src/gear/keyboard/` and `src/gear/drums/`: the slot, the part, own lengths in the lights and screens, the naming hint.
+- `src/main.gd`: the three keyboards, `cartridges`, and the hands' hint through `cartridges.hint_for`. `src/gear/gear_screen.gd`: a screen is drawn again only within 9 m of the camera (see "What it costs"). `src/room/party_room.gd`: `BASS_KEYBOARD_POSITION`, `LEAD_KEYBOARD_POSITION`. `src/props/sandbox.gd`: C, putting the cartridges back, the hint, the chair and cone moved. `src/core/controls.gd`: `new_cartridges` (C). `dev/rave.gd`: `rave-hand`, `rave-slot`, `rave-finds`, `rave-cartridges` and a line about cartridges in `rave-measure`.
+- Tests changed for own lengths and the locked party keyboard: `test_wipe_and_length.gd`, `test_synth_keyboard.gd`.
+
+### What it costs
+
+Measured with `dev/rave.tscn --arg rave-measure` (hidden window, 1280 by 720, the lo-fi song, crowd seed 3, 900 frames, the last second), runs alternated with `main` as it was before this package (`1eaefb0`, the same engine), two rounds, on this machine while other agents worked:
+
+| | Frame | Draw calls | Nodes |
+|---|---|---|---|
+| `main`, the player at the door | 5.2 to 5.3 ms | 951 | 2847 |
+| This branch at first, at the door | 7.3 to 7.7 ms | 1484 | 3689 |
+| of which the two new keyboards (the same without them) | 1.7 to 1.9 ms (5.6 to 5.8) | 502 | 652 |
+| of which the six slots | 0.2 to 0.4 ms | 60 | |
+| of which the cartridges (42 at rest, in the studio) | nothing that shows (7.4 to 7.7 without any) | | 84 |
+| **This branch, at the door** (instruments' screens drawn only within 9 m) | **4.8 to 5.2 ms** | 1216 to 1249 | 3689 |
+| `main`, in the studio facing the bare wall | 5.6 ms | 626 | 2841 |
+| **This branch, in front of the shelf** (42 cartridges, 36 labels lent) | **5.0 to 5.1 ms** | 598 | 3791 |
+| Before the screens' change, in front of the shelf: with labels / without labels / no cartridges at all | 7.5 to 7.8 / 7.45 to 7.7 / 7.5 to 7.6 ms | 833 / 761 / 756 | |
+| The same, with 100 more cartridges on the floor in front of it, asleep | 8.0 to 8.25 ms | 857 | 3991 |
+
+- **A keyboard costs about 0.8 ms a frame wherever it stands**: half lighting its parts from the song, half drawing its screen into a picture. Two more of them were 1.8 ms. So an instrument's screen (`GearScreen`) is now drawn again only while the camera is within 9 m of it (it keeps its last picture, which nobody can read from further off anyway), and every party instrument's screen rests while the player walks the room: the game is now as cheap as before this package at the door, and cheaper in the studio, with two keyboards more. The lights were left as they are (they are what is seen of the stand from the dance floor).
+- **A cartridge at rest costs nothing that can be measured**: it sleeps, has no script, and a label is lent only near the player. 100 more at rest in view cost about 0.5 ms (24 more draw calls; the rest is nodes and culling).
+- **The labels**: 36 lent cost about 0.1 ms and 72 draw calls (a name and a line under it, two `Label3D`s each).
+- **The preview**: making its song player is 3.4 to 3.6 ms, once, as the cartridge goes up (a frame's hitch). Its engine, timed with the offline renderer on the song it plays (Sunday morning Rhodes on an empty song, 64 bars at 78 BPM): 4.42 s for 196.9 s of audio, 2.2 % of one core, against 1.35 % for the same engine with nothing in it. It is freed when the cartridge comes down, so it costs nothing otherwise. The frame did not change with it playing (within the noise of a busy machine).
+
+### Decisions package E made
+
+All first guesses, each the user's to overturn.
+
+- **Dropping near is slamming in.** Any way of letting go (drop, put down, throw, kick) within 1.3 m of a slot that takes it puts it in, pulled the last of the way. Big Walk puts a lantern back on its stand when you use it while aiming at the stand; this is the same idea with the let-go button, and a throw from across the room that passes close enough is caught. Tossing over the shoulder (sitting down with full hands) never goes in.
+- **A full slot takes the new one**, knocking the old one out, up and towards the player.
+- **A wrong one is spat back** the way it came; the slot does not take it again until it has been in the player's hands.
+- **Pouring on the next bar line**, at once while stopped, and **a cartridge pulled out before its bar line still lands**.
+- **Empties are one grey kind that fits every slot**, and become the instrument's kind and colour when written. Found and the player's are told apart by the label: printed white with a band of colour, or a crooked yellow sticker written in blue pen.
+- **The slot on the instruments**: behind the far edge, at the top left of the keyboard and over the voice knobs of the drum machine, leaning towards the player, WRITE in front of the mouth. It is the one place on each instrument that the close view still shows and that is in reach on foot; the cartridge's label is near the top of the close view (partly under the line of hints).
+- **Naming on the computer keyboard**, right after WRITE, at the instrument, the letters typing instead of playing until Enter; Esc keeps the name too and does not leave. The name starts as "My bass 3". The file is written when WRITE is pressed and again under the name.
+- **The crate of empties is in the studio only** (the back table); empties are carried out to the party like anything else. No more than 16 lie about.
+- **The preview** is 7 dB under the music, plays alone where the song is stopped (the studio at the start), and does not duck the part it would replace.
+- **The party's keyboards**: bass behind the drum machine and lead behind the keys, at the outer places of the second row, reached up the ramp on their side; the keys keyboard stays where it was. Each is in reach only from its keys' side. **The studio's keyboard keeps all three parts** and turns to the part of a cartridge put into it; its red button still wipes all three. A party keyboard's red button wipes its own part.
+- **Writing in the studio's keyboard** captures the part it is on.
+- **C** for the random finds (on foot nothing else had it), four at a time, sixteen lying about at most.
+- **H puts the cartridges back too**, the player's new ones on the shelf with the rest, and takes the finds away.
+- **The shelf**: four boards by kind, two halves by genre, the player's own on the top. 1.52 m high, so a cartridge held overhead clears it and can be dropped on it.
+- **Instrument screens rest beyond 9 m** (see "What it costs"): a change to every instrument, made because the two new keyboards cost 1.8 ms a frame.
+
+### The limits
+
+- **Sizes**: a synth cartridge is 24 cm wide, a drum one 32: big enough to read over the head, small enough for the shelf. Over the head, the hands cover the bottom of the label, and the line under the name.
+- **The close view** shows the cartridge in a slot near its top edge, part of it under the line of hints; its name is on the screen while it goes in.
+- **Labels are only for the nearest 36** within 4.2 m: a long shelf seen from its end has some blank labels until the player is near.
+- **One genre per half of a board**: a third genre would split each board in three; a big collection of the player's goes on the top and then the floor in front, unsorted beyond kind and name.
+- **The preview plays the cartridge on an empty song**: the instrument it would go into keeps playing its own part under it, and a drum cartridge previewed over the party plays at the party's tempo, not its own.
+- **Physical edge cases**: a cartridge knocked off the shelf lies where it falls until put back (H, or by hand); a cartridge standing on the shelf can be knocked over by another being put down next to it.
+- **A song loaded over it** (N, the booth's LOAD) replaces what was poured, and the cartridge stays in the slot though the instrument no longer plays it; whatever was still on its way is forgotten.
+
+### What nobody has verified
+
+Nobody has played or heard any of it. Whether the slam feels like a slam (the pull, the jump of the instrument, the flash), whether dropping near a slot is too eager or not eager enough (1.3 m), whether a part dropping in on the one sounds clean, whether the preview is loud enough over the party (-7 dB) and whether it sits in time by ear, whether the shelf reads as a library from across the studio, whether the labels are big enough, whether typing a name at the instrument is natural, and whether the walk from the shelf to the party's gear is too long with a cartridge over the head: all judged from frame sheets, tests and numbers. The mouse has not clicked WRITE: tests and screenshot runs press it. The second-row keyboards were only reached by scripted walks.
+
 ## Status
 
 - 2026-11-26: packages A, B, C and D started in parallel, each in its own worktree on its own branch. E and F wait for them.
 - 2026-11-26: package D done on its branch: the laptop and its whole-song effects. See "As built by package D".
 - 2026-11-26: package C done (the studio: a quiet room behind the wall the player comes in by, with its own song, a swing door, a drum machine and a keyboard that play its song, and sound and picture by place). See "As built by package C".
 - 2026-11-26: package A done on its branch, with `main` (packages B, C and D) merged in: own lengths, handovers on a bar line, an engine following another's clock, sections in the renderer. See "As built by package A". Nobody has heard any of it.
+- 2026-11-26: package E done on its branch: cartridges as things in the room, the slot on every instrument, slamming in and pouring on the bar line, the preview over the head, empties written and named, the library shelf, a keyboard for each part in the party, each instrument's own length, and C for random finds. See "As built by package E". Nobody has played or heard any of it.

@@ -33,7 +33,7 @@ func _init(plays: SongPlayer) -> void:
 ## playing, or the one that was asked for.
 func bar() -> int:
 	if step != NONE:
-		return clampi(step / Song.STEPS_PER_BAR, 0, music.song.bars() - 1)
+		return clampi(step / Song.STEPS_PER_BAR, 0, pager.bars() - 1)
 	return pager.bar()
 
 
@@ -46,11 +46,11 @@ func hold_bar(index: int) -> void:
 		pager.choose_length(index + 1)
 		keep_inside()
 		return
-	if index < 0 or index >= music.song.bars():
+	if index < 0 or index >= pager.bars():
 		return
 	if step != NONE:
 		var moved: int = index * Song.STEPS_PER_BAR + step % Song.STEPS_PER_BAR
-		step = mini(moved, music.song.length - 1)
+		step = mini(moved, pager.length() - 1)
 	else:
 		pager.hold(index)
 
@@ -58,7 +58,7 @@ func hold_bar(index: int) -> void:
 ## A step button: choose that step of the pattern, or let go of it if it is
 ## the chosen one. Returns whether a step is now chosen.
 func choose(at: int) -> bool:
-	if at < 0 or at >= music.song.length:
+	if at < 0 or at >= pager.length():
 		return step != NONE
 	if step == at:
 		stop()
@@ -82,13 +82,13 @@ func move(by: int) -> void:
 	if step == NONE:
 		step = bar() * Song.STEPS_PER_BAR
 	else:
-		step = posmod(step + by, music.song.length)
+		step = posmod(step + by, pager.length())
 
 
 ## Keep the chosen step inside the pattern, which may have got shorter.
 func keep_inside() -> void:
-	if step >= music.song.length:
-		step = music.song.length - 1
+	if step >= pager.length():
+		step = pager.length() - 1
 
 
 ## The notes of a track that start on the chosen step, lowest first.

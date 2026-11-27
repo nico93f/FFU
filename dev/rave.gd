@@ -51,6 +51,24 @@ extends Node
 ##   for working out a walk for `--input`.
 ## - `rave-studio-song=PATH`: the studio's song player opens that song file
 ##   and plays it (`res://songs/house.json`).
+## - `rave-hand=NAME`: the cartridge called that (from the shelf; `empty`
+##   for one out of the crate) hangs in front of the player's chest, to be
+##   grabbed (`--input 30:grab`).
+## - `rave-slot=FRAME:GEAR:NAME`: at that frame the cartridge called that
+##   (or `empty`) flies into the slot of the instrument the tools call GEAR
+##   (`keyboard`, `bass_keyboard`, `drums`, `studio_drums`...), as if it had
+##   been dropped by it: in it goes, or it is spat out.
+## - `rave-finds=FRAME`: the sandbox's C at that frame: found cartridges drop
+##   in front of the player.
+## - `rave-cartridges=none` takes every cartridge away (the shelf stays, bare),
+##   `rave-cartridges=unlabelled` lends them no labels, and
+##   `rave-cartridges=N` adds N more found ones on the floor in front of the
+##   shelf, asleep: for measuring what they cost (`rave-measure` writes how
+##   many there are, how many are awake and how many have labels, and saves
+##   what a preview plays to `.shots/rave_preview_song.json` for
+##   `tools/render.sh`). `rave-cartridges=no-new-keyboards` takes the
+##   party's bass and lead keyboards away, `rave-cartridges=no-slots` hides
+##   every slot: for measuring what those cost.
 ##
 ## The player is driven with `--input` as in the game.
 
@@ -176,6 +194,18 @@ func _ready() -> void:
 				_since = Time.get_ticks_usec()
 			"rave-trace":
 				_trace_every = maxi(value.to_int(), 1)
+			"rave-hand":
+				_cues.append([1, "rave-hand", value, 0.0])
+			"rave-slot":
+				var cue: PackedStringArray = value.split(":", true, 2)
+				if cue.size() == 3:
+					_cues.append([cue[0].to_int(), "rave-slot", cue[2], 0.0, cue[1]])
+				else:
+					push_error("rave-slot wants FRAME:GEAR:NAME")
+			"rave-finds":
+				_cues.append([value.to_int(), "rave-finds", "", 0.0])
+			"rave-cartridges":
+				_cues.append([2, "rave-cartridges", value, 0.0])
 			"rave-studio-song":
 				var studio: SongPlayer = (_game.get("studio") as Studio).music
 				studio.open_song(value)
@@ -211,6 +241,14 @@ func _process(_delta: float) -> void:
 				_throw(cue[2], int(cue[3]), 0.0, true)
 			"rave-lift":
 				Liftoff.toggle(cue[3])
+			"rave-hand":
+				_hand(cue[2])
+			"rave-slot":
+				_slam(cue[2], cue[4])
+			"rave-finds":
+				_sandbox.new_cartridges()
+			"rave-cartridges":
+				_cartridges_for_measuring(cue[2])
 			"rave-knock":
 				for alien: Alien in _crowd.aliens:
 					var away: Vector3 = Vector3(
@@ -265,6 +303,84 @@ func _place_player(cue: PackedStringArray) -> void:
 		var at: Vector3 = player.global_position + ahead
 		at.y += -kind.bounds.position.y + 0.01
 		_sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
+
+
+## Fewer cartridges, no labels, or more cartridges, for measuring.
+func _cartridges_for_measuring(how: String) -> void:
+	var cartridges: Cartridges = _game.get("cartridges")
+	match how:
+		"none":
+			cartridges.pool.clear()
+			cartridges.box.set_physics_process(false)
+		"no-new-keyboards":
+			for called: String in ["bass_keyboard", "lead_keyboard"]:
+				var keyboard: Node = _game.get(called)
+				_game.get("gear").erase(keyboard)
+				keyboard.queue_free()
+		"no-slots":
+			for slot: Node in get_tree().get_nodes_in_group(GearSlot.GROUP):
+				slot.visible = false
+				slot.process_mode = Node.PROCESS_MODE_DISABLED
+		"unlabelled":
+			cartridges.labels.most = 0
+			cartridges.labels.refresh()
+		_:
+			var extra: int = how.to_int()
+			var found: Array[Cartridge] = cartridges.found
+			for index: int in extra:
+				var cartridge: Cartridge = found[index % found.size()]
+				var kind: ThingKind = CartridgeKinds.for_cartridge(cartridge)
+				var row: int = index / 14
+				var at: Vector3 = Vector3(
+					-5.2 + row * 0.3, -kind.bounds.position.y + 0.002, 15.9 + (index % 14) * 0.28
+				)
+				var thing: CartridgeThing = cartridges.pool.take_cartridge(
+					cartridge, Transform3D(Basis(Vector3.UP, PI / 2.0), at)
+				)
+				thing.home = thing.global_transform
+			cartridges.settle()
+
+
+## A cartridge by its name, off the shelf, or an empty one out of the crate.
+func _cartridge(called: String) -> CartridgeThing:
+	var cartridges: Cartridges = _game.get("cartridges")
+	if called == "empty":
+		var empties: Array[CartridgeThing] = cartridges.box.empties()
+		return empties[0] if not empties.is_empty() else null
+	var found: Array[CartridgeThing] = cartridges.named(called)
+	if found.is_empty():
+		push_error("there is no cartridge called %s" % called)
+		return null
+	return found[0]
+
+
+## A cartridge hanging in front of the player's chest, to be grabbed.
+func _hand(called: String) -> void:
+	var thing: CartridgeThing = _cartridge(called)
+	if thing == null:
+		return
+	var player: Player = _game.get("player")
+	var facing: Basis = player.body.global_transform.basis
+	var at: Vector3 = player.global_position - facing.z * 0.75 + Vector3(0.0, 0.9, 0.0)
+	thing.freeze = true
+	thing.global_transform = Transform3D(facing, at)
+
+
+## A cartridge flying into an instrument's slot, from just above it.
+func _slam(called: String, gear: String) -> void:
+	var thing: CartridgeThing = _cartridge(called)
+	var slot: GearSlot = null
+	for focusable: Focusable in _game.get("gear"):
+		var instrument: Instrument = focusable as Instrument
+		if instrument != null and instrument.gear_name == gear:
+			slot = instrument.slot
+	if thing == null or slot == null:
+		push_error("rave-slot: no %s, or no slot on %s" % [called, gear])
+		return
+	var over: Vector3 = slot.mouth() + slot.global_transform.basis.z * 0.5 + Vector3.UP * 0.6
+	thing.global_transform = Transform3D(slot.global_transform.basis, over)
+	thing.linear_velocity = (slot.mouth() - over).normalized() * 3.0
+	slot.catch(thing)
 
 
 func _room() -> PartyRoom:
@@ -360,6 +476,7 @@ func _measure_frame() -> void:
 		),
 		"bodies lent: %d, of them loose: %d" % [_crowd.bodies_lent(), _crowd.bodies_loose()],
 		"things: %d, awake: %d" % [_sandbox.pool.things.size(), _awake()],
+		_cartridge_line(),
 		"gravity: %.2f%s" % [Gravity.level, " (lift-off)" if Liftoff.up else ""],
 		"draw calls: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"objects drawn: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
@@ -392,6 +509,27 @@ func _measure_frame() -> void:
 	_spent = 0
 	_spent_physics = 0
 	_since = now
+
+
+func _cartridge_line() -> String:
+	var cartridges: Cartridges = _game.get("cartridges")
+	# What the preview plays, as a song file, to time its engine offline
+	# (`tools/render.sh --song .shots/rave_preview_song.json`).
+	if cartridges.preview.player != null:
+		cartridges.preview.player.song.save_file(OUT.replace("measure.txt", "preview_song.json"))
+	var awake: int = 0
+	for thing: Thing in cartridges.pool.things:
+		awake += 0 if thing.sleeping or thing.freeze else 1
+	return (
+		"cartridges: %d, awake: %d, labels lent: %d, preview playing: %s (made in %.1f ms)"
+		% [
+			cartridges.pool.things.size(),
+			awake,
+			cartridges.labels.lent(),
+			cartridges.preview.player != null,
+			cartridges.preview.made_in_usec / 1000.0
+		]
+	)
 
 
 func _awake() -> int:

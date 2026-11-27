@@ -76,6 +76,9 @@ const NEXT_SONG: StringName = &"next_song"
 ## the master filter closing, each for as long as its key is held, from
 ## anywhere in the room.
 const NEW_ALIEN: StringName = &"new_alien"
+## On foot, the sandbox too: a few random found cartridges drop in front of
+## the player (see `Cartridges`).
+const NEW_CARTRIDGES: StringName = &"new_cartridges"
 const FX_ON_FOOT: StringName = &"fx_on_foot"
 const FILTER_ON_FOOT: StringName = &"filter_on_foot"
 ## The laptop's whole-song effects, held: the number keys, then 0 and minus,
@@ -182,6 +185,9 @@ func _enter_tree() -> void:
 	# keyboard's chords and octave, the drum machine's roll), and on foot
 	# nothing.
 	_bind(NEW_ALIEN, [KEY_Y])
+	# C for cartridges: on foot nothing else has it (at an instrument it is
+	# velocity, and the instrument sees keys first).
+	_bind(NEW_CARTRIDGES, [KEY_C])
 	_bind(FX_ON_FOOT, [KEY_Q])
 	_bind(FILTER_ON_FOOT, [KEY_Z])
 	for index: int in TRACKS.size():

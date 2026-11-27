@@ -69,7 +69,14 @@ func test_up_and_down_each_ramp_without_jumping() -> void:
 
 func test_from_the_door_up_to_each_piece_of_gear() -> void:
 	await _start()
-	var gear: Array[Focusable] = [_main.station, _main.drums, _main.keyboard, _main.laptop]
+	var gear: Array[Focusable] = [
+		_main.station,
+		_main.drums,
+		_main.keyboard,
+		_main.laptop,
+		_main.bass_keyboard,
+		_main.lead_keyboard
+	]
 	for thing: Focusable in gear:
 		var name: String = thing.prompt().trim_prefix("E  ")
 		_player.global_position = PartyRoom.SPAWN_POSITION
@@ -445,7 +452,9 @@ func _way_to(thing: Focusable) -> Array[Vector3]:
 	var side: float = 1.0 if thing.global_position.x >= 0.0 else -1.0
 	var aisle: PackedVector2Array = PartyRoom.aisles()[0 if side < 0.0 else 1]
 	var top: Vector3 = PartyRoom.ramp_end(side, true)
-	var behind: Vector3 = thing.global_position + Vector3(0.0, 0.0, -2.0)
+	# Along the walkway behind it: between the front row and the second row
+	# for the front row's gear, behind the second row for its keyboards.
+	var behind: Vector3 = thing.global_position + Vector3(0.0, 0.0, -1.5)
 	return [
 		Vector3(aisle[1].x, 0.0, aisle[1].y),
 		Vector3(aisle[2].x, 0.0, aisle[2].y),

@@ -43,7 +43,8 @@ func _physics_process(_delta: float) -> void:
 		set_physics_process(false)
 		return
 	for thing: Thing in things:
-		if thing.held or not Liftoff.lifts(thing.center()):
+		# Held, or put away somewhere (a cartridge in a slot): not the air's.
+		if thing.freeze or not Liftoff.lifts(thing.center()):
 			continue
 		if thing.float_at <= 0.0:
 			thing.float_at = Liftoff.height(_dice.randf())
@@ -71,7 +72,7 @@ func take(
 	var kept: Array = _parked.get(kind.id, [])
 	var thing: Thing
 	if kept.is_empty():
-		thing = Thing.new(kind)
+		thing = _make(kind)
 		made += 1
 	else:
 		thing = kept.pop_back()
@@ -92,6 +93,12 @@ func park(thing: Thing) -> void:
 	if not _parked.has(thing.kind.id):
 		_parked[thing.kind.id] = []
 	_parked[thing.kind.id].append(thing)
+
+
+## A new thing of a kind: a `Thing`, or for a pool of something more (the
+## cartridges') whatever it makes instead.
+func _make(kind: ThingKind) -> Thing:
+	return Thing.new(kind)
 
 
 ## Park every thing.
@@ -119,7 +126,7 @@ func _oldest_loose() -> Thing:
 func _on_liftoff() -> void:
 	for thing: Thing in things:
 		thing.float_at = Liftoff.height(_dice.randf())
-		if thing.held or not Liftoff.lifts(thing.center()):
+		if thing.freeze or not Liftoff.lifts(thing.center()):
 			continue
 		var speed: Vector3 = Vector3(
 			_dice.randf_range(-0.6, 0.6),
@@ -138,7 +145,7 @@ func _on_liftoff() -> void:
 ## turned a little.
 func _on_push(strength: float) -> void:
 	for thing: Thing in things:
-		if thing.held or not Liftoff.lifts(thing.center()):
+		if thing.freeze or not Liftoff.lifts(thing.center()):
 			continue
 		var push: Vector3 = Vector3(
 			_dice.randf_range(-0.35, 0.35),
@@ -158,12 +165,12 @@ func _on_landing() -> void:
 	set_physics_process(false)
 	for thing: Thing in things:
 		thing.float_at = 0.0
-		if not thing.held:
+		if not thing.freeze:
 			thing.sleeping = false
 
 
 ## Nothing wakes a sleeping body when gravity changes under it.
 func _on_gravity_changed(_level: float) -> void:
 	for thing: Thing in things:
-		if not thing.held:
+		if not thing.freeze:
 			thing.sleeping = false

@@ -26,6 +26,11 @@ const VOICES: int = 8
 const COLUMNS: int = Song.STEPS_PER_BAR
 const BARS: int = Song.MAX_STEPS / Song.STEPS_PER_BAR
 
+## Where the slot for cartridges is, in the instrument's space: on the table
+## behind the far edge of the faceplate, over the voice knobs, raised a
+## little and leaning towards the player, its WRITE button beside it.
+const SLOT_AT: Vector3 = Vector3(0.3, 1.07, -0.49)
+const SLOT_LEAN: float = 0.5
 const TABLE_TOP: float = 0.8
 const TABLE: Vector3 = Vector3(1.74, 0.05, 1.02)
 const WIDTH: float = 1.4

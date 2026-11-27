@@ -46,11 +46,16 @@ const SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 10.5)
 ## (`aisles()`), which they leave free.
 const STUDIO_FRONT: Rect2 = Rect2(-6.4, 0.0, 12.8, 3.8)
 ## The gear, all on the stand: the booth in the middle of the front row, the
-## keyboard and the drum machine either side of it, every player facing the
-## crowd.
+## keys keyboard and the drum machine either side of it, every player facing
+## the crowd. Behind them, at the outer places of the second row (package F
+## of iteration 4 kept four), the bass keyboard behind the drum machine and
+## the lead keyboard behind the keys, each reached from the top of the ramp
+## on its side: a keyboard for each synth part (iteration 5, package E).
 const BOOTH_POSITION: Vector3 = Vector3(0.0, STAND_HEIGHT, -7.8)
 const KEYBOARD_POSITION: Vector3 = Vector3(-3.8, STAND_HEIGHT, -8.0)
 const KEYBOARD_TURN: float = PI
+const BASS_KEYBOARD_POSITION: Vector3 = Vector3(5.8, STAND_HEIGHT, -10.6)
+const LEAD_KEYBOARD_POSITION: Vector3 = Vector3(-5.8, STAND_HEIGHT, -10.6)
 const DRUM_MACHINE_POSITION: Vector3 = Vector3(3.8, STAND_HEIGHT, -8.0)
 const DRUM_MACHINE_TURN: float = PI
 ## The laptop, the effects desk: at the front of the section beyond the top

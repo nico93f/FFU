@@ -58,6 +58,11 @@ const MODE_DEGREE: Dictionary[String, int] = {
 ## Fitting moves a cartridge by at most this much down, or one more up.
 const MOST_DOWN: int = 5
 
+## Where the game writes the player's own cartridges and reads them back
+## from: `USER_DIR`, unless a test points it at a folder of its own (and
+## puts it back afterwards).
+static var save_dir: String = USER_DIR
+
 
 ## What a cartridge holds for one track.
 class Part:

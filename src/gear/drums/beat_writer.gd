@@ -85,7 +85,8 @@ static func describe(field: Field, amount: int) -> String:
 
 ## The hit of a track on a step, or null.
 func hit(track: int, step: int) -> Note:
-	return music.song.tracks[track].note_at(step) if step < music.song.length else null
+	var mine: Track = music.song.tracks[track]
+	return mine.note_at(step) if step < mine.length else null
 
 
 ## Put a plain hit on a step: always there, once, on the grid.
