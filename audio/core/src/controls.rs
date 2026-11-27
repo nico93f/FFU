@@ -1,20 +1,42 @@
 //! The thread-safe half of the engine: everything another thread may set or read.
 //!
-//! Three things live here, all made of atomics:
+//! Four things live here, all made of atomics:
 //!
 //! - parameters, one value per entry of the tables in [`crate::params`];
 //! - the pattern, a fixed grid of note slots (track × step × slot), so an
 //!   edit is a handful of stores and the engine reads whatever is there when
-//!   a step starts;
+//!   a step starts, and each track's own pattern length;
 //! - a small queue of live events (a key going down or up), which unlike the
-//!   pattern have to arrive in order.
+//!   pattern have to arrive in order;
+//! - handovers: a pattern, a sound and some of the song's parameters that
+//!   take over on a bar line (see [`Controls::begin_handover`]), and the
+//!   clock this engine follows, if any (see [`Controls::follow`]).
+//!
+//! Everything a handover can replace is kept twice: one half is what the
+//! engine plays, the other is where the next handover is written. Each track
+//! says which half the game writes to and which half the engine plays from;
+//! the two are the same except while a handover is on its way. The engine
+//! switches its half when the handover lands, and the game switches its own
+//! when it has heard it land (`finish_handover`). An edit made in between
+//! goes to the half that no longer plays: it is never heard, and never
+//! spoils what took over.
 
 use std::sync::atomic::{
-    AtomicBool, AtomicI8, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering,
+    AtomicBool, AtomicI8, AtomicI32, AtomicI64, AtomicU8, AtomicU32, AtomicU64, Ordering,
 };
 
+use crate::clock::{ClockRef, Record, UNKNOWN};
 use crate::deck::{DECK_AT_REST, DECK_VALUE_COUNT};
+use crate::handover::{
+    HANDOVERS, HandoverId, HandoverState, NEXT_BAR, NOT_ON_A_BAR, Slot, Stage, bits, generation,
+    stage, word,
+};
 use crate::params::{GlobalParam, MAX_TRACK_PARAMS, TRACK_TABLE, TRACKS, track_default};
+
+/// Everything a handover can replace is kept this many times.
+const BANKS: usize = 2;
+/// A track whose length is this follows the song's `length` parameter.
+pub const SONG_LENGTH: usize = 0;
 
 /// The longest pattern, in steps. A step is a sixteenth note.
 pub const MAX_STEPS: usize = 64;
@@ -235,10 +257,17 @@ impl LiveEvent {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Snapshot {
     pub playing: bool,
-    /// The step of the pattern currently sounding, or `None` while stopped.
+    /// The step of the song currently sounding, or `None` while stopped. A
+    /// track shorter than the song is at this step modulo its own length.
     pub step: Option<usize>,
     /// The bar that step is in, counted from 0.
     pub bar: usize,
+    /// The same step counted from the transport's start, without going back
+    /// at the loop point, or `None` while stopped. Divided by
+    /// [`STEPS_PER_BAR`], it is the bar a handover is asked to land on.
+    pub count: Option<u64>,
+    /// Whether the engine is playing to another engine's clock right now.
+    pub following: bool,
     /// Position inside the current beat, 0 up to (not including) 1. It runs
     /// evenly: swing moves the steps, not the beat.
     pub beat_phase: f32,
@@ -330,10 +359,35 @@ pub struct Controls {
     /// Counts starts, so the engine restarts from step 0 even if a stop and
     /// a start both happen between two of its blocks.
     starts: AtomicU32,
-    globals: [AtomicF32; GlobalParam::COUNT],
-    track_params: [[AtomicF32; MAX_TRACK_PARAMS]; TRACKS],
-    notes: [[[AtomicU64; NOTES_PER_STEP]; MAX_STEPS]; TRACKS],
+    /// Every parameter, note and length, twice over (see the module's
+    /// documentation), and which half the game writes to and which the
+    /// engine plays from: for each song parameter, and for each track its
+    /// notes and length, and its parameters, which change at different
+    /// moments of a handover.
+    globals: [[AtomicF32; GlobalParam::COUNT]; BANKS],
+    global_write: [AtomicU8; GlobalParam::COUNT],
+    global_play: [AtomicU8; GlobalParam::COUNT],
+    track_params: [[[AtomicF32; MAX_TRACK_PARAMS]; TRACKS]; BANKS],
+    notes: [[[[AtomicU64; NOTES_PER_STEP]; MAX_STEPS]; TRACKS]; BANKS],
+    /// Each track's pattern length in steps, or [`SONG_LENGTH`].
+    lengths: [[AtomicU8; TRACKS]; BANKS],
+    write: [AtomicU8; TRACKS],
+    play_notes: [AtomicU8; TRACKS],
+    play_params: [AtomicU8; TRACKS],
     seed: AtomicU32,
+
+    handovers: [Slot; HANDOVERS],
+    /// Tracks and song parameters that a handover on its way has claimed:
+    /// their spare half is taken.
+    busy_tracks: AtomicU32,
+    busy_globals: AtomicU64,
+
+    /// The clock this engine publishes for others to follow, claimed the
+    /// first time one does (0 for none), and the clock it follows (0 for its
+    /// own), with how many frames its leader is ahead of it.
+    clock: AtomicU64,
+    leader: AtomicU64,
+    lead_offset: AtomicI64,
 
     // The live queue. Any thread may push; only the engine pops.
     live: [AtomicU32; LIVE_QUEUE],
@@ -342,6 +396,8 @@ pub struct Controls {
 
     // Written by the engine, read by everyone else.
     step: AtomicI32,
+    count: AtomicU64,
+    following: AtomicBool,
     beat_phase: AtomicF32,
     levels: [HeldPeak; TRACKS],
     last_notes: [AtomicI8; TRACKS],
@@ -353,6 +409,16 @@ pub struct Controls {
     frames_rendered: AtomicU64,
     block_frames: AtomicU32,
     deck: [AtomicF32; DECK_VALUE_COUNT],
+}
+
+impl Drop for Controls {
+    /// Gives back the clock others may follow: they find it gone and play on
+    /// their own.
+    fn drop(&mut self) {
+        if let Some(clock) = ClockRef::unpack(*self.clock.get_mut()) {
+            clock.release();
+        }
+    }
 }
 
 impl Default for Controls {
@@ -367,25 +433,47 @@ impl Controls {
         Self {
             playing: AtomicBool::new(false),
             starts: AtomicU32::new(0),
-            globals: std::array::from_fn(|param| AtomicF32::new(GlobalParam::SPECS[param].default)),
-            track_params: std::array::from_fn(|track| {
-                let count = TRACK_TABLE[track].kind.specs().len();
-                std::array::from_fn(|param| {
-                    AtomicF32::new(if param < count {
-                        track_default(track, param)
-                    } else {
-                        0.0
+            globals: std::array::from_fn(|_| {
+                std::array::from_fn(|param| AtomicF32::new(GlobalParam::SPECS[param].default))
+            }),
+            global_write: std::array::from_fn(|_| AtomicU8::new(0)),
+            global_play: std::array::from_fn(|_| AtomicU8::new(0)),
+            track_params: std::array::from_fn(|_| {
+                std::array::from_fn(|track| {
+                    let count = TRACK_TABLE[track].kind.specs().len();
+                    std::array::from_fn(|param| {
+                        AtomicF32::new(if param < count {
+                            track_default(track, param)
+                        } else {
+                            0.0
+                        })
                     })
                 })
             }),
             notes: std::array::from_fn(|_| {
-                std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(EMPTY_SLOT)))
+                std::array::from_fn(|_| {
+                    std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(EMPTY_SLOT)))
+                })
             }),
+            lengths: std::array::from_fn(|_| {
+                std::array::from_fn(|_| AtomicU8::new(SONG_LENGTH as u8))
+            }),
+            write: std::array::from_fn(|_| AtomicU8::new(0)),
+            play_notes: std::array::from_fn(|_| AtomicU8::new(0)),
+            play_params: std::array::from_fn(|_| AtomicU8::new(0)),
             seed: AtomicU32::new(DEFAULT_SEED),
+            handovers: std::array::from_fn(|_| Slot::new()),
+            busy_tracks: AtomicU32::new(0),
+            busy_globals: AtomicU64::new(0),
+            clock: AtomicU64::new(0),
+            leader: AtomicU64::new(0),
+            lead_offset: AtomicI64::new(0),
             live: std::array::from_fn(|_| AtomicU32::new(0)),
             live_head: AtomicU32::new(0),
             live_tail: AtomicU32::new(0),
             step: AtomicI32::new(NO_STEP),
+            count: AtomicU64::new(u64::MAX),
+            following: AtomicBool::new(false),
             beat_phase: AtomicF32::new(0.0),
             levels: std::array::from_fn(|_| HeldPeak::new()),
             last_notes: std::array::from_fn(|_| AtomicI8::new(NO_NOTE)),
@@ -410,6 +498,11 @@ impl Controls {
         } else if !playing {
             self.playing.store(false, ORDER);
         }
+        // Whoever follows this engine learns that it starts or stops on its
+        // next block, and does the same on the same frame.
+        if let Some(clock) = ClockRef::unpack(self.clock.load(Ordering::Acquire)) {
+            clock.ask(self.starts(), self.is_playing());
+        }
     }
 
     pub fn is_playing(&self) -> bool {
@@ -426,12 +519,16 @@ impl Controls {
     /// parameter's range; one that is not a number is ignored.
     pub fn set_global(&self, param: GlobalParam, value: f32) {
         if value.is_finite() {
-            self.globals[param.index()].set(param.spec().clamp(value));
+            let bank = usize::from(self.global_write[param.index()].load(ORDER));
+            self.globals[bank][param.index()].set(param.spec().clamp(value));
         }
     }
 
+    /// The value as last set. While a handover that sets this parameter is
+    /// on its way, it is the value that plays until the handover lands.
     pub fn global(&self, param: GlobalParam) -> f32 {
-        self.globals[param.index()].get()
+        let bank = usize::from(self.global_write[param.index()].load(ORDER));
+        self.globals[bank][param.index()].get()
     }
 
     /// Tempo in beats per minute. Applies from the next step.
@@ -451,13 +548,18 @@ impl Controls {
             return false;
         };
         if value.is_finite() {
-            self.track_params[track][param].set(spec.clamp(value));
+            self.track_params[self.bank(track)][track][param].set(spec.clamp(value));
         }
         true
     }
 
     pub fn track_param(&self, track: usize, param: usize) -> Option<f32> {
-        track_spec(track, param).map(|_| self.track_params[track][param].get())
+        track_spec(track, param).map(|_| self.track_params[self.bank(track)][track][param].get())
+    }
+
+    /// The half of a track's storage the game writes to.
+    fn bank(&self, track: usize) -> usize {
+        usize::from(self.write[track].load(ORDER))
     }
 
     /// The same by name, as song files and the game address parameters.
@@ -470,11 +572,30 @@ impl Controls {
         track_param_index(track, name).and_then(|param| self.track_param(track, param))
     }
 
-    /// Puts back what a new `Controls` has: every parameter at its default
-    /// and every pattern empty, and lets go of every sounding note. The
-    /// transport and the seed are left alone. For loading a song onto a
-    /// clean slate.
+    /// Puts back what a new `Controls` has: every parameter at its default,
+    /// every pattern empty and as long as the song, and lets go of every
+    /// sounding note. Every handover that has not landed is called off, and
+    /// one that has is finished. The transport, the seed and the clock this
+    /// engine follows are left alone. For loading a song onto a clean slate.
     pub fn reset(&self) {
+        for (index, slot) in self.handovers.iter().enumerate() {
+            let current = slot.load();
+            let id = HandoverId::new(generation(current), index);
+            match stage(current) {
+                Stage::Filling | Stage::Queued | Stage::Adopted => {
+                    self.cancel_handover(id);
+                }
+                Stage::Landed => {
+                    self.finish_handover(id);
+                }
+                // The engine has switched to its notes already: it goes
+                // back to the old ones when it sees this.
+                Stage::Read => {
+                    slot.advance(generation(current), Stage::Read, Stage::Cancelled);
+                }
+                Stage::Empty | Stage::Cancelled => {}
+            }
+        }
         for param in GlobalParam::ALL {
             self.set_global(*param, param.spec().default);
         }
@@ -483,6 +604,7 @@ impl Controls {
                 self.set_track_param(track, param, track_default(track, param));
             }
             self.clear_track(track);
+            self.set_track_length(track, SONG_LENGTH);
         }
         self.all_notes_off();
     }
@@ -494,7 +616,16 @@ impl Controls {
     /// Drum tracks play the first note only, and only its velocity matters.
     /// Unknown tracks and steps are ignored.
     pub fn set_step_notes(&self, track: usize, step: usize, notes: &[Note]) {
-        let Some(slots) = self.notes.get(track).and_then(|steps| steps.get(step)) else {
+        if track < TRACKS {
+            self.store_notes(self.bank(track), track, step, notes);
+        }
+    }
+
+    fn store_notes(&self, bank: usize, track: usize, step: usize, notes: &[Note]) {
+        let Some(slots) = self.notes[bank]
+            .get(track)
+            .and_then(|steps| steps.get(step))
+        else {
             return;
         };
         for (index, slot) in slots.iter().enumerate() {
@@ -507,7 +638,14 @@ impl Controls {
 
     /// The notes that start on `step` of a track, in slot order.
     pub fn step_notes(&self, track: usize, step: usize) -> [Option<Note>; NOTES_PER_STEP] {
-        let slots = self.notes.get(track).and_then(|steps| steps.get(step));
+        let bank = if track < TRACKS { self.bank(track) } else { 0 };
+        self.load_notes(bank, track, step)
+    }
+
+    fn load_notes(&self, bank: usize, track: usize, step: usize) -> [Option<Note>; NOTES_PER_STEP] {
+        let slots = self.notes[bank]
+            .get(track)
+            .and_then(|steps| steps.get(step));
         std::array::from_fn(|index| slots.and_then(|slots| Note::unpack(slots[index].load(ORDER))))
     }
 
@@ -516,6 +654,61 @@ impl Controls {
         for step in 0..MAX_STEPS {
             self.set_step_notes(track, step, &[]);
         }
+    }
+
+    /// How many steps long a track's pattern is, 1 to [`MAX_STEPS`], or
+    /// [`SONG_LENGTH`] for as long as the song's `length` parameter says
+    /// (what every track starts with). A track plays the song's step modulo
+    /// its own length, so it loops on its own from the top of the song; the
+    /// song is as long as its longest track. Unknown tracks are ignored.
+    pub fn set_track_length(&self, track: usize, steps: usize) {
+        if track < TRACKS {
+            self.lengths[self.bank(track)][track].store(steps.min(MAX_STEPS) as u8, ORDER);
+        }
+    }
+
+    pub fn track_length(&self, track: usize) -> Option<usize> {
+        (track < TRACKS).then(|| usize::from(self.lengths[self.bank(track)][track].load(ORDER)))
+    }
+
+    // --- what the engine plays ---
+    //
+    // The same, from the half the engine plays from. Only the engine reads
+    // these.
+
+    pub(crate) fn playing_global(&self, param: GlobalParam) -> f32 {
+        let bank = usize::from(self.global_play[param.index()].load(ORDER));
+        self.globals[bank][param.index()].get()
+    }
+
+    pub(crate) fn playing_param(&self, track: usize, param: usize) -> f32 {
+        let bank = usize::from(self.play_params[track].load(ORDER));
+        self.track_params[bank][track][param].get()
+    }
+
+    pub(crate) fn playing_notes(
+        &self,
+        track: usize,
+        step: usize,
+    ) -> [Option<Note>; NOTES_PER_STEP] {
+        self.load_notes(usize::from(self.play_notes[track].load(ORDER)), track, step)
+    }
+
+    pub(crate) fn playing_length(&self, track: usize) -> usize {
+        let bank = usize::from(self.play_notes[track].load(ORDER));
+        usize::from(self.lengths[bank][track].load(ORDER))
+    }
+
+    /// What a handover that is landing brings: a track's parameter, or a
+    /// song parameter, from the half it was written to. Only meaningful for
+    /// tracks and parameters of a handover on its way.
+    pub(crate) fn incoming_param(&self, track: usize, param: usize) -> f32 {
+        self.track_params[1 - self.bank(track)][track][param].get()
+    }
+
+    pub(crate) fn incoming_global(&self, param: GlobalParam) -> f32 {
+        let bank = 1 - usize::from(self.global_write[param.index()].load(ORDER));
+        self.globals[bank][param.index()].get()
     }
 
     /// Seeds the dice that decide whether a note with a chance below 100
@@ -631,6 +824,452 @@ impl Controls {
         Some(LiveEvent::unpack(packed))
     }
 
+    // --- handing over on a bar line ---
+
+    /// Starts writing a handover: new notes, a new length and every
+    /// parameter for some tracks, and new values for some of the song's
+    /// parameters, all to take over together exactly on a bar line. Name
+    /// each track with [`Controls::handover_track`] and fill it with
+    /// `handover_step` and `handover_param`, add song parameters with
+    /// `handover_global`, then [`Controls::queue_handover`].
+    ///
+    /// `None` if [`HANDOVERS`] are on their way already.
+    ///
+    /// A handover is written into the spare half of the storage, so filling
+    /// one changes nothing that is heard. Until it lands, edits to its
+    /// tracks are heard as usual; at the bar line they are replaced. Once it
+    /// has landed, edits go to the half that no longer plays until
+    /// [`Controls::finish_handover`]: a host finishes a handover when it has
+    /// caught up with it. One thread at a time should hand over.
+    pub fn begin_handover(&self) -> Option<HandoverId> {
+        for (index, slot) in self.handovers.iter().enumerate() {
+            let current = slot.load();
+            if stage(current) != Stage::Empty {
+                continue;
+            }
+            let taken = generation(current) + 1;
+            if slot.advance_from(current, word(taken, Stage::Filling)) {
+                slot.tracks.store(0, ORDER);
+                slot.globals.store(0, ORDER);
+                slot.bar.store(NEXT_BAR, ORDER);
+                slot.restart.store(false, ORDER);
+                slot.landed_count.store(NOT_ON_A_BAR, ORDER);
+                return Some(HandoverId::new(taken, index));
+            }
+        }
+        None
+    }
+
+    fn filling(&self, id: HandoverId) -> Option<&Slot> {
+        let slot = self.handovers.get(id.slot())?;
+        slot.is(id.generation(), Stage::Filling).then_some(slot)
+    }
+
+    /// Puts a track in a handover that is being written, starting it empty:
+    /// no notes, every parameter at its default, `length` steps long (or
+    /// [`SONG_LENGTH`]). False if the handover is not being written, or the
+    /// track is in another handover that has not been finished.
+    pub fn handover_track(&self, id: HandoverId, track: usize, length: usize) -> bool {
+        let Some(slot) = self.filling(id) else {
+            return false;
+        };
+        if track >= TRACKS {
+            return false;
+        }
+        let bit = 1 << track;
+        let mine = slot.tracks.load(ORDER) & bit != 0;
+        if !mine && self.busy_tracks.fetch_or(bit, Ordering::AcqRel) & bit != 0 {
+            return false;
+        }
+        slot.tracks.fetch_or(bit, ORDER);
+        let spare = 1 - self.bank(track);
+        for step in 0..MAX_STEPS {
+            self.store_notes(spare, track, step, &[]);
+        }
+        for param in 0..TRACK_TABLE[track].kind.specs().len() {
+            self.track_params[spare][track][param].set(track_default(track, param));
+        }
+        self.lengths[spare][track].store(length.min(MAX_STEPS) as u8, ORDER);
+        true
+    }
+
+    /// Replaces the notes that start on `step` of a track in a handover,
+    /// like [`Controls::set_step_notes`]. False if the track is not in it.
+    pub fn handover_step(&self, id: HandoverId, track: usize, step: usize, notes: &[Note]) -> bool {
+        if !self.in_handover(id, track) || step >= MAX_STEPS {
+            return false;
+        }
+        self.store_notes(1 - self.bank(track), track, step, notes);
+        true
+    }
+
+    /// Sets a parameter of a track in a handover, clamped like
+    /// [`Controls::set_track_param`]. False if the track is not in it or
+    /// has no such parameter.
+    pub fn handover_param(&self, id: HandoverId, track: usize, param: usize, value: f32) -> bool {
+        let Some(spec) = track_spec(track, param) else {
+            return false;
+        };
+        if !self.in_handover(id, track) {
+            return false;
+        }
+        if value.is_finite() {
+            self.track_params[1 - self.bank(track)][track][param].set(spec.clamp(value));
+        }
+        true
+    }
+
+    fn in_handover(&self, id: HandoverId, track: usize) -> bool {
+        track < TRACKS
+            && self
+                .filling(id)
+                .is_some_and(|slot| slot.tracks.load(ORDER) & 1 << track != 0)
+    }
+
+    /// Sets one of the song's parameters on the bar line too: `tempo` and
+    /// `swing` for a drum machine, or any other. The tempo changes exactly
+    /// there: the bar line is where it was going to be, and every step after
+    /// it is at the new tempo. False if the handover is not being written,
+    /// if another handover on its way sets the same parameter, and for
+    /// `length`: lengths are handed over per track.
+    pub fn handover_global(&self, id: HandoverId, param: GlobalParam, value: f32) -> bool {
+        let Some(slot) = self.filling(id) else {
+            return false;
+        };
+        if param == GlobalParam::Length {
+            return false;
+        }
+        let bit = 1_u64 << param.index();
+        let mine = slot.globals.load(ORDER) & bit != 0;
+        if !mine && self.busy_globals.fetch_or(bit, Ordering::AcqRel) & bit != 0 {
+            return false;
+        }
+        slot.globals.fetch_or(bit, ORDER);
+        let spare = 1 - usize::from(self.global_write[param.index()].load(ORDER));
+        let value = if value.is_finite() {
+            value
+        } else {
+            self.global(param)
+        };
+        self.globals[spare][param.index()].set(param.spec().clamp(value));
+        true
+    }
+
+    /// Sends a handover on its way: it lands on bar `bar`, counted from the
+    /// transport's start (step `bar * STEPS_PER_BAR`, see
+    /// [`Snapshot::count`]), or with `None` on the next bar line. With
+    /// `restart`, the song starts again from its top there, as if the
+    /// transport had been started on that bar line (an engine that follows
+    /// another's clock ignores it).
+    ///
+    /// The engine reads the pattern one step ahead, and the bar line's step
+    /// with it: a handover that reaches the engine after it has read that
+    /// step, or that names a bar that has gone by, lands on the next bar
+    /// line instead. While the transport is stopped, and when it starts or
+    /// stops, a handover lands at once. False if the handover is not being
+    /// written.
+    pub fn queue_handover(&self, id: HandoverId, bar: Option<u64>, restart: bool) -> bool {
+        let Some(slot) = self.filling(id) else {
+            return false;
+        };
+        let bar = bar.map_or(NEXT_BAR, |bar| i64::try_from(bar).unwrap_or(i64::MAX));
+        slot.bar.store(bar, ORDER);
+        slot.restart.store(restart, ORDER);
+        slot.advance(id.generation(), Stage::Filling, Stage::Queued)
+    }
+
+    /// How far a handover has got.
+    pub fn handover(&self, id: HandoverId) -> HandoverState {
+        let Some(slot) = self.handovers.get(id.slot()) else {
+            return HandoverState::Gone;
+        };
+        let current = slot.load();
+        if generation(current) != id.generation() {
+            return HandoverState::Gone;
+        }
+        match stage(current) {
+            Stage::Filling => HandoverState::Filling,
+            Stage::Queued | Stage::Adopted => HandoverState::Waiting,
+            Stage::Read => HandoverState::Landing,
+            Stage::Landed => {
+                let count = slot.landed_count.load(ORDER);
+                HandoverState::Landed {
+                    count: (count != NOT_ON_A_BAR).then_some(count),
+                    frame: slot.landed_frame.load(ORDER),
+                }
+            }
+            Stage::Empty | Stage::Cancelled => HandoverState::Gone,
+        }
+    }
+
+    /// After a handover has landed: from now on edits go to what it brought,
+    /// which is what plays, and its tracks and parameters may be handed over
+    /// again. False if it has not landed.
+    pub fn finish_handover(&self, id: HandoverId) -> bool {
+        let Some(slot) = self.handovers.get(id.slot()) else {
+            return false;
+        };
+        if !slot.is(id.generation(), Stage::Landed) {
+            return false;
+        }
+        let tracks = slot.tracks.load(ORDER);
+        let globals = slot.globals.load(ORDER);
+        for track in bits(u64::from(tracks), TRACKS) {
+            self.write[track].store(1 - self.write[track].load(ORDER), ORDER);
+        }
+        for param in bits(globals, GlobalParam::COUNT) {
+            let write = &self.global_write[param];
+            write.store(1 - write.load(ORDER), ORDER);
+        }
+        self.free(tracks, globals);
+        slot.advance(id.generation(), Stage::Landed, Stage::Empty)
+    }
+
+    /// Calls off a handover that is being written or waiting for its bar
+    /// line. True if it will not land; false if it is landing or has landed
+    /// (or is gone).
+    pub fn cancel_handover(&self, id: HandoverId) -> bool {
+        let Some(slot) = self.handovers.get(id.slot()) else {
+            return false;
+        };
+        let current = slot.load();
+        if generation(current) != id.generation()
+            || !matches!(
+                stage(current),
+                Stage::Filling | Stage::Queued | Stage::Adopted
+            )
+        {
+            return false;
+        }
+        // Read these first: the slot can be taken again as soon as it is
+        // free.
+        let tracks = slot.tracks.load(ORDER);
+        let globals = slot.globals.load(ORDER);
+        if !slot.advance_from(current, word(id.generation(), Stage::Empty)) {
+            return false;
+        }
+        self.free(tracks, globals);
+        true
+    }
+
+    fn free(&self, tracks: u32, globals: u64) {
+        self.busy_tracks.fetch_and(!tracks, Ordering::AcqRel);
+        self.busy_globals.fetch_and(!globals, Ordering::AcqRel);
+    }
+
+    // The engine's side of a handover.
+
+    pub(crate) fn handover_slot(&self, slot: usize) -> &Slot {
+        &self.handovers[slot]
+    }
+
+    /// Takes on a queued handover: its generation, the bar it asks for and
+    /// whether it restarts the song.
+    pub(crate) fn adopt_handover(&self, slot: usize) -> Option<(u64, Option<u64>)> {
+        let handover = &self.handovers[slot];
+        let current = handover.load();
+        if stage(current) != Stage::Queued {
+            return None;
+        }
+        let taken = generation(current);
+        let bar = handover.bar.load(ORDER);
+        handover
+            .advance(taken, Stage::Queued, Stage::Adopted)
+            .then(|| (taken, u64::try_from(bar).ok()))
+    }
+
+    /// The engine reads the bar line's step: the handover's notes and
+    /// lengths play from now on. False if it was called off.
+    pub(crate) fn land_notes(&self, slot: usize, taken: u64) -> bool {
+        let handover = &self.handovers[slot];
+        if !handover.advance(taken, Stage::Adopted, Stage::Read) {
+            return false;
+        }
+        for track in bits(u64::from(handover.tracks.load(ORDER)), TRACKS) {
+            self.play_notes[track].store(1 - self.write[track].load(ORDER), ORDER);
+        }
+        true
+    }
+
+    /// The bar line itself: the handover's parameters, and the song's, play
+    /// from now on. If it was called off while it was landing, its notes are
+    /// taken back instead; false then.
+    pub(crate) fn land_sound(&self, slot: usize, taken: u64, count: u64, frame: u64) -> bool {
+        let handover = &self.handovers[slot];
+        handover.landed_count.store(count, ORDER);
+        handover.landed_frame.store(frame, ORDER);
+        let tracks = handover.tracks.load(ORDER);
+        let globals = handover.globals.load(ORDER);
+        if handover.is(taken, Stage::Read) {
+            for track in bits(u64::from(tracks), TRACKS) {
+                self.play_params[track].store(1 - self.write[track].load(ORDER), ORDER);
+            }
+            for param in bits(globals, GlobalParam::COUNT) {
+                let spare = 1 - self.global_write[param].load(ORDER);
+                self.global_play[param].store(spare, ORDER);
+            }
+            if handover.advance(taken, Stage::Read, Stage::Landed) {
+                return true;
+            }
+        }
+        // Called off: back to what played before it.
+        for track in bits(u64::from(tracks), TRACKS) {
+            self.play_notes[track].store(self.write[track].load(ORDER), ORDER);
+            self.play_params[track].store(self.write[track].load(ORDER), ORDER);
+        }
+        for param in bits(globals, GlobalParam::COUNT) {
+            self.global_play[param].store(self.global_write[param].load(ORDER), ORDER);
+        }
+        if handover.advance(taken, Stage::Cancelled, Stage::Empty) {
+            self.free(tracks, globals);
+        }
+        false
+    }
+
+    /// The tracks and song parameters a handover brings.
+    pub(crate) fn handover_tracks(&self, slot: usize) -> u32 {
+        self.handovers[slot].tracks.load(ORDER)
+    }
+
+    pub(crate) fn handover_globals(&self, slot: usize) -> u64 {
+        self.handovers[slot].globals.load(ORDER)
+    }
+
+    pub(crate) fn handover_restarts(&self, slot: usize) -> bool {
+        self.handovers[slot].restart.load(ORDER)
+    }
+
+    /// A new engine on these controls takes over from one that was dropped
+    /// half way through a handover: one it had taken on waits to be taken
+    /// on again, and one whose notes were in is finished at once.
+    pub(crate) fn recover_handovers(&self, frame: u64) {
+        for (index, slot) in self.handovers.iter().enumerate() {
+            let current = slot.load();
+            let taken = generation(current);
+            match stage(current) {
+                Stage::Adopted => {
+                    slot.advance(taken, Stage::Adopted, Stage::Queued);
+                }
+                Stage::Read | Stage::Cancelled => {
+                    self.land_sound(index, taken, NOT_ON_A_BAR, frame);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // --- following another engine's clock ---
+
+    /// Plays to `leader`'s clock from now on: at its tempo, on its steps
+    /// and bar lines, starting and stopping with it, to the sample and
+    /// without drifting. This engine keeps its own notes and sounds (and
+    /// swing); only its tempo and transport come from the leader, and it
+    /// plays only while its own transport is started too. Its song step is
+    /// the leader's count of steps since the leader's song last started
+    /// from its top, modulo its own song length.
+    ///
+    /// The two engines must be rendered at the same sample rate, block by
+    /// block, for the same host (both mixed by the same audio server, say).
+    /// When this is called, the two must have rendered all the blocks they
+    /// are going to render so far: with Godot, call it with the audio server
+    /// locked, and again whenever either one's player has missed blocks
+    /// (been stopped or paused). False if `leader` is this engine or follows
+    /// this one, or there are no clocks to be had.
+    pub fn follow(&self, leader: &Controls) -> bool {
+        if std::ptr::eq(self, leader) {
+            return false;
+        }
+        let Some(clock) = leader.own_clock() else {
+            return false;
+        };
+        if self.clock.load(Ordering::Acquire) != 0
+            && leader.leader.load(Ordering::Acquire) == self.clock.load(Ordering::Acquire)
+        {
+            return false;
+        }
+        let offset = leader.frames_rendered() as i64 - self.frames_rendered() as i64;
+        self.lead_offset.store(offset, Ordering::Release);
+        self.leader.store(clock.pack(), Ordering::Release);
+        true
+    }
+
+    /// Plays on its own clock again, from where it is, at its own tempo.
+    pub fn play_alone(&self) {
+        self.leader.store(0, Ordering::Release);
+    }
+
+    /// Whether it has been told to follow another engine's clock. (Whether
+    /// it does right now is in the snapshot: not if that engine is gone.)
+    pub fn is_following(&self) -> bool {
+        self.leader.load(Ordering::Acquire) != 0
+    }
+
+    /// The clock this engine publishes, claimed the first time it is asked
+    /// for.
+    fn own_clock(&self) -> Option<ClockRef> {
+        if let Some(clock) = ClockRef::unpack(self.clock.load(Ordering::Acquire)) {
+            return Some(clock);
+        }
+        let clock = ClockRef::claim()?;
+        // What the clock says until the engine publishes: stopped, if no
+        // engine has played these controls yet or they are stopped, which is
+        // as good as true; otherwise nothing yet, and a follower waits a
+        // block for the engine to say where it is. Written before the engine
+        // can see the clock, so that only one thread ever writes it.
+        let frames = self.frames_rendered();
+        let known = frames == 0 || !self.is_playing();
+        clock.publish(&Record {
+            frames: if known { frames } else { UNKNOWN },
+            playing: false,
+            starts: self.starts(),
+            run: 0,
+            position: 0,
+            rate: 1.0,
+            anchor: 0.0,
+            anchor_count: 0,
+            per_step: 1.0,
+            tempo: self.global(GlobalParam::Tempo),
+            top: 0,
+            change: None,
+            restart: None,
+        });
+        clock.ask(self.starts(), self.is_playing());
+        match self
+            .clock
+            .compare_exchange(0, clock.pack(), Ordering::AcqRel, Ordering::Acquire)
+        {
+            Ok(_) => Some(clock),
+            Err(theirs) => {
+                clock.release();
+                ClockRef::unpack(theirs)
+            }
+        }
+    }
+
+    pub(crate) fn published_clock(&self) -> Option<ClockRef> {
+        ClockRef::unpack(self.clock.load(Ordering::Acquire))
+    }
+
+    /// The clock the engine follows, and how many frames its leader is
+    /// ahead of it.
+    pub(crate) fn leader(&self) -> Option<(ClockRef, i64)> {
+        let clock = ClockRef::unpack(self.leader.load(Ordering::Acquire))?;
+        Some((clock, self.lead_offset.load(Ordering::Acquire)))
+    }
+
+    /// The engine found its leader gone.
+    pub(crate) fn lost_leader(&self, clock: ClockRef) {
+        let _ = self
+            .leader
+            .compare_exchange(clock.pack(), 0, Ordering::AcqRel, Ordering::Acquire);
+    }
+
+    /// Total stereo frames rendered on these controls, by every engine that
+    /// has played them.
+    pub fn frames_rendered(&self) -> u64 {
+        self.frames_rendered.load(ORDER)
+    }
+
     // --- what the engine reports ---
 
     /// Reads what the engine is doing. Taking a snapshot also takes the held
@@ -640,10 +1279,13 @@ impl Controls {
     pub fn snapshot(&self) -> Snapshot {
         let step = self.step.load(ORDER);
         let step = (step != NO_STEP).then_some(step as usize);
+        let count = self.count.load(ORDER);
         Snapshot {
             playing: self.is_playing(),
             step,
             bar: step.unwrap_or(0) / STEPS_PER_BAR,
+            count: step.and((count != u64::MAX).then_some(count)),
+            following: self.following.load(ORDER),
             beat_phase: self.beat_phase.get(),
             levels: std::array::from_fn(|track| self.levels[track].take()),
             notes: std::array::from_fn(|track| {
@@ -678,6 +1320,8 @@ impl Controls {
     pub(crate) fn publish(&self, state: &Published) {
         self.step
             .store(state.step.map_or(NO_STEP, |step| step as i32), ORDER);
+        self.count.store(state.count.unwrap_or(u64::MAX), ORDER);
+        self.following.store(state.following, ORDER);
         self.beat_phase.set(state.beat_phase);
         for track in 0..TRACKS {
             self.levels[track].write(state.levels[track]);
@@ -705,6 +1349,8 @@ pub fn track_param_index(track: usize, name: &str) -> Option<usize> {
 
 pub(crate) struct Published {
     pub step: Option<usize>,
+    pub count: Option<u64>,
+    pub following: bool,
     pub beat_phase: f32,
     pub levels: [f32; TRACKS],
     /// MIDI note, or -1 for none yet.

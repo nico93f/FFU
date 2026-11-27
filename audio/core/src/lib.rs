@@ -21,7 +21,13 @@
 //! Every knob is a named parameter described in [`params`]. [`song`] reads
 //! the song and patch files that set them; the engine itself never touches
 //! files.
+//!
+//! Each track loops a pattern of its own length from the top of the song. A
+//! group of tracks can be handed new notes and every parameter to take over
+//! exactly on a bar line ([`Controls::begin_handover`]), and an engine can
+//! play to another engine's clock ([`Controls::follow`]).
 
+mod clock;
 mod controls;
 mod deck;
 mod drums;
@@ -29,6 +35,7 @@ mod engine;
 mod fill;
 mod filter;
 mod fx;
+mod handover;
 pub mod params;
 mod reverb;
 pub mod song;
@@ -37,12 +44,14 @@ mod synth;
 mod tape;
 pub mod wav;
 
+pub use clock::CLOCKS;
 pub use controls::{
-    Controls, LIVE_QUEUE, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, STEPS_PER_BAR,
-    STEPS_PER_BEAT, Snapshot, track_param_index,
+    Controls, LIVE_QUEUE, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH,
+    STEPS_PER_BAR, STEPS_PER_BEAT, Snapshot, track_param_index,
 };
 pub use deck::{DECK_AT_REST, DECK_VALUE_COUNT, DECK_VALUES};
 pub use engine::Engine;
+pub use handover::{HANDOVERS, HandoverId, HandoverState};
 pub use params::{
     ClapParam, Curve, DRUM_TRACKS, GlobalParam, HatParam, KickParam, Kind, ParamSpec, SnareParam,
     SynthParam, TRACK_TABLE, TRACKS, TrackInfo,

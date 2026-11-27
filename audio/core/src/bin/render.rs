@@ -9,19 +9,21 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
 
-use groovebox_core::song::{Kit, Patch, Song};
+use groovebox_core::song::{Kit, Patch, Section, Song};
 use groovebox_core::{
-    Controls, Engine, GlobalParam, Kind, ParamSpec, STEPS_PER_BAR, TRACK_TABLE, TRACKS,
-    track_param_index, wav,
+    Controls, Engine, GlobalParam, HandoverId, HandoverState, Kind, ParamSpec, STEPS_PER_BAR,
+    TRACK_TABLE, TRACKS, track_param_index, wav,
 };
 
 const USAGE: &str = "\
 usage: groovebox-render --song FILE --out FILE [options]
        groovebox-render --describe
 
-  --song FILE         the song to render (required)
+  --song FILE         the song to render (required). A song with \"sections\"
+                      plays them one after the other: see below
   --out FILE          where to write the WAV (required)
-  --bars N            length in bars (default: the song's length, at least 4)
+  --bars N            length in bars (default: the song's length, at least 4;
+                      a song with sections: all of them)
   --tail SECONDS      then stop the song and keep rendering while it rings out
   --rate N            sample rate in Hz (default 48000)
   --seed N            seed for notes with a chance below 100 (default: the engine's)
@@ -44,8 +46,37 @@ usage: groovebox-render --song FILE --out FILE [options]
                       through the second), e.g. --press slow=2:3 --press gate=3:4
   --fill BAR          hold the fill through that bar (repeatable)
   --no-stats          skip the per-track numbers (they render the song once per track)
+  --engines N         render N engines at once, the others following the first's
+                      clock, each playing the song, to measure what they cost
+                      together; says whether they came out the same
+  --follower-first    with --engines, render the followers before the leader in
+                      each block (the other order a host may mix them in)
   --describe          print every parameter of the engine as Markdown tables
   --describe-json     the same as JSON, in the shape of GrooveboxStream.describe()
+
+A track entry may have a \"length\" of its own, in steps: it loops that many from
+the top of the song, and the song is as long as its longest track.
+
+Sections: a song file may list \"sections\", each played for some bars, one
+after the other. The song's own tracks and settings are where it starts; each
+section changes some of them on the bar line it starts on, as a cartridge
+poured into an instrument would, and the rest plays on:
+
+  \"sections\": [
+    {\"bars\": 4},
+    {\"bars\": 4, \"tracks\": [{\"id\": \"kick\", \"length\": 16, \"params\": {...},
+                              \"notes\": [...]}],
+     \"tempo\": 122, \"swing\": 0.1, \"params\": {\"cutoff\": 6000}},
+    {\"bars\": 8, \"from\": \"house.json\", \"take\": [\"drums\", \"bass\", \"tempo\"],
+     \"restart\": false}
+  ]
+
+A track a section lists is replaced whole, like a cartridge: its notes, its
+length and every parameter (those it does not list are the engine's
+defaults). \"from\" takes whole tracks from another song file in the same
+folder, as \"take\" lists them: track ids, \"drums\", \"synths\", \"tempo\",
+\"swing\". Every section starts the song from its top (each track's loop starts
+again on its bar line) unless it says \"restart\": false.
 ";
 
 /// Frames per render call. Godot hands the engine blocks of about this size.
@@ -75,6 +106,8 @@ struct Options {
     fills: Vec<u32>,
     presses: Vec<Press>,
     stats: bool,
+    engines: usize,
+    follower_first: bool,
     describe: bool,
     describe_json: bool,
 }
@@ -136,6 +169,8 @@ fn parse_args() -> Result<Options, String> {
         fills: Vec::new(),
         presses: Vec::new(),
         stats: true,
+        engines: 1,
+        follower_first: false,
         describe: false,
         describe_json: false,
     };
@@ -144,6 +179,10 @@ fn parse_args() -> Result<Options, String> {
         match flag.as_str() {
             "--sweep" => {
                 options.sweep = true;
+                continue;
+            }
+            "--follower-first" => {
+                options.follower_first = true;
                 continue;
             }
             "--no-stats" => {
@@ -157,6 +196,10 @@ fn parse_args() -> Result<Options, String> {
             "--describe-json" => {
                 options.describe_json = true;
                 continue;
+            }
+            "-h" | "--help" => {
+                print!("{USAGE}");
+                std::process::exit(0);
             }
             _ => {}
         }
@@ -188,6 +231,7 @@ fn parse_args() -> Result<Options, String> {
             "--resonance" => options.sets.push(("resonance".into(), number()?)),
             "--hold" => options.hold = Some(whole()?),
             "--fill" => options.fills.push(whole()?),
+            "--engines" => options.engines = whole()?.clamp(1, 64) as usize,
             "--press" => options.presses.push(Press::parse(&value)?),
             "--kit" => options.kit = Some(value.clone()),
             "--solo" => options.solo.push(track()?),
@@ -248,8 +292,19 @@ fn set_param(controls: &Controls, name: &str, value: f32) -> Result<(), String> 
 fn load(options: &Options) -> Result<(Song, Arc<Controls>), String> {
     let read =
         |path: &str| std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
-    let song =
+    let mut song =
         Song::parse(&read(&options.song)?).map_err(|error| format!("{}: {error}", options.song))?;
+    let folder = Path::new(&options.song).parent().unwrap_or(Path::new("."));
+    for (number, section) in song.sections.iter_mut().enumerate() {
+        if let Some(from) = section.from.clone() {
+            let path = folder.join(&from);
+            let path = path.to_string_lossy();
+            let other = Song::parse(&read(&path)?).map_err(|error| format!("{path}: {error}"))?;
+            section
+                .take_from(&other)
+                .map_err(|error| format!("section {}: {error}", number + 1))?;
+        }
+    }
     let controls = Arc::new(Controls::new());
     song.apply(&controls);
     if let Some(path) = &options.kit {
@@ -333,57 +388,247 @@ struct Timeline {
     bars: u32,
 }
 
-fn render(controls: &Arc<Controls>, timeline: &Timeline, options: &Options) -> Vec<[f32; 2]> {
+impl Timeline {
+    /// As long as `bars` bars, at the song's tempo and then each section's.
+    fn new(options: &Options, tempo: f64, sections: &[Section], bars: u32) -> Self {
+        let mut seconds = 0.0;
+        let mut tempo = tempo;
+        let mut left = f64::from(bars);
+        for section in sections {
+            if left <= 0.0 {
+                break;
+            }
+            tempo = section.tempo.map_or(tempo, f64::from);
+            let these = (section.bars as f64).min(left);
+            seconds += these * 4.0 * 60.0 / tempo;
+            left -= these;
+        }
+        seconds += left.max(0.0) * 4.0 * 60.0 / tempo;
+        Timeline {
+            rate: options.rate,
+            playing: (seconds * f64::from(options.rate)).round() as usize,
+            tail: (options.tail * f64::from(options.rate)).round() as usize,
+            bars,
+        }
+    }
+}
+
+/// Plays a song's sections one after the other: each is handed over a
+/// section ahead, to land on the bar line it starts on, and finished once
+/// it has.
+struct Arranger<'a> {
+    sections: &'a [Section],
+    /// The bar each starts on.
+    starts: Vec<u64>,
+    next: usize,
+    waiting: Option<HandoverId>,
+    silent: [bool; TRACKS],
+    /// Whether to say what happens.
+    tell: bool,
+}
+
+impl<'a> Arranger<'a> {
+    fn new(sections: &'a [Section], silent: [bool; TRACKS], tell: bool) -> Self {
+        let starts = sections
+            .iter()
+            .scan(0_u64, |bar, section| {
+                let start = *bar;
+                *bar += section.bars as u64;
+                Some(start)
+            })
+            .collect();
+        Self {
+            sections,
+            starts,
+            next: 0,
+            waiting: None,
+            silent,
+            tell,
+        }
+    }
+
+    /// Before each block: finishes a section that has landed and sends the
+    /// next on its way. (The first lands at once, as the transport starts.)
+    fn before_block(&mut self, controls: &Controls) -> Result<(), String> {
+        if let Some(id) = self.waiting {
+            match controls.handover(id) {
+                HandoverState::Landed { count, .. } => {
+                    controls.finish_handover(id);
+                    self.waiting = None;
+                    if self.tell {
+                        let bar = count.map_or(0, |count| count / STEPS_PER_BAR as u64);
+                        println!("  section {} came in on bar {}", self.next, bar + 1);
+                    }
+                }
+                HandoverState::Gone => return Err("a section was lost on its way".into()),
+                _ => return Ok(()),
+            }
+        }
+        if let Some(section) = self.sections.get(self.next) {
+            let bar = self.starts[self.next];
+            self.waiting = Some(section.hand_over(controls, bar, &self.silent)?);
+            self.next += 1;
+            if self.tell {
+                let tracks: Vec<&str> = section
+                    .tracks
+                    .iter()
+                    .map(|entry| TRACK_TABLE[entry.track].id)
+                    .collect();
+                println!(
+                    "section {}: bars {} to {}{}{}{}: {}",
+                    self.next,
+                    bar + 1,
+                    bar + section.bars as u64,
+                    section
+                        .tempo
+                        .map_or(String::new(), |tempo| format!(", {tempo} BPM")),
+                    section
+                        .swing
+                        .map_or(String::new(), |swing| format!(", swing {swing}")),
+                    if section.restart {
+                        ", from the top"
+                    } else {
+                        ""
+                    },
+                    if tracks.is_empty() {
+                        "no tracks change".to_string()
+                    } else {
+                        tracks.join(" ")
+                    },
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
+/// One engine of the render, and the sections it plays.
+struct Player<'a> {
+    controls: Arc<Controls>,
+    engine: Engine,
+    arranger: Arranger<'a>,
+}
+
+/// Renders the song: with `others`, those engines too, each following the
+/// first one's clock, each block in the order asked for. Returns every
+/// engine's output, the first one's first.
+fn render_all(
+    controls: &Arc<Controls>,
+    others: Vec<Arc<Controls>>,
+    sections: &[Section],
+    silent: [bool; TRACKS],
+    timeline: &Timeline,
+    options: &Options,
+    tell: bool,
+) -> Result<Vec<Vec<[f32; 2]>>, String> {
     let total = timeline.playing + timeline.tail;
-    let mut frames = vec![[0.0_f32; 2]; total];
-    let mut engine = Engine::new(timeline.rate as f32, Arc::clone(controls));
-    controls.set_playing(true);
+    let rate = timeline.rate as f32;
+    let mut players: Vec<Player> = std::iter::once(Arc::clone(controls))
+        .chain(others)
+        .enumerate()
+        .map(|(index, controls)| Player {
+            engine: Engine::new(rate, Arc::clone(&controls)),
+            arranger: Arranger::new(sections, silent, tell && index == 0),
+            controls,
+        })
+        .collect();
+    for player in &players[1..] {
+        if !player.controls.follow(controls) {
+            return Err("an engine could not follow the first".into());
+        }
+    }
+    if options.follower_first {
+        players.rotate_left(1);
+    }
+    let mut outputs = vec![vec![[0.0_f32; 2]; total]; players.len()];
+    for player in &players {
+        player.controls.set_playing(true);
+    }
     let bar_frames = timeline.playing as f64 / f64::from(timeline.bars);
     let mut done = 0;
-    for block in frames.chunks_mut(BLOCK) {
-        if done >= timeline.playing {
-            controls.set_playing(false);
-        }
-        if options.sweep {
-            // Exponential, the way a cutoff knob feels even.
-            let progress = done as f32 / total as f32;
-            let hz = SWEEP_FROM_HZ * (SWEEP_TO_HZ / SWEEP_FROM_HZ).powf(progress);
-            controls.set_global(GlobalParam::Cutoff, hz);
-        }
-        if let Some(bar) = options.hold {
-            let now = (done as f64 / bar_frames) as u32 + 1;
-            controls.set_global(GlobalParam::Fx, if now == bar { 1.0 } else { 0.0 });
-        }
-        if !options.fills.is_empty() {
-            let now = (done as f64 / bar_frames) as u32 + 1;
-            let held = options.fills.contains(&now);
-            controls.set_global(GlobalParam::Fill, if held { 1.0 } else { 0.0 });
-        }
-        // Each pressed parameter is held while the render is inside its
-        // stretch, and put back to its default outside it.
-        let bar = done as f64 / bar_frames + 1.0;
-        for param in GlobalParam::ALL {
-            let presses: Vec<&Press> = options
-                .presses
-                .iter()
-                .filter(|press| press.param == *param)
-                .collect();
-            if presses.is_empty() {
-                continue;
+    while done < total {
+        let size = BLOCK.min(total - done);
+        // The bar a held effect or fill is asked for by: counted in frames
+        // for a song of one tempo, as it always was, and by the engine's own
+        // count where sections change the tempo.
+        let (bar, place) = if sections.is_empty() {
+            let into = done as f64 / bar_frames;
+            (into as u32 + 1, into + 1.0)
+        } else {
+            let count = controls.snapshot().count.unwrap_or(0);
+            let into = count as f64 / STEPS_PER_BAR as f64;
+            ((count / STEPS_PER_BAR as u64) as u32 + 1, into + 1.0)
+        };
+        for (index, player) in players.iter_mut().enumerate() {
+            let controls = &player.controls;
+            if done >= timeline.playing {
+                controls.set_playing(false);
+            } else {
+                player.arranger.before_block(controls)?;
             }
-            let held = presses
-                .iter()
-                .find(|press| bar >= press.from && bar < press.to);
-            controls.set_global(
-                *param,
-                held.map_or(param.spec().default, |press| press.value),
-            );
+            if options.sweep {
+                // Exponential, the way a cutoff knob feels even.
+                let progress = done as f32 / total as f32;
+                let hz = SWEEP_FROM_HZ * (SWEEP_TO_HZ / SWEEP_FROM_HZ).powf(progress);
+                controls.set_global(GlobalParam::Cutoff, hz);
+            }
+            if let Some(held) = options.hold {
+                controls.set_global(GlobalParam::Fx, if bar == held { 1.0 } else { 0.0 });
+            }
+            if !options.fills.is_empty() {
+                let held = options.fills.contains(&bar);
+                controls.set_global(GlobalParam::Fill, if held { 1.0 } else { 0.0 });
+            }
+            // Each pressed parameter is held while the render is inside its
+            // stretch, and put back to its default outside it.
+            for param in GlobalParam::ALL {
+                let mut presses = options
+                    .presses
+                    .iter()
+                    .filter(|press| press.param == *param)
+                    .peekable();
+                if presses.peek().is_none() {
+                    continue;
+                }
+                let held = presses.find(|press| place >= press.from && place < press.to);
+                controls.set_global(
+                    *param,
+                    held.map_or(param.spec().default, |press| press.value),
+                );
+            }
+            let first = if options.follower_first {
+                (index + 1) % outputs.len()
+            } else {
+                index
+            };
+            player.engine.render(&mut outputs[first][done..done + size]);
         }
-        engine.render(block);
-        done += block.len();
+        done += size;
     }
-    controls.set_playing(false);
-    frames
+    for player in &players {
+        player.controls.set_playing(false);
+    }
+    Ok(outputs)
+}
+
+fn render(
+    controls: &Arc<Controls>,
+    sections: &[Section],
+    silent: [bool; TRACKS],
+    timeline: &Timeline,
+    options: &Options,
+    tell: bool,
+) -> Result<Vec<[f32; 2]>, String> {
+    let mut outputs = render_all(
+        controls,
+        Vec::new(),
+        sections,
+        silent,
+        timeline,
+        options,
+        tell,
+    )?;
+    Ok(outputs.remove(0))
 }
 
 fn db(value: f32) -> f32 {
@@ -725,20 +970,36 @@ fn run(options: &Options) -> Result<(), String> {
         }
     }
 
+    let silent: [bool; TRACKS] = std::array::from_fn(muted);
     let tempo = f64::from(controls.tempo());
-    let length = controls.global(GlobalParam::Length) as usize;
-    let bars = options.bars.unwrap_or((song.bars() as u32).max(4));
-    let seconds = f64::from(bars) * 4.0 * 60.0 / tempo;
-    let timeline = Timeline {
-        rate: options.rate,
-        playing: (seconds * f64::from(options.rate)).round() as usize,
-        tail: (options.tail * f64::from(options.rate)).round() as usize,
-        bars,
-    };
+    // The longest track's.
+    let length = (0..TRACKS)
+        .filter_map(|track| controls.track_length(track))
+        .fold(controls.global(GlobalParam::Length) as usize, usize::max);
+    let sections = &song.sections;
+    let section_bars: usize = sections.iter().map(|section| section.bars).sum();
+    let bars = options.bars.unwrap_or(if sections.is_empty() {
+        (song.bars() as u32).max(4)
+    } else {
+        section_bars as u32
+    });
+    let timeline = Timeline::new(options, tempo, sections, bars);
 
+    let others = (1..options.engines)
+        .map(|_| {
+            let (_, other) = load(options)?;
+            for track in (0..TRACKS).filter(|track| silent[*track]) {
+                other.set_track_param(track, groovebox_core::params::mix::LEVEL, 0.0);
+            }
+            Ok(other)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     let started = Instant::now();
-    let frames = render(&controls, &timeline, options);
+    let mut outputs = render_all(
+        &controls, others, sections, silent, &timeline, options, true,
+    )?;
     let elapsed = started.elapsed().as_secs_f64();
+    let frames = outputs.remove(0);
     let total_seconds = frames.len() as f64 / f64::from(options.rate);
 
     File::create(&options.out)
@@ -789,7 +1050,8 @@ fn run(options: &Options) -> Result<(), String> {
             let stem_controls = copy_for_stem(options, &audible)?;
             stem_controls.set_global(GlobalParam::TapeHiss, 0.0);
             stem_controls.set_global(GlobalParam::TapeCrackle, 0.0);
-            let stem = render(&stem_controls, &timeline, options);
+            let quiet = audible.map(|audible| !audible);
+            let stem = render(&stem_controls, sections, quiet, &timeline, options, false)?;
             if peak(&stem) == 0.0 {
                 println!("{:<8} {notes:>5}   (silent)", TRACK_TABLE[track].id);
                 continue;
@@ -810,8 +1072,15 @@ fn run(options: &Options) -> Result<(), String> {
                 shares.join(" "),
             );
         }
-        let silent = copy_for_stem(options, &[false; TRACKS])?;
-        let floor = render(&silent, &timeline, options);
+        let nothing = copy_for_stem(options, &[false; TRACKS])?;
+        let floor = render(
+            &nothing,
+            sections,
+            [true; TRACKS],
+            &timeline,
+            options,
+            false,
+        )?;
         if peak(&floor) > 0.0 {
             println!(
                 "noise floor (tape hiss and crackle alone): peak {:.4}, rms {:.1} dB",
@@ -821,11 +1090,45 @@ fn run(options: &Options) -> Result<(), String> {
         }
     }
 
-    println!(
-        "speed: {:.1} ms for {total_seconds:.2} s of audio ({:.0}x real time)",
-        elapsed * 1000.0,
-        total_seconds / elapsed,
-    );
+    if outputs.is_empty() {
+        println!(
+            "speed: {:.1} ms for {total_seconds:.2} s of audio ({:.0}x real time)",
+            elapsed * 1000.0,
+            total_seconds / elapsed,
+        );
+    } else {
+        // Every engine played the same song, the others on the first one's
+        // clock: they should have come out the same, sample for sample.
+        let differs = outputs
+            .iter()
+            .map(|other| {
+                other
+                    .iter()
+                    .zip(&frames)
+                    .map(|(a, b)| (a[0] - b[0]).abs().max((a[1] - b[1]).abs()))
+                    .fold(0.0_f32, f32::max)
+            })
+            .fold(0.0_f32, f32::max);
+        let first = outputs
+            .iter()
+            .filter_map(|other| other.iter().zip(&frames).position(|(a, b)| a != b))
+            .min();
+        println!(
+            "speed: {:.1} ms for {total_seconds:.2} s of audio by {} engines together ({:.0}x real time, {:.2} % of a core each)",
+            elapsed * 1000.0,
+            options.engines,
+            total_seconds / elapsed,
+            elapsed / total_seconds / options.engines as f64 * 100.0,
+        );
+        if differs == 0.0 {
+            println!("followers: the same as the first engine, sample for sample");
+        } else {
+            println!(
+                "followers: differ from the first engine from frame {}, by up to {differs}",
+                first.unwrap_or(0)
+            );
+        }
+    }
     Ok(())
 }
 

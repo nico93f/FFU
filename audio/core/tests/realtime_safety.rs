@@ -8,7 +8,10 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::Arc;
 
-use groovebox_core::{Controls, Engine, GlobalParam, MAX_STEPS, Note, TRACK_TABLE, TRACKS};
+use groovebox_core::{
+    Controls, Engine, GlobalParam, HandoverId, HandoverState, MAX_STEPS, Note, STEPS_PER_BAR,
+    TRACK_TABLE, TRACKS,
+};
 
 thread_local! {
     // Per thread, so the test harness's own threads are not counted.
@@ -55,10 +58,70 @@ fn render_does_not_allocate() {
     controls.set_playing(true);
     let mut engine = Engine::new(48_000.0, Arc::clone(&controls));
     let mut out = vec![[0.0; 2]; 512];
+    // A second engine that follows the first.
+    let follower = Arc::new(Controls::new());
+    for step in 0..MAX_STEPS {
+        follower.set_step_notes(step % TRACKS, step, &[Note::new(50, 100, 4)]);
+    }
+    follower.set_playing(true);
+    let mut following = Engine::new(48_000.0, Arc::clone(&follower));
+    let mut handovers: Vec<HandoverId> = Vec::with_capacity(16);
+    let mut landed = 0;
 
     let before = ALLOCATIONS.with(Cell::get);
     for block in 0..600_usize {
         engine.render(&mut out);
+        following.render(&mut out);
+        // Linking, and playing alone again.
+        match block % 120 {
+            3 => assert!(follower.follow(&controls)),
+            100 => follower.play_alone(),
+            _ => {}
+        }
+        // Handing tracks over on bar lines, and while stopped: three tracks,
+        // a sound, every step of a pattern and the song's tempo and swing.
+        if block % 9 == 0
+            && let Some(id) = controls.begin_handover()
+        {
+            let first = block % TRACKS;
+            for track in [first, (first + 4) % TRACKS, (first + 8) % TRACKS] {
+                if controls.handover_track(id, track, 16 + block % 49) {
+                    controls.handover_param(id, track, 0, 0.4);
+                    for step in 0..MAX_STEPS {
+                        let chord = [40, 47, 52].map(|pitch| Note::new(pitch, 90, 3));
+                        controls.handover_step(id, track, step, &chord[..step % 4]);
+                    }
+                }
+            }
+            controls.handover_global(id, GlobalParam::Tempo, 80.0 + block as f32 % 90.0);
+            controls.handover_global(id, GlobalParam::Swing, 0.3);
+            let bar = controls
+                .snapshot()
+                .count
+                .map(|count| count / STEPS_PER_BAR as u64 + 1);
+            controls.queue_handover(id, bar, block % 4 == 0);
+            if handovers.len() < handovers.capacity() {
+                handovers.push(id);
+            }
+        }
+        if block % 23 == 0
+            && let Some(id) = handovers.first().copied()
+        {
+            match controls.handover(id) {
+                HandoverState::Landed { .. } => {
+                    controls.finish_handover(id);
+                    handovers.remove(0);
+                    landed += 1;
+                }
+                HandoverState::Gone => {
+                    handovers.remove(0);
+                }
+                _ if block % 46 == 0 => {
+                    controls.cancel_handover(id);
+                }
+                _ => {}
+            }
+        }
         // The other thread's side of the API must not allocate either.
         // Editing notes while they play:
         let step = block % MAX_STEPS;
@@ -102,6 +165,7 @@ fn render_does_not_allocate() {
                 let _ = controls.track_param(track, index);
             }
             controls.set_track_param_named(track, "level", 0.3);
+            controls.set_track_length(track, (block * 7 + track) % (MAX_STEPS + 1));
         }
         // Stopping and starting:
         if block % 200 == 199 {
@@ -110,13 +174,21 @@ fn render_does_not_allocate() {
         if block % 200 == 5 {
             controls.set_playing(true);
         }
+        if block % 250 == 240 {
+            controls.reset();
+        }
         controls.set_seed(block as u32);
         let _ = controls.snapshot();
+        let _ = follower.snapshot();
     }
     let after = ALLOCATIONS.with(Cell::get);
 
     assert_eq!(after - before, 0, "render allocated");
     assert!(controls.snapshot().frames_rendered == 600 * 512);
+    assert!(follower.snapshot().frames_rendered == 600 * 512);
+    // (Fewer than there might be: the knobs turned include the slowdown and
+    // the tape stop, which hold the song's own time back.)
+    assert!(landed >= 3, "handovers landed: {landed}");
     assert!(
         out.iter()
             .all(|frame| frame[0].is_finite() && frame[1].is_finite())

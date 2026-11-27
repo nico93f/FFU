@@ -85,7 +85,7 @@ Everything is our own code. No GPL sources, no ports of GPL code. The licence ga
 
 ### Binding API
 
-`GrooveboxStream` as built by package A (`audio/godot/src/lib.rs`). Every call is safe from any thread and returns at once; a change is heard from the engine's next mix block (about 10 ms). Tracks are numbers in the engine's order (0 to 10 since iteration 3).
+`GrooveboxStream` as built by package A (`audio/godot/src/lib.rs`). Every call is safe from any thread and returns at once; a change is heard from the engine's next mix block (about 10 ms). Tracks are numbers in the engine's order (0 to 10 since iteration 3). Since iteration 5 a track has a length of its own, a set of tracks can be handed over on a bar line, and a stream can follow another's clock: those calls are listed in `docs/specs/05-cartridges.md`, "As built by package A".
 
 **Describing the engine**
 
@@ -282,7 +282,7 @@ Anything that plays or edits goes through `Music` and nothing else: the panel to
 
 ### The game-side interface
 
-As built by package B. This is everything package C builds on. Tracks are numbers in the engine's order wherever something is played or edited (0 to 10 since iteration 3, which put five more drums before the synths: do not write the numbers down); the world reads by id (`&"kick"`). `Music.song.track_index(&"keys")` turns one into the other. What iteration 3 added to `Music`, `Song`, `Track` and `Note` is in its own spec.
+As built by package B. This is everything package C builds on. Tracks are numbers in the engine's order wherever something is played or edited (0 to 10 since iteration 3, which put five more drums before the synths: do not write the numbers down); the world reads by id (`&"kick"`). `Music.song.track_index(&"keys")` turns one into the other. What iteration 3 added to `Music`, `Song`, `Track` and `Note` is in its own spec, and what iteration 5 added (a length per track, `hand_over`, `bar_count`, `track_step`, `lead`) in `docs/specs/05-cartridges.md`, "As built by package A". Since then `song.length` is the longest track's and `put_note` checks the track's own length.
 
 The rule: **read anything, change only through `Music`.** `Music.song` and everything in it (tracks, notes, key, parameter dictionaries) may be read freely, every frame. The functions on `Track` and `Song` that change them are for `Music` itself and for building a song in code before `Music.load_song`; calling them on the running song changes the data without telling the engine.
 

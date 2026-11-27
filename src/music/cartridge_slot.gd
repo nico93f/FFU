@@ -37,20 +37,20 @@ func pour(cartridge: Cartridge, into: int = -1) -> bool:
 	if targets.is_empty():
 		warnings.append("a %s cartridge does not go into track %d" % [cartridge.kind, into])
 		return false
-	_make_room(cartridge.bars)
 	var tracks: Array[int] = []
 	tracks.assign(targets.keys())
 	music.clear_tracks(tracks)
+	_set_length(tracks, cartridge.bars)
 	for track: int in targets:
 		var id: StringName = targets[track]
 		if cartridge.parts.has(id):
 			_pour_sound(track, cartridge.parts[id])
-			_pour_notes(track, cartridge.fitted(id, music.song.key), cartridge.steps())
+			_pour_notes(track, cartridge.fitted(id, music.song.key))
 	if cartridge.is_drums():
 		for param: String in cartridge.song_params:
 			music.set_param(param, cartridge.song_params[param])
 		# Only a label, like a track's patch: the values went in above.
-		music.song.kit = cartridge.kit
+		music.set_kit_label(cartridge.kit)
 	return true
 
 
@@ -139,20 +139,19 @@ func _pour_sound(track: int, part: Cartridge.Part) -> void:
 		music.set_param(param, placing[param], track)
 
 
-func _pour_notes(track: int, notes: Array[Note], loop: int) -> void:
-	for start: int in _starts(loop):
-		for note: Note in notes:
-			if start + note.step < music.song.length:
-				music.put_note(
-					track,
-					start + note.step,
-					note.pitch,
-					note.velocity,
-					note.length,
-					note.chance,
-					note.nudge,
-					note.repeat
-				)
+func _pour_notes(track: int, notes: Array[Note]) -> void:
+	for note: Note in notes:
+		if note.step < music.song.tracks[track].length:
+			music.put_note(
+				track,
+				note.step,
+				note.pitch,
+				note.velocity,
+				note.length,
+				note.chance,
+				note.nudge,
+				note.repeat
+			)
 
 
 func _capture_part(track: int, loop: int) -> Cartridge.Part:
@@ -163,69 +162,28 @@ func _capture_part(track: int, loop: int) -> Cartridge.Part:
 		var param: String = info["name"]
 		part.params[param] = music.get_param(param, track)
 	for note: Note in source.notes:
-		if note.step < mini(loop, music.song.length):
+		if note.step < mini(loop, source.length):
 			part.notes.append(note.copy())
 	return part
 
 
-# --- the length: a stand-in until each track has its own ---
+# --- the length ---
 #
-# The song has one length today, for every track. Until each track can loop
-# its own bars (iteration 5, package A), a cartridge shorter than the song is
-# written over and over to fill it, and one longer makes the song longer,
-# repeating what the other tracks had. That plays as a track of its own
-# length would: looping from the top of the song, the song as long as the
-# longest. Capturing finds the fewest bars that repeat through the song.
-# With lengths per track, `_make_room` sets the tracks' own length,
-# `_starts` is [0], and `_loop_bars` reads the tracks' length.
+# Each track loops its own bars from the top of the song, and the song is as
+# long as its longest track (package A). A cartridge sets the length of the
+# tracks it pours into, the eight drums together; capturing takes the
+# tracks' length.
 
 
-## Makes the song at least `bars` long, repeating what it had.
-func _make_room(bars: int) -> void:
-	var wanted: int = mini(bars * Song.STEPS_PER_BAR, Song.MAX_STEPS)
-	if music.song.length < wanted:
-		music.set_length(wanted, true)
+## Makes the tracks `bars` long.
+func _set_length(tracks: Array[int], bars: int) -> void:
+	for track: int in tracks:
+		music.set_track_length(track, bars * Song.STEPS_PER_BAR)
 
 
-## Where each copy of a loop of `loop` steps starts, to fill the song.
-func _starts(loop: int) -> Array[int]:
-	var found: Array[int] = []
-	for start: int in range(0, music.song.length, maxi(loop, 1)):
-		found.append(start)
-	return found
-
-
-## How many bars the tracks loop over: the fewest whole bars that repeat
-## through the song's length.
+## How many bars the tracks loop over: the longest of them, in whole bars.
 func _loop_bars(tracks: Array[int]) -> int:
-	var length: int = music.song.length
-	var most: int = clampi(ceili(length / float(Song.STEPS_PER_BAR)), 1, Cartridge.MAX_BARS)
-	for bars: int in range(1, most):
-		var repeats: bool = true
-		for track: int in tracks:
-			repeats = repeats and _repeats(music.song.tracks[track], bars * Song.STEPS_PER_BAR)
-		if repeats:
-			return bars
-	return most
-
-
-## Whether a track plays the same every `loop` steps through the song.
-func _repeats(track: Track, loop: int) -> bool:
-	var length: int = music.song.length
-	for note: Note in track.notes:
-		if note.step >= length:
-			continue
-		var before: Note = (
-			track.note_at(note.step - loop, note.pitch) if note.step >= loop else null
-		)
-		if note.step >= loop and not _alike(note, before):
-			return false
-		var after: Note = track.note_at(note.step + loop, note.pitch)
-		if note.step + loop < length and not _alike(note, after):
-			return false
-	return true
-
-
-## The same note, wherever it starts.
-static func _alike(note: Note, other: Note) -> bool:
-	return other != null and note.moved_to(other.step).same_as(other)
+	var longest: int = 1
+	for track: int in tracks:
+		longest = maxi(longest, music.song.tracks[track].length)
+	return clampi(ceili(longest / float(Song.STEPS_PER_BAR)), 1, Cartridge.MAX_BARS)

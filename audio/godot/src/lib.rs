@@ -19,8 +19,9 @@ use godot::meta::conv::RawPtr;
 use godot::prelude::*;
 use groovebox_core::params::track_default;
 use groovebox_core::{
-    Controls, DECK_VALUES, Engine, GlobalParam, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP,
-    Note, ParamSpec, STEPS_PER_BAR, STEPS_PER_BEAT, TRACK_TABLE, TRACKS, VOICES,
+    CLOCKS, Controls, DECK_VALUES, Engine, GlobalParam, HANDOVERS, HandoverId, HandoverState,
+    MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, ParamSpec, STEPS_PER_BAR,
+    STEPS_PER_BEAT, TRACK_TABLE, TRACKS, VOICES, track_param_index,
 };
 
 struct GrooveboxExtension;
@@ -87,7 +88,9 @@ impl GrooveboxStream {
     ///   `params`, the same shape as `globals`, with the track's own
     ///   defaults.
     /// - `max_steps`, `steps_per_beat`, `steps_per_bar`, `notes_per_step`,
-    ///   `voices`, `max_nudge`, `max_repeat`: the engine's fixed sizes.
+    ///   `voices`, `max_nudge`, `max_repeat`: the engine's fixed sizes, and
+    ///   `handovers` (how many can be on their way at once) and `clocks`
+    ///   (how many engines can be followed at once, in the whole process).
     /// - `deck`: the names of what `get_state()["deck"]` reports, in order.
     #[func]
     fn describe(&self) -> VarDictionary {
@@ -132,6 +135,8 @@ impl GrooveboxStream {
             "voices" => VOICES as i64,
             "max_nudge" => i64::from(MAX_NUDGE),
             "max_repeat" => i64::from(MAX_REPEAT),
+            "handovers" => HANDOVERS as i64,
+            "clocks" => CLOCKS as i64,
             "deck" => &DECK_VALUES.iter().map(|name| GString::from(*name)).collect::<PackedStringArray>(),
         }
     }
@@ -220,24 +225,199 @@ impl GrooveboxStream {
         let (Ok(track), Ok(step)) = (usize::try_from(track), usize::try_from(step)) else {
             return;
         };
-        let byte = |value: Option<i32>, missing: u8, most: i32| {
-            value.map_or(missing, |value| value.clamp(0, most) as u8)
-        };
-        let mut notes = [Note::new(0, 1, 1); NOTES_PER_STEP];
-        let count = pitches.len().min(NOTES_PER_STEP);
-        for (index, note) in notes.iter_mut().enumerate().take(count) {
-            *note = Note::new(
-                byte(pitches.get(index), 60, 127),
-                byte(velocities.get(index), 100, 127),
-                byte(lengths.get(index), 1, MAX_STEPS as i32),
-            )
-            .with_chance(byte(chances.get(index), 100, 100))
-            .with_nudge(nudges.get(index).map_or(0, |nudge| {
-                nudge.clamp(-i32::from(MAX_NUDGE), i32::from(MAX_NUDGE)) as i8
-            }))
-            .with_repeat(byte(repeats.get(index), 1, i32::from(MAX_REPEAT)));
-        }
+        let (notes, count) = notes_from(&[pitches, velocities, lengths, chances, nudges, repeats]);
         self.controls.set_step_notes(track, step, &notes[..count]);
+    }
+
+    /// How many steps long a track's pattern is: 1 to 64, or 0 for as long
+    /// as the song's `length` parameter says (what every track starts with,
+    /// and what `reset` puts back). A track plays the song's step modulo its
+    /// own length, so it loops from the top of the song; the song is as long
+    /// as its longest track. False for an unknown track.
+    #[func]
+    fn set_track_length(&self, track: i32, steps: i32) -> bool {
+        let Ok(track) = usize::try_from(track) else {
+            return false;
+        };
+        self.controls
+            .set_track_length(track, steps.clamp(0, MAX_STEPS as i32) as usize);
+        track < TRACKS
+    }
+
+    /// -1 for an unknown track.
+    #[func]
+    fn get_track_length(&self, track: i32) -> i32 {
+        usize::try_from(track)
+            .ok()
+            .and_then(|track| self.controls.track_length(track))
+            .map_or(-1, |steps| steps as i32)
+    }
+
+    // --- handing over on a bar line ---
+
+    /// Starts writing a handover: new notes, length and every parameter for
+    /// some tracks, and new values for some song parameters, that all take
+    /// over together exactly on a bar line. Returns its id, or -1 if 8 are
+    /// on their way already. Then `handover_track` for each track,
+    /// `handover_step` and `handover_param` to fill it, `handover_global`
+    /// for song parameters, and `queue_handover`. Writing one changes
+    /// nothing that is heard: it goes to a spare copy of everything. Until
+    /// it lands, edits to its tracks are heard as usual and then replaced;
+    /// once it has landed, edits to them are lost until `finish_handover`.
+    #[func]
+    fn begin_handover(&self) -> i64 {
+        self.controls
+            .begin_handover()
+            .map_or(-1, |id| id.to_bits() as i64)
+    }
+
+    /// Puts a track in a handover, starting it empty, every parameter at its
+    /// default, `length` steps long (0 for the song's length). False if the
+    /// handover is not being written, or the track is in another handover
+    /// that has not been finished.
+    #[func]
+    fn handover_track(&self, id: i64, track: i32, length: i32) -> bool {
+        let (Some(id), Ok(track)) = (handover_id(id), usize::try_from(track)) else {
+            return false;
+        };
+        self.controls
+            .handover_track(id, track, length.clamp(0, MAX_STEPS as i32) as usize)
+    }
+
+    /// Like `set_step_notes`, for a track in a handover.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn handover_step(
+        &self,
+        id: i64,
+        track: i32,
+        step: i32,
+        pitches: PackedInt32Array,
+        velocities: PackedInt32Array,
+        lengths: PackedInt32Array,
+        chances: PackedInt32Array,
+        nudges: PackedInt32Array,
+        repeats: PackedInt32Array,
+    ) -> bool {
+        let (Some(id), Ok(track), Ok(step)) = (
+            handover_id(id),
+            usize::try_from(track),
+            usize::try_from(step),
+        ) else {
+            return false;
+        };
+        let (notes, count) = notes_from(&[pitches, velocities, lengths, chances, nudges, repeats]);
+        self.controls
+            .handover_step(id, track, step, &notes[..count])
+    }
+
+    /// Like `set_track_param`, for a track in a handover.
+    #[func]
+    fn handover_param(&self, id: i64, track: i32, name: GString, value: f32) -> bool {
+        let (Some(id), Ok(track)) = (handover_id(id), usize::try_from(track)) else {
+            return false;
+        };
+        track_param_index(track, &name.to_string())
+            .is_some_and(|param| self.controls.handover_param(id, track, param, value))
+    }
+
+    /// A song parameter that changes on the bar line too: `tempo` and
+    /// `swing` with a drum machine's pattern, or any other but `length`
+    /// (lengths are per track). The tempo changes exactly there. False if
+    /// there is no such parameter, or another handover on its way sets it.
+    #[func]
+    fn handover_global(&self, id: i64, name: GString, value: f32) -> bool {
+        let (Some(id), Some(param)) = (handover_id(id), GlobalParam::from_name(&name.to_string()))
+        else {
+            return false;
+        };
+        self.controls.handover_global(id, param, value)
+    }
+
+    /// Sends a handover on its way: it lands on bar `bar`, counted from the
+    /// sequencer's start (`get_state()["count"] / 16` is the bar that is
+    /// playing), or with -1 on the next bar line. With `restart`, the song
+    /// starts again from its top there. The engine reads one step ahead: one
+    /// that reaches it after it has read the bar line's step, or that names
+    /// a bar gone by, lands on the next bar line. While stopped, and when
+    /// the sequencer starts or stops, it lands at once.
+    #[func]
+    fn queue_handover(&self, id: i64, bar: i64, restart: bool) -> bool {
+        handover_id(id).is_some_and(|id| {
+            self.controls
+                .queue_handover(id, u64::try_from(bar).ok(), restart)
+        })
+    }
+
+    /// How far a handover has got: `state` is "filling", "waiting",
+    /// "landing" (its notes are in: the bar line's step has been read),
+    /// "landed" or "gone" (finished, cancelled or never there). Once landed,
+    /// `count` is the step of the bar line it landed on, counted from the
+    /// start (-1 if it landed while stopped), `bar` that divided by 16, and
+    /// `frame` where it landed in the output, counted like
+    /// `get_state()["frames_rendered"]`.
+    #[func]
+    fn handover_state(&self, id: i64) -> VarDictionary {
+        let state = handover_id(id).map_or(HandoverState::Gone, |id| self.controls.handover(id));
+        let (name, count, frame) = match state {
+            HandoverState::Filling => ("filling", -1, -1),
+            HandoverState::Waiting => ("waiting", -1, -1),
+            HandoverState::Landing => ("landing", -1, -1),
+            HandoverState::Landed { count, frame } => (
+                "landed",
+                count.map_or(-1, |count| count as i64),
+                frame as i64,
+            ),
+            HandoverState::Gone => ("gone", -1, -1),
+        };
+        vdict! {
+            "state" => name,
+            "count" => count,
+            "bar" => if count < 0 { -1 } else { count / STEPS_PER_BAR as i64 },
+            "frame" => frame,
+        }
+    }
+
+    /// After a handover has landed: edits go to what it brought, which is
+    /// what plays, and its tracks may be handed over again. False if it has
+    /// not landed.
+    #[func]
+    fn finish_handover(&self, id: i64) -> bool {
+        handover_id(id).is_some_and(|id| self.controls.finish_handover(id))
+    }
+
+    /// Calls off a handover that has not started landing. True if it will
+    /// not land.
+    #[func]
+    fn cancel_handover(&self, id: i64) -> bool {
+        handover_id(id).is_some_and(|id| self.controls.cancel_handover(id))
+    }
+
+    // --- following another stream's clock ---
+
+    /// Plays to `leader`'s clock from now on: at its tempo, on its steps and
+    /// bar lines, starting and stopping with it, exact to the sample and
+    /// without drifting, with this stream's own notes and sounds; it plays
+    /// while its own sequencer is started too. `null` plays on its own clock
+    /// again, from where it is. Both streams must be playing in
+    /// `AudioStreamPlayer`s; call it with the audio server locked
+    /// (`AudioServer.lock()`), and again whenever this one's player has been
+    /// stopped or paused. False if `leader` is this stream or follows it, or
+    /// too many streams are followed.
+    #[func]
+    fn follow(&self, leader: Option<Gd<GrooveboxStream>>) -> bool {
+        match leader {
+            Some(leader) => self.controls.follow(&leader.bind().controls),
+            None => {
+                self.controls.play_alone();
+                true
+            }
+        }
+    }
+
+    #[func]
+    fn is_following(&self) -> bool {
+        self.controls.is_following()
     }
 
     /// Removes every note of a track.
@@ -336,8 +516,11 @@ impl GrooveboxStream {
     }
 
     /// What the engine was doing during the last block it mixed: `playing`,
-    /// `step` (place in the pattern, -1 while stopped), `bar` (counted from
-    /// 0), `beat_phase` (0 to 1, unswung), and per track, in engine order,
+    /// `step` (place in the song, -1 while stopped), `bar` (counted from
+    /// 0), `count` (the same step counted from the sequencer's start, never
+    /// going back; -1 while stopped), `following` (whether it plays to
+    /// another stream's clock right now), `beat_phase` (0 to 1, unswung),
+    /// and per track, in engine order,
     /// `levels`, `notes` (the MIDI note last played, -1 if none yet) and
     /// `voices` (how many are sounding). Then `cutoff` (master filter, Hz),
     /// `fx` (0 to 1), `fill` (whether the step that is sounding is being
@@ -366,6 +549,8 @@ impl GrooveboxStream {
             "playing" => state.playing,
             "step" => step,
             "bar" => state.bar as i64,
+            "count" => state.count.map_or(-1, |count| count as i64),
+            "following" => state.following,
             "beat_phase" => state.beat_phase,
             "levels" => &levels.to_variant(),
             "notes" => &notes.to_variant(),
@@ -379,6 +564,34 @@ impl GrooveboxStream {
             "deck" => &state.deck.into_iter().collect::<PackedFloat32Array>(),
         }
     }
+}
+
+/// Notes from the parallel arrays `set_step_notes` takes (pitches,
+/// velocities, lengths, chances, nudges, repeats), and how many there are.
+fn notes_from(arrays: &[PackedInt32Array; 6]) -> ([Note; NOTES_PER_STEP], usize) {
+    let [pitches, velocities, lengths, chances, nudges, repeats] = arrays;
+    let byte = |value: Option<i32>, missing: u8, most: i32| {
+        value.map_or(missing, |value| value.clamp(0, most) as u8)
+    };
+    let mut notes = [Note::new(0, 1, 1); NOTES_PER_STEP];
+    let count = pitches.len().min(NOTES_PER_STEP);
+    for (index, note) in notes.iter_mut().enumerate().take(count) {
+        *note = Note::new(
+            byte(pitches.get(index), 60, 127),
+            byte(velocities.get(index), 100, 127),
+            byte(lengths.get(index), 1, MAX_STEPS as i32),
+        )
+        .with_chance(byte(chances.get(index), 100, 100))
+        .with_nudge(nudges.get(index).map_or(0, |nudge| {
+            nudge.clamp(-i32::from(MAX_NUDGE), i32::from(MAX_NUDGE)) as i8
+        }))
+        .with_repeat(byte(repeats.get(index), 1, i32::from(MAX_REPEAT)));
+    }
+    (notes, count)
+}
+
+fn handover_id(id: i64) -> Option<HandoverId> {
+    u64::try_from(id).ok().map(HandoverId::from_bits)
 }
 
 fn describe_param(spec: &ParamSpec, default: f32) -> VarDictionary {

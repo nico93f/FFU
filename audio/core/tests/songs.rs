@@ -380,6 +380,48 @@ fn a_song_with_feel_is_read_and_played_as_written() {
 }
 
 #[test]
+fn the_renderer_plays_a_song_of_sections_the_same_every_time() {
+    let out_dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let song = project().join("tests/data/sections.json");
+    let run = |name: &str, extra: &[&str]| {
+        let out = out_dir.join(name);
+        let output = Command::new(env!("CARGO_BIN_EXE_groovebox-render"))
+            .arg("--song")
+            .arg(&song)
+            .arg("--out")
+            .arg(&out)
+            .args(["--rate", "16000", "--no-stats"])
+            .args(extra)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stdout).to_string();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        (std::fs::read(&out).unwrap(), said)
+    };
+    let (first, said) = run("sections.wav", &[]);
+    for (section, bar) in [(1, 1), (2, 5), (3, 9), (4, 13)] {
+        let line = format!("section {section} came in on bar {bar}");
+        assert!(said.contains(&line), "{line}:\n{said}");
+    }
+    assert!(said.contains("rendered 14 bars"), "{said}");
+    assert!(first == run("sections-again.wav", &[]).0);
+    // Two more engines on its clock play it the same, whichever way round
+    // they are mixed.
+    for order in [
+        &["--engines", "3"][..],
+        &["--engines", "3", "--follower-first"],
+    ] {
+        let (output, said) = run("engines.wav", order);
+        assert!(output == first, "{order:?}");
+        assert!(said.contains("sample for sample"), "{order:?}: {said}");
+    }
+}
+
+#[test]
 fn the_renderer_gives_the_same_file_twice() {
     let out_dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let song = out_dir.join("chancy.json");

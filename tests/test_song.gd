@@ -9,6 +9,8 @@ const A: int = 57
 ## A song that uses everything iteration 3 added to a song file. The engine's
 ## own tests read the same file (audio/core/tests/songs.rs).
 const FEEL: String = "res://tests/data/feel.json"
+## A song of sections, for the renderer, with tracks of their own lengths.
+const SECTIONS: String = "res://tests/data/sections.json"
 ## A song file as iteration 2 wrote them: six tracks, and notes of four or
 ## five numbers.
 const OLD_SONG: String = """{
@@ -274,6 +276,41 @@ func test_a_song_with_feel_is_written_back_exactly() -> void:
 		Song.from_json(long).track(&"open_hat").is_empty(),
 		"a note with too many numbers is not one"
 	)
+
+
+func test_a_track_can_have_a_length_of_its_own() -> void:
+	# A song of sections (for the renderer) is read by the game as where it
+	# starts: its own tracks, one of them a bar long under four.
+	var song: Song = Song.load_file(SECTIONS)
+	check(song != null, "the file loads")
+	if song == null:
+		return
+	eq(song.warnings, PackedStringArray(), "cleanly")
+	eq(song.length, 64, "four bars")
+	eq(song.track(&"hat").length, 16, "the hat loops one of them")
+	eq(song.track(&"keys").length, 64, "the keys all four")
+	var text: String = song.to_json()
+	check(text.contains('"length": 16,'), "and the hat says so when written: %s" % text)
+	var again: Song = Song.from_json(text)
+	eq(again.track(&"hat").length, 16, "read back the same")
+	eq(again.to_json(), text, "and written the same")
+
+	# The song is as long as its longest track; the song-wide length sets
+	# all of them.
+	song.set_track_length(song.track_index(&"bass"), 32)
+	eq(song.length, 64, "a shorter track changes nothing else")
+	song.length = 32
+	for track: Track in song.tracks:
+		eq(track.length, 32, "%s follows the song-wide length" % track.id)
+	# A note past its own track's end is left out, with a warning.
+	var bad: Song = Song.from_json(
+		(
+			'{"format": 1, "length": 64, "tracks": [{"id": "hat", "length": 16,'
+			+ ' "notes": [[20, 60, 100, 1], [2, 60, 100, 1]]}]}'
+		)
+	)
+	eq(bad.track(&"hat").notes.size(), 1, "a hat on step 20 of a 16-step track is left out")
+	eq(bad.warnings.size(), 1, "and said so: %s" % bad.warnings)
 
 
 func test_kits_name_a_patch_for_every_drum() -> void:
