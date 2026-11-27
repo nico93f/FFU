@@ -129,6 +129,7 @@ The tracks are the engine's: eight drums (`kick`, `snare`, `clap`, `hat`, `open_
 
 ## Gotchas
 
+- A shell loop that waits for a check by its name, `until ! pgrep -f "tools/check.sh"; do sleep 5; done`, never ends: `pgrep -f` matches the loop's own command line, which holds the same words. Run the check in the background and wait for it to finish, or wait on its PID, or write the pattern so it cannot match itself (`pgrep -f "[t]ools/check.sh"`). Several such loops were left sleeping for hours.
 - A track that follows chords (`SongPlayer.set_part`) is written by its `ChordPart`: any edit by hand (`put_note`, `remove_note`, a length, recording) makes it plain, and it stops following (`follows(track)` false, the part kept). An easy instrument changes its notes only by giving its part again with `set_part`, never `put_note`. `clear_tracks` and `Track.clear()` take the part away, and so does a cartridge poured in.
 - A change of the chords (`set_progression`, `set_chord`, `set_key`, `set_part`) rewrites the following tracks at once, not on the bar line: the bar playing changes for the rest of it.
 - Chords are degrees, 0 to 6, everywhere in code and in files; the player sees chord 1 to 7 (`Chord.number()`). Their colours are `Chord.COLORS`, the one place for them.
