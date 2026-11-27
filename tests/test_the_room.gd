@@ -119,7 +119,17 @@ func test_from_the_stand_the_room_view_looks_out_over_the_crowd() -> void:
 		await _frames(2)
 
 
-func test_a_thing_carried_up_and_thrown_off_the_stand_lands_in_the_crowd() -> void:
+## Skipped (named without `test_`, so the runner leaves it out) since
+## 2026-11-28, on the user's word ("we can skip the damn chair test for now"):
+## about one run in six the chair comes down on the head of one of the guests
+## packed in front of the stand (L1's second layout) and stays there, on a
+## dancing guest's pillar that does not give, never reaching the floor. That
+## is a gap in the game, not only in the test: a thing resting on a dancing
+## guest is only "leaned on" (`Crowd._scan`), and a packed guest's step aside
+## (`GuestFloor.PACKED_ASIDE`) is too short to drop it. Bring it back with a
+## fix for that (the guest shrugging it off, or the thing sliding off its
+## head), and rename it `test_...` again.
+func skipped_a_thing_carried_up_and_thrown_off_the_stand_lands_in_the_crowd() -> void:
 	await _start()
 	# On the stand's front, in front of the drum machine.
 	var spot: Vector3 = Vector3(3.0, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 1.0)
