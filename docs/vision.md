@@ -31,6 +31,8 @@ The player should end up with something that sounds like a real song they would 
 - **The player is a goofy humanoid who is amazing with instruments.** Fingers that stretch any length and pop out when needed, up to five a hand, and the feet join in when ten are not enough. The funny hands flying to notes and knobs are loved as they are.
 - **Guests are aliens from the same kit, randomised:** shapes, number of eyes, colours, animations. We set the ranges and let the results surprise us. The far goal is a huge rave arena full of them dancing.
 
+- **A second project: songs made with the game** (2026-11-27). After hearing that an agent was making two loops by pressing the studio's instruments, and that each demo could be kept as the presses that made it: "THIS IS A REALLY GOOD IDEA BTW WE SHOULD MAKE THIS REALLY WELL AND REALLY COOL AND SPEND SOME SERIOUS WORK IN THE LOOP OF MAKING NEW COOL SONGS, BESIDES THE GAME WE SHOULD HAVE A SEPARATE PROJECT IN CHARGE OF CONSTANTLY USING WELL KNOWN MUSIC PRODUCTION FORMULAS TO BUILD SONGS WITH OUR GAME, BOTH THE GAME AND THE MUSIC GENERATOR WITH THE GAME ARE FULL PROJECTS AND THEY RETROFIT". How it is set up (where it lives, how it runs, how the two feed each other) is being worked out with the user; see `docs/parallel-work.md`, "Demo songs, always being made".
+
 ## Where we are: the core comes first
 
 Decided 2026-11-25, after the first prototype.
