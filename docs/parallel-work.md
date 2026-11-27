@@ -47,7 +47,7 @@ And we need a system to just use any item we want or spawn aliens with whenever 
 - **Touches:** a demo format (the presses that make a song), a player for it in the studio, the listening page, the tests. Each new batch of demos is its own work in `auditions/` and a demo folder.
 - **Needs first:** iteration 6's package H (the first two loops made by pressing the instruments) and a decision on what "playing a demo" shows.
 - **Clashes with:** little once the format and the player exist; each batch of demos is new data.
-- **State:** idea, being talked through.
+- **State:** grown into a second project, the song factory: `docs/song-factory.md`. The game's side is a draft spec, `docs/specs/10-recipes-and-replay.md`, waiting for the user's word after the iteration 6 playtest.
 
 ### Places that give a feeling of progression
 
