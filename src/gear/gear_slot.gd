@@ -99,6 +99,9 @@ var writes_as: Callable = Callable()
 var reach: float = REACH
 ## What is printed on its front: what it takes.
 var caption: String = ""
+## Putting everything back (the sandbox's H) leaves what is in it where it
+## is: the rack's slots, which hold a song the player built.
+var keeps: bool = false
 ## The cartridge in it, or null.
 var docked: CartridgeThing = null
 ## The handover of what went in, while it is on its way, or -1.
@@ -247,6 +250,13 @@ func accepts(thing: CartridgeThing) -> bool:
 	if thing.is_blank():
 		return takes_blanks
 	return takes.is_empty() or thing.cartridge.kind in takes
+
+
+## Whether it would take this cartridge if it were let go of near it now:
+## whether it beckons (`Cartridges` asks). A slot takes what it accepts; the
+## rack's slots only what the rack has chosen for them.
+func would_take(thing: CartridgeThing) -> bool:
+	return accepts(thing)
 
 
 ## The middle of its mouth, in the world.
@@ -587,11 +597,20 @@ func _pour(cartridge: Cartridge) -> void:
 		return
 	pending = -1
 	var pourer: CartridgeSlot = CartridgeSlot.new(music)
-	pending = pourer.pour_on_bar(cartridge, into.call() if into.is_valid() else -1)
+	var into_track: int = into.call() if into.is_valid() else -1
+	# Its tracks are on their way in another handover (the rack's next
+	# section): it goes in once that has landed.
+	if pourer.tracks_for(cartridge, into_track).any(music.is_handing_over):
+		_queued = cartridge
+		return
+	pending = pourer.pour_on_bar(cartridge, into_track)
 	_pouring = cartridge if pending >= 0 else null
 
 
 func _on_handed_over(id: int, bar: int) -> void:
+	if pending < 0 and _queued != null:
+		_pour(_queued)
+		return
 	if id != pending:
 		return
 	pending = -1

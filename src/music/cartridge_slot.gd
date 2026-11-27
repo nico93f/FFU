@@ -13,6 +13,17 @@ extends RefCounted
 
 const MusicPlayer := preload("res://src/music/music.gd")
 
+
+## A song as it would be with several cartridges poured in and some tracks
+## silenced, and what that changes: what `pour_together` hands over.
+class Staging:
+	var song: Song
+	## The tracks it changes, in the song's order.
+	var tracks: Array[int] = []
+	## The song's own values it changes: the drums' knobs and the kit label.
+	var settings: PackedStringArray = PackedStringArray()
+
+
 ## The music this slot pours into and captures from.
 var music: MusicPlayer
 ## What the last pour or capture had to leave out or put right.
@@ -92,6 +103,61 @@ func tracks_for(cartridge: Cartridge, into: int = -1) -> Array[int]:
 ## holds nothing for keeps its sound and loses its notes, as with `pour`.
 func staged(cartridge: Cartridge, into: int = -1) -> Song:
 	var source: Song = music.song.copy()
+	_stage(source, cartridge, into)
+	return source
+
+
+## Several parts handed over together, exactly on bar `at_bar`, as a rack's
+## section is (package F): each of `cartridges` poured into its tracks as
+## `pour_on_bar` would (at most one for each instrument), and the tracks in
+## `silenced` emptied of their notes, keeping their sound. With `restart`
+## the song starts again from its top on that bar line. Returns the
+## handover's id, or -1, changing nothing, if a track is on its way in
+## another handover. With nothing to pour or silence and no restart there is
+## nothing to do: -1.
+func pour_together(
+	cartridges: Array[Cartridge], silenced: Array[int], at_bar: int, restart: bool
+) -> int:
+	var staging: Staging = staged_together(cartridges, silenced)
+	if staging.tracks.is_empty() and staging.settings.is_empty() and not restart:
+		return -1
+	return music.hand_over(staging.song, staging.tracks, at_bar, staging.settings, restart)
+
+
+## What `pour_together` would hand over: `onto` (by default a copy of the
+## song playing) with the cartridges poured in and the silenced tracks
+## emptied, and which tracks and song values that changes.
+func staged_together(
+	cartridges: Array[Cartridge], silenced: Array[int], onto: Song = null
+) -> Staging:
+	warnings.clear()
+	var staging: Staging = Staging.new()
+	staging.song = onto if onto != null else music.song.copy()
+	for cartridge: Cartridge in cartridges:
+		var tracks: Array[int] = tracks_for(cartridge)
+		if tracks.is_empty():
+			warnings.append("a %s cartridge goes nowhere" % cartridge.kind)
+			continue
+		_stage(staging.song, cartridge, -1)
+		for track: int in tracks:
+			if not track in staging.tracks:
+				staging.tracks.append(track)
+		if cartridge.is_drums():
+			staging.settings.append_array(PackedStringArray(cartridge.song_params.keys()))
+			staging.settings.append(MusicPlayer.KIT_LABEL)
+	for track: int in silenced:
+		if track in staging.tracks or track < 0 or track >= staging.song.tracks.size():
+			continue
+		staging.song.tracks[track].clear()
+		staging.tracks.append(track)
+	staging.song.update_length()
+	staging.tracks.sort()
+	return staging
+
+
+## Pour a cartridge into a song that is not playing, as `pour` leaves the
+## song playing.
+func _stage(source: Song, cartridge: Cartridge, into: int) -> void:
 	var targets: Dictionary[int, StringName] = _targets(cartridge, into)
 	for track: int in targets:
 		var id: StringName = targets[track]
@@ -106,7 +172,7 @@ func staged(cartridge: Cartridge, into: int = -1) -> Song:
 		for info: Dictionary in music.describe()["tracks"][track]["params"]:
 			var param: String = info["name"]
 			target.params[param] = part.params.get(param, info["default"])
-		for note: Note in cartridge.fitted(id, music.song.key):
+		for note: Note in cartridge.fitted(id, source.key):
 			if note.step < target.length:
 				target.put(note)
 	source.update_length()
@@ -121,7 +187,6 @@ func staged(cartridge: Cartridge, into: int = -1) -> Song:
 				_:
 					source.params[param] = value
 		source.kit = cartridge.kit
-	return source
 
 
 ## A new cartridge that holds what an instrument is doing: for `kind`
