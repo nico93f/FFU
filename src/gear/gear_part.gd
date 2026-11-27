@@ -33,6 +33,9 @@ var touch: Vector3 = Vector3.ZERO
 ## Down right now, under the pointer or a finger. Set by the instrument;
 ## the part shows it.
 var held: bool = false
+## Slapped with a whole flat hand, fingers spread, rather than pressed with
+## a fingertip (the Bop Pot's blobs). The hands see to it (`GearHands`).
+var flat: bool = false
 ## The pointer is over it. Set by the instrument; the part shows it, so the
 ## player can see what a click will hit.
 var hovered: bool = false:

@@ -54,6 +54,9 @@ const WINDOW_TOP: float = 2.85
 ## them faces the party.
 const KEYBOARD_AT: Vector3 = Vector3(-2.9, 0.0, 15.2)
 const DRUMS_AT: Vector3 = Vector3(2.9, 0.0, 15.2)
+## The Bop Pot (iteration 6, package C): behind the drum machine it pairs
+## with, its player facing the glass over both.
+const POT_AT: Vector3 = Vector3(3.5, 0.0, 17.95)
 const SOFA_AT: Vector3 = Vector3(0.0, 0.0, 19.2)
 ## Kept for the shelf of cartridges (package E): the wall at -X, from
 ## `SHELF.position.y` to `SHELF.end.y` along z; the shelf's back to the wall,
@@ -81,6 +84,7 @@ const SEEN_FROM: float = 16.0
 var music: SongPlayer
 var keyboard: SynthKeyboard
 var drums: DrumMachine
+var pot: BopPot
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -136,6 +140,9 @@ func _ready() -> void:
 	drums.gear_name = DRUMS_NAME
 	drums.position = DRUMS_AT
 	add_child(drums)
+	pot = BopPot.new(music)
+	pot.position = POT_AT
+	add_child(pot)
 	for at: Vector3 in MONITORS:
 		var monitor: StudioMonitor = StudioMonitor.new(music)
 		monitor.position = at
@@ -191,7 +198,7 @@ func _rest_unless_seen() -> void:
 		return
 	_awake = awake
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
-	for resting: Node in [keyboard, drums] + _monitors:
+	for resting: Node in [keyboard, drums, pot] + _monitors:
 		resting.process_mode = mode
 	var drawing: SubViewport.UpdateMode = (
 		SubViewport.UPDATE_ALWAYS if awake else SubViewport.UPDATE_DISABLED
