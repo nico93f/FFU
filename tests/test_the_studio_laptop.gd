@@ -316,6 +316,8 @@ func _start(focused: bool = true) -> void:
 	add_child(_main)
 	_studio = _main.studio
 	_music = _studio.music
+	# The studio's own empty song (it starts with the party's).
+	_music.open_song(Studio.SONG)
 	_laptop = _studio.laptop
 	_gear = _laptop
 	_player = _main.player

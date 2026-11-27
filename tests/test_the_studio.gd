@@ -81,14 +81,13 @@ func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
 	)
 
 
-func test_the_studio_song_starts_empty_and_stopped_and_goes_on_when_you_leave() -> void:
+func test_the_studio_song_starts_as_the_party_s_stopped_and_goes_on_when_you_leave() -> void:
 	await _start()
 	var song: Song = _studio.music.song
 	check(not _studio.music.playing, "the studio's song is stopped to begin with")
-	var notes: int = 0
-	for track: Track in song.tracks:
-		notes += track.notes.size()
-	eq(notes, 0, "and empty")
+	eq(song.name, "Party", "the song the party had when the studio was made")
+	eq(song.tracks[0].notes.size(), 4, "with its notes")
+	check(not _studio.plays_party_song(), "as the studio's own")
 	check(Music.playing, "while the party's plays")
 	_studio.music.set_playing(true)
 	await _walk_to(OUT)

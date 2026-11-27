@@ -114,6 +114,22 @@ func find(path: String) -> Entry:
 	return all[at] if at >= 0 else null
 
 
+## The song in a file, ready to load: a song of the factory's called by its
+## title, as on the list. Null if the file is not a song.
+static func song_at(path: String) -> Song:
+	var song: Song = Song.load_file(path)
+	if song == null or path.get_file() != SONG_FILE:
+		return song
+	var json: JSON = JSON.new()
+	var about: String = path.get_base_dir().path_join(ABOUT_FILE)
+	if FileAccess.file_exists(about) and json.parse(FileAccess.get_file_as_string(about)) == OK:
+		var data: Dictionary = json.data if json.data is Dictionary else {}
+		var title: Variant = data.get("title")
+		if title is String and not (title as String).is_empty():
+			song.name = title
+	return song
+
+
 ## The song of an entry, ready to load: read from its file, called by the
 ## title it has on the list. Null if the file is not a song.
 static func song_of(entry: Entry) -> Song:

@@ -81,6 +81,7 @@ func _exit_tree() -> void:
 		return
 	# The party's song outlives the room: it plays wherever there is no
 	# studio to share it with.
+	party.unheard = false
 	party.resting = false
 	party.bus = &"Master"
 	party_share = 1.0
@@ -119,9 +120,8 @@ func _rest(party_wanted: float, studio_wanted: float, one_song: bool, delta: flo
 	_party_unheard = _party_unheard + delta if party_quiet and not one_song else 0.0
 	var studio_quiet: bool = studio_wanted < SILENT and studio_share < SILENT
 	_studio_unheard = _studio_unheard + delta if studio_quiet else 0.0
-	party.resting = _party_unheard > REST_AFTER
-	if studio.shares == null:
-		studio.resting = _studio_unheard > REST_AFTER
+	party.unheard = _party_unheard > REST_AFTER
+	studio.unheard = _studio_unheard > REST_AFTER
 
 
 func _apply() -> void:

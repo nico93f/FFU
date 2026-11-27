@@ -3,7 +3,8 @@ extends Node3D
 ## The studio: a quiet room behind the party's +Z wall, the one at the
 ## player's back as they come in, with a long window onto the dance floor
 ## and a door in the middle of it. It has a song of its own (`music`, a second
-## `SongPlayer`, empty and stopped to begin with), heard only in here, and
+## `SongPlayer`), heard only in here: to begin with the song the game started
+## with, stopped, so that walking in the first time is silent; and
 ## a drum machine and a keyboard that play it. The party goes on behind
 ## the glass, and is not heard while the door is shut.
 ##
@@ -35,7 +36,7 @@ extends Node3D
 ## (`LAPTOP_AT`, `CHORD_BAR_AT`, `LUG_AT`, `CRANK_AT`, `POT_AT`): see "As built
 ## by package B" in docs/specs/08-easy-instruments.md.
 
-## The song it starts with.
+## The song its player opens before it takes the party's (`_ready`).
 const SONG: String = "res://songs/empty.json"
 ## What the tools call its instruments.
 const KEYBOARD_NAME: String = "studio_keyboard"
@@ -184,6 +185,11 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	# The song the game started with is here too, as the studio's own and
+	# stopped: walking in the first time is silent, and PLAY starts it. A
+	# stopped studio's engine renders nothing (`rests_when_still`).
+	music.rests_when_still = true
+	music.load_song(Music.song.copy())
 	# The instruments read the engine's description when they are made, so
 	# the song player has to be in the tree first.
 	keyboard = SynthKeyboard.new(music)
