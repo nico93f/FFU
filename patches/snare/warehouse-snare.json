@@ -1,0 +1,21 @@
+{
+  "name": "Warehouse snare",
+  "for": "snare",
+  "group": "snare",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.42,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 200,
+    "sweep": 10,
+    "sweep_time": 0.14,
+    "body": 0.45,
+    "body_decay": 0.12,
+    "noise": 0.9,
+    "noise_decay": 0.25,
+    "noise_low": 2200,
+    "noise_high": 14000
+  }
+}

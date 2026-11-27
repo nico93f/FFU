@@ -1,0 +1,16 @@
+{
+  "name": "Warehouse hat",
+  "for": "hat",
+  "group": "hat",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.85,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.08,
+    "tone": 8000,
+    "high_cut": 17000,
+    "metal": 0.6
+  }
+}

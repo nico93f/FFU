@@ -1,5 +1,7 @@
 {
   "name": "Club",
+  "group": "house",
+  "rarity": "common",
   "patches": {
     "kick": "Club kick",
     "snare": "Snappy snare",

@@ -1,0 +1,20 @@
+{
+  "name": "Bongo",
+  "for": "tom",
+  "group": "hand drum",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.4,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 300,
+    "sweep": 7,
+    "sweep_time": 0.02,
+    "attack": 0,
+    "decay": 0.18,
+    "drive": 0.15,
+    "click": 0.25,
+    "tone": 5000
+  }
+}

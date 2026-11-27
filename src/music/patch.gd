@@ -12,6 +12,36 @@ const USER_DIR: String = "user://patches"
 ## A patch is a sound, not a place in the mix or in time: it leaves these to
 ## the song.
 const NOT_IN_A_PATCH: Array[String] = ["pan", "duck", "mute", "swing", "offset"]
+## What sort of sound a shipped patch is, in the order the lists show them:
+## basses together, then keys, and so on (for the drums, the sorts within a
+## kind: a snare, a rim, a brush). A patch file says its own (`"group"`); one
+## that says none, or another word, comes after these.
+const GROUPS: PackedStringArray = [
+	"bass",
+	"keys",
+	"organ",
+	"chords",
+	"pad",
+	"pluck",
+	"mallet",
+	"lead",
+	"kick",
+	"snare",
+	"rim",
+	"brush",
+	"clap",
+	"hat",
+	"open hat",
+	"shaker",
+	"tom",
+	"hand drum",
+	"wood",
+	"ride",
+	"crash",
+]
+## How rare a sound is, commonest first (`"rarity"` in a patch or kit file):
+## within a group the common ones come first. Nothing else uses it yet.
+const RARITIES: PackedStringArray = ["common", "uncommon", "rare"]
 
 var name: String = ""
 ## The kind of track it fits: `synth`, or a kind of drum (`kick`, `snare`,
@@ -20,6 +50,9 @@ var kind: StringName = Track.SYNTH
 var params: Dictionary[String, float] = {}
 ## Where it was read from, or empty.
 var path: String = ""
+## One of `GROUPS`, and one of `RARITIES`, or empty (a patch the player saved).
+var group: String = ""
+var rarity: String = ""
 
 
 ## Reads a patch file. Returns null if it cannot be opened or is not a patch.
@@ -36,20 +69,49 @@ static func load_file(file_path: String) -> Patch:
 	patch.name = data["name"]
 	patch.kind = StringName(data["for"])
 	patch.path = file_path
+	patch.group = str(data["group"]) if data.get("group") is String else ""
+	patch.rarity = str(data["rarity"]) if data.get("rarity") is String else ""
 	Song.read_params(data.get("params"), patch.params)
 	return patch
 
 
-## Every patch for a kind of track, shipped ones first, each group in
-## alphabetical order. It reads the files each time it is called.
+## Every patch for a kind of track: the shipped ones by `GROUPS`, the common
+## ones first within a group, then by name; then the player's own, by name.
+## It reads the files each time it is called.
 static func library(for_kind: StringName) -> Array[Patch]:
 	var found: Array[Patch] = []
 	for dir: String in [SHIPPED_DIR, USER_DIR]:
+		var here: Array[Patch] = []
 		for file_path: String in Song.list_files(dir.path_join(for_kind)):
 			var patch: Patch = load_file(file_path)
 			if patch != null and patch.kind == for_kind:
-				found.append(patch)
+				here.append(patch)
+		here.sort_custom(_before)
+		found.append_array(here)
 	return found
+
+
+## Where a sound stands on a shelf of them: by its group, in the order of
+## `groups` (unknown ones after), then by its rarity. Lower is sooner. Kits
+## are shelved the same way, by groups of their own.
+static func shelf_rank(groups: PackedStringArray, of_group: String, of_rarity: String) -> int:
+	var place: int = groups.find(of_group)
+	var rare: int = RARITIES.find(of_rarity)
+	if place < 0:
+		place = groups.size()
+	if rare < 0:
+		rare = RARITIES.size()
+	return place * (RARITIES.size() + 1) + rare
+
+
+static func _before(a: Patch, b: Patch) -> bool:
+	var first: int = shelf_rank(GROUPS, a.group, a.rarity)
+	var second: int = shelf_rank(GROUPS, b.group, b.rarity)
+	if first != second:
+		return first < second
+	if a.group != b.group:
+		return a.group < b.group
+	return a.name.naturalnocasecmp_to(b.name) < 0
 
 
 ## The patch with that name for a kind of track, or null. A patch the player
@@ -72,6 +134,10 @@ func to_json() -> String:
 	var lines: PackedStringArray = PackedStringArray(["{"])
 	lines.append('  "name": %s,' % JSON.stringify(name))
 	lines.append('  "for": %s,' % JSON.stringify(String(kind)))
+	if not group.is_empty():
+		lines.append('  "group": %s,' % JSON.stringify(group))
+	if not rarity.is_empty():
+		lines.append('  "rarity": %s,' % JSON.stringify(rarity))
 	lines.append('  "params": %s' % Song.params_text(params, "  "))
 	lines.append("}")
 	return "\n".join(lines) + "\n"

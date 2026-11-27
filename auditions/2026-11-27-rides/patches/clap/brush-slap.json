@@ -1,0 +1,15 @@
+{
+  "name": "Brush slap",
+  "for": "clap",
+  "params": {
+    "level": 0.34,
+    "echo": 0,
+    "reverb": 0.15,
+    "vel_amp": 0.7,
+    "tone": 2000,
+    "sharp": 0.15,
+    "bursts": 3,
+    "spread": 0.004,
+    "decay": 0.14
+  }
+}

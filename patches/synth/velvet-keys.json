@@ -1,6 +1,8 @@
 {
   "name": "Velvet keys",
   "for": "synth",
+  "group": "keys",
+  "rarity": "common",
   "params": {
     "level": 0.28,
     "echo": 0,

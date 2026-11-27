@@ -1,6 +1,8 @@
 {
   "name": "House organ",
   "for": "synth",
+  "group": "organ",
+  "rarity": "common",
   "params": {
     "level": 0.26,
     "echo": 0.15,

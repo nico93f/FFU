@@ -1,6 +1,8 @@
 {
   "name": "Dusty snare",
   "for": "snare",
+  "group": "snare",
+  "rarity": "common",
   "params": {
     "level": 0.8,
     "echo": 0,

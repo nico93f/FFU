@@ -1,6 +1,8 @@
 {
   "name": "Breathy flute",
   "for": "synth",
+  "group": "lead",
+  "rarity": "common",
   "params": {
     "level": 0.15,
     "echo": 0.3,

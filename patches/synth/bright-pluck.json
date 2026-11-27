@@ -1,6 +1,8 @@
 {
   "name": "Bright pluck",
   "for": "synth",
+  "group": "pluck",
+  "rarity": "common",
   "params": {
     "level": 0.36,
     "echo": 0.35,

@@ -1,6 +1,8 @@
 {
   "name": "Marimba",
   "for": "synth",
+  "group": "mallet",
+  "rarity": "common",
   "params": {
     "level": 0.3,
     "echo": 0.25,

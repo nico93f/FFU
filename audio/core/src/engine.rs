@@ -32,7 +32,7 @@ use crate::controls::{
     STEPS_PER_BEAT,
 };
 use crate::deck::Deck;
-use crate::drums::{Clap, Hat, Kick, Snare};
+use crate::drums::{Clap, Cymbal, Hat, Kick, Snare};
 use crate::fill::{self, FillHit};
 use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
@@ -273,6 +273,7 @@ enum Sound {
     Snare(Snare),
     Clap(Clap),
     Hat(Hat),
+    Cymbal(Box<Cymbal>),
     Synth(Box<Synth>),
 }
 
@@ -303,9 +304,8 @@ impl Channel {
             Kind::Kick | Kind::Tom => Sound::Kick(Kick::new(sample_rate, info.seed)),
             Kind::Snare | Kind::Perc => Sound::Snare(Snare::new(sample_rate, info.seed)),
             Kind::Clap => Sound::Clap(Clap::new(sample_rate, info.seed)),
-            Kind::Hat | Kind::OpenHat | Kind::Cymbal => {
-                Sound::Hat(Hat::new(sample_rate, info.seed))
-            }
+            Kind::Hat | Kind::OpenHat => Sound::Hat(Hat::new(sample_rate, info.seed)),
+            Kind::Cymbal => Sound::Cymbal(Box::new(Cymbal::new(sample_rate, info.seed))),
             Kind::Synth => Sound::Synth(Box::new(Synth::new(
                 sample_rate,
                 &params,
@@ -346,6 +346,7 @@ impl Channel {
             Sound::Snare(snare) => snare.configure(params),
             Sound::Clap(clap) => clap.configure(params),
             Sound::Hat(hat) => hat.configure(params),
+            Sound::Cymbal(cymbal) => cymbal.configure(params),
             Sound::Synth(synth) => {
                 synth.configure(params, samples_per_step);
                 self.pans_by_lfo = params[SynthParam::LfoPan.index()] > 0.0;
@@ -363,6 +364,7 @@ impl Channel {
             Sound::Snare(snare) => u8::from(snare.is_active()),
             Sound::Clap(clap) => u8::from(clap.is_active()),
             Sound::Hat(hat) => u8::from(hat.is_active()),
+            Sound::Cymbal(cymbal) => u8::from(cymbal.is_active()),
             Sound::Synth(synth) => synth.voices(),
         }
     }
@@ -697,6 +699,7 @@ impl Engine {
                     Sound::Snare(snare) => ([snare.tick(); 2], snare.level()),
                     Sound::Clap(clap) => ([clap.tick(); 2], clap.level()),
                     Sound::Hat(hat) => ([hat.tick(); 2], hat.level()),
+                    Sound::Cymbal(cymbal) => ([cymbal.tick(); 2], cymbal.level()),
                     Sound::Synth(synth) => {
                         let sample = synth.tick();
                         if channel.pans_by_lfo {
@@ -1583,6 +1586,7 @@ impl Engine {
             Sound::Snare(snare) => snare.trigger(gain),
             Sound::Clap(clap) => clap.trigger(gain),
             Sound::Hat(hat) => hat.trigger(gain),
+            Sound::Cymbal(cymbal) => cymbal.trigger(gain),
             Sound::Synth(synth) => synth.note_on(pitch, velocity, ends),
         }
         channel.last_note = pitch.min(127) as i8;

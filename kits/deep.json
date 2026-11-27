@@ -1,13 +1,15 @@
 {
   "name": "Deep",
+  "group": "house",
+  "rarity": "common",
   "patches": {
-    "kick": "Deep kick",
+    "kick": "Deep kick, lighter",
     "snare": "Rim",
     "clap": "Deep clap",
     "hat": "Crisp hat",
     "open_hat": "Tight open hat",
     "tom": "Punchy tom",
     "perc": "Shaker",
-    "cymbal": "Ride"
+    "cymbal": "House ride"
   }
 }

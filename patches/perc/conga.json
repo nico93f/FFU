@@ -1,6 +1,8 @@
 {
   "name": "Conga",
   "for": "perc",
+  "group": "hand drum",
+  "rarity": "common",
   "params": {
     "level": 0.4,
     "echo": 0,

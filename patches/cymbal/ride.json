@@ -1,6 +1,8 @@
 {
   "name": "Ride",
   "for": "cymbal",
+  "group": "ride",
+  "rarity": "common",
   "params": {
     "level": 0.3,
     "echo": 0,
@@ -9,6 +11,12 @@
     "decay": 1.2,
     "tone": 5000,
     "high_cut": 14000,
-    "metal": 0.85
+    "metal": 0.85,
+    "ping": 0,
+    "ping_pitch": 3000,
+    "ping_decay": 3.0,
+    "tick": 0,
+    "swell": 0,
+    "darken": 0
   }
 }

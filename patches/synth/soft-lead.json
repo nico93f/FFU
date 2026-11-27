@@ -1,6 +1,8 @@
 {
   "name": "Soft lead",
   "for": "synth",
+  "group": "lead",
+  "rarity": "common",
   "params": {
     "level": 0.22,
     "echo": 0.25,

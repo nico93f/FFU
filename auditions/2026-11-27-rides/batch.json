@@ -1,0 +1,89 @@
+{
+  "title": "Made again: the rides, the brushes, the hum pad",
+  "made_by": "package A of iteration 6",
+  "date": "2026-11-27",
+  "about": "The sounds the user sent back: the lo-fi and brushed rides, which could not sound like a ride before (the cymbal now rings like struck metal: a ping, a stick, a wash that swells and darkens), the brush kit around its ride, and the hum pad, moved a little further from the drift pad. All of them are in the game already; A plays what you heard before.",
+  "items": [
+    {
+      "id": "lofi-ride",
+      "kind": "sound",
+      "title": "Lo-fi ride, again",
+      "about": "The lo-fi ride made again, now that the cymbal can ring like metal: a clear ping a little under 3 kHz, the stick's tick, a wash that loses its highs as it fades, shorter and darker than a real ride, as if sampled off an old record. Two bars alone, then the coffee shop beat with a cross-stick. A plays Dusty ride, the game's lo-fi ride until now, and again the first batch's try.",
+      "audio": [
+        "lofi-ride.mp3",
+        "lofi-ride.now.mp3",
+        "lofi-ride-first-try.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/cymbal/lo-fi-ride.json",
+      "replaces": "patches/cymbal/dusty-ride.json",
+      "tags": [
+        "lofi",
+        "drums",
+        "ride"
+      ],
+      "group": "Rides"
+    },
+    {
+      "id": "jazz-ride",
+      "kind": "sound",
+      "title": "Jazz ride, with brushes",
+      "about": "The brush kit's ride made again: a darker, washier ride with a softer ping, struck with a brush (a longer, softer tick, the wash swelling after it) and ringing for a few seconds, its highs dying first. Two bars alone, then the brush beat (the brushes below). A plays the first batch's ride on the same notes and the same brushes.",
+      "audio": [
+        "jazz-ride.mp3",
+        "jazz-ride-first-try.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/cymbal/jazz-ride.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "jazz",
+        "drums",
+        "ride"
+      ],
+      "group": "Rides"
+    },
+    {
+      "id": "brushes",
+      "kind": "kit",
+      "title": "Brushes, again",
+      "about": "The whole brush kit made again around its new ride: the bass drum feathered (it was the loudest thing in the kit), the swish softer and darker, running from one eighth into the next, a brighter slap on two and four and the hat's foot clearly there. Jazz brushes for the slow tunes, four bars. A plays the first batch's kit on the same beat.",
+      "audio": [
+        "brushes.mp3",
+        "brushes-first-try.mp3"
+      ],
+      "pictures": [],
+      "source": "kits/brushes.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "jazz",
+        "drums",
+        "kit"
+      ],
+      "group": "Rides"
+    },
+    {
+      "id": "hum-pad",
+      "kind": "sound",
+      "title": "Hum pad, further from the drift pad",
+      "about": "The hum pad moved a little away from the drift pad, which it sounded like: both were wide, soft and slow. It is now one voice humming close up: nearly in the middle, darker (between oo and oh), with a singer's vibrato and its vowel opening and closing every bar, like breathing. The drift pad stays wide and shimmering. A plays the first try, then Drift pad, on the same chords.",
+      "audio": [
+        "hum-pad.mp3",
+        "hum-pad-first-try.mp3",
+        "hum-pad-drift-pad.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/hum-pad.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "keys",
+        "pad",
+        "vowels"
+      ],
+      "group": "Hum pad"
+    }
+  ]
+}

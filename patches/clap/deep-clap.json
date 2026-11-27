@@ -1,6 +1,8 @@
 {
   "name": "Deep clap",
   "for": "clap",
+  "group": "clap",
+  "rarity": "common",
   "params": {
     "level": 0.3,
     "echo": 0,

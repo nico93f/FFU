@@ -1,6 +1,8 @@
 {
   "name": "Break snare",
   "for": "snare",
+  "group": "snare",
+  "rarity": "common",
   "params": {
     "level": 0.6,
     "echo": 0,
