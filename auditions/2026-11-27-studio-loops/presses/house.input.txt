@@ -1,0 +1,6 @@
+tools/shot.sh --realtime --frames 1882 \
+  --input 60:tap=pot/style:1,84:key=3,102:key=A+,108:key=4,114:key=A-,138:key=Space,246:key=Y,264:key=Z,276:key=Z,288:key=Z,300:key=Period,312:key=Period,408:tap=lug/groove:3,438:wheel=lug/knob*6,534:tap=chord_bar/sound:4,558:tap=chord_bar/rhythm:3,576:key=W,672:tap=crank/sound:2,690:tap=crank/sound:2,708:tap=crank/shape:2,726:tap=crank/rate:3,744:key=1,762:key=R,780:key=C+,1380:key=C-,1410:key=R,1518:tap=studio_keyboard/track:1,1536:tap=studio_keyboard/sound:-1,1554:tap=studio_keyboard/sound:-1,1572:wheel=studio_keyboard/knob:0*2,1590:wheel=studio_keyboard/knob:1*-4,1608:tap=studio_keyboard/track:0,1626:wheel=studio_keyboard/knob:0*7,1644:tap=studio_keyboard/track:2,1662:wheel=studio_keyboard/knob:0*-4,1680:wheel=studio_keyboard/knob:1*5,1758:tap=studio_drums/voice:3,1776:wheel=studio_drums/knob:1*9,1794:tap=studio_drums/voice:4,1812:wheel=studio_drums/knob:1*7 \
+  --arg chords-bench=none \
+  --arg chords-go=24:pot,216:laptop,378:lug,504:chord_bar,642:crank,1488:keyboard,1728:drums \
+  --arg chords-save=1872:res://.shots/studio-loops/house.json \
+  --arg alien-seed=3 res://dev/chords.tscn

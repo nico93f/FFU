@@ -245,8 +245,73 @@ Starts when B is merged. The design: "10. CRANK". It plays the studio's lead. Te
 
 Last, when everything above is merged. Territory: a new batch in `auditions/`, a script, its screenshots.
 
-- [ ] Make a house loop and a lo-fi loop in the studio with nothing but the instruments' controls (scripted with `tools/shot.sh --input`, or a test that presses real parts): the progression on the laptop or the Chord Bar, a beat on the Bop Pot, a bass on the Lug, an arpeggio on the Crank, a sound or two from A. Render them and put them on the listening page with a short note of what was pressed, so the user hears what the instruments make before playing them.
-- [ ] Write down every place where making them was awkward, slow or impossible: that list is for the user and the next iteration.
+- [x] Make a house loop and a lo-fi loop in the studio with nothing but the instruments' controls (scripted with `tools/shot.sh --input`, or a test that presses real parts): the progression on the laptop or the Chord Bar, a beat on the Bop Pot, a bass on the Lug, an arpeggio on the Crank, a sound or two from A. Render them and put them on the listening page with a short note of what was pressed, so the user hears what the instruments make before playing them.
+- [x] Write down every place where making them was awkward, slow or impossible: that list is for the user and the next iteration.
+
+#### As built by package H
+
+Two loops made in the studio with nothing but its instruments, pressed in the real game, on the listening page as `auditions/2026-11-27-studio-loops/` ("Made in the studio: a house loop and a lo-fi loop"). Every note, sound and level in them was put there by a press; nothing in the songs was set by hand.
+
+**How.** A session is a list of moments (`sessions.py` in the batch: wait, then what): walking up to a piece of the studio's gear, and entries of `tools/shot.sh --input` (a part by its id, a key, the wheel, a drag). `session.py` plays one in a hidden window in real time (`res://dev/chords.tscn` with no bench) and writes the studio's song when it ends (`chords-save`); `make.py --play` plays both and keeps the songs in the batch's `songs/`, and `make.py` writes `batch.json` with each recipe from the same lines. The walk between instruments is skipped (`chords-go=FRAME:NAME` in `dev/chords.gd`, new: `Main.focus` on the studio's gear by its variable's name), as `E` in front of it would: walking it was tried and is quick (below). For the demos the user wants later, every press is also kept as data, `presses/<name>.json` (when, at which instrument, a part by id or a key, a tap, held, let go, the wheel), with the `tools/shot.sh` command that plays it (`presses/<name>.input.txt`).
+
+**The house loop** (A minor, 124, four bars; 40 presses and 7 walks, half a minute scripted):
+
+1. Bop Pot: HOUSE (it brings the Club kit, 122 and BOUNCY), BUSY 3 for every blob (Shuffle), BOOM held with 4 (the kick skips into the second bar), PLAY.
+2. Laptop: TOP FOUR (Y), KEY - three times (from C minor to A minor: Am F Dm G), FASTER twice (124).
+3. Lug: OFFBEAT, the knob six notches towards GROWL (between ROUND and PLUCK); PUMP was on already.
+4. Chord Bar: STAB, LAZY TWO, COLOUR up one (LUSH: Am9 Fmaj9 Dm9 G9, rootless over a low root).
+5. Crank: GLASS twice (Glass pluck), UP-DOWN, 1/16, RANGE 1, REC, turned for five bars, REC off.
+6. Studio keyboard, the mix: on KEYS, SOUND back twice (Chord memory, warmer); LEVEL of BASS up 7 notches, KEYS up 2, LEAD down 4; PAN of KEYS 4 left, LEAD 5 right.
+7. Drum machine, the mix: HAT's LEVEL up 9 notches, OPEN HAT's up 7.
+
+**The lo-fi loop** (F major, 80, four bars; 59 presses, 9 of them pins, and 6 walks):
+
+1. Bop Pot: BUSY 3 (LO-FI, where it starts: Ghost notes), FEEL LAZY, KIT three times (Vinyl), PLAY.
+2. Laptop: SUNDAY MORNING (Q), KEY + five times (C major to F major: Gm C F Dm), SLOWER four times (80).
+3. Lug: BOUNCE, the knob four notches towards SUB, OCTAVE down.
+4. Chord Bar: FELT, HOLD, COLOUR up one (LUSH), a slow swipe along the STRUM strip (0.9 s: a strum of 10 to 40 hundredths of a step across each chord).
+5. Crank: MUSIC BOX three times (Kalimba, again), UP at 1/4 on RANGE 2, then PINS: the four pins of UP out and five in, a falling tune of chord notes on the one, the last sixteenth of beat one, the and of two, the and of three and beat four (`pin:4:0`, `pin:3:3`, `pin:2:6`, `pin:1:10`, `pin:2:12`: the octave, the seventh, the fifth, the third, the fifth: G5 F5 D5 Bb4 D5 over Gm7), RATE 1/8 (two steps a note), REC, turned for five bars, REC off.
+6. Studio keyboard, the mix: on KEYS, SOUND on three times (Suitcase Rhodes), LEVEL down 3, PAN 4 left; BASS's LEVEL up 4; LEAD's PAN 5 right.
+
+The page has the lo-fi loop a second time (A) with the shipped lo-fi song's tape and filter on the master, which the studio cannot set (below): the same song file with the master's knobs added, within 0.1 dB to the ear.
+
+**How they were judged.** Rendered after every round and read against the shipped house and lo-fi songs, as numbers (each track's level to the ear, the bands) and spectrograms; five rounds for house, four for lo-fi. What changed:
+
+- House, first round: the Crank's Glass bell at 1/16 was **-23.5 dBA, ten decibels over everything else** (kick -33.8, keys -34.9, bass -37.5). Then the Chord Bar's STABS and the Lug's OFFBEAT were found on the very same steps (the four "and"s): LAZY TWO instead. Soft pluck was dull (cutoff 380 Hz): Glass pluck. The mix went to the studio keyboard and the drum machine. The Deep kit (A's lighter low end, which the user kept) was tried: its kick sat 3 dB under the clap with no room to raise it (its level 0.9 of 1), so the loop keeps Club.
+- Lo-fi, first round: the bass was **4.9 dB over the kick to the ear with nothing under 60 Hz**: in F major the Lug's roots sit from F2 up and BOUNCE's octaves reach D4 (OCTAVE down: 48 % of it under 60 Hz). LAZY TWO left the bar empty from step 12 (dark columns in the spectrogram): HOLD. Suitcase Rhodes came in 3.7 dB hotter than Felt keys: down 3 notches. The Crank's first climbs (UP 1/8 over two octaves) were replaced by pins.
+
+| To the ear, dBA | Kick | Snare / clap | Hats | Bass | Keys | Lead | Mix (peak) |
+|---|---|---|---|---|---|---|---|
+| House loop | -33.7 | -34.5 | -44.7, -43.0 | -35.9 | -36.1 | -35.5 | -28.6 (0.83) |
+| Shipped house song | -33.8 | -34.8 | -48.3, -45.2 | -35.8 | -35.4 | -34.4 | -28.0 (0.77) |
+| Lo-fi loop | -37.2 | -36.7 | -45.9 | -36.2 | -32.2 | -34.4 | -28.4 (0.86) |
+| Shipped lo-fi song | -35.8 | -36.3 | -42.9 | -35.9 | -31.0 | -32.6 | -27.4 (0.67) |
+
+Nothing clips; both loops are balanced as the shipped songs are. Both are dark, as the shipped songs are: kick and bass carry 94 to 96 % of the energy, under 1 % is above 1 kHz.
+
+**Awkward, slow or impossible**, the most important first:
+
+1. **What is made cannot be kept.** The studio has no save, no load and no name for its song (the booth's SAVE is in the party and saves the party's song). Quit the game and the loop is gone. *Impossible.*
+2. **The studio has no master.** Tape (wow, flutter, drive, hiss, crackle), the master filter, the reverb's time and damping, the echo's time and repeats and the volume are set only on the booth's flat panel, for the party's song. The lo-fi sound of this game (the shipped lo-fi song's tape and 6.5 kHz filter) cannot be made in the studio; the A take on the page is what it would add. *Impossible.*
+3. **No mixer on the easy instruments.** None of the four has a level or a pan, and their sounds come in at their own levels, which differed by ten decibels in a loop (the Glass bell, above). Balancing took the front row: the studio keyboard (a TRACK, then the first two knobs of its first page, LEVEL and PAN) and the drum machine (a voice, then its second knob). Nothing shows how loud each part is against the others. The Lug's knob sets the bass's level as it moves along its path, so turning it after mixing undoes the mix: mix last. *Slow, and easy to undo.*
+4. **Every bar is the same but for its chord.** Each easy instrument writes one bar played on each chord (the pot two bars): no fill into the top (the pot's FILL is held live and never written), no turnaround in the bass, no answer in the tune. Varying a bar means REC on the Crank while changing its shape, the Lug's pads with REC, or the drum machine and keyboard by hand; none was done here. The loops are right and static.
+5. **The Chord Bar's six sounds leave out the keys the user kept** (Suitcase Rhodes, Felt piano, Wurly, Deep Rhodes, Piano house, Chord memory, warmer, Silk pad, Dusk pad...). They are reached only from the studio keyboard's SOUND < >, a step at a time through 90 synth sounds (Felt keys to Suitcase Rhodes three steps, Deep stab to Chord memory, warmer two back). *Slow.*
+6. **The Crank's drum shows part of a bar.** Pins are put in where the drum stands: the bar's first step sits at the comb on the far top, at a grazing angle, and its last three are under the drum, out of sight; reaching them means turning the crank to bring them round. Pins and holes are a few pixels across in the focused view, and the left hand at rest covers the RATE lever and a block of the CHORD PROGRESSION part. *Fiddly.* (The tools' id for a pin by the comb clicked the step before; fixed, below.)
+7. **Recording the Crank is holding it for the whole loop**, and a bit: five bars is 15 s at 80. Pins set by hand play only while it turns, so a tune pinned on the drum is also kept by turning through the loop with REC on. *Slow.*
+8. **The Lug sits high in E, F and F#.** The key's own note is put between G1 and F#2, so in F major the home root is F2 and the rest climb to E3 (with BOUNCE's octave up to D4): no sub, and loud to the ear, until OCTAVE down.
+9. **STABS and OFFBEAT clash.** Both play the four "and"s, so the chords and the bass hit together and leave the rest of each beat empty. Nothing on either says so.
+10. **A quick swipe does not strum.** A 0.3 s swipe along the strip wrote 2 to 8 hundredths of a step across the chord (not heard); 0.9 s gave 10 to 40. The screen says the strum in words only.
+11. **Small ones.** A named progression keeps the song's root, so Top four in the new song is C minor, not the A minor of its table (three KEY - presses). KIT on the pot steps through twelve kits one at a time. The Vinyl kit's hats cannot go up (0.9 of 1): -46 dBA against -43 in the shipped lo-fi song. Everything is dark (above), and nothing in the studio brightens a mix but each sound's own filter on the keyboard's pages.
+
+**What went well.** One key on the laptop (Q or Y) and a few KEY presses gave the bass, the chords and the arpeggio their notes in the right key at once, and a chord changed there moved all three. Every change was heard at once and no instrument undid another's work. The pot's first groove brought its style's kit, tempo and feel. Walking between instruments is quick: leaving puts the player on the walkway, half a second from the Lug to the Chord Bar and E, a second and a half from the Chord Bar round the sofa to the studio keyboard (tried with `rave-trace`). Each loop is a few minutes' work for a person who knows what to press.
+
+**A fix.** `Crank.point_of("pin:ROW:STEP")` aimed at a pin's tip, while a press is tested against the drum's shell, 4 mm over its surface: by the comb the ray met the shell beyond the tip and the click went to the step before. It aims at the shell now (`Crank.PIN_SHELL`, shared by both). Only the tools' ids changed; the pointer's own clicks did not.
+
+**Timing the presses in bars and beats** (for demos played back later). The sessions were timed in frames at 60 a second, in real time; nothing in them waits for the music except the crank. A player of them would keep the order and anchor what happens while the loop plays to the studio song's clock (`music.bar_count`, `music.step`): presses before PLAY a beat apart, after PLAY each on the beat after the one before (a walk up to an instrument a bar), REC on a beat before a bar line, the crank held from that bar line for the loop's length and one bar more, REC off on the bar after. Frames would then not matter, at any tempo or frame rate.
+
+**Edits outside the territory.** `dev/chords.gd` (`chords-go`), `src/gear/crank/crank.gd` (the fix), this section and the boxes, a Status entry in `docs/roadmap.md`, two lines in `CLAUDE.md`.
+
+**What nobody has verified.** Nobody has heard either loop. Whether they sound like house and lo-fi, whether the Glass pluck arpeggio is too busy over four bars, whether the pinned kalimba tune is a tune, and how much the tape take adds, are the user's to say. Nobody has made a loop by hand with a mouse: the presses were scripted, so how long finding each part takes a person is guessed, not measured.
 
 ## As built by package B
 

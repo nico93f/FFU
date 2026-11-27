@@ -1,0 +1,45 @@
+{
+  "title": "Made in the studio: a house loop and a lo-fi loop",
+  "made_by": "package H of iteration 6",
+  "date": "2026-11-27",
+  "about": "The test of iteration 6: a loop of each style made in the studio with nothing but its instruments (the laptop's chords, the Bop Pot, the Lug, the Chord Bar, the Crank, and the studio keyboard and drum machine for the mix), pressed in the real game. Each says exactly what was pressed, so you can make the same thing yourself.",
+  "items": [
+    {
+      "id": "house-loop",
+      "kind": "song",
+      "title": "A house loop, made in the studio",
+      "about": "Four bars of deep house in A minor at 124, made with nothing but the studio's instruments, pressed as you would press them (a script did the pressing, in the real game). The Bop Pot's house shuffle, the Lug's offbeat bass pumping under the kick, the Chord Bar's ninths on the one and the and of two, the Crank's glass pluck going up and down in sixteenths, over Top four (Am F Dm G). Twice round. What was pressed: 1. Bop Pot: HOUSE (it brings the Club kit and 122), BUSY 3 for every blob, then BOOM held with 4 (the kick skips into the second bar), PLAY. 2. Laptop: TOP FOUR (Y), KEY - three times (C minor to A minor: Am F Dm G), FASTER twice (124). 3. Lug: OFFBEAT, the knob six notches towards GROWL (between ROUND and PLUCK); PUMP was already on. 4. Chord Bar: STAB, LAZY TWO, COLOUR up one (LUSH: rootless ninths). 5. Crank: GLASS twice (Glass pluck), UP-DOWN, 1/16, RANGE 1, REC, turned for five bars, REC off. 6. Studio keyboard (the mix): on KEYS, SOUND back twice (Chord memory, warmer); LEVEL of BASS up 7 notches, KEYS up 2, LEAD down 4; PAN of KEYS 4 to the left, LEAD 5 to the right. 7. Drum machine (the mix): HAT's LEVEL up 9 notches, OPEN HAT's up 7.",
+      "audio": [
+        "house-loop.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/house-loop.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "studio",
+        "loop"
+      ],
+      "group": "Made in the studio"
+    },
+    {
+      "id": "lofi-loop",
+      "kind": "song",
+      "title": "A lo-fi loop, made in the studio",
+      "about": "Four bars of lo-fi in F major at 80, made the same way: the Bop Pot's ghost notes on the Vinyl kit, lazy, the Lug bouncing low, the Chord Bar's strummed ninths held through each bar (on Suitcase Rhodes, chosen on the studio keyboard: the Chord Bar's own six sounds do not include it), and a little falling tune pinned on the Crank's drum for the kalimba, over Sunday morning (Gm C F Dm). A plays it with the lo-fi song's tape and filter on the master (hiss, crackle, wow): the studio cannot set the master, so that take could not be made there. What was pressed: 1. Bop Pot: BUSY 3 (LO-FI is where it starts), FEEL LAZY, KIT three times (Vinyl), PLAY. 2. Laptop: SUNDAY MORNING (Q), KEY + five times (C major to F major: Gm C F Dm), SLOWER four times (80). 3. Lug: BOUNCE, the knob four notches towards SUB, OCTAVE down. 4. Chord Bar: FELT, HOLD, COLOUR up one (LUSH), a slow swipe along the STRUM strip (a strum). 5. Crank: MUSIC BOX three times (Kalimba, again), UP at 1/4 on RANGE 2, then PINS: the four pins of UP taken out and five put in, a little falling tune of chord notes (the octave on the one, the seventh, the fifth, the third, the fifth), RATE 1/8 (each note two steps long), REC, turned for five bars, REC off. 6. Studio keyboard (the mix): on KEYS, SOUND on three times (Suitcase Rhodes), its LEVEL down 3 notches and PAN 4 to the left; BASS's LEVEL up 4; LEAD's PAN 5 to the right.",
+      "audio": [
+        "lofi-loop.mp3",
+        "lofi-loop-tape.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/lofi-loop.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "studio",
+        "loop"
+      ],
+      "group": "Made in the studio"
+    }
+  ]
+}
