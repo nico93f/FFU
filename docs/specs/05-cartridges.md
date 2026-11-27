@@ -352,7 +352,7 @@ From the door, turn round and walk straight in: `5:look=1122x0,10:move_forward+,
 
 ### What it costs
 
-Measured with `dev/rave.tscn --arg rave-measure` (hidden window, 1280 by 720, crowd seed 3, 900 frames, the party's lo-fi song playing), main as it was before the studio (`43d1eb8`) and this branch run alternately, twice each, with other agents' tests running on the machine:
+Measured with `dev/rave.tscn --arg rave-measure` (hidden window, 1280 by 720, crowd seed 3, 900 frames, the party's lo-fi song playing), main as it was before the studio (`43d1eb8`) and this branch (with package B, before package D's laptop was merged) run alternately, twice each, with other agents' tests running on the machine:
 
 | | Frame | Draw calls | Nodes |
 |---|---|---|---|

@@ -242,16 +242,19 @@ func hint() -> String:
 		weight = "L  come down (%d bars left)" % ceili(Liftoff.bars_left())
 		pull = "none"
 	var guests: String = "Y  new alien"
+	# Q and Z are the laptop's, the party's: not held in the studio.
+	var held: String = "hold Q  effect      hold Z  filter      "
 	if crowd != null and crowd.invited() >= GUESTS_MOST:
 		guests = "Y  no more aliens"
 	elif _guests_kept_out():
 		guests = "Y  no aliens in here"
+		held = ""
 	return (
 		(
 			"T  new thing      %s      G  gravity: %s      %s\n"
-			+ "hold Q  effect      hold Z  filter      N  next song      H  put everything back"
+			+ "%sN  next song      H  put everything back"
 		)
-		% [guests, pull, weight]
+		% [guests, pull, weight, held]
 	)
 
 
