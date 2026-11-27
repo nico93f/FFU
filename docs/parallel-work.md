@@ -24,7 +24,7 @@ The user asked for this on 2026-11-27: "I have a few ideas for future iterations
 - **Needs first:** nothing.
 - **Clashes with:** any running package in the creature kit or the crowd.
 - **The user's answers** (2026-11-27), to how dressed a crowd is, whether items are things, and how rarity shows: "most aliens bare, items physical, rarity shown by finish".
-- **State:** spec written, `docs/specs/09-cosmetics.md` (P1 items on bodies, P2 items as things); not started.
+- **State:** spec written, `docs/specs/09-cosmetics.md` (P1 items on bodies, P2 items as things). P1 started 2026-11-27 on the user's word, beside iteration 6.
 
 #### User proposal and ideas to kickoff
 
