@@ -194,3 +194,54 @@ fn render_does_not_allocate() {
             .all(|frame| frame[0].is_finite() && frame[1].is_finite())
     );
 }
+
+#[test]
+fn the_wavetable_does_not_allocate() {
+    // Every synth track on the wavetable the whole time, both oscillators,
+    // a full unison stack, every table in turn and the position moving.
+    let controls = Arc::new(Controls::new());
+    controls.set_global(GlobalParam::Length, MAX_STEPS as f32);
+    let synths: Vec<usize> = (0..TRACKS)
+        .filter(|track| TRACK_TABLE[*track].kind.is_synth())
+        .collect();
+    let set = |track: usize, name: &str, value: f32| {
+        assert!(controls.set_track_param_named(track, name, value), "{name}");
+    };
+    for &track in &synths {
+        for step in (0..MAX_STEPS).step_by(3) {
+            let chord = [36, 48, 55, 64, 79, 108].map(|pitch| Note::new(pitch, 100, 4));
+            controls.set_step_notes(track, step, &chord);
+        }
+        set(track, "osc1_shape", 4.0);
+        set(track, "osc2_shape", 4.0);
+        set(track, "osc2_level", 0.5);
+        set(track, "wave_unison", 8.0);
+        set(track, "wave_width", 1.0);
+        set(track, "wave_env", 0.6);
+        set(track, "wave_lfo", 0.5);
+        set(track, "wave_lfo_sync", 9.0);
+    }
+    controls.set_playing(true);
+    let mut engine = Engine::new(48_000.0, Arc::clone(&controls));
+    let mut out = vec![[0.0; 2]; 512];
+    let tables = groovebox_core::params::WAVETABLES.len();
+
+    let before = ALLOCATIONS.with(Cell::get);
+    for block in 0..300_usize {
+        engine.render(&mut out);
+        for &track in &synths {
+            set(track, "wave_table", (block / 7 % tables) as f32);
+            set(
+                track,
+                "wave_position",
+                (block as f32 / 23.0).sin() * 0.5 + 0.5,
+            );
+            set(track, "wave_width", if block % 50 < 25 { 1.0 } else { 0.0 });
+        }
+        controls.note_on(synths[block % 3], 30 + (block % 90) as u8, 100);
+        let _ = controls.snapshot();
+    }
+    let after = ALLOCATIONS.with(Cell::get);
+    assert_eq!(after - before, 0, "render allocated");
+    assert!(out.iter().flatten().all(|sample| sample.is_finite()));
+}

@@ -32,6 +32,7 @@ use crate::handover::{
     stage, word,
 };
 use crate::params::{GlobalParam, MAX_TRACK_PARAMS, TRACK_TABLE, TRACKS, track_default};
+use crate::synth::VOICES;
 
 /// Everything a handover can replace is kept this many times.
 const BANKS: usize = 2;
@@ -298,6 +299,20 @@ pub struct Snapshot {
     /// What the whole-song effects are doing, in the order of
     /// [`crate::DECK_VALUES`].
     pub deck: [f32; DECK_VALUE_COUNT],
+    /// For each track that plays a wavetable (either oscillator set to
+    /// "wavetable"), which table (the value of `wave_table`, an index into
+    /// [`crate::params::WAVETABLES`]) and where in it the newest voice was
+    /// reading at the end of the last block, 0 to 1, with the envelope,
+    /// the velocity and the LFO in it. While no voice sounds, where a new
+    /// note would start (the knob and the LFO). `None` for the others.
+    /// Enough to draw the frame being played: see
+    /// [`crate::wavetable::Table::shape`].
+    pub waves: [Option<(u8, f32)>; TRACKS],
+    /// The same for every voice of every track, in the order of the
+    /// voices (which is not the order of the notes): where it reads in the
+    /// table, or -1 for a voice that is silent, a track with no table, and
+    /// a drum.
+    pub wave_voices: [[f32; VOICES]; TRACKS],
 }
 
 /// A level that remembers the loudest it has been until someone looks.
@@ -409,6 +424,11 @@ pub struct Controls {
     frames_rendered: AtomicU64,
     block_frames: AtomicU32,
     deck: [AtomicF32; DECK_VALUE_COUNT],
+    /// For each track, the wavetable it is playing (or `NO_NOTE`, -1, for
+    /// none) and where in it.
+    wave_tables: [AtomicI8; TRACKS],
+    wave_positions: [AtomicF32; TRACKS],
+    wave_voices: [[AtomicF32; VOICES]; TRACKS],
 }
 
 impl Drop for Controls {
@@ -485,6 +505,9 @@ impl Controls {
             frames_rendered: AtomicU64::new(0),
             block_frames: AtomicU32::new(0),
             deck: DECK_AT_REST.map(AtomicF32::new),
+            wave_tables: std::array::from_fn(|_| AtomicI8::new(NO_NOTE)),
+            wave_positions: std::array::from_fn(|_| AtomicF32::new(0.0)),
+            wave_voices: std::array::from_fn(|_| std::array::from_fn(|_| AtomicF32::new(-1.0))),
         }
     }
 
@@ -1299,6 +1322,14 @@ impl Controls {
             frames_rendered: self.frames_rendered.load(ORDER),
             block_frames: self.block_frames.load(ORDER),
             deck: self.deck(),
+            waves: std::array::from_fn(|track| {
+                u8::try_from(self.wave_tables[track].load(ORDER))
+                    .ok()
+                    .map(|table| (table, self.wave_positions[track].get()))
+            }),
+            wave_voices: std::array::from_fn(|track| {
+                std::array::from_fn(|voice| self.wave_voices[track][voice].get())
+            }),
         }
     }
 
@@ -1327,6 +1358,15 @@ impl Controls {
             self.levels[track].write(state.levels[track]);
             self.last_notes[track].store(state.notes[track], ORDER);
             self.voices[track].store(state.voices[track], ORDER);
+            let (table, position) = state.waves[track]
+                .map_or((NO_NOTE, 0.0), |(table, position)| {
+                    (i8::try_from(table).unwrap_or(0), position)
+                });
+            self.wave_positions[track].set(position);
+            self.wave_tables[track].store(table, ORDER);
+            for (slot, position) in self.wave_voices[track].iter().zip(state.wave_voices[track]) {
+                slot.set(position);
+            }
         }
         self.cutoff.set(state.cutoff);
         self.fx.set(state.fx);
@@ -1361,6 +1401,10 @@ pub(crate) struct Published {
     pub fill: bool,
     pub peak: f32,
     pub frames: u64,
+    /// Which wavetable each track plays and where in it, if any, and where
+    /// each voice reads (-1 for none).
+    pub waves: [Option<(u8, f32)>; TRACKS],
+    pub wave_voices: [[f32; VOICES]; TRACKS],
 }
 
 #[cfg(test)]
