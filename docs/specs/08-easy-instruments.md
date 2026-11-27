@@ -39,6 +39,27 @@ They judge it by playing. We judge it before handing over by making a house loop
 7. **Cartridges are left out.** The new instruments have no cartridge slot. The shelf, the crate and the old instruments' slots stay as they are.
 8. **Arranging is not in this iteration.** The result is a loop of up to four bars. Arranging loops into a song with sections on the laptop is the natural next step, after the user has made loops with these.
 
+### I. One song list, and the song shared by both rooms
+
+Added 2026-11-27 from the user, after package H's loops could only be heard on the listening page. Territory: the song list and the picker, `Sandbox.next_song` (N), how the party's and the studio's song players share a song (`src/music/`, `src/studio/studio_sound.gd`, `src/studio/studio.gd`, `src/main.gd`), a folder of demo songs, tests.
+
+The user's words:
+
+> "this is how i want to setup because it's actually what i want in the game, yes always add the songs to the possible songs to play at the party and change it with `N`, also implement a simple way to pick a song from the list so you don't have to cycle every time, at any point i should be able to load one of the examples songs from the list."
+
+> "when I change a song like that, both the party AND the studio load that song and play in sync, or it should give the feeling both are playing at the same time, in reallity we are only really playing where the user is, we are not playing 2 songs and 1 is not hearable that would be stupid and unperformant."
+
+> "So the user loads a song from the list, both the party and the studio got them. But the studio can always defer, so you can come in the studio, hear that song, and pause it and be in silent, or you can change it a bit or start a new song from scratch, and when you go go the party you keep hearing the song as it was first loaded, you follow me?"
+
+> "the list will grow with the factory songs too"
+
+- [ ] **One list of songs**: the shipped songs (`songs/`), the demo songs (package H's two loops first, in a folder of their own that the song factory will fill later, `docs/song-factory.md`), and the player's own. A demo song keeps everything the instruments need to show it (its progression, its parts), so loaded in the studio the laptop, the Lug, the Bop Pot, the Chord Bar and the Crank show their state.
+- [ ] **N** loads the next song of the list, and **a simple picker** opens from anywhere (on foot, at any instrument; a key, a short list, arrows or the mouse and Enter) to load any song of it directly. Physical first where it does not get in the way; this is a sandbox tool, like the other sandbox keys.
+- [ ] **A loaded song goes to both rooms**, in sync: walking between the party and the studio, the same song carries on where it is, as if both rooms were playing it.
+- [ ] **Only the room the player is in plays.** No engine renders a song nobody hears: the other room keeps the song's place by its clock, so coming back it is where it would have been. Measure what an engine costs; and decide, with the numbers, what the party seen through the studio's window does meanwhile (it reacts to its music: lights, the crowd's dancing), and what is heard of the party through the glass. Report the choice: the user's principle is that only where the player is plays.
+- [ ] **The studio can go its own way**: pause there (silence in the studio), change the song a little, or start a new song from scratch; the party keeps the song as it was loaded. Loading a song from the list again gives both rooms the new one.
+- [ ] Carrying the studio's own song to the party is not in this package (a later iteration).
+
 ## For every package
 
 - Read `CLAUDE.md`, `docs/vision.md`, this file, and the "As built" sections named in your package. The instrument designs are in `auditions/2026-11-27-instruments/` (`designs.md`, the `*.sheet.svg` faceplates, the phrase songs under `songs/`): they are the starting point, and the user loved them. Where this file and a design disagree, this file wins (no slots, SONG and OWN instead of a design's own FOLLOW, no dice).
