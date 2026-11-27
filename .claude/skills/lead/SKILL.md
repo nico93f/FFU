@@ -73,6 +73,8 @@ Mechanics:
 
 Stay in the conversation; that is the point of delegating. When the user says something that changes what a running agent is building, send it on with SendMessage, in their words, saying what it replaces in the brief. Do not read agents' transcript files, and do not guess at results before the hand-back arrives. If the user asks how it is going, look at `git status` and the worktrees' logs.
 
+`docs/parallel-work.md` holds things the user knows they want in the final game but that are not the core: cosmetics, places, more aliens, things happening at the party. While a core iteration runs, read it, and when one fits beside the running packages (no shared territory, nothing undecided in its way, judged without a playtest), propose it to the user in a line or two, saying why now. Start it on their word, with a spec of its own. When the user mentions another such idea, add it there in their words.
+
 ## When an agent hands back
 
 1. Run `tools/check.sh` yourself. A report is a claim.

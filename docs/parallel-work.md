@@ -1,0 +1,52 @@
+# Parallel work: things the user knows they want
+
+Ideas the user knows they want in the final game. None of them is a priority, and none is the core. They are kept here, in the user's words, so that while a core iteration runs, the lead can see whether one of them fits beside it.
+
+The user asked for this on 2026-11-27: "I have a few ideas for future iterations, of all kinds that I know I want in the final game, not a priority at all, but i feel are perfect for parallel work, I want a place to put them in my words so I can have agents to check if it's a good time to run any of those in parallel while a core stage like this one is running".
+
+## How this file is used
+
+- **The user adds ideas in their own words**, anywhere under "Ideas". A line is enough. The lead fills in the rest (what it touches, what it needs first) and never rewrites the user's words.
+- **While a core iteration runs, the lead reads this file** and looks for one that fits the moment:
+  - Its territory is not touched by any running package (see the iteration's spec).
+  - It does not wait on something the user has not decided (for example the game loop).
+  - It can be judged from screenshots or a short look, without the user's playtest: their playing time goes to the core first.
+  - The machine and the user's attention have room for it.
+- **The lead proposes the best fit to the user** in a line or two, with why now. It is started on the user's word.
+- When one is started, it gets a spec in `docs/specs/` like any package, and its state here says so. When it is done, its state says where it lives.
+
+## Ideas
+
+### Cosmetics for the player and the aliens
+
+- **The user's words** (2026-11-27): "Cosmetics the user or the aliens can use (hat, sunglasses, clothes, all kind of wacky things)".
+- **Touches:** the creature kit (`src/creature/`); the far aliens' compute shader and its MultiMeshes (`src/crowd/shaders/`, `FarAlien`), which draw a second copy of every alien's look; maybe the alien lab (`src/lab/`) for choosing them.
+- **Needs first:** nothing.
+- **Clashes with:** any running package in the creature kit or the crowd.
+- **State:** idea.
+
+### Places that give a feeling of progression
+
+- **The user's words** (2026-11-27): "some places i know i will need: a shady party for the first levels when the player is an unknown DJ, a more normal party for when you start taking off but still not quite known, a small apartment, a better appartment, you know places that gives you some kind of progression feeling when we connect the game loop."
+- See also `docs/vision.md`, "Progression by venue" and "Progression at home too" (the moon at the end, the mansion with a party room).
+- **Touches:** new scenes of their own. The party room in `src/room/` stays as it is: it is the test room and is not restyled.
+- **Needs first:** nothing to build them as places to walk around. How they connect into a game is the game loop, which waits for the user.
+- **Clashes with:** little. Each place is new code.
+- **State:** idea.
+
+### More alien types, funnier moves, interactions
+
+- **The user's words** (2026-11-27): "More alien types, funnier moves, interactions, etc."
+- **Touches:** the creature kit and its ranges (`CreatureRanges`, `CreatureMaker`), the dances (`src/crowd/`, `DanceRanges`, `Dance`) and their second copy in `far_crowd.glsl`; the alien lab's recipes (`aliens/`).
+- **Needs first:** nothing.
+- **Clashes with:** cosmetics (same kit), and anything running in the crowd.
+- **State:** idea.
+
+### Things going on at the party
+
+- **The user's words** (2026-11-27): "Things going on the party, maybe some aliens fight and you need to split them up, etc."
+- See also `docs/vision.md`, "Wacky things going on all over an alien party (bathroom, reception, bar, dance floor)".
+- **Touches:** the crowd (`Alien`, `Crowd`, both at gdlint's limits), the physical world (grabbing, throwing).
+- **Needs first:** nothing to make one happen in the sandbox. Whether it counts for anything (keeping the party alive) is the game loop.
+- **Clashes with:** anything running in the crowd.
+- **State:** idea.
