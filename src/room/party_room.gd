@@ -616,7 +616,7 @@ func _ramp(paint: StandardMaterial3D, width: float) -> StaticBody3D:
 ## A frame over the front of the stand, on two posts at its corners, with a
 ## strip under its beam that flashes with the snare like the walls' and a
 ## row of warm lamps: the stand's sign, to be found over the crowd's heads
-## from the far end of the runway and through the arch.
+## from the studio's door at the far end of the hall.
 func _build_truss() -> void:
 	var metal: StandardMaterial3D = Shapes.paint(Color(0.16, 0.16, 0.2), 0.0, 0.4)
 	metal.metallic = 0.6
