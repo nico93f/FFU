@@ -85,6 +85,7 @@ Shortcuts taken to get there, none of them decisions:
   - Above the floor, preferences, not quality: each alien has tastes (heavy kick, sparse and slow, busy hats, weird stuff), so a strange creative track delights some and loses others. The venue decides the mix of tastes. The crowd also reacts to moves (drops, builds, the kick coming back).
   - The user's additions: during the game you learn to recognise what certain aliens want; some levels have several floors and aliens drift to the one playing their style, and you manage several at once.
   - How to build it, in the user's words: no visual cues of taste yet; "force certain aliens to have taste and see how the meter goes depending on the crowd and the music, try to break it, try to make something awful and get a false positive... actual manual testing and a lot of automated tests... fast unit tests, recipes of songs and cool sounding stuff and meter value checking."
+- **Feedback and notes inside the game** (2026-11-27): "I love the idea of giving feedback inside the game and then agents picking the feedback right from there. Could be helpful for also just making notes etc like a meta game that helps me to build the game. Not sure about the process tho I feel that require a bit of discussion and brainstorming." To be talked through before anything is built.
 - A laptop as gear, with the big picture: you build bars and patterns on the instruments, and arrange the song, mix and start a new song on the laptop.
 
 ### A game loop the user came to on 2026-11-26
