@@ -10,7 +10,7 @@ extends Node
 ##   (degrees, 0 is chord 1) at the start.
 ## - `chords-key=9,minor`: and that key.
 ## - `chords-parts`: the bench's PARTS at the start: a part on every synth
-##   track and a quiet beat.
+##   track and a quiet beat (with no bench as well).
 ## - `chords-play`: the studio's song plays from the start.
 ## - `chords-focus=FRAME`: the player is focused on the bench at that frame
 ##   (the close view; `key=Tab` looks up at the room).
@@ -26,6 +26,10 @@ extends Node
 ## - `chords-strips=N`: N more parts lying at the places in the back row, as
 ##   N instruments will have them, for measuring what they cost.
 ## - `chords-bench=none`: no bench (for measuring the studio without it).
+##   With the bench in, the studio's laptop (package D) is taken out: the
+##   bench stands in its place.
+## - `chords-laptop=FRAME`: no bench, and the player is focused on the
+##   studio's laptop at that frame. `chords-laptop=none`: no laptop either.
 ## - `chords-save=FRAME:PATH`: write the studio's song to PATH at that frame,
 ##   for `tools/render.sh --song PATH`.
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
@@ -64,6 +68,7 @@ func _ready() -> void:
 	_studio = _main.get("studio")
 	var music: SongPlayer = _studio.music
 	var with_bench: bool = true
+	var with_laptop: bool = true
 	var view: String = ""
 	var strips: int = 0
 	for arg: String in OS.get_cmdline_user_args():
@@ -72,6 +77,11 @@ func _ready() -> void:
 		match pieces[0]:
 			"chords-bench":
 				with_bench = value != "none"
+			"chords-laptop":
+				with_bench = false
+				with_laptop = value != "none"
+				if with_laptop:
+					_cues.append([value.to_int(), "laptop", ""])
 			"chords-view":
 				view = value
 			"chords-strips":
@@ -82,6 +92,8 @@ func _ready() -> void:
 		_bench.rotation.y = Studio.BACK_ROW_TURN
 		_studio.add_child(_bench)
 		(_main.get("gear") as Array).append(_bench)
+	if with_bench or not with_laptop:
+		_take_laptop_out()
 	for arg: String in OS.get_cmdline_user_args():
 		var pieces: PackedStringArray = arg.trim_prefix("--").split("=", true, 1)
 		var value: String = pieces[1] if pieces.size() > 1 else ""
@@ -95,8 +107,7 @@ func _ready() -> void:
 				var key: PackedStringArray = value.split(",")
 				music.set_key(key[0].to_int(), key[1] if key.size() > 1 else "major")
 			"chords-parts":
-				if _bench != null:
-					_bench.call("write_parts")
+				BENCH.write_parts_on(music)
 			"chords-play":
 				music.set_playing(true)
 			"chords-focus":
@@ -146,6 +157,9 @@ func _process(_delta: float) -> void:
 			"focus":
 				_main.call("focus", _bench)
 				(_main.get("rig") as CameraRig).snap()
+			"laptop":
+				_main.call("focus", _studio.laptop)
+				(_main.get("rig") as CameraRig).snap()
 			"hand":
 				var music: SongPlayer = _studio.music
 				music.put_note(music.song.track_index(&"bass"), 3, 40, 90, 1)
@@ -155,6 +169,16 @@ func _process(_delta: float) -> void:
 				_time_rewrites()
 	if _measure_from > 0:
 		_measure()
+
+
+## The studio's laptop goes: the bench stands in its place, or the studio
+## is measured without it.
+func _take_laptop_out() -> void:
+	var laptop: StudioLaptop = _studio.laptop
+	(_main.get("gear") as Array).erase(laptop)
+	_studio.laptop = null
+	laptop.get_parent().remove_child(laptop)
+	laptop.queue_free()
 
 
 ## The places of iteration 6's gear on the floor: a frame of light round the
