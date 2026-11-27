@@ -52,6 +52,9 @@ extends Node
 ##   processor and on the graphics card, draw calls, nodes), to
 ##   `.shots/rave_bench.txt`, one `name value` a line. This is what
 ##   `tools/bench.sh` runs and reads; run it without `--realtime`.
+## - `rave-near=N`: no more than N aliens dance as themselves; the rest are
+##   danced by the graphics card (`NearAndFar`). 0 puts everybody on the
+##   card and a thousand nobody: the same crowd both ways, side by side.
 ## - `rave-trace=N`: every N frames, write where the player is, whether they
 ##   stand on something, and what is in reach to `.shots/rave_trace.txt`:
 ##   for working out a walk for `--input`.
@@ -240,6 +243,8 @@ func _ready() -> void:
 				_process_ends = _mark(false, LAST)
 			"rave-trace":
 				_trace_every = maxi(value.to_int(), 1)
+			"rave-near":
+				_crowd.split.near_most = value.to_int()
 			"rave-hand":
 				_cues.append([1, "rave-hand", value, 0.0])
 			"rave-slot":
@@ -539,11 +544,13 @@ func _bench_frame() -> void:
 	if _frame <= _bench_from:
 		return
 	var render: Vector2 = _render_times()
-	var tiers: Dictionary = _crowd.call("tiers") if _crowd.has_method("tiers") else {}
+	# Who is built and run, and who is danced by the graphics card (a crowd
+	# from before package N2 has every alien built).
+	var split: Variant = _crowd.get("split")
+	var tiers: Dictionary = split.counts() if split != null else {}
 	var near: int = 0
-	if tiers.is_empty():
-		for alien: Alien in _crowd.aliens:
-			near += 1 if alien.interval == 0.0 else 0
+	for alien: Alien in split.running if split != null else _crowd.aliens:
+		near += 1 if alien.interval == 0.0 else 0
 	# The stopwatches have seen all of the frame before this one: its physics
 	# frame, its process frame, and what came after them (drawing it) until
 	# this frame's physics began.
@@ -567,7 +574,7 @@ func _bench_frame() -> void:
 		"bodies": _crowd.bodies_lent(),
 		"loose": _crowd.bodies_loose(),
 		"full": tiers.get("full", _crowd.aliens.size()),
-		"every_frame": tiers.get("every_frame", near),
+		"every_frame": near,
 		"far": tiers.get("far", 0),
 	}
 	for name: String in numbers:

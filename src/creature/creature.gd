@@ -130,6 +130,13 @@ var treadmill: Vector3 = Vector3.ZERO
 var fade: float = 1.0:
 	set = _set_fade
 
+## False takes every part of it away, nodes and all, so that it costs
+## nothing but its numbers: for a crowd that has it drawn some other way
+## while it is far off (`FarCrowd`). It is not animated meanwhile. True
+## builds it again from its recipe, standing at rest where it is.
+var built: bool = true:
+	set = _set_built
+
 ## Whether it is looking at something it was told to (`watch`), and not
 ## about as it pleases. For reading.
 var watching: bool = false
@@ -215,22 +222,68 @@ func _init(from: CreatureRecipe) -> void:
 	_blink_in = _rng.randf_range(0.5, 4.0)
 	_wander_in = _rng.randf_range(0.3, 2.5)
 	_time = _rng.randf_range(0.0, 20.0)
-	var built: CreatureBuild = CreatureBuild.new(recipe, self)
-	_body = built.body
-	_pivots = built.pivots
-	_joints = built.joints
-	_legs = built.legs
-	_arms = built.arms
-	_wobblers = built.wobblers
-	_eyes = built.eyes
-	_eye_sides = built.eye_sides
-	_mouth = built.mouth
-	_mouth_size = built.mouth_size
-	_glowing = built.glowing
+	_build()
+	advance(0.001)
+
+
+func _build() -> void:
+	var made: CreatureBuild = CreatureBuild.new(recipe, self)
+	_body = made.body
+	_pivots = made.pivots
+	_joints = made.joints
+	_legs = made.legs
+	_arms = made.arms
+	_wobblers = made.wobblers
+	_eyes = made.eyes
+	_eye_sides = made.eye_sides
+	_mouth = made.mouth
+	_mouth_size = made.mouth_size
+	_glowing = made.glowing
 	_frames.resize(_pivots.size())
 	_frames.fill(Transform3D.IDENTITY)
 	_hips = Vector3(0.0, recipe.hip_height(), 0.0)
+
+
+func _set_built(on: bool) -> void:
+	if on == built:
+		return
+	built = on
+	if not on:
+		for leg: CreatureBuild.Leg in _legs:
+			leg.noodle.free()
+			leg.foot.free()
+		for arm: CreatureBuild.Arm in _arms:
+			arm.noodle.free()
+			arm.hand.free()
+		_body.free()
+		_body = null
+		_pivots.clear()
+		_joints.clear()
+		_frames.clear()
+		_legs.clear()
+		_arms.clear()
+		_wobblers.clear()
+		_eyes.clear()
+		_eye_sides.clear()
+		_mouth = null
+		_glowing.clear()
+		_drawn.clear()
+		return
+	_build()
+	_head = Vector3.ZERO
+	_head_speed = Vector3.ZERO
+	_look = Vector2.INF
+	_lid = -1.0
+	_placed = false
+	_dress()
+	if fade < 1.0:
+		_set_fade(fade)
 	advance(0.001)
+
+
+## What an owner puts on its parts each time they are built: Alien's glow.
+func _dress() -> void:
+	pass
 
 
 func _ready() -> void:
@@ -400,7 +453,7 @@ func _set_fade(amount: float) -> void:
 ## Move everything on by `delta` seconds.
 func advance(delta: float) -> void:
 	delta = minf(delta, MAX_DELTA if fine else MAX_DELTA_COARSE)
-	if delta <= 0.0:
+	if delta <= 0.0 or not built:
 		return
 	_time += delta
 	if not _placed:

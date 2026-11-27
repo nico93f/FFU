@@ -1,0 +1,206 @@
+class_name NearAndFar
+extends RefCounted
+## Which of a crowd's aliens dance as themselves and which are danced by the
+## graphics card, so that a crowd of a thousand costs not much more than its
+## `NEAR_MOST` nearest.
+##
+## Near: the `NEAR_MOST` aliens nearest the camera (one out of the picture
+## counts as `UNSEEN_COUNTS` times as far as it is) and whoever anything is
+## happening to (not `Alien.calm`: hit, knocked over, carried, stepping
+## aside, walking back, noticing the player). They are built
+## (`Creature.built`) and the crowd runs them as it always has (`running`),
+## near the camera every frame and further off less often. Everybody else is
+## far: no nodes and no script, danced and drawn by the card (`FarCrowd`),
+## with the same dance and the same springs.
+##
+## With no more than `NEAR_MOST` aliens nobody is far, and the crowd is what
+## it was.
+##
+## Coming near costs a build (a third of a millisecond), so no more than
+## `BUILDS_A_FRAME` come near in one frame unless something happens to them
+## (`near`), and an alien goes far only once it is `HYSTERESIS` times further
+## than the line between the two, so that nobody flickers between them.
+
+## How many aliens dance as themselves while nothing happens to them.
+const NEAR_MOST: int = 48
+## How many far aliens may come near in one frame of their own accord.
+const BUILDS_A_FRAME: int = 4
+## An alien out of the picture counts as this many times as far as it is.
+const UNSEEN_COUNTS: float = 2.5
+## A near alien goes far only beyond this many times the line.
+const HYSTERESIS: float = 1.2
+## How often the line between near and far is drawn again, in seconds.
+const LINE_EVERY: float = 0.1
+
+## How many dance as themselves while nothing happens to them: `NEAR_MOST`
+## unless somebody says otherwise (`--arg rave-near=N` in `dev/rave.tscn`:
+## 0 puts everybody on the card, a thousand nobody).
+var near_most: int = NEAR_MOST
+## The aliens that are built: the crowd runs these, and no others.
+var running: Array[Alien] = []
+## Every alien by how far it counts as being, as `rank` last heard.
+var far: FarCrowd = null
+## No tricks: everybody near (`Crowd.plain`).
+var plain: bool = false
+
+var _aliens: Array[Alien] = []
+## How far each counts as being, and what the card needs of each, by its
+## instance id (an alien may be freed while it is still remembered here).
+var _score: Dictionary[int, float] = {}
+var _line: float = INF
+var _line_in: float = 0.0
+var _built_this_frame: int = 0
+var _read: Dictionary[int, FarAlien] = {}
+
+
+func _init(cards: FarCrowd) -> void:
+	far = cards
+
+
+## Which of a crowd's spots start near: the `near_most` nearest to `from`
+## (all of them, with no more spots than that). The crowd asks before it
+## makes its aliens, and puts each that starts far away as soon as it is
+## made (`put_away`): a crowd of a thousand never has a thousand built at
+## once (their parts would not fit the shader buffer, `project.godot`).
+func start_near(spots: Array[Vector3], from: Vector3) -> Array[bool]:
+	var near: Array[bool] = []
+	near.resize(spots.size())
+	near.fill(true)
+	_score.clear()
+	if plain or spots.size() <= near_most:
+		return near
+	if not from.is_finite():
+		from = Vector3.ZERO
+	var scores: PackedFloat32Array = PackedFloat32Array()
+	for spot: Vector3 in spots:
+		scores.append(spot.distance_to(from))
+	var sorted: PackedFloat32Array = scores.duplicate()
+	sorted.sort()
+	var line: float = sorted[near_most - 1] if near_most > 0 else -INF
+	for index: int in spots.size():
+		near[index] = scores[index] <= line
+	return near
+
+
+## An alien just made that starts far: what the card needs is read off it,
+## and it is taken apart.
+func put_away(alien: Alien) -> void:
+	var far_alien: FarAlien = FarAlien.read(alien)
+	_read[alien.get_instance_id()] = far_alien
+	if far_alien.fits:
+		alien.built = false
+		alien.fine = false
+
+
+## Start again with these aliens, some built and some put away: the card is
+## given a place for each and draws the ones put away.
+func reset(aliens: Array[Alien]) -> void:
+	_aliens = aliens
+	var kept: Dictionary[int, FarAlien] = {}
+	for alien: Alien in aliens:
+		var id: int = alien.get_instance_id()
+		if _read.has(id):
+			kept[id] = _read[id]
+	_read = kept
+	_line = INF
+	_line_in = 0.0
+	reset_keeping()
+
+
+## An alien leaves the crowd for good (before it is freed).
+func forget(alien: Alien) -> void:
+	running.erase(alien)
+	_score.erase(alien.get_instance_id())
+	_read.erase(alien.get_instance_id())
+	far.forget(alien)
+
+
+## A new alien has come or one has gone (the crowd's list of aliens has
+## changed): the card's places are laid out again, and who is far stays far.
+func reset_keeping() -> void:
+	var was_far: Array[Alien] = []
+	for alien: Alien in _aliens:
+		if is_instance_valid(alien) and not alien.built:
+			was_far.append(alien)
+	far.layout(_aliens, _far_alien)
+	for alien: Alien in was_far:
+		far.draw(alien, true)
+	running.clear()
+	for alien: Alien in _aliens:
+		if alien.built:
+			running.append(alien)
+
+
+## How far this alien counts as being: near the camera and in the picture
+## is near. It goes near or far by it, if it is calm.
+func rank(alien: Alien, score: float) -> void:
+	_score[alien.get_instance_id()] = score
+	if plain or _aliens.size() <= near_most:
+		if not alien.built:
+			_come_near(alien, false)
+		return
+	if _line == INF:
+		# Not everybody has been looked at yet: nobody moves.
+		return
+	if alien.built:
+		if score > _line * HYSTERESIS and alien.calm and alien.body == null:
+			_go_far(alien)
+	elif score <= _line and not alien.floating:
+		# (One that floats far off stays far until it is down: the card has
+		# it somewhere in the air that its own nodes do not know.)
+		_come_near(alien, false)
+
+
+## Something is happening to this alien: it dances as itself, now.
+func near(alien: Alien) -> void:
+	if not alien.built:
+		_come_near(alien, true)
+
+
+## Once a frame, before anybody is ranked.
+func tick(delta: float) -> void:
+	_built_this_frame = 0
+	_line_in -= delta
+	if _line_in > 0.0:
+		return
+	_line_in = LINE_EVERY
+	if plain or _aliens.size() <= near_most:
+		_line = INF
+		return
+	var scores: PackedFloat32Array = PackedFloat32Array(_score.values())
+	if scores.size() < _aliens.size():
+		return
+	scores.sort()
+	_line = scores[near_most - 1] if near_most > 0 else -INF
+
+
+## How many are near and far right now, for measuring.
+func counts() -> Dictionary:
+	return {"full": running.size(), "far": _aliens.size() - running.size(), "drawn": far.drawn}
+
+
+func _go_far(alien: Alien) -> void:
+	if not far.has(alien):
+		return
+	alien.built = false
+	alien.fine = false
+	running.erase(alien)
+	far.draw(alien, true)
+
+
+func _come_near(alien: Alien, now: bool) -> void:
+	if not now and _built_this_frame >= BUILDS_A_FRAME:
+		return
+	_built_this_frame += 1
+	far.draw(alien, false)
+	alien.built = true
+	running.append(alien)
+
+
+func _far_alien(alien: Alien) -> FarAlien:
+	var id: int = alien.get_instance_id()
+	if not _read.has(id):
+		if not alien.built:
+			return null
+		_read[id] = FarAlien.read(alien)
+	return _read[id]

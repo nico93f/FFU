@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://du1ur38ffccmm"
+path="res://.godot/imported/far_crowd.glsl-b61be13482e87e3f165290f1537dd2d9.res"
+
+[deps]
+
+source_file="res://src/crowd/shaders/far_crowd.glsl"
+dest_files=["res://.godot/imported/far_crowd.glsl-b61be13482e87e3f165290f1537dd2d9.res"]
+
+[params]
+
