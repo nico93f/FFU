@@ -6,7 +6,9 @@ extends Control
 ## small keyboard, voiced as a keyboard player leads them from the bar
 ## before, and their names. Over them the song's key, tempo, how many bars,
 ## the named progression it is (or the one waiting for the bar line), and
-## the beat; under them a line about whatever the pointer is on.
+## the beat; under them a line about whatever the pointer is on, and whose
+## song it is: the party's, as it was loaded from the list of songs, or the
+## studio's own once something was changed in here (package I).
 ##
 ## Drawn at `StudioLaptopBody.SCREEN_PIXELS` and shown on the lid by a
 ## `GearScreen`.
@@ -25,6 +27,10 @@ const HIGH: int = 83
 const BACK: Color = Color(0.02, 0.02, 0.04)
 const LINE: Color = Color(1.0, 1.0, 1.0, 0.12)
 const DIM: Color = Color(1.0, 1.0, 1.0, 0.55)
+## Whose song it is, at the right of the line along the bottom.
+const WHOSE: Rect2 = Rect2(WIDTH - 22.0 - 300.0, 400.0, 300.0, 56.0)
+const PARTY_TINT: Color = Color(1.0, 0.45, 0.78)
+const OWN_TINT: Color = Color(0.45, 0.95, 0.75)
 
 var _laptop: StudioLaptop
 ## The voiced chord of every bar, worked out again only when the chords,
@@ -62,6 +68,8 @@ func _process(_delta: float) -> void:
 		snappedf(1.0 - music.beat_phase, 0.25) if music.playing else 0.0,
 		_laptop.hovered.id if _laptop.hovered != null else "",
 		snappedf(_laptop.wipe.time_left(), 0.02) if _laptop.is_wiping() else -1.0,
+		music.shares != null,
+		song.name,
 	]
 	if wanted != _shown:
 		_shown = wanted
@@ -91,6 +99,12 @@ func says() -> String:
 			word = music.chord(bar, _laptop.strip.colour).name()
 		words.append("[%s]" % word if bar == _laptop.cursor else word)
 	return " ".join(words)
+
+
+## Whose song it is, as the screen says it: "THE PARTY'S SONG" or
+## "THE STUDIO'S OWN SONG".
+func whose() -> String:
+	return "THE PARTY'S SONG" if _laptop.music.shares != null else "THE STUDIO'S OWN SONG"
 
 
 ## The notes lit on a bar's small keyboard.
@@ -223,7 +237,23 @@ func _draw_footer(music: SongPlayer) -> void:
 		else:
 			words = "CHOOSE A BAR ABOVE, THEN A CHORD:  1 TO 7"
 		color = DIM
-	Gear.text(self, FOOTER, words, 28, color)
+	var line: Rect2 = FOOTER
+	line.size.x = WHOSE.position.x - FOOTER.position.x - 16.0
+	Gear.text(self, line, words, 28, color, HORIZONTAL_ALIGNMENT_LEFT)
+	_draw_whose(music)
+
+
+## Whose song it is: the party's, as loaded, or the studio's own.
+func _draw_whose(music: SongPlayer) -> void:
+	var party: bool = music.shares != null
+	var tint: Color = PARTY_TINT if party else OWN_TINT
+	Gear.fill(self, WHOSE, Color(tint, 0.16), 10)
+	Gear.outline(self, WHOSE, tint, 10, 2)
+	var top: Rect2 = Rect2(WHOSE.position + Vector2(12.0, 2.0), Vector2(WHOSE.size.x - 24.0, 28.0))
+	Gear.text(self, top, whose(), 22, tint)
+	var name: String = music.song.name.to_upper() if not music.song.name.is_empty() else "NO NAME"
+	var under: Rect2 = Rect2(top.position + Vector2(0.0, 26.0), Vector2(top.size.x, 24.0))
+	Gear.text(self, under, name, 16, Gear.TEXT)
 
 
 ## Every bar's chord voiced from the bar before, round the loop (twice

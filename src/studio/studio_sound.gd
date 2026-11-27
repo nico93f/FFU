@@ -14,6 +14,14 @@ extends Node
 ## A bus that is not to be heard at all is muted, so that it is exact
 ## silence. Whatever the room is told when it leaves the tree, the party's
 ## bus is put back as it was (Master, untouched).
+##
+## Only where somebody listens does an engine play (iteration 6, package I):
+## a song player whose bus has been silent for `REST_AFTER` rests (its
+## engine is not rendered; see `SongPlayer.resting`), and wakes the moment
+## its room can be heard again, the song where it would have been. While the
+## studio plays the party's song (`SongPlayer.share`) there is one song and
+## one engine, the party's, heard in both rooms as it is: full and clear in
+## the studio too, and the door changes nothing.
 
 const PARTY_BUS: StringName = &"Party"
 const STUDIO_BUS: StringName = &"Studio"
@@ -34,6 +42,9 @@ const SILENT: float = 0.0006
 ## How fast what is heard follows where the player is, per second: quick,
 ## so a door swinging shut is heard shutting.
 const FOLLOW: float = 30.0
+## How long a room has to be out of hearing before its engine rests, in
+## seconds: longer than a door's last swings past shut.
+const REST_AFTER: float = 0.4
 
 ## The two songs.
 var party: SongPlayer
@@ -46,6 +57,9 @@ var studio_cutoff: float = CLEAR
 
 var _party_filter: AudioEffectLowPassFilter
 var _studio_filter: AudioEffectLowPassFilter
+## How long each room has been out of hearing, in seconds.
+var _party_unheard: float = 0.0
+var _studio_unheard: float = 0.0
 
 
 func _init(party_song: SongPlayer, studio_song: SongPlayer) -> void:
@@ -65,6 +79,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if get_tree().get_nodes_in_group(GROUP).size() > 1:
 		return
+	# The party's song outlives the room: it plays wherever there is no
+	# studio to share it with.
+	party.resting = false
 	party.bus = &"Master"
 	party_share = 1.0
 	party_cutoff = CLEAR
@@ -80,11 +97,31 @@ func hear(inside: float, open: float, from_door: float, delta: float) -> void:
 	var leak: float = through * THROUGH_DOOR
 	var muffled: float = MUFFLED * pow(CLEAR / MUFFLED, clampf(through, 0.0, 1.0))
 	var follow: float = 1.0 - exp(-FOLLOW * delta)
-	party_share = lerpf(party_share, lerpf(1.0, leak, inside), follow)
-	studio_share = lerpf(studio_share, lerpf(leak, 1.0, inside), follow)
-	party_cutoff = _towards(party_cutoff, _blend(CLEAR, muffled, inside), follow)
+	# The party's song, shared with the studio, is the studio's song too.
+	var one_song: bool = studio.shares == party
+	var party_wanted: float = 1.0 if one_song else lerpf(1.0, leak, inside)
+	var studio_wanted: float = lerpf(leak, 1.0, inside)
+	party_share = lerpf(party_share, party_wanted, follow)
+	studio_share = lerpf(studio_share, studio_wanted, follow)
+	var party_clear: float = CLEAR if one_song else _blend(CLEAR, muffled, inside)
+	party_cutoff = _towards(party_cutoff, party_clear, follow)
 	studio_cutoff = _towards(studio_cutoff, _blend(muffled, CLEAR, inside), follow)
 	_apply()
+	_rest(party_wanted, studio_wanted, one_song, delta)
+
+
+## Only the song that can be heard plays: the other's engine rests once its
+## room has been out of hearing a moment, and wakes the moment it is not.
+## The party's never rests while the studio plays it, and the studio's rests
+## all the while it does.
+func _rest(party_wanted: float, studio_wanted: float, one_song: bool, delta: float) -> void:
+	var party_quiet: bool = party_wanted < SILENT and party_share < SILENT
+	_party_unheard = _party_unheard + delta if party_quiet and not one_song else 0.0
+	var studio_quiet: bool = studio_wanted < SILENT and studio_share < SILENT
+	_studio_unheard = _studio_unheard + delta if studio_quiet else 0.0
+	party.resting = _party_unheard > REST_AFTER
+	if studio.shares == null:
+		studio.resting = _studio_unheard > REST_AFTER
 
 
 func _apply() -> void:

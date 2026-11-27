@@ -626,7 +626,12 @@ impl Engine {
         let playing = self.controls.is_playing() && lead.is_none_or(|now| now.playing);
         let joining = playing && lead.is_some_and(|now| self.must_join(&now));
         let starting = playing && (restarted || !self.was_playing || joining);
-        if self.was_playing && (!playing || starting) {
+        // A skip moves a transport that plays alone on, unheard, to where its
+        // song would be by now (`Controls::skip`); one that follows is where
+        // its leader is.
+        let skip = self.controls.take_skip();
+        let skipping = skip > 0 && playing && lead.is_none();
+        if self.was_playing && (!playing || starting || skipping) {
             self.release_pattern();
         }
         // Handovers: take on the ones that are new. While the transport is
@@ -649,10 +654,13 @@ impl Engine {
         } else if playing && let Some(now) = lead {
             self.keep_up(&now);
         }
+        if skipping {
+            self.skip_ahead(skip);
+        }
         if !playing {
             self.current = None;
         }
-        if playing != self.was_playing || restarted || starting {
+        if playing != self.was_playing || restarted || starting || skipping {
             // A held roll finds its place again on the new clock.
             for roll in &mut self.rolls {
                 roll.fresh = true;
@@ -1088,6 +1096,41 @@ impl Engine {
             self.read_globals();
             self.retime();
         }
+    }
+
+    /// Moves the transport on by `frames` of its own samples, unheard (see
+    /// `Controls::skip`): every step that has yet to begin there is read,
+    /// the first of them at once, and the song's step carries on by as many
+    /// steps as went by. Whoever follows this engine joins it afresh.
+    fn skip_ahead(&mut self, frames: u64) {
+        let (count_was, step_was) = (self.read_count, self.read_step);
+        self.position += frames;
+        let position = self.position as f64;
+        let place = self.anchor_count as f64 + (position - self.anchor) / self.samples_per_step;
+        let mut first = place.ceil().max(0.0) as u64;
+        while first > 0 && self.sample_of((first - 1) as f64) >= position {
+            first -= 1;
+        }
+        while self.sample_of(first as f64) < position {
+            first += 1;
+        }
+        let length = self.length.max(1) as i64;
+        let moved = first as i64 - count_was as i64;
+        let step = (step_was as i64 + moved).rem_euclid(length) as usize;
+        self.read_count = first;
+        self.read_step = step;
+        self.read_at = position;
+        self.reports = [None; 2];
+        // The step sounding there, so its beat is reported at once.
+        let sounding = (step as i64 - 1).rem_euclid(length) as usize;
+        self.current = first.checked_sub(1).map(|count| Report {
+            place: count as f64 + self.swing_delay(sounding, self.swing),
+            count,
+            step: sounding,
+            next_step: step,
+            fill: false,
+        });
+        self.run = self.run.wrapping_add(1);
     }
 
     // --- following another engine ---

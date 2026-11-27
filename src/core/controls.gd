@@ -72,6 +72,9 @@ const PUT_BACK: StringName = &"put_back"
 ## and the next song in the folder of songs.
 const LIFT_OFF: StringName = &"lift_off"
 const NEXT_SONG: StringName = &"next_song"
+## Anywhere (on foot, seated, at any instrument): the list of songs over the
+## game, to load one into both rooms (`SongPicker`).
+const SONG_LIST: StringName = &"song_list"
 ## On foot, the sandbox too: another random guest, and the held effect and
 ## the master filter closing, each for as long as its key is held, from
 ## anywhere in the room.
@@ -180,6 +183,9 @@ func _enter_tree() -> void:
 	# L and N are an instrument's keys only at that instrument.
 	_bind(LIFT_OFF, [KEY_L])
 	_bind(NEXT_SONG, [KEY_N])
+	# The key left of 1 (backquote on most keyboards): no instrument, the
+	# booth, the sandbox nor the laptop's number row uses it.
+	_bind(SONG_LIST, [KEY_QUOTELEFT])
 	# Y beside T: a guest beside a thing. Q and Z are under the left hand on
 	# WASD; at the gear they are other things (the panel's track, the
 	# keyboard's chords and octave, the drum machine's roll), and on foot

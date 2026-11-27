@@ -297,7 +297,9 @@ func test_the_next_song_key_goes_round_the_songs() -> void:
 		song.tracks[0].put(Note.new(0))
 		eq(song.save_file(SONGS.path_join(Song.file_name(title) + ".json")), OK, "a song to find")
 	await _start()
-	_sandbox.songs = SONGS
+	_sandbox.songs.shipped_dir = SONGS
+	_sandbox.songs.factory_dir = SONGS.path_join("none")
+	_sandbox.songs.own_dir = SONGS.path_join("none")
 	check(_main.hud.prompt().contains("N  next song"), "the hints name the key")
 	var heard: Array[String] = []
 	for press: int in 4:

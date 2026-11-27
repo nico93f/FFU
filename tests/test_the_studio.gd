@@ -344,8 +344,11 @@ func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
 		if child is DeckFx:
 			deck_fx = child
 	_main.deck.hold(&"crush", self)
-	var crushed: Callable = func() -> bool: return Music.deck(&"crush") > 0.5
-	check(await _until(crushed), "the party's crusher, held from the laptop, is heard out there")
+	# (Out there, where nobody hears it now: the party's engine rests, and the
+	# effect is held all the same.)
+	var crush: String = Deck.PARAMS[Deck.IDS.find(&"crush")]
+	var crushed: Callable = func() -> bool: return Music.get_param(crush) > 0.5
+	check(await _until(crushed), "the party's crusher is held from the laptop out there")
 	await _frames(3)
 	check(deck_fx != null and not deck_fx.visible, "its picture does not show in here")
 	near(deck_fx.shown(&"crush") if deck_fx != null else 1.0, 0.0, 0.001, "not at all")
@@ -362,8 +365,9 @@ func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
 	var party: String = Music.song.name
 	var loaded: String = _sandbox.next_song()
 	check(not loaded.is_empty(), "N loads the next song")
-	eq(_studio.music.song.name, Song.load_file(loaded).name, "into the studio's player")
-	eq(Music.song.name, party, "the party's song stays")
+	check(Music.song.name != party, "into the party, from in here too")
+	eq(_studio.music.song.name, Music.song.name, "and into the studio")
+	check(_studio.plays_party_song(), "where it is the party's song")
 
 
 func test_from_the_door_to_the_studio_gear_and_the_sofa() -> void:

@@ -376,6 +376,9 @@ pub struct Controls {
     /// Counts starts, so the engine restarts from step 0 even if a stop and
     /// a start both happen between two of its blocks.
     starts: AtomicU32,
+    /// Frames of output the transport is to move on by, unheard, at the
+    /// engine's next block (`skip`).
+    skip: AtomicU64,
     /// Every parameter, note and length, twice over (see the module's
     /// documentation), and which half the game writes to and which the
     /// engine plays from: for each song parameter, and for each track its
@@ -463,6 +466,7 @@ impl Controls {
         Self {
             playing: AtomicBool::new(false),
             starts: AtomicU32::new(0),
+            skip: AtomicU64::new(0),
             globals: std::array::from_fn(|_| {
                 std::array::from_fn(|param| AtomicF32::new(GlobalParam::SPECS[param].default))
             }),
@@ -549,6 +553,26 @@ impl Controls {
 
     pub(crate) fn starts(&self) -> u32 {
         self.starts.load(ORDER)
+    }
+
+    /// Moves the transport on by `frames` frames of output at the song's own
+    /// speed, as if they had been played without being heard: from the
+    /// engine's next block the song is where it would have been. For an
+    /// engine that was not rendered for a while (its host paused it, nobody
+    /// was listening) and is to carry on where its song would be by the
+    /// clock. The steps skipped are not played; what was sounding lets go.
+    /// It moves a transport that is running, or one starting on that block
+    /// (on from the top); it does nothing to one that is stopped, or that
+    /// follows another engine (that is where its leader is). Skips asked
+    /// for before the engine's next block add up. Whoever follows this
+    /// engine joins it afresh where it is now.
+    pub fn skip(&self, frames: u64) {
+        self.skip.fetch_add(frames, ORDER);
+    }
+
+    /// The skip asked for since the engine's last block, taken.
+    pub(crate) fn take_skip(&self) -> u64 {
+        self.skip.swap(0, ORDER)
     }
 
     // --- parameters ---

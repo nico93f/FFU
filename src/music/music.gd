@@ -36,6 +36,15 @@ extends Node
 ## again, at once, whenever the chords it follows change, until the track
 ## is edited by hand. See docs/specs/08-easy-instruments.md, "As built by
 ## package B".
+##
+## Only where somebody listens does an engine play (package I of the same
+## file). A player whose room nobody can hear rests (`resting`): its engine
+## is not rendered at all, and what it publishes comes from the clock and the
+## song's notes (`SongRest`), so that what follows it keeps moving; woken,
+## its engine is moved on to where the song would be by now. And a player
+## can play another's song through that one's engine (`share`): the studio,
+## given the party's song, rests its own engine and is the party's until
+## something is changed in it (`own`).
 
 ## The playhead reached a new step, as heard.
 signal step_started(step: int)
@@ -57,6 +66,8 @@ signal chords_changed
 ## A track's chord part was given or taken away, written again, or stopped
 ## following because the track was edited by hand (`follows`).
 signal part_changed(track: int)
+## It began or stopped playing another player's song (`shares`).
+signal shared_changed
 
 ## The song the game starts with.
 const DEFAULT_SONG: String = "res://songs/lofi.json"
@@ -166,12 +177,38 @@ var bus: StringName = &"Master":
 		bus = to
 		if _player != null:
 			_player.bus = to
+## The song player whose song this one plays, through that one's engine,
+## or null: see `share`. While it is set this one's own engine rests, what it
+## publishes is that one's, and notes played by hand on it sound on that
+## one's engine. The first change made here (any edit, the transport, a
+## song loaded, a handover) makes the song this one's own, where it is
+## (`own`).
+var shares: SongPlayer = null
+## Counts the changes to the song (every `song_changed`): a player that
+## shares this one's song knows by it when its copy is old.
+var revision: int = 0
+## The `revision` of `shares` when its song was last copied here.
+var shared_revision: int = -1
+## Whether its engine rests: not rendered at all, because nobody can hear
+## it (`StudioSound` says, for the room the player is not in). Meanwhile it
+## keeps the song's place by the clock and publishes the song as data
+## (`SongRest`). Woken, the engine is moved on to where the song would be
+## by now (`GrooveboxStream.skip`), and the notes that would be sounding
+## there are struck. Always on while it `shares` another's song.
+var resting: bool = false:
+	set(on):
+		if on != resting:
+			resting = on
+			_rest_engine(on)
 ## What the laptop's whole-song effects are doing, as heard, by name: see
 ## `deck()`.
 var _deck: Dictionary[StringName, float] = {}
 var _deck_names: Array[StringName] = []
 
 var _stream: GrooveboxStream
+## Where notes played by hand sound: its own engine, or the one of the
+## player whose song it shares.
+var _live: GrooveboxStream
 var _player: AudioStreamPlayer
 var _description: Dictionary = {}
 ## Parameter descriptions by name: of the whole song, and of each track.
@@ -194,11 +231,35 @@ var _solo: Dictionary[int, bool] = {}
 ## Handovers on their way.
 var _handovers: Handovers
 var _quitting: bool = false
+## The step the engine last reported, counted from the transport's start.
+var _count: int = 0
+## While resting: the clock, and the song as data.
+var _rest: SongRest = SongRest.new()
+## Woken, and the engine has not mixed anything new yet (it has rendered no
+## more than `_woke_at` frames): what it reports is from before it rested,
+## so the player shared with (`_mirror`) or the clock is published instead.
+var _waking: bool = false
+var _woke_at: int = 0
+var _mirror: SongPlayer = null
+## Following another engine for a moment, to take the song where it is.
+var _joining: bool = false
+## A change made by sharing a song, not by somebody playing.
+var _syncing: bool = false
+## Who it takes the song from as it wakes (`own`), if anybody, and whether
+## it moves the song on by the time it rested.
+var _wake_from: SongPlayer = null
+var _wake_skips: bool = true
+## Tracks whose lane, and whether the fill, were held on the engine of the
+## player shared with, by this one.
+var _lanes_lent: Dictionary[int, bool] = {}
+var _fill_lent: bool = false
 
 
 func _ready() -> void:
 	_stream = GrooveboxStream.new()
+	_live = _stream
 	_handovers = Handovers.new(_stream)
+	song_changed.connect(_on_song_changed)
 	_read_description()
 	var count: int = _stream.get_track_count()
 	_levels.resize(count)
@@ -230,7 +291,28 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	var now: float = _now()
-	_reports.append({"at": now, "state": _stream.get_state()})
+	if shares != null:
+		_publish_from(shares)
+	elif resting:
+		_publish_resting(now)
+	else:
+		var state: Dictionary = _stream.get_state()
+		if _waking and state["frames_rendered"] <= _woke_at:
+			if _mirror != null:
+				_publish_from(_mirror)
+			else:
+				_publish_resting(now)
+		else:
+			_waking = false
+			_mirror = null
+			_hear(state, now, delta)
+	_write_takes(now)
+	_write_rolls(now, 0.0)
+
+
+## What the engine reports (`state`, read now), published once it is heard.
+func _hear(state: Dictionary, now: float, delta: float) -> void:
+	_reports.append({"at": now, "state": state})
 	var heard_at: float = now - _output_delay()
 	# A frame can be longer than a mix block, and then more than one report
 	# has come due. The newest is published, but with the loudest level of
@@ -243,10 +325,12 @@ func _process(delta: float) -> void:
 			loudest[index] = maxf(loudest[index], levels[index])
 	_publish(_reports[0]["state"], loudest, delta)
 	_published_at = now
-	_write_takes(now)
-	_write_rolls(now, 0.0)
 	for flight: Handovers.Flight in _handovers.heard(_reports[0]["state"]["frames_rendered"]):
 		_take(flight)
+	# Joined the engine it took the song from: on its own from here.
+	if _joining and _reports[-1]["state"]["following"]:
+		_joining = false
+		_stream.follow(null)
 
 
 # --- reading the song as it plays ---
@@ -296,7 +380,10 @@ func voices(track: StringName) -> int:
 ## dice for the notes that have a chance. Notes played by hand sound either
 ## way.
 func set_playing(on: bool) -> void:
-	if on and not _stream.is_playing():
+	if shares != null and not _syncing:
+		own()
+	var starting: bool = on and not _stream.is_playing()
+	if starting:
 		_stream.set_seed(randi())
 	playing = on
 	# With the mixer held, a stream that follows this one (`lead`) cannot be
@@ -304,6 +391,8 @@ func set_playing(on: bool) -> void:
 	AudioServer.lock()
 	_stream.set_playing(on)
 	AudioServer.unlock()
+	if starting and resting:
+		_rest.restart(_now(), _frames_rendered())
 	if not on:
 		_finish_takes()
 		for roll: Roll in _rolls.values():
@@ -317,12 +406,14 @@ func set_playing(on: bool) -> void:
 ## fill is different. It is played, not written into the song; `filling`
 ## says when one is being heard.
 func set_fill(on: bool) -> void:
-	_stream.set_global("fill", 1.0 if on else 0.0)
+	for stream: GrooveboxStream in _streams():
+		stream.set_global("fill", 1.0 if on else 0.0)
+	_fill_lent = on and _live != _stream
 
 
 ## Whether the fill is being held.
 func fill_held() -> bool:
-	return _stream.get_global("fill") >= 0.5
+	return _live.get_global("fill") >= 0.5
 
 
 # --- playing by hand ---
@@ -332,7 +423,7 @@ func fill_held() -> bool:
 ## is running. On a drum track it is a hit and the pitch does not matter.
 ## Returns false if the engine could not take it.
 func note_on(track: int, midi_pitch: int, velocity: int = Note.DEFAULT_VELOCITY) -> bool:
-	if not _stream.note_on(track, midi_pitch, velocity):
+	if not _live.note_on(track, midi_pitch, velocity):
 		return false
 	# A drum hit has no length to wait for.
 	_begin_take(track, midi_pitch, velocity, 1 if song.tracks[track].is_drum() else 0)
@@ -345,7 +436,9 @@ func note_off(track: int, midi_pitch: int) -> bool:
 	for take: Take in _takes:
 		if take.track == track and take.pitch == midi_pitch and take.length == 0:
 			take.length = _steps_held(take, now)
-	return _stream.note_off(track, midi_pitch)
+	if _live != _stream:
+		_stream.note_off(track, midi_pitch)
+	return _live.note_off(track, midi_pitch)
 
 
 ## A note that lets go by itself after `steps` sixteenths: the sound of a pad
@@ -353,7 +446,7 @@ func note_off(track: int, midi_pitch: int) -> bool:
 func play_note(
 	track: int, midi_pitch: int, velocity: int = Note.DEFAULT_VELOCITY, steps: int = 1
 ) -> bool:
-	if not _stream.play_note(track, midi_pitch, velocity, steps):
+	if not _live.play_note(track, midi_pitch, velocity, steps):
 		return false
 	_begin_take(track, midi_pitch, velocity, maxi(steps, 1))
 	return true
@@ -365,12 +458,13 @@ func play_note(
 func preview_note(
 	track: int, midi_pitch: int, velocity: int = Note.DEFAULT_VELOCITY, steps: int = 1
 ) -> bool:
-	return _stream.play_note(track, midi_pitch, velocity, steps)
+	return _live.play_note(track, midi_pitch, velocity, steps)
 
 
 ## Lets go of every sounding note on every track, and ends every roll.
 func all_notes_off() -> void:
-	_stream.all_notes_off()
+	for stream: GrooveboxStream in _streams():
+		stream.all_notes_off()
 	_rolls.clear()
 
 
@@ -386,13 +480,13 @@ func all_notes_off() -> void:
 func roll_on(
 	track: int, velocity: int = Note.DEFAULT_VELOCITY, midi_pitch: int = Note.DRUM_PITCH
 ) -> bool:
-	if not _stream.roll_on(track, midi_pitch, velocity):
+	if not _live.roll_on(track, midi_pitch, velocity):
 		return false
 	var roll: Roll = _rolls.get(track)
 	if roll == null:
 		roll = Roll.new()
 		_rolls[track] = roll
-		if recording and playing and _stream.is_playing():
+		if recording and playing and _live.is_playing():
 			if _roll_hits_per_step() == 0:
 				_warn("a roll at this rate cannot be written into the pattern")
 			# The engine starts on the first grid line after it is told to,
@@ -409,7 +503,9 @@ func roll_off(track: int) -> bool:
 		# What the engine has already played of it has not all been heard.
 		_write_rolls(_now(), _output_delay() / _step_seconds())
 		_rolls.erase(track)
-	return _stream.roll_off(track)
+	if _live != _stream:
+		_stream.roll_off(track)
+	return _live.roll_off(track)
 
 
 ## Whether a roll is being held on a track.
@@ -433,12 +529,13 @@ func set_lane(track: int, notes: Array[Note], steps: int) -> void:
 	for note: Note in notes:
 		if note.step >= 0 and note.step < mini(steps, Song.MAX_STEPS):
 			by_step[note.step].append(note)
-	for at_step: int in Song.MAX_STEPS:
-		var arrays: Array[PackedInt32Array] = Handovers.note_fields(by_step[at_step])
-		_stream.set_lane_notes(
-			track, at_step, arrays[0], arrays[1], arrays[2], arrays[3], arrays[4], arrays[5]
-		)
-	_stream.set_lane_length(track, clampi(steps, 1, Song.MAX_STEPS))
+	for stream: GrooveboxStream in _streams():
+		for at_step: int in Song.MAX_STEPS:
+			var arrays: Array[PackedInt32Array] = Handovers.note_fields(by_step[at_step])
+			stream.set_lane_notes(
+				track, at_step, arrays[0], arrays[1], arrays[2], arrays[3], arrays[4], arrays[5]
+			)
+		stream.set_lane_length(track, clampi(steps, 1, Song.MAX_STEPS))
 
 
 ## Hold a track's lane, or let go of it. Held, from the next step the engine
@@ -446,13 +543,19 @@ func set_lane(track: int, notes: Array[Note], steps: int) -> void:
 ## its pattern; let go, its pattern again. The step already read plays as it
 ## was read: a lane comes in, and stops, on a step.
 func hold_lane(track: int, on: bool) -> void:
-	if _has_track(track):
-		_stream.hold_lane(track, on)
+	if not _has_track(track):
+		return
+	for stream: GrooveboxStream in _streams():
+		stream.hold_lane(track, on)
+	if on and _live != _stream:
+		_lanes_lent[track] = true
+	else:
+		_lanes_lent.erase(track)
 
 
 ## Whether a track's lane is held.
 func lane_held(track: int) -> bool:
-	return _has_track(track) and _stream.is_lane_held(track)
+	return _has_track(track) and _live.is_lane_held(track)
 
 
 # --- editing the song ---
@@ -663,7 +766,7 @@ func follows(track: int) -> bool:
 ## recording, write it once that step has been heard (`step_started`), or
 ## the pattern plays it again on top of the hand.
 func nearest_step(track: int) -> int:
-	if not _has_track(track) or not playing or not _stream.is_playing():
+	if not _has_track(track) or not playing or not _live.is_playing():
 		return -1
 	var nearest: Vector2 = _nearest(_heard_place(_now()))
 	return posmod(int(nearest.x), song.tracks[track].length)
@@ -912,6 +1015,9 @@ func save_patch(track: int, patch_name: String, path: String = "") -> Patch:
 ## Values outside the engine's ranges are clamped and unknown parameters are
 ## dropped, each with a warning.
 func load_song(new_song: Song) -> void:
+	if shares != null and not _syncing:
+		# A song of its own, from the top: nothing of the other's to keep.
+		_stop_sharing(false)
 	song = new_song
 	selected = clampi(selected, 0, song.tracks.size() - 1)
 	for message: String in song.warnings:
@@ -926,6 +1032,8 @@ func load_song(new_song: Song) -> void:
 	if playing:
 		set_playing(false)
 		set_playing(true)
+	if resting:
+		_rest.restart(_now(), _frames_rendered())
 	song_loaded.emit()
 	chords_changed.emit()
 	song_changed.emit()
@@ -973,7 +1081,9 @@ func shut_down() -> void:
 
 ## Stop the engine. Returns the playback to wait for, or null.
 func _stop() -> WeakRef:
-	if _player == null or not _player.playing:
+	# A player resting is paused, which is not playing, and must be stopped
+	# all the same.
+	if _player == null or not (_player.playing or _player.stream_paused):
 		return null
 	var playback: WeakRef = weakref(_player.get_stream_playback())
 	_stream.set_playing(false)
@@ -986,6 +1096,215 @@ func _stop() -> WeakRef:
 func set_kit_label(label: String) -> void:
 	song.kit = label
 	song_changed.emit()
+
+
+# --- sharing a song, and resting ---
+
+
+## Play `other`'s song, as it is now, through `other`'s engine: this
+## player's own engine rests, what it publishes is `other`'s (its playhead,
+## its levels, whether it plays), and notes played by hand on it sound on
+## `other`'s engine. Its `song` is a copy of `other`'s, which the
+## instruments that play this player show; calling `share` again takes it
+## again (when `other.revision` has moved on). Until something is changed
+## here: then the song is this player's own, where it is (`own`). The studio
+## shares the party's song this way: one song, one engine, heard in both
+## rooms. Null, or itself, does nothing.
+func share(other: SongPlayer) -> void:
+	if other == null or other == self:
+		return
+	var was: SongPlayer = shares
+	if was != null and was != other:
+		_hand_back(was)
+	_syncing = true
+	shares = other
+	_live = other._stream
+	shared_revision = other.revision
+	resting = true
+	playing = other.playing
+	load_song(other.song.copy())
+	set_playing(other.playing)
+	_syncing = false
+	if was != other:
+		shared_changed.emit()
+
+
+## Take the song that is shared (`share`) as this player's own, where it is:
+## its engine wakes and joins the other's, so that it carries on in step,
+## and then plays alone; the notes that would be sounding are struck.
+## Whatever is held on the other's engine from here (a lane, the fill) comes
+## over. Nothing if it shares nothing.
+func own() -> void:
+	_stop_sharing(true)
+
+
+func _stop_sharing(in_step: bool) -> void:
+	if shares == null:
+		return
+	var leader: SongPlayer = shares
+	shares = null
+	_live = _stream
+	_hand_back(leader)
+	_wake_from = leader if in_step else null
+	_wake_skips = in_step
+	resting = false
+	_wake_from = null
+	_wake_skips = true
+	shared_changed.emit()
+
+
+## Let go of what this player held on the engine of the one it shared with.
+func _hand_back(leader: SongPlayer) -> void:
+	for track: int in _lanes_lent:
+		leader._stream.hold_lane(track, false)
+	_lanes_lent.clear()
+	if _fill_lent:
+		leader._stream.set_global("fill", 0.0)
+		_fill_lent = false
+
+
+func _on_song_changed() -> void:
+	revision += 1
+	if shares != null and not _syncing:
+		own()
+
+
+## The engines that notes played by hand go to: its own, and the one of the
+## player whose song it shares.
+func _streams() -> Array[GrooveboxStream]:
+	var both: Array[GrooveboxStream] = [_stream]
+	if _live != _stream:
+		both.append(_live)
+	return both
+
+
+func _frames_rendered() -> int:
+	return _stream.get_state()["frames_rendered"]
+
+
+## The engine rests (paused: not mixed at all), keeping the song's place by
+## the clock from here; or it wakes.
+func _rest_engine(on: bool) -> void:
+	# Not yet in the tree, or stopped for good (quitting).
+	if _player == null or not (_player.playing or _player.stream_paused):
+		return
+	if not on:
+		_wake(_wake_from, _wake_skips)
+		return
+	var now: float = _now()
+	var into: float = _heard_place(now) - step if playing else 0.0
+	var count: int = _count if playing else 0
+	_rest.begin(count, into, step, now, _frames_rendered(), song.tracks.size())
+	_waking = false
+	_joining = false
+	_player.stream_paused = true
+
+
+## The engine is mixed again. From `leader` (a player playing the same song,
+## in step) it takes the song where that one is, by following its clock a
+## moment; otherwise, if `skips`, it is moved on by the time it rested, so
+## that the song is where it would have been. Either way the synth notes that
+## would be sounding there are struck, since the engine only plays what is
+## yet to begin.
+func _wake(leader: SongPlayer, skips: bool) -> void:
+	var now: float = _now()
+	var frames: int = _frames_rendered()
+	var at: float = _rest.song_place(now, song.tempo, playing, song.length)
+	_woke_at = frames
+	_waking = true
+	_mirror = leader
+	_reports.clear()
+	AudioServer.lock()
+	_player.stream_paused = false
+	if leader != null:
+		_stream.set_playing(playing)
+		if playing:
+			_joining = _stream.follow(leader._clock_stream())
+		at = leader._heard_place(now)
+	elif skips and playing and _stream.is_playing():
+		_stream.skip(_rest.frames_missed(now, AudioServer.get_mix_rate(), frames))
+	AudioServer.unlock()
+	if skips:
+		_chase(at)
+
+
+## The engine whose clock this player's song plays to.
+func _clock_stream() -> GrooveboxStream:
+	return shares._clock_stream() if shares != null else _stream
+
+
+## Strike the synth notes that would be sounding at `at` (a place in the
+## song, in steps), each for what is left of it: an engine that takes a song
+## up in the middle plays only what is yet to begin, so a chord held over the
+## bar would be missing until the next.
+func _chase(at: float) -> void:
+	if not playing:
+		return
+	for index: int in song.tracks.size():
+		var track: Track = song.tracks[index]
+		if track.is_drum() or not is_audible(index):
+			continue
+		var here: float = fposmod(at, track.length)
+		for note: Note in track.notes:
+			var into: float = fposmod(here - note.step, track.length)
+			var left: float = note.length - into
+			if into > 0.0 and left >= 0.75:
+				_stream.play_note(index, note.pitch, note.velocity, ceili(left))
+
+
+## Publish what another player publishes: the one whose song this one shares,
+## or the one it took the song from while its own engine has yet to say
+## anything.
+func _publish_from(other: SongPlayer) -> void:
+	beat_phase = other.beat_phase
+	bar_phase = other.bar_phase
+	bar = other.bar
+	bar_count = other.bar_count
+	_count = other._count
+	filter_open = other.filter_open
+	fx = other.fx
+	filling = other.filling
+	_levels = other._levels
+	_notes = other._notes
+	_voices = other._voices
+	for effect: StringName in other._deck:
+		_deck[effect] = other._deck[effect]
+	_published_at = other._published_at
+	if shares != null:
+		playing = other.playing
+	_publish_step(other.step if other.step < song.length else 0)
+
+
+## Publish the song as data at the place the clock says (`SongRest`).
+func _publish_resting(now: float) -> void:
+	var heard: int = _rest.advance(self, now)
+	_levels = _rest.levels
+	_notes = _rest.notes
+	_voices = _rest.voices
+	_published_at = now
+	filling = false
+	if not playing:
+		beat_phase = 0.0
+		bar_phase = 0.0
+		bar = 0
+		bar_count = 0
+		_publish_step(0)
+		return
+	var at: float = _rest.place(now, song.tempo, true)
+	_count = floori(at)
+	bar_count = _count / Song.STEPS_PER_BAR
+	beat_phase = (heard % Song.STEPS_PER_BEAT + (at - floorf(at))) / Song.STEPS_PER_BEAT
+	bar = heard / Song.STEPS_PER_BAR
+	var beat: int = (heard % Song.STEPS_PER_BAR) / Song.STEPS_PER_BEAT
+	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)
+	_publish_step(heard)
+
+
+func _publish_step(heard: int) -> void:
+	if heard != step:
+		step = heard
+		if playing:
+			step_started.emit(step)
 
 
 # --- handing over on a bar line ---
@@ -1028,6 +1347,8 @@ func hand_over(
 	settings: PackedStringArray = PackedStringArray(),
 	restart: bool = false
 ) -> int:
+	if shares != null and not _syncing:
+		own()
 	var flight: Handovers.Flight = _handovers.begin()
 	if flight == null:
 		_warn("too many handovers on their way at once")
@@ -1068,6 +1389,9 @@ func is_handing_over(track: int) -> bool:
 ## the frames each has mixed. `stream.follow(null)` lets it play on its own
 ## again. Returns false if it could not be done.
 func lead(stream: GrooveboxStream) -> bool:
+	# Playing another's song, the clock it plays to is that one's.
+	if shares != null:
+		return shares.lead(stream)
 	# Both streams' frame counts are read while nothing is being mixed.
 	AudioServer.lock()
 	var done: bool = stream.follow(_stream)
@@ -1301,7 +1625,7 @@ func _step_seconds() -> float:
 ## Start recording a note that was just played, if recording is on. `length`
 ## is 0 for a key that is being held.
 func _begin_take(track: int, midi_pitch: int, velocity: int, length: int) -> void:
-	if not recording or not playing or not _stream.is_playing():
+	if not recording or not playing or not _live.is_playing():
 		return
 	var now: float = _now()
 	var place: Vector2 = _nearest(_heard_place(now))
@@ -1382,7 +1706,7 @@ func _write_rolls(now: float, ahead: float) -> void:
 	if _rolls.is_empty():
 		return
 	var per_step: int = _roll_hits_per_step()
-	if not recording or not playing or not _stream.is_playing() or per_step == 0:
+	if not recording or not playing or not _live.is_playing() or per_step == 0:
 		for roll: Roll in _rolls.values():
 			roll.written_to = NAN
 		return
@@ -1436,7 +1760,8 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	var new_step: int = maxi(engine_step, 0)
 	beat_phase = state["beat_phase"]
 	bar = new_step / Song.STEPS_PER_BAR
-	bar_count = maxi(state["count"], 0) / Song.STEPS_PER_BAR
+	_count = maxi(state["count"], 0)
+	bar_count = _count / Song.STEPS_PER_BAR
 	var beat: int = (new_step % Song.STEPS_PER_BAR) / Song.STEPS_PER_BEAT
 	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)
 	fx = state["fx"]
