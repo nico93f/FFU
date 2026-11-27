@@ -24,12 +24,25 @@ instance uniform float fade = 1.0;
 // how much lighter its edges are, and how much darker it gets towards the
 // bottom. 0, the usual, leaves it alone.
 instance uniform float facets = 0.0;
+// A part of something it wears (`ItemFit`): 0 for a part of the body, else
+// its finish and pattern as `item_finish.gdshaderinc` reads them, with
+// `tint_low` as its second colour; and how many whirls of `wear_clock` it
+// turns about its own up axis (a propeller).
+instance uniform float finish = 0.0;
+instance uniform float spin = 0.0;
 global uniform float crowd_glow;
+
+#include "res://src/creature/shaders/item_finish.gdshaderinc"
 
 varying float height;
 varying vec3 place;
+varying flat vec3 part_size;
 
 void vertex() {
+	if (finish > 0.5) {
+		wear_spin(spin, MODEL_MATRIX, VERTEX, NORMAL);
+		part_size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	}
 	height = VERTEX.y;
 	place = VERTEX;
 	float reach = dot(NORMAL.xz, VERTEX.xz);
@@ -62,4 +75,16 @@ void fragment() {
 		lit *= 1.0 + facets * (1.0 - smoothstep(0.0, 0.07, to_edge)) - facets * (0.5 - height) * 0.6;
 	}
 	EMISSION = colour * (glow + crowd_glow * shine) * lit;
+	if (finish > 0.5) {
+		vec3 albedo;
+		float metal;
+		float rough;
+		vec3 emission;
+		wear_look(finish, tint, tint_low, place, part_size, NORMAL, VIEW, INV_VIEW_MATRIX, lit,
+				glow + crowd_glow * shine, albedo, metal, rough, emission);
+		ALBEDO = albedo;
+		METALLIC = metal;
+		ROUGHNESS = rough;
+		EMISSION = emission;
+	}
 }

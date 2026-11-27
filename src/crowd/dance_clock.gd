@@ -49,6 +49,15 @@ const SPUN_BACK: float = 3.2
 const FIXED_ARG: String = "--dance-clock=fixed"
 ## The fixed clock's tempo, in beats a second.
 const FIXED_TEMPO: float = 2.0
+## The shader global that what creatures wear reads to move with the music
+## (`shaders/item_finish.gdshaderinc` in the creature kit): the beat, the
+## seconds, the kick, and the whirl.
+const WEAR_CLOCK: StringName = &"wear_clock"
+## How fast the whirl turns (radians a second: a propeller cap's propeller),
+## standing about, with the music going, and on a kick.
+const WHIRL_IDLE: float = 5.0
+const WHIRL_PLAYING: float = 9.0
+const WHIRL_KICK: float = 14.0
 
 static var _shared: DanceClock = null
 
@@ -76,6 +85,8 @@ var pitch: PackedFloat32Array = _filled(0.5)
 ## over.
 var open: float = 1.0
 var fx: float = 0.0
+## An angle that turns faster while the music plays and jumps on the kick.
+var whirl: float = 0.0
 
 var _bars: int = 0
 var _last_phase: float = 0.0
@@ -96,7 +107,18 @@ func tick(delta: float) -> void:
 	seconds += delta
 	if fixed:
 		_tick_fixed(delta)
-		return
+	else:
+		_tick_song(delta)
+	whirl = fposmod(
+		whirl + delta * (WHIRL_IDLE + WHIRL_PLAYING * energy + WHIRL_KICK * punch[Ear.KICK]),
+		TAU * 1000.0
+	)
+	RenderingServer.global_shader_parameter_set(
+		WEAR_CLOCK, Vector4(beat, seconds, punch[Ear.KICK], whirl)
+	)
+
+
+func _tick_song(delta: float) -> void:
 	var now_playing: bool = Music.playing
 	var phase: float = Music.bar_phase
 	if now_playing and not playing:

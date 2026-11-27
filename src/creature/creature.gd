@@ -966,3 +966,5 @@ func _move_extras(delta: float) -> void:
 		)
 		if wobbler.end != null:
 			wobbler.end.position = tip + wobbler.end_offset
+		for index: int in wobbler.riders.size():
+			wobbler.riders[index].position = tip + wobbler.rider_offsets[index]

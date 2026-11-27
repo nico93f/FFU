@@ -14,14 +14,15 @@ extends RefCounted
 ## change both together.
 
 ## Which MultiMesh a part is drawn by: the blob shapes (as
-## `CreatureRecipe.Shape`), then noodles and eyes.
-enum Kind { BALL, PILL, BOX, DRUM, NOODLE, EYE }
+## `CreatureRecipe.Shape`), then noodles, eyes, and the rings of what is
+## worn (hoops, halos).
+enum Kind { BALL, PILL, BOX, DRUM, NOODLE, EYE, RING }
 
 ## Numbers an alien takes in the card's buffer of aliens (vec4 each), and a
 ## part in its buffer of parts.
 const ALIEN_VEC4: int = 28
 const PART_VEC4: int = 6
-const KINDS: int = 6
+const KINDS: int = 7
 ## A part's role (see `far_crowd.glsl`): 0 to 3 a segment of the body (and
 ## whatever hangs off it), then these.
 const ROLE_MOUTH: int = 4
@@ -217,15 +218,21 @@ func _kind_of(part: GeometryInstance3D) -> int:
 	if shader == CreatureParts.NOODLE_SHADER:
 		return Kind.NOODLE
 	var mesh: Mesh = (part as MeshInstance3D).mesh
+	if mesh == CreatureParts.ring_mesh():
+		return Kind.RING
 	for shape: int in 4:
 		if CreatureParts._blob_mesh(shape) == mesh:
 			return shape
 	return Kind.BALL
 
 
-## A part's paint, as its far shader wants it in COLOR.
+## A part's paint, as its far shader wants it in COLOR. A noodle that is
+## part of something worn has its finish in the glow, sixteens of it
+## (`far_noodle`).
 func _color_of(part: GeometryInstance3D) -> Vector4:
 	var glow: float = _param(part, CreatureParts.GLOW, 0.3)
+	if _kind_of(part) == Kind.NOODLE:
+		glow += 16.0 * roundf(float(_param(part, CreatureParts.FINISH, 0.0)))
 	if _kind_of(part) == Kind.EYE:
 		return Vector4(
 			pack(_param(part, CreatureParts.WHITE, Color.WHITE)),
@@ -238,19 +245,33 @@ func _color_of(part: GeometryInstance3D) -> Vector4:
 	return Vector4(tint.r, tint.g, tint.b, glow)
 
 
-## What else its far shader wants, in INSTANCE_CUSTOM.
+## What else its far shader wants, in INSTANCE_CUSTOM. A blob or ring that
+## is part of something worn has no split: in its place, below -2, its
+## finish and spin (`worn_code`), and its second colour where the colour
+## below a split would be.
 func _custom_of(part: GeometryInstance3D) -> Vector4:
 	match _kind_of(part):
 		Kind.EYE:
 			return Vector4(0.0, 0.0, 0.0, _param(part, CreatureParts.PUPIL, 0.86))
 		Kind.NOODLE:
 			return _param(part, CreatureParts.SHAPE, Vector4(0.0, 1.0, 0.05, 1.0))
+	var split: float = _param(part, CreatureParts.SPLIT, -1.0)
+	var look: float = _param(part, CreatureParts.FINISH, 0.0)
+	if look > 0.5:
+		split = worn_code(look, _param(part, CreatureParts.SPIN, 0.0))
 	return Vector4(
 		_param(part, CreatureParts.TAPER, 0.0),
-		_param(part, CreatureParts.SPLIT, -1.0),
+		split,
 		pack(_param(part, CreatureParts.TINT_LOW, Color(0.2, 0.5, 0.6))),
 		_param(part, CreatureParts.FACETS, 0.0)
 	)
+
+
+## A worn part's finish (`CreatureParts.look`) and how many whirls it turns
+## (`CreatureParts.SPIN`, -8 to 7), in the one number `far_blob` reads where
+## a split would be: -(2 + look + 64 x (spin + 8)).
+static func worn_code(look: float, spin: float) -> float:
+	return -(2.0 + roundf(look) + 64.0 * (clampf(roundf(spin), -8.0, 7.0) + 8.0))
 
 
 ## A shader parameter set on a part, or what its shader has if none was.

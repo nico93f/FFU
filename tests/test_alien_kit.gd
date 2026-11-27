@@ -20,7 +20,11 @@ func test_the_kit_makes_from_every_seed_what_it_made_before_the_lab() -> void:
 		if line.size() != 3:
 			continue
 		var seed: int = line[0].to_int()
-		var body: String = var_to_str(CreatureMaker.random(seed).to_dict()).md5_text()
+		# The body alone: what it wears came later, from dice of its own
+		# (`ItemMaker`), and is fingerprinted apart (`kit_items.txt`).
+		var bare: Dictionary = CreatureMaker.random(seed).to_dict()
+		bare.erase("worn")
+		var body: String = var_to_str(bare).md5_text()
 		var dance: String = var_to_str(DanceStyle.random(seed).to_dict()).md5_text()
 		if body != line[1]:
 			check(false, "seed %d has a different body" % seed)

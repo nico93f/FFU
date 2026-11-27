@@ -24,7 +24,7 @@ The user asked for this on 2026-11-27: "I have a few ideas for future iterations
 - **Needs first:** nothing.
 - **Clashes with:** any running package in the creature kit or the crowd.
 - **The user's answers** (2026-11-27), to how dressed a crowd is, whether items are things, and how rarity shows: "most aliens bare, items physical, rarity shown by finish".
-- **State:** spec written, `docs/specs/09-cosmetics.md` (P1 items on bodies, P2 items as things). P1 started 2026-11-27 on the user's word, beside iteration 6.
+- **State:** spec written, `docs/specs/09-cosmetics.md` (P1 items on bodies, P2 items as things). P1 merged (2026-11-27): ten items in seven finishes on near and far aliens, the player, the line-up and the lab (`src/creature/item*.gd`; "As built by package P1"). P2 not started.
 
 #### User proposal and ideas to kickoff
 
@@ -40,14 +40,6 @@ We probably can take a lot of ideas from things like Fortnite and games like tha
 
 And we need a system to just use any item we want or spawn aliens with whenever item we want while we are in our DJ god mode sandbox
 
-
-### Demo songs, always being made
-
-- **The user's words** (2026-11-27, hearing that an agent was making two loops with the studio's instruments): "i want to be able to play all those demo songs with a button and see the instruments playing the actual notes like if i would write them, that would be cool, and we can have subagents in parallel always making cool music with different sets of instruments, and voices, and features, and presets etc, those will be insane for demo, for playtest, and for general QA, we can have literally hundreds and growing with each feature and instrument and sound and samplke and whatever we add in the game music realted"
-- **Touches:** a demo format (the presses that make a song), a player for it in the studio, the listening page, the tests. Each new batch of demos is its own work in `auditions/` and a demo folder.
-- **Needs first:** iteration 6's package H (the first two loops made by pressing the instruments) and a decision on what "playing a demo" shows.
-- **Clashes with:** little once the format and the player exist; each batch of demos is new data.
-- **State:** grown into a second project, the song factory: `docs/song-factory.md`. The game's side is a draft spec, `docs/specs/10-recipes-and-replay.md`, waiting for the user's word after the iteration 6 playtest.
 
 ### Places that give a feeling of progression
 

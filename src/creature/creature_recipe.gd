@@ -156,6 +156,12 @@ var bobble: float = 0.05
 var tail: float = 0.0
 var headphones: bool = false
 
+# --- what it wears ---
+## Hats, shades, chains and the like (`Item`), each fitted to the body by
+## `ItemFit`. Most aliens wear nothing. Empty places (`Item.Kind.NONE`, as
+## the lab keeps them) are not built.
+var worn: Array[Item] = []
+
 # --- how it carries itself ---
 ## How springy the body is: bigger bounces and squashes.
 var bounce: float = 1.0
@@ -197,18 +203,29 @@ func color_of(paint: Paint) -> Color:
 
 
 ## Everything in it as a dictionary: for comparing two recipes, and for
-## keeping one (`var_to_str` writes it as text).
+## keeping one (`var_to_str` writes it as text). What it wears is under
+## `worn`, only if it wears anything, so a bare creature's is as it was
+## before there were items.
 func to_dict() -> Dictionary:
 	var data: Dictionary = {}
 	for property: Dictionary in get_property_list():
 		var key: String = property["name"]
-		if not property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE or key == "segments":
+		if (
+			not property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE
+			or key == "segments"
+			or key == "worn"
+		):
 			continue
 		data[key] = get(key)
 	var stack: Array[Dictionary] = []
 	for segment: Segment in segments:
 		stack.append(segment.to_dict())
 	data["segments"] = stack
+	var wearing: Array[Dictionary] = []
+	for item: Item in Item.worn_of(worn):
+		wearing.append(item.to_dict())
+	if not wearing.is_empty():
+		data["worn"] = wearing
 	return data
 
 
@@ -218,6 +235,9 @@ static func from_dict(data: Dictionary) -> CreatureRecipe:
 		if key == "segments":
 			for segment: Dictionary in data[key]:
 				made.segments.append(Segment.from_dict(segment))
+		elif key == "worn":
+			for item: Dictionary in data[key]:
+				made.worn.append(Item.from_dict(item))
 		else:
 			made.set(key, data[key])
 	return made

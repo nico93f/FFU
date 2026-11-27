@@ -32,6 +32,17 @@ extends Node3D
 ##   `tools/shot.sh --realtime --arg lineup-stage=side res://dev/lineup.tscn`
 ##   `    --input 30:move_right+,90:move_right-,120:jump --frames 40,50,60`
 ## - `lineup-gravity=0.2`: on the stage, the world's gravity against normal.
+## - `lineup-items=all|PARTY_HAT,SHADES`: what creatures wear (`Item`), every
+##   one of these items in every finish, on a few bodies (`lineup-seeds`,
+##   or `ITEM_BODIES`): one item is a row of finishes for each body, several
+##   are a row of finishes for each item, the bodies taking turns.
+## - `lineup-finish=all|GLOWING,NEON`: only these finishes; with one finish
+##   and several items, a row of items for each body; one item in one finish
+##   is a row of bodies.
+## - `lineup-light=dark`: a dark room with bloom, as the party is, to see
+##   what glows.
+## - `lineup-wear=TOP_HAT:METALLIC`: with `lineup-player`, the player wears
+##   that (`PlayerBody.wearing`).
 ## - `lineup-measure`: every second, write what the line-up costs (frame
 ##   time, draw calls, nodes) to `.shots/lineup_measure.txt`.
 ##   Run it without `--realtime` and with a few hundred creatures:
@@ -45,10 +56,18 @@ const SEED: int = 1
 const COUNT: int = 24
 const COLUMNS: int = 8
 const SPACING: Vector2 = Vector2(1.9, 3.4)
+## Closer side by side for what they wear: it is their heads that matter.
+const ITEM_SPACING: float = 1.35
 const WALK_SPEED: float = 2.4
 const BACKDROP: Color = Color(0.1, 0.105, 0.14)
 const FLOOR: Color = Color(0.2, 0.2, 0.25)
 const VIEW_ANGLE: float = 26.0
+## The bodies items are shown on: two eyes, eyes on stalks, a row of five, a
+## box with eyes one above the other, one big eye, antennae.
+const ITEM_BODIES: PackedInt32Array = [20, 17, 12, 16, 5]
+## `lineup-finish` takes patterns too (`DOTS`, or `patterns` for all of
+## them): those are the pattern finish in that pattern.
+const PATTERN_FROM: int = 100
 ## Where the stage's camera is from the player.
 const STAGE_VIEWS: Dictionary[String, Vector3] = {
 	"side": Vector3(0.0, 1.1, 5.2),
@@ -77,6 +96,10 @@ var _stage_camera: Camera3D = null
 var _measure: bool = false
 var _measured_frames: int = 0
 var _measured_since: int = 0
+var _items: Array = []
+var _finishes: Array = []
+var _dressed: Array[Item] = []
+var _dark: bool = false
 
 
 func _ready() -> void:
@@ -117,7 +140,18 @@ func _ready() -> void:
 			"lineup-measure":
 				_measure = true
 				_measured_since = Time.get_ticks_usec()
-	if not _seeds.is_empty():
+			"lineup-items":
+				_items = _names(Item.Kind, value)
+				_items.erase(Item.Kind.NONE)
+			"lineup-finish":
+				_finishes = _names(Item.Finish, value) + _patterns(value)
+			"lineup-light":
+				_dark = value == "dark"
+			"lineup-wear":
+				PlayerBody.wearing = PlayerBody.wearing_from(value)
+	if not _items.is_empty():
+		_lay_out_items()
+	elif not _seeds.is_empty():
 		_count = _seeds.size()
 	if _player:
 		_count = 3
@@ -151,12 +185,17 @@ func _add(index: int) -> void:
 		_dancers.append(alien)
 		creature = alien
 		label = "%d\n%s" % [_seed_of(index), alien.style.describe().replace(", ", "\n")]
+	elif not _dressed.is_empty():
+		var recipe: CreatureRecipe = CreatureMaker.random(_seed_of(index))
+		recipe.worn = [_dressed[index]]
+		creature = Creature.new(recipe)
+		label = "%s\n%d" % [_dressed[index].describe(), _seed_of(index)]
 	else:
 		creature = Creature.new(CreatureMaker.random(_seed_of(index)))
 		label = str(_seed_of(index))
 	# The back row is the first one, so that the seeds read like a page.
 	creature.position = Vector3(
-		(column - (_columns - 1) * 0.5) * SPACING.x, 0.0, (row - (rows - 1) * 0.5) * SPACING.y
+		(column - (_columns - 1) * 0.5) * _across(), 0.0, (row - (rows - 1) * 0.5) * SPACING.y
 	)
 	creature.rotation.y = PI + turn
 	if _dance:
@@ -169,7 +208,7 @@ func _add(index: int) -> void:
 
 	var text: Label3D = Label3D.new()
 	text.text = label
-	text.font_size = 34 if _dance else 72
+	text.font_size = 34 if _dance or not _dressed.is_empty() else 72
 	text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	text.pixel_size = 0.004
 	text.modulate = Color(1.0, 1.0, 1.0, 0.85)
@@ -179,8 +218,77 @@ func _add(index: int) -> void:
 	add_child(text)
 
 
+## How far apart side by side.
+func _across() -> float:
+	return ITEM_SPACING if not _dressed.is_empty() else SPACING.x
+
+
 func _seed_of(index: int) -> int:
 	return _seeds[index] if index < _seeds.size() else _seed + index
+
+
+## Every item asked for in every finish asked for, on the bodies: which
+## creature wears what (`_dressed`), and the seeds of their bodies.
+func _lay_out_items() -> void:
+	var bodies: PackedInt32Array = _seeds if not _seeds.is_empty() else ITEM_BODIES
+	if _finishes.is_empty():
+		_finishes = Item.Finish.values()
+	_seeds = PackedInt32Array()
+	if _items.size() == 1 and _finishes.size() == 1:
+		# One row: the item on every body.
+		_columns = bodies.size()
+		for column: int in _columns:
+			_seeds.append(bodies[column])
+			_dressed.append(_item(_items[0], _finishes[0], column))
+	elif _items.size() == 1 or _finishes.size() == 1:
+		# A row for each body: of finishes, or of items.
+		_columns = maxi(_finishes.size(), _items.size())
+		for row: int in bodies.size():
+			for column: int in _columns:
+				var kind: int = _items[mini(column, _items.size() - 1)]
+				var finish: int = _finishes[mini(column, _finishes.size() - 1)]
+				_seeds.append(bodies[row])
+				_dressed.append(_item(kind, finish, row * 31 + column))
+	else:
+		# A row for each item, the bodies taking turns.
+		_columns = _finishes.size()
+		for row: int in _items.size():
+			for column: int in _columns:
+				_seeds.append(bodies[(row + column) % bodies.size()])
+				_dressed.append(_item(_items[row], _finishes[column], row * 31 + column))
+	_count = _seeds.size()
+	_walk = "none"
+
+
+## An item of a kind in a finish, or (`PATTERN_FROM` and up) in a pattern.
+static func _item(kind: int, finish: int, seed: int) -> Item:
+	if finish < PATTERN_FROM:
+		return ItemMaker.make(kind, finish, seed)
+	var made: Item = ItemMaker.make(kind, Item.Finish.PATTERN, seed)
+	made.pattern = (finish - PATTERN_FROM) as Item.Pattern
+	return made
+
+
+## Patterns named among the finishes ("DOTS", "patterns" for all of them),
+## as finishes from `PATTERN_FROM` up.
+static func _patterns(value: String) -> Array:
+	var found: Array = []
+	for name: String in value.to_upper().split(",", false):
+		for pattern: String in Item.Pattern:
+			if name == pattern or name == "PATTERNS":
+				found.append(PATTERN_FROM + Item.Pattern[pattern])
+	return found
+
+
+## Values of an enum from "all" or "NAME,NAME".
+static func _names(of: Dictionary, value: String) -> Array:
+	var found: Array = []
+	for name: String in value.to_upper().split(",", false):
+		if name == "ALL":
+			return of.values()
+		if of.has(name):
+			found.append(of[name])
+	return found
 
 
 func _build_studio() -> void:
@@ -191,22 +299,33 @@ func _build_studio() -> void:
 	env.ambient_light_color = Color(0.75, 0.78, 0.9)
 	env.ambient_light_energy = 0.4
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	if _dark:
+		# Near enough the party's: dark, a little purple, and bloom.
+		env.background_color = Color(0.02, 0.015, 0.04)
+		env.ambient_light_color = Color(0.4, 0.34, 0.62)
+		env.ambient_light_energy = 0.25
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.glow_enabled = true
+		env.glow_bloom = 0.12
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+		env.glow_intensity = 0.8
 	var world: WorldEnvironment = WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 
 	var key: DirectionalLight3D = DirectionalLight3D.new()
 	key.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(28.0), 0.0)
-	key.light_energy = 1.0
+	key.light_energy = 0.12 if _dark else 1.0
 	key.shadow_enabled = true
 	add_child(key)
 	var fill: DirectionalLight3D = DirectionalLight3D.new()
 	fill.rotation = Vector3(deg_to_rad(-20.0), deg_to_rad(-70.0), 0.0)
-	fill.light_energy = 0.35
+	fill.light_energy = 0.05 if _dark else 0.35
 	fill.light_color = Color(0.7, 0.8, 1.0)
 	add_child(fill)
 
-	var ground: MeshInstance3D = Shapes.box(Vector3(200.0, 0.2, 200.0), Shapes.paint(FLOOR))
+	var floor_colour: Color = FLOOR.darkened(0.8) if _dark else FLOOR
+	var ground: MeshInstance3D = Shapes.box(Vector3(200.0, 0.2, 200.0), Shapes.paint(floor_colour))
 	ground.position.y = -0.1
 	add_child(ground)
 
@@ -214,7 +333,7 @@ func _build_studio() -> void:
 ## Far enough back to see the whole grid, looking a little down on it.
 func _place_camera() -> void:
 	var rows: int = ceili(_count / float(_columns))
-	var width: float = _columns * SPACING.x + 0.6
+	var width: float = _columns * _across() + 0.6
 	var depth: float = rows * SPACING.y
 	var camera: Camera3D = Camera3D.new()
 	camera.fov = VIEW_ANGLE
@@ -229,6 +348,12 @@ func _place_camera() -> void:
 		from = Vector3(0.0, 1.1, depth * 0.5 + 4.2)
 		target = Vector3(0.0, 0.8, depth * 0.5 - SPACING.y * 0.5)
 		camera.fov = 50.0
+	elif not _dressed.is_empty() and rows == 1:
+		# One row of things worn: close, looking at their heads.
+		camera.fov = 30.0
+		away = (width - 0.6) * 0.5 / (tan(deg_to_rad(15.0)) * aspect) + 0.4
+		target = Vector3(0.0, 0.95, 0.0)
+		from = target + Vector3(0.0, away * 0.16, away)
 	add_child(camera)
 	camera.look_at_from_position(from, target)
 	camera.current = true
@@ -269,8 +394,9 @@ func _process(delta: float) -> void:
 		Music.set_playing(false)
 	elif _frame == _play_at:
 		Music.set_playing(true)
+	# What they wear moves with this clock, dancing or not.
+	DanceClock.now().tick(delta)
 	if _dance:
-		DanceClock.now().tick(delta)
 		for alien: Alien in _dancers:
 			alien.update(delta)
 	if _actor != null:

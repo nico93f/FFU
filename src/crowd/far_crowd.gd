@@ -9,7 +9,8 @@ extends Node3D
 ## at rest (`FarAlien`). Once a frame a compute shader
 ## (`shaders/far_crowd.glsl`) dances every one of them on the song's clock
 ## (`DanceClock`), with the same springs `Creature` has, and lays their parts
-## into six MultiMeshes (four blob shapes, noodles, eyes), drawn with copies
+## into seven MultiMeshes (four blob shapes, noodles, eyes, the rings of
+## what is worn), drawn with copies
 ## of the creature shaders (`shaders/far_*.gdshader`). An alien is drawn here
 ## only while the crowd says so (`draw`): while it is near the camera, or
 ## anything is happening to it, its own nodes draw it and it is left out
@@ -322,6 +323,7 @@ func _make_multimeshes(counts: PackedInt32Array) -> void:
 		CreatureParts._blob_mesh(CreatureRecipe.Shape.DRUM),
 		null,
 		CreatureParts._blob_mesh(CreatureRecipe.Shape.BALL),
+		CreatureParts.ring_mesh(),
 	]
 	# The noodle's mesh is made with the first noodle.
 	if CreatureParts._noodle_mesh == null:
