@@ -1,8 +1,8 @@
 # House
 
-**Maturity: 1 kept song** (Back room piano, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (Back room piano, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (Part 3, song structure; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
-How house is made, in our own words, and how to make it with this game. Part 1 is the genre: tempos, grids, parts and the tricks that make a loop sound like house (patterns only, no melodies taken from records). Part 2 is the game: which instruments, sounds and settings get there, what worked and what did not, from the songs in `songs/`. Read `walls.md` for what the game cannot do yet, and `feedback.md` for what the user said.
+How house is made, in our own words, and how to make it with this game. Part 1 is the genre: tempos, grids, parts and the tricks that make a loop sound like house (patterns only, no melodies taken from records). Part 2 is the game: which instruments, sounds and settings get there, what worked and what did not, from the songs in `songs/`. Part 3 is how a loop becomes a whole track: sections, builds, breakdowns, DJ intros. Read `walls.md` for what the game cannot do yet, and `feedback.md` for what the user said.
 
 # Part 1: the genre
 
@@ -151,4 +151,61 @@ To the ear, eight bars rendered: kick about -33 dBA, clap -33.5 to -34.5, chords
 - A hook: a piano riff in octaves, or an organ stab riff over bars 2 and 4 on the lead.
 - Tech house: the Warehouse kit, a rolling syncopated bass on the keyboard, one stab with echo, no chords.
 - Deep house on the easy instruments is H's; a deep house with the Chord Bar's LUSH chords on HOLD under a keyboard-written bass would join the two ways.
+
+# Part 3: song structure
+
+Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/specs/11-song-structure.md`). The genre's habits in our own words, then what the game can do of them. The plans are in `songs/*/structure.md` (and the house loop's in `../studio-loops/songs/house-loop/`); nobody has heard one made.
+
+## How long, and how it is counted
+
+- **A club mix is 5:30 to 7:30**, most 6 to 7 minutes; a radio edit 3 to 4. At 120 to 126 BPM a bar is about 1.9 to 2.0 s: **32 bars is about a minute**, a 6:15 track about 190 bars.
+- **Everything is in blocks of 8, 16 and 32 bars.** A change lands on the first bar of a block; a fill, a crash or a drop-out marks the last bar (or beat) of one. A DJ counts in 32s and mixes two records over 16 or 32 bars, so a track that breaks the grid is hard to play.
+- Energy comes from **parts going out and coming back**, not from new parts: the kick out for the breakdown, the bass in on the drop.
+
+## The sections
+
+| Section | Bars | What it is |
+|---|---|---|
+| INTRO (the DJ's) | 16 to 32 | Drums only, built up every 8 bars: the kick and the hats, then the clap and the open hat, then the percussion. Nothing tonal for the first 16 or so, so two records can be mixed without their keys clashing. |
+| GROOVE | 16 | The bass in, the chords teased (filtered, or only a hit now and then). |
+| MAIN (A) | 16 to 32 | The chords; the hook or the voice in its second half. |
+| BREAKDOWN | 16 to 32 | The kick out (often the bass and the clap too): chords, a pad, a piano, a voice; the energy's low point, a third to a half of the way through (2:30 to 3:30). Often a new progression, or the chords held long and drowned in reverb, or the loop under a closing low-pass. |
+| BUILD | 4 to 8 | The end of the breakdown: a snare or clap roll getting faster (quarters, eighths, sixteenths, then doubled), a filter opening, a riser, the hats coming back; a beat of silence (or the kick out) right before the one. |
+| DROP (MAIN B) | 32 | Everything back on the one with a crash: the peak. |
+| DROP DOWN | 8 to 16 | Back to the groove for a while (kick, bass, hats, the percussion): the DJ's favourite stretch, and the room to bring the hook back. |
+| OUTRO (the DJ's) | 16 to 32 | The mirror of the intro: the tonal parts out first, then the percussion, down to the kick and the hats. |
+
+## Shapes that work
+
+| Shape | Bars | At 124 BPM |
+|---|---|---|
+| Classic club mix: INTRO 16, GROOVE 16, PIANO 16, FULL 16, BREAK 16, BUILD 8, DROP 32, DROP DOWN 16, FULL 16, OUTRO 32 | 184 | 5:56 |
+| DJ tool, one long breakdown: INTRO 32, MAIN 32, BREAK 16, BUILD 8, DROP 32, DROP DOWN 8, DROP 32, OUTRO 32 | 192 | 6:12 |
+| Deep house: INTRO 16, GROOVE 16, CHORDS 16, FULL 16, BREAK 16, BUILD 8, DROP 32, DROP DOWN 8, FULL 8, OUTRO 24 | 160 | 5:10 |
+| Radio edit: INTRO 8, MAIN 32, BREAK 16, BUILD 4, DROP 32, OUTRO 8 | 100 | 3:14 |
+
+## The moves
+
+- **Layers**: a part in on the first bar of a block, out on the first bar of another; every 8 bars something changes, every 32 something big.
+- **The filter**: a low-pass on the whole mix (or the chords) opening over 8 to 32 bars into a drop, closing in a breakdown; filter house makes the whole track out of it. A high-pass thinning the build's last bars, let go on the one.
+- **Fills**: a snare or clap roll over the last beats of the 8th or 16th bar; the kick out for the last beat; a crash on the first bar of each block.
+- **The roll that builds**: four bars or eight, quarters, then eighths, then sixteenths, then thirty-seconds, louder all the way.
+- **Throws**: a stab or the clap thrown into the echo on the last beat before a breakdown or a drop.
+- **The drop**: kick and bass back together on the one, after a beat or a bar without them.
+
+## In the game (iteration 7)
+
+- **Can**: the layers, by mutes per track per bar; the FILTER, LOWS and HIGHS on the laptop swept over 8 to 32 bars; a crash on the first bar of a section (the cymbal track, muted in its other bars); a roll as a new pattern on a drum track that carries nothing else (the snare, when the clap has the backbeat; or the clap when the snare has it); fills moved from every fourth bar to every eighth or sixteenth by muting the fill's track in the other bars; the breakdown's new chords, which the Chord Bar, the Lug and the Crank follow at once; the echo throw (ECHO held over a beat).
+- **Cannot, or not yet**: a riser (no noise sweep: HIGHS rising is the stand-in); a voice; a roll that builds over eight bars as one pattern (a section's patterns are four bars: the roll plays in the second four, its track muted in the first); a bar of silence before the drop only by muting every track, and a single beat of it only if a section's changes reach the tracks' levels at a beat; a part written by hand (Back room piano's piano, every shipped song's parts) following a breakdown's new chords: it is written again for that section.
+
+## From a loop: the one-press version
+
+For the laptop's FROM A LOOP (mutes and effects only), about two minutes and a quarter, 72 bars (2:19 at 124):
+
+1. INTRO, 16: bars 1 to 8 the kick and the hats (closed and open); bars 9 to 16 all the drums.
+2. BUILD, 8: all the drums, the bass and the chords, the lead muted; the master FILTER from 400 Hz up to its top over the eight bars.
+3. DROP, 16: everything.
+4. BREAK, 8: the kick, the clap and the bass muted; LOWS from 0 to 0.5 over bars 1 to 6 and back to 0 over 7 and 8.
+5. DROP, 16: everything.
+6. OUTRO, 8: bars 1 to 4 the drums and the bass; bars 5 to 8 the kick and the hats.
 

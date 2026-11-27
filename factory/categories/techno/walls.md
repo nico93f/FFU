@@ -13,3 +13,16 @@ From making `third-shift` (hypnotic techno with a dub stab) and `squelch` (acid 
 9. **The keyboard's LENGTH sets all three synth tracks, and turns a following part into notes by hand.** Set after the Lug (or the Chord Bar) has written, it makes their parts plain. In Squelch the acid line had to be written, and its length set, before the Lug wrote its sub; nothing warns before it happens. *Easy to undo work.*
 10. **Sounds a step at a time.** From the empty song: Rolling reese is 18 presses of SOUND >, Dub chord 17, Drift pad 28 back, Acid line 19. No jump to a group (basses, chords, pads). *Slow* (H's list has it too).
 11. **Velocity by the wheel, hit by hit.** A sixteenth hat with accents is a tap and a turn per hit (8 a click; 1 with Shift). Hardware has an accent track or a velocity per step row; the drum machine's GHOST and ACCENT stick only three levels. *Slow*, and the main cost of programming techno hats.
+
+## Iteration 7: what the full-song plans need
+
+From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/structure.md`), before packages A and B were built. Most important first; package F can strike out what A and B did give. Sections with changes over time answer walls 1 and 2 in part.
+
+1. **A track's own knobs in a section's changes.** The techno plans move the reese's and the stab's CUTOFF (Third shift), the acid line's CUTOFF, RESONANCE, ECHO and LFO FILTER (Squelch), the pluck's CUTOFF and the stab's ECHO (the shipped song), over 8 to 32 bars. If a section's changes reach only the laptop's effects (FILTER, LOWS, HIGHS on the whole mix), techno loses its main movement and the acid track its hand. This matters more here than in any other genre.
+2. **Sweeps are straight lines.** A hand on a knob drifts, eases and overshoots; a written sweep goes from one value to another at one speed. Curves, or recording a knob's movement into a section (wall 1's wish), would make acid sound played.
+3. **The master's echo feedback and reverb per section** for the breaks (the echo piling up, the room growing). If the master is out of reach, the breaks are mutes only.
+4. **The kick out for a single beat** (a hiccup before the drop) needs mutes or levels at beat positions.
+5. **No riser** (HIGHS stands in for the peak-time build).
+6. **The shipped techno song has no progression and nothing follows**: its break's two new chords are written into the stab by hand (15 key presses).
+
+The fill every 16 bars instead of every 4 works in all three plans, because each song's snare track carries only its roll: muted in every bar of a section but its last.

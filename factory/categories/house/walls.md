@@ -12,4 +12,17 @@ From making `back-room-piano` (classic piano house) in the studio, 2026-11-27, r
 8. **Levels in coarse clicks when quiet.** Piano house sits at a level of 0.07 for the mix; one click of the wheel (0.02) there is 2.5 dB. A person has Shift for fine steps. *Small.*
 9. **The studio laptop's chord keys keep C major's names** after SCALE and KEY (in G dorian they read C Dm Em F G Am Bdim; the screen and blocks say Gm, C). *A bug* (see techno's walls, 8).
 
+## Iteration 7: what the full-song plans need
+
+From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/structure.md` here and `../studio-loops/songs/house-loop/structure.md`), before packages A and B were built. Most important first; package F can strike out what A and B did give. Sections answer "nothing that moves" (5) for the whole mix; walls 1 to 3 still stand.
+
+1. **Fills every 8 or 16 bars, not every 4.** A section repeats its four-bar patterns, so a loop's fill in bar 4 comes every fourth bar. It can be kept to the last bar of a block only when the fill has a track of its own, muted in the other bars (the shipped house song's snare roll); Back room piano's fill is on the clap and the kick, which carry the groove, so it stays every four. Wanted: a section pattern longer than four bars, or "this track only in the section's last bar", or mutes on a range of steps.
+2. **The breakdown's new chords mean writing everything again** when the parts are by hand: Back room piano's piano and pad (28 notes), the shipped house song's stabs and bass (36 key presses). Parts that follow (the house loop's) move with one typed progression. Wall 2's "make it follow" would join the two.
+3. **No riser.** HIGHS rising over the build's last bars stands in for a noise sweep.
+4. **A roll that builds over eight bars** is a four-bar pattern in the build's second half, its track muted in the first.
+5. **A beat of silence before the drop**: mutes per bar take a whole bar; a beat needs mutes or levels at beat positions.
+6. **The crash marks a section only by muting it in every other bar**: a pattern's bar-1 hit comes back every four bars, so every section mutes the cymbal track in all bars but its first (and seventeenth). A "first bar only" per track per section would save the bookkeeping.
+7. **The shipped house song has no progression** (made in code): its loop's chords have to be typed on the laptop first.
+8. **Whether the Bop Pot writes into one section only** (the house loop's build may use its BUSY 5, Peak, with its snare climb).
+
 What worked, for the record: the Bop Pot's HOUSE BUSY 1 gave a clean skeleton (kick, clap, open hats, the Club kit, 122 and the swing) in three presses; the drum machine's LENGTH copying two bars into four, then a fill on bar 4 only, is exactly how a house loop is built; the laptop set G dorian and the house change in a dozen key presses; everything is heard at once.

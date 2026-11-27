@@ -1,6 +1,6 @@
 # Lo-fi hip hop: how to make it with this game
 
-**Maturity: 1 kept song** (Late train, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (Late train, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` (what the game cannot do yet, so you do not lose an hour on it) and the song folders (what was pressed, and what came of it).
 
@@ -82,3 +82,61 @@ From the first song (`songs/late-train/`: its `notes.md` has every round, its `s
 **What the studio cannot do**: the master (tape, crackle, the low-pass) that makes it sound lo-fi; see `walls.md`. The listening page's A take of each song borrows the shipped lo-fi song's master to show it.
 
 **Checking it without ears**: `tools/render.sh --song SONG --bars 8` and compare each part's "ear dBA" with the shipped song's; audition a change offline first (`--set keys.level=0.4`, `--patch bass=patches/synth/thumb-upright.json`) and only then press it.
+
+## Song structure: from a loop to a song
+
+Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/specs/11-song-structure.md`). The genre's habits in our own words, then what the game can do of them. Nobody has heard a full lo-fi song made this way yet: the plans are in `songs/*/structure.md`.
+
+### How long, and how it is cut up
+
+- **1:30 to 3:00**, most beats around 2:00 to 2:30: the playlist is the long form, and the next beat is the change. Past 3:30 is rare. At 70 to 90 BPM a bar is 2.7 to 3.4 s, so a 2:30 beat is 44 to 56 bars.
+- The loop is four bars and the sections are eight (an intro, a break or an outro two or four). Everything lands on the bar line of an eight.
+- **The energy is nearly flat.** No build, no drop: the music moves by taking things away and putting them back, and the ear notices the drums coming back more than anything coming in. A beat that changes nothing for two minutes is fine; one that changes everything every eight bars is not lo-fi.
+
+### The sections
+
+| Section | Bars | What it is |
+|---|---|---|
+| INTRO | 2 to 8 | The chords alone (or the sample, a voice, the crackle), muffled as if heard from the next room or thinned like a telephone; the beat drops in on the one as the filter opens. Or the beat alone, muffled, the chords on top. A record's needle drop: hiss and crackle alone for a bar or two. |
+| VERSE (A) | 8 | The loop without the tune, or all of it. |
+| VERSE with the tune | 8 | The melody's call and answer. The tune plays every other eight bars, so it is waited for. |
+| B | 8 | One change of colour: a second progression (to the IV, the ii, or the relative minor; one that lands on I if the loop never does), or the tune on another note or instrument, or the hats turned into a ride. One or two things change, not five. |
+| BREAK | 2 to 4 | The drums out (or all but the kick), the chords and the bass alone, the filter dipping; a tape drag (a slowdown and back) into the next one; the beat crashing back on the one. The cheapest break is a beat of silence before the one. |
+| OUTRO | 2 to 8 | The drums drop out a layer at a time and the chords ring; or the tape winds down (a slowdown to a stop), or the filter closes; sometimes the loop is just cut on the one. |
+
+### Shapes that work
+
+| Shape | Bars | At 80 BPM |
+|---|---|---|
+| The loop with drop-outs (mutes and effects only): INTRO 4, VERSE 8, VERSE+TUNE 8, BREAK 4, VERSE+TUNE 8, THIN 8, OUTRO 8 | 48 | 2:24 |
+| Two parts: INTRO 4, VERSE 8, VERSE+TUNE 8, B 8, BREAK 4, VERSE+TUNE 8, B 8, OUTRO 4 | 52 | 2:36 |
+| With a bridge of its own: INTRO 4, VERSE 8, VERSE+TUNE 8, BRIDGE 8, VERSE+TUNE 8, BREAK 4, BRIDGE 8, OUTRO 8 | 56 | 2:48 |
+| A beat-tape sketch: INTRO 2, VERSE+TUNE 8, VERSE 8, OUTRO 2 | 20 | 1:00 |
+
+### What changes between sections, and how
+
+- **Layers**: the bass a few bars after the chords; the drums on the one after the intro; the tune every other eight; the hats out for a B (a ride instead) or a break.
+- **The filter**: the whole mix muffled for an intro, a break or an outro and opened on the one, or over the intro's bars. In the game: the laptop's LOWS swept (0 open, 1 down to 180 Hz), or the master FILTER; HIGHS for a thin, telephone intro.
+- **The tape**: a drag into a section (the speed eased down and back over the last beat or two: SLOW); the tape winding down at the end (SLOW to the full over the last bar); the record warping in a break (the master's wow up and back); a needle drop (all muted: only the master's hiss and crackle).
+- **Fills are rare**: a ghost drag, a kick doubled, an open hat into the one. The drums out for the last beat before a section does more than any fill.
+- A **reverse cymbal** swelling into a section is common in the genre; the game has none.
+
+### In the game (iteration 7)
+
+- **Can**: all the layers, by mutes per track per bar; LOWS, HIGHS, FILTER and SLOW swept over bars and beats; the master's tape knobs (wow, crackle) moved per section, if the sections reach the master; each section its own chords, which the Lug, the Chord Bar and the Crank follow at once (one press of a named progression gives a B section everything but what was written by hand).
+- **Cannot, or not yet**: chords outside the key for a B (wall 2); a tune or a bass written by hand following a section's new chords (they are written again for it); a beat of silence, if mutes are per bar and the changes cannot reach a track's level at a beat; a reverse cymbal; a voice. A STOP written at the end may hold the song's own clock still for ever (it stops the song's time): the plans end with SLOW instead.
+- A section repeats the loop's four bars, so an eight-bar section plays the loop's bar 4 (its pickup, its open hat) at bars 4 and 8, as the loop always did. That suits lo-fi.
+
+### From a loop: the one-press version
+
+For the laptop's FROM A LOOP (mutes and effects only, no new notes), the first shape above, 48 bars (2:24 at 80, 2:32 at 76):
+
+1. INTRO, 4: the keys alone; LOWS from 0.7 to 0 over the four bars.
+2. VERSE, 8: everything but the lead.
+3. VERSE + TUNE, 8: everything.
+4. BREAK, 4: the drums and the bass muted; SLOW from 0 to 0.3 over the last two beats, back to 0 on the next one.
+5. VERSE + TUNE, 8: everything.
+6. THIN, 8: bars 1 to 4 the kick and the bass muted, HIGHS from 0.4 to 0 over them; bars 5 to 8 everything but the lead.
+7. OUTRO, 8: bars 1 to 4 everything; 5 and 6 the drums muted; 7 and 8 the keys alone; LOWS from 0 to 0.9 over bars 5 to 8; SLOW from 0 to 0.6 over bar 8.
+
+The lo-fi loop's plan (`../studio-loops/songs/lofi-loop/structure.md`) is exactly this, to compare the button against.

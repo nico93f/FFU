@@ -23,3 +23,15 @@ For the game's lead. Found making `songs/late-train/` (2026-11-27), most importa
 10. **No texture tracks**: no rain, no room noise, no vinyl as a part of its own (only the master's crackle, which the studio cannot reach).
 
 11. **Small: the key is spelled with a sharp.** The laptop's and the studio keyboard's screens say "A# MAJOR" while the same screens spell its chords with flats (Ebmaj9, Bb D F G). B flat major has two flats; the chords' spelling (`SongKey.spelled`) is right and the key's name is not.
+
+## Iteration 7: what the full-song plans need
+
+From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/structure.md` here and the studio loops' in `../studio-loops/songs/`), before packages A and B were built. What the plans lean on that iteration 7 may or may not give, most important first; package F can strike out what A and B did give. Walls 2, 3 and 6 above still stand.
+
+1. **The master's tape knobs per section.** The lo-fi plans would move `tape_wow` (the record warping in a break) and `tape_crackle` (the needle drop, the run-out groove) inside sections. Whether a section's changes reach the master is package A's; if not, LOWS stands in and the needle drop is the song's own hiss and crackle. (The studio has no master at all: wall 1.)
+2. **No tape stop to end on.** STOP slows the song's own clock to a halt, so a STOP written on a song's last beat may hold the song before its end for ever (and the party would never go on to the next song). The plans wind down with SLOW to the full over the last bar instead. Wanted: an ending the song's time can finish, or a STOP that the arrangement lets go of by the wall clock.
+3. **A beat of silence.** The cheapest lo-fi break is the drums out for the last beat before a section; mutes per bar take out a whole bar (3 s at 80). Wanted: mutes at beat positions, or a section's changes reaching a track's level at a beat.
+4. **A tune written by hand does not follow a section's chords.** Late train's B section on new chords needs its flute written again (12 notes); the shipped lo-fi song's bridge needs its bass and tune (25 notes), every part of it being by hand.
+5. **The shipped lo-fi song has no progression** (it was made in code): its loop's chords have to be typed on the laptop before a section can have others, or the laptop shows one bar of C.
+6. **Whether an easy instrument writes into the chosen section only**: the tape take's B section changes the Bop Pot's BUSY there, and the shipped song's bridge takes the Chord Bar's keys; the Chord Bar's sound buttons might change the keys' sound for the whole song (the plans pick the song's own sound so that it does not matter).
+7. **No reverse cymbal** to swell into a section.

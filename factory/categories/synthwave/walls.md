@@ -12,3 +12,14 @@ For the game's lead. Found making Neon coast (`songs/neon-coast/`) in the studio
 8. **Nothing lands on a bar line by itself.** To vary the arp (an octave up in bars 3 and 4, say) the crank has to be turned with REC exactly from the start of bar 3 to the end of bar 4, timed by hand; a scripted session cannot know where the bar is. Every bar is the same but for its chord, two kicks, the toms and the crash (package H's wall 4).
 9. **Sound design on the drum machine is deep in pages**: the clap's BURSTS and SPREAD are on its fourth page of knobs, the kick's CLICK on its fourth. Fine once known; the screen shows each value.
 10. **Small, a bug**: the studio laptop's seven chord keys keep the names of the key the song had before KEY or SCALE was pressed (C, Dm, Em... while the song is in A minor; the progression above them is right). `StudioLaptopBody.rename_chords()` is called when a song loads and when the keys' part changes (`StudioLaptop._on_part_changed`), not on `chords_changed`. Seen in `frame_0240.png` of the session's pictures.
+
+## Iteration 7: what the full-song plans need
+
+From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/structure.md`), before packages A and B were built. Most important first; package F can strike out what A and B did give. Walls 1, 4 and 6 above still stand.
+
+1. **No tune, still.** A pop-form song wants a hook in its chorus; with three synth tracks the lead carries the arpeggio (wall 4). Sections open one way out: the lead could play the arp in the verses and a tune in the choruses, if a section could give a track its own sound (the arp's pluck is a poor singer). Neither plan has a tune.
+2. **No key change for the last chorus.** A section's chords are degrees of the song's key; a last chorus a semitone or a whole tone up needs a key per section, or a transposition.
+3. **Whether the Chord Bar's and the Crank's sound buttons change a track's sound for one section or for the song.** The shipped song's break is made on them; the plan picks the song's own sounds (Warm pad, Short pluck) so that it does not matter.
+4. **The bass written by hand does not follow a section's chords**: Neon coast's verse, pre-chorus and bridge basses are written again (24 notes), the shipped song's break bass too (8).
+5. **The crash and the toms mark a section only by muting them in every other bar** (their hits come back every four bars); every section of both plans says which bars keep them.
+6. **The shipped synthwave song has no progression** (made in code): its loop's chords have to be typed on the laptop first.

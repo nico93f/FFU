@@ -1,6 +1,6 @@
 # Drum and bass: how to make it with this game
 
-**Maturity: 2 kept songs** (Night bus, 174, Pot jungle, 170, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 2 kept songs** (Night bus, 174, Pot jungle, 170, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
 Builds on nothing. Branches that may want folders of their own one day: jungle, liquid, neurofunk, rollers, jump-up, atmospheric (intelligent) drum and bass.
 
@@ -56,3 +56,58 @@ Two first sessions, two ways in: `songs/night-bus-174/` (liquid, programmed on t
 - **The engine is exact at these speeds**: ghosts, thirty-seconds and the Crank's lane all land where they are written. What breaks is the form: four bars at 174 are 5.5 seconds and nothing arranges them (`walls.md`).
 - **The top end is thin**: the kits have no ride and no shaker on the Break kit, so these mixes have 0.4 to 1.3 % of their energy from 1 to 4 kHz. A next try could put a ride or a shaker on the cymbal and percussion voices with the drum machine's SOUND knob (not tried).
 - **Taste left to the user**: BOUNCY against STRAIGHT on the pot at 170, the reese's table POSITION, the bells against no top line, LUSH against FLOATY.
+
+## Song structure: from a loop to a track
+
+Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/specs/11-song-structure.md`). The genre's habits in our own words, then what the game can do of them. The plans are in `songs/*/structure.md`; nobody has heard one made. Of all the genres here, drum and bass needed sections most (wall 1: four bars at 174 come round every 5.5 seconds).
+
+### How long, and how it is counted
+
+- **4:30 to 6:30** for a DJ's version (radio edits 3:00 to 3:30). At 170 to 176 BPM a bar is about 1.4 s: **32 bars is 44 seconds**, 224 bars 5:09, 256 bars 5:53.
+- **The 32-bar phrase is the unit**: DJs mix the next track in over a track's last 32 and bring it up over its first 32. Inside a phrase something changes every 8 bars, and the 8th and 16th bars carry a fill or an edit.
+
+### The sections
+
+| Section | Bars | What it is |
+|---|---|---|
+| INTRO | 32 (16 or 64) | No bass. Atmosphere first (pads, the top line, a voice), then the drums a layer at a time (the hats, a filtered break, the snare), each on an 8. The last 4 to 8 bars build: a snare roll, a riser, the mix thinning; the last bar or beat is silent but for a pad, so the drop lands. |
+| DROP | 32 to 64 | Kick, snare and the bass together on the one. Variations every 8: a drum edit, a fill, the top line in and out. |
+| SWITCH (the second half of a drop) | 16 to 32 | The same drums with a new bass line (the switch-up), or the drums edited, or a half-time stretch. |
+| BREAKDOWN | 16 to 32 | The drums out, or only the hats: pads, chords (often a new progression), the melody, a voice; in liquid a piano or strings. |
+| BUILD | 8 | The end of the breakdown: a roll that speeds up (quarters, eighths, sixteenths, thirty-seconds), the filter or a riser rising, the hats back; a silent last beat. A rewind (the record spun back and dropped again) is the genre's own reload. |
+| DROP 2 | 32 to 64 | The drop again, or with a switch: a new bass, a half-time section, new drums (the "VIP"). |
+| OUTRO | 32 | The mirror of the intro: the bass and the top out, the drums thinning to the hats and a pad, for the next track's intro. |
+
+**Jungle** is cut finer: the break edited every 4 bars (the same hits rearranged, a roll, a kick moved), the sub with the break, a breakdown of pads or strings, the break back with another chop; 4:30 to 6:00.
+
+### Shapes that work
+
+| Shape | Bars | Length |
+|---|---|---|
+| Liquid roller: INTRO 32, DROP 32, SWITCH 32, BREAK 24, BUILD 8, DROP 32, SWITCH 32, OUTRO 32 | 224 | 5:09 at 174 |
+| With half time: INTRO 32, DROP 48, BREAK 24, BUILD 8, DROP 32, HALF TIME 16, DROP 32, OUTRO 32 | 224 | 5:09 at 174 |
+| Jungle: INTRO 32, DROP 32, EDIT 16, BREAK 24, BUILD 8, DROP 48, EDIT 16, OUTRO 32 | 208 | 4:54 at 170 |
+| Mutes and effects only: INTRO 16, DROP 32, BREAK 16, DROP 32, OUTRO 16 | 112 | 2:34 at 174 |
+
+### The moves
+
+- **The drop is the bass and the kick together on the one**, after a silent bar or beat. Everything in the intro is arranged to make that one land.
+- **Layers every 8 bars** in the intro; the top line in and out every 8 or 16 in a drop.
+- **The switch-up**: the second 32 of a drop on a new bass line over the same drums.
+- **Half time** for 8 or 16 bars: the snare on the third beat only, the bass held, the hats still at full speed.
+- **The build's roll** speeding up into the drop, and the filter or HIGHS rising with it.
+
+### In the game (iteration 7)
+
+- **Can**: the bass in on the drop's one (a mute per bar), a silent bar before it (every track muted but the pad's), the intro's layers every 8, HIGHS rising as the riser, LOWS for a muffled intro, a switch-up as a section with a new bass pattern, half time as a section with new drums, another BUSY on the Bop Pot for a jungle edit, the breakdown's new chords (the Chord Bar's pad and the Crank follow at once), a roll as a new pattern on a track that carries no backbeat in that section.
+- **Cannot, or not yet**: a break sample, chopping it (wall 2); a roll building in velocity inside one step (REPEAT is flat, wall 3); a riser sound; a silent last beat only (mutes are per bar, unless a section's changes reach the tracks' levels at a beat); a bass written by hand following the breakdown's chords; the rewind as a written move: the laptop's spin-back starts the song from the top when let go (`Deck`), which in a song of sections would jump back to the intro. The plans leave it out.
+
+### From a loop: the one-press version
+
+For the laptop's FROM A LOOP (mutes and effects only), 112 bars (2:34 at 174):
+
+1. INTRO, 16: bars 1 to 8 the pad and the top alone; bars 9 to 15 the drums but the kick, HIGHS from 0 to 0.5 over them; bar 16 everything muted but the pad, HIGHS let go.
+2. DROP, 32: everything; the top line muted in bars 17 to 24.
+3. BREAK, 16: the drums and the bass muted; bars 13 to 16 the hats back, HIGHS from 0 to 0.6 over them.
+4. DROP, 32: everything.
+5. OUTRO, 16: bars 1 to 8 the drums and the bass; bars 9 to 16 the drums alone.

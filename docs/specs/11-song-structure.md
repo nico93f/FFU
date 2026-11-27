@@ -71,8 +71,56 @@ Starts when A is merged; beside B. Territory: the party's laptop and `Deck` (sho
 
 Starts at once: research and writing only, no game code, no hidden games. Territory: `factory/categories/*/knowledge.md` (a section on structure) and a plan per song.
 
-- [ ] For each category, how songs in it are structured: the sections, their lengths, what changes between them (which parts drop out or come in, where the build-ups and drops are, how long an intro and an outro last, typical song lengths), in our own words, added to its `knowledge.md`.
-- [ ] For every song in the picker but Empty and Starter (the factory's eleven and the shipped genre songs), a plan in its folder (`structure.md`): the sections, in order, with lengths, what each changes, and the target length (2 to 8 minutes, as the genre wants). For the shipped songs, a folder in their category.
+- [x] For each category, how songs in it are structured: the sections, their lengths, what changes between them (which parts drop out or come in, where the build-ups and drops are, how long an intro and an outro last, typical song lengths), in our own words, added to its `knowledge.md`.
+- [x] For every song in the picker but Empty and Starter (the factory's eleven and the shipped genre songs), a plan in its folder (`structure.md`): the sections, in order, with lengths, what each changes, and the target length (2 to 8 minutes, as the genre wants). For the shipped songs, a folder in their category.
+
+#### As built by package F0
+
+Research and writing only: nothing in the game changed, no game was run, nothing was rendered or heard. Everything is under `factory/` (and this section, and a line in `docs/roadmap.md`).
+
+**Where it is.**
+
+- **Each category's `knowledge.md` has a section on song structure** (house and techno a Part 3): how long songs in the genre are and how they are counted, the usual sections with their lengths in bars and what each is, shapes that work (in bars and minutes at the genre's tempo), the moves between sections (layers in and out, filters, fills, builds, drops, breakdowns, switch-ups, the DJ's intros and outros in the club genres, throws and washes in dub), what the game can and cannot do of it after iteration 7, and **a FROM A LOOP version**: an exact recipe of mutes and effects only, in bars, for package B's one-press button (lo-fi 48 bars, boom bap 48, dub 40, house 72, techno 80, synthwave 72, drum and bass 112: two to two and a half minutes). The maturity lines say they changed. `studio-loops/` gained a short `knowledge.md` saying it builds on house and lo-fi.
+- **Every song in the picker but Empty and Starter has a `structure.md`** in its folder: the factory's nine, the three studio loops, and a new folder for each of the seven shipped genre songs, `factory/categories/<category>/songs/<name>-full/` (`lofi-full`, `boom-bap-full`, `dub-full`, `house-full`, `techno-full`, `synthwave-full`, `drum-and-bass-full`), each with an `about.json` (`"title": "<Name>, full"`, `"verdict": "waiting"`, `"extends": "songs/<name>.json"`) and no `song.json`, so the game's list skips the folder until F writes the song. Each plan gives the loop as the sections find it (which tracks follow the chords and which are by hand), the arrangement as a table (each section's name, bars, where it starts in bars and time, what it is, *loop* or *new*), every section's mutes per track per bar and changes over time, the new material written out to press (progressions as laptop key presses, lines and basses as notes with steps and lengths, drum patterns as hits), why the structure suits the song, and what the game may lack for it.
+- **How to read a plan** is in `factory/README.md` ("Full songs", "Reading a structure.md"), once for all of them.
+- **What the plans need that iteration 7 may not give** is in each category's `walls.md`, under "Iteration 7", most important first, for package F to strike out what A and B did give.
+
+**The songs, their targets, and how much is new.** New material counts notes and hits pressed into the song; "typed" is a progression typed or one named progression pressed on the laptop.
+
+| Song | Category | Tempo | Target | Shape (sections) | New material |
+|---|---|---|---|---|---|
+| Late train | lofi | 76 | 52 bars, 2:44 | 8 | a B on SUNDAY MORNING (one press), a flute line (12), a ride (8) |
+| Lo-fi starter, full | lofi | 78 | 56 bars, 2:52 | 8 | a bridge: TWO CUPS (one press), the Chord Bar, bass (14), tune (11) |
+| Lo-fi loop | studio-loops | 80 | 48 bars, 2:24 | 7 | **none**: lo-fi's FROM A LOOP exactly |
+| Lo-fi loop, with tape | studio-loops | 80 | 56 bars, 2:48 | 9 | a B on COFFEE RINGS (one press) and the pot's BUSY 2 (one press) |
+| Crate dust | boom-bap | 90 | 76 bars, 3:23 | 8 | a hook: chords typed, bass (18), open hats (2) |
+| Boom bap, full | boom-bap | 90 | 80 bars, 3:33 | 8 | a hook phrase (19), open hats (2); a bridge: chords typed, the Chord Bar, bass (14) |
+| One drop | dub | 72 | 68 bars, 3:47 | 9 | the steppers' kick (8 a bar) |
+| Dub, full | dub | 70 | 68 bars, 3:53 | 9 | a vocal line (18); a chorus: chords typed, the Chord Bar's skank, bass (24), phrase (10) |
+| Back room piano | house | 123 | 184 bars, 5:59 | 10 | a breakdown: chords typed, piano and pad held (28); a roll (44); a crash |
+| House, full | house | 124 | 192 bars, 6:12 | 8 | a breakdown: chords typed, stabs (32 presses), bass (4); a roll (44) |
+| House loop | studio-loops | 124 | 160 bars, 5:10 | 10 | a breakdown on UP ALL NIGHT (one press); a roll (44); a crash |
+| Third shift | techno | 130 | 216 bars, 6:39 | 8 | the peak's drone (2 notes); the rest is sweeps |
+| Squelch | techno | 133 | 192 bars, 5:46 | 7 | a roll (44); a second acid line (25) |
+| Techno, full | techno | 132 | 224 bars, 6:47 | 9 | the break's stabs on Eb and F (15 presses); a roll (44) |
+| Neon coast | synthwave | 104 | 120 bars, 4:37 | 10 | a verse bass (8); a pre-chorus: chords typed, bass (8), snare climb (8); a bridge: chords typed, bass (8) |
+| Synthwave, full | synthwave | 110 | 112 bars, 4:04 | 8 | a rock-beat verse (8 taps); a break: chords typed, the Chord Bar's pad, the Crank's arp, bass (8) |
+| Night bus, 174 | drum-and-bass | 174 | 224 bars, 5:09 | 8 | a switch-up bass (16); a breakdown: chords typed; a roll (44); a crash |
+| Pot jungle, 170 | drum-and-bass | 170 | 208 bars, 4:54 | 8 | an edit: the pot's BUSY 5 (one press); a breakdown: chords typed; a roll on the clap (44) |
+| Drum and bass, full | drum-and-bass | 174 | 224 bars, 5:09 | 8 | a breakdown: chords typed, the Chord Bar's pad, bass (4); a roll (44); half time (14) |
+
+**The most new material**: Dub, full (a vocal line and a whole chorus on new chords: about 50 notes and the Chord Bar), Back room piano and House, full (their breakdowns by hand, piano and pad or stabs and bass, and a roll each), Neon coast (three new sections: a verse, a pre-chorus and a bridge, each with its bass) and Boom bap, full (a hook phrase and a bridge). **The least**: the lo-fi loop (none), One drop (one kick pattern), Third shift (two drone notes), the tape take (two presses). Songs made on the easy instruments (the studio loops, Pot jungle, half of Late train, Night bus and Neon coast) get new chords for a section in one press, because their parts follow; every shipped song's parts are by hand and have **no progression in the file**, so each shipped plan starts by typing its loop's chords on the laptop (step 0).
+
+**Decisions the user might overturn.**
+
+- **The lengths**: lo-fi 2:24 to 2:52, boom bap 3:23 to 3:33, dub 3:47 to 3:53, synthwave 4:04 to 4:37, drum and bass 4:54 to 5:09, house 5:10 to 6:12, techno 5:46 to 6:47. The club genres keep the DJ's 32 bars at each end (house's classic and deep shapes come in over 16 and go out over 24 or 32); nothing is 8 minutes.
+- **One plan is mutes and effects only on purpose** (the lo-fi loop: the user's first way, and the button's), and every other has a section or more of new material (the second way), most of them one or two new sections rather than four or five; Neon coast is the one in full pop form.
+- **The shipped songs' full versions are new factory folders called "<Name>, full"** beside the shipped loops, which stay; whether the full one replaces the loop in `songs/` is package F's and the lead's call.
+- **No STOP at the end of a song** (it would hold the song's own time still): the lo-fi endings wind down with SLOW. **No rewind written** (the spin-back starts a song from the top).
+- **Fills and crashes are moved to the ends and tops of blocks** by muting their tracks in the other bars, where they have a track of their own; Back room piano keeps its turnaround every four bars.
+- **Where a plan needs a section to reach a track's knob or the master** (the keys' cutoff, a track's echo send at a beat, `echo_feedback`, the tape's wow), it gives the laptop-effect stand-in beside it.
+
+**Not verified.** Nothing has been pressed, rendered or heard; the notes were checked against the chords on paper only; the sweeps' values (LOWS 0.7, HIGHS 0.5) are guesses to be judged by render. Every plan assumes package A's sections as the spec describes them (patterns of up to four bars repeated, mutes per track per bar, changes at bar and beat positions, a progression per section, instruments writing the section they are on) and none of A's details.
 
 ### F. The factory makes them full
 

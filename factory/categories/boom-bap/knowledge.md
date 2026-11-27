@@ -1,6 +1,6 @@
 # Boom bap: how to make it with this game
 
-**Maturity: 1 kept song** (Crate dust, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (Crate dust, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` and the song folders.
 
@@ -71,3 +71,55 @@ From the first song (`songs/crate-dust/`: its `notes.md` has every round, its `s
 **The balance that sounded right** (to the ear, dBA): kick -33, snare -34, keys -34, bass -36, vibes -36, hats -44, clap -42 (a layer).
 
 **What the studio cannot do**: the sampler and its grit; see `walls.md`.
+
+## Song structure: from a loop to a song
+
+Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/specs/11-song-structure.md`). The genre's habits in our own words, then what the game can do of them. The plans are in `songs/*/structure.md`; nobody has heard one made.
+
+### How long, and what it is built for
+
+- **A rap song is 3:00 to 4:00; an instrumental beat 2:00 to 3:00**; a beat on a beat tape a minute or two. At 85 to 95 BPM a bar is 2.5 to 2.8 s: sixteen bars is about 42 s.
+- The beat is built for a voice, so its units are the rapper's: **the 16-bar verse** (the four-bar loop four times round) and **the 8-bar hook**. Intros are 4 or 8 bars, outros 4 to 8.
+- The beat barely changes inside a verse; that is the point (the voice is the change). What it does is **drop out**.
+
+### The sections
+
+| Section | Bars | What it is |
+|---|---|---|
+| INTRO | 4 or 8 | The loop alone before the drums, thinned (its low end taken out, as if the record were played through a small speaker) or muffled; or the drums alone and the loop on top; the full beat drops on the one. |
+| VERSE | 16 | The beat itself, with room in the middle. The drop-outs mark its phrases: the drums cut for the last bar of the verse (the record alone), or the kick out for the eighth bar, or everything but the loop out for a beat. |
+| HOOK | 8 | Something added or swapped: a second sample (a horn stab, a vibraphone or vocal phrase, a scratch), the kick pattern flipped, another bar of the record (new chords), the bass changing or dropping out. |
+| BREAK / BRIDGE | 4 to 8 | Rare: the drums alone for a few bars (the break the beat was built on), or the record alone, or a third loop for a bridge. |
+| OUTRO | 4 to 8 | The loop runs on with the drums gone, or thins as it fades, or the beat is cut on the one. |
+
+### Shapes that work
+
+| Shape | Bars | At 90 BPM |
+|---|---|---|
+| A song for a rapper: INTRO 8, VERSE 16, HOOK 8, VERSE 16, HOOK 8, VERSE 16, HOOK 8, OUTRO 8 | 88 | 3:55 |
+| An instrumental: INTRO 4, VERSE 16, HOOK 8, VERSE 16, HOOK 8, BREAK 8, HOOK 8, OUTRO 8 | 76 | 3:23 |
+| With a bridge: INTRO 8, VERSE 16, HOOK 8, VERSE 16, HOOK 8, BRIDGE 8, HOOK 8, OUTRO 8 | 80 | 3:33 |
+| A short beat: INTRO 4, VERSE 16, HOOK 8, VERSE 8, HOOK 8, OUTRO 4 | 48 | 2:08 |
+
+### The moves
+
+- **Drop-outs are the genre's move**: at the end of eight or sixteen bars the drums cut for a bar, or all but the loop for a beat, and the beat crashes back on the one. No builds, no risers, almost no crashes.
+- **The filtered sample**: thin or muffled in the intro, full when the drums come in, thinning again in the outro.
+- **The hook's flip**: the kick turns over, the hats open on every bar instead of every other, a second sample answers; or the record moves to its other bar (the VI and the v under a minor loop is the classic one).
+- **Scratches** are the hook's other sound, and the game has none.
+
+### In the game (iteration 7)
+
+- **Can**: drop-outs by mutes per bar; a thin intro (HIGHS on the laptop for the whole mix, or the keys' own CUTOFF for the "sample" alone, if a section's changes reach a track's knobs); the hook's chords (the Chord Bar follows them at once); the hook's drums (a new pattern on the drum machine, or another BUSY on the pot); the second sample on the lead.
+- **Cannot, or not yet**: scratches, a vocal hook, chopping the record (walls 1 and 8); a bass written by hand following a hook's new chords (wall 3: it is written again for the hook); the drums out for a single beat, if mutes are per bar.
+
+### From a loop: the one-press version
+
+For the laptop's FROM A LOOP (mutes and effects only), the short beat, 48 bars (2:08 at 90):
+
+1. INTRO, 4: the keys alone, HIGHS at 0.6 all through, let go on the verse's one.
+2. VERSE, 16: everything but the lead; bar 16 the drums and the bass muted (the record alone).
+3. HOOK, 8: everything.
+4. VERSE, 8: everything but the lead; bar 8 the drums and the bass muted.
+5. HOOK, 8: everything.
+6. OUTRO, 4: bars 1 and 2 everything, bars 3 and 4 the drums muted; HIGHS from 0 to 0.7 over the four bars.
