@@ -1,0 +1,14 @@
+{
+  "name": "Warehouse open hat",
+  "for": "open_hat",
+  "params": {
+    "level": 0.32,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.32,
+    "tone": 7500,
+    "high_cut": 18000,
+    "metal": 0.55
+  }
+}

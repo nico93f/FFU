@@ -1,0 +1,14 @@
+{
+  "name": "Jazz ride",
+  "for": "cymbal",
+  "params": {
+    "level": 0.36,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.85,
+    "decay": 2.8,
+    "tone": 3800,
+    "high_cut": 9000,
+    "metal": 0.95
+  }
+}

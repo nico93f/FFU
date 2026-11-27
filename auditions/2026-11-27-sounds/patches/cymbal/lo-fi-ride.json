@@ -1,0 +1,14 @@
+{
+  "name": "Lo-fi ride",
+  "for": "cymbal",
+  "params": {
+    "level": 0.27,
+    "echo": 0,
+    "reverb": 0.15,
+    "vel_amp": 0.8,
+    "decay": 2.4,
+    "tone": 3400,
+    "high_cut": 7500,
+    "metal": 0.9
+  }
+}

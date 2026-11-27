@@ -1,0 +1,15 @@
+{
+  "name": "Big clap",
+  "for": "clap",
+  "params": {
+    "level": 0.34,
+    "echo": 0,
+    "reverb": 0.25,
+    "vel_amp": 0.7,
+    "tone": 1300,
+    "sharp": 0.55,
+    "bursts": 5,
+    "spread": 0.009,
+    "decay": 0.4
+  }
+}

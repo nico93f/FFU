@@ -1,0 +1,19 @@
+{
+  "name": "Chip snare",
+  "for": "snare",
+  "params": {
+    "level": 0.4,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 260,
+    "sweep": 20,
+    "sweep_time": 0.02,
+    "body": 0.4,
+    "body_decay": 0.05,
+    "noise": 1,
+    "noise_decay": 0.12,
+    "noise_low": 1500,
+    "noise_high": 12000
+  }
+}

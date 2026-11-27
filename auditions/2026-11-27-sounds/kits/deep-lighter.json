@@ -1,0 +1,13 @@
+{
+  "name": "Deep, lighter",
+  "patches": {
+    "kick": "Deep kick, lighter",
+    "snare": "Rim",
+    "clap": "Deep clap",
+    "hat": "Crisp hat",
+    "open_hat": "Tight open hat",
+    "tom": "Punchy tom",
+    "perc": "Shaker",
+    "cymbal": "Ride"
+  }
+}
