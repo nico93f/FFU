@@ -8,8 +8,6 @@ Started on the night of 2026-11-26 to 27, while iteration 5's last packages (F, 
 >
 > "Yea performance is a big deal. I want to be able to have maybe thousand of aliens dancing and right now seems like that's too much. We need all kind of performance tricks for animations dancing moving etc to be able to do this."
 
-A fourth idea, giving feedback and taking notes inside the game for agents to pick up ("like a meta game that helps me to build the game"), is to be talked through with the user first: see `docs/vision.md`, "Ideas, not decisions". Nothing of it is built tonight.
-
 Nothing in this file changes how the game plays. Sounds and instruments made tonight are **proposals**: they go on the listening page, and only what the user keeps goes into the game, later.
 
 ## For every package
