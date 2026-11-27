@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
 
-use groovebox_core::song::{Kit, Patch, Section, Song};
+use groovebox_core::song::{Kit, Patch, Section, Song, Structure};
 use groovebox_core::{
     Controls, Engine, GlobalParam, HandoverId, HandoverState, Kind, ParamSpec, STEPS_PER_BAR,
     TRACK_TABLE, TRACKS, track_param_index, wav,
@@ -19,11 +19,12 @@ const USAGE: &str = "\
 usage: groovebox-render --song FILE --out FILE [options]
        groovebox-render --describe
 
-  --song FILE         the song to render (required). A song with \"sections\"
-                      plays them one after the other: see below
+  --song FILE         the song to render (required). A song of sections
+                      (format 2) plays from its top to its end; a song of
+                      one loop may list \"sections\" of its own: see below
   --out FILE          where to write the WAV (required)
   --bars N            length in bars (default: the song's length, at least 4;
-                      a song with sections: all of them)
+                      a song with sections: all of them, to its end)
   --tail SECONDS      then stop the song and keep rendering while it rings out
   --rate N            sample rate in Hz (default 48000)
   --seed N            seed for notes with a chance below 100 (default: the engine's)
@@ -60,8 +61,14 @@ usage: groovebox-render --song FILE --out FILE [options]
 A track entry may have a \"length\" of its own, in steps: it loops that many from
 the top of the song, and the song is as long as its longest track.
 
-Sections: a song file may list \"sections\", each played for some bars, one
-after the other. The song's own tracks and settings are where it starts; each
+A song of sections (\"format\": 2) is the game's: its top-level tracks have the
+sound, and each of its \"sections\" its own patterns, bars, mutes and changes
+over time, played in the order of its \"arrangement\" (see
+docs/specs/11-song-structure.md). It is rendered from its top to its end,
+and its sections are listed with the time each starts.
+
+Sections of a song of one loop (\"format\": 1): it may list \"sections\", each
+played for some bars, one after the other. The song's own tracks and settings are where it starts; each
 section changes some of them on the bar line it starts on, as a cartridge
 poured into an instrument would, and the rest plays on:
 
@@ -376,13 +383,52 @@ fn patches_beside(kit: &Path) -> Result<Vec<Patch>, String> {
 /// A copy of the controls' song with only some tracks audible and, for
 /// measuring a track, without the tape noise that would drown a quiet one.
 fn copy_for_stem(options: &Options, audible: &[bool; TRACKS]) -> Result<Arc<Controls>, String> {
-    let (_, controls) = load(options)?;
+    let (song, controls) = load(options)?;
+    controls.set_ends(song.structure.is_some());
     for (track, audible) in audible.iter().enumerate() {
         if !audible {
             controls.set_track_param(track, groovebox_core::params::mix::LEVEL, 0.0);
         }
     }
     Ok(controls)
+}
+
+/// Lists a song of sections: each entry of its arrangement, with its bars
+/// and the time it starts at the song's tempo.
+fn print_structure(structure: &Structure, tempo: f64) {
+    let starts = structure.starts();
+    let seconds = |bars: f64| bars * 4.0 * 60.0 / tempo;
+    let clock = |at: f64| format!("{}:{:05.2}", (at / 60.0) as u64, at % 60.0);
+    let total = starts.last().copied().unwrap_or(0.0);
+    println!(
+        "sections: {} in {} entries, {total} bars, {} long",
+        structure.sections.len(),
+        structure.arrangement.len(),
+        clock(seconds(total)),
+    );
+    for (entry, &section) in structure.arrangement.iter().enumerate() {
+        let shown = &structure.sections[section];
+        let (from, to) = (starts[entry], starts[entry + 1]);
+        let changes = if shown.changes.is_empty() {
+            String::new()
+        } else {
+            format!(", {} changes", shown.changes.len())
+        };
+        let mutes = shown.mutes.iter().filter(|(_, bars)| *bars != 0).count();
+        let mutes = if mutes == 0 {
+            String::new()
+        } else {
+            format!(", {mutes} tracks muted on some bars")
+        };
+        println!(
+            "  {:>2}. {:<12} bars {:>3} to {:<3} at {}{changes}{mutes}",
+            entry + 1,
+            shown.name,
+            from + 1.0,
+            to,
+            clock(seconds(from)),
+        );
+    }
 }
 
 struct Timeline {
@@ -1091,16 +1137,29 @@ fn run(options: &Options) -> Result<(), String> {
         .fold(controls.global(GlobalParam::Length) as usize, usize::max);
     let sections = &song.sections;
     let section_bars: usize = sections.iter().map(|section| section.bars).sum();
-    let bars = options.bars.unwrap_or(if sections.is_empty() {
-        (song.bars() as u32).max(4)
-    } else {
-        section_bars as u32
-    });
+    let bars = options
+        .bars
+        .unwrap_or(if let Some(structure) = &song.structure {
+            // All of it, to its end, which may be inside a bar.
+            let whole = structure.starts().last().copied().unwrap_or(1.0);
+            whole.ceil() as u32
+        } else if sections.is_empty() {
+            (song.bars() as u32).max(4)
+        } else {
+            section_bars as u32
+        });
+    if song.structure.is_some() {
+        controls.set_ends(true);
+    }
     let timeline = Timeline::new(options, tempo, sections, bars);
+    if let Some(structure) = &song.structure {
+        print_structure(structure, tempo);
+    }
 
     let others = (1..options.engines)
         .map(|_| {
             let (_, other) = load(options)?;
+            other.set_ends(controls.ends());
             for track in (0..TRACKS).filter(|track| silent[*track]) {
                 other.set_track_param(track, groovebox_core::params::mix::LEVEL, 0.0);
             }
@@ -1121,15 +1180,22 @@ fn run(options: &Options) -> Result<(), String> {
         .and_then(|file| wav::write(BufWriter::new(file), options.rate, &frames))
         .map_err(|error| format!("could not write {}: {error}", options.out))?;
 
+    let shape = match &song.structure {
+        Some(structure) => format!(
+            "{} sections in {} entries",
+            structure.sections.len(),
+            structure.arrangement.len()
+        ),
+        None => format!("{length} steps ({} bars)", length.div_ceil(STEPS_PER_BAR)),
+    };
     println!(
-        "song: {} | {tempo} BPM, swing {}, {length} steps ({} bars) | rendered {bars} bars + {:.1} s tail = {total_seconds:.2} s at {} Hz",
+        "song: {} | {tempo} BPM, swing {}, {shape} | rendered {bars} bars + {:.1} s tail = {total_seconds:.2} s at {} Hz",
         if song.name.is_empty() {
             "(unnamed)"
         } else {
             &song.name
         },
         controls.global(GlobalParam::Swing),
-        length.div_ceil(STEPS_PER_BAR),
         options.tail,
         options.rate,
     );
@@ -1151,11 +1217,7 @@ fn run(options: &Options) -> Result<(), String> {
         // off so that it does not hide a quiet track.
         println!("track    notes   peak   peak dB   rms dB   ear dBA   energy by band");
         for track in 0..TRACKS {
-            let notes = song
-                .tracks
-                .iter()
-                .find(|entry| entry.track == track)
-                .map_or(0, |entry| entry.notes.len());
+            let notes = song.note_count(track);
             if muted(track) {
                 println!("{:<8} {notes:>5}   (muted)", TRACK_TABLE[track].id);
                 continue;

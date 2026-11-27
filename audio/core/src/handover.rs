@@ -14,7 +14,7 @@
 //! whole word, so a handover that was cancelled, or whose slot has since
 //! been reused, can never be moved on by someone holding an old id.
 
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU32, AtomicU64, Ordering};
 
 /// How many handovers can be on their way at once.
 pub const HANDOVERS: usize = 8;
@@ -122,8 +122,14 @@ pub enum HandoverState {
     /// It has taken over: on the bar line that begins step `count`, counted
     /// from the transport's start (`None` if it landed while the transport
     /// was stopped, or starting), at `frame` of the engine's output, counted
-    /// like `Snapshot::frames_rendered`.
-    Landed { count: Option<u64>, frame: u64 },
+    /// like `Snapshot::frames_rendered`, in `section` (the section of a song
+    /// of sections its notes went into: the one playing on its bar line, or
+    /// the one asked for if it landed at once; 0 for a song of one loop).
+    Landed {
+        count: Option<u64>,
+        frame: u64,
+        section: usize,
+    },
     /// No such handover: it was finished or cancelled, or never existed.
     Gone,
 }
@@ -143,6 +149,9 @@ pub(crate) struct Slot {
     /// Where it landed: the step of the bar line, or [`NOT_ON_A_BAR`].
     pub landed_count: AtomicU64,
     pub landed_frame: AtomicU64,
+    /// The section it lands in: asked for (as it lands at once), then
+    /// where it did.
+    pub section: AtomicU8,
 }
 
 impl Slot {
@@ -155,6 +164,7 @@ impl Slot {
             restart: AtomicBool::new(false),
             landed_count: AtomicU64::new(NOT_ON_A_BAR),
             landed_frame: AtomicU64::new(0),
+            section: AtomicU8::new(0),
         }
     }
 

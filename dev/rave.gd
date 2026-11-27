@@ -63,6 +63,12 @@ extends Node
 ##   for working out a walk for `--input`.
 ## - `rave-studio-song=PATH`: the studio's song player opens that song file
 ##   and plays it (`res://songs/house.json`).
+## - `rave-song=PATH`: the party opens that song file and plays it: a song
+##   of sections (`res://tests/data/song_of_sections.json`) plays through.
+## - `rave-jump=FRAME:ENTRY` (and `:now`): the party's song jumps to that
+##   entry of its arrangement (from 0) on its next bar line, or at once.
+## - `rave-ends`: the party's song of sections ends after its last entry
+##   instead of going round (`Music.goes_round`).
 ## - `rave-hand=NAME`: the cartridge called that (from the shelf; `empty`
 ##   for one out of the crate) hangs in front of the player's chest, to be
 ##   grabbed (`--input 30:grab`).
@@ -286,6 +292,22 @@ func _ready() -> void:
 				var studio: SongPlayer = (_game.get("studio") as Studio).music
 				studio.open_song(value)
 				studio.set_playing(true)
+			"rave-song":
+				Music.open_song(value)
+				Music.set_playing(true)
+			"rave-ends":
+				Music.goes_round = false
+			"rave-jump":
+				var cue: PackedStringArray = value.split(":")
+				var now: String = cue[2] if cue.size() > 2 else ""
+				_cues.append(
+					[
+						cue[0].to_int(),
+						"rave-jump",
+						now,
+						cue[1].to_float() if cue.size() > 1 else 0.0
+					]
+				)
 	if from != Vector3.INF:
 		_camera = Camera3D.new()
 		_camera.fov = fov
@@ -317,6 +339,8 @@ func _process(_delta: float) -> void:
 				_throw(cue[2], int(cue[3]), 0.0, true)
 			"rave-lift":
 				Liftoff.toggle(cue[3])
+			"rave-jump":
+				Music.jump_to(int(cue[3]), cue[2] == "now")
 			"rave-hand":
 				_hand(cue[2])
 			"rave-slot":

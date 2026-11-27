@@ -150,7 +150,7 @@ func test_a_song_file_with_mistakes_is_put_right_with_warnings() -> void:
 
 	check(Song.from_json("not json at all") == null, "nonsense is not a song")
 	check(Song.from_json("[1, 2, 3]") == null, "a list is not a song")
-	check(Song.from_json('{"format": 2}') == null, "another format is not read")
+	check(Song.from_json('{"format": 3}') == null, "another format is not read")
 	check(Song.load_file(SCRATCH.path_join("no-such-song.json")) == null, "nor a missing file")
 
 
