@@ -105,7 +105,7 @@ func notes_of(bar: int) -> PackedInt32Array:
 func _draw_header(music: SongPlayer) -> void:
 	draw_rect(HEADER, Color(1.0, 1.0, 1.0, 0.04))
 	var song: Song = music.song
-	var key: String = song.key.label().to_upper()
+	var key: String = song.key.upper_label()
 	Gear.text(
 		self,
 		Rect2(22.0, 0.0, 300.0, HEADER.size.y),
