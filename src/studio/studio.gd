@@ -58,9 +58,6 @@ const WINDOW_TOP: float = 2.85
 ## them faces the party.
 const KEYBOARD_AT: Vector3 = Vector3(-2.9, 0.0, 15.2)
 const DRUMS_AT: Vector3 = Vector3(2.9, 0.0, 15.2)
-## The Bop Pot (iteration 6, package C): behind the drum machine it pairs
-## with, its player facing the glass over both.
-const POT_AT: Vector3 = Vector3(3.5, 0.0, 17.95)
 const SOFA_AT: Vector3 = Vector3(0.0, 0.0, 19.2)
 ## Kept for the shelf of cartridges (package E): the wall at -X, from
 ## `SHELF.position.y` to `SHELF.end.y` along z; the shelf's back to the wall,
@@ -171,7 +168,9 @@ func _ready() -> void:
 	drums.position = DRUMS_AT
 	add_child(drums)
 	pot = BopPot.new(music)
+	pot.gear_name = POT_NAME
 	pot.position = POT_AT
+	pot.rotation.y = BACK_ROW_TURN
 	add_child(pot)
 	for at: Vector3 in MONITORS:
 		var monitor: StudioMonitor = StudioMonitor.new(music)

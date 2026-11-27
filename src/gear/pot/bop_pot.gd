@@ -55,8 +55,10 @@ func _init(plays: SongPlayer = null) -> void:
 	writer = PotWriter.new(music)
 	reach = 1.4
 	stand_at = Vector3(0.0, 0.0, 1.0)
-	exit_at = Vector3(0.6, 0.0, 1.25)
-	close_view = View.new(Vector3(0.0, 2.2, 0.98), Vector3(0.0, PotBody.FLOOR_Y, 0.06), 52.0, 1.0)
+	# Leaving, the player steps back out in front of it, into the room: in
+	# the studio's back row the floor behind an instrument is a dead end.
+	exit_at = Vector3(0.0, 0.0, -1.3)
+	close_view = View.new(Vector3(0.0, 2.05, 0.86), Vector3(0.0, PotBody.FLOOR_Y, 0.06), 52.0, 1.0)
 	room_view = View.new(Vector3(0.0, 1.75, 1.0), Vector3(0.0, 1.3, -2.5), 70.0, 0.0)
 	body = PotBody.new(self)
 	add_child(body)
@@ -64,7 +66,7 @@ func _init(plays: SongPlayer = null) -> void:
 	add_child(lights)
 	var rest: float = PotBody.RIM_Y + 0.05
 	var near: float = PotBody.RIM_RADIUS + 0.02
-	hands = GearHands.new(Vector3(-0.42, rest, near), Vector3(0.42, rest, near))
+	hands = GearHands.new(Vector3(-0.38, rest, near), Vector3(0.38, rest, near))
 	hands.visible = false
 	add_child(hands)
 	body.knob.dial = NumberDial.new("Busy", 1, GrooveBook.LEVELS, _busy_shown, turn_busy)

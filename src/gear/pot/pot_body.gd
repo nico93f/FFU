@@ -17,38 +17,38 @@ extends Node3D
 ## The floor inside, where the blobs sit.
 const FLOOR_Y: float = 0.8
 ## The sloping wall the rings are on: from the floor's edge up to the rim.
-const WALL_INNER: float = 0.42
-const WALL_OUTER: float = 0.6
+const WALL_INNER: float = 0.37
+const WALL_OUTER: float = 0.525
 const WALL_TOP: float = 0.875
 ## The rim: a fat round lip.
-const RIM_RADIUS: float = 0.64
-const RIM_TUBE: float = 0.045
+const RIM_RADIUS: float = 0.562
+const RIM_TUBE: float = 0.04
 const RIM_Y: float = 0.852
 ## The outside of the bowl, from its belly down to the foot.
 const BOWL_BOTTOM: float = 0.42
 const FOOT_TOP: float = 0.44
 ## The blobs: how far from the middle, how big and how tall.
-const BLOB_AT: float = 0.245
-const BLOB_RADIUS: float = 0.118
-const BLOB_HEIGHT: float = 0.085
+const BLOB_AT: float = 0.215
+const BLOB_RADIUS: float = 0.104
+const BLOB_HEIGHT: float = 0.078
 ## Where the blobs are, by blob, as a turn clockwise from twelve o'clock.
 const BLOB_TURNS: Array[float] = [PI, 1.5 * PI, 0.0, 0.5 * PI]
 ## The lights that show a blob's BUSY, a crown round its foot on the side
 ## away from the knob: how far out from its middle, and how far apart
 ## (radians round it).
-const PIP_OUT: float = 0.168
-const PIP_APART: float = 0.24
-const KNOB_RADIUS: float = 0.064
+const PIP_OUT: float = 0.146
+const PIP_APART: float = 0.27
+const KNOB_RADIUS: float = 0.056
 const KNOB_HEIGHT: float = 0.03
-const NUMBERS_AT: float = 0.106
+const NUMBERS_AT: float = 0.094
 ## The wings: their middles across, how high their tops are, how deep they
 ## are and how wide.
-const WING_X: float = 0.93
+const WING_X: float = 0.735
 const WING_Y: float = 0.86
 const WING_Z: float = 0.05
-const WING: Vector3 = Vector3(0.27, 0.05, 0.78)
-const BUTTON: Vector3 = Vector3(0.19, 0.014, 0.072)
-const BIG_BUTTON: Vector3 = Vector3(0.19, 0.016, 0.1)
+const WING: Vector3 = Vector3(0.21, 0.05, 0.78)
+const BUTTON: Vector3 = Vector3(0.17, 0.014, 0.072)
+const BIG_BUTTON: Vector3 = Vector3(0.17, 0.016, 0.1)
 const BUTTON_PITCH: float = 0.088
 const LETTERS: float = 0.017
 ## The FILL mushroom on a tongue of candy out of the near rim.
@@ -122,25 +122,25 @@ func _build_body() -> void:
 	plum.clearcoat_enabled = true
 	plum.clearcoat = 0.7
 	# The stubby foot, wider at the floor.
-	var foot: MeshInstance3D = Shapes.cylinder(0.24, FOOT_TOP, plum)
-	(foot.mesh as CylinderMesh).bottom_radius = 0.34
+	var foot: MeshInstance3D = Shapes.cylinder(0.21, FOOT_TOP, plum)
+	(foot.mesh as CylinderMesh).bottom_radius = 0.3
 	foot.position.y = FOOT_TOP / 2.0
 	add_child(foot)
 	# The bowl: a belly that swells out to the rim, round underneath.
 	var belly: MeshInstance3D = Shapes.cylinder(RIM_RADIUS, RIM_Y - BOWL_BOTTOM, candy)
-	(belly.mesh as CylinderMesh).bottom_radius = 0.4
+	(belly.mesh as CylinderMesh).bottom_radius = 0.35
 	(belly.mesh as CylinderMesh).radial_segments = 48
 	(belly.mesh as CylinderMesh).rings = 6
 	# Open at the top: the inside is the floor and the sloping wall.
 	(belly.mesh as CylinderMesh).cap_top = false
 	belly.position.y = (RIM_Y + BOWL_BOTTOM) / 2.0
 	add_child(belly)
-	var under: MeshInstance3D = Shapes.sphere(0.4, candy)
+	var under: MeshInstance3D = Shapes.sphere(0.35, candy)
 	under.scale = Vector3(1.0, 0.22, 1.0)
 	under.position.y = BOWL_BOTTOM
 	add_child(under)
 	var swell: TorusMesh = TorusMesh.new()
-	swell.inner_radius = 0.48
+	swell.inner_radius = 0.42
 	swell.outer_radius = RIM_RADIUS + 0.02
 	swell.rings = 48
 	var waist: MeshInstance3D = MeshInstance3D.new()
@@ -281,7 +281,7 @@ func _build_wings() -> void:
 	var right: Node3D = _wing(1.0)
 	var top: float = -WING.z / 2.0 + 0.07
 	_print("FEEL", Vector3(-0.03, 0.0, top), GearLook.INK, 0.018, left)
-	_print("Z", Vector3(0.06, 0.0, top), GearLook.HINT, 0.016, left)
+	_print("Z", Vector3(0.055, 0.0, top), GearLook.HINT, 0.016, left)
 	for index: int in GrooveBook.FEEL_NAMES.size():
 		var button: GearButton = GearButton.new(
 			"feel:%d" % index, BUTTON, GrooveBook.FEEL_NAMES[index], LETTERS
@@ -293,7 +293,7 @@ func _build_wings() -> void:
 	_print("SPACE", Vector3(0.0, 0.0, WING.z / 2.0 - 0.09), GearLook.HINT, 0.014, left)
 
 	_print("STYLE", Vector3(-0.03, 0.0, top), GearLook.INK, 0.018, right)
-	_print("X", Vector3(0.065, 0.0, top), GearLook.HINT, 0.016, right)
+	_print("X", Vector3(0.06, 0.0, top), GearLook.HINT, 0.016, right)
 	var books: Array[GrooveBook] = _pot.writer.books
 	for index: int in mini(books.size(), 4):
 		var button: GearButton = GearButton.new(
@@ -302,16 +302,16 @@ func _build_wings() -> void:
 		_pot.add_part(button, right, Vector3(0.0, 0.0, top + 0.07 + index * BUTTON_PITCH))
 		styles.append(button)
 	var below: float = top + 0.07 + 4 * BUTTON_PITCH + 0.02
-	kit = GearButton.new("kit", Vector3(0.15, BUTTON.y, BUTTON.z), "KIT", LETTERS)
+	kit = GearButton.new("kit", Vector3(0.13, BUTTON.y, BUTTON.z), "KIT", LETTERS)
 	_pot.add_part(kit, right, Vector3(-0.02, 0.0, below))
-	_print("C", Vector3(0.09, 0.0, below), GearLook.HINT, 0.016, right)
+	_print("C", Vector3(0.072, 0.0, below), GearLook.HINT, 0.016, right)
 	kit_name = _print("", Vector3(0.0, 0.0, below + 0.062), GearLook.INK, 0.017, right)
 	var wipe: WipeButton = WipeButton.new("DRUMS")
 	_pot.add_part(wipe, right, Vector3(0.04, 0.0, WING.z / 2.0 - 0.06))
 	_print(
-		WipeButton.KEY_HINT, Vector3(-0.06, 0.0, WING.z / 2.0 - 0.07), GearLook.HINT, 0.014, right
+		WipeButton.KEY_HINT, Vector3(-0.05, 0.0, WING.z / 2.0 - 0.07), GearLook.HINT, 0.014, right
 	)
-	_print(WipeButton.UNDER, Vector3(-0.06, 0.0, WING.z / 2.0 - 0.045), GearLook.INK, 0.011, right)
+	_print(WipeButton.UNDER, Vector3(-0.05, 0.0, WING.z / 2.0 - 0.045), GearLook.INK, 0.011, right)
 
 
 ## A wing on one side (-1 left, 1 right): a dark face in a candy frame on an
@@ -323,8 +323,8 @@ func _wing(side: float) -> Node3D:
 	var face: MeshInstance3D = Shapes.box(Vector3(WING.x - 0.015, 0.01, WING.z - 0.015), _face)
 	face.position = Vector3(side * WING_X, WING_Y - 0.0045, WING_Z)
 	add_child(face)
-	var arm: MeshInstance3D = Shapes.box(Vector3(0.3, 0.07, 0.2), candy)
-	arm.position = Vector3(side * (RIM_RADIUS + 0.12), WING_Y - 0.07, WING_Z)
+	var arm: MeshInstance3D = Shapes.box(Vector3(0.2, 0.07, 0.2), candy)
+	arm.position = Vector3(side * (RIM_RADIUS + 0.06), WING_Y - 0.07, WING_Z)
 	add_child(arm)
 	var on: Node3D = Node3D.new()
 	on.position = Vector3(side * WING_X, WING_Y, WING_Z)
