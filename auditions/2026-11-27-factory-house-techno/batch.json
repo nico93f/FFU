@@ -1,0 +1,66 @@
+{
+  "title": "Song factory: house and techno, made in the studio",
+  "made_by": "the song factory's validation run (house and techno)",
+  "date": "2026-11-27",
+  "about": "The song factory's first songs in two genres, each made in the studio by pressing its instruments (the laptop, the Bop Pot, the drum machine, the keyboard, the Lug) from an empty song, after researching how the genre is made: one house song and two techno songs. Each is a four-bar loop that plays for ever. Each says what was pressed, so you can make the same thing yourself. The research, the plans, every press as data (presses.json in each song's folder) and what the game lacked are in factory/categories/house and factory/categories/techno.",
+  "items": [
+    {
+      "id": "back-room-piano",
+      "kind": "song",
+      "title": "Back room piano (house)",
+      "about": "Classic piano house in G dorian at 123, the early 90s New York and Chicago kind: four on the floor, an organ bass jumping octaves between the kicks and never on a beat, a piano comping on the offbeats and pushing each chord a sixteenth early over the bar line (Gm9 to C9, the dorian 'house change'), a swung shaker, bongos, a quiet string pad. Listen for the groove first: the swing on the shaker and the hats, the bongos answering, the claps and the ghost kick pushing into the top of the loop. Made by pressing (a script did the pressing, in the real game), on the Bop Pot's skeleton, the laptop's chords, the drum machine and the keyboard. What was pressed: 1. Bop Pot: HOUSE, then BUSY 2 and back to 1: 'Four on the floor' (kick, clap on two and four, open hat on every offbeat, two bars). The first groove brings the Club kit, 122 and BOUNCY (swing 0.25). 2. Laptop: SCALE twice (dorian), KEY + seven times (C to G), the chords typed 1 4 1 4 (Gm, C, Gm, C), FASTER once (123). 3. Drum machine, bars 1 and 2 (the pot's two): HAT on the 'a' of every beat, two clicks softer (84): it chokes the open hat a sixteenth after it opens. PERC (Shaker) on every sixteenth: the offbeat plain, the 'a' three clicks softer (76), the beat five (60), the 'e' seven (44). 4. TOM's SOUND two on (Bongo), and the bongos: bar 1 on the 'a' of one (84), the 'and' of three (plain) and the 'and' of four (76); bar 2 the same with two ghosts (68) on the 'a' of two and of three. 5. LENGTH, BAR 4: bars 3 and 4 copies of 1 and 2. 6. Bar 4: CLAP on the last two sixteenths (68, 84) and a ghost KICK (60) on the very last: the push into the top. 7. LEVEL knobs: TOM (the bongos) down 9 clicks, PERC (the shaker) down 5. 8. Keyboard: LENGTH, BAR 2 (the laptop made the synth tracks four bars; two are written, then copied). BASS: SOUND back three times (Organ bass). By steps, bar 1 over Gm: G1 on the 'and' of one and two, G2 on the 'a' after each (84), G1 two steps long on the 'and' of three, Bb1 (84) on the 'e' of four and D2 two steps on its 'and'. Bar 2 over C: the same on C2 and C3, then Bb1 and A1 stepping down to the G. 9. KEYS: SOUND on three times (Piano house). Gm9 is the keys Bb3 D4 F4 A4, C9 is Bb3 D4 E4 G4. Bar 1: Gm9 on the 'a' of one (84, two steps), the 'and' of two (100, three steps) and the 'and' of three (84, two), and C9 pushed onto the 'and' of four (100, four steps, held over the bar line). Bar 2: C9 the same, a short ghost C9 on beat four (68, one step), and Gm9 pushed onto its 'and' of four. 10. LEAD: SOUND back 30 times (Silk pad). Step 1 of bar 1: D5 F5 A5, of bar 2: D5 E5 G5, velocity 72, a bar long. 11. LENGTH, BAR 4: bars 3 and 4 copies of 1 and 2. 12. The mix, on each track's first page: BASS LEVEL up 6, DUCK up 5; KEYS LEVEL down 3; LEAD LEVEL down 15. 13. PLAY.",
+      "audio": [
+        "back-room-piano.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/back-room-piano.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "House"
+    },
+    {
+      "id": "third-shift",
+      "kind": "song",
+      "title": "Third shift (techno)",
+      "about": "Hypnotic techno in F minor at 130: a reese bass rolling in the three sixteenths after every kick, ducked; sixteenth hats (the soft ones at 50 % chance, so no two bars are alike), an offbeat open hat and a ride; a clave every third sixteenth, sliding against the bar and lining up again only after four; one Fm9 dub stab drowned in the echo, its filter opening and closing over the loop; a drone. A plays it with a dub master the studio cannot set (more echo repeats, a longer, darker reverb). Made by pressing the drum machine, the keyboard and the laptop. What was pressed: 1. Laptop: SCALE once (C minor), KEY + five times (F minor). The progression stays one bar of chord 1, Fm. 2. Drum machine: KIT two clicks back (Warehouse), TEMPO up 30 clicks (130). 3. Bar 1 (the pattern is one bar): KICK on every beat. CLAP on two and four. OPEN HAT on every offbeat (steps 3, 7, 11, 15 counting from 1). HAT on the other twelve sixteenths: the 'a' of each beat plain, the beat four clicks softer (68), the 'e' seven clicks softer (44). RIDE on the eighths: the offbeats plain, the beats five clicks softer (60). Then in the CHANCE view the four 'e' hats pressed twice each (50 %). 4. LENGTH, BAR 4: four bars, each a copy of bar 1. 5. PERC (the clave) on every third sixteenth across the four bars: bar 1 steps 4 7 10 13 16, bar 2 steps 3 6 9 12 15, bar 3 steps 2 5 8 11 14, bar 4 steps 1 4 7 10 13 16 (counting from 1). 6. Bar 4: SNARE on the last four sixteenths, rising (52, 68, 84, plain), the last two pressed once in the REPEAT view (x2). TOM on the last eighth of bar 2 and the 'a' of beat three in bar 3 (76). 7. Sounds and mix, on each voice's knobs: CYMBAL's SOUND one on (House ride), PERC's SOUND one back (Clave), KICK's TUNE two back (about F1). 8. PERC's mix page: ECHO up 15 clicks, PAN 8 right. 9. LEVEL knobs: PERC down 12 clicks, CLAP down 5, CYMBAL down 3, TOM up 15, SNARE up 9, OPEN HAT up 8. 10. Keyboard, BASS: SOUND on 18 times (Rolling reese). By steps in bar 1: F1 on the 'and' of every beat at velocity 100, then VELOCITY down four clicks (84) and F1 on the 'e' and the 'a' of every beat. 11. KEYS: SOUND on 17 times (Dub chord). Step 4 of bar 1: VELOCITY up to 100 and the keys Ab3 C4 Eb4 G4 (Fm9 without its root). 12. LENGTH, BAR 4: the bass and the stab copied into four bars. 13. Variations by steps. BASS: the last beat of bar 2 from F1 to Ab1; bar 4's last beat Eb2, C2, Ab1. KEYS: a second stab at 84 on step 11 of bar 2, two more on steps 12 and 15 of bar 4. 14. LEAD: SOUND back 28 times (Drift pad). Step 1 of bar 1: VELOCITY 72, LENGTH 64, the keys F4 and C5: a drone through all four bars. 15. The knobs (KNOBS < > to the page): KEYS' LFO SYNC one on (4 bars), its LFO FILTER up 12 clicks, its CUTOFF down 2: the stab opens and closes over the loop. BASS: LEVEL up 6, DUCK up 15. KEYS: DUCK up 10. LEAD: LEVEL down 13, DUCK up 20. 16. PLAY.",
+      "audio": [
+        "third-shift.mp3",
+        "third-shift-dub-master.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/third-shift.json",
+      "replaces": null,
+      "tags": [
+        "techno",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "Techno"
+    },
+    {
+      "id": "squelch",
+      "kind": "song",
+      "title": "Squelch (techno)",
+      "about": "Acid techno in E minor at 133: a 909-style beat, the Lug's sub holding the root and pumping under the kick, and an acid line written note by note on the keyboard, with accents and slides, its resonant filter sweeping open and shut over four bars while the notes repeat every two. Listen for the line's 'talk' on the accents and the glides out of the long notes. Made by pressing the drum machine, the keyboard, the Lug and the laptop. What was pressed: 1. Laptop: SCALE once (C minor), KEY + four times (E minor). One bar of chord 1, Em. 2. Drum machine: KIT six clicks back (Club), TEMPO up 33 (133). Bar 1: KICK on every beat, CLAP on two and four, OPEN HAT on every offbeat, HAT on the 'e' of every beat five clicks soft (60) and on the 'a' plain. 3. In the CHANCE view the four soft hats pressed once each (75 %). 4. LENGTH, BAR 4. Then CYMBAL (the Crash) on the first step of bar 1, and bar 4's CLAP on its last two sixteenths (76, plain). 5. Keyboard, LEAD: SOUND on 19 times (Acid line), OCTAVE down once, LENGTH, BAR 2. By steps, two bars of sixteenths round E2 (velocity 84, one step), the accents at 124, and the slides: G2 on the 'and' of two and D3 on the 'a' of three held two steps, so the next note glides out of them. Bar 1: E2 E2 E3! E2 - E2 G2~ A2 | E2 - E3! D3~ B2 G2! E2 E3. Bar 2: E2 E2 E3! E2 - E2 G2~ A2 | G2 G2! - A2~ B2 D3!~ E3 D3. Then LENGTH, BAR 4. 6. Lug: HOLD (the root, the whole bar), OCTAVE down (E1), THE KNOB forty clicks towards SUB (all the way), PUMP twice (it was lit at the empty song's 0.4: off, then on at its own 0.6). 7. Keyboard, the line: on LEAD, CUTOFF up 5 clicks (about 600 Hz), LFO FILTER up 5 (2 octaves: the sweep over four bars opens wider), LEVEL down 3. BASS (the Lug's sub): LEVEL down 15, felt more than heard. 8. Drum machine: CLAP's LEVEL down 3. PLAY.",
+      "audio": [
+        "squelch.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/squelch.json",
+      "replaces": null,
+      "tags": [
+        "techno",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "Techno"
+    }
+  ]
+}
