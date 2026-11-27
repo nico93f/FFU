@@ -293,9 +293,10 @@ var _falling: float = 0.0
 
 
 ## With `design` (an alien from the lab, see `AlienFiles.make`) it takes that
-## body and dance; without, the kit's own for `from_seed`.
-func _init(from_seed: int, design: AlienDesign = null) -> void:
-	super(design.recipe() if design != null else CreatureMaker.random(from_seed))
+## body and dance; without, the kit's own for `from_seed`, dressed by the
+## odds of where it is (`dress`: the plain ones if none are given).
+func _init(from_seed: int, design: AlienDesign = null, dress: ItemRanges = null) -> void:
+	super(design.recipe() if design != null else CreatureMaker.random(from_seed, null, dress))
 	self_driven = false
 	style = design.style() if design != null else DanceStyle.random(from_seed)
 	dance = Dance.new(style, recipe)

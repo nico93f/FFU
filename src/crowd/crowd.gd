@@ -187,6 +187,10 @@ var crowd_seed: int = 0
 var plan: GuestFloor = GuestFloor.new()
 ## Where the music comes from: many of them face it.
 var stage: Vector3 = Vector3.INF
+## What its guests wear: a party's odds, nearly everybody dressed (a crowd
+## somewhere else would be handed `ItemRanges.new()`, one in five). Set
+## before it is populated.
+var dress: ItemRanges = ItemRanges.party()
 ## Whom they notice. Found by itself if nobody says.
 var player: Node3D = null
 ## What is added to every alien's glow right now.
@@ -307,7 +311,7 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 	)
 	var near: Array[bool] = split.start_near(spots, seen_from)
 	for index: int in count:
-		var alien: Alien = Alien.new(seeds[index])
+		var alien: Alien = Alien.new(seeds[index], null, dress)
 		if not near[index]:
 			split.put_away(alien)
 		alien.stage = stage
@@ -366,7 +370,7 @@ func put_back() -> void:
 ## lands, finds itself a free spot on the dance floor (or anywhere in the
 ## hall if the floor is full), walks there and dances. Returns it.
 func invite(at: Vector3) -> Alien:
-	var alien: Alien = Alien.new(_guest_dice.randi_range(1, 999999))
+	var alien: Alien = Alien.new(_guest_dice.randi_range(1, 999999), null, dress)
 	alien.stage = stage
 	alien.ground = plan.ground
 	add_child(alien)

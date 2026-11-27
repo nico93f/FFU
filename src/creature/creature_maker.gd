@@ -12,7 +12,11 @@ extends RefCounted
 const TOUCHING: float = 0.9
 
 
-static func random(seed: int, ranges: CreatureRanges = null) -> CreatureRecipe:
+## What it wears comes by `dress`, the odds of where it is (`ItemRanges`; the
+## plain ones if none are given).
+static func random(
+	seed: int, ranges: CreatureRanges = null, dress: ItemRanges = null
+) -> CreatureRecipe:
 	if ranges == null:
 		ranges = CreatureRanges.new()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -33,7 +37,7 @@ static func random(seed: int, ranges: CreatureRanges = null) -> CreatureRecipe:
 	recipe.twitchy = _in(rng, ranges.twitchy)
 	# What it wears comes from dice of its own, after everything else: the
 	# body is what the seed always gave.
-	recipe.worn = ItemMaker.random(seed)
+	recipe.worn = ItemMaker.random(seed, dress)
 	return recipe
 
 

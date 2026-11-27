@@ -11,10 +11,22 @@ extends RefCounted
 ## - a bag, `[a, a, b]`, or a range, `Vector2(least, most)`, as in
 ##   `CreatureRanges`.
 ##
-## With the odds below, about one alien in five wears something, and an item
-## with a shiny, glowing, neon or lit finish turns up about once in a crowd
-## of a hundred. `ItemMaker.random(seed, ranges)` takes one of these of your
-## own for a different crowd (a party where everyone wears a crown).
+## Where an alien is decides how dressed it is. `ItemRanges.new()` has the
+## plain odds below, for anywhere that does not say otherwise: about one
+## alien in five wears something, and an item with a shiny, glowing, neon or
+## lit finish turns up about once in a hundred aliens. `ItemRanges.party()`
+## is the dance floor's: nearly everybody dressed, most in two or three
+## things (the party's crowd, `Crowd.dress`). The odds of each finish are the
+## same everywhere, so a rare finish is as rare per item; more items make one
+## turn up more often. `ItemMaker.random(seed, ranges)` takes odds of your
+## own for another place (a party where everyone wears a crown).
+
+## The odds on the dance floor (the user, on seeing P1: "in the party they
+## should be mostly with one or more cosmetics"): nine in ten dressed, and of
+## those, one thing a quarter of the time, two or three mostly, now and then
+## four (never two in one place).
+const PARTY_WEAR: float = 0.9
+const PARTY_HOW_MANY: Array[int] = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4]
 
 ## How often an alien wears anything at all.
 var wear_chance: float = 0.2
@@ -170,3 +182,24 @@ var bulb_backs: Array[Color] = [
 	Color(0.15, 0.2, 0.6),
 	Color(1.0, 0.75, 0.2),
 ]
+
+
+## The party's odds: everything as above but how often and how much.
+static func party() -> ItemRanges:
+	var made: ItemRanges = ItemRanges.new()
+	made.wear_chance = PARTY_WEAR
+	made.how_many = PARTY_HOW_MANY.duplicate()
+	return made
+
+
+## The same odds, to change without changing these.
+func copy() -> ItemRanges:
+	var made: ItemRanges = ItemRanges.new()
+	for property: Dictionary in get_property_list():
+		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var value: Variant = get(property["name"])
+			made.set(
+				property["name"],
+				value.duplicate() if value is Array or value is Dictionary else value
+			)
+	return made
