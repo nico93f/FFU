@@ -20,8 +20,6 @@ const SPRING_SPEED: float = 30.0
 const SPRING_DAMPING: float = 0.16
 ## How it bulges out as it goes flat: 1 keeps its volume.
 const BULGE: float = 0.8
-## A spot on a mushroom's cap.
-const SPOT: Color = Color(1.0, 0.96, 0.88)
 
 ## The dome's radius and height, unsquashed.
 var radius: float
@@ -71,8 +69,7 @@ func _init(
 	cap.material_override = _material
 	cap.scale = Vector3(1.0, height / radius, 1.0)
 	_dome.add_child(cap)
-	if stem > 0.0:
-		_spots(cap)
+	_material.set_shader_parameter(&"spots", 1.0 if stem > 0.0 else 0.0)
 	# Its name across the top, and under it, towards the player, its key.
 	var lines: PackedStringArray = text.split("\n")
 	for line: int in lines.size():
@@ -139,21 +136,3 @@ func bump(amount: float) -> void:
 ## How flat it is right now, 1 at rest: for tests.
 func squash() -> float:
 	return _squash
-
-
-func _spots(cap: MeshInstance3D) -> void:
-	var paint: StandardMaterial3D = Shapes.paint(SPOT, 0.3, 0.35)
-	for index: int in 6:
-		var turn: float = index * TAU / 6.0 + 0.3
-		var up: float = 0.45 if index % 2 == 0 else 0.75
-		var spot: MeshInstance3D = Shapes.sphere(radius * 0.17, paint)
-		var out: Vector3 = Vector3(cos(turn) * cos(up), sin(up), sin(turn) * cos(up))
-		# Lying on the cap: flat along the way out of it.
-		var across: Vector3 = out.cross(Vector3.UP).normalized()
-		spot.basis = Basis(across, out * 0.35, across.cross(out))
-		spot.position = out * radius * 0.98
-		cap.add_child(spot)
-	var top: MeshInstance3D = Shapes.sphere(radius * 0.2, paint)
-	top.position = Vector3(0.0, radius * 0.99, 0.0)
-	top.scale = Vector3(1.0, 0.3, 1.0)
-	cap.add_child(top)

@@ -181,6 +181,17 @@ func test_holding_a_blob_and_turning_busy_changes_only_that_sound() -> void:
 	_key(KEY_2)
 	check(await _landed(), "BUSY 2 with nothing held")
 	_check_groove([2, 2, 2, 2], "turns every blob")
+	# Two blobs turned a few frames apart in the same bar both land: the
+	# first is not forgotten while the second is on its way.
+	_key(KEY_A, true)
+	_key(KEY_4)
+	_key(KEY_A, false)
+	await _frames(5)
+	_key(KEY_D, true)
+	_key(KEY_1)
+	_key(KEY_D, false)
+	check(await _landed(), "both land")
+	_check_groove([4, 2, 1, 2], "BOOM at 4 and TSS at 1")
 
 
 func test_a_hit_changed_on_the_drum_machine_makes_the_beat_its_own() -> void:
@@ -265,9 +276,9 @@ func test_feel_style_and_kit_land_on_the_bar_line() -> void:
 	_key(KEY_Z)
 	eq(_writer.feel, 1, "Z steps FEEL")
 	_key(KEY_X)
-	eq(_writer.style, 0, "X steps STYLE, round to the first")
+	eq(_writer.style, 2, "X steps STYLE: the one after HOUSE")
 	check(await _landed(), "they land together")
-	_check_groove([3, 3, 3, 3], "LO-FI's BUSY 3")
+	_check_groove([3, 3, 3, 3], "its BUSY 3")
 
 	# A song that is loaded again is recognised: the pot knows its grooves.
 	_writer.levels = PackedInt32Array([1, 1, 1, 1])

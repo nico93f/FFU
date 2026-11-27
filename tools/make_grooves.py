@@ -241,14 +241,149 @@ style(
     ],
 )
 
+# ============================================================================
+# BOOM BAP: 90 BPM on the Punchy kit, swung, everything harder than lo-fi.
+# The word itself is the groove: the kick on one ("boom"), the snare on two
+# ("bap"), the kick twice round three ("boom boom"), the snare on four. The
+# percussion is a conga (a bongo, in the kit), answering the snare.
+# ============================================================================
+
+style(
+    "boombap", "BOOM BAP", "Punchy", 90, 1,
+    [feel(0.0), feel(0.32), feel(0.32, {"snare": 0.07, "clap": 0.07})],
+    [
+        # Boom, bap, boom boom, bap: kick on one, three and the and of three,
+        # a cracking snare on two and four, straight eighths on the hat.
+        groove(
+            1, "Boom bap", "boom, bap, boom boom, bap",
+            kick=hits("9.......9.8....."),
+            snare=hits("....X.......X..."),
+            hat=hits("6.4.6.4.6.4.6.4."),
+        ),
+        # The kick jumps the and of two in the second bar, the hat leans on
+        # the offbeats (the head nods there), and a bongo answers on the and
+        # of four.
+        groove(
+            2, "Neck snap", "the hat on the offbeats, a bongo answers",
+            kick=hits("9.......9.8.....", "9.....7.9.8....."),
+            snare=hits("....X.......X..."),
+            hat=hits("4.6.4.6.4.6.4.6."),
+            perc=hits("..............5."),
+        ),
+        # Ghost notes before three and at the end of the second bar, the
+        # kick skipping on the and of one, an open hat closing the phrase,
+        # the bongo talking more.
+        groove(
+            3, "Ghost in the crate", "ghost snares, an open hat, the bongo talks",
+            kick=hits("9.....8.9.8.....", "9.6.....9.8...6."),
+            snare=hits("....X..2....X...", "....X......2X..2", chance={7: 70, 27: 60, 31: 60}, nudge={7: 6, 27: 6}),
+            hat=hits("4.6.4.6.4.6.4.6.", "4.6.4.6.4.6.4..."),
+            open_hat=hits("................", "..............7."),
+            perc=hits("......4.......5.", "...3..4.......5."),
+        ),
+        # Sixteenths on the hat with the offbeats on top, a clap doubling the
+        # backbeat, ghosts all over the snare, the bongo playing a pattern.
+        groove(
+            4, "In the pocket", "sixteenth hats, a clap on the backbeat, ghosts",
+            kick=hits("9..6..8.9.8.....", "9.6.....9.8..6..", chance={3: 75}),
+            snare=hits("....X..2.2..X...", "....X..2....X..2", chance={7: 70, 9: 55, 23: 70, 31: 60}),
+            clap=hits("....5.......5..."),
+            hat=hits("5365536553655365", "53655365536553..", chance={1: 80, 9: 80, 17: 80, 25: 80}),
+            open_hat=hits("................", "..............7."),
+            perc=hits("..3...4...3...5.", "..3...4..3.3..5."),
+        ),
+        # The digger's favourite: doubled kicks, open hats breathing at the
+        # end of both bars, and a tom rolling down into the top of the loop.
+        groove(
+            5, "Crate digger", "doubled kicks, open hats, a tom roll",
+            kick=hits("9.6...8.9.8..6..", "9..6..8.9.8...6.", chance={2: 75, 19: 75}),
+            snare=hits("....X..2.2..X...", "....X..2.2..X...", chance={7: 70, 9: 55, 23: 70, 25: 55}),
+            clap=hits("....5.......5..."),
+            hat=hits("53655365536553..", "536553655365...."),
+            open_hat=hits("..............7.", "............7..."),
+            perc=hits("..3...4...3...5.", "..3...4..3.3.5.."),
+            tom=hits("................", ".............765"),
+        ),
+    ],
+)
+
+# ============================================================================
+# BREAKS: 100 BPM on the Break kit, nearly straight. The kick that skips on
+# the and of one, the snare on two and four with the ghosts of the old funk
+# breaks round it, and at the top the break everybody knows.
+# ============================================================================
+
+style(
+    "breaks", "BREAKS", "Break", 100, 0,
+    [feel(0.0), feel(0.18), feel(0.18, {"snare": 0.06, "clap": 0.06})],
+    [
+        # The skeleton of every break: the kick on one and its echo on the
+        # and of one, the snare on two and four, the kick again on the and
+        # of three.
+        groove(
+            1, "Breakbeat", "one and the and, snare, the and of three",
+            kick=hits("9.9.......9....."),
+            snare=hits("....9.......9..."),
+            hat=hits("6.4.6.4.6.4.6.4."),
+        ),
+        # The second bar doubles the kick on three, a ghost pushes into the
+        # top, a conga on the offbeats of two and four.
+        groove(
+            2, "Two step", "the kick doubles, a ghost, a conga",
+            kick=hits("9.9.......9.....", "9.9.......99...."),
+            snare=hits("....9.......9...", "....9.......9..2", chance={31: 65}),
+            hat=hits("7.4.6.4.7.4.6.4."),
+            perc=hits("......3.......3."),
+        ),
+        # Ghosts round the backbeat, an open hat at the end of the phrase,
+        # the conga moving.
+        groove(
+            3, "Ghost break", "ghosts round the backbeat, an open hat",
+            kick=hits("9.9.......99....", "9.9.......9..6.."),
+            snare=hits("....9..2....9..2", "....9..2.2..9...", chance={7: 75, 15: 65, 23: 75, 25: 60}),
+            hat=hits("7.4.6.4.7.4.6.4.", "7.4.6.4.7.4.6..."),
+            open_hat=hits("................", "..............7."),
+            perc=hits("......3...4...3.", "......3...4...3."),
+        ),
+        # The break: kick on one and the and of one, a snare on two, the
+        # last sixteenth of two and the and of three, the kick twice round
+        # three, the snare on four and its last sixteenth; eighths over it.
+        groove(
+            4, "Amen", "the break everybody knows",
+            kick=hits("9.9.......99....", "9.9.......9..6.."),
+            snare=hits("....9..5.6..9..5", "....9..5.6..9..5"),
+            clap=hits("....4.......4..."),
+            hat=hits("7.5.7.5.7.5.7.5.", "7.5.7.5.7.5.7..."),
+            open_hat=hits("................", "..............8."),
+            perc=hits("..3...3...3...3.", "..3...3...3.3.3."),
+        ),
+        # The funk, at the top: sixteenths on the hat, the snare ghosting
+        # between, a clap on the backbeat, the kick stepping on the and of
+        # two, the conga and a tom answering.
+        groove(
+            5, "Funky drummer", "sixteenth hats, ghosts between, the kick steps",
+            kick=hits("9.9...6...9..6..", "9.9...6...99...."),
+            snare=hits("....9..2.2.29..2", "....9..2.2..9.2.", chance={7: 75, 9: 60, 11: 55, 15: 70, 23: 75, 25: 60, 30: 65}),
+            clap=hits("....4.......4..."),
+            hat=hits("6363636363636363", "63636363636363.."),
+            open_hat=hits("................", "..............7."),
+            perc=hits("......3...4...3.", "...3..3...4...3."),
+            tom=hits("................", "...........5...."),
+        ),
+    ],
+)
+
 
 # --- checking ----------------------------------------------------------------
 
 
 def check(book: dict) -> None:
     """What the pot relies on: two bars, steps in range, one hit a step and
-    voice, and no closed hat on a step where the open hat is (it would choke
+    voice, the backbeat on two and four at every BUSY (so that blobs at
+    different BUSYs still play together), every BUSY busier than the one
+    before, and no closed hat on a step where the open hat is (it would choke
     it at once)."""
+    busier = 0
     for item in book["grooves"]:
         name = f"{book['title']} {item['busy']} {item['name']}"
         for voice, notes in item["notes"].items():
@@ -256,6 +391,11 @@ def check(book: dict) -> None:
             assert len(steps) == len(set(steps)), f"{name}: two {voice} hits on one step"
             assert all(0 <= step < BARS * STEPS for step in steps), f"{name}: {voice} out of the bars"
             assert all(1 <= note[1] <= 127 for note in notes), f"{name}: {voice} velocity"
+        backbeat = {note[0] for drum in ("snare", "clap") for note in item["notes"].get(drum, [])}
+        assert {4, 12, 20, 28} <= backbeat, f"{name}: the backbeat moved"
+        count = sum(len(notes) for notes in item["notes"].values())
+        assert count > busier, f"{name}: {count} hits is no busier than the BUSY before ({busier})"
+        busier = count
         closed = {note[0] for note in item["notes"].get("hat", [])}
         opened = {note[0] for note in item["notes"].get("open_hat", [])}
         assert not closed & opened, f"{name}: the closed hat chokes the open hat on {sorted(closed & opened)}"
@@ -296,6 +436,8 @@ SONG_OWNED = {"pan": 0, "duck": 0, "mute": 0, "swing": 0, "offset": 0}
 MASTERS = {
     "lofi": {"reverb_time": 1.6, "reverb_damp": 0.6, "reverb_level": 0.6, "tape_wow": 0.2, "tape_flutter": 0.12, "tape_drive": 0.25, "tape_hiss": 0.08, "tape_crackle": 0.08, "cutoff": 9000},
     "house": {"reverb_time": 1.4, "reverb_damp": 0.5, "reverb_level": 0.6},
+    "boombap": {"reverb_time": 1.2, "reverb_damp": 0.6, "reverb_level": 0.5, "tape_drive": 0.2, "tape_hiss": 0.04},
+    "breaks": {"reverb_time": 1.2, "reverb_damp": 0.5, "reverb_level": 0.5},
 }
 
 

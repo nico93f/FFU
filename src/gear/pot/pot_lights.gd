@@ -20,7 +20,9 @@ const MUSHROOM: Color = Color(1.0, 0.3, 0.14)
 ## How brightly a blob glows: out, in and quiet, and how much its sound adds.
 const OUT: float = 0.05
 const IN: float = 0.32
-const FLARE: float = 1.8
+const FLARE: float = 1.1
+## How much the candy of the pot glows with the kick.
+const KICK_GLOW: float = 0.22
 ## A hit of its sound jiggles a blob when its level jumps by this much.
 const JUMP: float = 0.18
 ## How brightly a lens of a ring glows for a hit, from the softest to the
@@ -29,6 +31,8 @@ const SOFT: float = 0.25
 const HARD: float = 1.1
 const PASSING: float = 1.6
 const MUTED: float = 0.22
+## How hard the blobs a groove lands in jump.
+const LANDING: float = 0.9
 
 ## How long lighting everything took last frame, in millionths of a second,
 ## smoothed.
@@ -40,6 +44,11 @@ var _hits: PackedFloat32Array = PackedFloat32Array()
 var _colours: PackedVector3Array = PackedVector3Array()
 var _pips: PackedColorArray = PackedColorArray()
 var _loud: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+## The hardest hit written on each step of the bar each ring shows, which
+## bar that is, and whether the song changed since they were read.
+var _written: PackedInt32Array = PackedInt32Array()
+var _written_bar: PackedInt32Array = PackedInt32Array([-1, -1, -1, -1])
+var _written_changed: bool = true
 var _clock: float = 0.0
 
 
@@ -49,6 +58,9 @@ func _init(pot: BopPot, body: PotBody) -> void:
 	_hits.resize(ROWS * STEPS)
 	_colours.resize(ROWS)
 	_pips.resize(GrooveBook.LEVELS * PotWriter.BLOBS)
+	pot.writer.landed.connect(_on_landed)
+	pot.music.song_changed.connect(_on_song_changed)
+	_written.resize(PotWriter.BLOBS * STEPS)
 
 
 func _process(delta: float) -> void:
@@ -66,11 +78,13 @@ func _process(delta: float) -> void:
 		var loud: float = 0.0
 		for track: int in tracks:
 			loud = maxf(loud, music.level(music.song.tracks[track].id))
-		_light_blob(blob, color, loud, breathe)
-		_light_ring(blob, tracks, color)
+		var heard: bool = _pot.writer.is_in(blob)
+		_light_blob(blob, color, loud, breathe, heard)
+		_light_ring(blob, tracks, color, heard)
 		_light_pips(blob, color, breathe)
 		mixed += color * loud
 		loud_all += loud
+	_written_changed = false
 	_light_clock()
 	_body.rings.set_shader_parameter(&"hits", _hits)
 	_body.rings.set_shader_parameter(&"colours", _colours)
@@ -81,19 +95,19 @@ func _process(delta: float) -> void:
 	_body.floor_lights.set_shader_parameter(&"lights", _pips)
 	_light_controls(breathe)
 	var kick: float = music.level(Track.KICK)
-	_body.candy.emission_energy_multiplier = 0.05 + kick * 0.7
+	_body.candy.emission_energy_multiplier = 0.03 + kick * KICK_GLOW
 	if loud_all > 0.0:
 		_body.glow.light_color = mixed / loud_all
 	_body.glow.light_energy = minf(loud_all, 1.5) * 0.35
 	cost_usec = lerpf(cost_usec, Time.get_ticks_usec() - started, 0.05)
 
 
-func _light_blob(blob: int, color: Color, loud: float, breathe: float) -> void:
+func _light_blob(blob: int, color: Color, loud: float, breathe: float, heard: bool) -> void:
 	var writer: PotWriter = _pot.writer
 	var dome: PotBlob = _body.blobs[blob]
 	var glow: float = IN + loud * FLARE
 	var grey: float = 0.0
-	if not writer.is_in(blob):
+	if not heard:
 		glow = OUT
 		grey = 0.55 if writer.is_empty(blob) else 1.0
 	if writer.is_due(blob):
@@ -106,23 +120,18 @@ func _light_blob(blob: int, color: Color, loud: float, breathe: float) -> void:
 
 
 ## A blob's ring: the bar of its loop that is going round, a lens a step,
-## lit as hard as its loudest hit there.
-func _light_ring(blob: int, tracks: Array[int], color: Color) -> void:
+## lit as hard as its loudest hit there. What is written there is read
+## again only when the song changes or the bar does.
+func _light_ring(blob: int, tracks: Array[int], color: Color, heard: bool) -> void:
 	var music: SongPlayer = _pot.music
-	var song: Song = music.song
-	var heard: bool = _pot.writer.is_in(blob)
 	var bar: int = music.track_step(tracks[0]) / STEPS if music.playing else 0
 	var playing: int = music.track_step(tracks[0]) % STEPS if music.playing else -1
 	var loud: float = _loud[blob]
 	_colours[blob] = Vector3(color.r, color.g, color.b)
+	if _written_changed or _written_bar[blob] != bar:
+		_read_bar(blob, tracks, bar)
 	for column: int in STEPS:
-		var hardest: int = 0
-		for track: int in tracks:
-			var drum: Track = song.tracks[track]
-			var step: int = (bar * STEPS + column) % maxi(drum.length, 1)
-			var note: Note = drum.note_at(step)
-			if note != null:
-				hardest = maxi(hardest, note.velocity)
+		var hardest: int = _written[blob * STEPS + column]
 		var lit: float = 0.0
 		if hardest > 0:
 			lit = lerpf(SOFT, HARD, pow(hardest / float(Note.MAX_VELOCITY), 1.5))
@@ -191,3 +200,28 @@ func _light_controls(breathe: float) -> void:
 		_body.own.text = says
 	_body.own.modulate = Gear.WARN.lerp(Color.WHITE, breathe * 0.4) if own else GearLook.INK
 	_body.knob.tint = Color(1.0, 0.85, 0.6) if not own else Gear.WARN
+
+
+## A groove has landed, on the bar line: the blobs it came into jump, as if
+## they had swallowed it.
+func _on_landed(blobs: int) -> void:
+	for blob: int in PotWriter.BLOBS:
+		if blobs & (1 << blob) != 0:
+			_body.blobs[blob].bump(LANDING)
+
+
+func _read_bar(blob: int, tracks: Array[int], bar: int) -> void:
+	var song: Song = _pot.music.song
+	_written_bar[blob] = bar
+	for column: int in STEPS:
+		var hardest: int = 0
+		for track: int in tracks:
+			var drum: Track = song.tracks[track]
+			var note: Note = drum.note_at((bar * STEPS + column) % maxi(drum.length, 1))
+			if note != null:
+				hardest = maxi(hardest, note.velocity)
+		_written[blob * STEPS + column] = hardest
+
+
+func _on_song_changed() -> void:
+	_written_changed = true

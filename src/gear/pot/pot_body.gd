@@ -36,8 +36,8 @@ const BLOB_TURNS: Array[float] = [PI, 1.5 * PI, 0.0, 0.5 * PI]
 ## The lights that show a blob's BUSY, a crown round its foot on the side
 ## away from the knob: how far out from its middle, and how far apart
 ## (radians round it).
-const PIP_OUT: float = 0.142
-const PIP_APART: float = 0.27
+const PIP_OUT: float = 0.168
+const PIP_APART: float = 0.24
 const KNOB_RADIUS: float = 0.064
 const KNOB_HEIGHT: float = 0.03
 const NUMBERS_AT: float = 0.106
@@ -83,6 +83,7 @@ var candy: StandardMaterial3D
 var glow: OmniLight3D
 
 var _pot: BopPot
+var _face: StandardMaterial3D = Shapes.paint(WING_FACE, 0.0, 0.6)
 
 
 func _init(pot: BopPot) -> void:
@@ -93,6 +94,11 @@ func _init(pot: BopPot) -> void:
 	_build_knob()
 	_build_wings()
 	_build_fill()
+	# Drawn cheaply: the candy all one mesh, the wings' faces another, and
+	# only what is big enough to see casting a shadow.
+	_merge(candy)
+	_merge(_face)
+	_no_small_shadows(self)
 
 
 ## A point on the floor of the pot at a turn clockwise from twelve o'clock
@@ -265,7 +271,7 @@ func _build_knob() -> void:
 		var at: Vector3 = on_floor(turn, NUMBERS_AT, 0.001)
 		_print("%d" % (index + 1), at, GearLook.INK, 0.017)
 	# What it is, under it: BUSY, or OWN while a blob plays its own beat.
-	own = _print("BUSY", on_floor(PI, NUMBERS_AT - 0.012, 0.001), GearLook.INK, 0.014)
+	own = _print("BUSY", on_floor(PI, NUMBERS_AT - 0.01, 0.001), GearLook.INK, 0.017)
 
 
 ## FEEL and PLAY on the left wing; STYLE, KIT and the red button on the
@@ -314,9 +320,7 @@ func _wing(side: float) -> Node3D:
 	var frame: MeshInstance3D = Shapes.box(WING + Vector3(0.03, 0.0, 0.03), candy)
 	frame.position = Vector3(side * WING_X, WING_Y - WING.y / 2.0 - 0.004, WING_Z)
 	add_child(frame)
-	var face: MeshInstance3D = Shapes.box(
-		Vector3(WING.x - 0.015, 0.01, WING.z - 0.015), Shapes.paint(WING_FACE, 0.0, 0.6)
-	)
+	var face: MeshInstance3D = Shapes.box(Vector3(WING.x - 0.015, 0.01, WING.z - 0.015), _face)
 	face.position = Vector3(side * WING_X, WING_Y - 0.0045, WING_Z)
 	add_child(face)
 	var arm: MeshInstance3D = Shapes.box(Vector3(0.3, 0.07, 0.2), candy)
@@ -345,3 +349,44 @@ func _print(text: String, at: Vector3, color: Color, height: float, onto: Node3D
 	label.position = at + Vector3.UP * GearLook.PRINT_LIFT
 	onto.add_child(label)
 	return label
+
+
+## Every piece of the pot made of one material, as one mesh: one thing to
+## draw instead of a dozen.
+func _merge(material: Material) -> void:
+	var tool: SurfaceTool = SurfaceTool.new()
+	var found: int = 0
+	for child: Node in get_children():
+		var piece: MeshInstance3D = child as MeshInstance3D
+		if piece == null or piece.material_override != material:
+			continue
+		for surface: int in piece.mesh.get_surface_count():
+			tool.append_from(piece.mesh, surface, piece.transform)
+		remove_child(piece)
+		piece.free()
+		found += 1
+	if found == 0:
+		return
+	var whole: MeshInstance3D = MeshInstance3D.new()
+	whole.mesh = tool.commit()
+	whole.material_override = material
+	add_child(whole)
+
+
+## Lettering, the buttons on the wings, the floor and the wall cast no
+## shadow: they lie flat, and every shadow is the whole thing drawn again.
+static func _no_small_shadows(node: Node) -> void:
+	for child: Node in node.get_children():
+		var drawn: GeometryInstance3D = child as GeometryInstance3D
+		var flat: bool = (
+			child is Label3D
+			or node is GearButton
+			or (
+				child.get_parent() is PotBody
+				and drawn != null
+				and drawn.material_override is ShaderMaterial
+			)
+		)
+		if drawn != null and flat:
+			drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_no_small_shadows(child)

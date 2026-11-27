@@ -22,8 +22,9 @@ extends RefCounted
 ## the drum machine shows; whatever the drum machine changes, the pot shows
 ## as the beat's own, until BUSY is turned and the pot writes again.
 
-## Something of the pot's has been heard taking over.
-signal landed
+## Something of the pot's has been heard taking over: `blobs` has a bit for
+## each blob whose notes it brought.
+signal landed(blobs: int)
 
 ## What a blob's drums are playing, besides a BUSY of 1 to 5.
 const EMPTY: int = 0
@@ -61,6 +62,8 @@ var _flight_tempo: float = 0.0
 var _mutes: Dictionary[int, bool] = {}
 ## What each blob plays, read from the song when it is next asked for.
 var _heard: PackedInt32Array = PackedInt32Array([EMPTY, EMPTY, EMPTY, EMPTY])
+## The drum tracks of each blob, as `tracks_of` gives them.
+var _tracks: Array[Array] = []
 var _stale: bool = true
 
 
@@ -176,13 +179,18 @@ func bring_in(blob: int) -> void:
 
 
 ## The drum tracks a blob plays, as indices into the song's tracks.
+## Every song has the engine's tracks in the engine's order, so this is
+## worked out once.
 func tracks_of(blob: int) -> Array[int]:
-	var found: Array[int] = []
-	for drum: StringName in GrooveBook.BLOBS[blob]:
-		var index: int = music.song.track_index(drum)
-		if index >= 0:
-			found.append(index)
-	return found
+	if _tracks.is_empty():
+		for each: int in BLOBS:
+			var found: Array[int] = []
+			for drum: StringName in GrooveBook.BLOBS[each]:
+				var index: int = music.song.track_index(drum)
+				if index >= 0:
+					found.append(index)
+			_tracks.append(found)
+	return _tracks[blob]
 
 
 ## What a blob's drums play now: a BUSY of 1 to 5, `EMPTY` or `OWN`.
@@ -335,6 +343,7 @@ func _on_handed_over(id: int, _bar: int) -> void:
 		if _flight < 0:
 			_send()
 		return
+	var brought: int = _flight_notes
 	_flight = -1
 	_flight_notes = 0
 	_flight_feel = false
@@ -347,7 +356,7 @@ func _on_handed_over(id: int, _bar: int) -> void:
 		if music.is_muted(track) != wanted[track]:
 			music.set_mute(track, wanted[track])
 	_stale = true
-	landed.emit()
+	landed.emit(brought)
 	_send()
 
 
@@ -382,7 +391,9 @@ func _hear() -> void:
 		else:
 			var found: int = written.level_of(blob, music.song, levels[blob])
 			_heard[blob] = found if found > 0 else OWN
-			if found > 0:
+			# What it plays is what it was asked for, unless something else
+			# is asked for and on its way.
+			if found > 0 and not is_due(blob):
 				levels[blob] = found
 
 
