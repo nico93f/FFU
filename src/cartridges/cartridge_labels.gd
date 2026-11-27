@@ -12,8 +12,10 @@ extends Node
 ## the cartridges far away, which could not be read anyway, cost none.
 
 ## How many labels there are to lend, and how near the player a cartridge
-## has to be to be lent one.
-const LENT: int = 36
+## has to be to be lent one. Enough for the whole shelf seen at once from
+## in front of it (`ShelfFocus`): the found ones and a top board of the
+## player's own.
+const LENT: int = 56
 const NEAR: float = 4.2
 ## How often who has a label is looked at again, in seconds.
 const EVERY: float = 0.15
