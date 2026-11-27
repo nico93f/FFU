@@ -2,7 +2,7 @@
   "title": "Instrument designs, on paper",
   "made_by": "package N5 (an agent, overnight)",
   "date": "2026-11-27",
-  "about": "Ten instruments for the party, each different in kind: five simple ones you cannot make sound bad (Chord Bar, Lug, Bop Pot, Plonk Bars, Wobble Stick), two in between (Mouth Choir, Crank) and three deep ones (Tank, the wavetable synth; Squelch 16; Grab-Loop). Each has three pictures: the faceplate with what every control does, the instrument on the DJ stand, and the design in words (who it is for, how it plays in the room, cartridges, what the engine has and lacks). The sounds are phrases rendered with today's engine where it can make them; the Tank, the Mouth Choir and the Grab-Loop have none yet. Remake the sounds with: python3 auditions/2026-11-27-instruments/make.py --sounds",
+  "about": "Ten instruments for the party, each different in kind: five simple ones you cannot make sound bad (Chord Bar, Lug, Bop Pot, Plonk Bars, Wobble Stick), two in between (Mouth Choir, Crank) and three deep ones (Tank, the wavetable synth; Squelch 16; Grab-Loop). Each has three pictures: the faceplate with what every control does, the instrument on the DJ stand, and the design in words (who it is for, how it plays in the room, cartridges, what the engine has and lacks). The sounds are phrases rendered with today's engine where it can make them (the Tank's and the Wobble Stick's with N3's wavetables, made by package N6); the Mouth Choir and the Grab-Loop have none yet. Remake the sounds with: python3 auditions/2026-11-27-instruments/make.py --sounds",
   "items": [
     {
       "id": "chord-bar",
@@ -102,9 +102,11 @@
       "id": "wobble-stick",
       "kind": "instrument",
       "title": "Wobble Stick",
-      "about": "A joystick that grabs the wave itself. Push it and the sound morphs; let go and it springs back. The easy wavetable. A stand-in: listen to the rates and the feel of the wobble, not to the sound, which will be a wavetable's.",
+      "about": "A joystick that grabs the wave itself. Push it and the sound morphs; let go and it springs back. The easy wavetable. Listen to the wave itself wobbling, not a filter: the four rates, the four tables, and the stick by hand.",
       "audio": [
-        "wobble-stick-standin.mp3"
+        "wobble-stick-womp.mp3",
+        "wobble-stick-tables.mp3",
+        "wobble-stick-push.mp3"
       ],
       "pictures": [
         "wobble-stick.sheet.svg",
@@ -116,22 +118,26 @@
       "tags": [
         "bass",
         "wavetable",
-        "simple",
-        "stand-in"
+        "simple"
       ]
     },
     {
       "id": "tank",
       "kind": "instrument",
       "title": "Tank",
-      "about": "The deep wavetable synth: a glass tank full of moving waves, two oscillators, three envelopes, two LFOs, and modulation patched with noodles. No sound yet. Rate the design: the tank, the noodle patching, the layout.",
-      "audio": [],
+      "about": "The deep wavetable synth: a glass tank full of moving waves, two oscillators, three envelopes, two LFOs, and modulation patched with noodles. Rate the design (the tank, the noodle patching, the layout) and the four sounds: listen for the wave moving inside every note, from note to note, and across bars.",
+      "audio": [
+        "tank-glass-keys.mp3",
+        "tank-moving-bass.mp3",
+        "tank-table-sweep.mp3",
+        "tank-unison-lead.mp3"
+      ],
       "pictures": [
         "tank.sheet.svg",
         "tank.room.svg",
         "tank.card.svg"
       ],
-      "source": "make.py (designs.py, the sheet in faceplates*.py; no sound yet)",
+      "source": "make.py (designs.py, the sheet in faceplates*.py; sounds: sounds.py and songs/tank-*.json)",
       "replaces": null,
       "tags": [
         "wavetable",

@@ -181,10 +181,12 @@ A joystick that grabs the wave itself. Push it and the sound morphs; let go and 
 
 **What is missing.** The wavetable oscillator (N3): a table, a position that morphs smoothly, band-limited. The position as a parameter that can be moved live without clicks, and an LFO on the position, synced. The frame at the current position, reported back, for the porthole.
 
-**Its sounds.** Today only a stand-in, plainly not the instrument: a bass at dubstep tempo with the filter wobbling at 1/4, 1/8, 1/16 and 1/8T. That is what WOMP and RATE do, without the wave itself moving. The real one waits for N3; N6 renders it.
+**Its sounds.** Rendered with N3's wavetable oscillator (by package N6). One riff at 140: WOMP at 1/4, 1/8, 1/16 and 1/8T on the GRITTY table; WOMP at 1/8 on each of four tables, GLASSY, VOWEL, GRITTY and HOLLOW (N3's fold, vowels, growl and comb); and a hand rocking the stick without WOMP, the wave from SMOOTH to GNARLY every two bars and the filter from DARK to BRIGHT every four. The stick's sweeps are written as slow LFOs standing in for a hand.
 
 Sounds:
-- `wobble-stick-standin.mp3` (wobble-stick-standin.json): A stand-in, not the wavetable: a bass at 140 with the filter wobbling at 1/4, 1/8, 1/16 and 1/8T, two bars each.
+- `wobble-stick-womp.mp3` (wobble-stick-womp.json): WOMP held at 1/4, 1/8, 1/16 and 1/8T, two bars each, on the GRITTY table: one riff at 140, the wave itself wobbling (no filter), a sine an octave under it. A half-time beat.
+- `wobble-stick-tables.mp3` (wobble-stick-tables.json): The same riff with WOMP at 1/8 on each of the four tables, two bars each: GLASSY, VOWEL, GRITTY, HOLLOW.
+- `wobble-stick-push.mp3` (wobble-stick-push.json): No WOMP: a hand rocking the stick, the wave from SMOOTH to GNARLY and back every two bars, the filter from DARK to BRIGHT and back every four, on the GRITTY table.
 
 ## 6. TANK (deep, plays any synth part)
 
@@ -216,7 +218,13 @@ The deep wavetable synth: a glass tank full of moving waves, two oscillators, th
 
 **What is missing.** N3 is adding the heart: a wavetable oscillator on the synth tracks, our own tables, a position that morphs, band-limited, unison with detune and spread, the position moved by an envelope and the LFO, and the frame at the position reported back. Beyond N3 the Tank wants: two wavetable oscillators a voice, a sub oscillator, warp modes, a third envelope and a second LFO, band and high-pass filters with drive, a modulation matrix (six sources to any knob, each with a depth: the noodles), per-step values for any knob (the steps), and for the screen the whole table once (64 frames of 128 points draws well) and each oscillator's position per voice, every frame.
 
-**Its sounds.** None yet: it waits for N3's engine. N6 renders its demo sounds: glassy lo-fi keys, a house bass whose wave moves with every note, a pad that sweeps the whole table over four bars, a wide unison lead.
+**Its sounds.** Rendered with N3's wavetable oscillator (by package N6), with what today's engine has of the Tank (one table, ENV 2 and LFO 2 on the position, VELO, unison): glassy lo-fi keys on the FOLD table, the POSITION knob turned up after four bars; a house bass on the FM table whose wave moves with every note, then with a random LFO on sixteenths too; a pad sweeping the whole FOLD table down over four bars and back up over four; a wide lead of six detuned pulses whose width moves every half bar.
+
+Sounds:
+- `tank-glass-keys.mp3` (tank-glass-keys.json): Glassy lo-fi keys: the FOLD table, ENV 2 and VELO patched to the position, so each chord rings brighter at the strike. Four bars with the big POSITION knob low, four with it turned up to glass. In C major at 78.
+- `tank-moving-bass.mp3` (tank-moving-bass.json): A house bass whose wave moves with every note: the FM table, ENV 2 and VELO patched to the position, so every note starts brassy and rounds off, the accents more. Then LFO 2, random on sixteenths, patched in too: each note lands somewhere else. In A minor at 122.
+- `tank-table-sweep.mp3` (tank-table-sweep.json): A pad that sweeps the whole FOLD table, from a glassy fold down to a sine over four bars and back up over four: LFO 2 on the position, locked to the song. Three voices a note, wide.
+- `tank-unison-lead.mp3` (tank-unison-lead.json): A wide unison lead: six copies of a pulse, detuned and spread across the stereo field, LFO 2 narrowing and widening the pulse every half bar, a short glide. A hook in A minor at 122.
 
 ## 7. SQUELCH 16 (deep, plays bass)
 

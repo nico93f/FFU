@@ -38,7 +38,15 @@ CLIPS = {
         ("plonk-bars-flip", "One tune on MARIMBA, KALIMBA, VIBES and BELL, two bars each; TWO MALLETS on for VIBES and BELL. Soft chords and a quiet beat under it."),
     ],
     "wobble-stick": [
-        ("wobble-stick-standin", "A stand-in, not the wavetable: a bass at 140 with the filter wobbling at 1/4, 1/8, 1/16 and 1/8T, two bars each."),
+        ("wobble-stick-womp", "WOMP held at 1/4, 1/8, 1/16 and 1/8T, two bars each, on the GRITTY table: one riff at 140, the wave itself wobbling (no filter), a sine an octave under it. A half-time beat."),
+        ("wobble-stick-tables", "The same riff with WOMP at 1/8 on each of the four tables, two bars each: GLASSY, VOWEL, GRITTY, HOLLOW."),
+        ("wobble-stick-push", "No WOMP: a hand rocking the stick, the wave from SMOOTH to GNARLY and back every two bars, the filter from DARK to BRIGHT and back every four, on the GRITTY table."),
+    ],
+    "tank": [
+        ("tank-glass-keys", "Glassy lo-fi keys: the FOLD table, ENV 2 and VELO patched to the position, so each chord rings brighter at the strike. Four bars with the big POSITION knob low, four with it turned up to glass. In C major at 78."),
+        ("tank-moving-bass", "A house bass whose wave moves with every note: the FM table, ENV 2 and VELO patched to the position, so every note starts brassy and rounds off, the accents more. Then LFO 2, random on sixteenths, patched in too: each note lands somewhere else. In A minor at 122."),
+        ("tank-table-sweep", "A pad that sweeps the whole FOLD table, from a glassy fold down to a sine over four bars and back up over four: LFO 2 on the position, locked to the song. Three voices a note, wide."),
+        ("tank-unison-lead", "A wide unison lead: six copies of a pulse, detuned and spread across the stereo field, LFO 2 narrowing and widening the pulse every half bar, a short glide. A hook in A minor at 122."),
     ],
     "squelch-16": [
         ("squelch-16-acid", "A sixteen-step line in A minor at 124 with slides and accents, the cutoff turned up every two bars over eight."),
@@ -480,39 +488,170 @@ def plonk_songs() -> dict[str, dict]:
     }
 
 
-# 5. Wobble Stick (a stand-in) ---------------------------------------------------
+# 5. Wobble Stick ------------------------------------------------------------------
+# Rendered with package N3's wavetable oscillator (the sounds by package N6).
+# The stick left to right is the wavetable's position, down to up the
+# filter's cutoff; WOMP is the position's LFO, locked to the song, as deep as
+# the stick is pushed; RATE is that LFO's sync. Table and sync numbers are
+# the engine's choices (tools/render.sh --describe).
+
+WAVE = 4  # osc1_shape: the wavetable
+WOBBLE_TABLES = [("GLASSY", 5, 0.05), ("VOWEL", 8, 0.0), ("GRITTY", 7, 0.05), ("HOLLOW", 12, 0.1)]  # fold, vowels, growl, comb
+WOMP_RATES = [("1/4", 5), ("1/8", 7), ("1/16", 9), ("1/8T", 8)]  # in wave_lfo_sync's list
 
 
-def wobble_songs() -> dict[str, dict]:
-    riff = [[0, 33, 110, 12], [12, 36, 100, 4], [16, 29, 110, 8], [24, 31, 104, 8]]
-    rates = [5, 7, 9, 8]  # 1/4, 1/8, 1/16, 1/8T in lfo_sync's list
-    base = synth(
+def wobble_patch(table: int, middle: float, rate: int, depth: float = 0.85, **over) -> dict:
+    """The Wobble Stick on the bass: a table, the stick's middle, and WOMP."""
+    p = synth(
         "Reese bass",
-        osc1_shape=2,
-        osc2_shape=3,
+        osc1_shape=WAVE,
+        osc1_level=0.8,
+        wave_table=table,
+        wave_position=middle,
+        wave_lfo=depth,
+        wave_lfo_shape=0,
+        wave_lfo_sync=rate,
+        osc2_shape=0,
         osc2_level=0.5,
-        osc2_detune=14,
-        cutoff=180,
-        resonance=0.42,
-        filter_env=0.4,
+        osc2_semi=-12,
+        osc2_detune=0,
+        cutoff=3000,
+        resonance=0.1,
+        filter_env=0,
+        lfo_sync=0,
+        lfo_filter=0,
         attack=0.005,
         decay=0.5,
         sustain=1.0,
         release=0.1,
-        lfo_shape=0,
-        lfo_filter=3.4,
-        fm=0.3,
-        level=0.34,
+        level=0.27,
         duck=0.3,
     )
+    p.update(over)
+    return p
+
+
+def wobble_songs() -> dict[str, dict]:
+    riff = [[0, 45, 110, 12], [12, 48, 100, 4], [16, 41, 110, 8], [24, 43, 104, 8]]  # A2 C3 F2 G2, the sine an octave under
     beat = drums(
         "Punchy",
         {"kick": [(0, 120), (19, 96)], "snare": [(8, 116), (24, 116)], "hat": [(s, 64 if s % 4 == 0 else 40) for s in range(0, 32, 2)]},
         {"kick": 0.85, "snare": 0.75, "hat": 0.7},
         length=32,
     )
-    sections = [{"bars": 2, "tracks": [track("bass", riff, dict(base, lfo_sync=r), f"Stand-in, sync {r}", 32)]} for r in rates]
-    return {"wobble-stick-standin": song("Wobble Stick stand-in", 140, (9, "minor"), beat + sections[0]["tracks"], params=HOUSE_MASTER, sections=sections, length=32)}
+    _, gritty, gritty_middle = WOBBLE_TABLES[2]
+    womp = [{"bars": 2, "tracks": [track("bass", riff, wobble_patch(gritty, gritty_middle, rate), f"WOMP {name}", 32)]} for name, rate in WOMP_RATES]
+    tables = [{"bars": 2, "tracks": [track("bass", riff, wobble_patch(table, middle, 7), f"{name}, WOMP 1/8", 32)]} for name, table, middle in WOBBLE_TABLES]
+    # A hand on the stick: left and right every two bars, down and up every four.
+    hand = wobble_patch(gritty, 0.05, 2, depth=0.9, wave_lfo_shape=1, cutoff=1400, lfo_shape=0, lfo_sync=1, lfo_filter=1.6)
+    return {
+        "wobble-stick-womp": song("Wobble Stick, WOMP", 140, (9, "minor"), beat + womp[0]["tracks"], params=HOUSE_MASTER, sections=womp, length=32),
+        "wobble-stick-tables": song("Wobble Stick, four tables", 140, (9, "minor"), beat + tables[0]["tracks"], params=HOUSE_MASTER, sections=tables, length=32),
+        "wobble-stick-push": song("Wobble Stick, by hand", 140, (9, "minor"), beat + [track("bass", riff, hand, "The stick by hand", 32)], params=HOUSE_MASTER, length=32, sections=[{"bars": 8}]),
+    }
+
+
+# 6. Tank ------------------------------------------------------------------------
+# A Tank sound is a synth patch with the wavetable's knobs set: ENV 2 is the
+# position's envelope (wave_env and its times), LFO 2 the position's LFO,
+# VELO to the position is wave_vel, OSC A's UNISON, DETUNE and SPREAD are
+# wave_unison, wave_detune and wave_width. Rendered with package N3's engine
+# (the sounds by package N6).
+
+
+def tank_songs() -> dict[str, dict]:
+    out = {}
+    sunday = [1, 4, 0, 5]
+
+    def glass(position: float) -> dict:
+        return synth(
+            "Felt keys", osc1_shape=WAVE, wave_table=5, wave_position=position, wave_env=0.3, wave_decay=1.0,
+            wave_vel=0.25, wave_unison=2, wave_detune=7, wave_width=0.5, fm=0, fm_env=0, tine=0.15, tine_semi=24,
+            tine_decay=0.3, cutoff=7000, filter_key=0.2, vel_tone=0.4, decay=2.6, sustain=0.12, release=0.5,
+            lfo_amp=0.08, lfo_pan=0.3, chorus=0.25, reverb=0.5, echo=0.12, level=0.2,
+        )
+
+    keys = chord_part(0, MAJOR, sunday, "warm", "lazy two", strum=8, vel=84)
+    out["tank-glass-keys"] = song(
+        "Tank, glass keys",
+        78,
+        (0, "major"),
+        lofi_beat(0.5) + [track("keys", keys, glass(0.04), "Tank: glass, POSITION low")],
+        swing=0.3,
+        params=LOFI_MASTER,
+        sections=[{"bars": 4}, {"bars": 4, "tracks": [track("keys", keys, glass(0.32), "Tank: glass, POSITION up")]}],
+    )
+
+    top = [0, 5, 3, 6]
+    line = []
+    for bar, deg in enumerate(top):
+        r = scale_pitch(9, MINOR, deg, 1)
+        nxt = scale_pitch(9, MINOR, top[(bar + 1) % 4], 1)
+        s0 = bar * 16
+        line += [[s0, r, 118, 2], [s0 + 3, r + 12, 78, 1], [s0 + 4, r, 100, 2], [s0 + 7, r + 12, 74, 1], [s0 + 8, r + 7, 112, 2], [s0 + 10, r, 84, 1], [s0 + 11, r + 12, 96, 1], [s0 + 12, r, 104, 2], [s0 + 14, nxt + (2 if nxt < r else -1), 90, 2]]
+    moving = synth(
+        "Round bass", osc1_shape=WAVE, osc1_level=0.85, wave_table=6, wave_position=0.08, wave_env=0.6, wave_decay=0.35,
+        wave_vel=0.5, osc2_shape=0, osc2_level=0.45, osc2_semi=0, cutoff=2500, filter_env=0, filter_key=0.2,
+        attack=0.003, decay=0.5, sustain=0.6, release=0.08, level=0.34, duck=0.45,
+    )
+    every_note = dict(moving, wave_lfo=0.35, wave_lfo_shape=4, wave_lfo_sync=9)
+    stabs = chord_part(9, MINOR, top, "lush", "stabs", octave_low=55, high=79, vel=84)
+    out["tank-moving-bass"] = song(
+        "Tank, a bass that moves",
+        122,
+        (9, "minor"),
+        house_beat(0.7) + [track("keys", stabs, synth("Deep stab", level=0.2), "Deep stab"), track("bass", line, moving, "Tank: FM table, ENV 2 and VELO")],
+        params=HOUSE_MASTER,
+        sections=[{"bars": 4}, {"bars": 4, "tracks": [track("bass", line, every_note, "Tank: and LFO 2, random")]}],
+    )
+
+    pad = synth(
+        "Warm pad", osc1_shape=WAVE, osc1_level=0.8, wave_table=5, wave_position=0.0, wave_lfo=1.0, wave_lfo_shape=2,
+        wave_lfo_sync=1, wave_unison=3, wave_detune=12, wave_width=0.9, osc2_level=0, cutoff=5000, filter_env=0,
+        filter_key=0.2, attack=0.6, sustain=0.9, release=2.0, lfo_filter=0, chorus=0.35, reverb=0.5, level=0.12,
+    )
+    # The saw falls, so the first four bars go from the glassy end down to
+    # the sine, and these four back up: the song ends at the glassy end, and
+    # the LFO starting its next cycle in the tail takes it soft, not bright.
+    back_up = dict(pad, wave_position=1.0, wave_lfo=-1.0)
+    held = chord_part(9, MINOR, [0, 5, 2, 6], "lush", "hold", octave_low=55, high=79, vel=80)
+    roots = [[bar * 16 + s, scale_pitch(9, MINOR, deg, 1), 100, 6] for bar, deg in enumerate([0, 5, 2, 6]) for s in (0, 8)]
+    out["tank-table-sweep"] = song(
+        "Tank, the whole table",
+        122,
+        (9, "minor"),
+        house_beat(0.55) + [track("bass", roots, synth("Sub bass", level=0.3, duck=0.5), "Sub bass"), track("keys", held, pad, "Tank: FOLD swept down")],
+        params=HOUSE_MASTER,
+        sections=[{"bars": 4}, {"bars": 4, "restart": False, "tracks": [track("keys", held, back_up, "Tank: FOLD swept up")]}],
+    )
+
+    lead = synth(
+        "Soft lead", osc1_shape=WAVE, osc1_level=1.0, wave_table=1, wave_position=0.25, wave_lfo=0.45, wave_lfo_shape=1,
+        wave_lfo_sync=4, wave_unison=6, wave_detune=22, wave_width=1.0, osc2_shape=0, osc2_level=0.1, cutoff=4500,
+        filter_env=1.0, filter_decay=0.3, filter_key=0.3, attack=0.01, decay=1.0, sustain=0.7, release=0.3,
+        lfo_pitch=0.12, lfo_rate=5.5, glide=0.05, chorus=0, echo=0.3, reverb=0.35, level=0.18, duck=0.3,
+    )
+    hook = [
+        [0, 76, 104, 3], [3, 79, 90, 2], [6, 81, 100, 4], [10, 79, 86, 2], [12, 76, 96, 4],
+        [16, 77, 104, 3], [19, 76, 88, 2], [22, 72, 98, 4], [26, 74, 86, 2], [28, 76, 96, 4],
+        [32, 74, 104, 3], [35, 77, 90, 2], [38, 81, 100, 4], [42, 79, 86, 2], [44, 77, 96, 4],
+        [48, 76, 104, 6], [54, 74, 88, 2], [56, 71, 100, 7],
+    ]
+    pad_notes = []
+    for bar, deg in enumerate(top):
+        rpc, upper = colour_tones(9, MINOR, deg, "warm")
+        pad_notes += [[bar * 16, p, 70, 16] for p in lead_voices(None, upper, 52, 67)]
+    roots = [[bar * 16 + s, scale_pitch(9, MINOR, deg, 1), 100, 3] for bar, deg in enumerate(top) for s in (2, 6, 10, 14)]
+    out["tank-unison-lead"] = song(
+        "Tank, wide lead",
+        122,
+        (9, "minor"),
+        house_beat(0.65)
+        + [track("keys", pad_notes, synth("Warm pad", level=0.14), "Warm pad"), track("bass", roots, synth("Sub bass", level=0.3, duck=0.5), "Sub bass"), track("lead", hook, lead, "Tank: six pulses wide")],
+        params=HOUSE_MASTER,
+        sections=[{"bars": 4}, {"bars": 4}],
+    )
+    return out
 
 
 # 7. Squelch 16 ------------------------------------------------------------------
@@ -700,7 +839,7 @@ def crank_songs() -> dict[str, dict]:
 
 def all_songs() -> dict[str, dict]:
     out = {}
-    for make in (chord_bar_songs, lug_songs, bop_pot_songs, plonk_songs, wobble_songs, squelch_songs, crank_songs):
+    for make in (chord_bar_songs, lug_songs, bop_pot_songs, plonk_songs, wobble_songs, tank_songs, squelch_songs, crank_songs):
         out.update(make())
     return out
 

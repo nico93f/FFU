@@ -426,9 +426,56 @@ The batch is `auditions/2026-11-27-instruments/`, in N4's format: `batch.json` (
 
 ## N6. Wavetable sounds (after N3 and N4 are merged)
 
-- [ ] A batch of wavetable sounds for the page: basses, leads, pads, plucks, for lo-fi and house and beyond, each in a short phrase, using N3's tables and modulation; and the demo sounds of N5's wavetable instrument.
+- [x] A batch of wavetable sounds for the page: basses, leads, pads, plucks, for lo-fi and house and beyond, each in a short phrase, using N3's tables and modulation; and the demo sounds of N5's wavetable instrument.
 
 Territory: `auditions/<date>-wavetables/`.
+
+### As built by package N6
+
+**What it is.** `auditions/2026-11-27-wavetables/`, "Wavetable sounds": 33 proposals on the listening page, made by `make.py` there in N4's way (each sound a game patch, its `base`, with its changes; a phrase song per proposal; `batch.json`), and the Tank's and the Wobble Stick's own sounds in N5's batch. `python3 auditions/2026-11-27-wavetables/make.py` writes the 33 patches (`patches/synth/`), 44 songs (`songs/`, eleven with a `.now` side) and `batch.json`; `tools/audition.sh --render 2026-11-27-wavetables` makes the audio (about a minute with six at once). In `make.py` a choice can be named: `wave_table="fold"`, `wave_lfo_sync="1/8"`, `osc1_shape="wavetable"`.
+
+The phrases are the first batch's, so the two batches sound like one family: lo-fi in C major over the boot song's changes at 80 with the lo-fi master, house in A minor over Top four at 122 with the house master, the sound alone for two bars (four for the pads whose movement takes four) and then from the top with a quiet band of the game's own sounds. Beyond those, each brings its own: a half-time beat at 140 for the wobbles, a two-step at 132, the game's drum and bass line at 174, a trance tune at 138, the chip tune at 150.
+
+| Group | Proposals (A: a "now" side) |
+|---|---|
+| Lo-fi · keys and pads | Bent keys (A: Dusty keys), Glass keys, Drawbar swell, Drift pad (A: Warm pad), Hum pad |
+| Lo-fi · bass | Warm wave bass (A: Mellow bass), Crushed bass |
+| Lo-fi · leads and plucks | Wooden pluck, Vowel lead, Hollow lead |
+| House · bass | Sub with grit (A: Sub bass), Drawbar organ bass (A: Organ bass), Deep reese (A: Reese bass), Acid in the wave, Talking bass |
+| House · keys and pads | Wave stab (A: Deep stab), Drawbar organ (A: House organ), Pulse pad (A: Warm pad), Jet pad, Supersaw chords |
+| House · leads and plucks | Vowel pluck, Folded pluck (A: Short pluck), Sync lead |
+| Beyond · bass | Growl wobble (1/8, then 1/16 and 1/8T), Yoi bass, Snarl bass, Rolling reese (A: Reese bass, on the game's drum and bass line) |
+| Beyond · leads and wild ones | Supersaw lead, Chip bass, stepped (the console's 16-step triangle), Chip lead, duty flip, Alien choir (a first Mouth Choir), Drops, Crumbling arp |
+
+**How they move**, since that is what a wavetable is for, and each `about` says where to hear it: the position's envelope inside every note (keys and plucks struck bright that relax, a bass that snarls open, a drawbar organ that pulls its drawbars out while the chord is held, a drop whose ringing rises); the position's LFO locked to the song across bars (pads that drift through a table every two or four bars, a comb that flies like a jet, a pulse that narrows and widens, an arp that crumbles over each bar, wobbles at 1/8, 1/16, 1/8T, a yoi on every beat); velocity, so accents reach further into the table; and unison (supersaws of seven and eight, a reese of three or four, two copies a few cents apart for shimmer). All fourteen tables are used, `fm` only in the Tank's bass. Every low end is a classic sine on the second oscillator under the wave, since a track has one table.
+
+**The Tank and the Wobble Stick** (`auditions/2026-11-27-instruments/`, its `sounds.py` in its own style, `designs.py` for their two cards): the Wobble Stick's stand-in is gone; it has three phrases on one riff at 140: WOMP at 1/4, 1/8, 1/16 and 1/8T on its GRITTY table; WOMP at 1/8 on each of its four tables, GLASSY, VOWEL, GRITTY and HOLLOW (N3's `fold`, `vowels`, `growl`, `comb`: the stick's TABLE choices, a decision the user can overturn); and a hand on the stick, written as two slow LFOs (the wave every two bars, the filter every four). The Tank has the four N5 asked for, each with the "noodles" today's engine has (one table, ENV 2 and LFO 2 on the position, VELO, unison): glassy lo-fi keys with the POSITION knob turned up after four bars, a house bass on the `fm` table whose wave moves with every note and then also with a random LFO on sixteenths, a pad sweeping the whole `fold` table down over four bars and back up over four, a lead of six detuned pulses whose width moves every half bar. `tools/audition.sh --render 2026-11-27-instruments` (or N5's `make.py --sounds`) renders them.
+
+**How they were checked.** Every phrase as numbers (each track's peak, RMS, level to the ear and bands, `--stats`), every sound alone as a spectrogram, the bright and high ones also on a linear scale at a low master volume (no line goes the wrong way: nothing aliases), and the eleven most likely to click (the yoi's jump, the Tank's random LFO and its section change, the wobbles' rate changes, the pads' releases) through a peak detector on the second difference (nothing found but each wave's own edge once a cycle and the lo-fi master's crackle). What looking changed: Warm wave bass, Crushed bass and Sub with grit came out nearly pure sines (their grit 40 dB down), so their positions went up and their filters opened; Bent keys' strike reached only 1.1 kHz (more bend, longer); the `reso` table rings at most at the 16th harmonic, 880 Hz on an A1, so Acid in the wave went up an octave; Sync lead sat 6 dB under the other leads; Drops' falling ring was too quick to hear as one, so it rises now, as a drop's bubble does; the Tank's pad flashed bright in its tail, where its LFO started a new cycle after the last chord (it now ends at the bright end, and the new cycle takes it soft); the "now" pairs were up to 6 dB apart. **Every "now" pair is within 1 dB to the ear**, except Warm wave bass, 2.2 dB under Mellow bass to the ear and 2 dB over it in RMS (it is darker; matching the ear would have made it boom). Final mixes: peaks 0.55 to 0.81, -27.0 to -33.7 dBA (the first batch: -27 to -36); the Tank's and Wobble Stick's phrases: peaks 0.48 to 0.69, -26.9 to -30.8 dBA.
+
+**Decisions the user might overturn:** the 33 and their names; reusing the first batch's phrases; four bars alone for the pads that need them; `replaces` set for the eight whose job is a game sound's (Mellow bass, Sub bass, Organ bass, Reese bass, Deep stab, House organ, Warm pad, Short pluck), a "now" side without it for Bent keys, Drift pad and Rolling reese; levels matched to the ear (Warm wave bass the exception, above); the sine under every bass; the vowel sounds played an octave under the tunes they share with the first batch, where vowels are truest; the yoi made with a falling saw, whose jump back to ee at each beat is the "y" (it may tick); the Wobble Stick's four tables; the Tank's demos written with what the engine has today, a part each.
+
+**What it costs.** Nothing in the game. 33 patch and 44 song files in the batch folder (0.9 MB, mostly notes); rendering the batch with every track's numbers, a minute with six at once on a shared machine; 28 MB in `.shots/auditions/2026-11-27-wavetables/`. In the engine, by N3's table (a voice of eight copies about 0.47 % of a core): the heaviest is Supersaw chords, four notes of seven copies, with the ones still ringing about 3 % of a core.
+
+**Limits.** The vowels are true at A2 and move with the pitch: the choir and the vowel leads sound smaller than a person, and the talking basses darker. The position's LFO is the track's: a wobble does not start again with each note. The hand on the Wobble Stick and the Tank's knob are written as LFOs and sections, not moved by a hand.
+
+**What the engine lacked**, for the next round of engine work, most wanted first:
+
+1. Formants apart from the pitch (a formant filter, or a vowel table that keeps its formants where they are): choirs, vowel leads and the Mouth Choir need it.
+2. An LFO that starts again with every note (key sync, one per voice), and a start phase: a wobble cannot begin each note the same way, sine and triangle start halfway, and a sweep cannot start at the bottom.
+3. More than one source on the position at once with shapes of their own (the Tank's noodles: an envelope, two LFOs, velocity, a modulation matrix), and slower locked LFOs (8 and 16 bars) and a random that glides, for long pads; the random LFO now steps.
+4. Envelope shapes: decays fall exponentially to a 60 dB time, so the position cannot move evenly through a bar (only the attack is straight), and there is no delay or hold.
+5. A `reso` table that rings higher than the 16th harmonic (880 Hz on a low A), so a resonant sweep works on a real bass line.
+6. A position that snaps to frames, for chip duty flips that land on true pulse widths rather than blends of two.
+7. A sub oscillator of its own (the second oscillator is spent as a sine sub in nearly every bass here), a second table, unison on the second oscillator.
+8. A high-pass and a band-pass filter and drive on a track (N4 asked too): growls and reeses want drive after the filter, pads want thinning.
+9. The position following the key, so a bright table does not turn shrill up the keyboard.
+
+**What nobody has verified.** Nobody has heard any of it: the sounds are judged from pictures and numbers. Whether a vowel reads as a vowel, whether the growl is nasty enough, whether the supersaws are wide or merely loud, and whether the yoi ticks are the user's to say.
+
+**Found on the way, not fixed.** ffmpeg's `showspectrumpic` draws its log frequency scale wrongly at some sizes: at 1000x500 a 100 Hz tone lands near 450 Hz and 1 kHz near 1.4 kHz (900x900 with `start=30` is wrong too); `tools/render.sh`'s 1200x600 and the page's 1600x400 are right. Running N5's `make.py` rewrites nine of its other song files with N3's fifteen `wave_*` knobs at their defaults (the game's patches gained them): the sound is the same, and those files were left as N5 committed them.
+
+**Edits outside the territory:** in N5's batch only its two wavetable designs: `sounds.py` (the Wobble Stick's songs rewritten, the Tank's added, their clips), `designs.py` (their "sounds" and "listen to", the Wobble Stick's stand-in tag), one sentence of `make.py`'s batch text, and what `make.py` makes of them (`batch.json`, `designs.md`, `tank.card.svg`, `wobble-stick.card.svg`, seven new song files, the stand-in's song removed). Docs: this section and a status line, `docs/roadmap.md`, `CLAUDE.md`.
 
 ## Order
 
@@ -442,3 +489,4 @@ N1, N2, N3, N4 and N5 start at once, each in its own worktree; F and G of iterat
 - 2026-11-27, night: N3 done on its branch: a wavetable oscillator in the synth (either oscillator, fourteen tables made in code, band-limited per octave, a position moved by velocity, an envelope and an LFO that can lock to the song, unison up to eight copies spread in stereo), what it plays reported to the binding for a screen, and every classic sound bit for bit as before. See "As built by package N3".
 - 2026-11-27, night: N2 built on its branch (see "As built by package N2"): the aliens beyond the 48 nearest are danced and drawn by the graphics card, so a thousand dance at 12 to 16 ms a frame (main: 34 to 44 ms) and the room as it starts is the same pixel for pixel. Waits for the lead's merge.
 - 2026-11-27, night: N1 done on its branch: the full check in about 80 s instead of about 610, every test passing alone in a fresh game, and the lift-off tests' lost cone and chairs found and fixed in the game (a floor 3 m deep, spins limited to 24 radians a second). See "As built by package N1".
+- 2026-11-27, night: N6 done on its branch: 33 wavetable sounds on the listening page (`auditions/2026-11-27-wavetables/`: lo-fi and house keys, pads, basses, leads and plucks, and beyond: wobbles, a yoi, a reese for drum and bass, supersaws, a console duo, a first alien choir), eleven against the game's sound at the same loudness, and the Tank's four and the Wobble Stick's three sounds in N5's batch. Checked by numbers and spectrograms; nobody has heard them. What the engine lacked for sound design is listed for the next round. See "As built by package N6".

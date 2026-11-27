@@ -1,0 +1,385 @@
+{
+ "format": 1,
+ "name": "Wobble Stick, by hand",
+ "tempo": 140,
+ "swing": 0.0,
+ "length": 32,
+ "key": {
+  "root": 9,
+  "scale": "minor"
+ },
+ "params": {
+  "reverb_time": 1.4,
+  "reverb_damp": 0.5,
+  "reverb_level": 0.6,
+  "echo_time": 3,
+  "echo_feedback": 0.4
+ },
+ "tracks": [
+  {
+   "id": "kick",
+   "patch": "Punchy kick",
+   "params": {
+    "level": 0.765,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.6,
+    "pitch": 46,
+    "sweep": 21,
+    "sweep_time": 0.2,
+    "attack": 0,
+    "decay": 0.9,
+    "drive": 0.18,
+    "click": 0,
+    "tone": 18000
+   },
+   "notes": [
+    [
+     0,
+     60,
+     120,
+     1
+    ],
+    [
+     19,
+     60,
+     96,
+     1
+    ]
+   ],
+   "length": 32
+  },
+  {
+   "id": "snare",
+   "patch": "Snappy snare",
+   "params": {
+    "level": 0.375,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 185,
+    "sweep": 10,
+    "sweep_time": 0.14,
+    "body": 0.6,
+    "body_decay": 0.35,
+    "noise": 0.7,
+    "noise_decay": 0.6,
+    "noise_low": 1800,
+    "noise_high": 18000
+   },
+   "notes": [
+    [
+     8,
+     60,
+     116,
+     1
+    ],
+    [
+     24,
+     60,
+     116,
+     1
+    ]
+   ],
+   "length": 32
+  },
+  {
+   "id": "clap",
+   "patch": "Tight clap",
+   "params": {
+    "level": 0.32,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "tone": 1200,
+    "sharp": 0.45,
+    "bursts": 4,
+    "spread": 0.011,
+    "decay": 0.3
+   },
+   "notes": [],
+   "length": 32
+  },
+  {
+   "id": "hat",
+   "patch": "Closed hat",
+   "params": {
+    "level": 0.21,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.2,
+    "tone": 7500,
+    "high_cut": 18000,
+    "metal": 0
+   },
+   "notes": [
+    [
+     0,
+     60,
+     64,
+     1
+    ],
+    [
+     2,
+     60,
+     40,
+     1
+    ],
+    [
+     4,
+     60,
+     64,
+     1
+    ],
+    [
+     6,
+     60,
+     40,
+     1
+    ],
+    [
+     8,
+     60,
+     64,
+     1
+    ],
+    [
+     10,
+     60,
+     40,
+     1
+    ],
+    [
+     12,
+     60,
+     64,
+     1
+    ],
+    [
+     14,
+     60,
+     40,
+     1
+    ],
+    [
+     16,
+     60,
+     64,
+     1
+    ],
+    [
+     18,
+     60,
+     40,
+     1
+    ],
+    [
+     20,
+     60,
+     64,
+     1
+    ],
+    [
+     22,
+     60,
+     40,
+     1
+    ],
+    [
+     24,
+     60,
+     64,
+     1
+    ],
+    [
+     26,
+     60,
+     40,
+     1
+    ],
+    [
+     28,
+     60,
+     64,
+     1
+    ],
+    [
+     30,
+     60,
+     40,
+     1
+    ]
+   ],
+   "length": 32
+  },
+  {
+   "id": "open_hat",
+   "patch": "Open hat",
+   "params": {
+    "level": 0.3,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.9,
+    "tone": 6800,
+    "high_cut": 18000,
+    "metal": 0.25
+   },
+   "notes": [],
+   "length": 32
+  },
+  {
+   "id": "tom",
+   "patch": "Punchy tom",
+   "params": {
+    "level": 0.6,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 110,
+    "sweep": 9,
+    "sweep_time": 0.09,
+    "attack": 0,
+    "decay": 0.55,
+    "drive": 0.1,
+    "click": 0.15,
+    "tone": 6000
+   },
+   "notes": [],
+   "length": 32
+  },
+  {
+   "id": "perc",
+   "patch": "Conga",
+   "params": {
+    "level": 0.4,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 320,
+    "sweep": 4,
+    "sweep_time": 0.03,
+    "body": 0.9,
+    "body_decay": 0.22,
+    "noise": 0.12,
+    "noise_decay": 0.04,
+    "noise_low": 1500,
+    "noise_high": 8000
+   },
+   "notes": [],
+   "length": 32
+  },
+  {
+   "id": "cymbal",
+   "patch": "Crash",
+   "params": {
+    "level": 0.28,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "decay": 2.2,
+    "tone": 4500,
+    "high_cut": 16000,
+    "metal": 0.6
+   },
+   "notes": [],
+   "length": 32
+  },
+  {
+   "id": "bass",
+   "patch": "The stick by hand",
+   "params": {
+    "level": 0.27,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "osc1_shape": 4,
+    "osc1_level": 0.8,
+    "osc2_shape": 0,
+    "osc2_level": 0.5,
+    "osc2_semi": -12,
+    "osc2_detune": 0,
+    "fm": 0,
+    "fm_env": 0,
+    "fm_decay": 1,
+    "noise": 0,
+    "tine": 0,
+    "tine_semi": 36,
+    "tine_decay": 0.6,
+    "glide": 0,
+    "wave_table": 7,
+    "wave_position": 0.05,
+    "wave_vel": 0,
+    "wave_env": 0,
+    "wave_lfo": 0.9,
+    "wave_unison": 1,
+    "wave_detune": 20,
+    "wave_width": 0.6,
+    "wave_attack": 0.001,
+    "wave_decay": 0.8,
+    "wave_sustain": 0,
+    "wave_release": 0.5,
+    "wave_lfo_shape": 1,
+    "wave_lfo_rate": 0.5,
+    "wave_lfo_sync": 2,
+    "cutoff": 1400,
+    "resonance": 0.1,
+    "filter_env": 0,
+    "filter_attack": 0.001,
+    "filter_decay": 0.6,
+    "filter_sustain": 0.5,
+    "filter_release": 0.2,
+    "filter_key": 0,
+    "attack": 0.005,
+    "decay": 0.5,
+    "sustain": 1.0,
+    "release": 0.1,
+    "vel_tone": 0.2,
+    "lfo_shape": 0,
+    "lfo_rate": 0.25,
+    "lfo_sync": 1,
+    "lfo_pitch": 0,
+    "lfo_filter": 1.6,
+    "lfo_amp": 0,
+    "lfo_pan": 0,
+    "spread": 0,
+    "chorus": 0,
+    "chorus_rate": 0.6,
+    "duck": 0.3
+   },
+   "notes": [
+    [
+     0,
+     45,
+     110,
+     12
+    ],
+    [
+     12,
+     48,
+     100,
+     4
+    ],
+    [
+     16,
+     41,
+     110,
+     8
+    ],
+    [
+     24,
+     43,
+     104,
+     8
+    ]
+   ],
+   "length": 32
+  }
+ ],
+ "sections": [
+  {
+   "bars": 8
+  }
+ ]
+}
