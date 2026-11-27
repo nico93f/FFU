@@ -20,12 +20,18 @@ extends Node
 ## - `chords-view=NAME`: a camera of its own: `plan` (the studio from above,
 ##   its roof taken away), `row` (the back row of places from the front of
 ##   the room), `across` (the bench from the doorway), `sofa` (from the
-##   sofa's end), `beside` (from where the Chord Bar's player will stand).
+##   sofa's end), `beside` (from where the Chord Bar's player will stand),
+##   `lug` (the Lug from beside its player), `lug_back` (the Lug from the
+##   sofa's side).
 ## - `chords-places`: the places of iteration 6's gear marked on the floor,
 ##   each with its name, its floor and where its player stands.
 ## - `chords-strips=N`: N more parts lying at the places in the back row, as
 ##   N instruments will have them, for measuring what they cost.
 ## - `chords-bench=none`: no bench (for measuring the studio without it).
+## - `chords-lug=play`: the Lug plays BOUNCE, the song playing;
+##   `chords-lug=none`: the same, with the Lug taken out of the studio, for
+##   measuring what it costs; `chords-lug=noshadow`: with nothing of it
+##   casting a shadow.
 ## - `chords-save=FRAME:PATH`: write the studio's song to PATH at that frame,
 ##   for `tools/render.sh --song PATH`.
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
@@ -45,6 +51,8 @@ const VIEWS: Dictionary[String, Array] = {
 	"across": [Vector3(0.4, 1.7, 14.2), Vector3(0.0, 0.9, 21.6)],
 	"sofa": [Vector3(-1.6, 1.25, 19.6), Vector3(0.1, 0.9, 21.7)],
 	"beside": [Vector3(-2.3, 1.55, 22.9), Vector3(0.0, 0.85, 21.7)],
+	"lug": [Vector3(-2.75, 1.45, 23.3), Vector3(-4.5, 0.75, 21.9)],
+	"lug_back": [Vector3(-1.9, 1.5, 19.5), Vector3(-4.5, 0.8, 21.8)],
 }
 
 var _main: Node3D
@@ -56,6 +64,8 @@ var _measure_from: int = -1
 var _measure_frames: int = 0
 var _measured: Dictionary[String, float] = {}
 var _last_usec: int = 0
+## The studio's Lug, while it is taken out of it (`chords-lug=none`).
+var _no_lug: Lug = null
 
 
 func _ready() -> void:
@@ -76,6 +86,8 @@ func _ready() -> void:
 				view = value
 			"chords-strips":
 				strips = value.to_int()
+			"chords-lug":
+				_lug(value)
 	if with_bench:
 		_bench = BENCH.new(music)
 		_bench.position = Studio.LAPTOP_AT
@@ -155,6 +167,31 @@ func _process(_delta: float) -> void:
 				_time_rewrites()
 	if _measure_from > 0:
 		_measure()
+
+
+func _exit_tree() -> void:
+	if _no_lug != null:
+		_no_lug.free()
+
+
+## The Lug playing BOUNCE, or the same bass line playing with the Lug taken
+## out of the studio; and, for finding out where its cost is, the Lug with
+## nothing of it casting a shadow.
+func _lug(how: String) -> void:
+	var lug: Lug = _studio.lug
+	var music: SongPlayer = _studio.music
+	if how == "noshadow":
+		for node: Node in lug.find_children("*", "GeometryInstance3D", true, false):
+			(node as GeometryInstance3D).cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+	lug.choose_groove(LugGrooves.BOUNCE)
+	lug.set_pump(true)
+	music.set_playing(true)
+	if how == "none":
+		_studio.remove_child(lug)
+		(_main.get("gear") as Array).erase(lug)
+		_no_lug = lug
 
 
 ## The places of iteration 6's gear on the floor: a frame of light round the

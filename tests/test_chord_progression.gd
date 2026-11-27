@@ -144,9 +144,15 @@ func test_the_studio_has_places_for_the_easy_instruments() -> void:
 	for name: String in places:
 		var at: Vector3 = places[name]
 		check(_studio.contains(at), "%s's place is in the studio" % name)
-		check(
-			_clear(space, at + Vector3(0.0, 0.85, 0.0), Studio.PLACE), "%s's floor is clear" % name
+		# A place whose instrument has been built has it standing there.
+		var built: bool = _main.gear.any(
+			func(gear: Focusable) -> bool: return gear.global_position.distance_to(at) < 0.05
 		)
+		if not built:
+			check(
+				_clear(space, at + Vector3(0.0, 0.85, 0.0), Studio.PLACE),
+				"%s's floor is clear" % name
+			)
 		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + Studio.STAND / 2.0)
 		var stand_room: Vector2 = Vector2(0.9, Studio.STAND)
 		check(
@@ -172,7 +178,8 @@ func test_the_way_to_the_back_row_on_the_right() -> void:
 
 
 ## From the door round one side of the sofa, then along behind it to where
-## the player of each place stands.
+## the player of each place stands: round the side of the place towards the
+## middle of the room, as the instrument may stand there already.
 func _walk_round(lane: float, places: Array[Vector3]) -> void:
 	_player.global_position = PartyRoom.SPAWN_POSITION
 	await _physics(5)
@@ -182,7 +189,13 @@ func _walk_round(lane: float, places: Array[Vector3]) -> void:
 	check(arrived, "from the door round the sofa")
 	for at: Vector3 in places:
 		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + 0.5)
-		var there: bool = await _walk_to(Vector3(at.x, 0.0, BEHIND_SOFA))
+		var there: bool = true
+		if _player.global_position.z < stand.z - 0.3:
+			var inwards: float = -signf(at.x) if at.x != 0.0 else 1.0
+			var aside: float = at.x + inwards * (Studio.PLACE.x / 2.0 + 0.3)
+			there = await _walk_to(Vector3(aside, 0.0, BEHIND_SOFA))
+			there = there and await _walk_to(Vector3(aside, 0.0, stand.z))
+		# Behind the row, from one player's place to the next.
 		there = there and await _walk_to(stand)
 		check(there, "to where the player at %s stands" % at)
 		check(_studio.contains(_player.global_position), "inside the studio")
