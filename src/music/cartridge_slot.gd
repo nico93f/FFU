@@ -54,6 +54,76 @@ func pour(cartridge: Cartridge, into: int = -1) -> bool:
 	return true
 
 
+## Pour a cartridge in on a bar line, while the song plays: everything
+## `pour` changes is handed over to take over together exactly on bar
+## `at_bar` (`SongPlayer.hand_over`; by default the next bar line), so that
+## it drops in on the one. While the loop is stopped it goes in at once.
+## Until it is heard taking over the song is as it was. Returns the
+## handover's id (`handed_over` is emitted with it), or -1, changing
+## nothing, if the cartridge does not go there or those tracks are already
+## on their way in another handover.
+func pour_on_bar(cartridge: Cartridge, into: int = -1, at_bar: int = MusicPlayer.NEXT_BAR) -> int:
+	warnings.clear()
+	var tracks: Array[int] = tracks_for(cartridge, into)
+	if tracks.is_empty():
+		warnings.append("a %s cartridge does not go into track %d" % [cartridge.kind, into])
+		return -1
+	var settings: PackedStringArray = PackedStringArray()
+	if cartridge.is_drums():
+		settings.append_array(PackedStringArray(cartridge.song_params.keys()))
+		settings.append(MusicPlayer.KIT_LABEL)
+	return music.hand_over(staged(cartridge, into), tracks, at_bar, settings)
+
+
+## The tracks a cartridge pours into, in the song's order: the eight drums,
+## or one synth track. Empty if it goes nowhere.
+func tracks_for(cartridge: Cartridge, into: int = -1) -> Array[int]:
+	var tracks: Array[int] = []
+	tracks.assign(_targets(cartridge, into).keys())
+	tracks.sort()
+	return tracks
+
+
+## A copy of the song as it would be with the cartridge poured in (as
+## `pour` would leave it), for a handover: the tracks it goes into have its
+## notes fitted to the song's key, its length, its sound's name and every
+## knob (one it does not list at the track's default); for the drums the
+## song's knobs it holds and the kit's label too. A track the cartridge
+## holds nothing for keeps its sound and loses its notes, as with `pour`.
+func staged(cartridge: Cartridge, into: int = -1) -> Song:
+	var source: Song = music.song.copy()
+	var targets: Dictionary[int, StringName] = _targets(cartridge, into)
+	for track: int in targets:
+		var id: StringName = targets[track]
+		var target: Track = source.tracks[track]
+		target.clear()
+		target.length = cartridge.steps()
+		if not cartridge.parts.has(id):
+			continue
+		var part: Cartridge.Part = cartridge.parts[id]
+		target.patch = part.patch
+		target.params.clear()
+		for info: Dictionary in music.describe()["tracks"][track]["params"]:
+			var param: String = info["name"]
+			target.params[param] = part.params.get(param, info["default"])
+		for note: Note in cartridge.fitted(id, music.song.key):
+			if note.step < target.length:
+				target.put(note)
+	source.update_length()
+	if cartridge.is_drums():
+		for param: String in cartridge.song_params:
+			var value: float = cartridge.song_params[param]
+			match param:
+				"tempo":
+					source.tempo = value
+				"swing":
+					source.swing = value
+				_:
+					source.params[param] = value
+		source.kit = cartridge.kit
+	return source
+
+
 ## A new cartridge that holds what an instrument is doing: for `kind`
 ## `Cartridge.DRUMS` the eight drum tracks and the song's knobs on the drum
 ## machine, for a synth part (`BASS`, `KEYS`, `LEAD`) the track of that name,

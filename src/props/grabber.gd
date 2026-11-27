@@ -272,7 +272,7 @@ func hint() -> String:
 		Doing.WINDING_UP:
 			return "let go to send it off      F  never mind"
 	if _valid(target):
-		return "F  grab the %s" % target.kind.title
+		return "F  grab %s" % target.called()
 	return "F  grab"
 
 

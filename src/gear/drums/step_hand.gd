@@ -53,7 +53,7 @@ func _init(machine: DrumMachine) -> void:
 ## A step pad goes down.
 func press(pad: GearPart) -> void:
 	var at: Vector2i = _machine.place_of(pad)
-	if at.y >= _machine.music.song.length:
+	if at.y >= _machine.pager.length():
 		return
 	var writer: BeatWriter = _machine.writer
 	var note: Note = writer.hit(at.x, at.y)

@@ -28,23 +28,33 @@ var _look: MeshInstance3D
 
 
 func _init(of: ThingKind) -> void:
+	continuous_cd = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	collision_layer = layer
+	collision_mask = sees
+	_look = MeshInstance3D.new()
+	add_child(_look)
+	change_kind(of)
+
+
+## Become a thing of another kind where it is: its look, its shapes, its
+## weight and how it flies are the new kind's from now on (a cartridge that
+## is written stops being an empty one). Not for a thing in somebody's
+## hands, whose shapes are on the player.
+func change_kind(of: ThingKind) -> void:
 	kind = of
 	mass = of.mass
 	physics_material_override = of.surface
 	linear_damp = of.drag
 	angular_damp = of.spin_drag
 	gravity_scale = 1.0 - of.floaty
-	continuous_cd = true
-	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
-	collision_layer = layer
-	collision_mask = sees
+	for owner_id: int in get_shape_owners():
+		remove_shape_owner(owner_id)
 	for index: int in of.shapes.size():
 		var part: int = create_shape_owner(self)
 		shape_owner_add_shape(part, of.shapes[index])
 		shape_owner_set_transform(part, of.shape_places[index])
-	_look = MeshInstance3D.new()
 	_look.mesh = of.mesh
-	add_child(_look)
 
 
 func _enter_tree() -> void:
@@ -54,6 +64,11 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	loose.erase(self)
+
+
+## What the hints call it: "the plastic chair".
+func called() -> String:
+	return "the %s" % kind.title
 
 
 ## The middle of it, in the world.

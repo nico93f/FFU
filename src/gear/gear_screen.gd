@@ -10,18 +10,32 @@ extends Node3D
 ## The picture is drawn at `pixels`. Choose that close to the size the screen
 ## has in the focused view: much larger and small text shimmers, smaller and
 ## it is soft.
+##
+## It is drawn again every frame only while the camera is within
+## `DRAWN_WITHIN` of it: from further off it could not be read, and an
+## instrument's screen costs about 0.4 ms a frame to draw. It keeps showing
+## what it last showed.
 
 const GLASS: Color = Color(0.01, 0.012, 0.018)
 const BEZEL: float = 0.012
 const THICKNESS: float = 0.012
+## How near the camera has to be for the picture to be drawn again, in
+## metres, and how often that is looked at, in frames.
+const DRAWN_WITHIN: float = 9.0
+const LOOK_EVERY: int = 8
 
 ## What draws the picture.
 var face: Control
+
+var _viewport: SubViewport
+var _drawing: bool = true
+var _frames: int = 0
 
 
 func _init(size: Vector2, pixels: Vector2i, drawn_by: Control) -> void:
 	face = drawn_by
 	var viewport: SubViewport = SubViewport.new()
+	_viewport = viewport
 	viewport.size = pixels
 	viewport.disable_3d = true
 	viewport.transparent_bg = false
@@ -47,3 +61,20 @@ func _init(size: Vector2, pixels: Vector2i, drawn_by: Control) -> void:
 	var housing: MeshInstance3D = Shapes.box(slab, Shapes.paint(GLASS, 0.0, 0.25))
 	housing.position = Vector3(0.0, -THICKNESS / 2.0 - 0.0005, -size.y / 2.0)
 	add_child(housing)
+
+
+func _process(_delta: float) -> void:
+	_frames += 1
+	if _frames % LOOK_EVERY != 0:
+		return
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var near: bool = camera == null
+	if camera != null:
+		near = camera.global_position.distance_to(global_position) < DRAWN_WITHIN
+	if near == _drawing:
+		return
+	_drawing = near
+	_viewport.render_target_update_mode = (
+		SubViewport.UPDATE_ALWAYS if near else SubViewport.UPDATE_DISABLED
+	)
+	face.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED

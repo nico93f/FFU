@@ -98,6 +98,7 @@ var _actions: Dictionary[StringName, Callable] = {}
 func _init(plays: SongPlayer = null) -> void:
 	super(plays)
 	pager = BarPager.new(music)
+	pager.tracks = tracks
 	writer = BeatWriter.new(music)
 	knobs = DrumKnobs.new(music)
 	live = LiveKeys.new(music)
@@ -130,6 +131,8 @@ func _init(plays: SongPlayer = null) -> void:
 	hands.visible = false
 	add_child(hands)
 	_build_actions()
+	var made: GearSlot = GearSlot.new([Cartridge.DRUMS])
+	add_slot(made, self, DrumBody.SLOT_AT, body, DrumBody.SLOT_LEAN)
 
 
 func _ready() -> void:
@@ -151,6 +154,8 @@ func prompt() -> String:
 
 
 func hint() -> String:
+	if slot != null and slot.naming:
+		return GearSlot.NAMING_HINT
 	if looking_at_room:
 		return (
 			"A-K  play      Enter  fill      Tab  back to the pads      right mouse  look"

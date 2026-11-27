@@ -36,6 +36,14 @@ extends Focusable
 ## every note of the instrument's own tracks away (`wipes`), and any other
 ## press, any other key, or leaving stands it down.
 ##
+## The slot. An instrument that has a `GearSlot` (`add_slot`) gets a WRITE
+## button beside it: with an empty cartridge in the slot, WRITE captures what
+## the instrument plays into it (once and for ever), and then the computer
+## keyboard types its name, shown on the screen and on the cartridge as it
+## is typed, until Enter (or Esc, which then does not leave): every key goes
+## to the slot first while it is being named (`GearSlot.type_key`). What the
+## slot does with what is slammed into it, and the naming, are the slot's.
+##
 ## The song. An instrument plays and writes the song of the place it stands
 ## in: `music`, the song player it was made with (`Music`, the party's, unless
 ## another is handed to `new`, as the studio does). Everything it and its
@@ -51,6 +59,8 @@ const CAPTURE_GROUP: StringName = &"capture_targets"
 const DRAG_TRAVEL: float = 0.005
 ## The name of the pointer's touch, for the hands.
 const POINTER: StringName = &"pointer"
+## The WRITE button beside a slot.
+const WRITE_SIZE: Vector3 = Vector3(0.12, 0.012, 0.055)
 
 
 ## A place for the camera, in the instrument's space.
@@ -89,6 +99,10 @@ var ctrl: bool = false
 var hands: GearHands
 ## The red button that empties the instrument, if one was put on it.
 var wipe: WipeButton = null
+## The slot a cartridge goes in, if it has one (`add_slot`), and its WRITE
+## button.
+var slot: GearSlot = null
+var write_button: GearButton = null
 ## Where the player stands while focused, and where they are put on leaving,
 ## in the instrument's space.
 var stand_at: Vector3 = Vector3(0.0, 0.0, 0.8)
@@ -123,9 +137,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif motion != null:
 		handled = _mouse_motion(motion)
 	elif event is InputEventKey or event is InputEventAction:
-		# The red button's key, which no instrument uses; then the instrument,
-		# which may use the key for something of its own.
-		handled = _wipe_key(event) or _key(event)
+		# A name being typed takes every key; then the red button's key, which
+		# no instrument uses; then the instrument, which may use the key for
+		# something of its own.
+		handled = _name_key(event) or _wipe_key(event) or _key(event)
 		if not handled and event.is_action_pressed(Controls.GEAR_VIEW):
 			show_room(not looking_at_room)
 			handled = true
@@ -147,6 +162,27 @@ func add_part(part: GearPart, onto: Node3D, at: Vector3) -> GearPart:
 		# A song that came from anywhere else leaves nothing to ask about.
 		music.song_loaded.connect(wipe.disarm)
 	return part
+
+
+## Put a slot for cartridges on the instrument: at `at` in the space of
+## `onto`, leaning towards the player by `lean` (radians), with a WRITE
+## button beside its mouth. The slot pours into and writes from the
+## instrument's song player, and when something slams into it the
+## instrument's `jumps` node jumps with it.
+func add_slot(
+	made: GearSlot, onto: Node3D, at: Vector3, jumps: Node3D = null, lean: float = 0.0
+) -> GearSlot:
+	made.position = at
+	made.rotation.x = lean
+	made.music = music
+	made.host = jumps
+	onto.add_child(made)
+	slot = made
+	write_button = GearButton.new(GearSlot.WRITE_ID, WRITE_SIZE, "WRITE", 0.0135)
+	add_part(write_button, made, made.write_place())
+	made.write_button = write_button
+	made.went_in.connect(_cartridge_in)
+	return made
 
 
 ## The part with that id, or null.
@@ -287,6 +323,10 @@ func press(pressed: GearPart, double_click: bool = false) -> void:
 		wipe.disarm()
 	if pressed == wipe:
 		_push_wipe()
+	if slot != null and slot.naming and pressed != write_button:
+		slot.finish_naming()
+	if pressed != null and pressed == write_button:
+		_push_write()
 	if knob == null:
 		_press(pressed)
 	elif double_click and knob.dial != null:
@@ -321,6 +361,8 @@ func enter(player: Player, rig: CameraRig) -> void:
 
 
 func leave(player: Player, rig: CameraRig) -> void:
+	if slot != null:
+		slot.finish_naming()
 	release()
 	if wipe != null:
 		wipe.disarm()
@@ -398,6 +440,28 @@ func _focus_changed() -> void:
 ## instrument that has something to let go of then.
 func _wiped() -> void:
 	pass
+
+
+## A cartridge went into the slot (before it pours, on the next bar line).
+## For an instrument that has to change something for it: the studio's
+## keyboard turns to the cartridge's part.
+func _cartridge_in(_thing: CartridgeThing) -> void:
+	pass
+
+
+## WRITE: write the empty cartridge in the slot, and start typing its name.
+## Again while naming: done.
+func _push_write() -> void:
+	if slot.naming:
+		slot.finish_naming()
+	elif slot.write() != null:
+		let_go_of_everything()
+		slot.start_naming()
+
+
+## While the cartridge in the slot is being named, every key goes to it.
+func _name_key(event: InputEvent) -> bool:
+	return slot != null and slot.type_key(event)
 
 
 ## The key that presses the red button. Any other key stands the button

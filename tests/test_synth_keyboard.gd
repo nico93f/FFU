@@ -26,7 +26,9 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 
 	# Walk up to it from behind, where its player stands, from out of reach
 	# on the stand: the camera turned to it, as a person turns it.
-	_main.player.global_position = _keyboard.global_transform * Vector3(1.3, 0.0, 3.5)
+	# (Not from straight behind, where the lead keyboard of the second row
+	# is played from.)
+	_main.player.global_position = _keyboard.global_transform * Vector3(-1.3, 0.0, 2.7)
 	_main.rig.yaw = _keyboard.global_rotation.y
 	await get_tree().process_frame
 	check(_main.nearest_in_reach() == null, "a few steps away it is out of reach")
@@ -190,19 +192,28 @@ func test_choosing_the_track_and_the_sound() -> void:
 	await _start()
 	var synths: Array[int] = _keyboard.synth_tracks()
 	check(synths.size() >= 3, "the song has synth tracks: %s" % [synths])
-	for index: int in synths.size():
-		check(not Music.song.tracks[synths[index]].is_drum(), "a track button is a synth track")
-		check(_keyboard.part("track:%d" % index) != null, "and each synth track has a button")
+	eq(
+		_keyboard.playable_tracks(),
+		[_keys] as Array[int],
+		"the party's keyboard plays the keys alone"
+	)
+	check(_keyboard.part("track:0") != null, "on its one PART button")
+	check(_keyboard.part("track:1") == null, "and has no other")
 	var lead: int = Music.song.track_index(&"lead")
 	var bass: int = Music.song.track_index(&"bass")
-	_click("track:%d" % synths.find(lead))
-	eq(_keyboard.track, lead, "the LEAD button points the keyboard at the lead")
-	eq(_keyboard.base, Music.song.tracks[lead].home_pitch - 12, "and the keys move to its register")
+	# The lead has a keyboard of its own, in its register.
+	await _switch_to(_main.lead_keyboard)
+	eq(_keyboard.track, lead, "the lead keyboard plays the lead")
+	eq(_keyboard.base, Music.song.tracks[lead].home_pitch - 12, "and its keys are in its register")
 	_press(_keyboard.key_id(60))
 	check(await _until(func() -> bool: return Music.voices(&"lead") > 0), "a key plays the lead")
 	_release(_keyboard.key_id(60))
-	_key((KEY_1 + synths.find(bass)) as Key)
-	eq(_keyboard.track, bass, "the number keys choose a track too")
+	_key(KEY_1)
+	_key(KEY_3)
+	eq(_keyboard.track, lead, "and a number key does not turn it to another part")
+	# And so has the bass.
+	await _switch_to(_main.bass_keyboard)
+	eq(_keyboard.track, bass, "the bass keyboard plays the bass")
 	_key(KEY_A, true)
 	check(await _until(func() -> bool: return Music.voices(&"bass") > 0), "and the letters play it")
 	_key(KEY_A, false)
@@ -505,6 +516,16 @@ func _start(focus: bool = true) -> void:
 		_main.focus(_keyboard)
 		_main.rig.snap()
 		await _frames(2)
+
+
+## Leave the keyboard and focus on another.
+func _switch_to(other: SynthKeyboard) -> void:
+	_main.leave()
+	_keyboard = other
+	_gear = other
+	_main.focus(other)
+	_main.rig.snap()
+	await _frames(2)
 
 
 func _sounding(voices: int) -> bool:

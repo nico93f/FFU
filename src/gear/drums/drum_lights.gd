@@ -54,6 +54,8 @@ var _glow: Color = Color.BLACK
 ## This frame: the first step of the bar on the pads, the column that is
 ## playing (or -1), the column a held fill starts on, and a slow pulse.
 var _first: int = 0
+## How many steps the drums' own pattern is.
+var _loop: int = Song.STEPS_PER_BAR
 var _playing: int = -1
 var _fill_from: int = DrumBody.COLUMNS
 var _pulse: float = 1.0
@@ -70,7 +72,8 @@ func _process(delta: float) -> void:
 	var tracks: Array[int] = _machine.tracks()
 	_pulse = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 110.0)
 	_first = _machine.pager.first_step()
-	_playing = _machine.music.step - _first if _machine.music.playing else -1
+	_loop = _machine.pager.length()
+	_playing = _machine.pager.step() - _first if _machine.music.playing else -1
 	_fill_from = DrumBody.COLUMNS
 	if _machine.music.fill_held():
 		_fill_from -= int(_machine.music.get_param("fill_length"))
@@ -143,9 +146,9 @@ func _light_voice(voice: int, track_index: int) -> void:
 	for column: int in DrumBody.COLUMNS:
 		var pad: GearCell = _body.step_pad(voice, column)
 		var step: int = _first + column
-		var note: Note = track.note_at(step) if step < song.length else null
+		var note: Note = track.note_at(step) if step < _loop else null
 		var here: bool = column == _playing
-		if step >= song.length:
+		if step >= _loop:
 			pad.light(Color.BLACK, 0.0)
 		elif note == null:
 			var glow: float = EMPTY_BEAT if column % Song.STEPS_PER_BEAT == 0 else EMPTY

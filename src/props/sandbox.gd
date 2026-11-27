@@ -16,6 +16,9 @@ extends Node3D
 ## - `Controls.NEW_ALIEN` (Y): another random guest drops in in front of
 ##   the player, finds itself a free spot on the dance floor, walks there and
 ##   dances (`Crowd.invite`). No more than `GUESTS_MOST` of them at once.
+## - `Controls.NEW_CARTRIDGES` (C): a few random found cartridges drop in
+##   front of the player (`Cartridges.drop_finds`): one genre, a drum loop, a
+##   bass line, chords and something on top, that play well together.
 ## - Q and Z, held, are the glitch and the filter: since the laptop they are
 ##   held by the `Deck` (`main.deck`), with the number keys for the rest of
 ##   its effects. Their hints are still written here.
@@ -65,10 +68,11 @@ const START: Array[Array] = [
 	[&"chair", Vector3(-10.9, 0.0, 7.4), -2.2],
 	[&"cone", Vector3(-11.6, 0.0, 5.8), 1.0],
 	# On the stand: a ball at the front to throw into the crowd, and a few
-	# things behind the gear.
+	# things behind the gear, clear of the second row's keyboards and the
+	# ways to them.
 	[&"beach_ball", Vector3(0.0, PartyRoom.STAND_HEIGHT, -6.1), 0.0],
-	[&"chair", Vector3(6.2, PartyRoom.STAND_HEIGHT, -11.4), 2.2],
-	[&"cone", Vector3(-6.4, PartyRoom.STAND_HEIGHT, -11.7), 0.4],
+	[&"chair", Vector3(3.0, PartyRoom.STAND_HEIGHT, -12.1), 2.2],
+	[&"cone", Vector3(-3.0, PartyRoom.STAND_HEIGHT, -12.3), 0.4],
 ]
 
 var pool: ThingPool
@@ -93,6 +97,10 @@ var music_at: Callable = Callable()
 ## Whether guests are kept out of where a point of the world is (the
 ## studio): a function of the point. Not valid: nowhere.
 var guests_kept_out: Callable = Callable()
+## The cartridges, if there are any: C drops random finds in, and putting
+## everything back puts them back on their shelf. Whoever makes the sandbox
+## says.
+var cartridges: Cartridges = null
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## The song file `next_song` loaded last, for each song player.
@@ -136,6 +144,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		next_song()
 	elif event.is_action_pressed(Controls.NEW_ALIEN):
 		new_alien()
+	elif event.is_action_pressed(Controls.NEW_CARTRIDGES):
+		new_cartridges()
 
 
 ## Another thing, of a random kind or of the one named, falling in front of
@@ -166,6 +176,15 @@ func new_alien() -> Alien:
 	var at: Vector3 = player.global_position - facing.z * GUEST_AHEAD
 	at.y += GUEST_HEIGHT
 	return crowd.invite(crowd.to_local(at))
+
+
+## A few random found cartridges, falling in front of the player. Empty if
+## there are no cartridges.
+func new_cartridges() -> Array[CartridgeThing]:
+	if cartridges == null:
+		var none: Array[CartridgeThing] = []
+		return none
+	return cartridges.drop_finds()
 
 
 ## Gravity one step on: normal, low, nearly none, normal. Not during the
@@ -230,6 +249,8 @@ func put_back() -> void:
 	pool.clear()
 	if crowd != null:
 		crowd.put_back()
+	if cartridges != null:
+		cartridges.put_back()
 	_lay_out()
 	set_gravity(0)
 
@@ -249,12 +270,13 @@ func hint() -> String:
 	elif _guests_kept_out():
 		guests = "Y  no aliens in here"
 		held = ""
+	var finds: String = "      C  cartridges" if cartridges != null else ""
 	return (
 		(
-			"T  new thing      %s      G  gravity: %s      %s\n"
+			"T  new thing      %s%s      G  gravity: %s      %s\n"
 			+ "%sN  next song      H  put everything back"
 		)
-		% [guests, pull, weight, held]
+		% [guests, finds, pull, weight, held]
 	)
 
 

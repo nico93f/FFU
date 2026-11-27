@@ -1,0 +1,302 @@
+class_name Cartridges
+extends Node3D
+## Every cartridge in the game as a thing (`main.cartridges`): the library
+## shelf in the studio and what stands on it, the crate of empties, the
+## labels lent to the ones near the player, the one held up over the head
+## playing (`CartridgePreview`), the random finds the sandbox drops in, and
+## the slamming into slots.
+##
+## Slamming in. A cartridge that leaves the player's hands is followed for a
+## moment (`FLIGHT`): dropped, put down, thrown or kicked, if it comes within
+## a slot's reach it is offered to the nearest slot that would catch it
+## (`GearSlot.best_for`, `GearSlot.catch`), which pulls it in or spits it out.
+## Grabbing one out of a slot tells the slot (`GearSlot.let_out`).
+##
+## At the start the shelf holds every found cartridge (`Cartridge.found()`)
+## and the player's own (`Cartridge.save_dir`), all asleep. `put_back` puts
+## them all back there, empties the slots, fills the crate and takes away
+## what the sandbox dropped in.
+##
+## Everything here is in the party room's space: it is a child of the game
+## at the origin.
+
+## How long after leaving the hands a cartridge can still be caught by a
+## slot, in seconds.
+const FLIGHT: float = 2.5
+## How many random finds the sandbox's key drops at once, and the most of
+## them lying about (the oldest go).
+const FINDS: int = 4
+const FINDS_MOST: int = 16
+## Where they drop in: this far in front of the player, this high.
+const DROP_AHEAD: float = 1.7
+const DROP_HEIGHT: float = 2.3
+## A slot this near the player beckons when what they hold would go in it.
+const BECKON_FROM: float = 4.0
+## Where a screenshot run or a test writes the player's cartridges, unless it
+## said where: never into the player's own folder.
+const LOOKING_DIR: String = "res://.shots/cartridges"
+
+var pool: CartridgePool
+var labels: CartridgeLabels
+var preview: CartridgePreview
+var shelf: CartridgeShelf
+var box: BlankBox
+var player: Player
+## Every found cartridge, as the game started.
+var found: Array[Cartridge] = []
+## The song heard at a point of the world (see `CartridgePreview`).
+var music_at: Callable = Callable():
+	set(to):
+		music_at = to
+		if preview != null:
+			preview.music_at = to
+
+var _flying: Array[CartridgeThing] = []
+## Physics frames until what was just laid out is put to sleep: a body asked
+## to sleep before the physics engine has stepped it once is woken again.
+var _lull: int = 0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _init(of: Player) -> void:
+	player = of
+	pool = CartridgePool.new()
+	add_child(pool)
+	labels = CartridgeLabels.new(pool)
+	labels.eye = player
+	labels.holding = func() -> Thing: return player.grabber.held
+	add_child(labels)
+	preview = CartridgePreview.new(player.grabber)
+	add_child(preview)
+	shelf = CartridgeShelf.new(Studio.SHELF)
+	add_child(shelf)
+	box = BlankBox.new(pool)
+	var table: Array = Studio.TABLES[1]
+	var table_at: Vector3 = table[0]
+	var table_size: Vector3 = table[1]
+	box.position = table_at + Vector3(0.0, table_size.y, 0.0)
+	add_child(box)
+	if DevCapture.active or DisplayServer.get_name() == "headless":
+		_rng.seed = 3
+		if Cartridge.save_dir == Cartridge.USER_DIR:
+			Cartridge.save_dir = LOOKING_DIR
+	else:
+		_rng.randomize()
+
+
+func _ready() -> void:
+	player.grabber.grabbed.connect(_on_grabbed)
+	player.grabber.released.connect(_on_released)
+	found = Cartridge.found()
+	stock()
+
+
+func _process(_delta: float) -> void:
+	var held: CartridgeThing = player.grabber.held as CartridgeThing
+	if held != null and not is_instance_valid(held):
+		held = null
+	for slot: GearSlot in slots():
+		var near: bool = slot.mouth().distance_to(player.global_position) < BECKON_FROM
+		slot.beckoning = held != null and near and slot.accepts(held)
+
+
+## Follow what left the hands: the nearest slot that would catch it does.
+func _physics_process(delta: float) -> void:
+	if _lull > 0:
+		_lull -= 1
+		if _lull == 0:
+			_lull_to_sleep()
+	if _flying.is_empty() and _lull <= 0:
+		set_physics_process(false)
+		return
+	var all_slots: Array[Node] = []
+	all_slots.assign(slots())
+	for thing: CartridgeThing in _flying.duplicate():
+		if not _valid(thing) or thing.held or thing.slot != null or thing.flying < 0.0:
+			_flying.erase(thing)
+			continue
+		thing.flying += delta
+		if thing.flying > FLIGHT or (thing.flying > 0.3 and thing.sleeping):
+			thing.flying = -1.0
+			_flying.erase(thing)
+			continue
+		var slot: GearSlot = GearSlot.best_for(thing, all_slots)
+		if slot != null:
+			_flying.erase(thing)
+			slot.catch(thing)
+
+
+# --- what others ask ---
+
+
+## The slots of this game.
+func slots() -> Array[GearSlot]:
+	var found_slots: Array[GearSlot] = []
+	var game: Node = get_parent()
+	for node: Node in get_tree().get_nodes_in_group(GearSlot.GROUP):
+		if game != null and game.is_ancestor_of(node):
+			found_slots.append(node as GearSlot)
+	return found_slots
+
+
+## Put the shelf's cartridges where they belong (every found one and every
+## one of the player's), asleep, and fill the crate.
+func stock() -> void:
+	var own: Array[Cartridge] = []
+	for cartridge: Cartridge in Cartridge.library(PackedStringArray([Cartridge.save_dir])):
+		if cartridge.author != Cartridge.FOUND:
+			own.append(cartridge)
+	own.sort_custom(_in_order)
+	var homes: Dictionary[Cartridge, Transform3D] = shelf.homes(found, own)
+	for cartridge: Cartridge in homes:
+		var thing: CartridgeThing = pool.take_cartridge(cartridge, homes[cartridge])
+		thing.home = homes[cartridge]
+	box.fill()
+	labels.refresh()
+	settle()
+
+
+## In a moment, put every cartridge that stands where it belongs (on the
+## shelf, in the crate) to sleep.
+func settle() -> void:
+	_lull = 2
+	set_physics_process(true)
+
+
+## Everything back: every cartridge out of the slots and on the shelf where
+## it belongs, those of the player's written since the start among them,
+## the crate full, and what the sandbox dropped in gone. The instruments
+## keep what was poured into them.
+func put_back() -> void:
+	preview.stop()
+	for slot: GearSlot in slots():
+		if slot.docked != null:
+			slot.let_out(slot.docked)
+	_flying.clear()
+	pool.clear()
+	box.forget()
+	stock()
+
+
+## A few random found cartridges, all of one genre, that play well together
+## (B's `CartridgeFinds`: a drum loop, a bass line, chords, something on
+## top), dropped from above in front of the player. Returns them.
+func drop_finds() -> Array[CartridgeThing]:
+	var dropped: Array[CartridgeThing] = []
+	var facing: Basis = player.body.global_transform.basis
+	var ahead: Vector3 = player.global_position - facing.z * DROP_AHEAD
+	var picked: Array[Cartridge] = CartridgeFinds.pick(found, FINDS, _rng)
+	for index: int in picked.size():
+		var across: float = (index - (picked.size() - 1) / 2.0) * 0.4
+		var at: Vector3 = ahead + facing.x * across + Vector3(0.0, DROP_HEIGHT + index * 0.18, 0.0)
+		var turn: Basis = (
+			facing
+			* Basis.from_euler(
+				Vector3(
+					_rng.randf_range(-0.6, 0.6),
+					_rng.randf_range(-0.8, 0.8),
+					_rng.randf_range(-0.4, 0.4)
+				)
+			)
+		)
+		var thing: CartridgeThing = pool.take_cartridge(picked[index], Transform3D(turn, at))
+		thing.dropped = true
+		thing.angular_velocity = Vector3(
+			_rng.randf_range(-3.0, 3.0), 0.0, _rng.randf_range(-3.0, 3.0)
+		)
+		dropped.append(thing)
+	_tidy_finds()
+	labels.refresh()
+	return dropped
+
+
+## What the hands can do, as the grabber says it (`hands`), said for a
+## cartridge carried near a slot that would take it: dropping it there puts
+## it in.
+func hint_for(hands: String) -> String:
+	var held: Variant = player.grabber.held
+	if not is_instance_valid(held) or not held is CartridgeThing:
+		return hands
+	for slot: GearSlot in slots():
+		if slot.beckoning and slot.mouth().distance_to(player.global_position) < slot.reach + 1.2:
+			return hands.replace("R  drop it", "R  drop it in").replace(
+				"R  put it down", "R  put it in"
+			)
+	return hands
+
+
+## The cartridge thing holding a cartridge, or null: the first found.
+func thing_of(cartridge: Cartridge) -> CartridgeThing:
+	for thing: CartridgeThing in pool.cartridges():
+		if thing.cartridge == cartridge:
+			return thing
+	return null
+
+
+## The cartridge things whose cartridge is called that.
+func named(title: String) -> Array[CartridgeThing]:
+	var found_things: Array[CartridgeThing] = []
+	for thing: CartridgeThing in pool.cartridges():
+		if thing.cartridge != null and thing.cartridge.name == title:
+			found_things.append(thing)
+	return found_things
+
+
+# --- the hands ---
+
+
+func _on_grabbed(thing: Thing) -> void:
+	var cart: CartridgeThing = thing as CartridgeThing
+	if cart == null:
+		return
+	cart.flying = -1.0
+	cart.refused_by = null
+	_flying.erase(cart)
+	if cart.slot != null:
+		cart.slot.let_out(cart)
+
+
+func _on_released(thing: Thing, way: Grabber.Way) -> void:
+	var cart: CartridgeThing = thing as CartridgeThing
+	if cart == null or way == Grabber.Way.TOSS_BACK:
+		return
+	cart.flying = 0.0
+	if not _flying.has(cart):
+		_flying.append(cart)
+	set_physics_process(true)
+
+
+## Everything that stands where it belongs, on the shelf or in the crate,
+## goes to sleep: it is at rest, and would only be woken by what touches it.
+func _lull_to_sleep() -> void:
+	var resting: Array[CartridgeThing] = box.empties()
+	for thing: CartridgeThing in pool.cartridges():
+		var home_here: bool = (
+			thing.has_home() and thing.global_position.distance_to(thing.home.origin) < 0.01
+		)
+		if (home_here or thing in resting) and not thing.freeze:
+			thing.linear_velocity = Vector3.ZERO
+			thing.angular_velocity = Vector3.ZERO
+			thing.sleeping = true
+
+
+## Too many finds lying about: the oldest nobody holds and no slot has go.
+func _tidy_finds() -> void:
+	var lying: Array[CartridgeThing] = []
+	for thing: CartridgeThing in pool.cartridges():
+		if thing.dropped and not thing.held and thing.slot == null:
+			lying.append(thing)
+	while lying.size() > FINDS_MOST:
+		pool.park(lying.pop_front())
+
+
+static func _in_order(a: Cartridge, b: Cartridge) -> bool:
+	if a.kind != b.kind:
+		return CartridgeShelf.BOARDS.find(a.kind) < CartridgeShelf.BOARDS.find(b.kind)
+	return a.name.naturalnocasecmp_to(b.name) < 0
+
+
+## Whether a cartridge this remembers is still in the room. (A `Variant`: a
+## freed one may not be passed as a `CartridgeThing`.)
+func _valid(thing: Variant) -> bool:
+	return is_instance_valid(thing) and (thing as CartridgeThing).is_inside_tree()

@@ -51,6 +51,8 @@ func _draw() -> void:
 		_draw_cell(slot, _keyboard.pages.dial(_keyboard.track, slot))
 	if _keyboard.is_wiping():
 		_keyboard.wipe.draw_warning(self, WARNING, _keyboard.wipe_question(), BIG, MEDIUM)
+	elif _keyboard.slot != null:
+		_keyboard.slot.draw(self, WARNING, BIG, MEDIUM)
 
 
 ## Where a note of the track is drawn, or a rectangle of no size if its
@@ -58,11 +60,11 @@ func _draw() -> void:
 ## top or bottom edge instead).
 func note_box(note: Note) -> Rect2:
 	var row: int = note.pitch - _keyboard.base
-	if row < 0 or row >= KeyboardBody.KEY_COUNT or note.step >= _keyboard.music.song.length:
+	if row < 0 or row >= KeyboardBody.KEY_COUNT or note.step >= _keyboard.writer.pager.length():
 		return Rect2()
-	var column: float = ROLL.size.x / _keyboard.music.song.length
+	var column: float = ROLL.size.x / _keyboard.writer.pager.length()
 	var lane: float = ROLL.size.y / KeyboardBody.KEY_COUNT
-	var steps: int = mini(note.length, _keyboard.music.song.length - note.step)
+	var steps: int = mini(note.length, _keyboard.writer.pager.length() - note.step)
 	var top: float = ROLL.end.y - (row + 1) * lane
 	return Rect2(
 		ROLL.position.x + note.step * column,
@@ -78,7 +80,7 @@ func status() -> String:
 	if _keyboard.is_wiping():
 		return "%s  %s" % [_keyboard.wipe_question(), _keyboard.wipe.how()]
 	if writer.pager.sets_length:
-		var bars: int = _keyboard.music.song.bars()
+		var bars: int = _keyboard.writer.pager.bars()
 		return "LENGTH: %d %s   PRESS BAR 1 TO 4" % [bars, "BAR" if bars == 1 else "BARS"]
 	if _keyboard.is_armed():
 		var title: String = _keyboard.music.song.tracks[_keyboard.track].title
@@ -125,7 +127,7 @@ func _draw_header(mine: Track) -> void:
 	var top: int = _keyboard.base + KeyboardBody.KEY_COUNT - 1
 	var keys: String = "%s to %s" % [SongKey.pitch_name(_keyboard.base), SongKey.pitch_name(top)]
 	_left(Rect2(540.0, 8.0, 120.0, 32.0), keys, SMALL, DIM)
-	var bar: String = "BAR %d/%d" % [_keyboard.writer.bar() + 1, song.bars()]
+	var bar: String = "BAR %d/%d" % [_keyboard.writer.bar() + 1, _keyboard.writer.pager.bars()]
 	var lengthening: bool = _keyboard.writer.pager.sets_length
 	var bar_tint: Color = BarPager.LENGTH_COLOR if lengthening else Gear.TEXT
 	Gear.text(self, Rect2(664.0, 8.0, 96.0, 32.0), bar, MEDIUM, bar_tint)
@@ -138,9 +140,9 @@ func _draw_header(mine: Track) -> void:
 
 
 func _draw_roll(mine: Track) -> void:
-	var song: Song = _keyboard.music.song
 	var writer: StepWriter = _keyboard.writer
-	var column: float = ROLL.size.x / song.length
+	var steps: int = writer.pager.length()
+	var column: float = ROLL.size.x / steps
 	var lane: float = ROLL.size.y / KeyboardBody.KEY_COUNT
 	draw_rect(ROLL, Color(0.0, 0.0, 0.0, 0.5))
 	var shown: float = ROLL.position.x + writer.bar() * Song.STEPS_PER_BAR * column
@@ -150,7 +152,7 @@ func _draw_roll(mine: Track) -> void:
 	for row: int in range(0, KeyboardBody.KEY_COUNT, SongKey.NOTES_PER_OCTAVE):
 		var y: float = ROLL.end.y - (row + 1) * lane
 		draw_rect(Rect2(ROLL.position.x, y, ROLL.size.x, lane), LANE)
-	for step: int in range(0, song.length + 1, Song.STEPS_PER_BEAT):
+	for step: int in range(0, steps + 1, Song.STEPS_PER_BEAT):
 		var x: float = ROLL.position.x + step * column
 		var strong: bool = step % Song.STEPS_PER_BAR == 0
 		draw_line(
@@ -162,12 +164,12 @@ func _draw_roll(mine: Track) -> void:
 	for note: Note in mine.notes:
 		_draw_note(note, mine.color, column)
 	if _keyboard.music.playing:
-		var head: float = ROLL.position.x + (_keyboard.music.step + 0.5) * column
+		var head: float = ROLL.position.x + (writer.pager.step() + 0.5) * column
 		draw_line(Vector2(head, ROLL.position.y), Vector2(head, ROLL.end.y), Color.WHITE, 2.0)
 
 
 func _draw_note(note: Note, tint: Color, column: float) -> void:
-	if note.step >= _keyboard.music.song.length:
+	if note.step >= _keyboard.writer.pager.length():
 		return
 	var strength: float = 0.45 + 0.55 * note.velocity / float(Note.MAX_VELOCITY)
 	var color: Color = tint.lerp(Color.WHITE, 0.15) * strength

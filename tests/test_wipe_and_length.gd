@@ -134,8 +134,9 @@ func test_the_red_button_on_the_keyboard_wipes_its_tracks_and_its_key() -> void:
 	check(_keyboard.is_wiping(), "looking at the keyboard, it arms it")
 	var said: String = _keyboard.screen.status()
 	check(said.contains("WIPE") and said.contains("AGAIN"), "the screen asks: %s" % said)
-	for id: StringName in [&"bass", &"keys", &"lead"]:
-		check(said.contains(Music.song.track(id).title.to_upper()), "and names the %s" % id)
+	check(said.contains(Music.song.track(&"keys").title.to_upper()), "and names the keys")
+	for id: StringName in [&"bass", &"lead"]:
+		check(not said.contains(Music.song.track(id).title.to_upper()), "not the %s" % id)
 	_key(KEY_A, true)
 	check(not _keyboard.is_wiping() and _has_the_beat(), "a note played stands it down")
 	_key(KEY_A, false)
@@ -144,14 +145,19 @@ func test_the_red_button_on_the_keyboard_wipes_its_tracks_and_its_key() -> void:
 	eq(_keyboard.writer.step, 20, "a step of the second bar is being written")
 	await _frames(2)
 	check(_keyboard.body.bars[1].glow() > LIT, "on the second bar")
-	var kept: String = _without_notes_of(_keyboard.synth_tracks())
+	eq(_keyboard.wipes(), [_t(&"keys")] as Array[int], "the keys keyboard wipes the keys alone")
+	var kept: String = _without_notes_of(_keyboard.wipes())
 
 	_click("wipe")
 	check(_keyboard.is_wiping() and _has_the_beat(), "the pointer arms it as well")
 	_key(KEY_0)
 	check(not _keyboard.is_wiping(), "pressed again, with the key or the pointer, it does it")
-	for track: int in _keyboard.synth_tracks():
+	for track: int in _keyboard.wipes():
 		check(Music.song.tracks[track].is_empty(), "%s is empty" % Music.song.tracks[track].title)
+	check(
+		not Music.song.track(&"bass").is_empty(),
+		"the bass, which has a keyboard of its own, is not"
+	)
 	eq(Music.song.to_json(), kept, "and nothing else about the song is different")
 	check(_has_the_beat(), "the kick is where it was")
 	check(Music.song.track(&"snare").has_note(20), "and the snare")
@@ -205,7 +211,8 @@ func test_length_and_the_bar_buttons_on_the_drum_machine() -> void:
 	check(not _drums.pager.sets_length, "and LENGTH goes out")
 	check(kick.has_note(16) and kick.has_note(20), "the new bar repeats the first")
 	eq(kick.note_at(20).velocity, kick.note_at(4).velocity, "hit for hit")
-	check(Music.song.track(&"keys").has_note(18, E4), "on every track")
+	check(not Music.song.track(&"keys").has_note(18, E4), "on the drums only")
+	eq(Music.song.track(&"keys").length, Song.STEPS_PER_BAR, "the keys keep their own bar")
 	await _frames(2)
 	check(bars[1].glow() > 0.0 and bars[1].glow() < LIT, "the second bar button is lit, dimly")
 	eq(bars[2].glow(), 0.0, "the third is still dark")
@@ -252,11 +259,12 @@ func test_length_and_the_bar_buttons_on_the_drum_machine() -> void:
 	_main.leave()
 	check(not _drums.pager.sets_length, "leaving lets go of LENGTH")
 
-	# The keyboard has the same four bars.
+	# The keyboard has its own length: still one bar.
 	await _go_to(_keyboard)
-	check(_keyboard.body.bars[3].glow() > 0.0, "the keyboard's fourth bar button is lit")
+	eq(_keyboard.writer.pager.bars(), 1, "the keyboard's own pattern is still one bar")
+	eq(_keyboard.body.bars[1].glow(), 0.0, "its second bar button is dark")
 	_click("bar:3")
-	eq(_keyboard.writer.bar(), 3, "and shows its fourth bar")
+	eq(_keyboard.writer.bar(), 0, "and it stays on its one bar")
 
 
 func test_length_and_the_bar_buttons_on_the_keyboard() -> void:
@@ -265,7 +273,11 @@ func test_length_and_the_bar_buttons_on_the_keyboard() -> void:
 	var bars: Array[GearButton] = _keyboard.body.bars
 	eq(bars[1].glow(), 0.0, "one bar: the second bar button is dark")
 	_key(KEY_3)
-	eq(_keyboard.track, _t(&"lead"), "a number key is a track")
+	eq(
+		_keyboard.track,
+		_t(&"keys"),
+		"the keys keyboard plays the keys alone: a number key is no track"
+	)
 	_click("length")
 	check(_keyboard.writer.pager.sets_length, "the keyboard has LENGTH too")
 	var said: String = _keyboard.screen.status()
@@ -275,9 +287,10 @@ func test_length_and_the_bar_buttons_on_the_keyboard() -> void:
 	eq(bars[0].color(), BarPager.LENGTH_COLOR, "and the bar buttons show the length")
 	_key(KEY_2)
 	eq(Music.song.bars(), 2, "a number key is a length while it is lit")
-	eq(_keyboard.track, _t(&"lead"), "not a track")
+	eq(keys.length, 2 * Song.STEPS_PER_BAR, "the keys' own length")
 	check(keys.has_note(18, E4), "the new bar repeats the first")
-	check(Music.song.track(&"kick").has_note(16), "the drums as well")
+	check(not Music.song.track(&"kick").has_note(16), "not the drums")
+	eq(Music.song.track(&"kick").length, Song.STEPS_PER_BAR, "they keep their own bar")
 	eq(keys.note_at(18, E4).length, keys.note_at(2, E4).length, "note for note")
 	check(not _keyboard.writer.pager.sets_length, "and LENGTH goes out")
 	await _frames(2)
@@ -295,20 +308,19 @@ func test_length_and_the_bar_buttons_on_the_keyboard() -> void:
 	_key(KEY_ENTER)
 	eq(_keyboard.writer.step, NONE, "back to playing live")
 	_key(KEY_2)
-	eq(_keyboard.track, _t(&"keys"), "and a number key a track again")
-	eq(Music.song.bars(), 1, "not a length")
+	eq(Music.song.bars(), 1, "and a number key is not a length any more")
 
-	# The drum machine has the same length.
+	# The drum machine has a length of its own.
 	_click("length")
 	_click("bar:2")
 	eq(Music.song.bars(), 3, "three bars")
 	_main.leave()
 	check(not _keyboard.writer.pager.sets_length, "leaving lets go of LENGTH")
 	await _go_to(_drums)
-	check(_drums.body.bars[2].glow() > 0.0, "the drum machine's third bar button is lit")
-	eq(_drums.body.bars[3].glow(), 0.0, "its fourth is dark")
+	eq(_drums.pager.bars(), 1, "the drum machine's own pattern is still one bar")
+	eq(_drums.body.bars[1].glow(), 0.0, "its second bar button is dark")
 	_click("bar:2")
-	eq(_drums.pager.bar(), 2, "and its pads turn to the third bar")
+	eq(_drums.pager.bar(), 0, "and its pads stay on its one bar")
 
 
 # --- helpers ---

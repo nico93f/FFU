@@ -14,7 +14,11 @@ var room: PartyRoom
 ## chooses, which is a different one every time (see `Crowd`).
 var alien_seed: int = -1
 var station: GrooveboxStation
+## The keyboards of the party, one for each synth part: `keyboard` plays
+## the keys, `bass_keyboard` the bass and `lead_keyboard` the lead.
 var keyboard: SynthKeyboard
+var bass_keyboard: SynthKeyboard
+var lead_keyboard: SynthKeyboard
 var drums: DrumMachine
 var laptop: Laptop
 ## The laptop's whole-song effects, held from the laptop or on foot.
@@ -26,6 +30,9 @@ var rig: CameraRig
 var hud: Hud
 ## The things lying about, and the keys for playing with them.
 var sandbox: Sandbox
+## Every cartridge as a thing: the shelf in the studio, the crate of
+## empties, the one held up playing, the random finds.
+var cartridges: Cartridges
 ## Everything in the room that can be walked up to and focused on.
 var gear: Array[Focusable] = []
 ## What the player is focused on, or null while they walk.
@@ -44,10 +51,9 @@ func _ready() -> void:
 	station.panel = hud.panel
 	add_child(station)
 
-	keyboard = SynthKeyboard.new()
-	keyboard.position = PartyRoom.KEYBOARD_POSITION
-	keyboard.rotation.y = PartyRoom.KEYBOARD_TURN
-	add_child(keyboard)
+	keyboard = _keyboard(&"keys", "keyboard", PartyRoom.KEYBOARD_POSITION)
+	bass_keyboard = _keyboard(&"bass", "bass_keyboard", PartyRoom.BASS_KEYBOARD_POSITION)
+	lead_keyboard = _keyboard(&"lead", "lead_keyboard", PartyRoom.LEAD_KEYBOARD_POSITION)
 
 	drums = DrumMachine.new()
 	drums.position = PartyRoom.DRUM_MACHINE_POSITION
@@ -63,7 +69,17 @@ func _ready() -> void:
 
 	studio = Studio.new()
 	add_child(studio)
-	gear = [station, keyboard, drums, laptop, studio.keyboard, studio.drums, studio.sofa]
+	gear = [
+		station,
+		keyboard,
+		bass_keyboard,
+		lead_keyboard,
+		drums,
+		laptop,
+		studio.keyboard,
+		studio.drums,
+		studio.sofa
+	]
 
 	player = Player.new()
 	player.position = PartyRoom.SPAWN_POSITION
@@ -79,6 +95,11 @@ func _ready() -> void:
 	sandbox.music_at = music_at
 	sandbox.guests_kept_out = studio.contains
 	add_child(sandbox)
+
+	cartridges = Cartridges.new(player)
+	cartridges.music_at = music_at
+	add_child(cartridges)
+	sandbox.cartridges = cartridges
 
 	rig = CameraRig.new()
 	rig.target = player
@@ -103,7 +124,7 @@ func _process(_delta: float) -> void:
 		hud.set_prompt(focused.hint())
 		return
 	# On foot: what the hands can do, and under it the sandbox's keys.
-	var hands: String = player.grabber.hint()
+	var hands: String = cartridges.hint_for(player.grabber.hint())
 	if near != null:
 		hands = "%s      %s" % [near.prompt(), hands]
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -173,6 +194,16 @@ func sit_down() -> void:
 
 func stand_up() -> void:
 	leave()
+
+
+## A keyboard of the party that plays one part, called `called` by the tools.
+func _keyboard(part: StringName, called: String, at: Vector3) -> SynthKeyboard:
+	var made: SynthKeyboard = SynthKeyboard.new(null, part)
+	made.gear_name = called
+	made.position = at
+	made.rotation.y = PartyRoom.KEYBOARD_TURN
+	add_child(made)
+	return made
 
 
 func _distance(thing: Focusable) -> float:

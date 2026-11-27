@@ -83,6 +83,11 @@ const WIPE_Z: float = KNOB_Z - 0.014
 const KNOB_PITCH: float = SCREEN_SIZE.x / KnobPages.SLOTS
 const KNOB_RADIUS: float = 0.03
 
+## Where the slot for cartridges is, in the instrument's space: behind the
+## far edge of the panel, at its left end over the TRACK buttons, raised a
+## little and leaning towards the player, its WRITE button beside it.
+const SLOT_AT: Vector3 = Vector3(-0.58, 1.2, -0.47)
+const SLOT_LEAN: float = 0.5
 const LETTERS: float = GearLook.LETTERS
 const IVORY: Color = Color(1.0, 0.96, 0.85)
 
@@ -171,10 +176,12 @@ static func key_x(key: int) -> float:
 ## pattern, held by a hand, or written on the chosen step: bright.
 func _light_keys(mine: Track) -> void:
 	var song: Song = _keyboard.music.song
+	var pager: BarPager = _keyboard.writer.pager
 	var playing: Dictionary[int, bool] = {}
 	if _keyboard.music.playing:
+		var loop: int = pager.length()
 		for note: Note in mine.notes:
-			if note.step < song.length and note.covers(_keyboard.music.step, song.length):
+			if note.step < loop and note.covers(pager.step(), loop):
 				playing[note.pitch] = true
 	var written: Dictionary[int, bool] = {}
 	for note: Note in _keyboard.writer.notes(_keyboard.track):
@@ -201,12 +208,13 @@ func _light_steps(mine: Track) -> void:
 	var writer: StepWriter = _keyboard.writer
 	var first: int = writer.bar() * Song.STEPS_PER_BAR
 	var pulse: float = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 130.0)
-	var playing: int = _keyboard.music.step if _keyboard.music.playing else -1
+	var loop: int = writer.pager.length()
+	var playing: int = writer.pager.step() if _keyboard.music.playing else -1
 	for index: int in steps.size():
 		var at: int = first + index
 		var pad: GearPad = steps[index]
-		var written: bool = at < _keyboard.music.song.length and not mine.notes_at(at).is_empty()
-		if at >= _keyboard.music.song.length:
+		var written: bool = at < loop and not mine.notes_at(at).is_empty()
+		if at >= loop:
 			pad.light(Color.BLACK, 0.0)
 		elif at == writer.step:
 			pad.light(Color.WHITE, 1.6 * pulse)
@@ -225,7 +233,7 @@ func _light_steps(mine: Track) -> void:
 func _light_buttons(mine: Track) -> void:
 	var music: SongPlayer = _keyboard.music
 	var beat: float = 1.0 - music.beat_phase
-	var synths: Array[int] = _keyboard.synth_tracks()
+	var synths: Array[int] = _keyboard.playable_tracks()
 	for index: int in tracks.size():
 		var track: Track = music.song.tracks[synths[index]]
 		var chosen: bool = synths[index] == _keyboard.track
@@ -380,7 +388,7 @@ func _build_steps() -> void:
 ## Left of the screen: which track, which sound, which octave, which page of
 ## knobs, and the red button that wipes the keyboard's tracks.
 func _build_left() -> void:
-	var synths: Array[int] = _keyboard.synth_tracks()
+	var synths: Array[int] = _keyboard.playable_tracks()
 	var numbers: PackedStringArray = PackedStringArray()
 	for index: int in synths.size():
 		var title: String = _keyboard.music.song.tracks[synths[index]].title
@@ -389,14 +397,20 @@ func _build_left() -> void:
 		_keyboard.add_part(button, panel, Vector3(x, 0.0, ROW_A_Z))
 		tracks.append(button)
 		numbers.append("%d" % (index + 1))
-	_caption("TRACK", " ".join(numbers), Vector2(-SIDE_X, ROW_A_Z))
+	if _keyboard.fixed_part.is_empty():
+		_caption("TRACK", " ".join(numbers), Vector2(-SIDE_X, ROW_A_Z))
+	else:
+		_print("PART", Vector2(-SIDE_X, ROW_A_Z - CAPTION))
 	_pair("sound", "<", ">", -SIDE_X - 0.08, ROW_B_Z)
 	_caption("SOUND", "[ ]", Vector2(-SIDE_X - 0.08, ROW_B_Z))
 	_pair("octave", "-", "+", -SIDE_X + 0.08, ROW_B_Z)
 	_caption("OCTAVE", "Z X", Vector2(-SIDE_X + 0.08, ROW_B_Z))
 	_pair("page", "<", ">", PAGE_X, KNOB_Z)
 	_caption("KNOBS", ", .", Vector2(PAGE_X, KNOB_Z))
-	_keyboard.add_part(WipeButton.new(WIPES), panel, Vector3(WIPE_X, 0.0, WIPE_Z))
+	var wipes: String = WIPES
+	if not _keyboard.fixed_part.is_empty():
+		wipes = _keyboard.music.song.tracks[_keyboard.track].title
+	_keyboard.add_part(WipeButton.new(wipes), panel, Vector3(WIPE_X, 0.0, WIPE_Z))
 	_print(WipeButton.KEY_HINT, Vector2(WIPE_X, WIPE_Z - CAPTION), GearLook.HINT)
 	var under: float = WIPE_Z + WipeButton.SIZE.z / 2.0 + 0.014
 	_print(WipeButton.UNDER, Vector2(WIPE_X, under), GearLook.INK, 0, 0.011)
