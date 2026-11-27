@@ -1,0 +1,270 @@
+extends Node
+## Dev-only: the game, with a test bench for the song's chords standing in
+## the studio where the laptop will (`dev/chord_bench.gd`): the song's
+## progression and the CHORD PROGRESSION part, pressed by the pointer.
+##
+##     tools/shot.sh --arg chords-focus=20 --input 60:tap=bench/progression:1 res://dev/chords.tscn
+##
+## It reads:
+## - `chords-progression=1,4,0,5`: the studio's song gets that progression
+##   (degrees, 0 is chord 1) at the start.
+## - `chords-key=9,minor`: and that key.
+## - `chords-parts`: the bench's PARTS at the start: a part on every synth
+##   track and a quiet beat.
+## - `chords-play`: the studio's song plays from the start.
+## - `chords-focus=FRAME`: the player is focused on the bench at that frame
+##   (the close view; `key=Tab` looks up at the room).
+## - `chords-track=bass|keys|lead`: the track the bench's part shows.
+## - `chords-hand=FRAME`: at that frame a note is written on the bass by
+##   hand, as the keyboard would: the bass no longer follows.
+## - `chords-view=NAME`: a camera of its own: `plan` (the studio from above,
+##   its roof taken away), `row` (the back row of places from the front of
+##   the room), `across` (the bench from the doorway), `sofa` (from the
+##   sofa's end), `beside` (from where the Chord Bar's player will stand).
+## - `chords-places`: the places of iteration 6's gear marked on the floor,
+##   each with its name, its floor and where its player stands.
+## - `chords-strips=N`: N more parts lying at the places in the back row, as
+##   N instruments will have them, for measuring what they cost.
+## - `chords-bench=none`: no bench (for measuring the studio without it).
+## - `chords-save=FRAME:PATH`: write the studio's song to PATH at that frame,
+##   for `tools/render.sh --song PATH`.
+## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
+##   write what one costs to `.shots/chords_measure.txt`. Run it without
+##   `--realtime`.
+## - `chords-time=FRAME`: at that frame, change the progression a hundred
+##   times and write how long writing the parts again took, each time, and
+##   what one part's lighting costs a frame, to `.shots/chords_time.txt`
+##   (with `chords-parts`, three parts follow).
+
+const MAIN: PackedScene = preload("res://src/main.tscn")
+const BENCH: GDScript = preload("res://dev/chord_bench.gd")
+const OUT: String = "res://.shots/chords_measure.txt"
+const VIEWS: Dictionary[String, Array] = {
+	"plan": [Vector3(0.0, 17.0, 18.65), Vector3(0.0, 0.0, 18.64)],
+	"row": [Vector3(0.0, 2.6, 17.4), Vector3(0.0, 0.6, 22.3)],
+	"across": [Vector3(0.4, 1.7, 14.2), Vector3(0.0, 0.9, 21.6)],
+	"sofa": [Vector3(-1.6, 1.25, 19.6), Vector3(0.1, 0.9, 21.7)],
+	"beside": [Vector3(-2.3, 1.55, 22.9), Vector3(0.0, 0.85, 21.7)],
+}
+
+var _main: Node3D
+var _studio: Studio
+var _bench: Instrument = null
+var _frame: int = 0
+var _cues: Array[Array] = []
+var _measure_from: int = -1
+var _measure_frames: int = 0
+var _measured: Dictionary[String, float] = {}
+var _last_usec: int = 0
+
+
+func _ready() -> void:
+	_main = MAIN.instantiate()
+	add_child(_main)
+	_studio = _main.get("studio")
+	var music: SongPlayer = _studio.music
+	var with_bench: bool = true
+	var view: String = ""
+	var strips: int = 0
+	for arg: String in OS.get_cmdline_user_args():
+		var pieces: PackedStringArray = arg.trim_prefix("--").split("=", true, 1)
+		var value: String = pieces[1] if pieces.size() > 1 else ""
+		match pieces[0]:
+			"chords-bench":
+				with_bench = value != "none"
+			"chords-view":
+				view = value
+			"chords-strips":
+				strips = value.to_int()
+	if with_bench:
+		_bench = BENCH.new(music)
+		_bench.position = Studio.LAPTOP_AT
+		_bench.rotation.y = Studio.BACK_ROW_TURN
+		_studio.add_child(_bench)
+		(_main.get("gear") as Array).append(_bench)
+	for arg: String in OS.get_cmdline_user_args():
+		var pieces: PackedStringArray = arg.trim_prefix("--").split("=", true, 1)
+		var value: String = pieces[1] if pieces.size() > 1 else ""
+		match pieces[0]:
+			"chords-progression":
+				var degrees: Array = []
+				for number: String in value.split(","):
+					degrees.append(number.to_int())
+				music.set_progression(Progression.new(degrees))
+			"chords-key":
+				var key: PackedStringArray = value.split(",")
+				music.set_key(key[0].to_int(), key[1] if key.size() > 1 else "major")
+			"chords-parts":
+				if _bench != null:
+					_bench.call("write_parts")
+			"chords-play":
+				music.set_playing(true)
+			"chords-focus":
+				_cues.append([value.to_int(), "focus", ""])
+			"chords-track":
+				if _bench != null:
+					var strip: GearProgression = _bench.get("strip")
+					strip.show_track(music.song.track_index(StringName(value)))
+					strip.colour = Chord.WARM if value != "bass" else Chord.PLAIN
+			"chords-hand":
+				_cues.append([value.to_int(), "hand", ""])
+			"chords-places":
+				_mark_places()
+			"chords-save":
+				var cue: PackedStringArray = value.split(":", true, 1)
+				_cues.append([cue[0].to_int(), "save", cue[1] if cue.size() > 1 else ""])
+			"chords-time":
+				_cues.append([value.to_int(), "time", ""])
+			"chords-measure":
+				var cue: PackedStringArray = value.split(":")
+				_measure_from = maxi(cue[0].to_int(), 1)
+				_measure_frames = maxi(cue[1].to_int() if cue.size() > 1 else 300, 1)
+	if strips > 0 and _bench != null:
+		_lay_strips(strips)
+	if VIEWS.has(view):
+		if view == "plan":
+			_studio.roof.visible = false
+		var camera: Camera3D = Camera3D.new()
+		camera.fov = 52.0 if view != "plan" else 46.0
+		add_child(camera)
+		camera.look_at_from_position(
+			VIEWS[view][0], VIEWS[view][1], Vector3.FORWARD if view == "plan" else Vector3.UP
+		)
+		camera.make_current()
+		_studio.camera = camera
+		(_main.get("hud") as CanvasLayer).visible = false
+	elif not view.is_empty():
+		push_error("chords-view: no view called %s" % view)
+
+
+func _process(_delta: float) -> void:
+	_frame += 1
+	for cue: Array in _cues:
+		if cue[0] != _frame:
+			continue
+		match cue[1]:
+			"focus":
+				_main.call("focus", _bench)
+				(_main.get("rig") as CameraRig).snap()
+			"hand":
+				var music: SongPlayer = _studio.music
+				music.put_note(music.song.track_index(&"bass"), 3, 40, 90, 1)
+			"save":
+				_studio.music.save_song(cue[2])
+			"time":
+				_time_rewrites()
+	if _measure_from > 0:
+		_measure()
+
+
+## The places of iteration 6's gear on the floor: a frame of light round the
+## floor each may take, a lighter one where its player stands, and its name.
+func _mark_places() -> void:
+	var places: Dictionary[String, Vector3] = {
+		"LAPTOP": Studio.LAPTOP_AT,
+		"CHORD BAR": Studio.CHORD_BAR_AT,
+		"LUG": Studio.LUG_AT,
+		"CRANK": Studio.CRANK_AT,
+		"BOP POT": Studio.POT_AT,
+	}
+	for title: String in places:
+		var at: Vector3 = places[title]
+		var floor_of: Vector3 = Vector3(Studio.PLACE.x, 0.01, Studio.PLACE.y)
+		_frame_on_floor(at, floor_of, Color(1.0, 0.75, 0.3))
+		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + Studio.STAND / 2.0)
+		_frame_on_floor(
+			stand, Vector3(Studio.PLACE.x * 0.6, 0.01, Studio.STAND), Color(0.4, 0.9, 1.0)
+		)
+		var label: Label3D = GearLook.print_on(title, 0.16, Color.WHITE)
+		label.position = at + Vector3(0.0, 0.03, 0.0)
+		_studio.add_child(label)
+
+
+func _frame_on_floor(at: Vector3, size: Vector3, tint: Color) -> void:
+	var paint: StandardMaterial3D = GearLook.plastic(tint, 0.5)
+	GearLook.light(paint, tint, 1.2)
+	for side: int in 4:
+		var along_x: bool = side < 2
+		var bar: Vector3 = Vector3(size.x, 0.012, 0.03) if along_x else Vector3(0.03, 0.012, size.z)
+		var piece: MeshInstance3D = Shapes.box(bar, paint)
+		var sign: float = -1.0 if side % 2 == 0 else 1.0
+		var offset: Vector3 = Vector3(0.0, 0.006, sign * size.z / 2.0)
+		if not along_x:
+			offset = Vector3(sign * size.x / 2.0, 0.006, 0.0)
+		piece.position = at + offset
+		_studio.add_child(piece)
+
+
+## More parts, lying on stands at the back row's places as the four easy
+## instruments will carry them, worked by the bench (their ids are its).
+func _lay_strips(count: int) -> void:
+	var places: Array[Vector3] = [
+		Studio.CHORD_BAR_AT, Studio.LUG_AT, Studio.CRANK_AT, Studio.POT_AT
+	]
+	var tracks: Array[StringName] = [&"keys", &"bass", &"lead", &"keys"]
+	var music: SongPlayer = _studio.music
+	for index: int in count:
+		var stand: MeshInstance3D = Shapes.box(
+			Vector3(0.6, 0.9, 0.3), Shapes.paint(GearLook.DECK, 0.0, 0.5)
+		)
+		var at: Vector3 = places[index % places.size()] + Vector3(0.0, 0.45, 0.0)
+		stand.position = _bench.to_local(_studio.to_global(at))
+		_bench.add_child(stand)
+		var strip: GearProgression = GearProgression.new(
+			music.song.track_index(tracks[index % tracks.size()]), "extra%d" % index
+		)
+		strip.attach(_bench, _bench, stand.position + Vector3(0.0, 0.45, 0.0), 0.3)
+
+
+## Change the progression a hundred times, the parts following it written
+## again each time, and write how long that took.
+func _time_rewrites() -> void:
+	var music: SongPlayer = _studio.music
+	var started: int = Time.get_ticks_usec()
+	for round: int in 100:
+		music.set_progression(Progression.new([round % 7, (round + 3) % 7, 4, round % 5]))
+	var each: float = (Time.get_ticks_usec() - started) / 100.0 / 1000.0
+	var followers: int = 0
+	for index: int in music.song.tracks.size():
+		followers += 1 if music.follows(index) else 0
+	# And what a part's lighting costs a frame, the song playing.
+	var lighting: float = 0.0
+	if _bench != null:
+		music.set_playing(true)
+		var strip: GearProgression = _bench.get("strip")
+		var begun: int = Time.get_ticks_usec()
+		for frame: int in 1000:
+			strip._process(1.0 / 60.0)
+		lighting = (Time.get_ticks_usec() - begun) / 1000.0 / 1000.0
+	var file: FileAccess = FileAccess.open("res://.shots/chords_time.txt", FileAccess.WRITE)
+	if file != null:
+		var said: String = "rewrite_ms %.3f followers %d part_frame_ms %.4f\n"
+		file.store_string(said % [each, followers, lighting])
+
+
+func _measure() -> void:
+	if _frame < _measure_from:
+		return
+	var frame: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_measured["process_ms"] = _measured.get("process_ms", 0.0) + frame
+	var now: int = Time.get_ticks_usec()
+	if _last_usec > 0:
+		_measured["frame_ms"] = _measured.get("frame_ms", 0.0) + (now - _last_usec) / 1000.0
+	_last_usec = now
+	_measured["draw_calls"] = (
+		_measured.get("draw_calls", 0.0)
+		+ Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	)
+	_measured["nodes"] = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	if _frame < _measure_from + _measure_frames:
+		return
+	var lines: PackedStringArray = PackedStringArray()
+	for name: String in _measured:
+		var value: float = _measured[name]
+		if name != "nodes":
+			value /= _measure_frames + 1
+		lines.append("%s %.3f" % [name, value])
+	var file: FileAccess = FileAccess.open(OUT, FileAccess.WRITE)
+	if file != null:
+		file.store_string("\n".join(lines) + "\n")
+	_measure_from = -1
