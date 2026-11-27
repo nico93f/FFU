@@ -70,8 +70,11 @@ func _beat() -> Song:
 ## Load a song and start it from the top, once the last test's sound is gone.
 ## The sound has to be gone before the song is loaded, not only before it
 ## starts: `Music` measures each track against the loudest it has been since
-## the load, and the tail of the last test's song would count.
-func _start(song: Song) -> void:
+## the load, and the tail of the last test's song would count. `quietly`
+## also waits for the master bus to be quiet, for a test that finds hits
+## there: the reverb of whatever played before rings on after its notes,
+## for a second or more after the song the game starts with.
+func _start(song: Song, quietly: bool = false) -> void:
 	Music.recording = false
 	Music.set_playing(false)
 	Music.set_param("fx", 0.0)
@@ -79,12 +82,19 @@ func _start(song: Song) -> void:
 	Music.load_song(song)
 	Music.set_param("fx", 0.0)
 	await _silence()
+	if quietly:
+		await _quiet()
 	Music.set_playing(true)
 
 
-## Wait until nothing is sounding any more.
+## Wait until nothing is sounding any more. Not before `Music` has heard the
+## engine at all: right after the game starts it says nothing is, because it
+## has not heard anything yet, and the song it starts with is about to sound
+## (a test that runs first in its process met that).
 func _silence() -> void:
 	var silent: Callable = func() -> bool:
+		if Music.frames_heard == 0:
+			return false
 		for track: Track in Music.song.tracks:
 			if Music.voices(track.id) > 0 or Music.level(track.id) > 0.0:
 				return false
@@ -148,7 +158,7 @@ func _quiet() -> void:
 	_listen()
 	var deadline: int = Time.get_ticks_msec() + int(TIMEOUT_SECONDS * 2000.0)
 	while Time.get_ticks_msec() < deadline:
-		await get_tree().create_timer(0.1).timeout
+		await wall_seconds(0.1)
 		if _loudest(_capture.get_buffer(_capture.get_frames_available())) < QUIET_LEVEL / 2.0:
 			break
 	_stop_listening()
@@ -158,7 +168,7 @@ func _quiet() -> void:
 ## in frames, each within `HIT_SLACK` frames.
 func _hits_heard(seconds: float) -> Array[int]:
 	_listen()
-	await get_tree().create_timer(seconds).timeout
+	await wall_seconds(seconds)
 	var heard: Array[int] = _onsets(_capture.get_buffer(_capture.get_frames_available()))
 	_stop_listening()
 	return heard

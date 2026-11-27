@@ -108,7 +108,7 @@ func test_each_track_loops_a_length_of_its_own() -> void:
 
 
 func test_a_handover_takes_over_on_a_bar_line_and_the_song_follows() -> void:
-	await _start(_hats([0]))
+	await _start(_hats([0]), true)
 	_listen_for_handovers()
 	var source: Song = _hats([0, 8])
 	source.tempo = 200.0
@@ -119,7 +119,7 @@ func test_a_handover_takes_over_on_a_bar_line_and_the_song_follows() -> void:
 	source.set_track_length(HAT, STEPS)
 	# Something written in the meantime is heard until the bar line, and then
 	# replaced.
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	var tracks: Array[int] = [HAT]
 	var id: int = Music.hand_over(source, tracks, Music.NEXT_BAR, ["tempo", "swing", "kit"])
 	check(id >= 0, "it is on its way")
@@ -194,7 +194,7 @@ func test_handing_over_while_stopped_lands_at_once_and_a_busy_track_waits() -> v
 	var later: int = Music.hand_over(_hats([3]), [HAT] as Array[int], Music.bar_count + 4)
 	check(Music.cancel_hand_over(later), "a handover can be called off")
 	check(not Music.is_handing_over(HAT), "and the hat is free")
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	eq(Music.song.tracks[HAT].notes_at(3).size(), 0, "and nothing came of it")
 
 	# A song loaded meanwhile forgets whatever was on its way.
@@ -207,7 +207,7 @@ func test_handing_over_while_stopped_lands_at_once_and_a_busy_track_waits() -> v
 
 func test_another_stream_plays_to_musics_clock() -> void:
 	var song: Song = _hats([0, 4, 8, 12])
-	await _start(song)
+	await _start(song, true)
 	# The follower: offbeats on the open hat, on a bus of its own, kept out of
 	# the master bus's way.
 	AudioServer.add_bus()
@@ -245,7 +245,7 @@ func test_another_stream_plays_to_musics_clock() -> void:
 	check(Music.lead(follower), "it follows")
 	follower.set_playing(true)
 	AudioServer.unlock()
-	await get_tree().create_timer(2.0).timeout
+	await wall_seconds(2.0)
 	var ours: Array[int] = _onsets(_capture.get_buffer(_capture.get_frames_available()))
 	var followed: Array[int] = []
 	var quiet: int = QUIET_RUN
@@ -314,5 +314,5 @@ func test_a_song_player_follows_another() -> void:
 	check(not preview.is_following(), "it plays on its own")
 	preview.set_playing(false)
 	preview.queue_free()
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	AudioServer.remove_bus(AudioServer.get_bus_index(FOLLOWER_BUS))

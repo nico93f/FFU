@@ -1,7 +1,6 @@
 extends TestCase
 ## The creature kit: recipes from seeds, the creature that builds itself from
-## one, and its animation. No song is loaded here (this file runs before
-## `test_music.gd`, which looks at the song the game booted into).
+## one, and its animation.
 
 const FIRST_SEED: int = 0
 const SEEDS: int = 300

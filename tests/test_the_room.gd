@@ -4,8 +4,6 @@ extends GearCase
 ## crowd it starts with (from a fixed seed), and the keys a person would
 ## press. The player is steered by turning the camera and holding forward,
 ## as a person does.
-##
-## (The file's name sorts it after `test_music.gd`, which must come first.)
 
 const CROWD_SEED: int = 3
 ## The longest any one stretch of a walk may take, in physics frames.
@@ -67,45 +65,21 @@ func test_up_and_down_each_ramp_without_jumping() -> void:
 		eq(_camera_inside, 0, "%s: the camera stayed out of the stand and the ramp" % name)
 
 
-func test_from_the_door_up_to_each_piece_of_gear() -> void:
+# From the door up to each piece of gear, two at a time: walking to all six
+# in one test took most of a minute, longer than any other test.
+func test_from_the_door_up_to_the_booth_and_the_drum_machine() -> void:
 	await _start()
-	var gear: Array[Focusable] = [
-		_main.station,
-		_main.drums,
-		_main.keyboard,
-		_main.laptop,
-		_main.bass_keyboard,
-		_main.lead_keyboard
-	]
-	for thing: Focusable in gear:
-		var name: String = thing.prompt().trim_prefix("E  ")
-		_player.global_position = PartyRoom.SPAWN_POSITION
-		_main.rig.yaw = 0.0
-		await _physics(5)
-		var arrived: bool = true
-		var airborne: int = 0
-		var camera_inside: int = 0
-		for point: Vector3 in _way_to(thing):
-			arrived = arrived and await _walk_to(point)
-			airborne += _airborne
-			camera_inside += _camera_inside
-		check(arrived, "%s: the way from the door is open" % name)
-		eq(airborne, 0, "%s: walked all the way, never jumped or fell" % name)
-		eq(camera_inside, 0, "%s: the camera stayed out of the stand and the ramps" % name)
-		check(_main.nearest_in_reach() == thing, "%s: is in reach at the end of it" % name)
-		await _tap(Controls.INTERACT)
-		check(_main.focused == thing, "%s: the interact key focuses on it" % name)
-		_key(KEY_ESCAPE)
-		await _frames(3)
-		check(_main.focused == null, "%s: and Esc leaves" % name)
-		await _physics(10)
-		near(
-			_player.global_position.y,
-			PartyRoom.STAND_HEIGHT,
-			0.05,
-			"%s: back on their feet on the stand" % name
-		)
-		check(_player.is_on_floor(), "%s: standing" % name)
+	await _walk_up_to([_main.station, _main.drums])
+
+
+func test_from_the_door_up_to_the_keyboard_and_the_lead_keyboard() -> void:
+	await _start()
+	await _walk_up_to([_main.keyboard, _main.lead_keyboard])
+
+
+func test_from_the_door_up_to_the_laptop_and_the_bass_keyboard() -> void:
+	await _start()
+	await _walk_up_to([_main.laptop, _main.bass_keyboard])
 
 
 func test_from_the_stand_the_room_view_looks_out_over_the_crowd() -> void:
@@ -463,6 +437,40 @@ func _way_to(thing: Focusable) -> Array[Vector3]:
 		behind,
 		thing.global_position + Vector3(0.0, 0.0, -1.5),
 	]
+
+
+## From the door to each of these, one after the other, the way a person
+## would go (`_way_to`): focus on it with the interact key, leave with Esc.
+func _walk_up_to(gear: Array[Focusable]) -> void:
+	for thing: Focusable in gear:
+		var name: String = thing.prompt().trim_prefix("E  ")
+		_player.global_position = PartyRoom.SPAWN_POSITION
+		_main.rig.yaw = 0.0
+		await _physics(5)
+		var arrived: bool = true
+		var airborne: int = 0
+		var camera_inside: int = 0
+		for point: Vector3 in _way_to(thing):
+			arrived = arrived and await _walk_to(point)
+			airborne += _airborne
+			camera_inside += _camera_inside
+		check(arrived, "%s: the way from the door is open" % name)
+		eq(airborne, 0, "%s: walked all the way, never jumped or fell" % name)
+		eq(camera_inside, 0, "%s: the camera stayed out of the stand and the ramps" % name)
+		check(_main.nearest_in_reach() == thing, "%s: is in reach at the end of it" % name)
+		await _tap(Controls.INTERACT)
+		check(_main.focused == thing, "%s: the interact key focuses on it" % name)
+		_key(KEY_ESCAPE)
+		await _frames(3)
+		check(_main.focused == null, "%s: and Esc leaves" % name)
+		await _physics(10)
+		near(
+			_player.global_position.y,
+			PartyRoom.STAND_HEIGHT,
+			0.05,
+			"%s: back on their feet on the stand" % name
+		)
+		check(_player.is_on_floor(), "%s: standing" % name)
 
 
 ## Pick up a chair at the foot of the ramp at +X, carry it up onto the

@@ -5,8 +5,6 @@ extends GearCase
 ## through the door, guests staying out, the low-gravity moment staying out,
 ## and the picture in there. In the game itself, with a fixed crowd, steered
 ## the way a person steers: the camera turned, forward held.
-##
-## (The file's name sorts it after `test_music.gd`, which must come first.)
 
 const CROWD_SEED: int = 3
 const WALK_FRAMES: int = 900

@@ -5,8 +5,7 @@ extends GearCase
 ## with the bar buttons. Everything is pressed the way a person presses it,
 ## with real mouse and key events on the parts (see `GearCase`).
 ##
-## The song being wiped is built here in code. (The file's name sorts it
-## after `test_music.gd`, which must come first.)
+## The song being wiped is built here in code.
 
 const NONE: int = StepWriter.NONE
 const E4: int = 64

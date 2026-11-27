@@ -80,7 +80,7 @@ func test_nudge_repeat_and_a_tracks_own_feel_are_heard_as_written() -> void:
 	Music.set_mute(HAT, true)
 	check(Music.is_muted(HAT) and not Music.is_audible(HAT), "the hat is muted")
 	check(Music.is_audible(OPEN_HAT), "the open hat is not")
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	var peaks: Dictionary[StringName, float] = await _peaks(1.0, [])
 	near(peaks[&"hat"], 0.0, 0.0001, "a muted track shows no level")
 	check(peaks[&"open_hat"] > 0.3, "the others play on: %f" % peaks[&"open_hat"])
@@ -92,7 +92,7 @@ func test_nudge_repeat_and_a_tracks_own_feel_are_heard_as_written() -> void:
 	check(Music.is_solo(HAT) and Music.is_audible(HAT), "the hat is soloed")
 	check(not Music.is_audible(OPEN_HAT), "so the open hat is not heard")
 	check(not Music.is_muted(OPEN_HAT), "though it is not muted")
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	peaks = await _peaks(1.0, [])
 	check(peaks[&"hat"] > 0.3, "the soloed track plays: %f" % peaks[&"hat"])
 	near(peaks[&"open_hat"], 0.0, 0.0001, "the others show no level")
@@ -157,10 +157,10 @@ func test_a_roll_repeats_a_drum_and_is_recorded() -> void:
 	_listen()
 	check(Music.roll_on(HAT, 110), "a pad is held with repeat on")
 	check(Music.is_rolling(HAT), "the track is rolling")
-	await get_tree().create_timer(0.6).timeout
+	await wall_seconds(0.6)
 	check(Music.roll_off(HAT), "and let go")
 	check(not Music.is_rolling(HAT), "the roll is over")
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	var heard: Array[int] = _onsets(_capture.get_buffer(_capture.get_frames_available()))
 	_stop_listening()
 	check(heard.size() >= 6, "the hat is hit again and again: %d times" % heard.size())
@@ -177,7 +177,7 @@ func test_a_roll_repeats_a_drum_and_is_recorded() -> void:
 	Music.recording = true
 	check(await _until(func() -> bool: return Music.step >= 1), "the loop runs")
 	Music.roll_on(HAT, 96)
-	await get_tree().create_timer(1.3).timeout
+	await wall_seconds(1.3)
 	Music.roll_off(HAT)
 	check(hat.notes.size() >= 6, "the roll is written: %d notes" % hat.notes.size())
 	for note: Note in hat.notes:
@@ -189,7 +189,7 @@ func test_a_roll_repeats_a_drum_and_is_recorded() -> void:
 	Music.clear_track(HAT)
 	Music.set_param("roll_rate", rates.find("1/8T"))
 	Music.roll_on(HAT, 96)
-	await get_tree().create_timer(1.3).timeout
+	await wall_seconds(1.3)
 	Music.roll_off(HAT)
 	check(hat.notes.size() >= 8, "the triplets are written: %d notes" % hat.notes.size())
 	for note: Note in hat.notes:
@@ -200,7 +200,7 @@ func test_a_roll_repeats_a_drum_and_is_recorded() -> void:
 	Music.clear_track(HAT)
 	Music.set_param("roll_rate", rates.find("1/64"))
 	Music.roll_on(HAT, 80)
-	await get_tree().create_timer(0.7).timeout
+	await wall_seconds(0.7)
 	Music.roll_off(HAT)
 	check(hat.notes.size() >= 6, "the fast roll is written: %d notes" % hat.notes.size())
 	for note: Note in hat.notes:
@@ -211,7 +211,7 @@ func test_a_roll_repeats_a_drum_and_is_recorded() -> void:
 	Music.set_param("roll_rate", rates.find("1/16T"))
 	_collect_warnings()
 	Music.roll_on(HAT, 80)
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	Music.roll_off(HAT)
 	_stop_collecting_warnings()
 	eq(_warnings.size(), 1, "a roll that cannot be written is reported: %s" % [_warnings])

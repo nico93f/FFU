@@ -5,7 +5,8 @@ extends MusicCase
 
 
 ## Keep this the first test here: it looks at the song the game started with,
-## before any other test loads its own.
+## before any other test loads its own. (Each test file runs in a process of
+## its own, so no other file comes before it: see `tools/test.sh`.)
 func test_the_game_boots_into_the_lofi_song() -> void:
 	eq(Music.DEFAULT_SONG, "res://songs/lofi.json", "the song the game starts with")
 	var shipped: Song = Song.load_file(Music.DEFAULT_SONG)
@@ -53,7 +54,7 @@ func test_the_loop_runs_and_reaches_the_master_bus() -> void:
 	var from: int = Music.step
 	var moved: Callable = func() -> bool: return posmod(Music.step - from, STEPS) >= 3
 	check(await _until(moved), "the playhead should advance")
-	await get_tree().create_timer(0.6).timeout
+	await wall_seconds(0.6)
 	var loudest: float = _loudest(_capture.get_buffer(_capture.get_frames_available()))
 	_stop_listening()
 	check(loudest > 0.1, "the loop should be audible on the master bus: %f" % loudest)
@@ -120,9 +121,9 @@ func test_stopping_holds_the_playhead_and_goes_quiet() -> void:
 	Music.set_playing(false)
 	check(not Music.playing, "stopped")
 	# Echoes ring out for a moment after the last note.
-	await get_tree().create_timer(2.5).timeout
+	await wall_seconds(2.5)
 	_listen()
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	var loudest: float = _loudest(_capture.get_buffer(_capture.get_frames_available()))
 	_stop_listening()
 	check(loudest < 0.01, "a stopped loop should be quiet: %f" % loudest)
@@ -184,7 +185,7 @@ func test_live_notes_sound_with_the_transport_stopped() -> void:
 	check(Music.level(&"keys") > 0.3, "the track shows a level: %f" % Music.level(&"keys"))
 	var wanted: float = (64.0 - Music.song.tracks[KEYS].home_pitch) / Track.HOME_SPAN
 	near(Music.pitch(&"keys"), wanted, 0.0001, "the last key is reported")
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	eq(Music.voices(&"keys"), 2, "held keys keep sounding")
 	check(not Music.playing and Music.step == 0, "the loop is still stopped")
 	check(Music.note_off(KEYS, 60), "a key comes up")
@@ -216,7 +217,7 @@ func test_a_note_placed_is_not_played_until_asked() -> void:
 	Music.load_song(Song.new())
 	await _silence()
 	check(Music.put_note(LEAD, 0, 72) != null, "a note is written with the loop stopped")
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	eq(Music.voices(&"lead"), 0, "writing is silent")
 	Music.play_note(LEAD, 72)
 	check(await _until(func() -> bool: return Music.voices(&"lead") == 1), "playing it is not")
@@ -263,7 +264,7 @@ func test_parameters_by_name_reach_the_engine() -> void:
 	check(Music.set_param("level", 0.0, KICK), "the kick is turned down")
 	near(Music.get_param("level", KICK), 0.0, 0.0, "the value reads back")
 	near(Music.song.tracks[KICK].params["level"], 0.0, 0.0, "and is in the song")
-	await get_tree().create_timer(0.5).timeout
+	await wall_seconds(0.5)
 	var peaks: Dictionary[StringName, float] = await _peaks(1.0, [])
 	check(peaks[&"kick"] < 0.01, "the kick is gone: %f" % peaks[&"kick"])
 	check(peaks[&"snare"] > 0.3, "the snare is not: %f" % peaks[&"snare"])
@@ -419,7 +420,7 @@ func test_loading_a_song_clamps_and_reports_what_the_engine_cannot_take() -> voi
 	check(not Music.song.tracks[KICK].params.has("cutoff"), "a kick has no cutoff")
 	near(Music.get_param("level", KEYS), 1.0, 0.0001, "a track level is clamped")
 	_stop_collecting_warnings()
-	await get_tree().create_timer(0.2).timeout
+	await wall_seconds(0.2)
 	near(Music.fx, 0.0, 0.0001, "and the effect is not stuck on")
 
 
@@ -454,7 +455,7 @@ func test_recording_writes_played_notes_into_the_pattern() -> void:
 	var keys: Track = Music.song.tracks[KEYS]
 	var kick: Track = Music.song.tracks[KICK]
 	Music.play_note(KICK, Note.DRUM_PITCH)
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	check(kick.is_empty(), "nothing is written unless record is on")
 
 	Music.recording = true
@@ -463,7 +464,7 @@ func test_recording_writes_played_notes_into_the_pattern() -> void:
 	Music.note_on(KEYS, 62, 90)
 	Music.note_on(KICK, Note.DRUM_PITCH, 111)
 	# Half a second is four steps at this tempo.
-	await get_tree().create_timer(0.5).timeout
+	await wall_seconds(0.5)
 	check(keys.is_empty(), "a held note is not written before its key comes up")
 	Music.note_off(KEYS, 62)
 	check(await _until(func() -> bool: return not keys.is_empty()), "then it is")
@@ -480,7 +481,7 @@ func test_recording_writes_played_notes_into_the_pattern() -> void:
 	check(absi(hit.step - pressed_on) <= 1, "on the step it was played: %s" % hit)
 
 	Music.note_on(LEAD, 72)
-	await get_tree().create_timer(0.2).timeout
+	await wall_seconds(0.2)
 	Music.recording = false
 	eq(Music.song.tracks[LEAD].notes.size(), 1, "turning record off writes what is still held")
 	Music.note_off(LEAD, 72)
@@ -493,6 +494,6 @@ func test_recording_writes_played_notes_into_the_pattern() -> void:
 	Music.recording = true
 	Music.set_playing(false)
 	Music.note_on(HAT, Note.DRUM_PITCH)
-	await get_tree().create_timer(0.2).timeout
+	await wall_seconds(0.2)
 	check(Music.song.tracks[HAT].is_empty(), "nothing is recorded while the loop is stopped")
 	Music.recording = false

@@ -131,7 +131,7 @@ func test_the_length_velocity_and_chance_of_a_note() -> void:
 
 	# Holding a pad selects its note instead of removing it.
 	_press("pad:2:%d" % BOTTOM)
-	await get_tree().create_timer(NoteGrid.HOLD_MSEC / 1000.0 + 0.1).timeout
+	await wall_seconds(NoteGrid.HOLD_MSEC / 1000.0 + 0.1)
 	_release("pad:2:%d" % BOTTOM)
 	check(keys.has_note(2, C3), "a note that is held, not tapped, stays")
 
@@ -415,7 +415,7 @@ func test_the_keyboard_plays_the_track_and_records() -> void:
 	var keys: Track = Music.song.tracks[KEYS]
 	_key(KEY_A, true)
 	_key(KEY_A, false)
-	await get_tree().create_timer(0.3).timeout
+	await wall_seconds(0.3)
 	eq(Music.voices(&"keys"), 0, "with KEYS off the letters play nothing")
 
 	_click("keys")
@@ -441,7 +441,7 @@ func test_the_keyboard_plays_the_track_and_records() -> void:
 	_click("record")
 	check(Music.recording, "the REC button arms recording")
 	_key(KEY_D, true)
-	await get_tree().create_timer(0.15).timeout
+	await wall_seconds(0.15)
 	_key(KEY_D, false)
 	var e3: int = C3 + 4
 	var written: Callable = func() -> bool: return keys.pitch_range() == Vector2i(e3, e3)

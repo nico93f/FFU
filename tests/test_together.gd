@@ -259,7 +259,7 @@ func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void
 		check(alien.at_home(), "an alien lands and is back on its spot, dancing")
 		near(alien.global_basis.y.y, 1.0, 0.001, "upright")
 	for thing: Thing in things:
-		check(thing.sleeping, "the %s comes to rest" % thing.kind.title)
+		check(thing.sleeping, "the %s comes to rest" % _where(thing))
 		var at: Vector3 = thing.global_position
 		check(at.y < PartyRoom.ground(at.x, at.z) + 1.6, "on the floor or on something")
 	check(outside.is_empty(), "and nobody and nothing ever left the room (%s)" % [outside])
@@ -442,7 +442,8 @@ func _in_the_room(at: Vector3) -> bool:
 	)
 
 
-## Whoever is outside the room right now is written down, once.
+## Whoever is outside the room right now is written down, once, with where
+## and when.
 func _note_whoever_left(things: Array[Thing], outside: Array[String]) -> void:
 	if not _in_the_room(_player.global_position) and not outside.has("the player"):
 		outside.append("the player")
@@ -452,8 +453,24 @@ func _note_whoever_left(things: Array[Thing], outside: Array[String]) -> void:
 			outside.append("an alien at %s" % middle)
 	for thing: Thing in things:
 		if thing.is_inside_tree() and not _in_the_room(thing.global_position):
-			if not outside.has(thing.kind.title):
-				outside.append(thing.kind.title)
+			var noted: bool = false
+			for line: String in outside:
+				noted = noted or line.begins_with(thing.kind.title + " ")
+			if not noted:
+				outside.append(_where(thing))
+
+
+## A thing, where it is, how fast it goes and since when, for a message.
+func _where(thing: Thing) -> String:
+	return (
+		"%s at %s going %s, frame %d"
+		% [
+			thing.kind.title,
+			thing.global_position,
+			thing.linear_velocity,
+			Engine.get_physics_frames()
+		]
+	)
 
 
 func _flat(offset: Vector3) -> Vector3:
