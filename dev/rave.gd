@@ -625,6 +625,10 @@ func _measure_frame() -> void:
 	var frame_ms: float = (now - _since) / 1000.0 / _frames
 	var lines: PackedStringArray = [
 		"aliens: %d%s" % [_crowd.aliens.size(), " (plain: no tricks)" if _crowd.plain else ""],
+		(
+			"crowd made in: %.0f ms"
+			% (_crowd.get("made_in") / 1000.0 if _crowd.get("made_in") != null else -1.0)
+		),
 		"frame: %.2f ms (%.0f a second)" % [frame_ms, 1000.0 / frame_ms],
 		"of it the crowd's script: %.2f ms" % (_spent / 1000.0 / _frames),
 		"aliens run a frame: %.1f" % (_ran / float(_frames)),

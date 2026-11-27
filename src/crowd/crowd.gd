@@ -202,6 +202,8 @@ var ran: int = 0
 var spent: int = 0
 ## The same for its physics frame: bodies, blows, floating.
 var spent_on_physics: int = 0
+## How long making the crowd took, in microseconds (`populate`).
+var made_in: int = 0
 
 var _populated: bool = false
 ## The guests asked in after the crowd was made, and the dice for their seeds.
@@ -277,6 +279,7 @@ func _notification(what: int) -> void:
 ## the same aliens on the same spots, dancing the same dances. The first of
 ## them are the aliens whose own seeds are in `cast`, if any.
 func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Array()) -> void:
+	var began: int = Time.get_ticks_usec()
 	_populated = true
 	for alien: Alien in _bodied.duplicate():
 		_take_back(alien)
@@ -317,6 +320,7 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 		aliens.append(alien)
 		_grid.file(alien, spots[index])
 	split.reset(aliens)
+	made_in = Time.get_ticks_usec() - began
 	if aliens.size() <= BODIES:
 		for alien: Alien in aliens:
 			_lend(alien)
