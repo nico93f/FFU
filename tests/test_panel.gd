@@ -245,7 +245,7 @@ func test_every_parameter_the_engine_describes_is_on_an_encoder() -> void:
 			wanted.append(info["name"])
 		var turned: Array[String] = []
 		for page: int in _panel.bank.pages().size():
-			_click("soft:%d" % page)
+			_page(page)
 			eq(_panel.bank.page_index(), page, "a button under the display shows its page")
 			for slot: int in _panel.bank.page().dials.size():
 				var dial: ParamDial = _panel.bank.dial(slot) as ParamDial
@@ -632,9 +632,23 @@ func _show(param: String, target: int) -> int:
 	for page: int in pages.size():
 		for slot: int in pages[page].dials.size():
 			if (pages[page].dials[slot] as ParamDial).name == param:
-				_click("soft:%d" % page)
+				_page(page)
 				return slot
 	return -1
+
+
+## Shows a page of encoders with the buttons under the display, the last
+## of which brings the next lot of pages when there are more than buttons.
+func _page(page: int) -> void:
+	var lot: int = DialBank.SLOTS - 1
+	if _panel.bank.pages().size() <= DialBank.SLOTS:
+		_click("soft:%d" % page)
+		return
+	for press: int in _panel.bank.pages().size():
+		if _panel.bank.page_index() / lot == page / lot:
+			break
+		_click("soft:%d" % lot)
+	_click("soft:%d" % (page % lot))
 
 
 ## Turn an encoder with the wheel and check that its parameter follows.

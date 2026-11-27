@@ -43,6 +43,7 @@ mod speed;
 mod synth;
 mod tape;
 pub mod wav;
+pub mod wavetable;
 
 pub use clock::CLOCKS;
 pub use controls::{

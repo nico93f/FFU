@@ -53,6 +53,9 @@ usage: groovebox-render --song FILE --out FILE [options]
                       each block (the other order a host may mix them in)
   --describe          print every parameter of the engine as Markdown tables
   --describe-json     the same as JSON, in the shape of GrooveboxStream.describe()
+  --wavetables DIR    draw every wavetable's frames as SVG pictures into DIR: one
+                      per table (NAME.svg) and all of them on one sheet
+                      (wavetables.svg), the first frame in front
 
 A track entry may have a \"length\" of its own, in steps: it loops that many from
 the top of the song, and the song is as long as its longest track.
@@ -110,6 +113,7 @@ struct Options {
     follower_first: bool,
     describe: bool,
     describe_json: bool,
+    wavetables: Option<String>,
 }
 
 /// A parameter held for a stretch of the render (`--press`).
@@ -173,6 +177,7 @@ fn parse_args() -> Result<Options, String> {
         follower_first: false,
         describe: false,
         describe_json: false,
+        wavetables: None,
     };
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
@@ -237,6 +242,7 @@ fn parse_args() -> Result<Options, String> {
             "--solo" => options.solo.push(track()?),
             "--mute" => options.mute.push(track()?),
             "--patch" => options.patches.push(pair()?),
+            "--wavetables" => options.wavetables = Some(value.clone()),
             "--set" => {
                 let (name, number) = pair()?;
                 let number = number.parse().map_err(|_| bad("not a number"))?;
@@ -245,7 +251,7 @@ fn parse_args() -> Result<Options, String> {
             _ => return Err(format!("unknown option {flag}")),
         }
     }
-    if options.describe || options.describe_json {
+    if options.describe || options.describe_json || options.wavetables.is_some() {
         return Ok(options);
     }
     if options.song.is_empty() || options.out.is_empty() {
@@ -958,6 +964,113 @@ fn describe_json() {
     );
 }
 
+/// The most of a table's frames a picture draws.
+const DRAWN_FRAMES: usize = 24;
+/// Points along one drawn cycle.
+const DRAWN_POINTS: usize = 256;
+/// The size of one table's picture, and how many sit side by side on the
+/// sheet of all of them.
+const PANEL: (f32, f32) = (380.0, 240.0);
+const SHEET_COLUMNS: usize = 4;
+
+/// A colour between cyan (the first frame) and pink (the last).
+fn frame_colour(along: f32) -> String {
+    let mix = |from: f32, to: f32| (from + (to - from) * along).round() as u8;
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        mix(56.0, 255.0),
+        mix(217.0, 90.0),
+        mix(232.0, 208.0)
+    )
+}
+
+/// One table's frames as SVG, in a panel whose top left corner is at
+/// `left`, `top`: the first frame in front at the bottom left, each later
+/// one further back, up and to the right, as a wavetable synth's screen
+/// shows them.
+fn wavetable_panel(table: &groovebox_core::wavetable::Table, left: f32, top: f32) -> String {
+    let (width, height) = PANEL;
+    let drawn = table.frames().min(DRAWN_FRAMES);
+    let (depth_x, depth_y, amplitude) = (90.0, 86.0, 34.0);
+    let wave_width = width - 40.0 - depth_x;
+    let (base_x, base_y) = (left + 20.0, top + height - 26.0 - amplitude);
+    let mut svg = format!(
+        "<rect x=\"{left}\" y=\"{top}\" width=\"{width}\" height=\"{height}\" fill=\"#15151c\"/>\n\
+         <text x=\"{}\" y=\"{}\" fill=\"#e8e8f0\" font-family=\"sans-serif\" font-size=\"18\">{}</text>\n\
+         <text x=\"{}\" y=\"{}\" fill=\"#8a8a9a\" font-family=\"sans-serif\" font-size=\"12\">{} frames, position 0 in front, 1 at the back</text>\n",
+        left + 14.0,
+        top + 26.0,
+        table.name(),
+        left + 14.0,
+        top + height - 8.0,
+        table.frames(),
+    );
+    for index in (0..drawn).rev() {
+        let along = if drawn > 1 {
+            index as f32 / (drawn - 1) as f32
+        } else {
+            0.0
+        };
+        let (x, y) = (base_x + depth_x * along, base_y - depth_y * along);
+        let points: Vec<String> = table
+            .shape(along, DRAWN_POINTS)
+            .iter()
+            .chain(std::iter::once(&table.shape(along, 1)[0]))
+            .enumerate()
+            .map(|(point, value)| {
+                format!(
+                    "{:.1},{:.1}",
+                    x + wave_width * point as f32 / DRAWN_POINTS as f32,
+                    y - amplitude * value
+                )
+            })
+            .collect();
+        svg += &format!(
+            "<polyline points=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" opacity=\"{}\"/>\n",
+            points.join(" "),
+            frame_colour(along),
+            if index == 0 { 2.0 } else { 1.0 },
+            if index == 0 { 1.0 } else { 0.75 },
+        );
+    }
+    svg
+}
+
+fn svg_page(width: f32, height: f32, body: &str) -> String {
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" \
+         viewBox=\"0 0 {width} {height}\">\n{body}</svg>\n"
+    )
+}
+
+/// Draws every wavetable into `dir`: one picture each, and one sheet.
+fn draw_wavetables(dir: &str) -> Result<(), String> {
+    let dir = Path::new(dir);
+    std::fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    let write = |name: &str, text: String| {
+        let path = dir.join(name);
+        std::fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))?;
+        println!("{}", path.display());
+        Ok::<(), String>(())
+    };
+    let tables = groovebox_core::wavetable::bank().tables();
+    let (width, height) = PANEL;
+    let mut sheet = "<rect width=\"100%\" height=\"100%\" fill=\"#15151c\"/>\n".to_string();
+    for (index, table) in tables.iter().enumerate() {
+        let (column, row) = (index % SHEET_COLUMNS, index / SHEET_COLUMNS);
+        sheet += &wavetable_panel(table, column as f32 * width, row as f32 * height);
+        write(
+            &format!("{}.svg", table.name()),
+            svg_page(width, height, &wavetable_panel(table, 0.0, 0.0)),
+        )?;
+    }
+    let rows = tables.len().div_ceil(SHEET_COLUMNS);
+    write(
+        "wavetables.svg",
+        svg_page(width * SHEET_COLUMNS as f32, height * rows as f32, &sheet),
+    )
+}
+
 fn run(options: &Options) -> Result<(), String> {
     let (song, controls) = load(options)?;
     let muted = |track: usize| {
@@ -994,6 +1107,8 @@ fn run(options: &Options) -> Result<(), String> {
             Ok(other)
         })
         .collect::<Result<Vec<_>, String>>()?;
+    // The wavetables are made once, before the first engine: not timed.
+    let _ = groovebox_core::wavetable::bank();
     let started = Instant::now();
     let mut outputs = render_all(
         &controls, others, sections, silent, &timeline, options, true,
@@ -1147,6 +1262,15 @@ fn main() -> ExitCode {
     if options.describe_json {
         describe_json();
         return ExitCode::SUCCESS;
+    }
+    if let Some(dir) = &options.wavetables {
+        return match draw_wavetables(dir) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::FAILURE
+            }
+        };
     }
     match run(&options) {
         Ok(()) => ExitCode::SUCCESS,

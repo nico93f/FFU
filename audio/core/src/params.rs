@@ -374,8 +374,21 @@ track_params! {
     }
 }
 
-/// The stepped values of the oscillator shape parameters.
-pub const OSC_SHAPES: &[&str] = &["sine", "triangle", "saw", "square"];
+/// The stepped values of the oscillator shape parameters. The last reads
+/// the track's wavetable (see [`SynthParam::WaveTable`]).
+pub const OSC_SHAPES: &[&str] = &["sine", "triangle", "saw", "square", "wavetable"];
+/// The value of an oscillator shape parameter that plays the wavetable.
+pub const WAVETABLE_SHAPE: u8 = 4;
+/// The stepped values of [`SynthParam::WaveTable`]: the wavetables the
+/// engine makes for itself (see `wavetable.rs`, which builds them in this
+/// order). Each is a row of single-cycle frames that `wave_position` moves
+/// through, from 0 at the first to 1 at the last.
+pub const WAVETABLES: &[&str] = &[
+    "basic", "pulse", "sync", "bend", "reso", "fold", "fm", "growl", "vowels", "organ", "chip",
+    "crush", "comb", "drift",
+];
+/// The most voices the wavetable's unison stacks on one note.
+pub const MAX_UNISON: usize = 8;
 /// The stepped values of [`SynthParam::LfoShape`].
 pub const LFO_SHAPES: &[&str] = &["sine", "triangle", "saw", "square", "random"];
 /// The stepped values of [`SynthParam::LfoSync`]: "off" runs at `lfo_rate`,
@@ -428,6 +441,42 @@ track_params! {
         // starts while that one is still held (a tie in the pattern, or
         // keys played legato). 0 never slides. For lines, not chords.
         Glide => ParamSpec::lin("glide", "Glide", "osc", (0.0, 1.0, 0.0), "s"),
+
+        // The wavetable: heard where `osc1_shape` or `osc2_shape` is
+        // "wavetable", and nothing at all otherwise. Both oscillators read
+        // the same table at the same position.
+        WaveTable => ParamSpec::choice("wave_table", "Table", "wave", WAVETABLES, 0),
+        // Where in the table the frame is read: 0 the first, 1 the last.
+        // The four amounts below are added to it, and the sum is kept
+        // between 0 and 1.
+        WavePosition => ParamSpec::lin("wave_position", "Position", "wave", (0.0, 1.0, 0.0), ""),
+        // How much further into the table a harder note reaches: at the
+        // hardest the position is as set, softer notes sit back by up to
+        // this much (or forward, below zero).
+        WaveVel => ParamSpec::lin("wave_vel", "Vel>Pos", "wave", (-1.0, 1.0, 0.0), ""),
+        // How far the position's own envelope moves it at its peak.
+        WaveEnv => ParamSpec::lin("wave_env", "Env>Pos", "wave", (-1.0, 1.0, 0.0), ""),
+        // How far the position's own LFO moves it: from where it is up by
+        // this much (down, below zero) and back, every cycle.
+        WaveLfo => ParamSpec::lin("wave_lfo", "LFO>Pos", "wave", (-1.0, 1.0, 0.0), ""),
+        // Copies of the first oscillator stacked on each note, detuned
+        // apart: 1 is a single one. Only where `osc1_shape` is "wavetable".
+        WaveUnison => ParamSpec::steps("wave_unison", "Unison", "wave", (1.0, 8.0, 1.0), ""),
+        // How far the outermost copies are from the note, either way.
+        WaveDetune => ParamSpec::lin("wave_detune", "Detune", "wave", (0.0, 100.0, 20.0), "ct"),
+        // How far the copies are spread from left to right: 0 keeps them
+        // all in the middle.
+        WaveWidth => ParamSpec::lin("wave_width", "Width", "wave", (0.0, 1.0, 0.6), ""),
+        // The position's envelope, started by each note like the others.
+        WaveAttack => ParamSpec::exp("wave_attack", "Attack", "wave env", (0.001, 5.0, 0.001), "s"),
+        WaveDecay => ParamSpec::exp("wave_decay", "Decay", "wave env", (0.005, 10.0, 0.8), "s"),
+        WaveSustain => ParamSpec::lin("wave_sustain", "Sustain", "wave env", (0.0, 1.0, 0.0), ""),
+        WaveRelease => ParamSpec::exp("wave_release", "Release", "wave env", (0.005, 10.0, 0.5), "s"),
+        // The position's LFO: one for the track, locked to the song by
+        // `wave_lfo_sync` like the other.
+        WaveLfoShape => ParamSpec::choice("wave_lfo_shape", "Shape", "wave lfo", LFO_SHAPES, 0),
+        WaveLfoRate => ParamSpec::exp("wave_lfo_rate", "Rate", "wave lfo", (0.02, 40.0, 0.5), "Hz"),
+        WaveLfoSync => ParamSpec::choice("wave_lfo_sync", "Sync", "wave lfo", LFO_SYNCS, 0),
 
         Cutoff => ParamSpec::exp("cutoff", "Cutoff", "filter", (30.0, 18_000.0, 18_000.0), "Hz"),
         Resonance => ParamSpec::lin("resonance", "Reso", "filter", (0.0, 1.0, 0.1), ""),
