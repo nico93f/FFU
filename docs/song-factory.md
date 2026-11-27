@@ -20,6 +20,16 @@ Where it came from: `docs/parallel-work.md`, "Demo songs, always being made", an
 2. **Then it stops**, while the game grows (engine, instruments, samples, sounds), with that list among its inputs.
 3. **Later: hundreds of songs** in every kind of genre, with the full machinery below (recipes, the autopilot, tutorials, its own lead session).
 
+## How a song gets made: a genre agent
+
+> "i love the idea of specialized agents doing research on well stablished genres on demand, and look at our game and say, ok how i will build a song like this with this tool, and actually think about it, and the output is an infinite replayable song, if it's good nice we keep it, if not we discard it, tweak the agent or whatever or just try again and see if a different agent with a bit of different research and some feedback from me can make a better song, and so on iterate until we have something good or not, that's finme too"
+
+1. **Research** the genre, as it is really made: structure, tempo, drums, bass, chords, leads, sounds, the tricks that make it that genre. Written down in our own words as a formula sheet (`factory/formulas/<genre>.md`).
+2. **Look at the game** and think: how would I build this with these instruments, these sounds, this engine? Write the plan before pressing anything.
+3. **Build it** by playing the instruments (presses, never notes set by hand), render, measure, iterate.
+4. **Output: a song that replays for ever**, its presses kept, on the listening page; and a report of the walls it hit (`factory/walls/<genre>.md`).
+5. **The user keeps or throws it.** A kept song joins the game's list of songs. One thrown or to improve goes to another try, with the user's feedback, the previous research and notes, and maybe a different agent or brief, until it is good, or not, which is fine too.
+
 ## How the two projects feed each other
 
 | The game gives the factory | The factory gives the game |
