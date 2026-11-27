@@ -100,6 +100,10 @@ func _ready() -> void:
 	cartridges.music_at = music_at
 	add_child(cartridges)
 	sandbox.cartridges = cartridges
+	# The shelf is looked through as gear is played; it lets go of the player
+	# itself once they have taken a cartridge.
+	gear.append(cartridges.browser)
+	cartridges.browser.done.connect(leave)
 
 	rig = CameraRig.new()
 	rig.target = player
@@ -172,8 +176,11 @@ func nearest_in_reach() -> Focusable:
 func focus(thing: Focusable) -> void:
 	if focused != null:
 		leave()
-	# Nothing is carried to a piece of gear: it goes over the shoulder.
-	player.grabber.clear_hands()
+	# Nothing is carried to a piece of gear: it goes over the shoulder,
+	# unless the gear takes it (a cartridge brought to the shelf).
+	var held: Variant = player.grabber.held
+	if not is_instance_valid(held) or not thing.keeps(held as Thing):
+		player.grabber.clear_hands()
 	focused = thing
 	thing.enter(player, rig)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

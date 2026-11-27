@@ -229,6 +229,22 @@ func grab() -> void:
 	_grab_asked = true
 
 
+## Take that thing, without looking for what is nearest: the arms shoot out
+## to it wherever it is and whip it up over the head, as a grab does (the
+## shelf hands over the cartridge the pointer chose). `at_once` skips the
+## reach: it goes straight up from where it is. A thing in somebody else's
+## hands cannot be taken, nor anything while the hands are full.
+func reach_for(thing: Thing, at_once: bool = false) -> void:
+	if held != null or not _valid(thing) or thing.held:
+		return
+	_set_target(null)
+	_prey = thing
+	_clock = 0.0
+	doing = Doing.REACHING
+	if at_once:
+		_snatch(body.global_transform)
+
+
 ## Press and let go of LET_GO, as the key does.
 func press_let_go() -> void:
 	_let_go_down = true

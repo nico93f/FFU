@@ -26,6 +26,13 @@ func hint() -> String:
 	return ""
 
 
+## Whether the player may bring what they hold when they focus on this (the
+## shelf takes a cartridge, to put it back). Anything else goes over their
+## shoulder first.
+func keeps(_held: Thing) -> bool:
+	return false
+
+
 ## The player focuses on this: put them where they belong and point the
 ## camera.
 func enter(_player: Player, _rig: CameraRig) -> void:
