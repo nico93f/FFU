@@ -6,8 +6,9 @@ extends GearCase
 ## before, with what was played on top; changes to the section playing coming
 ## in on the next bar line; the spin-back, the slowdown and the tape stop;
 ## another song loaded, H, the rack kept between games, its song written out
-## for the renderer, its buttons and keys, the pedal, and an instrument's own
-## slot while the rack holds its track.
+## for the renderer, its buttons and keys, and the pedal. (The stage's
+## instruments have no slots since iteration 7's package C: an instrument's
+## own slot waiting for the rack is the studio's alone, and not tested here.)
 ##
 ## Sections land when the engine says so: the tests wait for the rack's
 ## `moved_on` and for conditions, never for frames or times. Synth
@@ -325,7 +326,7 @@ func test_put_everything_back_leaves_the_rack_alone() -> void:
 	var bass: CartridgeThing = _put(BASS, 0)
 	_put(KEYS, 3)
 	_rack.song.set_stop(0, 2, true)
-	var keyboard_slot: GearSlot = _main.keyboard.slot
+	var keyboard_slot: GearSlot = _main.studio.keyboard.slot
 	keyboard_slot.insert(_carts.named(OTHER_KEYS)[0])
 	await _tap(Controls.PUT_BACK)
 	await _physics(3)
@@ -375,7 +376,7 @@ func test_its_song_is_written_out_for_the_renderer() -> void:
 	var sections: Array = data["sections"]
 	eq(sections.size(), 4, "three sections, and the first again")
 	eq(int(sections[1]["bars"]), 2, "with their lengths")
-	eq(_ids(sections[0]).size(), Music.song.tracks.size(), "the first sets every track")
+	eq(_ids(sections[0]).size(), Music.song.set_tracks(0).size(), "the first sets every track")
 	eq(_ids(sections[1]), ["keys"], "then only what changes: the keys come in")
 	eq(_ids(sections[2]), ["bass", "lead"], "the bass stops, the lead comes in")
 	eq(_ids(sections[3]), ["bass", "keys", "lead"], "round again: the bass back, they go")
@@ -442,28 +443,6 @@ func test_jumping_on_the_pedal_plays_and_stops() -> void:
 	check(_rack.transport.playing, "standing on it does nothing more")
 	_player.stand(pedal + Vector3(0.0, 0.7, 0.0))
 	check(await _until(func() -> bool: return not _rack.transport.playing), "landing again stops")
-
-
-func test_an_instruments_own_slot_waits_while_the_rack_holds_its_track() -> void:
-	await _start()
-	_put(BASS, 0)
-	_put(OTHER_BASS, 1)
-	_rack.song.bars[0] = 1
-	_rack.song.bars[1] = 8
-	_rack.transport.play()
-	check(await _until_landed(1), "section 1 begins")
-	var waiting: Callable = func() -> bool: return _rack.transport.flight != null
-	check(await _until_heard(waiting), "section 2, with its bass, is on its way")
-	var slot: GearSlot = _main.bass_keyboard.slot
-	var poured: Array[Cartridge] = []
-	slot.poured.connect(func(cartridge: Cartridge, _bar: int) -> void: poured.append(cartridge))
-	var third: CartridgeThing = _carts.named(THIRD_BASS)[0]
-	slot.insert(third)
-	check(slot.is_pouring(), "slammed into the bass keyboard: it waits")
-	check(await _until_landed(2), "section 2 begins")
-	check(await _until_heard(func() -> bool: return not poured.is_empty()), "then it goes in")
-	eq(_track(&"bass").notes.size(), _part(THIRD_BASS, &"bass"), "the bass keyboard plays it")
-	eq(_rack.transport.column, 1, "while the rack plays on")
 
 
 # --- the game ---

@@ -69,7 +69,9 @@ func test_shipped_songs_have_a_name_and_sounds_that_exist() -> void:
 		check(not song.name in names, "%s: no other template is called %s" % [path, song.name])
 		names.append(song.name)
 		check(Kit.find(song.kit) != null, "%s: the kit %s exists" % [path, song.kit])
-		for track: Track in song.tracks:
+		# The first set: the second (the stage's) is not in song files.
+		for index: int in song.set_tracks(0):
+			var track: Track = song.tracks[index]
 			var found: bool = Patch.find(track.kind, track.patch) != null
 			check(found, "%s: the %s patch %s exists" % [path, track.id, track.patch])
 		check(song.length % Song.STEPS_PER_BAR == 0, "%s is a whole number of bars long" % path)
@@ -174,10 +176,21 @@ func test_a_song_has_the_tracks_the_engine_describes() -> void:
 		eq(song.track_index(track.id), index, "%s is found by its id" % track.id)
 		check(not track.color in colors, "%s has a colour of its own" % track.id)
 		colors.append(track.color)
+		eq(track.set_index, entry["set"], "%s is in the engine's set" % track.id)
+		eq(song.tracks[track.twin].twin, index, "%s and its twin" % track.id)
+		eq(song.tracks[track.twin].part_id, track.part_id, "%s is the same part" % track.id)
 	var drums: Array[String] = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
 	var synths: Array[String] = ["bass", "keys", "lead"]
-	eq(ids, drums + synths, "eight drums, then the bass, the keys and the lead")
+	var first: Array[String] = drums + synths
+	var second: Array[String] = []
+	for id: String in first:
+		second.append(id + "_2")
+	eq(ids, first + second, "eight drums, then the bass, the keys and the lead; and again")
 	eq(song.drum_tracks(), [0, 1, 2, 3, 4, 5, 6, 7] as Array[int], "the drums come first")
+	eq(song.drum_tracks(1), [11, 12, 13, 14, 15, 16, 17, 18] as Array[int], "in each set")
+	eq(Song.strips().size(), 8, "the stage's mixer has eight strips")
+	eq(song.strip_tracks(0), song.drum_tracks(), "the first drum machine's strip")
+	eq(song.strip_tracks(3), [song.track_index(&"bass_2")] as Array[int], "the second bass's")
 	eq(song.track(&"hat").chokes, &"open_hat", "the closed hat cuts off the open hat")
 	eq(song.track(&"kick").chokes, &"", "and the kick cuts off nothing")
 	eq(song.track(&"open_hat").title, "OPEN HAT", "a title is the label in capitals")

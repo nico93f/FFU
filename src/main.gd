@@ -1,9 +1,12 @@
 extends Node3D
 ## The playground (iteration 8): the party's hall you can walk around, with
-## gear in it that you walk up to and focus on: the booth with the flat
-## groovebox, a keyboard for each synth part, the drum machine, the laptop of
-## whole-song effects and the rack the song is built in, all on the DJ stand
-## at the far end, round the place kept for the mixer (`PartyRoom.MIXER_AT`).
+## gear in it that you walk up to and focus on, all on the DJ stand at the
+## far end: the mixer (`mixer`, iteration 7's package C) where cartridges
+## carried from the studio go in, two racks of them, one playing and one
+## cued; round it eight instruments, two of each kind, each playing and
+## showing the mixer's track of its kind and played live on top; the booth
+## with the flat groovebox, the laptop of whole-song effects, and the rack
+## (set aside).
 ## The loop keeps playing when you leave. The player comes in in the lobby,
 ## the calm room at the hall's other end; behind them is the studio
 ## (`studio`), a quiet room with a song of its own and instruments that play
@@ -20,12 +23,20 @@ var room: PartyRoom
 ## chooses, which is a different one every time (see `Crowd`).
 var alien_seed: int = -1
 var station: GrooveboxStation
-## The keyboards of the party, one for each synth part: `keyboard` plays
-## the keys, `bass_keyboard` the bass and `lead_keyboard` the lead.
+## The stage's mixer: cartridges go in here, two racks of them.
+var mixer: Mixer
+## The instruments of the stage, two of each, each playing its track of the
+## mixer: `keyboard` plays the keys, `bass_keyboard` the bass and
+## `lead_keyboard` the lead, `drums` the drums, and the second of each
+## (`keyboard_2`...) the second track of its kind.
 var keyboard: SynthKeyboard
 var bass_keyboard: SynthKeyboard
 var lead_keyboard: SynthKeyboard
 var drums: DrumMachine
+var keyboard_2: SynthKeyboard
+var bass_keyboard_2: SynthKeyboard
+var lead_keyboard_2: SynthKeyboard
+var drums_2: DrumMachine
 var laptop: Laptop
 ## The laptop's whole-song effects, held from the laptop or on foot.
 var deck: Deck
@@ -66,14 +77,22 @@ func _ready() -> void:
 	station.panel = hud.panel
 	add_child(station)
 
-	keyboard = _keyboard(&"keys", "keyboard", PartyRoom.KEYBOARD_POSITION)
-	bass_keyboard = _keyboard(&"bass", "bass_keyboard", PartyRoom.BASS_KEYBOARD_POSITION)
-	lead_keyboard = _keyboard(&"lead", "lead_keyboard", PartyRoom.LEAD_KEYBOARD_POSITION)
+	# The party's song goes on to the next of the list at its end (the
+	# mixer loads it), rather than round from its top.
+	mixer = Mixer.new()
+	mixer.position = PartyRoom.MIXER_AT
+	mixer.rotation.y = PartyRoom.INSTRUMENT_TURN
+	mixer.next_song = _next_song_by_itself
+	add_child(mixer)
 
-	drums = DrumMachine.new()
-	drums.position = PartyRoom.DRUM_MACHINE_POSITION
-	drums.rotation.y = PartyRoom.DRUM_MACHINE_TURN
-	add_child(drums)
+	keyboard = _keyboard(&"keys", "keyboard", PartyRoom.KEYS_AT[0])
+	bass_keyboard = _keyboard(&"bass", "bass_keyboard", PartyRoom.BASS_AT[0])
+	lead_keyboard = _keyboard(&"lead", "lead_keyboard", PartyRoom.LEAD_AT[0])
+	keyboard_2 = _keyboard(&"keys_2", "keyboard_2", PartyRoom.KEYS_AT[1])
+	bass_keyboard_2 = _keyboard(&"bass_2", "bass_keyboard_2", PartyRoom.BASS_AT[1])
+	lead_keyboard_2 = _keyboard(&"lead_2", "lead_keyboard_2", PartyRoom.LEAD_AT[1])
+	drums = _drums(0, "drums", PartyRoom.DRUMS_AT[0])
+	drums_2 = _drums(1, "drums_2", PartyRoom.DRUMS_AT[1])
 
 	deck = Deck.new()
 	laptop = Laptop.new()
@@ -91,10 +110,15 @@ func _ready() -> void:
 	add_child(studio)
 	gear = [
 		station,
+		mixer,
 		keyboard,
 		bass_keyboard,
 		lead_keyboard,
 		drums,
+		keyboard_2,
+		bass_keyboard_2,
+		lead_keyboard_2,
+		drums_2,
 		laptop,
 		rack,
 		studio.keyboard,
@@ -132,6 +156,9 @@ func _ready() -> void:
 	add_child(cartridges)
 	sandbox.cartridges = cartridges
 	rack.join(player, cartridges, deck)
+	mixer.join(player, deck)
+	# Working the mixer the number row is still the laptop's effects.
+	deck.reads_keys = func() -> bool: return focused == mixer
 	# The shelf is looked through as gear is played; it lets go of the player
 	# itself once they have taken a cartridge.
 	gear.append(cartridges.browser)
@@ -209,6 +236,14 @@ func play_song(entry: SongList.Entry) -> bool:
 	return true
 
 
+## The party's song played through to its end: the next of the list, in
+## the party (and in the studio only if it was playing the party's song).
+func _next_song_by_itself() -> void:
+	studio.keeps_own = true
+	play_song(songs.next_after(Music.song))
+	studio.keeps_own = false
+
+
 ## The nearest piece of gear the player is close enough to focus on, or null.
 func nearest_in_reach() -> Focusable:
 	var nearest: Focusable = null
@@ -252,12 +287,24 @@ func stand_up() -> void:
 	leave()
 
 
-## A keyboard of the party that plays one part, called `called` by the tools.
+## A keyboard of the stage that plays one part (its track of the mixer),
+## called `called` by the tools: no slot, live only.
 func _keyboard(part: StringName, called: String, at: Vector3) -> SynthKeyboard:
-	var made: SynthKeyboard = SynthKeyboard.new(null, part)
+	var made: SynthKeyboard = SynthKeyboard.new(null, part, false)
 	made.gear_name = called
 	made.position = at
-	made.rotation.y = PartyRoom.KEYBOARD_TURN
+	made.rotation.y = PartyRoom.INSTRUMENT_TURN
+	add_child(made)
+	return made
+
+
+## A drum machine of the stage, playing a set of drum tracks (its track of
+## the mixer): no slot, live only.
+func _drums(of_set: int, called: String, at: Vector3) -> DrumMachine:
+	var made: DrumMachine = DrumMachine.new(null, of_set, false)
+	made.gear_name = called
+	made.position = at
+	made.rotation.y = PartyRoom.INSTRUMENT_TURN
 	add_child(made)
 	return made
 

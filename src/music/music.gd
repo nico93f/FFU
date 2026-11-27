@@ -112,6 +112,10 @@ const CEILING_HALF_LIFE: float = 8.0
 const CEILING_FLOOR: float = 0.001
 ## Parameters in this group are played, not written into the song.
 const PERFORM_GROUP: String = "perform"
+## The stage mixer's strips (`drums1_fader`...): the mixer's, played like
+## the laptop's effects and never written into the song either.
+const STRIP_GROUP: String = "strip"
+const PLAYED_GROUPS: PackedStringArray = [PERFORM_GROUP, STRIP_GROUP]
 ## The track parameter that silences a track.
 const MUTE: String = "mute"
 ## A recorded note is written a moment after its step has gone by, so the
@@ -414,19 +418,41 @@ func _hear(state: Dictionary, now: float, delta: float) -> void:
 # --- reading the song as it plays ---
 
 
-## How loud a track is right now, 0 to 1, measured against the loudest it has
+## How loud a part is right now, 0 to 1, measured against the loudest it has
 ## been lately. So a quiet track, or one that only plays soft notes, moves
 ## the world as much as a loud one, and its own accents still stand out.
+## A part of the first set (`kick`, `bass`) is the louder of its track and
+## that track's twin in the second set, the stage's second instrument of the
+## kind (`kick_2`, `bass_2`): what the room follows. One of the second set's
+## by its id is that track alone. One track exactly is `track_level`.
 ## Unknown tracks read as silent.
 func level(track: StringName) -> float:
-	var index: int = song.track_index(track)
+	var index: int = _loudest(song.track_index(track))
 	return _levels[index] if index >= 0 else 0.0
 
 
-## Where the note a track last played sits in the track's home register:
-## 0 at `Track.home_pitch`, 1 two octaves above it, 0.5 before any note.
+## How loud one track is right now, by its index, as `level` measures it:
+## an instrument lights itself by this.
+func track_level(index: int) -> float:
+	return _levels[index] if index >= 0 and index < _levels.size() else 0.0
+
+
+## For a track of the first set, whichever of it and its twin is louder
+## now; any other is itself.
+func _loudest(index: int) -> int:
+	if index < 0 or song.tracks[index].set_index > 0:
+		return index
+	var twin: int = song.tracks[index].twin
+	if twin >= 0 and twin < _levels.size() and _levels[twin] > _levels[index]:
+		return twin
+	return index
+
+
+## Where the note a part last played sits in the track's home register:
+## 0 at `Track.home_pitch`, 1 two octaves above it, 0.5 before any note. A
+## part of the first set is its louder track's, as in `level`.
 func pitch(track: StringName) -> float:
-	var index: int = song.track_index(track)
+	var index: int = _loudest(song.track_index(track))
 	if index < 0 or _notes[index] < 0:
 		return 0.5
 	var above: float = _notes[index] - song.tracks[index].home_pitch
@@ -444,10 +470,11 @@ func deck(effect: StringName) -> float:
 	return _deck.get(effect, 0.0)
 
 
-## How many notes a track is sounding right now: 3 for a triad being held.
-## Drum tracks read 1 while a hit rings.
+## How many notes a part is sounding right now: 3 for a triad being held.
+## Drum tracks read 1 while a hit rings. A part of the first set is its
+## louder track's, as in `level`.
 func voices(track: StringName) -> int:
-	var index: int = song.track_index(track)
+	var index: int = _loudest(song.track_index(track))
 	return _voices[index] if index >= 0 else 0
 
 
@@ -719,6 +746,30 @@ func clear_tracks(tracks: Array[int]) -> void:
 			if had_part:
 				part_changed.emit(track)
 	if cleared:
+		song_changed.emit()
+
+
+## Write what some tracks play into a section of the running song, which
+## may be another than the one heard (the stage's mixer builds the next
+## section while one plays): each of `tracks` takes the notes, the length
+## and the chord part `source` shows for it. Their sound stays as it is.
+## Heard whenever that section plays.
+func put_patterns(index: int, source: Song, tracks: Array[int]) -> void:
+	if index < 0 or index >= song.sections.size():
+		_warn("the song has no section %d" % index)
+		return
+	var shown: int = song.section
+	var changed: bool = false
+	song.section = index
+	for track: int in tracks:
+		if not _has_track(track):
+			continue
+		song.tracks[track].pattern.take(source.tracks[track].pattern)
+		_push_notes(track)
+		_stream.set_section_length(index, track, song.tracks[track].length)
+		changed = true
+	song.section = shown
+	if changed:
 		song_changed.emit()
 
 
@@ -1259,7 +1310,7 @@ func set_param(param: String, value: float, track: int = GLOBAL) -> bool:
 				song.length = int(fitted)
 				_push_lengths()
 			_:
-				if info["group"] != PERFORM_GROUP:
+				if not info["group"] in PLAYED_GROUPS:
 					song.params[param] = fitted
 		_stream.set_global(param, fitted)
 	song_changed.emit()
@@ -1274,7 +1325,7 @@ func get_param(param: String, track: int = GLOBAL) -> float:
 		return NAN
 	if track != GLOBAL:
 		return song.tracks[track].params.get(param, info["default"])
-	if info["group"] == PERFORM_GROUP:
+	if info["group"] in PLAYED_GROUPS:
 		return _stream.get_global(param)
 	var own: Dictionary[String, float] = {
 		"tempo": song.tempo, "swing": song.swing, "length": song.length
@@ -1353,27 +1404,29 @@ func apply_patch(track: int, patch: Patch) -> bool:
 ## (`Kit.library()` lists the kits, `Kit.find("Dusty")` gets one). The song
 ## remembers the kit's name in `song.kit`. Returns false, and warns, if one of
 ## its patches is missing; the others are applied all the same.
-func apply_kit(kit: Kit) -> bool:
+func apply_kit(kit: Kit, of_set: int = 0) -> bool:
 	if kit == null:
 		_warn("there is no such kit")
 		return false
 	var complete: bool = true
-	for index: int in song.tracks.size():
+	for index: int in song.drum_tracks(of_set):
 		var track: Track = song.tracks[index]
-		if not kit.patches.has(track.id):
+		if not kit.patches.has(track.part_id):
 			continue
-		var patch: Patch = Patch.find(track.kind, kit.patches[track.id])
+		var patch: Patch = Patch.find(track.kind, kit.patches[track.part_id])
 		if patch == null:
 			_warn(
 				(
 					'kit "%s": there is no %s patch "%s"'
-					% [kit.name, track.kind, kit.patches[track.id]]
+					% [kit.name, track.kind, kit.patches[track.part_id]]
 				)
 			)
 			complete = false
 		else:
 			apply_patch(index, patch)
-	song.kit = kit.name
+	# The song's kit is the first drum machine's.
+	if of_set == 0:
+		song.kit = kit.name
 	song_changed.emit()
 	return complete
 
@@ -1805,6 +1858,10 @@ func _publish_step(heard: int) -> void:
 ## made between the bar line and `handed_over` are lost. Then `song` has
 ## what it brought and `handed_over` is emitted.
 ##
+## `into_section` is the section its notes come into, if not the one shown
+## now (the stage's mixer hands the sound of the section it switches to
+## into that section, on the bar line the switch lands on).
+##
 ## Returns an id for `handed_over` and `cancel_hand_over`, or -1, with a
 ## warning, if it cannot be done: a track or setting that is on its way in
 ## another handover (`is_handing_over`), or too many at once (8).
@@ -1813,7 +1870,8 @@ func hand_over(
 	tracks: Array[int],
 	at_bar: int = NEXT_BAR,
 	settings: PackedStringArray = PackedStringArray(),
-	restart: bool = false
+	restart: bool = false,
+	into_section: int = -1
 ) -> int:
 	if shares != null and not _syncing:
 		own()
@@ -1831,7 +1889,8 @@ func hand_over(
 			_handovers.drop(flight)
 			_warn('"%s" cannot be handed over now' % setting)
 			return -1
-	_handovers.queue(flight, at_bar, restart, song.section)
+	var section_index: int = into_section if into_section >= 0 else song.section
+	_handovers.queue(flight, at_bar, restart, mini(section_index, song.sections.size() - 1))
 	return flight.id
 
 
@@ -1900,7 +1959,7 @@ func _hand_over_setting(flight: Handovers.Flight, source: Song, setting: String)
 		flight.settings[setting] = source.kit
 		return true
 	var info: Dictionary = param_info(setting)
-	if info.is_empty() or setting == "length" or info["group"] == PERFORM_GROUP:
+	if info.is_empty() or setting == "length" or info["group"] in PLAYED_GROUPS:
 		return false
 	var own: Dictionary[String, float] = {"tempo": source.tempo, "swing": source.swing}
 	var value: float = own.get(setting, source.params.get(setting, info["default"]))
@@ -2036,7 +2095,7 @@ func _load_params(
 		if not known.has(param):
 			_warn('%s: there is no parameter "%s"' % [where, param])
 			values.erase(param)
-		elif known[param]["group"] == PERFORM_GROUP:
+		elif known[param]["group"] in PLAYED_GROUPS:
 			_warn('%s: "%s" is played, not stored in a song' % [where, param])
 			values.erase(param)
 		else:

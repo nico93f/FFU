@@ -374,7 +374,9 @@ static func tracks_of(song: Song, groups: Array) -> Array[int]:
 static func _mute(part: Part, song: Song, rule: Array) -> void:
 	var named: Array[int] = tracks_of(song, rule[3])
 	var muted: Array[int] = []
-	for track: int in song.tracks.size():
+	# The first set: the stage's second instruments play nothing in a song
+	# made from a loop.
+	for track: int in song.set_tracks(0):
 		if (track in named) == (rule[2] == "mute"):
 			muted.append(track)
 	for track: int in muted:

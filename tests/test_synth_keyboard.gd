@@ -266,6 +266,9 @@ func test_the_chord_button_gives_a_seventh_chord_from_the_key() -> void:
 
 func test_a_note_played_while_recording_is_written() -> void:
 	await _start()
+	# On the stage it is played live only (`test_the_mixer.gd`); the same
+	# keyboard records in the studio.
+	_keyboard.live_only = false
 	Music.set_param("tempo", 240.0)
 	_click("play")
 	check(Music.playing, "PLAY starts the loop")

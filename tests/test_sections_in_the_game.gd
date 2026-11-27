@@ -63,7 +63,8 @@ func test_the_studio_follows_the_party_s_sections_without_owning_the_song() -> v
 	# said again a frame after a load.)
 	check(await _on(Music, 1), "the party in the verse")
 	var taken: int = Music.revision
-	for index: int in [2, 0, 1]:
+	# (At its end the party goes on to the next song: up to its last.)
+	for index: int in [2]:
 		check(await _on(Music, index), "the party moves on to section %d" % index)
 		check(await _on(_studio.music, index), "and so does the studio")
 		eq(_studio.music.section_name(), Music.section_name(), "the same section")

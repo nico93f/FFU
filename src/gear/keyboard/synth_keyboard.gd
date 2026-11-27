@@ -75,6 +75,8 @@ const KEY_PARTS: Dictionary[StringName, String] = {
 ## The one part it plays, by its track's id (`&"bass"`), or empty: then it
 ## plays every synth track and switches between them.
 var fixed_part: StringName = &""
+## Played live only, on the stage: REC does nothing.
+var live_only: bool = false
 ## The track it plays, as an index into the song's tracks.
 var track: int = 0
 ## The pitch of its lowest key: always a C.
@@ -96,10 +98,14 @@ var _actions: Dictionary[StringName, Callable] = {}
 
 
 ## `plays` is the song player it plays: `Music` if none is given. `plays_part`
-## is the one part it plays (a synth track's id), or empty for all of them.
-func _init(plays: SongPlayer = null, plays_part: StringName = &"") -> void:
+## is the one part it plays (a synth track's id: `bass`, or the stage's
+## second one, `bass_2`), or empty for all of the song's own. One for the
+## stage (`slotted` false) has no slot for cartridges (they go into the
+## mixer) and is played live only: REC does nothing on it.
+func _init(plays: SongPlayer = null, plays_part: StringName = &"", slotted: bool = true) -> void:
 	super(plays)
 	fixed_part = plays_part
+	live_only = not slotted
 	writer = StepWriter.new(music)
 	writer.pager.tracks = playable_tracks
 	pages = KnobPages.new(music)
@@ -160,6 +166,8 @@ func _init(plays: SongPlayer = null, plays_part: StringName = &"") -> void:
 	_build_actions()
 	# The slot takes its own part's cartridges, or on a keyboard that
 	# switches any part's (and turns to that part).
+	if not slotted:
+		return
 	var parts: Array[StringName] = [Cartridge.BASS, Cartridge.KEYS, Cartridge.LEAD]
 	if not fixed_part.is_empty():
 		parts = [fixed_part]
@@ -210,10 +218,16 @@ func hint() -> String:
 	)
 
 
-## The indices of the song's synth tracks, in the song's order.
+## The indices of the song's synth tracks, in the song's order: of the set
+## its part is in (the song's own, unless it plays one of the stage's
+## second ones).
 func synth_tracks() -> Array[int]:
+	var of_set: int = 0
+	var own: int = music.song.track_index(fixed_part)
+	if own >= 0:
+		of_set = music.song.tracks[own].set_index
 	var found: Array[int] = []
-	for index: int in music.song.tracks.size():
+	for index: int in music.song.set_tracks(of_set):
 		if not music.song.tracks[index].is_drum():
 			found.append(index)
 	return found
@@ -299,7 +313,7 @@ func _press(pressed: GearPart) -> void:
 		PLAY:
 			music.set_playing(not music.playing)
 		RECORD:
-			music.recording = not music.recording
+			_toggle_record()
 		CLEAR:
 			_clear()
 		CHORD:
@@ -423,7 +437,7 @@ func _let_go() -> void:
 func _build_actions() -> void:
 	_actions = {
 		Controls.PLAY_TOGGLE: func() -> void: music.set_playing(not music.playing),
-		Controls.RECORD: func() -> void: music.recording = not music.recording,
+		Controls.RECORD: _toggle_record,
 		Controls.OCTAVE_DOWN: shift_octave.bind(-1),
 		Controls.OCTAVE_UP: shift_octave.bind(1),
 		Controls.VELOCITY_DOWN:
@@ -441,6 +455,12 @@ func _build_actions() -> void:
 		Controls.PAGE_PREV: func() -> void: pages.turn(track, -1),
 		Controls.PAGE_NEXT: func() -> void: pages.turn(track, 1),
 	}
+
+
+## REC, but not on the stage: played live only there.
+func _toggle_record() -> void:
+	if not live_only:
+		music.recording = not music.recording
 
 
 ## Off, triad, seventh, ninth, and round again.

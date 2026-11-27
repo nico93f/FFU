@@ -23,7 +23,7 @@ use crate::controls::{
 };
 use crate::handover::HandoverId;
 use crate::params::{
-    DRUM_TRACKS, GlobalParam, Kind, ParamSpec, TRACK_TABLE, TRACKS, mix, track_index,
+    DRUM_TRACKS, GlobalParam, Kind, ParamSpec, SET, TRACK_TABLE, TRACKS, mix, track_index,
 };
 
 /// The `format` number of a song of one loop.
@@ -1008,7 +1008,7 @@ impl Section {
                 "tempo" => take.push(Take::Tempo),
                 "swing" => take.push(Take::Swing),
                 "drums" => take.extend((0..DRUM_TRACKS).map(Take::Track)),
-                "synths" => take.extend((DRUM_TRACKS..TRACKS).map(Take::Track)),
+                "synths" => take.extend((DRUM_TRACKS..SET).map(Take::Track)),
                 id => take
                     .push(Take::Track(track_index(id).ok_or_else(|| {
                         format!("{what}: take: there is no track \"{id}\"")

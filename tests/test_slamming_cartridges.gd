@@ -83,24 +83,29 @@ func test_the_shelf_is_stocked_at_the_start_and_asleep() -> void:
 	_finish()
 
 
+# (The stage's instruments have no slots since iteration 7's package C:
+# cartridges go into its mixer. The studio's keep theirs.)
 func test_a_cartridge_slammed_into_its_keyboard_drops_in_on_the_bar_line() -> void:
 	await _start()
-	var keyboard: SynthKeyboard = _main.keyboard
-	var keys: int = Music.song.track_index(&"keys")
-	var before: int = Music.song.tracks[keys].notes.size()
+	var studio: SongPlayer = _main.studio.music
+	studio.load_song(_beat())
+	studio.set_playing(true)
+	var keyboard: SynthKeyboard = _main.studio.keyboard
+	var keys: int = studio.song.track_index(&"keys")
+	var before: int = studio.song.tracks[keys].notes.size()
 	var rhodes: CartridgeThing = _carts.named(RHODES)[0]
 	await _carry_to(rhodes, keyboard)
 	check(rhodes.held, "the Rhodes cartridge is in the hands")
 	await _physics(4)
-	check(keyboard.slot.beckoning, "the keys keyboard's slot beckons")
-	Music.handed_over.connect(_on_heard)
+	check(keyboard.slot.beckoning, "the studio keyboard's slot beckons")
+	studio.handed_over.connect(_on_heard)
 	await _tap(Controls.LET_GO)
 	await _until(func() -> bool: return rhodes.slot == keyboard.slot)
 	eq(rhodes.slot, keyboard.slot, "dropped by its slot, it is slammed in")
 	check(rhodes.freeze, "and stands in it")
 	check(keyboard.slot.is_pouring(), "it waits for the bar line")
-	eq(Music.song.tracks[keys].notes.size(), before, "until then the song is as it was")
-	var asked_on: int = Music.bar_count
+	eq(studio.song.tracks[keys].notes.size(), before, "until then the song is as it was")
+	var asked_on: int = studio.bar_count
 	await _until(func() -> bool: return not _heard.is_empty())
 	check(not _heard.is_empty(), "it is heard taking over")
 	if not _heard.is_empty():
@@ -109,14 +114,14 @@ func test_a_cartridge_slammed_into_its_keyboard_drops_in_on_the_bar_line() -> vo
 			"on a bar line still to come (%d, asked in %d)" % [_heard[0], asked_on]
 		)
 	var cartridge: Cartridge = rhodes.cartridge
-	eq(Music.song.tracks[keys].patch, cartridge.parts[&"keys"].patch, "the keys take its sound")
+	eq(studio.song.tracks[keys].patch, cartridge.parts[&"keys"].patch, "the keys take its sound")
 	eq(
-		Music.song.tracks[keys].notes.size(),
+		studio.song.tracks[keys].notes.size(),
 		cartridge.parts[&"keys"].notes.size(),
 		"and its notes, and nothing else"
 	)
-	eq(Music.song.tracks[keys].length, cartridge.steps(), "and its length")
-	eq(Music.song.tracks[0].notes.size(), 4, "the drums are as they were")
+	eq(studio.song.tracks[keys].length, cartridge.steps(), "and its length")
+	eq(studio.song.tracks[0].notes.size(), 4, "the drums are as they were")
 
 	# Taken out, the keyboard keeps what it got.
 	await _physics(5)
@@ -127,41 +132,39 @@ func test_a_cartridge_slammed_into_its_keyboard_drops_in_on_the_bar_line() -> vo
 	eq(keyboard.slot.docked, null, "the slot is empty")
 	await _physics(30)
 	eq(
-		Music.song.tracks[keys].notes.size(),
+		studio.song.tracks[keys].notes.size(),
 		cartridge.parts[&"keys"].notes.size(),
 		"the keys keep it"
 	)
+	studio.set_playing(false)
 	_finish()
 
 
 func test_a_cartridge_for_another_instrument_bounces_off() -> void:
 	await _start()
-	var keyboard: SynthKeyboard = _main.keyboard
-	var keys: int = Music.song.track_index(&"keys")
-	var before: String = JSON.stringify(Music.song.tracks[keys].notes.map(_fields))
+	var studio: SongPlayer = _main.studio.music
+	var drums: DrumMachine = _main.studio.drums
+	var kick: int = studio.song.track_index(&"kick")
+	var before: String = JSON.stringify(studio.song.tracks[kick].notes.map(_fields))
 	var bass: CartridgeThing = _carts.named(BASS_LINE)[0]
-	await _carry_to(bass, keyboard)
+	await _carry_to(bass, drums)
 	await _physics(4)
-	check(not keyboard.slot.beckoning, "the keys keyboard does not beckon to a bass line")
+	check(not drums.slot.beckoning, "the studio's drum machine does not beckon to a bass line")
 	await _tap(Controls.LET_GO)
-	await _until(func() -> bool: return bass.refused_by == keyboard.slot)
-	eq(bass.refused_by, keyboard.slot, "it is spat out")
+	await _until(func() -> bool: return bass.refused_by == drums.slot)
+	eq(bass.refused_by, drums.slot, "it is spat out")
 	check(bass.slot == null, "and is not in")
 	await _until(func() -> bool: return bass.sleeping)
-	check(
-		bass.global_position.distance_to(keyboard.slot.mouth()) > 0.25, "it lies away from the slot"
-	)
+	check(bass.global_position.distance_to(drums.slot.mouth()) > 0.25, "it lies away from the slot")
 	await _physics(60)
 	eq(
-		JSON.stringify(Music.song.tracks[keys].notes.map(_fields)),
+		JSON.stringify(studio.song.tracks[kick].notes.map(_fields)),
 		before,
-		"the keys are as they were"
+		"the drums are as they were"
 	)
-	eq(keyboard.slot.docked, null, "nothing went in")
-	# The bass keyboard takes it.
-	var bass_keyboard: SynthKeyboard = _main.bass_keyboard
-	check(bass_keyboard.slot.accepts(bass), "the bass keyboard's slot would take it")
-	check(not _main.drums.slot.accepts(bass), "the drum machine's would not")
+	eq(drums.slot.docked, null, "nothing went in")
+	# The studio's keyboard takes it.
+	check(_main.studio.keyboard.slot.accepts(bass), "the studio keyboard's slot would take it")
 	_finish()
 
 
@@ -269,7 +272,12 @@ func test_the_party_has_a_keyboard_for_each_part() -> void:
 	await _start()
 	var song: Song = Music.song
 	var keyboards: Dictionary[StringName, SynthKeyboard] = {
-		&"bass": _main.bass_keyboard, &"keys": _main.keyboard, &"lead": _main.lead_keyboard
+		&"bass": _main.bass_keyboard,
+		&"keys": _main.keyboard,
+		&"lead": _main.lead_keyboard,
+		&"bass_2": _main.bass_keyboard_2,
+		&"keys_2": _main.keyboard_2,
+		&"lead_2": _main.lead_keyboard_2,
 	}
 	for part: StringName in keyboards:
 		var keyboard: SynthKeyboard = keyboards[part]
@@ -277,7 +285,7 @@ func test_the_party_has_a_keyboard_for_each_part() -> void:
 		eq(keyboard.playable_tracks(), [song.track_index(part)] as Array[int], "and only that")
 		eq(keyboard.wipes(), [song.track_index(part)] as Array[int], "its red button wipes that")
 		check(keyboard in _main.gear, "it can be walked up to")
-		eq(keyboard.slot.takes, [part] as Array[StringName], "its slot takes that part")
+		eq(keyboard.slot, null, "no slot: cartridges go into the mixer (iteration 7, C)")
 		check(keyboard.global_position.y > 1.0, "it stands on the stand")
 	# A number key does not turn the bass keyboard to another part.
 	_main.focus(_main.bass_keyboard)
@@ -467,6 +475,15 @@ func _hand(thing: CartridgeThing) -> void:
 
 ## Grab a cartridge (put in front of the player first) and stand where an
 ## instrument is played from, facing it, holding it up.
+## Four kicks in a bar, at 120.
+func _beat() -> Song:
+	var song: Song = Song.new()
+	song.tempo = 120.0
+	for step: int in [0, 4, 8, 12]:
+		song.tracks[0].put(Note.new(step))
+	return song
+
+
 func _carry_to(thing: CartridgeThing, instrument: Instrument) -> void:
 	var stand: Vector3 = instrument.global_transform * instrument.stand_at
 	var yaw: float = instrument.global_rotation.y

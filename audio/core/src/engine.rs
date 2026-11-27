@@ -49,8 +49,8 @@ use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
 use crate::handover::{HANDOVERS, NOT_ON_A_BAR, Stage, bits};
 use crate::params::{
-    GlobalParam, Kind, MAX_TRACK_PARAMS, ROLL_RATE_STEPS, SynthParam, TRACK_TABLE, TRACKS, mix,
-    track_index,
+    GlobalParam, Kind, MAX_TRACK_PARAMS, ROLL_RATE_STEPS, STRIPS, SynthParam, TRACK_TABLE, TRACKS,
+    mix, set_of, strip, strip_of, strip_param, track_index,
 };
 use crate::reverb::Reverb;
 use crate::speed::{self, Speed};
@@ -85,6 +85,19 @@ const ROLL_GATE: f64 = 0.5;
 /// simply taking the leader's word. While the leader's speed changes (a
 /// slowdown), each block is a few samples out.
 const JOIN_TOLERANCE: f64 = 256.0;
+/// The stage mixer's filter on a strip (see `params::STRIPS`): it fades in
+/// over the first stretch of its knob, so that turning it from nothing does
+/// not click; its cutoff is worked out again every few samples while it
+/// moves, on the engine's own clock; turned down it is a low-pass closing
+/// from 20 kHz to 110 Hz, turned up a high-pass opening from 20 Hz to 6 kHz,
+/// with a little resonance, as a DJ mixer's.
+const STRIP_FILTER_FADE: f32 = 0.08;
+const STRIP_FILTER_EVERY: u64 = 16;
+const STRIP_LOW_TOP: f32 = 20_000.0;
+const STRIP_LOW_BOTTOM: f32 = 110.0;
+const STRIP_HIGH_BOTTOM: f32 = 20.0;
+const STRIP_HIGH_TOP: f32 = 6_000.0;
+const STRIP_RESONANCE: f32 = 0.35;
 
 fn samples_per_step(sample_rate: f32, tempo: f32) -> f64 {
     f64::from(sample_rate) * 60.0 / f64::from(tempo) / STEPS_PER_BEAT as f64
@@ -94,6 +107,42 @@ fn samples_per_step(sample_rate: f32, tempo: f32) -> f64 {
 fn hit_gain(velocity: u8, vel_amp: f32) -> f32 {
     let touch = f32::from(velocity.clamp(1, 127)) / 127.0;
     1.0 - vel_amp + vel_amp * touch * touch
+}
+
+/// A strip of the stage's mixer as it is this sample: what its tracks are
+/// multiplied by (the fader squared, and nothing while muted), and its
+/// filter.
+#[derive(Clone, Copy)]
+struct StripNow {
+    gain: f32,
+    /// How much of the filtered sound is heard: 0 while the filter is not
+    /// there at all, which leaves the tracks exactly as they are.
+    wet: f32,
+    low: bool,
+    coefs: SvfCoefs,
+    /// The knob `coefs` were worked out for (0 for none yet).
+    set: f32,
+}
+
+impl StripNow {
+    const REST: Self = Self {
+        gain: 1.0,
+        wet: 0.0,
+        low: false,
+        coefs: SvfCoefs::UNSET,
+        set: 0.0,
+    };
+
+    /// Where the knob, `filter` (-1 to 1, not 0), puts the cutoff.
+    fn coefs_for(filter: f32, sample_rate: f32) -> SvfCoefs {
+        let turned = filter.abs().min(1.0);
+        let cutoff = if filter < 0.0 {
+            STRIP_LOW_TOP * (STRIP_LOW_BOTTOM / STRIP_LOW_TOP).powf(turned)
+        } else {
+            STRIP_HIGH_BOTTOM * (STRIP_HIGH_TOP / STRIP_HIGH_BOTTOM).powf(turned)
+        };
+        SvfCoefs::new(cutoff, STRIP_RESONANCE, sample_rate)
+    }
 }
 
 /// What a track does when its turn comes.
@@ -312,6 +361,17 @@ struct Channel {
     /// The loudest it has been this block, for visuals.
     heard: f32,
     last_note: i8,
+    /// The stage mixer's filter on this track (see `StripNow`), and whether
+    /// it has memory to forget once its strip lets go of it.
+    strip_filter: [Svf; 2],
+    strip_used: bool,
+    /// A track of the second set (the stage's) that has not played a note
+    /// since the engine was made: it is silent, so it is not worked out at
+    /// all. Most songs never play the second set, and so cost what they did
+    /// before it was there, sample for sample the same. (The first set is
+    /// always worked out: its sounds' slow motions, an LFO, a chorus, go on
+    /// while they are silent, as they always have.)
+    pristine: bool,
 }
 
 impl Channel {
@@ -344,6 +404,9 @@ impl Channel {
             level_target: 0.0,
             heard: 0.0,
             last_note: -1,
+            strip_filter: [Svf::default(); 2],
+            strip_used: false,
+            pristine: set_of(track) > 0,
         };
         channel.configure(samples_per_step);
         channel.level = channel.level_target;
@@ -416,6 +479,8 @@ pub struct Engine {
     filter_coefs: SvfCoefs,
     /// The cutoff and resonance `filter_coefs` was worked out for.
     filter_set: (f32, f32),
+    /// The stage mixer's strips, this sample.
+    strips: [StripNow; STRIPS.len()],
     /// The whole-song effects held from the laptop, and how fast the whole
     /// song runs (see `deck.rs` and `speed.rs`).
     deck: Deck,
@@ -564,6 +629,7 @@ impl Engine {
             filter: [Svf::default(); 2],
             filter_coefs: SvfCoefs::default(),
             filter_set: (0.0, 0.0),
+            strips: [StripNow::REST; STRIPS.len()],
             deck: Deck::new(sample_rate),
             speed: Speed::new(sample_rate),
             duck_peak: 0.0,
@@ -751,11 +817,20 @@ impl Engine {
             for (value, target) in self.smoothed.iter_mut().zip(self.targets) {
                 glide(value, target, self.smoothing);
             }
+            self.update_strips();
 
             let mut mix = [0.0_f32; 2];
             let mut echo_send = 0.0;
             let mut reverb_send = 0.0;
-            for channel in &mut self.channels {
+            for (track, channel) in self.channels.iter_mut().enumerate() {
+                if channel.pristine {
+                    // Silent: only where it glides to is kept up with.
+                    channel.level = channel.level_target;
+                    channel.pan = channel.pan_target;
+                    continue;
+                }
+                let strip_index = strip_of(track);
+                let strip_now = self.strips[strip_index];
                 // Drums are mono. A synth is already in stereo: its voices
                 // can sit apart and its chorus differs from side to side.
                 let (sample, level) = match &mut channel.sound {
@@ -777,17 +852,44 @@ impl Engine {
                 glide(&mut channel.level, channel.level_target, self.smoothing);
                 glide(&mut channel.pan[0], channel.pan_target[0], self.smoothing);
                 glide(&mut channel.pan[1], channel.pan_target[1], self.smoothing);
-                glide(&mut channel.echo, params[mix::ECHO], self.smoothing);
-                glide(&mut channel.reverb, params[mix::REVERB], self.smoothing);
-                channel.heard = channel.heard.max(level * channel.level);
+                // The mixer's sends go on top of the track's own.
+                let sends = [
+                    self.smoothed[strip_param(strip_index, strip::ECHO)],
+                    self.smoothed[strip_param(strip_index, strip::SPACE)],
+                ];
+                glide(
+                    &mut channel.echo,
+                    (params[mix::ECHO] + sends[0]).min(1.0),
+                    self.smoothing,
+                );
+                glide(
+                    &mut channel.reverb,
+                    (params[mix::REVERB] + sends[1]).min(1.0),
+                    self.smoothing,
+                );
+                channel.heard = channel.heard.max(level * channel.level * strip_now.gain);
 
                 // The kick pushes other tracks down for a moment, which is
                 // what makes a mix feel like it is breathing with the beat.
                 let duck = 1.0 - params[mix::DUCK] * self.duck;
-                let sample = [
+                let mut sample = [
                     sample[0] * channel.level * duck,
                     sample[1] * channel.level * duck,
                 ];
+                // Then the mixer's strip: its filter, if it is turned, and its
+                // fader and mute. At rest neither touches a sample.
+                if strip_now.wet > 0.0 {
+                    channel.strip_used = true;
+                    for (side, value) in sample.iter_mut().enumerate() {
+                        let out = channel.strip_filter[side].tick(*value, &strip_now.coefs);
+                        let filtered = if strip_now.low { out.low } else { out.high };
+                        *value += (filtered - *value) * strip_now.wet;
+                    }
+                } else if channel.strip_used {
+                    channel.strip_used = false;
+                    channel.strip_filter = [Svf::default(); 2];
+                }
+                let sample = [sample[0] * strip_now.gain, sample[1] * strip_now.gain];
                 mix[0] += sample[0] * channel.pan[0];
                 mix[1] += sample[1] * channel.pan[1];
                 // The echo and the reverb take the middle of the track.
@@ -916,6 +1018,33 @@ impl Engine {
 
     fn target(&self, param: GlobalParam) -> f32 {
         self.targets[param.index()]
+    }
+
+    fn target_index(&self, param: usize) -> f32 {
+        self.targets[param]
+    }
+
+    /// The stage mixer's strips for this sample, from their parameters as
+    /// they glide.
+    fn update_strips(&mut self) {
+        let tick = self.clock.is_multiple_of(STRIP_FILTER_EVERY);
+        for (index, now) in self.strips.iter_mut().enumerate() {
+            let fader = self.smoothed[strip_param(index, strip::FADER)];
+            let mute = self.smoothed[strip_param(index, strip::MUTE)];
+            now.gain = fader * fader * (1.0 - mute);
+            let filter = self.smoothed[strip_param(index, strip::FILTER)];
+            if filter == 0.0 {
+                now.wet = 0.0;
+                now.set = 0.0;
+                continue;
+            }
+            now.wet = (filter.abs() / STRIP_FILTER_FADE).min(1.0);
+            now.low = filter < 0.0;
+            if filter != now.set && (tick || now.set == 0.0) {
+                now.set = filter;
+                now.coefs = StripNow::coefs_for(filter, self.sample_rate);
+            }
+        }
     }
 
     /// Where in `controls`' count of frames the sample being rendered is.
@@ -2209,6 +2338,14 @@ impl Engine {
     /// kick and the tom can follow).
     fn play(&mut self, track: usize, pitch: u8, velocity: u8, ends: Ends, tune: f32) {
         let channel = &mut self.channels[track];
+        if channel.pristine {
+            channel.pristine = false;
+            channel.echo = channel.params[mix::ECHO];
+            channel.reverb = channel.params[mix::REVERB];
+            if let Sound::Synth(synth) = &mut channel.sound {
+                synth.wake();
+            }
+        }
         let gain = hit_gain(velocity, channel.params[mix::VEL_AMP]);
         match &mut channel.sound {
             Sound::Kick(kick) => kick.trigger(gain, tune),
@@ -2224,7 +2361,9 @@ impl Engine {
         if channel.muted() {
             return;
         }
-        if TRACK_TABLE[track].ducks {
+        // Nor does a kick the mixer has muted push the others down.
+        let strip_muted = self.target_index(strip_param(strip_of(track), strip::MUTE)) >= 0.5;
+        if TRACK_TABLE[track].ducks && !strip_muted {
             self.duck_peak = self.duck_peak.max(gain);
         }
         if let Some(choked) = self.chokes[track]

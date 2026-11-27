@@ -608,7 +608,12 @@ func _fit_empty_tracks() -> void:
 	var steps: int = music.song.progression.size() * Song.STEPS_PER_BAR
 	for index: int in music.song.tracks.size():
 		var track: Track = music.song.tracks[index]
-		if track.is_drum() or not track.is_empty() or track.chord_part != null:
+		if (
+			track.is_drum()
+			or track.set_index > 0
+			or not track.is_empty()
+			or track.chord_part != null
+		):
 			continue
 		if track.length != steps:
 			music.set_track_length(index, steps)

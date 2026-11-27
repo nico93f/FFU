@@ -232,7 +232,7 @@ func test_a_kit_changes_all_the_drums_at_once() -> void:
 	check(Music.apply_kit(dusty), "it is put on the drums")
 	_no_warnings("without complaint")
 	eq(Music.song.kit, "Dusty", "the song says which kit it has")
-	for index: int in Music.song.tracks.size():
+	for index: int in Music.song.set_tracks(0):
 		var track: Track = Music.song.tracks[index]
 		if not track.is_drum():
 			eq(track.patch, "", "the %s is left alone" % track.id)

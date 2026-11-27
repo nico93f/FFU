@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use groovebox_core::params::{BASS, HAT, KEYS, KICK, LEAD, SNARE, track_default};
 use groovebox_core::{
-    Controls, Curve, Engine, GlobalParam, MAX_STEPS, NOTES_PER_STEP, Note, STEPS_PER_BEAT,
-    TRACK_TABLE, TRACKS, VOICES,
+    Controls, Curve, Engine, GlobalParam, MAX_STEPS, NOTES_PER_STEP, Note, STEPS_PER_BEAT, STRIPS,
+    TRACK_TABLE, TRACKS, VOICES, strip_param,
 };
 
 const STEPS: usize = 16;
@@ -1776,6 +1776,12 @@ fn output_stays_finite_and_in_range_with_everything_turned_up() {
             GlobalParam::Stop,
         ] {
             controls.set_global(param, 0.0);
+        }
+        // So do the stage mixer's faders and mutes; its filters and sends
+        // stay where the extreme puts them.
+        for strip in 0..STRIPS.len() {
+            controls.set_global(GlobalParam::ALL[strip_param(strip, 0)], 1.0);
+            controls.set_global(GlobalParam::ALL[strip_param(strip, 1)], 0.0);
         }
         if extreme == "min" {
             // Everything at its minimum is silence; bring the faders up to

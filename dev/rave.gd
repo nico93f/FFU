@@ -146,6 +146,9 @@ const VIEWS: Dictionary[String, Array] = {
 	"run": [Vector3(0.0, 4.0, 12.2), Vector3(0.0, 1.0, -14.0)],
 	"rack": [Vector3(-8.6, 2.9, -19.2), Vector3(-9.9, 2.75, -23.5)],
 	"rackfloor": [Vector3(-3.0, 2.3, -9.0), Vector3(-9.9, 3.1, -23.5)],
+	"mixer": [Vector3(0.0, 3.0, -9.0), Vector3(0.0, 1.7, -17.6)],
+	"desk": [Vector3(0.0, 3.5, -20.6), Vector3(0.0, 1.9, -17.2)],
+	"eight": [Vector3(0.0, 7.5, -8.5), Vector3(0.0, 1.0, -19.0)],
 }
 ## The places `rave-place` knows by name: where the player stands, facing
 ## which way (degrees: 0 faces the stand).
@@ -156,7 +159,8 @@ const PLACES: Dictionary[String, Vector4] = {
 	"arch": Vector4(0.0, 0.0, 3.0, 0.0),
 	"floor": Vector4(3.0, 0.0, -7.0, 0.0),
 	"stand": Vector4(2.6, 1.3, -16.0, 180.0),
-	"mixer": Vector4(0.0, 1.3, -18.5, 180.0),
+	"mixer": Vector4(0.0, 1.3, -19.1, 180.0),
+	"mixer_front": Vector4(0.0, 1.3, -16.2, 0.0),
 }
 const OUT: String = "res://.shots/rave_measure.txt"
 

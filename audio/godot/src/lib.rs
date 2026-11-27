@@ -21,8 +21,8 @@ use groovebox_core::params::track_default;
 use groovebox_core::{
     CHANGES, CLOCKS, Change, Controls, DECK_VALUES, ENTRIES, Engine, FIXED_GLOBALS, GlobalParam,
     HANDOVERS, HandoverId, HandoverState, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note,
-    ParamSpec, SECTION_BARS, SECTIONS, STEPS_PER_BAR, STEPS_PER_BEAT, TRACK_TABLE, TRACKS, Target,
-    VOICES, track_param_index,
+    ParamSpec, SECTION_BARS, SECTIONS, SET, STEPS_PER_BAR, STEPS_PER_BEAT, STRIPS, TRACK_TABLE,
+    TRACKS, Target, VOICES, set_of, strip_of, track_param_index, twin,
 };
 
 struct GrooveboxExtension;
@@ -126,6 +126,9 @@ impl GrooveboxStream {
                     "color" => Color::from_rgb(red, green, blue),
                     "home_pitch" => i64::from(info.home_pitch),
                     "chokes" => info.chokes.unwrap_or(""),
+                    "set" => set_of(track) as i64,
+                    "twin" => twin(track) as i64,
+                    "strip" => strip_of(track) as i64,
                     "params" => &params,
                 }
                 .to_variant()
@@ -149,6 +152,8 @@ impl GrooveboxStream {
             "section_bars" => SECTION_BARS as i64,
             "changes" => CHANGES as i64,
             "fixed" => &FIXED_GLOBALS.iter().map(|param| GString::from(param.spec().name)).collect::<PackedStringArray>(),
+            "set" => SET as i64,
+            "strips" => &STRIPS.iter().map(|name| GString::from(*name)).collect::<PackedStringArray>(),
         }
     }
 

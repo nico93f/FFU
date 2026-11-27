@@ -23,8 +23,19 @@ const HAT: StringName = &"hat"
 const HOME_SPAN: int = 24
 
 ## The engine's name for the track: `kick`, `snare`, `clap`, `hat`,
-## `open_hat`, `tom`, `perc`, `cymbal`, `bass`, `keys`, `lead`.
+## `open_hat`, `tom`, `perc`, `cymbal`, `bass`, `keys`, `lead`, and for the
+## second set (the stage's second instrument of each kind) the same with
+## `_2`: `kick_2`, `bass_2`.
 var id: StringName
+## Which set of tracks it is in (0 the first, which every song plays; 1 the
+## stage's second instrument of each kind), the index of the same track in
+## the other set, and the stage mixer's strip it plays through (see
+## `Song.STRIPS`). What it is in a set, whichever, is `part_id`: the id of
+## its twin in the first set (`kick` for `kick_2`).
+var set_index: int = 0
+var twin: int = -1
+var strip: int = -1
+var part_id: StringName
 ## What to call it on a display: "KEYS", "OPEN HAT".
 var title: String
 ## The kind of sound: `synth`, or the kind of drum. Patches are per kind.
@@ -80,6 +91,7 @@ func _init(
 	home: int = Note.DRUM_PITCH
 ) -> void:
 	id = track_id
+	part_id = track_id
 	title = track_title
 	kind = track_kind
 	color = tint
@@ -98,6 +110,12 @@ static func described(entry: Dictionary) -> Track:
 		entry["home_pitch"]
 	)
 	track.chokes = StringName(entry["chokes"])
+	track.set_index = entry.get("set", 0)
+	track.twin = entry.get("twin", -1)
+	track.strip = entry.get("strip", -1)
+	track.part_id = (
+		StringName(String(track.id).trim_suffix("_2")) if track.set_index > 0 else track.id
+	)
 	return track
 
 
@@ -203,7 +221,11 @@ func take_sound(other: Track) -> void:
 
 ## An independent copy: its sound, and the pattern it is on.
 func copy() -> Track:
-	var twin: Track = Track.new(id, title, kind, color, home_pitch)
-	twin.chokes = chokes
-	twin.take(self)
-	return twin
+	var made: Track = Track.new(id, title, kind, color, home_pitch)
+	made.chokes = chokes
+	made.set_index = set_index
+	made.twin = twin
+	made.strip = strip
+	made.part_id = part_id
+	made.take(self)
+	return made
