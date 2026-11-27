@@ -1,0 +1,667 @@
+{
+ "format": 1,
+ "name": "Squelch 16, dice",
+ "tempo": 124,
+ "swing": 0.0,
+ "length": 16,
+ "key": {
+  "root": 9,
+  "scale": "minor"
+ },
+ "params": {
+  "reverb_time": 1.4,
+  "reverb_damp": 0.5,
+  "reverb_level": 0.6,
+  "echo_time": 3,
+  "echo_feedback": 0.4
+ },
+ "tracks": [
+  {
+   "id": "kick",
+   "patch": "Club kick",
+   "params": {
+    "level": 0.72,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.6,
+    "pitch": 50,
+    "sweep": 26,
+    "sweep_time": 0.07,
+    "attack": 0,
+    "decay": 0.45,
+    "drive": 0.35,
+    "click": 0.25,
+    "tone": 9000
+   },
+   "notes": [
+    [
+     0,
+     60,
+     118,
+     1
+    ],
+    [
+     4,
+     60,
+     118,
+     1
+    ],
+    [
+     8,
+     60,
+     118,
+     1
+    ],
+    [
+     12,
+     60,
+     118,
+     1
+    ]
+   ],
+   "length": 16
+  },
+  {
+   "id": "snare",
+   "patch": "Snappy snare",
+   "params": {
+    "level": 0.5,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 185,
+    "sweep": 10,
+    "sweep_time": 0.14,
+    "body": 0.6,
+    "body_decay": 0.35,
+    "noise": 0.7,
+    "noise_decay": 0.6,
+    "noise_low": 1800,
+    "noise_high": 18000
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "clap",
+   "patch": "Tight clap",
+   "params": {
+    "level": 0.224,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "tone": 1200,
+    "sharp": 0.45,
+    "bursts": 4,
+    "spread": 0.011,
+    "decay": 0.3
+   },
+   "notes": [
+    [
+     4,
+     60,
+     100,
+     1
+    ],
+    [
+     12,
+     60,
+     100,
+     1
+    ]
+   ],
+   "length": 16
+  },
+  {
+   "id": "hat",
+   "patch": "Closed hat",
+   "params": {
+    "level": 0.225,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.2,
+    "tone": 7500,
+    "high_cut": 18000,
+    "metal": 0
+   },
+   "notes": [
+    [
+     2,
+     60,
+     76,
+     1
+    ],
+    [
+     6,
+     60,
+     76,
+     1
+    ],
+    [
+     10,
+     60,
+     76,
+     1
+    ],
+    [
+     14,
+     60,
+     76,
+     1
+    ]
+   ],
+   "length": 16
+  },
+  {
+   "id": "open_hat",
+   "patch": "Tight open hat",
+   "params": {
+    "level": 0.3,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.35,
+    "tone": 7000,
+    "high_cut": 18000,
+    "metal": 0.3
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "tom",
+   "patch": "Punchy tom",
+   "params": {
+    "level": 0.6,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 110,
+    "sweep": 9,
+    "sweep_time": 0.09,
+    "attack": 0,
+    "decay": 0.55,
+    "drive": 0.1,
+    "click": 0.15,
+    "tone": 6000
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "perc",
+   "patch": "Shaker",
+   "params": {
+    "level": 0.5,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.8,
+    "pitch": 400,
+    "sweep": 0,
+    "sweep_time": 0.02,
+    "body": 0,
+    "body_decay": 0.05,
+    "noise": 1,
+    "noise_decay": 0.11,
+    "noise_low": 4500,
+    "noise_high": 11000
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "cymbal",
+   "patch": "Crash",
+   "params": {
+    "level": 0.28,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "decay": 2.2,
+    "tone": 4500,
+    "high_cut": 16000,
+    "metal": 0.6
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "bass",
+   "patch": "Squelch, a roll of the dice",
+   "params": {
+    "level": 0.34,
+    "echo": 0.12,
+    "reverb": 0,
+    "vel_amp": 0.55,
+    "osc1_shape": 2,
+    "osc1_level": 1.0,
+    "osc2_shape": 0,
+    "osc2_level": 0.0,
+    "osc2_semi": 0,
+    "osc2_detune": 0,
+    "fm": 0,
+    "fm_env": 0,
+    "fm_decay": 1,
+    "noise": 0,
+    "tine": 0,
+    "tine_semi": 36,
+    "tine_decay": 0.6,
+    "glide": 0.07,
+    "cutoff": 600,
+    "resonance": 0.8,
+    "filter_env": 3.2,
+    "filter_attack": 0.001,
+    "filter_decay": 0.2,
+    "filter_sustain": 0.0,
+    "filter_release": 0.08,
+    "filter_key": 0,
+    "attack": 0.002,
+    "decay": 0.35,
+    "sustain": 0.55,
+    "release": 0.06,
+    "vel_tone": 0.75,
+    "lfo_shape": 0,
+    "lfo_rate": 5,
+    "lfo_sync": 0,
+    "lfo_pitch": 0,
+    "lfo_filter": 0,
+    "lfo_amp": 0,
+    "lfo_pan": 0,
+    "spread": 0,
+    "chorus": 0,
+    "chorus_rate": 0.6,
+    "duck": 0.25
+   },
+   "notes": [
+    [
+     0,
+     45,
+     127,
+     2
+    ],
+    [
+     1,
+     55,
+     88,
+     1
+    ],
+    [
+     2,
+     60,
+     88,
+     1
+    ],
+    [
+     3,
+     52,
+     127,
+     4
+    ],
+    [
+     6,
+     48,
+     88,
+     1
+    ],
+    [
+     7,
+     50,
+     127,
+     1
+    ],
+    [
+     12,
+     48,
+     127,
+     1
+    ],
+    [
+     14,
+     45,
+     88,
+     1
+    ]
+   ],
+   "length": 16
+  }
+ ],
+ "sections": [
+  {
+   "bars": 2,
+   "tracks": [
+    {
+     "id": "bass",
+     "patch": "Squelch, a roll of the dice",
+     "params": {
+      "level": 0.34,
+      "echo": 0.12,
+      "reverb": 0,
+      "vel_amp": 0.55,
+      "osc1_shape": 2,
+      "osc1_level": 1.0,
+      "osc2_shape": 0,
+      "osc2_level": 0.0,
+      "osc2_semi": 0,
+      "osc2_detune": 0,
+      "fm": 0,
+      "fm_env": 0,
+      "fm_decay": 1,
+      "noise": 0,
+      "tine": 0,
+      "tine_semi": 36,
+      "tine_decay": 0.6,
+      "glide": 0.07,
+      "cutoff": 600,
+      "resonance": 0.8,
+      "filter_env": 3.2,
+      "filter_attack": 0.001,
+      "filter_decay": 0.2,
+      "filter_sustain": 0.0,
+      "filter_release": 0.08,
+      "filter_key": 0,
+      "attack": 0.002,
+      "decay": 0.35,
+      "sustain": 0.55,
+      "release": 0.06,
+      "vel_tone": 0.75,
+      "lfo_shape": 0,
+      "lfo_rate": 5,
+      "lfo_sync": 0,
+      "lfo_pitch": 0,
+      "lfo_filter": 0,
+      "lfo_amp": 0,
+      "lfo_pan": 0,
+      "spread": 0,
+      "chorus": 0,
+      "chorus_rate": 0.6,
+      "duck": 0.25
+     },
+     "notes": [
+      [
+       0,
+       45,
+       127,
+       2
+      ],
+      [
+       1,
+       55,
+       88,
+       1
+      ],
+      [
+       2,
+       60,
+       88,
+       1
+      ],
+      [
+       3,
+       52,
+       127,
+       4
+      ],
+      [
+       6,
+       48,
+       88,
+       1
+      ],
+      [
+       7,
+       50,
+       127,
+       1
+      ],
+      [
+       12,
+       48,
+       127,
+       1
+      ],
+      [
+       14,
+       45,
+       88,
+       1
+      ]
+     ],
+     "length": 16
+    }
+   ]
+  },
+  {
+   "bars": 2,
+   "tracks": [
+    {
+     "id": "bass",
+     "patch": "Squelch, a roll of the dice",
+     "params": {
+      "level": 0.34,
+      "echo": 0.12,
+      "reverb": 0,
+      "vel_amp": 0.55,
+      "osc1_shape": 2,
+      "osc1_level": 1.0,
+      "osc2_shape": 0,
+      "osc2_level": 0.0,
+      "osc2_semi": 0,
+      "osc2_detune": 0,
+      "fm": 0,
+      "fm_env": 0,
+      "fm_decay": 1,
+      "noise": 0,
+      "tine": 0,
+      "tine_semi": 36,
+      "tine_decay": 0.6,
+      "glide": 0.07,
+      "cutoff": 600,
+      "resonance": 0.8,
+      "filter_env": 3.2,
+      "filter_attack": 0.001,
+      "filter_decay": 0.2,
+      "filter_sustain": 0.0,
+      "filter_release": 0.08,
+      "filter_key": 0,
+      "attack": 0.002,
+      "decay": 0.35,
+      "sustain": 0.55,
+      "release": 0.06,
+      "vel_tone": 0.75,
+      "lfo_shape": 0,
+      "lfo_rate": 5,
+      "lfo_sync": 0,
+      "lfo_pitch": 0,
+      "lfo_filter": 0,
+      "lfo_amp": 0,
+      "lfo_pan": 0,
+      "spread": 0,
+      "chorus": 0,
+      "chorus_rate": 0.6,
+      "duck": 0.25
+     },
+     "notes": [
+      [
+       0,
+       45,
+       127,
+       3
+      ],
+      [
+       2,
+       52,
+       88,
+       1
+      ],
+      [
+       4,
+       64,
+       127,
+       1
+      ],
+      [
+       6,
+       50,
+       88,
+       3
+      ],
+      [
+       8,
+       45,
+       88,
+       1
+      ],
+      [
+       12,
+       45,
+       127,
+       1
+      ],
+      [
+       13,
+       52,
+       88,
+       1
+      ],
+      [
+       14,
+       45,
+       88,
+       1
+      ],
+      [
+       15,
+       55,
+       88,
+       1
+      ]
+     ],
+     "length": 16
+    }
+   ]
+  },
+  {
+   "bars": 2,
+   "tracks": [
+    {
+     "id": "bass",
+     "patch": "Squelch, a roll of the dice",
+     "params": {
+      "level": 0.34,
+      "echo": 0.12,
+      "reverb": 0,
+      "vel_amp": 0.55,
+      "osc1_shape": 2,
+      "osc1_level": 1.0,
+      "osc2_shape": 0,
+      "osc2_level": 0.0,
+      "osc2_semi": 0,
+      "osc2_detune": 0,
+      "fm": 0,
+      "fm_env": 0,
+      "fm_decay": 1,
+      "noise": 0,
+      "tine": 0,
+      "tine_semi": 36,
+      "tine_decay": 0.6,
+      "glide": 0.07,
+      "cutoff": 600,
+      "resonance": 0.8,
+      "filter_env": 3.2,
+      "filter_attack": 0.001,
+      "filter_decay": 0.2,
+      "filter_sustain": 0.0,
+      "filter_release": 0.08,
+      "filter_key": 0,
+      "attack": 0.002,
+      "decay": 0.35,
+      "sustain": 0.55,
+      "release": 0.06,
+      "vel_tone": 0.75,
+      "lfo_shape": 0,
+      "lfo_rate": 5,
+      "lfo_sync": 0,
+      "lfo_pitch": 0,
+      "lfo_filter": 0,
+      "lfo_amp": 0,
+      "lfo_pan": 0,
+      "spread": 0,
+      "chorus": 0,
+      "chorus_rate": 0.6,
+      "duck": 0.25
+     },
+     "notes": [
+      [
+       0,
+       45,
+       127,
+       1
+      ],
+      [
+       1,
+       45,
+       88,
+       1
+      ],
+      [
+       2,
+       45,
+       88,
+       3
+      ],
+      [
+       4,
+       52,
+       127,
+       1
+      ],
+      [
+       6,
+       45,
+       88,
+       1
+      ],
+      [
+       8,
+       52,
+       127,
+       1
+      ],
+      [
+       9,
+       45,
+       88,
+       2
+      ],
+      [
+       10,
+       45,
+       88,
+       1
+      ],
+      [
+       12,
+       48,
+       88,
+       1
+      ],
+      [
+       13,
+       45,
+       88,
+       1
+      ],
+      [
+       15,
+       57,
+       88,
+       1
+      ]
+     ],
+     "length": 16
+    }
+   ]
+  }
+ ]
+}
