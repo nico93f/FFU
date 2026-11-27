@@ -43,7 +43,9 @@
 #
 # Views: door (the player where they come in, the whole room in front of
 # them), stand (on the DJ stand's apron, looking out over the crowd), floor
-# (in the middle of the dance floor, in the thick of them).
+# (in the middle of the dance floor, in the thick of them), walk (from the
+# door straight into the crowd for three seconds while it is measured: the
+# guests step aside, and far ones come near as the player passes).
 #
 # The machine may be shared: say how busy it was (the load is printed and
 # recorded) and compare only runs made side by side.
@@ -85,6 +87,7 @@ place_for() {
 		door) ;;
 		stand) echo "--arg rave-place=1.2,1.3,-6.7,180" ;;
 		floor) echo "--arg rave-place=0,0,2.5,0" ;;
+		walk) echo "--input $((warm + 20)):move_forward+,$((warm + 200)):move_forward-" ;;
 		*) echo "no view called $1" >&2; return 1 ;;
 	esac
 }

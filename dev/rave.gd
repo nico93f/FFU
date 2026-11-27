@@ -56,6 +56,8 @@ extends Node
 ## - `rave-near=N`: no more than N aliens dance as themselves; the rest are
 ##   danced by the graphics card (`NearAndFar`). 0 puts everybody on the
 ##   card and a thousand nobody: the same crowd both ways, side by side.
+## - `rave-mark-far`: whatever the graphics card draws is tinted red, to see
+##   where near ends and far begins.
 ## - `rave-trace=N`: every N frames, write where the player is, whether they
 ##   stand on something, and what is in reach to `.shots/rave_trace.txt`:
 ##   for working out a walk for `--input`.
@@ -249,6 +251,8 @@ func _ready() -> void:
 				_trace_every = maxi(value.to_int(), 1)
 			"rave-near":
 				_crowd.split.near_most = value.to_int()
+			"rave-mark-far":
+				_crowd.far.mark = Color(1.0, 0.25, 0.2)
 			"rave-hand":
 				_cues.append([1, "rave-hand", value, 0.0])
 			"rave-slot":

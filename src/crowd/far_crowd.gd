@@ -36,6 +36,13 @@ const BOUNDS: AABB = AABB(Vector3(-60.0, -2.0, -60.0), Vector3(120.0, 16.0, 120.
 
 ## Whether there is a graphics card to do it.
 var available: bool = false
+## Tints whatever the card draws (`--arg rave-mark-far` in `dev/rave.tscn`
+## makes it red): to see where the line between near and far is.
+var mark: Color = Color.WHITE:
+	set(colour):
+		mark = colour
+		for material: ShaderMaterial in _materials:
+			material.set_shader_parameter(&"mark", colour)
 ## How many aliens it has a place for, and how many it draws right now.
 var places: int = 0
 var drawn: int = 0

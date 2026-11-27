@@ -9,6 +9,9 @@
 shader_type spatial;
 
 global uniform float crowd_glow;
+// A tint for seeing which aliens the card draws (`FarCrowd.mark`); white
+// leaves them as they are.
+uniform vec3 mark : source_color = vec3(1.0);
 
 varying float height;
 varying vec3 place;
@@ -48,6 +51,7 @@ void fragment() {
 	vec3 tint_low = unpack(more.z);
 	float facets = more.w;
 	vec3 colour = mix(tint_low, tint, smoothstep(split - 0.004, split + 0.004, height));
+	colour *= mark;
 	ALBEDO = colour;
 	ROUGHNESS = 0.6;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
