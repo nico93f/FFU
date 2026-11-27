@@ -39,6 +39,9 @@ extends Node
 ## - `chords-without=NAME`: the studio's gear of that name (`chord_bar`,
 ##   `keyboard`...: a variable of `Studio`) is hidden, does not run and does
 ##   not draw its screen, for measuring what it costs.
+## - `chords-crank=none`: the studio's Crank hidden and resting (for
+##   measuring the studio without it); `chords-crank=turn`: the Crank turned
+##   all through, playing.
 ## - `chords-save=FRAME:PATH`: write the studio's song to PATH at that frame,
 ##   for `tools/render.sh --song PATH`.
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
@@ -107,6 +110,8 @@ func _ready() -> void:
 				gone.process_mode = Node.PROCESS_MODE_DISABLED
 				for screen: Node in gone.find_children("*", "SubViewport", true, false):
 					(screen as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+			"chords-crank":
+				_crank_cue(value)
 	if with_bench:
 		_bench = BENCH.new(music)
 		_bench.position = Studio.LAPTOP_AT
@@ -169,6 +174,16 @@ func _ready() -> void:
 		push_error("chords-view: no view called %s" % view)
 
 
+## The studio's Crank for measuring: taken out of the picture, or turned.
+func _crank_cue(how: String) -> void:
+	var crank: Crank = _studio.crank
+	if how == "none":
+		crank.visible = false
+		crank.process_mode = Node.PROCESS_MODE_DISABLED
+	elif how == "turn":
+		crank.cranked = true
+
+
 func _process(_delta: float) -> void:
 	_frame += 1
 	for cue: Array in _cues:
@@ -200,6 +215,7 @@ func _take_laptop_out() -> void:
 	_studio.laptop = null
 	laptop.get_parent().remove_child(laptop)
 	laptop.queue_free()
+
 
 func _exit_tree() -> void:
 	if _no_lug != null:
@@ -325,6 +341,10 @@ func _measure() -> void:
 		+ Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 	)
 	_measured["nodes"] = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	var crank: Crank = _studio.crank
+	if crank.visible:
+		_measured["crank_us"] = _measured.get("crank_us", 0.0) + crank.cost_usec
+		_measured["drum_us"] = _measured.get("drum_us", 0.0) + crank.body.drum.cost_usec
 	if _frame < _measure_from + _measure_frames:
 		return
 	var lines: PackedStringArray = PackedStringArray()

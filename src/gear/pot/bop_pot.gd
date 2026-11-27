@@ -64,7 +64,7 @@ func _init(plays: SongPlayer = null) -> void:
 	stand_at = Vector3(0.0, 0.0, 1.0)
 	# Leaving, the player steps back out in front of it, into the room: in
 	# the studio's back row the floor behind an instrument is a dead end.
-	exit_at = Vector3(0.0, 0.0, -1.3)
+	exit_at = Vector3(0.0, 0.0, Studio.BACK_ROW_EXIT)
 	close_view = View.new(Vector3(0.0, 2.05, 0.86), Vector3(0.0, PotBody.FLOOR_Y, 0.06), 52.0, 1.0)
 	room_view = View.new(Vector3(0.0, 1.75, 1.0), Vector3(0.0, 1.3, -2.5), 70.0, 0.0)
 	body = PotBody.new(self)

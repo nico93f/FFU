@@ -119,7 +119,9 @@ func _init(plays: SongPlayer = null) -> void:
 	var top: float = StudioLaptopBody.TOP
 	var near: float = StudioLaptopBody.NEAR_Z
 	stand_at = Vector3(0.0, 0.0, near + 0.5)
-	exit_at = Vector3(0.0, 0.0, near + 1.0)
+	# Put down on the room's side: behind the back row the player would be
+	# shut in between the instruments and the wall.
+	exit_at = Vector3(0.0, 0.0, Studio.BACK_ROW_EXIT)
 	# Over the player's head, looking down at the keys and the screen.
 	close_view = View.new(Vector3(0.0, top + 0.76, 0.78), Vector3(0.0, top + 0.1, -0.25), 50.0, 1.0)
 	# Tab: up over the lid and the sofa, out through the glass at the party.

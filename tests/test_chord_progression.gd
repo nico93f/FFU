@@ -185,6 +185,14 @@ func _walk_round(lane: float, places: Array[Vector3]) -> void:
 	check(arrived, "from the door round the sofa")
 	for at: Vector3 in places:
 		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + 0.5)
+		var built: Focusable = _built_at(at)
+		if built != null:
+			# A back-row instrument is played from the walkway in front of it:
+			# E puts the player at it, and leaving puts them back there.
+			var near: bool = await _walk_to(Vector3(at.x, 0.0, BEHIND_SOFA))
+			check(near, "to the walkway in front of %s" % built.name)
+			check(_main.nearest_in_reach() == built, "%s is in reach from there" % built.name)
+			continue
 		var gap: float = _gap_beside(at.x, lane)
 		var there: bool = await _walk_to(Vector3(gap, 0.0, BEHIND_SOFA))
 		there = there and await _walk_to(Vector3(gap, 0.0, stand.z))
@@ -299,3 +307,11 @@ func _walk_to(point: Vector3) -> bool:
 	Input.action_release(Controls.MOVE_FORWARD)
 	await _physics(20)
 	return flat.call() < 0.5
+
+
+## The gear standing at a place, if its instrument has been built.
+func _built_at(at: Vector3) -> Focusable:
+	for gear: Focusable in _main.gear:
+		if is_instance_valid(gear) and gear.global_position.distance_to(at) < 0.05:
+			return gear
+	return null

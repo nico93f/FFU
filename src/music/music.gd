@@ -417,6 +417,44 @@ func is_rolling(track: int) -> bool:
 	return _rolls.has(track)
 
 
+## Give a track a lane: notes that it plays instead of its pattern while the
+## lane is held (`hold_lane`), on the same grid as the pattern and exact to
+## the sample, looping `steps` steps from the top of the song. Played, never
+## written into the song or recorded: an arpeggio turned out of the Crank.
+## Each step is replaced by itself, so a lane held meanwhile never plays
+## empty.
+func set_lane(track: int, notes: Array[Note], steps: int) -> void:
+	if not _has_track(track):
+		return
+	var by_step: Array[Array] = []
+	for at_step: int in Song.MAX_STEPS:
+		var none: Array[Note] = []
+		by_step.append(none)
+	for note: Note in notes:
+		if note.step >= 0 and note.step < mini(steps, Song.MAX_STEPS):
+			by_step[note.step].append(note)
+	for at_step: int in Song.MAX_STEPS:
+		var arrays: Array[PackedInt32Array] = Handovers.note_fields(by_step[at_step])
+		_stream.set_lane_notes(
+			track, at_step, arrays[0], arrays[1], arrays[2], arrays[3], arrays[4], arrays[5]
+		)
+	_stream.set_lane_length(track, clampi(steps, 1, Song.MAX_STEPS))
+
+
+## Hold a track's lane, or let go of it. Held, from the next step the engine
+## reads (a step ahead of what is heard) the track plays its lane instead of
+## its pattern; let go, its pattern again. The step already read plays as it
+## was read: a lane comes in, and stops, on a step.
+func hold_lane(track: int, on: bool) -> void:
+	if _has_track(track):
+		_stream.hold_lane(track, on)
+
+
+## Whether a track's lane is held.
+func lane_held(track: int) -> bool:
+	return _has_track(track) and _stream.is_lane_held(track)
+
+
 # --- editing the song ---
 
 

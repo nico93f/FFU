@@ -253,6 +253,72 @@ impl GrooveboxStream {
             .map_or(-1, |steps| steps as i32)
     }
 
+    // --- a track's lane ---
+
+    /// Replaces every note that starts on `step` of a track's lane, with the
+    /// same six arrays as `set_step_notes`. A lane is a second pattern of
+    /// the track's own that it plays instead of its pattern while the lane
+    /// is held (`hold_lane`), on the same grid, exact to the sample: an
+    /// arpeggio played by turning a crank. It is not part of the song:
+    /// `reset` and handovers leave it alone.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn set_lane_notes(
+        &self,
+        track: i32,
+        step: i32,
+        pitches: PackedInt32Array,
+        velocities: PackedInt32Array,
+        lengths: PackedInt32Array,
+        chances: PackedInt32Array,
+        nudges: PackedInt32Array,
+        repeats: PackedInt32Array,
+    ) {
+        let (Ok(track), Ok(step)) = (usize::try_from(track), usize::try_from(step)) else {
+            return;
+        };
+        let (notes, count) = notes_from(&[pitches, velocities, lengths, chances, nudges, repeats]);
+        self.controls.set_lane_notes(track, step, &notes[..count]);
+    }
+
+    /// Takes every note out of a track's lane.
+    #[func]
+    fn clear_lane(&self, track: i32) {
+        if let Ok(track) = usize::try_from(track) {
+            self.controls.clear_lane(track);
+        }
+    }
+
+    /// How many steps long a track's lane is: 1 to 64, or 0 for as long as
+    /// the track's own pattern. Held, it loops that length from the top of
+    /// the song. False for an unknown track.
+    #[func]
+    fn set_lane_length(&self, track: i32, steps: i32) -> bool {
+        let Ok(track) = usize::try_from(track) else {
+            return false;
+        };
+        self.controls
+            .set_lane_length(track, steps.clamp(0, MAX_STEPS as i32) as usize);
+        track < TRACKS
+    }
+
+    /// Hold a track's lane, or let go of it: from the next step the engine
+    /// reads (a step ahead of the music) the track plays its lane instead of
+    /// its pattern, or its pattern again. False for an unknown track.
+    #[func]
+    fn hold_lane(&self, track: i32, held: bool) -> bool {
+        let Ok(track) = usize::try_from(track) else {
+            return false;
+        };
+        self.controls.hold_lane(track, held);
+        track < TRACKS
+    }
+
+    #[func]
+    fn is_lane_held(&self, track: i32) -> bool {
+        usize::try_from(track).is_ok_and(|track| self.controls.is_lane_held(track))
+    }
+
     // --- handing over on a bar line ---
 
     /// Starts writing a handover: new notes, length and every parameter for

@@ -89,7 +89,9 @@ func _init(plays: SongPlayer = null) -> void:
 	add_child(body)
 	var near: Vector3 = body.near_edge()
 	stand_at = Vector3(0.0, 0.0, near.z + 0.42)
-	exit_at = Vector3(0.0, 0.0, near.z + 0.95)
+	# Put down on the room's side: behind the back row the player would be
+	# shut in between the instruments and the wall.
+	exit_at = Vector3(0.0, 0.0, Studio.BACK_ROW_EXIT)
 	var top: float = LugBody.FACE_Y
 	close_view = View.new(Vector3(0.0, top + 1.0, 0.98), Vector3(0.0, top - 0.05, -0.02), 48.0, 1.0)
 	room_view = View.new(Vector3(0.0, top + 0.85, 1.0), Vector3(0.0, top + 0.3, -2.5), 70.0, 0.0)

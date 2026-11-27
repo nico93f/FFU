@@ -90,6 +90,7 @@ func _ready() -> void:
 		studio.laptop,
 		studio.lug,
 		studio.chord_bar,
+		studio.crank,
 		studio.sofa
 	]
 

@@ -87,6 +87,11 @@ const CHORD_BAR_AT: Vector3 = Vector3(-2.3, 0.0, 21.8)
 const LUG_AT: Vector3 = Vector3(-4.5, 0.0, 21.8)
 const CRANK_AT: Vector3 = Vector3(2.3, 0.0, 21.8)
 const POT_AT: Vector3 = Vector3(4.5, 0.0, 21.8)
+## Where a back-row instrument puts the player down when they leave it, in
+## its own space: in front of it, on the walkway behind the sofa. Behind the
+## row they would be shut in: the gaps between places are narrower than the
+## player.
+const BACK_ROW_EXIT: float = -1.3
 const BACK_ROW_TURN: float = 0.0
 const PLACE: Vector2 = Vector2(1.7, 1.0)
 const STAND: float = 1.0
@@ -118,6 +123,8 @@ var laptop: StudioLaptop
 var lug: Lug
 ## The Chord Bar, at `CHORD_BAR_AT`: it plays the keys.
 var chord_bar: ChordBar
+## The Crank, at `CRANK_AT`: an arpeggio turned out of a music box.
+var crank: Crank
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -200,6 +207,11 @@ func _ready() -> void:
 		monitor.rotation.y = atan2(SOFA_AT.x - at.x, SOFA_AT.z - at.z)
 		add_child(monitor)
 		_monitors.append(monitor)
+	crank = Crank.new(music)
+	crank.gear_name = CRANK_NAME
+	crank.position = CRANK_AT
+	crank.rotation.y = BACK_ROW_TURN
+	add_child(crank)
 	for screen: Node in find_children("*", "SubViewport", true, false):
 		_screens.append(screen as SubViewport)
 
@@ -249,7 +261,7 @@ func _rest_unless_seen() -> void:
 	_awake = awake
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
 	# An instrument a dev scene took out is skipped, with its screen.
-	for resting: Node in [keyboard, drums, pot, laptop, lug, chord_bar] + _monitors:
+	for resting: Node in [keyboard, drums, pot, laptop, lug, chord_bar, crank] + _monitors:
 		if is_instance_valid(resting):
 			resting.process_mode = mode
 	var drawing: SubViewport.UpdateMode = (
