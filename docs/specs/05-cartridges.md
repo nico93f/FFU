@@ -366,11 +366,13 @@ See "As built by package F" below.
 
 "We need a focus on the shelf similar to instrument, otherwise is pretty much impossible to grab things from top or bottom, also, we should be able to preview the sounds without putting them in the instrument, maybe just hovering with the mouse or something."
 
-- [ ] Walk up to the shelf and focus on it as on an instrument: a close view of it and the pointer on the cartridges, every board in reach, the top and the bottom.
-- [ ] Hovering a cartridge plays it, without putting it in an instrument, and shows what it is.
-- [ ] Clicking one takes it into the hands; one in the hands can be put back on the shelf from there.
+- [x] Walk up to the shelf and focus on it as on an instrument: a close view of it and the pointer on the cartridges, every board in reach, the top and the bottom.
+- [x] Hovering a cartridge plays it, without putting it in an instrument, and shows what it is.
+- [x] Clicking one takes it into the hands; one in the hands can be put back on the shelf from there.
 
 Territory: G has `src/cartridges/` and the shelf's place in `src/studio/`; F has the rack. The user's remark is about the shelf; whether the rack needs the same is F's to judge.
+
+See "As built by package G" below.
 
 ## As built by package C
 
@@ -869,6 +871,80 @@ All first guesses, each the user's to overturn.
 
 Nobody has played or heard any of it. Whether building a song in it is fun, whether the slam into a rack slot and the zip from over the head into the bottom row feel right, whether the lights read as the song from the stand and from the dance floor while it plays, whether eight bars is a good first length, whether the marquee is too much, whether the tempo steps between drum cartridges sound fine, whether a section coming in on its bar line sounds clean by ear, whether the spin-back replaying the section is what a DJ wants, and whether anyone finds the pedal: all judged from tests, frame sheets, renders and numbers. The mouse has not clicked the rack: tests and screenshot runs press it.
 
+## As built by package G
+
+Looking through the shelf as gear, from the user's first try of E. New: `src/cartridges/shelf_focus.gd` (`ShelfFocus`, `main.cartridges.browser`) and `src/cartridges/cartridge_pointer.gd` (`CartridgePointer`); changed: `CartridgePreview`, `Cartridges`, `CartridgeShelf`, `CartridgeLabels`. Tests: `tests/test_the_shelf.gd`. Nobody has played or heard any of it.
+
+### How it plays
+
+| | |
+|---|---|
+| **Walk up to the shelf** | Anywhere along it, within 1.7 m of its front: the prompt says `E  look through the cartridges` (with a cartridge in the hands, `E  put it back on the shelf`). |
+| **E** | The player stands still in front of its middle and is not drawn; the camera glides to a head's height 2.5 m out, a little to the right of the middle, looking down a little: the whole shelf, all five boards end to end, every name readable. |
+| **The pointer on a cartridge** | It tips out at once, towards you: out past the front edge, up, a third bigger, turned to face you, lit up, with the yellow edge of what a grab would take, its name large on its label. The hint line names it and says what it is: `Sunday morning Rhodes   KEYS   LO-FI   4 BARS`. |
+| **Resting on it** | After 0.16 s it plays (the hint adds `playing`), in time with the studio's song if that is playing, alone from its top if it is stopped; and while it plays it dances: a hop on every beat that lands on the beat, leaning one way and then the other, flashing brighter on its own hits. |
+| **Moving on** | It goes back into its place and stops at once; the next one tips out, and plays after its own 0.16 s. Sweeping along a row leaves a wave of them going back, and starts none. |
+| **Click** | Taken (decided when the button comes up, on what it went down on). The player is back on their feet in front of it, the camera glides back behind them, and their arms shoot out and whip it up over the head, the real grab (`Grabber.reach_for`): from the bottom board and from the top alike. It plays on, without a break, as the one held up. |
+| **E with a cartridge in the hands** | It stays in the hands, held up at the bottom of the picture by two ball hands (Big Walk's first person), playing while nothing is pointed at; where it goes is outlined on the shelf, glowing. Pointing at others plays them, to compare. |
+| **Click with one in the hands** | Anywhere: it flies to its place, out in front of it and then in, and stands there asleep like the rest. The player goes on looking. |
+| **E or Esc** | Leave. With one still in the hands, it goes back up over the head. |
+| **Right mouse button** | Look around, as at gear. |
+
+On foot, F still grabs from the shelf as before.
+
+### Ids and the walk
+
+`shelf/cart:B:I` is the cartridge standing (or lying) on board B, the I-th from the left as the player faces the shelf, from 0: board 0 is the drums at the bottom, 1 bass, 2 keys, 3 lead, 4 the player's own on top. `shelf/home` is where the one in the hands goes. `hover=shelf/cart:2:0`, `tap=shelf/cart:0:2`, `tap=shelf/home`. Tests ask `browser.point_of(id)` and `browser.thing_of(id)`. From the door: `5:look=1122x0,10:move_forward+,95:move_forward-,97:move_right+,160:move_right-,180:interact` (in `CLAUDE.md`).
+
+### How it works
+
+- **`ShelfFocus`** is a `Focusable` in `Main`'s list. Its node stands at the point of the shelf's front nearest the player and follows them along it, so `Main` finds it by distance like other gear and the player glances at it. It is in reach from 1.7 m out and 0.4 m past either end. It emits `done` when a cartridge is taken, and `Main` leaves it.
+- **`CartridgePointer`**, meant for the rack too: give it `candidates` (a function returning the cartridges it may choose from), `camera` and `preview`; call `point(screen)` on every mouse move, `under(screen)` for a click, `heard()` for what to play (`CartridgePreview.pointed`), `let_go_of(thing)` before taking one, `put_away()` on leaving. It picks by ray against each cartridge's own box, grown by 2.5 cm so the gaps between them are not gaps, and looks again every frame (the camera glides, a cartridge may be taken). What tips out is a double (the cartridge's mesh, a brighter copy of the one material every thing shares, the outline shader, a `CartridgeLabels.Tag`), while the cartridge itself is hidden and never moved: they sleep, and one moved among its neighbours would knock them. Four doubles, reused.
+- **`CartridgePreview`** plays the one held up overhead, or else `pointed`. While `keep` is on (looking through the shelf) its song player stays between one cartridge and the next: the empty song is loaded into it again and the next one poured in, instead of making a new player. It plays at -7 dB under a song that plays (as E) and at -1 dB alone.
+- **Keeping what is held**: `Focusable.takes_from_hands(held)` (false by default; package F added the same, and the merge kept one) lets gear take what the player carries instead of it being tossed over the shoulder; the shelf keeps cartridges. It takes one out of the grabber's hands with `Grabber.forget` (still frozen, on no physics layer) and holds it in front of the camera; leaving, `Grabber.reach_for(thing, true)` puts it back over the head.
+- **Where one goes back**: its own place (`CartridgeThing.home`) if nothing stands there, else the first free place on the top board from the left, which becomes its place. It is let go of there and put to sleep with the rest (`Cartridges.settle`).
+- **Labels**: `CartridgeLabels.LENT` is 56 (was 36), so the whole shelf seen at once has every name, and the one in the shelf's hands counts as held.
+
+### What it costs
+
+Measured with `dev/rave.tscn --arg rave-measure` (hidden window, 1280 by 720, the party's lo-fi song playing, crowd seed 3, 900 frames, the last second; three of the player's own cartridges on the top board), alternated with `main` as it was (`80d78dd`, run from a copy of it), two rounds, on this machine while other agents worked:
+
+| | Frame | Draw calls |
+|---|---|---|
+| `main`, on foot in front of the shelf (`rave-place=-4.7,0,17.7,90`) | 4.97 / 5.21 ms | 398 |
+| This branch, the same | 5.05 / 5.16 ms | 406 |
+| `main`, a camera where the shelf's view is (`rave-camera`) | 5.19 / 5.12 ms | 225 |
+| This branch, looking through the shelf | 5.02 ms | 225 |
+| The same, a cartridge pointed at, playing and dancing | 5.06 / 5.05 ms | 227 |
+
+- **Nothing that shows in the frame.** On foot the shelf focus only follows the player along the shelf; four more labels are lent there (40 instead of 36), eight draw calls. Looking through it, the pointer tests a ray against some forty boxes a frame and moves one double; the frame is that of any camera looking at the shelf.
+- **The preview**: the first cartridge pointed at makes the song player, 3.4 to 3.7 ms once (a frame's hitch, as E's); each next one is poured into the same player, 1.9 ms. Its engine costs what E measured (about 2 % of a core while it plays) and is freed when the player leaves the shelf with nothing in the hands.
+
+### Decisions package G made
+
+All first guesses, each the user's to overturn.
+
+- **The whole shelf in one view**, fixed, not a view that slides along it: every cartridge is one pointer move away, which is what flicking through needs. At 1280 by 720 the names on the labels are about 9 pixels high and readable; the line under each name is not, except on the one pointed at, which grows, and in the hint line. A head's height and a little from the side, so it reads as standing in the studio, not as a menu.
+- **The one pointed at tips out at once and plays after 0.16 s** of rest, and stops at once when the pointer leaves it. It shows itself by coming out, bigger, lit, edged in yellow, and dancing while it plays; the hint line has its name, kind, genre (or `YOURS`) and bars.
+- **Loudness**: 7 dB under the studio's song when that plays, as the overhead preview; **-1 dB alone**, about as loud as the part would be in a song, because alone it is all there is to hear. This also changes E's overhead preview where the song is stopped (it was -7 dB there too).
+- **A click takes it into the hands and leaves the shelf**, the player standing in front of it: the body's own grab does the taking (no `GearHands` at the shelf: their fingers are made for parts on a table, and at a wall of cartridges they would hang in the picture). The cartridge goes on playing into the hands.
+- **Putting back is a click anywhere**, and it goes where it belongs, not where the pointer is: a library stays in order. A cartridge without a place (a new one of the player's, an empty one) goes on the top board. With one in the hands a click on another cartridge puts the held one back; it does not swap them.
+- **The one in the hands is held at the bottom of the picture by two ball hands**, as Big Walk shows a held thing in first person, and plays when nothing else is pointed at.
+- **No focus on the crate of empties**: F at the crate is easy enough, the crate being on a table.
+
+### The limits
+
+- Only what stands or lies on a board can be pointed at: the player's own that overflow onto the floor in front of the shelf, and anything knocked off it, are taken with F as before.
+- A full top board leaves a cartridge without a place in the hands: the click does nothing, and nothing says why.
+- The ids are by place, so taking one moves the ones after it on that board down by one.
+- The one in the hands covers the middle of the bottom board a little.
+- A window narrower than 16:9 cuts off the ends of the shelf; a wider one shows more wall.
+- The pointer only: no keys walk along the shelf.
+
+### What nobody has verified
+
+Nobody has looked through it by hand or heard it. Whether the tipping out and the dance are funny in motion (seen in stills only), whether 0.16 s is quick enough to feel immediate and slow enough not to chatter when sweeping, whether -1 dB alone and -7 dB under the song are right, whether the names are readable on the user's screen, whether the camera's glide in and out is comfortable, and whether a click taking you out of the view is welcome or abrupt: judged from screenshots, tests and numbers.
+
 ## Status
 
 - 2026-11-26: packages A, B, C and D started in parallel, each in its own worktree on its own branch. E and F wait for them.
@@ -879,3 +955,4 @@ Nobody has played or heard any of it. Whether building a song in it is fun, whet
 - 2026-11-26: package E done on its branch: cartridges as things in the room, the slot on every instrument, slamming in and pouring on the bar line, the preview over the head, empties written and named, the library shelf, a keyboard for each part in the party, each instrument's own length, and C for random finds. See "As built by package E". Nobody has played or heard any of it.
 - 2026-11-26: E merged on `main` (`b0a5a2a`); the full check passes (223 tests). Package F (the rack) started in its own worktree.
 - 2026-11-27: package F done on its branch: the rack, against the back wall behind the left-hand ramp's section. Four shelves (drums, bass, keys, lead) of eight sections; cartridges go in as objects, on foot in front of a section or with the pointer while working it; playing, each section is poured into the party's instruments on its bar line, an empty slot carries on what came before (with what was played on top), a STOP silences a part, and the song goes round. Lit from the song, with a marquee of the sections for the room; kept in `user://rack.json`; H leaves it alone; its song renders as sections. See "As built by package F". Nobody has played or heard it.
+- 2026-11-27: package G done on its branch (the user's feedback on E): looking through the shelf as gear, hovering a cartridge to hear it, a click to take it, one brought back put where it belongs. See "As built by package G". Nobody has played or heard it.

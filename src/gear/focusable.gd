@@ -16,8 +16,8 @@ func in_range(spot: Vector3) -> bool:
 
 
 ## Whether what the player carries comes along when they focus on it (the
-## rack takes a cartridge into the hands); otherwise it is tossed over their
-## shoulder.
+## rack and the shelf take a cartridge into the hands); otherwise it is tossed
+## over their shoulder.
 func takes_from_hands(_thing: Thing) -> bool:
 	return false
 

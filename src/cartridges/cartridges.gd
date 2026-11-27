@@ -40,6 +40,8 @@ var pool: CartridgePool
 var labels: CartridgeLabels
 var preview: CartridgePreview
 var shelf: CartridgeShelf
+## Looking through the shelf, as gear (`Main` has it in its list).
+var browser: ShelfFocus
 var box: BlankBox
 var player: Player
 ## Every found cartridge, as the game started.
@@ -64,12 +66,15 @@ func _init(of: Player) -> void:
 	add_child(pool)
 	labels = CartridgeLabels.new(pool)
 	labels.eye = player
-	labels.holding = func() -> Thing: return player.grabber.held
+	labels.holding = _in_the_hands
 	add_child(labels)
 	preview = CartridgePreview.new(player.grabber)
 	add_child(preview)
 	shelf = CartridgeShelf.new(Studio.SHELF)
 	add_child(shelf)
+	browser = ShelfFocus.new(shelf, self)
+	add_child(browser)
+	add_child(browser.pointer)
 	box = BlankBox.new(pool)
 	var table: Array = Studio.TABLES[1]
 	var table_at: Vector3 = table[0]
@@ -258,6 +263,13 @@ func named(title: String) -> Array[CartridgeThing]:
 
 
 # --- the hands ---
+
+
+## What is in the player's hands: on foot, or at the shelf.
+func _in_the_hands() -> Thing:
+	if browser != null and browser.in_hand != null:
+		return browser.in_hand
+	return player.grabber.held
 
 
 func _on_grabbed(thing: Thing) -> void:
