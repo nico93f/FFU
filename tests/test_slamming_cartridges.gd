@@ -29,23 +29,22 @@ var _heard: Array[int] = []
 
 func test_the_shelf_is_stocked_at_the_start_and_asleep() -> void:
 	await _start()
+	# Those made from the songs go up the first time the player comes near.
+	var lofi: CartridgeShelf = _carts.library.bay_for("lofi")
+	_place(lofi.middle() + lofi.out() * 0.9, lofi.facing_yaw())
 	var found: Array[Cartridge] = Cartridge.found()
+	await _until(func() -> bool: return _carts.pool.cartridges().size() > found.size())
 	var on_shelf: int = 0
-	var shelf: CartridgeShelf = _carts.shelf
+	var library: CartridgeLibrary = _carts.library
 	for thing: CartridgeThing in _carts.pool.cartridges():
 		if thing.is_blank():
 			continue
 		on_shelf += 1
 		var at: Vector3 = thing.global_position
-		check(
-			(
-				at.x > shelf.back_x
-				and at.x < shelf.front_x()
-				and at.z > shelf.from_z
-				and at.z < shelf.to_z
-			),
-			"%s stands on the shelf (%s)" % [thing.title(), at]
-		)
+		var bay: CartridgeShelf = library.bay_holding(thing.center())
+		check(bay != null, "%s stands in the library (%s)" % [thing.title(), at])
+		if bay != null:
+			eq(bay.genre, thing.cartridge.genre, "%s: in its genre's bay" % thing.title())
 		eq(thing.kind, CartridgeKinds.for_cartridge(thing.cartridge), "and looks what it is")
 	eq(
 		on_shelf,
@@ -68,15 +67,13 @@ func test_the_shelf_is_stocked_at_the_start_and_asleep() -> void:
 	for thing: CartridgeThing in before:
 		moved = maxf(moved, thing.global_position.distance_to(before[thing]))
 	check(moved < 0.003, "and they stay put (%s m)" % moved)
-	# Organised: drums on the bottom board, the lead on the top one, lo-fi on
-	# the left as the player faces it (+Z), house on the right.
+	# Organised: a bay for each genre, the drums below the leads in it.
 	var lofi_drums: CartridgeThing = _carts.named("Dusty Sunday breaks")[0]
 	var house_lead: CartridgeThing = _carts.named("Top four hook")[0]
+	check(lofi.board_of(lofi_drums.center()) == 0, "lo-fi drums on the lo-fi bay's bottom board")
+	check(library.bay_holding(house_lead.center()) == library.bay_for("house"), "in the house bay")
 	check(lofi_drums.global_position.y < house_lead.global_position.y, "drums below leads")
-	check(lofi_drums.global_position.z > 17.7, "lo-fi on the left")
-	check(house_lead.global_position.z < 17.7, "house on the right")
 	# Standing in front of it, the names are lent to what is near.
-	_place(Vector3(-4.6, 0.0, 17.7), PI / 2.0)
 	await _until(func() -> bool: return _carts.labels.lent() > 10)
 	check(_carts.labels.lent() > 10, "names are lent to the cartridges near the player")
 	check(_carts.labels.lent() <= CartridgeLabels.LENT, "no more than there are")

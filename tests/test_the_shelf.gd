@@ -1,10 +1,12 @@
 extends TestCase
-## Looking through the shelf of cartridges in the studio (iteration 5,
-## package G), in the game itself, with the keys and the pointer a person
-## uses: walking up to it and focusing on it, every board in the picture,
-## hovering a cartridge to hear it and moving off to stop it, clicking one
-## on the bottom board and one on the top board to take it, bringing one
-## back and putting it where it belongs, and leaving with one. Parts of the
+## Looking through the library of cartridges in the studio (iteration 5,
+## package G; a bay for each genre since iteration 7, package G), in the
+## game itself, with the keys and the pointer a person uses: walking up to a
+## bay and focusing on it, every board in the picture, hovering a cartridge
+## to hear it and moving off to stop it, clicking one on the bottom board
+## and one of the player's own to take it, bringing one back and putting it
+## where it belongs, leaving with one, and every bay giving up a cartridge
+## that plays held up over the head. Parts of the
 ## shelf are found by id (`ShelfFocus.point_of`) and real mouse events are
 ## sent there. Waiting for things to happen, never counting on when.
 ##
@@ -16,8 +18,6 @@ const ALIEN_SEED: int = 31
 ## Where the player's own cartridges are while these tests run.
 const SAVES: String = "res://.shots/tests/shelf_cartridges"
 const MINE: String = "My shelf test bass"
-## In front of the shelf, facing it.
-const IN_FRONT: Vector3 = Vector3(-4.6, 0.0, 17.2)
 
 var _main: Node3D
 var _player: Player
@@ -29,19 +29,22 @@ var _saved_dir: String = ""
 
 func test_walking_up_to_the_shelf_and_looking_through_it() -> void:
 	await _start()
-	_place(IN_FRONT + Vector3(2.0, 0.0, 0.0))
+	var lofi: CartridgeShelf = _carts.library.bay_for("lofi")
+	_place(_in_front(lofi) + lofi.out() * 2.0, lofi)
 	await _physics(5)
 	check(_main.nearest_in_reach() != _browser, "two metres back the shelf is out of reach")
-	_place(IN_FRONT)
+	_place(_in_front(lofi), lofi)
 	await _physics(5)
 	eq(_main.nearest_in_reach(), _browser, "in front of it, it is what is in reach")
 	check(_browser.prompt().contains("look through the cartridges"), "and the prompt says so")
+	check(_browser.prompt().contains("LO-FI"), "and which bay")
 	await _tap(Controls.INTERACT)
 	eq(_main.focused, _browser, "the interact key looks through it")
+	eq(_browser.shelf, lofi, "the lo-fi bay")
 	check(not _player.body.visible, "the player is not in the picture")
 	check(_player.seated, "and stands still")
 	# Every board is in the picture, its first and last cartridge, the top
-	# (the player's own) and the bottom (the drum machine's).
+	# and the bottom (the drum machine's).
 	var seen: Callable = func() -> bool:
 		for board: int in CartridgeShelf.BOARD_TOPS.size():
 			var row: Array[CartridgeThing] = _browser.on_board(board)
@@ -51,29 +54,37 @@ func test_walking_up_to_the_shelf_and_looking_through_it() -> void:
 				return false
 		return true
 	check(await _until(seen), "every board is in the picture, from end to end")
-	check(_browser.on_board(4).size() >= 1, "the player's own stand on the top board")
 	check(_browser.thing_of("cart:0:0").cartridge.is_drums(), "drums on the bottom board")
-	check(_browser.point_of("cart:4:0") != Vector2.INF, "the top board can be pointed at")
+	var top: int = CartridgeShelf.BOARD_TOPS.size() - 1
+	eq(_browser.thing_of("cart:%d:0" % top).cartridge.kind, Cartridge.LEAD, "leads on the top")
 	check(_browser.hint().contains("point at a cartridge"), "the hint says what to do")
+	# Every name in the bay can be read.
+	var named: Callable = func() -> bool:
+		for thing: CartridgeThing in _browser.on_shelf():
+			if _carts.labels.label_of(thing) == null:
+				return false
+		return true
+	check(await _until(named), "every cartridge in the bay has its name on it")
 	_key(KEY_ESCAPE)
 	await _frames(3)
 	eq(_main.focused, null, "Esc leaves")
 	check(_player.body.visible, "and the player is back")
 	check(not _player.seated, "on their feet")
 	await _physics(5)
-	check(_carts.shelf.board_of(_player.global_position) < 0, "in front of the shelf, not in it")
+	check(_carts.library.board_of(_player.global_position) < 0, "in front of the shelf, not in it")
 	_finish()
 
 
 func test_hovering_a_cartridge_plays_it_and_moving_off_stops_it() -> void:
 	await _start()
 	await _look()
-	var rhodes: CartridgeThing = _browser.thing_of("cart:2:0")
-	check(rhodes != null and rhodes.cartridge != null, "a keys cartridge on the keys board")
+	var keys_id: String = _id_of(Cartridge.KEYS)
+	var rhodes: CartridgeThing = _browser.thing_of(keys_id)
+	check(rhodes != null and rhodes.cartridge != null, "a keys cartridge in the bay")
 	if rhodes == null:
 		_finish()
 		return
-	_hover("cart:2:0")
+	_hover(keys_id)
 	eq(_browser.pointer.pointed, rhodes, "the pointer is on it")
 	eq(_browser.pointer.heard(), null, "not heard the moment the pointer is on it")
 	await _until(func() -> bool: return _preview.plays(rhodes.cartridge))
@@ -95,8 +106,9 @@ func test_hovering_a_cartridge_plays_it_and_moving_off_stops_it() -> void:
 	check(_browser.hint().contains("KEYS"), "and says what it is")
 	# Another one: it takes over, in the same song player.
 	var same: SongPlayer = _preview.player
-	var bass: CartridgeThing = _browser.thing_of("cart:1:0")
-	_hover("cart:1:0")
+	var bass_id: String = _id_of(Cartridge.BASS)
+	var bass: CartridgeThing = _browser.thing_of(bass_id)
+	_hover(bass_id)
 	await _until(func() -> bool: return _preview.plays(bass.cartridge))
 	check(_preview.plays(bass.cartridge), "the next one plays")
 	eq(_preview.player, same, "in the same song player, kept while looking")
@@ -113,7 +125,7 @@ func test_hovering_a_cartridge_plays_it_and_moving_off_stops_it() -> void:
 	check(bass.visible, "and puts it back")
 	# The studio's song playing, it follows that.
 	_main.studio.music.set_playing(true)
-	_hover("cart:2:0")
+	_hover(keys_id)
 	await _until(func() -> bool: return _preview.plays(rhodes.cartridge) and not _preview.alone)
 	check(not _preview.alone, "with the studio's song playing, it plays with it")
 	check(_preview.player.is_following(), "following its clock")
@@ -173,19 +185,20 @@ func test_a_click_takes_one_from_the_bottom_board_and_it_goes_back() -> void:
 	_finish()
 
 
-func test_a_click_takes_one_from_the_top_board_and_leaving_keeps_it() -> void:
+func test_a_click_takes_one_of_the_players_own_and_leaving_keeps_it() -> void:
 	await _start()
-	await _look()
-	var mine: CartridgeThing = _browser.thing_of("cart:4:0")
-	check(mine != null and mine.cartridge != null, "the player's own stands on the top board")
+	await _look(_carts.library.own_bay)
+	eq(_browser.shelf, _carts.library.own_bay, "looking through the player's own")
+	var mine: CartridgeThing = _browser.thing_of("cart:0:0")
+	check(mine != null and mine.cartridge != null, "the player's own stands in its bay")
 	if mine == null:
 		_finish()
 		return
 	eq(mine.cartridge.name, MINE, "it is the one written before")
-	_hover("cart:4:0")
-	_click("cart:4:0")
+	_hover("cart:0:0")
+	_click("cart:0:0")
 	await _until(func() -> bool: return _player.grabber.held == mine)
-	eq(_player.grabber.held, mine, "taken off the top board")
+	eq(_player.grabber.held, mine, "taken out of its bay")
 	await _until(func() -> bool: return _preview.held_up() == mine.cartridge)
 	eq(_preview.held_up(), mine.cartridge, "and held up, playing")
 	# Brought back and taken away again: E leaves with it over the head.
@@ -199,6 +212,57 @@ func test_a_click_takes_one_from_the_top_board_and_leaving_keeps_it() -> void:
 	await _until(func() -> bool: return _preview.held_up() == mine.cartridge)
 	eq(_player.grabber.held, mine, "back in the grabber's hands")
 	eq(_preview.held_up(), mine.cartridge, "over the head")
+	_finish()
+
+
+func test_every_bay_gives_up_a_cartridge_that_plays_overhead() -> void:
+	await _start()
+	var library: CartridgeLibrary = _carts.library
+	check(library.bays.size() >= 8, "a bay for each of seven genres and the player's own")
+	for bay: CartridgeShelf in library.bays:
+		var inside: Vector3 = bay.middle() + bay.out() * 0.1 + Vector3(0.0, 1.0, 0.0)
+		check(_main.studio.contains(inside), "%s stands in the studio" % bay.title)
+		_place(_in_front(bay), bay)
+		await _physics(5)
+		var thing: CartridgeThing = null
+		for other: CartridgeThing in _carts.pool.cartridges():
+			if other.cartridge != null and bay.board_of(other.center()) >= 0:
+				thing = other
+				break
+		check(thing != null, "%s has cartridges" % bay.title)
+		if thing == null:
+			continue
+		_player.grabber.reach_for(thing)
+		await _until(func() -> bool: return _preview.held_up() == thing.cartridge)
+		eq(_preview.held_up(), thing.cartridge, "%s: %s held up" % [bay.title, thing.title()])
+		check(_preview.plays(thing.cartridge), "%s: and it plays" % bay.title)
+		_player.grabber.forget()
+		_carts.put_back()
+		await _until(func() -> bool: return not thing.held and _player.grabber.held == null)
+		check(not thing.held, "%s: put back" % bay.title)
+		await _physics(3)
+	_finish()
+
+
+func test_a_new_bay_looked_through_plays_and_gives_one_up() -> void:
+	await _start()
+	var bay: CartridgeShelf = _carts.library.bay_for("drum-and-bass")
+	await _look(bay)
+	eq(_browser.shelf, bay, "looking through the drum and bass bay")
+	var lead_id: String = _id_of(Cartridge.LEAD)
+	var lead: CartridgeThing = _browser.thing_of(lead_id)
+	check(lead != null and lead.cartridge.genre == "drum-and-bass", "a drum and bass lead in it")
+	if lead == null:
+		_finish()
+		return
+	_hover(lead_id)
+	await _until(func() -> bool: return _preview.plays(lead.cartridge))
+	check(_preview.plays(lead.cartridge), "pointed at, it plays")
+	check(_browser.hint().contains("DNB"), "the hint says its genre")
+	_click(lead_id)
+	await _until(func() -> bool: return _preview.held_up() == lead.cartridge)
+	eq(_player.grabber.held, lead, "a click takes it")
+	eq(_preview.held_up(), lead.cartridge, "held up, playing")
 	_finish()
 
 
@@ -251,9 +315,12 @@ func _clear_saves() -> void:
 		DirAccess.remove_absolute(SAVES.path_join(file))
 
 
-## Stand in front of the shelf and look through it, the camera settled.
-func _look() -> void:
-	_place(IN_FRONT)
+## Stand in front of a bay (the lo-fi one unless told) and look through it,
+## the camera settled.
+func _look(bay: CartridgeShelf = null) -> void:
+	if bay == null:
+		bay = _carts.library.bay_for("lofi")
+	_place(_in_front(bay), bay)
 	await _physics(5)
 	await _tap(Controls.INTERACT)
 	check(_main.focused == _browser, "looking through the shelf")
@@ -268,12 +335,27 @@ func _look() -> void:
 		last = camera.global_position
 
 
-## Stand the player somewhere, facing the shelf.
-func _place(spot: Vector3) -> void:
+## Where the player stands in front of a bay's middle.
+func _in_front(bay: CartridgeShelf) -> Vector3:
+	return bay.middle() + bay.out() * 0.9
+
+
+## Stand the player somewhere, facing a bay.
+func _place(spot: Vector3, bay: CartridgeShelf) -> void:
 	_player.stand(spot)
-	_player.body.rotation.y = PI / 2.0
-	_main.rig.yaw = PI / 2.0
-	_player.view_yaw = PI / 2.0
+	_player.body.rotation.y = bay.facing_yaw()
+	_main.rig.yaw = bay.facing_yaw()
+	_player.view_yaw = bay.facing_yaw()
+
+
+## The id of the first cartridge of a kind in the bay looked through.
+func _id_of(kind: StringName) -> String:
+	for board: int in CartridgeShelf.BOARD_TOPS.size():
+		var row: Array[CartridgeThing] = _browser.on_board(board)
+		for index: int in row.size():
+			if row[index].cartridge != null and row[index].cartridge.kind == kind:
+				return "cart:%d:%d" % [board, index]
+	return ""
 
 
 func _hover(id: String) -> void:

@@ -1,0 +1,189 @@
+{
+  "format": 1,
+  "for": "drums",
+  "name": "Techno: break drums",
+  "author": "found",
+  "genre": "techno",
+  "bars": 2,
+  "kit": "Club",
+  "params": {"tempo": 132, "swing": 0, "fill_length": 8, "roll_rate": 3},
+  "tracks": {
+    "kick": {
+      "patch": "Club kick",
+      "params": {
+        "level": 0.9,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.6,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 50,
+        "sweep": 26,
+        "sweep_time": 0.07,
+        "attack": 0,
+        "decay": 0.45,
+        "drive": 0.35,
+        "click": 0.25,
+        "tone": 9000
+      },
+      "notes": []
+    },
+    "snare": {
+      "patch": "Snappy snare",
+      "params": {
+        "level": 0.45,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 185,
+        "sweep": 10,
+        "sweep_time": 0.14,
+        "body": 0.6,
+        "body_decay": 0.35,
+        "noise": 0.7,
+        "noise_decay": 0.6,
+        "noise_low": 1800,
+        "noise_high": 18000
+      },
+      "notes": []
+    },
+    "clap": {
+      "patch": "Tight clap",
+      "params": {
+        "level": 0.32,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.1,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "tone": 1200,
+        "sharp": 0.45,
+        "bursts": 4,
+        "spread": 0.011,
+        "decay": 0.3
+      },
+      "notes": [[4, 84], [12, 88], [20, 84], [28, 88]]
+    },
+    "hat": {
+      "patch": "Closed hat",
+      "params": {
+        "level": 0.3,
+        "pan": 0.2,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.9,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.2,
+        "tone": 7500,
+        "high_cut": 18000,
+        "metal": 0
+      },
+      "notes": [[0, 52], [1, 36], [3, 44], [4, 52], [5, 36], [7, 44], [8, 52], [9, 36], [11, 44], [12, 52], [13, 36], [15, 44], [16, 52], [17, 36], [19, 44], [20, 52], [21, 36], [23, 44], [24, 52], [25, 36], [27, 44], [28, 52], [29, 36], [31, 44]]
+    },
+    "open_hat": {
+      "patch": "Tight open hat",
+      "params": {
+        "level": 0.3,
+        "pan": 0.2,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.9,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.35,
+        "tone": 7000,
+        "high_cut": 18000,
+        "metal": 0.3
+      },
+      "notes": [[2, 92], [6, 92], [10, 92], [14, 92], [18, 92], [22, 92], [26, 92], [30, 92]]
+    },
+    "tom": {
+      "patch": "Punchy tom",
+      "params": {
+        "level": 0.5,
+        "pan": -0.25,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 110,
+        "sweep": 9,
+        "sweep_time": 0.09,
+        "attack": 0,
+        "decay": 0.55,
+        "drive": 0.1,
+        "click": 0.15,
+        "tone": 6000
+      },
+      "notes": []
+    },
+    "perc": {
+      "patch": "Clave",
+      "params": {
+        "level": 0.35,
+        "pan": 0.3,
+        "echo": 0.3,
+        "reverb": 0.1,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 1800,
+        "sweep": 2,
+        "sweep_time": 0.01,
+        "body": 0.9,
+        "body_decay": 0.07,
+        "noise": 0.05,
+        "noise_decay": 0.02,
+        "noise_low": 2000,
+        "noise_high": 9000
+      },
+      "notes": [[3, 84], [6, 70], [11, 84], [19, 84], [22, 70], [27, 84], [30, 76, 60]]
+    },
+    "cymbal": {
+      "patch": "Crash",
+      "params": {
+        "level": 0.28,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.1,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 2.2,
+        "tone": 4500,
+        "high_cut": 16000,
+        "metal": 0.6,
+        "ping": 0,
+        "ping_pitch": 3000,
+        "ping_decay": 3,
+        "tick": 0,
+        "swell": 0,
+        "darken": 0
+      },
+      "notes": []
+    }
+  }
+}

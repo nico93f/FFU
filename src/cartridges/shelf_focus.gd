@@ -1,9 +1,10 @@
 class_name ShelfFocus
 extends Focusable
-## Looking through the cartridges on the shelf in the studio, the way an
-## instrument is played: walk up to the shelf, E, and the camera stands back
-## from it with every board in the picture, top to bottom, and the pointer
-## works the cartridges where they stand (`CartridgePointer`). The one the
+## Looking through the cartridges on a bay of the library in the studio
+## (`CartridgeLibrary`), the way an instrument is played: walk up to a bay,
+## E, and the camera stands back from it with every board in the picture,
+## top to bottom, and the pointer works the cartridges where they stand
+## (`CartridgePointer`). The one the
 ## pointer is on tips out towards you, lit up, and after a moment plays
 ## (`CartridgePreview.pointed`) and dances to itself; moving off it stops
 ## it. A click takes it: the player is back on their feet in front of it,
@@ -12,32 +13,33 @@ extends Focusable
 ##
 ## Brought to the shelf, a cartridge stays in the hands, at the bottom of the
 ## picture, and where it goes is outlined on the shelf (its own place, or the
-## first free one on the top board); a click anywhere puts it there, and the
+## first free one in the player's own bay); a click anywhere puts it there, and the
 ## player can go on looking. Leaving with it, it goes back up over the head.
 ## With nothing pointed at, the one in the hands plays.
 ##
-## The node stands at the point of the shelf's front nearest the player and
-## follows them along it while they walk: that is how near `Main` finds it,
-## and where the player glances.
+## The node stands at the point of the front of the bay nearest the player
+## and follows them along the library while they walk: that is how near
+## `Main` finds it, and where the player glances. The bay it is at is
+## `shelf`, and while looking it stays the one looked through.
 ##
-## Tools and tests: `shelf/cart:B:I` is the cartridge on board B (0 the
-## bottom one, the drum machine's, up to 4, the top, the player's own), the
-## I-th from the left as the player faces it, from 0; `shelf/home` is where
-## the one in the hands goes. `point_of(id)` says where it is on the screen.
+## Tools and tests: `shelf/cart:B:I` is the cartridge on board B of the bay
+## looked through (0 the bottom one up to 5), the I-th from the left as the
+## player faces it, from 0; `shelf/home` is where the one in the hands goes.
+## `point_of(id)` says where it is on the screen.
 
 ## Done with the player: a cartridge was taken. `Main` leaves the shelf.
 signal done
 
-## The view: the camera this far out from the front of the shelf, this
-## high (a head's height, looking down a little), this far along it to the
-## right of the middle (so the boards are seen a little from the side, as
-## standing in the room), looking at this height on the cartridges' faces,
-## with this lens.
-const VIEW_OUT: float = 2.5
-const VIEW_HEIGHT: float = 1.55
-const VIEW_ACROSS: float = 0.2
-const VIEW_AT: float = 0.96
-const LENS: float = 50.0
+## The view: the camera this far out from the front of the bay, this high
+## (a head's height, looking down a little), this far along it to the right
+## of the middle (so the boards are seen a little from the side, as standing
+## in the room), looking at this height on the cartridges' faces, with this
+## lens.
+const VIEW_OUT: float = 2.0
+const VIEW_HEIGHT: float = 1.42
+const VIEW_ACROSS: float = 0.15
+const VIEW_AT: float = 1.22
+const LENS: float = 65.0
 ## Where the player stands while looking, out from the middle of the front;
 ## and to take one, out from its front.
 const STAND_OUT: float = 0.9
@@ -46,6 +48,8 @@ const TAKE_OUT: float = 0.72
 ## it, and past its ends.
 const REACH_OUT: float = 1.7
 const REACH_PAST: float = 0.4
+## How much further than it is the library counts, against other gear.
+const GIVE_WAY: float = 0.3
 ## The one in the hands: where it is held, in the camera's space, and how
 ## far it leans back.
 const HELD_AT: Vector3 = Vector3(0.0, -0.38, -1.0)
@@ -62,6 +66,8 @@ const TAKE_TIME: float = 1.0
 ## What tests and screenshot runs call it.
 var gear_name: String = "shelf"
 var focused: bool = false
+var library: CartridgeLibrary
+## The bay nearest the player, or the one looked through.
 var shelf: CartridgeShelf
 var cartridges: Cartridges
 var pointer: CartridgePointer
@@ -89,9 +95,10 @@ var _ghost_paint: ShaderMaterial
 var _clock: float = 0.0
 
 
-func _init(on: CartridgeShelf, of: Cartridges) -> void:
+func _init(on: CartridgeLibrary, of: Cartridges) -> void:
 	name = "Shelf"
-	shelf = on
+	library = on
+	shelf = on.bays[0]
 	cartridges = of
 	_player = of.player
 	reach = REACH_OUT
@@ -171,20 +178,28 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func in_range(spot: Vector3) -> bool:
+	var bay: CartridgeShelf = shelf if focused else library.nearest_bay(spot)
+	var at: Vector3 = bay.to_local_space(spot)
 	return (
-		spot.x > shelf.back_x
-		and spot.x < shelf.front_x() + REACH_OUT
-		and spot.z > shelf.from_z - REACH_PAST
-		and spot.z < shelf.to_z + REACH_PAST
-		and spot.y < 1.0
+		at.x > bay.back_x
+		and at.x < CartridgeShelf.DEEP + REACH_OUT
+		and at.z > bay.from_z - REACH_PAST
+		and at.z < bay.to_z + REACH_PAST
+		and at.y < 1.0
 	)
+
+
+## The library runs along both walls, past instruments: a piece of gear
+## about as near as the library wins (the back row's ends stand by it).
+func how_far(spot: Vector3) -> float:
+	return library.nearest_bay(spot).distance_to(spot) + GIVE_WAY
 
 
 func prompt() -> String:
 	if _player != null and is_instance_valid(_player.grabber.held):
 		if _player.grabber.held is CartridgeThing:
 			return "E  put it back on the shelf"
-	return "E  look through the cartridges"
+	return "E  look through the cartridges: %s" % shelf.title
 
 
 func hint() -> String:
@@ -231,8 +246,8 @@ func enter(player: Player, rig: CameraRig) -> void:
 		_ghost.visible = place.origin.is_finite()
 		if _ghost.visible:
 			_ghost.global_transform = place
-	var stand: Vector3 = shelf.middle() + Vector3(STAND_OUT, 0.0, 0.0)
-	player.sit(Transform3D(Basis(Vector3.UP, PI / 2.0), stand), false)
+	var stand: Vector3 = shelf.middle() + shelf.out() * STAND_OUT
+	player.sit(Transform3D(Basis(Vector3.UP, shelf.facing_yaw()), stand), false)
 	# The view is the player's own: they are not in it.
 	player.body.visible = false
 	rig.enter_seated(_view(), LENS, 1.0)
@@ -244,10 +259,11 @@ func leave(player: Player, rig: CameraRig) -> void:
 	pointer.put_away()
 	if _going != null:
 		_land(_going)
-	var facing: float = PI / 2.0
-	var stand: Vector3 = shelf.middle() + Vector3(STAND_OUT, 0.0, 0.0)
+	var facing: float = shelf.facing_yaw()
+	var stand: Vector3 = shelf.middle() + shelf.out() * STAND_OUT
 	if _taking != null:
-		stand = Vector3(shelf.front_x() + TAKE_OUT, 0.0, _along(_taking.global_position.z))
+		var along: float = _along(shelf.to_local_space(_taking.global_position).z)
+		stand = shelf.to_room(Vector3(CartridgeShelf.DEEP + TAKE_OUT, 0.0, along))
 	player.stand(stand)
 	player.body.visible = true
 	rig.enter_follow(facing)
@@ -276,8 +292,8 @@ func leave(player: Player, rig: CameraRig) -> void:
 # --- what is on the shelf ---
 
 
-## Every cartridge on the shelf that the pointer may choose: standing or
-## lying on a board, in nobody's hands.
+## Every cartridge on the bay looked through that the pointer may choose:
+## standing or lying on a board, in nobody's hands.
 func on_shelf() -> Array[CartridgeThing]:
 	var found: Array[CartridgeThing] = []
 	for thing: CartridgeThing in cartridges.pool.cartridges():
@@ -296,9 +312,10 @@ func on_board(board: int) -> Array[CartridgeThing]:
 	for thing: CartridgeThing in on_shelf():
 		if shelf.board_of(thing.center()) == board:
 			found.append(thing)
+	var bay: CartridgeShelf = shelf
 	found.sort_custom(
 		func(a: CartridgeThing, b: CartridgeThing) -> bool:
-			return a.global_position.z > b.global_position.z
+			return bay.to_local_space(a.global_position).z > bay.to_local_space(b.global_position).z
 	)
 	return found
 
@@ -411,19 +428,22 @@ func _hold(thing: CartridgeThing) -> void:
 
 
 ## Where a cartridge goes back to: its own place if nothing stands there,
-## or the first free place on the top board from the left, or (the top full)
-## not valid.
+## or the first free place in the player's own bay, from the bottom board
+## up and from the left, or (that full) not valid.
 func _place_for(thing: CartridgeThing) -> Transform3D:
 	if thing.has_home() and _free(thing.home.origin, thing.kind, thing):
 		return thing.home
-	var top: int = CartridgeShelf.BOARD_TOPS.size() - 1
+	var bay: CartridgeShelf = library.own_bay
+	if bay == null:
+		return Transform3D(Basis.IDENTITY, Vector3.INF)
 	var wide: float = thing.kind.bounds.size.x
-	var z: float = shelf.to_z - CartridgeShelf.SIDE - wide / 2.0 - 0.02
-	while z > shelf.from_z + CartridgeShelf.SIDE + wide / 2.0:
-		var spot: Transform3D = shelf.place_on(top, thing.kind, z)
-		if _free(spot.origin, thing.kind, thing):
-			return spot
-		z -= 0.03
+	for board: int in CartridgeShelf.BOARD_TOPS.size():
+		var z: float = bay.to_z - CartridgeShelf.SIDE - wide / 2.0 - 0.02
+		while z > bay.from_z + CartridgeShelf.SIDE + wide / 2.0:
+			var spot: Transform3D = bay.place_on(board, thing.kind, z)
+			if _free(spot.origin, thing.kind, thing):
+				return spot
+			z -= 0.03
 	return Transform3D(Basis.IDENTITY, Vector3.INF)
 
 
@@ -448,18 +468,20 @@ func _free(at: Vector3, kind: ThingKind, except: CartridgeThing) -> bool:
 
 
 func _view() -> Transform3D:
-	var middle: Vector3 = shelf.middle()
-	# Facing the shelf (-X), right is -Z.
-	var from: Vector3 = Vector3(middle.x + VIEW_OUT, VIEW_HEIGHT, middle.z - VIEW_ACROSS)
-	var at: Vector3 = Vector3(shelf.front_x() - CartridgeShelf.SET_BACK, VIEW_AT, middle.z)
+	# In the bay's own space: facing it, right is -Z.
+	var deep: float = CartridgeShelf.DEEP
+	var from: Vector3 = shelf.to_room(Vector3(deep + VIEW_OUT, VIEW_HEIGHT, -VIEW_ACROSS))
+	var at: Vector3 = shelf.to_room(Vector3(deep - CartridgeShelf.SET_BACK, VIEW_AT, 0.0))
 	return Transform3D(Basis.IDENTITY, from).looking_at(at)
 
 
-## Stand at the point of the shelf's front nearest the player.
+## Stand at the point of the front of the bay nearest the player.
 func _follow_the_player() -> void:
 	if _player == null:
 		return
-	var spot: Vector3 = Vector3(shelf.front_x(), 0.0, _along(_player.global_position.z))
+	shelf = library.nearest_bay(_player.global_position)
+	var along: float = _along(shelf.to_local_space(_player.global_position).z)
+	var spot: Vector3 = shelf.to_room(Vector3(CartridgeShelf.DEEP, 0.0, along))
 	if not spot.is_equal_approx(global_position):
 		global_position = spot
 
@@ -478,6 +500,7 @@ func _finish_taking(delta: float) -> void:
 		_taking = null
 
 
-## A point along the shelf, kept off its ends.
+## A point along the bay (in its own space), kept off its ends.
 func _along(z: float) -> float:
-	return clampf(z, shelf.from_z + 0.3, shelf.to_z - 0.3)
+	var room: float = minf(0.3, shelf.length / 2.0 - 0.05)
+	return clampf(z, shelf.from_z + room, shelf.to_z - room)

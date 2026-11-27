@@ -1,0 +1,189 @@
+{
+  "format": 1,
+  "for": "drums",
+  "name": "Lo-fi loop: bridge drums",
+  "author": "found",
+  "genre": "lofi",
+  "bars": 2,
+  "kit": "Vinyl",
+  "params": {"tempo": 80, "swing": 0.449999988079071, "fill_length": 8, "roll_rate": 3},
+  "tracks": {
+    "kick": {
+      "patch": "Vinyl kick",
+      "params": {
+        "level": 0.95,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.6,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 62,
+        "sweep": 16,
+        "sweep_time": 0.12,
+        "attack": 0.004,
+        "decay": 0.36,
+        "drive": 0.5,
+        "click": 0.15,
+        "tone": 1900
+      },
+      "notes": [[0, 118], [7, 82], [10, 106], [16, 118], [23, 82], [26, 106], [30, 70]]
+    },
+    "snare": {
+      "patch": "Vinyl snare",
+      "params": {
+        "level": 0.9,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.25,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0.1,
+        "pitch": 180,
+        "sweep": 5,
+        "sweep_time": 0.05,
+        "body": 0.42,
+        "body_decay": 0.14,
+        "noise": 0.95,
+        "noise_decay": 0.26,
+        "noise_low": 900,
+        "noise_high": 6200
+      },
+      "notes": [[4, 106], [12, 106], [20, 106], [28, 106], [31, 22, 60]]
+    },
+    "clap": {
+      "patch": "Dusty clap",
+      "params": {
+        "level": 0.4,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.15,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0.1,
+        "tone": 900,
+        "sharp": 0.3,
+        "bursts": 3,
+        "spread": 0.014,
+        "decay": 0.22
+      },
+      "notes": []
+    },
+    "hat": {
+      "patch": "Vinyl hat",
+      "params": {
+        "level": 0.9,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.85,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.09,
+        "tone": 4200,
+        "high_cut": 6800,
+        "metal": 0.2
+      },
+      "notes": [[0, 94], [2, 58], [4, 82], [6, 58], [8, 94], [10, 58], [12, 82], [14, 58], [16, 94], [18, 58], [20, 82], [22, 58], [24, 94], [26, 58], [28, 82], [30, 58]]
+    },
+    "open_hat": {
+      "patch": "Vinyl open hat",
+      "params": {
+        "level": 0.55,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.9,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.45,
+        "tone": 4200,
+        "high_cut": 7000,
+        "metal": 0.2
+      },
+      "notes": []
+    },
+    "tom": {
+      "patch": "Dusty tom",
+      "params": {
+        "level": 0.6,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 95,
+        "sweep": 7,
+        "sweep_time": 0.12,
+        "attack": 0.002,
+        "decay": 0.5,
+        "drive": 0.2,
+        "click": 0.2,
+        "tone": 1800
+      },
+      "notes": []
+    },
+    "perc": {
+      "patch": "Dark shaker",
+      "params": {
+        "level": 0.5,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.8,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 400,
+        "sweep": 0,
+        "sweep_time": 0.02,
+        "body": 0,
+        "body_decay": 0.05,
+        "noise": 1,
+        "noise_decay": 0.09,
+        "noise_low": 3000,
+        "noise_high": 7000
+      },
+      "notes": [[2, 70], [6, 70], [10, 70], [14, 70], [18, 70], [22, 70], [26, 70], [30, 70]]
+    },
+    "cymbal": {
+      "patch": "Lo-fi ride",
+      "params": {
+        "level": 0.13,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.15,
+        "duck": 0,
+        "vel_amp": 0.75,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 2.2,
+        "tone": 2500,
+        "high_cut": 9000,
+        "metal": 0.05,
+        "ping": 0.32,
+        "ping_pitch": 2800,
+        "ping_decay": 1.8,
+        "tick": 0.55,
+        "swell": 0,
+        "darken": 0.6
+      },
+      "notes": []
+    }
+  }
+}

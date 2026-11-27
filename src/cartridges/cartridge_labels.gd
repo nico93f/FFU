@@ -12,9 +12,8 @@ extends Node
 ## the cartridges far away, which could not be read anyway, cost none.
 
 ## How many labels there are to lend, and how near the player a cartridge
-## has to be to be lent one. Enough for the whole shelf seen at once from
-## in front of it (`ShelfFocus`): the found ones and a top board of the
-## player's own.
+## has to be to be lent one. Enough for a whole bay of the library seen at
+## once from in front of it (`ShelfFocus`): the biggest holds about fifty.
 const LENT: int = 56
 const NEAR: float = 4.2
 ## How often who has a label is looked at again, in seconds.
@@ -84,6 +83,9 @@ var eye: Node3D = null
 var pool: CartridgePool
 ## The thing in the player's hands, if any: a function that returns it.
 var holding: Callable = Callable()
+## Whether a cartridge is one to name before those merely near (the bay
+## being looked through): a function of a `CartridgeThing`, or not valid.
+var favour: Callable = Callable()
 
 var _tags: Array[Tag] = []
 var _clock: float = 0.0
@@ -122,11 +124,11 @@ static func info_of(cartridge: Cartridge) -> String:
 	if cartridge == null:
 		return ""
 	var kind: String = "DRUMS" if cartridge.is_drums() else String(cartridge.kind).to_upper()
-	var where: String = cartridge.genre.to_upper()
+	var where: String = CartridgeShelf.GENRE_NAMES.get(cartridge.genre, cartridge.genre.to_upper())
+	# Short enough for the line under a name.
+	where = "DNB" if cartridge.genre == "drum-and-bass" else where
 	if cartridge.author != Cartridge.FOUND:
 		where = "YOURS"
-	elif where == "LOFI":
-		where = "LO-FI"
 	var bars: String = "%d BAR%s" % [cartridge.bars, "" if cartridge.bars == 1 else "S"]
 	var words: PackedStringArray = PackedStringArray()
 	for word: String in [kind, where, bars]:
@@ -190,6 +192,8 @@ func _wanted(held: CartridgeThing) -> Array[CartridgeThing]:
 		var away: float = cart.global_position.distance_to(from)
 		if cart == held:
 			away = -1.0
+		elif favour.is_valid() and favour.call(cart):
+			away = 0.0
 		elif away > NEAR:
 			continue
 		near.append([away, cart])

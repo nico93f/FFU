@@ -551,7 +551,10 @@ func _throw_chair_from(spot: Vector3) -> Vector3:
 	var low: Callable = func() -> bool:
 		var where: Vector3 = chair.global_position
 		return where.z > PartyRoom.STAND_FRONT and where.y < chair.kind.radius + 0.15
-	if not await _until_frames(low, 300):
+	# It may sit on a guest's head a while before it comes down: what the
+	# throw does is chaotic, and any change to what else is in the physics
+	# world (or a busy machine) changes where it lands.
+	if not await _until_frames(low, 900):
 		return Vector3.INF
 	return chair.global_position
 

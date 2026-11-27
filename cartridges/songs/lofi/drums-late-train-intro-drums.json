@@ -1,0 +1,189 @@
+{
+  "format": 1,
+  "for": "drums",
+  "name": "Late train: intro drums",
+  "author": "found",
+  "genre": "lofi",
+  "bars": 1,
+  "kit": "Tape",
+  "params": {"tempo": 76, "swing": 0.449999988079071, "fill_length": 8, "roll_rate": 3},
+  "tracks": {
+    "kick": {
+      "patch": "Dusty kick",
+      "params": {
+        "level": 0.85,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.6,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 52,
+        "sweep": 22,
+        "sweep_time": 0.2,
+        "attack": 0.002,
+        "decay": 0.55,
+        "drive": 0.25,
+        "click": 0.3,
+        "tone": 3000
+      },
+      "notes": []
+    },
+    "snare": {
+      "patch": "Brushed snare",
+      "params": {
+        "level": 1,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.25,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0.1,
+        "pitch": 200,
+        "sweep": 4,
+        "sweep_time": 0.06,
+        "body": 0.3,
+        "body_decay": 0.12,
+        "noise": 1,
+        "noise_decay": 0.2,
+        "noise_low": 900,
+        "noise_high": 5200
+      },
+      "notes": []
+    },
+    "clap": {
+      "patch": "Dusty clap",
+      "params": {
+        "level": 0.4,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.15,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0.1,
+        "tone": 900,
+        "sharp": 0.3,
+        "bursts": 3,
+        "spread": 0.014,
+        "decay": 0.22
+      },
+      "notes": []
+    },
+    "hat": {
+      "patch": "Soft hat",
+      "params": {
+        "level": 0.85,
+        "pan": 0.32,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.85,
+        "mute": 0,
+        "swing": 0.12,
+        "offset": 0,
+        "decay": 0.12,
+        "tone": 3500,
+        "high_cut": 8000,
+        "metal": 0.3
+      },
+      "notes": []
+    },
+    "open_hat": {
+      "patch": "Dusty open hat",
+      "params": {
+        "level": 0.55,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.9,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 0.6,
+        "tone": 5200,
+        "high_cut": 9000,
+        "metal": 0.15
+      },
+      "notes": []
+    },
+    "tom": {
+      "patch": "Dusty tom",
+      "params": {
+        "level": 0.6,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 95,
+        "sweep": 7,
+        "sweep_time": 0.12,
+        "attack": 0.002,
+        "decay": 0.5,
+        "drive": 0.2,
+        "click": 0.2,
+        "tone": 1800
+      },
+      "notes": []
+    },
+    "perc": {
+      "patch": "Shaker",
+      "params": {
+        "level": 0.5,
+        "pan": -0.24,
+        "echo": 0,
+        "reverb": 0,
+        "duck": 0,
+        "vel_amp": 0.8,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "pitch": 400,
+        "sweep": 0,
+        "sweep_time": 0.02,
+        "body": 0,
+        "body_decay": 0.05,
+        "noise": 1,
+        "noise_decay": 0.11,
+        "noise_low": 4500,
+        "noise_high": 11000
+      },
+      "notes": [[2, 70], [6, 70], [10, 70], [14, 70]]
+    },
+    "cymbal": {
+      "patch": "Lo-fi ride",
+      "params": {
+        "level": 0.09,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.15,
+        "duck": 0,
+        "vel_amp": 0.75,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 2.2,
+        "tone": 2500,
+        "high_cut": 9000,
+        "metal": 0.05,
+        "ping": 0.32,
+        "ping_pitch": 2800,
+        "ping_decay": 1.8,
+        "tick": 0.55,
+        "swell": 0,
+        "darken": 0.6
+      },
+      "notes": []
+    }
+  }
+}
