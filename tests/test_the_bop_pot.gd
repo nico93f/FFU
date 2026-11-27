@@ -25,7 +25,9 @@ const PARTS: Array[String] = [
 	"kit",
 	"play",
 	"fill",
-	"wipe"
+	"wipe",
+	"lands:0",
+	"lands:1"
 ]
 
 var _studio: Studio
@@ -74,9 +76,34 @@ func test_walking_up_focusing_and_leaving() -> void:
 	check(_main.focused == null, "Esc leaves too")
 
 
-func test_busy_writes_a_groove_that_lands_on_the_next_bar_line() -> void:
+func test_busy_is_heard_at_once_where_the_bar_is() -> void:
+	await _start()
+	check(_writer.at_once, "NOW is how the pot starts")
+	_key(KEY_1)
+	check(not _writer.is_waiting(), "BUSY 1 is written at once")
+	eq(_writer.heard(0), 1, "BOOM plays BUSY 1")
+	check(_writer.is_empty(3), "and SHAKE nothing: lo-fi's BUSY 1 has no shaker")
+	var early: Callable = func() -> bool: return _music.bar_phase > 0.1 and _music.bar_phase < 0.4
+	check(await _until(early), "(early in a bar)")
+	var turned_in: int = _music.bar_count
+	var step_was: int = _music.step
+	_key(KEY_4)
+	check(not _writer.is_waiting(), "BUSY 4 is not waiting for anything")
+	_check_groove([4, 4, 4, 4], "every blob plays BUSY 4 straight away")
+	var shaker: Callable = func() -> bool:
+		return _music.level(&"perc") > 0.0 or _music.bar_count != turned_in
+	check(await _until(shaker), "(something is heard)")
+	check(_music.level(&"perc") > 0.0, "the shaker is heard")
+	eq(_music.bar_count, turned_in, "in the bar it was turned in, before its bar line")
+	var gone: int = posmod(_music.step - step_was, _music.song.length)
+	check(gone < Song.STEPS_PER_BAR, "the bar goes on where it was, not from the top: %d" % gone)
+
+
+func test_in_bar_mode_busy_lands_on_the_next_bar_line() -> void:
 	await _start()
 	check(_writer.drums_empty(), "the studio's drums start empty")
+	_click("lands:1")
+	check(not _writer.at_once, "the switch's BAR makes changes wait for the bar line")
 	var early: Callable = func() -> bool: return _music.bar_phase > 0.1 and _music.bar_phase < 0.4
 	check(await _until(early), "(early in a bar)")
 	var turned_in: int = _music.bar_count
@@ -144,7 +171,9 @@ func test_a_slap_takes_a_sound_out_and_brings_it_back() -> void:
 	_key(KEY_S)
 	check(not _music.is_muted(snare) and not _music.is_muted(clap), "and its key brings them in")
 
-	# A slap while a change is on its way stands when the change lands.
+	# On BAR, a slap while a change is on its way stands when it lands.
+	_key(KEY_B)
+	check(not _writer.at_once, "B switches to BAR")
 	_key(KEY_4)
 	_key(KEY_F)
 	var perc: int = _music.song.track_index(&"perc")
@@ -185,8 +214,9 @@ func test_holding_a_blob_and_turning_busy_changes_only_that_sound() -> void:
 	_key(KEY_2)
 	check(await _landed(), "BUSY 2 with nothing held")
 	_check_groove([2, 2, 2, 2], "turns every blob")
-	# Two blobs turned a few frames apart in the same bar both land: the
-	# first is not forgotten while the second is on its way.
+	# On BAR, two blobs turned a few frames apart in the same bar both land:
+	# the first is not forgotten while the second is on its way.
+	_click("lands:1")
 	_key(KEY_A, true)
 	_key(KEY_4)
 	_key(KEY_A, false)
@@ -238,14 +268,14 @@ func test_a_hit_changed_on_the_drum_machine_makes_the_beat_its_own() -> void:
 	eq(_pot.body.own.text, "BUSY", "and the knob says BUSY again")
 
 
-func test_feel_style_and_kit_land_on_the_bar_line() -> void:
+func test_feel_style_and_kit_at_once_or_on_the_bar_line() -> void:
 	await _start()
 	_key(KEY_3)
 	check(await _landed(), "BUSY 3 is written")
 	var book: GrooveBook = _writer.book()
 	var snare: Track = _music.song.track(&"snare")
 	_click("feel:2")
-	check(await _landed(), "LAZY lands")
+	check(not _writer.is_waiting(), "LAZY is not waiting for anything")
 	eq(_writer.feel, 2, "FEEL is LAZY")
 	near(_music.song.swing, book.swings[2], 0.001, "the song swings as LAZY does")
 	snare = _music.song.track(&"snare")
@@ -259,8 +289,7 @@ func test_feel_style_and_kit_land_on_the_bar_line() -> void:
 
 	_click("style:1")
 	var house: GrooveBook = _writer.books[1]
-	check(_music.song.kit != house.kit, "a style is not heard in the middle of a bar")
-	check(await _landed(), "HOUSE lands")
+	check(not _writer.is_waiting(), "a style is heard at once")
 	eq(_writer.style, 1, "the style is HOUSE")
 	eq(_music.song.kit, house.kit, "on its kit")
 	_check_groove([3, 3, 3, 3], "its BUSY 3")
@@ -281,8 +310,19 @@ func test_feel_style_and_kit_land_on_the_bar_line() -> void:
 	eq(_writer.feel, 1, "Z steps FEEL")
 	_key(KEY_X)
 	eq(_writer.style, 2, "X steps STYLE: the one after HOUSE")
-	check(await _landed(), "they land together")
 	_check_groove([3, 3, 3, 3], "its BUSY 3")
+
+	# On BAR a style waits for the bar line, and all of it comes together.
+	_key(KEY_B)
+	var early: Callable = func() -> bool: return _music.bar_phase > 0.1 and _music.bar_phase < 0.4
+	check(await _until(early), "(early in a bar)")
+	var before_style: String = _music.song.kit
+	_click("style:0")
+	check(_writer.is_waiting(), "LO-FI waits for the bar line")
+	eq(_music.song.kit, before_style, "nothing of it is heard in the middle of the bar")
+	check(await _landed(), "LO-FI lands")
+	eq(_music.song.kit, _writer.books[0].kit, "on its kit")
+	_check_groove([3, 3, 3, 3], "LO-FI's BUSY 3")
 
 	# A song that is loaded again is recognised: the pot knows its grooves.
 	_writer.levels = PackedInt32Array([1, 1, 1, 1])
@@ -340,6 +380,37 @@ func test_the_red_button_wipes_the_drums_and_nothing_else() -> void:
 	check(not _music.song.track(&"keys").notes.is_empty(), "and leaves the keys")
 	for blob: int in PotWriter.BLOBS:
 		eq(_writer.heard(blob), PotWriter.EMPTY, "blob %d plays nothing" % blob)
+
+
+func test_the_switch_says_when_a_change_is_heard() -> void:
+	await _start()
+	var now: GearButton = _pot.part("lands:0") as GearButton
+	var bar: GearButton = _pot.part("lands:1") as GearButton
+	await _frames(2)
+	check(now.glow() > 0.5 and bar.glow() < 0.5, "NOW is lit to begin with")
+	_click("lands:1")
+	await _frames(2)
+	check(not _writer.at_once and bar.glow() > 0.5 and now.glow() < 0.5, "BAR, clicked, is lit")
+	_key(KEY_B)
+	check(_writer.at_once, "B flips it back to NOW")
+	_key(KEY_B)
+	check(not _writer.at_once, "and to BAR again")
+	check(_pot.hint().contains("B  now, bar"), "the hint line names the key")
+	_main.leave()
+	await _frames(2)
+	_main.focus(_pot)
+	_main.rig.snap()
+	await _frames(2)
+	check(not _writer.at_once, "the choice is kept after leaving the pot")
+
+	# On BAR a change waits; switched to NOW meanwhile, it is heard at once.
+	var early: Callable = func() -> bool: return _music.bar_phase > 0.1 and _music.bar_phase < 0.4
+	check(await _until(early), "(early in a bar)")
+	_key(KEY_4)
+	check(_writer.is_waiting() and _writer.drums_empty(), "BUSY 4 waits for the bar line")
+	_click("lands:0")
+	check(not _writer.is_waiting(), "NOW brings it in at once")
+	_check_groove([4, 4, 4, 4], "BUSY 4")
 
 
 func test_the_books_of_grooves() -> void:

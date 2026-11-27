@@ -49,6 +49,8 @@ const WING_Z: float = 0.05
 const WING: Vector3 = Vector3(0.21, 0.05, 0.78)
 const BUTTON: Vector3 = Vector3(0.17, 0.014, 0.072)
 const BIG_BUTTON: Vector3 = Vector3(0.17, 0.016, 0.1)
+## Each half of the NOW and BAR switch.
+const SWITCH: Vector3 = Vector3(0.082, 0.014, 0.062)
 const BUTTON_PITCH: float = 0.088
 const LETTERS: float = 0.017
 ## The FILL mushroom on a tongue of candy out of the near rim.
@@ -69,6 +71,8 @@ var feels: Array[GearButton] = []
 var styles: Array[GearButton] = []
 var kit: GearButton
 var play: GearButton
+## When a change is heard: NOW (`lands:0`) or on the next BAR (`lands:1`).
+var lands: Array[GearButton] = []
 ## The kit's name, printed under its button, and the BUSY of each blob, and
 ## OWN by the knob.
 var kit_name: Label3D
@@ -274,8 +278,8 @@ func _build_knob() -> void:
 	own = _print("BUSY", on_floor(PI, NUMBERS_AT - 0.01, 0.001), GearLook.INK, 0.017)
 
 
-## FEEL and PLAY on the left wing; STYLE, KIT and the red button on the
-## right.
+## FEEL, when changes are heard (NOW or BAR) and PLAY on the left wing;
+## STYLE, KIT and the red button on the right.
 func _build_wings() -> void:
 	var left: Node3D = _wing(-1.0)
 	var right: Node3D = _wing(1.0)
@@ -288,6 +292,18 @@ func _build_wings() -> void:
 		)
 		_pot.add_part(button, left, Vector3(0.0, 0.0, top + 0.07 + index * BUTTON_PITCH))
 		feels.append(button)
+	# When a change is heard: at once, or on the next bar line.
+	var switch_at: float = top + 0.07 + 3 * BUTTON_PITCH + 0.045
+	_print("CHANGES", Vector3(-0.03, 0.0, switch_at - 0.058), GearLook.INK, 0.014, left)
+	_print(
+		BopPot.LANDS_KEY_NAME, Vector3(0.055, 0.0, switch_at - 0.058), GearLook.HINT, 0.016, left
+	)
+	for index: int in BopPot.LANDS_NAMES.size():
+		var button: GearButton = GearButton.new(
+			"lands:%d" % index, SWITCH, BopPot.LANDS_NAMES[index], LETTERS
+		)
+		_pot.add_part(button, left, Vector3((index - 0.5) * (SWITCH.x + 0.008), 0.0, switch_at))
+		lands.append(button)
 	play = GearButton.new("play", BIG_BUTTON, "PLAY", 0.022)
 	_pot.add_part(play, left, Vector3(0.0, 0.0, WING.z / 2.0 - 0.17))
 	_print("SPACE", Vector3(0.0, 0.0, WING.z / 2.0 - 0.09), GearLook.HINT, 0.014, left)

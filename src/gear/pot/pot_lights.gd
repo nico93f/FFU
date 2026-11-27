@@ -17,6 +17,8 @@ const FEEL_COLORS: Array[Color] = [
 	Color(0.55, 0.85, 1.0), Color(1.0, 0.8, 0.3), Color(0.78, 0.55, 1.0)
 ]
 const MUSHROOM: Color = Color(1.0, 0.3, 0.14)
+## The NOW and BAR switch's colours.
+const LANDS_COLORS: Array[Color] = [Color(0.35, 1.0, 0.8), Color(1.0, 0.72, 0.3)]
 ## How brightly a blob glows: out, in and quiet, and how much its sound adds.
 const OUT: float = 0.05
 const IN: float = 0.32
@@ -186,6 +188,9 @@ func _light_controls(breathe: float) -> void:
 		var chosen: bool = writer.style == index
 		_body.styles[index].light(PotBody.CANDY, 1.2 if chosen else 0.1)
 	_body.kit.light(Color.WHITE, 0.14)
+	for index: int in _body.lands.size():
+		var chosen: bool = writer.at_once == (index == 0)
+		_body.lands[index].light(LANDS_COLORS[index], 1.1 if chosen else 0.1)
 	var kit: String = music.song.kit.to_upper()
 	if _body.kit_name.text != kit:
 		_body.kit_name.text = kit
