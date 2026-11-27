@@ -207,9 +207,7 @@ var _populated: bool = false
 ## The guests asked in after the crowd was made, and the dice for their seeds.
 var _invited: Array[Alien] = []
 var _guest_dice: RandomNumberGenerator = RandomNumberGenerator.new()
-var _cursor: int = 0
 var _first: int = 0
-var _aware: Array[Alien] = []
 ## Bodies nobody has: out of the tree, so the physics engine does not know
 ## them.
 var _spare: Array[AlienBody] = []
@@ -287,13 +285,11 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 	aliens.clear()
 	_invited.clear()
 	_guest_dice.seed = from_seed * 7919 + 3
-	_aware.clear()
 	_loose.clear()
 	_astray.clear()
 	_faking.clear()
 	_grid.clear()
 	_eyed = null
-	_cursor = 0
 	crowd_seed = from_seed
 	_dice.seed = from_seed * 131 + 7
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -435,7 +431,7 @@ func _process(delta: float) -> void:
 		_player_known = true
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	split.tick(delta)
-	_rank(camera, who)
+	split.look_at_some(self, camera, who)
 	if player != null and camera != null:
 		_clear_the_view(to_local(camera.global_position), who)
 
@@ -497,69 +493,13 @@ func _physics_process(delta: float) -> void:
 # --- how often each is run ---
 
 
-## Look again at a few of them: how far from the camera, in the picture or
-## not, near the player or not.
-func _rank(camera: Camera3D, who: Vector3) -> void:
-	var count: int = aliens.size()
-	if count == 0:
-		return
-	var eye: Vector3 = Vector3.ZERO
-	var ahead: Vector3 = Vector3.FORWARD
-	var cone: float = -1.0
-	if camera != null:
-		var view: Transform3D = global_transform.affine_inverse() * camera.global_transform
-		eye = view.origin
-		ahead = -view.basis.z
-		var size: Vector2 = get_viewport().get_visible_rect().size
-		var corner: float = sqrt(1.0 + pow(size.x / maxf(size.y, 1.0), 2.0))
-		cone = cos(minf(atan(tan(deg_to_rad(camera.fov) * 0.5) * corner) + VIEW_MARGIN, PI))
-	for step: int in mini(count, maxi(RANKED_A_FRAME, count / 8)):
-		_cursor = (_cursor + 1) % count
-		var alien: Alien = aliens[_cursor]
-		var to: Vector3 = alien.position - eye
-		to.y += alien.tall * 0.5
-		var away: float = to.length()
-		var every: float = 0.0
-		if not plain and camera != null and away > ALWAYS:
-			if to.dot(ahead) < away * cone:
-				every = UNSEEN_EVERY
-			elif away > MIDDLE:
-				every = FAR_EVERY
-			elif away > NEAR:
-				every = MIDDLE_EVERY
-		# Near or far: by how far it is from the camera or the player, and
-		# further out of the picture.
-		var seen: bool = camera == null or away <= ALWAYS or to.dot(ahead) >= away * cone
-		var close: float = minf(away, alien.position.distance_to(who) if player != null else away)
-		split.rank(alien, close if seen else close * NearAndFar.UNSEEN_COUNTS)
-		var aware: bool = (
-			player != null
-			and alien.built
-			and Vector2(who.x - alien.position.x, who.z - alien.position.z).length() < AWARE
-		)
-		# Whoever the player is next to is never neglected.
-		if aware:
-			every = 0.0
-		if every != alien.interval:
-			alien.interval = every
-			alien.fine = every == 0.0
-		if aware != alien.aware:
-			alien.aware = aware
-			if aware:
-				_aware.append(alien)
-			else:
-				_aware.erase(alien)
-				alien.forget()
-				alien.fade_to(1.0)
-
-
 ## Whoever stands between the camera and the player turns see-through, and
 ## so does anybody right in front of the lens.
 func _clear_the_view(eye: Vector3, who: Vector3) -> void:
 	var from: Vector2 = Vector2(eye.x, eye.z)
 	var along: Vector2 = Vector2(who.x, who.z) - from
 	var length: float = maxf(along.length_squared(), 0.0001)
-	for alien: Alien in _aware:
+	for alien: Alien in split.aware:
 		var at: Vector2 = Vector2(alien.position.x, alien.position.z)
 		var part: float = clampf((at - from).dot(along) / length, 0.0, 1.0)
 		var off: float = at.distance_to(from + along * part) - alien.radius
@@ -664,7 +604,7 @@ func _hand_round(who: Vector3) -> void:
 			_astray.remove_at(index)
 	if aliens.size() <= BODIES:
 		return
-	var nearest: Array[Alien] = _aware.duplicate()
+	var nearest: Array[Alien] = split.aware.duplicate()
 	if nearest.size() > BODIES:
 		var by_distance: Callable = func(one: Alien, other: Alien) -> bool:
 			return one.position.distance_squared_to(who) < other.position.distance_squared_to(who)
@@ -684,7 +624,7 @@ func _hand_round(who: Vector3) -> void:
 func _lend(alien: Alien) -> bool:
 	if alien.body != null:
 		return true
-	if _bodied.size() >= BODIES_MOST:
+	if _bodied.size() >= BODIES_MOST or (alien.mode == Alien.Mode.OWN and _crowds_a_thing(alien)):
 		return false
 	var body: AlienBody = _spare.pop_back() if not _spare.is_empty() else AlienBody.new()
 	body.fit(alien)
@@ -693,6 +633,22 @@ func _lend(alien: Alien) -> bool:
 	add_child(body)
 	_bodied.append(alien)
 	return true
+
+
+## Whether a thing lies where the alien's pillar would stand. A pillar that
+## appears around a thing throws it across the room, and in a packed crowd
+## (a thousand in this room) the things cannot all be laid out clear of the
+## guests: one such throw used to set the whole floor falling over itself.
+func _crowds_a_thing(alien: Alien) -> bool:
+	var back: Transform3D = global_transform.affine_inverse()
+	for thing: Thing in Thing.loose:
+		if thing.freeze or thing is AlienBody:
+			continue
+		var to: Vector3 = back * thing.center() - alien.position
+		var wide: float = alien.radius + thing.kind.radius * 0.7
+		if Vector2(to.x, to.z).length() < wide and absf(to.y - alien.tall * 0.5) < alien.tall * 0.5:
+			return true
+	return false
 
 
 ## Take an alien's body back: out of the world, and kept for the next.
@@ -974,14 +930,12 @@ func _send_away(alien: Alien) -> void:
 	_take_back(alien)
 	split.forget(alien)
 	aliens.erase(alien)
-	_aware.erase(alien)
 	_loose.erase(alien)
 	_astray.erase(alien)
 	_faking.erase(alien)
 	_grid.unfile(alien)
 	if _eyed == alien:
 		_eyed = null
-	_cursor = 0
 	_first = 0
 	split.reset_keeping()
 	alien.free()

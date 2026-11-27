@@ -43,7 +43,8 @@ extends Node
 ## - `rave-lift=FRAME` (and `:BARS`): the low-gravity moment starts at that
 ##   frame (`Liftoff`); again at a later frame ends it.
 ## - `rave-knock=FRAME`: every alien is knocked off its feet at once.
-## - `rave-things=N`: that many more random things lying about.
+## - `rave-things=N`: that many more random things lying about;
+##   `rave-things=none` takes away every thing there is.
 ## - `rave-measure`: every second, write what a frame costs to
 ##   `.shots/rave_measure.txt`. Run it without `--realtime`.
 ## - `rave-bench=WARM:FRAMES`: let the room run WARM frames, then measure
@@ -221,7 +222,10 @@ func _ready() -> void:
 			"rave-place":
 				_place_player(value.split(","))
 			"rave-things":
-				_scatter(value.to_int())
+				if value == "none":
+					_sandbox.pool.clear()
+				else:
+					_scatter(value.to_int())
 			"rave-watch":
 				var cue: PackedStringArray = value.split(":")
 				var index: int = clampi(cue[0].to_int(), 0, _crowd.aliens.size() - 1)

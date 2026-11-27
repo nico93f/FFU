@@ -38,6 +38,9 @@ const LINE_EVERY: float = 0.1
 var near_most: int = NEAR_MOST
 ## The aliens that are built: the crowd runs these, and no others.
 var running: Array[Alien] = []
+## The aliens near enough to the player to be told about them (built ones
+## only: a far alien does not notice anybody).
+var aware: Array[Alien] = []
 ## Every alien by how far it counts as being, as `rank` last heard.
 var far: FarCrowd = null
 ## No tricks: everybody near (`Crowd.plain`).
@@ -50,6 +53,7 @@ var _score: Dictionary[int, float] = {}
 var _line: float = INF
 var _line_in: float = 0.0
 var _built_this_frame: int = 0
+var _cursor: int = 0
 var _read: Dictionary[int, FarAlien] = {}
 
 
@@ -96,6 +100,8 @@ func put_away(alien: Alien) -> void:
 ## given a place for each and draws the ones put away.
 func reset(aliens: Array[Alien]) -> void:
 	_aliens = aliens
+	aware.clear()
+	_cursor = 0
 	var kept: Dictionary[int, FarAlien] = {}
 	for alien: Alien in aliens:
 		var id: int = alien.get_instance_id()
@@ -110,6 +116,8 @@ func reset(aliens: Array[Alien]) -> void:
 ## An alien leaves the crowd for good (before it is freed).
 func forget(alien: Alien) -> void:
 	running.erase(alien)
+	aware.erase(alien)
+	_cursor = 0
 	_score.erase(alien.get_instance_id())
 	_read.erase(alien.get_instance_id())
 	far.forget(alien)
@@ -129,6 +137,67 @@ func reset_keeping() -> void:
 	for alien: Alien in _aliens:
 		if alien.built:
 			running.append(alien)
+
+
+## Look again at a few of a crowd's aliens (more, the more there are): how
+## far from the camera, in the picture or not, near the player (`who`, in the
+## crowd's space) or not. That decides how often each is run (the crowd's
+## `NEAR`, `MIDDLE` and the intervals), whether it is told about the player
+## (`aware`), and whether it is near or far (`rank`).
+func look_at_some(crowd: Crowd, camera: Camera3D, who: Vector3) -> void:
+	var count: int = _aliens.size()
+	if count == 0:
+		return
+	var eye: Vector3 = Vector3.ZERO
+	var ahead: Vector3 = Vector3.FORWARD
+	var cone: float = -1.0
+	if camera != null:
+		var view: Transform3D = crowd.global_transform.affine_inverse() * camera.global_transform
+		eye = view.origin
+		ahead = -view.basis.z
+		var size: Vector2 = crowd.get_viewport().get_visible_rect().size
+		var corner: float = sqrt(1.0 + pow(size.x / maxf(size.y, 1.0), 2.0))
+		var half: float = atan(tan(deg_to_rad(camera.fov) * 0.5) * corner)
+		cone = cos(minf(half + Crowd.VIEW_MARGIN, PI))
+	var player: bool = crowd.player != null
+	for step: int in mini(count, maxi(Crowd.RANKED_A_FRAME, count / 8)):
+		_cursor = (_cursor + 1) % count
+		var alien: Alien = _aliens[_cursor]
+		var to: Vector3 = alien.position - eye
+		to.y += alien.tall * 0.5
+		var away: float = to.length()
+		var seen: bool = camera == null or away <= Crowd.ALWAYS or to.dot(ahead) >= away * cone
+		var every: float = 0.0
+		if not plain and camera != null and away > Crowd.ALWAYS:
+			if not seen:
+				every = Crowd.UNSEEN_EVERY
+			elif away > Crowd.MIDDLE:
+				every = Crowd.FAR_EVERY
+			elif away > Crowd.NEAR:
+				every = Crowd.MIDDLE_EVERY
+		# Near or far: by how far it is from the camera or the player, and
+		# further out of the picture.
+		var close: float = minf(away, alien.position.distance_to(who) if player else away)
+		rank(alien, close if seen else close * UNSEEN_COUNTS)
+		var noticed: bool = (
+			player
+			and alien.built
+			and Vector2(who.x - alien.position.x, who.z - alien.position.z).length() < Crowd.AWARE
+		)
+		# Whoever the player is next to is never neglected.
+		if noticed:
+			every = 0.0
+		if every != alien.interval:
+			alien.interval = every
+			alien.fine = every == 0.0
+		if noticed != alien.aware:
+			alien.aware = noticed
+			if noticed:
+				aware.append(alien)
+			else:
+				aware.erase(alien)
+				alien.forget()
+				alien.fade_to(1.0)
 
 
 ## How far this alien counts as being: near the camera and in the picture
