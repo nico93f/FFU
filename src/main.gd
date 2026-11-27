@@ -82,7 +82,6 @@ func _ready() -> void:
 	mixer = Mixer.new()
 	mixer.position = PartyRoom.MIXER_AT
 	mixer.rotation.y = PartyRoom.INSTRUMENT_TURN
-	mixer.next_song = _next_song_by_itself
 	add_child(mixer)
 
 	keyboard = _keyboard(&"keys", "keyboard", PartyRoom.KEYS_AT[0])
@@ -234,14 +233,6 @@ func play_song(entry: SongList.Entry) -> bool:
 	Music.load_song(song)
 	songs.current = entry.path
 	return true
-
-
-## The party's song played through to its end: the next of the list, in
-## the party (and in the studio only if it was playing the party's song).
-func _next_song_by_itself() -> void:
-	studio.keeps_own = true
-	play_song(songs.next_after(Music.song))
-	studio.keeps_own = false
 
 
 ## The nearest piece of gear the player is close enough to focus on, or null.

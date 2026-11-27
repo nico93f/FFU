@@ -85,22 +85,41 @@ func test_a_fader_and_a_mute_through_the_pointer_and_the_keys() -> void:
 	_move("fader:4", Vector2(0.0, -60.0))
 	_release("fader:4")
 	check(Music.get_param(fader) > down, "dragged away from the player, it goes up")
-	# MUTE on the first drum machine: its kick stops being heard.
+	# A: the first drum machine out of the rack playing (rack 1).
 	var kick: int = Music.song.track_index(&"kick")
 	check(
 		await _until_heard(func() -> bool: return Music.track_level(kick) > 0.05), "the kick plays"
 	)
-	_click("mute:0")
-	eq(Music.get_param(Mixer.strip_param(0, "mute")), 1.0, "MUTE")
+	_key(KEY_A)
+	check(_racks.is_muted(0, 0), "A: the drums out of rack 1")
+	check(not _racks.is_muted(1, 0), "and not out of rack 2")
+	check(not _racks.auto, "the player has the racks")
 	check(
-		await _until_heard(func() -> bool: return Music.track_level(kick) < 0.01), "it goes quiet"
+		await _until_heard(func() -> bool: return Music.track_level(kick) < 0.01),
+		"from the next bar line it is not heard"
 	)
 	check(
 		Music.song.tracks[kick].params.get("mute", 0.0) == 0.0, "the song's own mute is untouched"
 	)
 	_key(KEY_A)
-	eq(Music.get_param(Mixer.strip_param(0, "mute")), 0.0, "A: back on")
+	check(not _racks.is_muted(0, 0), "A again: back in the rack playing")
 	check(await _until_heard(func() -> bool: return Music.track_level(kick) > 0.05), "it is heard")
+	# The MUTE by rack 2's first drum mouth (in the narrow window of the
+	# tests, rack 1's drums are out of the picture), and Shift A.
+	var pointed: GearPart = _mixer.part_at(_mixer.point_of("mute:1:0"))
+	eq(pointed.id if pointed != null else "", "mute:1:0", "rack 2's MUTE is pointed at")
+	_click("mute:1:0")
+	check(_racks.is_muted(1, 0), "MUTE: the drums out of rack 2")
+	check(not _racks.is_muted(0, 0), "and still in the one playing")
+	_key(KEY_SHIFT, true)
+	_key(KEY_A)
+	_key(KEY_SHIFT, false)
+	check(not _racks.is_muted(1, 0), "Shift A: back in the cued rack")
+	# The laptop's effects on pads by the SWITCH: held as long as held.
+	_press("fx:3")
+	check(_main.deck.is_held(&"glitch"), "GLITCH held on the mixer")
+	_release("fx:3")
+	check(not _main.deck.is_held(&"glitch"), "and let go")
 	# FILTER, ECHO, SPACE are knobs on the strip.
 	_wheel("filter:0", -4)
 	check(Music.get_param(Mixer.strip_param(0, "filter")) < 0.0, "FILTER down: a low-pass")
@@ -116,7 +135,7 @@ func test_a_fader_and_a_mute_through_the_pointer_and_the_keys() -> void:
 	check(Music.get_param(Mixer.strip_param(0, "filter")) < 0.0, "the filter stays where it is")
 
 
-func test_the_cued_rack_is_built_and_the_switch_lands_on_the_phrase_line_and_at_once() -> void:
+func test_the_cued_rack_is_built_and_the_switch_lands_on_the_bar_the_phrase_and_at_once() -> void:
 	await _start()
 	var bass: CartridgeThing = _carts.named(BASS)[0]
 	eq(_racks.playing(), 0, "rack 1 plays")
@@ -126,26 +145,34 @@ func test_the_cued_rack_is_built_and_the_switch_lands_on_the_phrase_line_and_at_
 	check(cued >= 0 and cued != _racks.section_of(0), "rack 2 is a section of its own")
 	check(not Music.song.sections[cued].patterns[_index(&"bass")].is_empty(), "with the bass in it")
 	eq(_track(&"bass").notes.size(), 0, "the section playing has none")
-	# PHRASE: on the next phrase line, two bars from where rack 1 came in.
+	# On the next bar line (the default, BAR).
 	await _focus()
+	eq(_racks.lands, MixerRacks.BAR, "SWITCH lands on the next bar line")
+	var asked: int = Music.bar_count
 	_click("switch")
 	check(_racks.queued == 1, "the switch is on its way")
-	var due: int = _racks.lands_at
-	eq(posmod(due - _racks.came_in, _racks.phrase), 0, "to a phrase line")
 	check(await _until_heard(func() -> bool: return _racks.playing() == 1), "rack 2 comes in")
-	eq(_started[-1].y, due, "on that phrase line")
+	check(_started[-1].y <= asked + 2, "on the next bar line (asked in %d)" % asked)
 	eq(Music.song.section, cued, "its section plays")
 	eq(_track(&"bass").notes.size(), _part(BASS, &"bass"), "and the bass is heard")
 	eq(_track(&"bass").patch, bass.cartridge.parts[&"bass"].patch, "with its own sound")
-	# NOW: at once, without waiting for the line.
+	# PHRASE: on the next phrase line, two bars from where rack 2 came in.
 	_click("lands")
-	check(_racks.lands_now, "NOW")
-	var asked: int = Music.bar_count
+	eq(_racks.lands, MixerRacks.PHRASE, "PHRASE")
 	_key(KEY_SPACE)
+	var due: int = _racks.lands_at
+	eq(posmod(due - _racks.came_in, _racks.phrase), 0, "to a phrase line")
 	check(await _until_heard(func() -> bool: return _racks.playing() == 0), "back to rack 1")
-	check(_started[-1].y <= asked + 1, "at once, not on the phrase line")
+	eq(_started[-1].y, due, "on that phrase line")
 	eq(_track(&"bass").notes.size(), 0, "without the bass")
 	eq(_track(&"bass").patch, "", "and the song's own sound back on the bass")
+	# NOW: at once, without waiting for the line.
+	_key(KEY_B)
+	eq(_racks.lands, MixerRacks.NOW, "NOW")
+	asked = Music.bar_count
+	_key(KEY_SPACE)
+	check(await _until_heard(func() -> bool: return _racks.playing() == 1), "rack 2 again")
+	check(_started[-1].y <= asked + 1, "at once")
 
 
 func test_an_instrument_of_the_stage_shows_its_track_and_its_line_is_changed_live() -> void:
@@ -177,34 +204,24 @@ func test_an_instrument_of_the_stage_shows_its_track_and_its_line_is_changed_liv
 	check(not Music.recording, "REC does nothing on the stage: live only")
 
 
-func test_a_loaded_song_fills_both_racks_and_plays_through_by_itself_to_the_next() -> void:
+## (The user: a song from the list is "a special case of 'i just want to
+## hear this song in the party'": it plays through its sections as it did
+## before the stage, and the racks only show where it is.)
+func test_a_loaded_song_plays_through_its_sections_and_goes_round() -> void:
 	await _start()
-	var ended: Array[String] = []
-	Music.song_ended.connect(func() -> void: ended.append(Music.song.name))
 	Music.load_song(_three())
-	eq(_racks.name_of(0), "A", "rack 1 holds the first section")
+	eq(_racks.name_of(0), "A", "rack 1 shows the first section")
 	eq(_racks.name_of(1), "B", "rack 2 the next")
 	check(_racks.auto, "the song plays by itself")
 	check(await _until_heard(func() -> bool: return Music.entry == 1), "B comes in")
 	eq(_racks.playing(), 1, "in rack 2")
-	eq(_racks.name_of(0), "C", "and rack 1 takes the one after")
-	check(await _until_heard(func() -> bool: return not ended.is_empty()), "it ends")
-	# (The mixer hears the end first and loads the next: the name heard here
-	# is already the next song's.)
-	eq(ended.size(), 1, "once")
-	check(
-		await _until(func() -> bool: return Music.song.name != "Three"),
-		"and the party goes on to the next song of the list"
-	)
-	check(not _main.songs.current.is_empty(), "which the list says plays")
-	check(Music.playing, "playing")
-	check(_racks.auto, "filling the racks again")
-	eq(_racks.entry_of(0), 0, "from its top")
+	check(await _until_heard(func() -> bool: return Music.entry == 2), "then C")
+	check(await _until_heard(func() -> bool: return Music.entry == 0), "and round to A")
+	eq(Music.song.name, "Three", "the same song")
 
 
 func test_a_cartridge_into_the_playing_rack_takes_it_over_and_auto_gives_it_back() -> void:
 	await _start()
-	_mixer.next_song = Callable()
 	Music.load_song(_three(4))
 	var drums: CartridgeThing = _carts.named(DRUMS)[0]
 	check(_mixer.mouth(0, 1).insert(drums), "drums into rack 1's DRUMS 2, which plays")

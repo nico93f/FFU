@@ -32,8 +32,9 @@ func _init(kind: StringName, of_rack: int, of_strip: int) -> void:
 	takes_blanks = false
 	reach = SENT_FROM
 	var named: String = Song.strips()[strip].to_upper()
-	_word = GearLook.print_on(named.insert(named.length() - 1, " "), 0.03, GearLook.INK)
-	_word.position = Vector3(0.0, GearLook.PRINT_LIFT, write_place().z)
+	_word = GearLook.print_on(named.insert(named.length() - 1, " "), 0.024, GearLook.INK)
+	# Beside its MUTE (where an instrument's slot has WRITE).
+	_word.position = Vector3(_size.x * 0.2, GearLook.PRINT_LIFT, write_place().z)
 	add_child(_word)
 
 

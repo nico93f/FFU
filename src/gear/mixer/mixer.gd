@@ -47,8 +47,13 @@ const MOUTH_HIT: AABB = AABB(Vector3(-0.19, -0.02, -0.12), Vector3(0.38, 0.32, 0
 const HOLD_AT: Vector3 = Vector3(0.0, 1.32, 0.95)
 ## How far a click of the wheel moves a fader, of its travel.
 const FADER_NOTCH: float = 0.04
-## Keys: A to K, the eight MUTEs from the player's left.
+## Keys: A to K, the eight tracks' MUTEs in the rack playing (with Shift,
+## in the cued one).
 const MUTE_KEYS: Array[Key] = [KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K]
+## The laptop's effects on pads on the ledge, held as long as they are held
+## (`Deck`): so a switch and a glitch are hit from the same place.
+const FX: Array[StringName] = [&"lows", &"highs", &"filter", &"glitch", &"echo", &"gate"]
+const FX_PAD: Vector3 = Vector3(0.16, 0.022, 0.08)
 
 var racks: MixerRacks
 var body: MixerBody
@@ -59,10 +64,9 @@ var mouths: Array[Array] = [[], []]
 var aimed: MixerMouth = null
 ## The cartridge in the hands while the player works the mixer.
 var in_hands: RackHold
-## Loads the next song of the list, when the song playing by itself ends.
-var next_song: Callable = Callable()
 
 var _player: Player = null
+var _deck: Deck = null
 var _sent: Dictionary[CartridgeThing, MixerMouth] = {}
 var _sent_at: Dictionary[CartridgeThing, int] = {}
 var _ghost: MeshInstance3D
@@ -81,7 +85,7 @@ func _init(plays: SongPlayer = null) -> void:
 	stand_at = Vector3(0.0, 0.0, MixerBody.LEDGE.end.y + 0.42)
 	exit_at = Vector3(0.0, 0.0, MixerBody.LEDGE.end.y + 0.95)
 	# From behind the player: the whole desk, and the party beyond it.
-	close_view = View.new(Vector3(0.0, 1.98, 1.72), Vector3(0.0, 0.86, -0.3), 58.0, 0.7)
+	close_view = View.new(Vector3(0.0, 2.05, 1.95), Vector3(0.0, 0.84, -0.25), 58.0, 0.7)
 	room_view = View.new(Vector3(0.0, 2.2, 1.5), Vector3(0.0, 0.4, -12.0), 72.0, 0.0)
 	racks = MixerRacks.new(music)
 	add_child(racks)
@@ -98,9 +102,16 @@ func _init(plays: SongPlayer = null) -> void:
 			mouth.went_in.connect(_on_went_in)
 			mouth.came_out.connect(_on_came_out.bind(mouth))
 			mouths[rack].append(mouth)
+			var mute: GearButton = GearButton.new(
+				"mute:%d:%d" % [rack, strip], Vector3(0.1, 0.014, 0.05), "MUTE", 0.015
+			)
+			add_part(mute, mouth, mouth.write_place())
 			var pointed: GearPart = GearPart.new()
 			pointed.id = "mouth:%d:%d" % [rack, strip]
+			# Up to its MUTE, which is pressed on its own.
+			var front: float = mouth.write_place().z - 0.03
 			pointed.hit = MOUTH_HIT
+			pointed.hit.size.z = front - MOUTH_HIT.position.z
 			pointed.touch = Vector3(0.0, 0.12, 0.05)
 			add_part(pointed, self, mouth.position)
 	_build_strips()
@@ -116,7 +127,6 @@ func _init(plays: SongPlayer = null) -> void:
 
 
 func _ready() -> void:
-	music.song_ended.connect(_on_song_ended)
 	racks.refilled.connect(_on_refilled)
 	racks.emptied.connect(_on_emptied)
 	racks.switched.connect(func(_rack: int) -> void: body.flash_switch())
@@ -138,6 +148,7 @@ func join(game_player: Player, effects: Deck) -> void:
 	_player = game_player
 	_player.grabber.released.connect(_on_released)
 	_player.grabber.grabbed.connect(_on_grabbed)
+	_deck = effects
 	if effects != null:
 		effects.starting_again.connect(_on_starting_again)
 
@@ -174,11 +185,11 @@ func hint() -> String:
 	var hands_do: String = "click a cartridge  take it"
 	if in_hands.thing != null:
 		hands_do = "click a rack  put it in"
-	var lands: String = "B  now" if not racks.lands_now else "B  on the phrase"
+	var lands: String = "B  on the %s" % MixerRacks.LANDS[racks.lands].to_lower()
 	var going: String = "Space  switch" if racks.queued < 0 else "Space  call it off"
 	var auto: String = "      Enter  auto" if not racks.auto else ""
 	return (
-		"%s      %s      %s%s      A-K  mute      1-0  effects      %s      Esc  leave"
+		"%s      %s      %s%s      A-K  mute (Shift: the next rack)      1-0  effects      %s"
 		% [hands_do, going, lands, auto, view]
 	)
 
@@ -281,10 +292,6 @@ func _build_strips() -> void:
 			made.dial = ParamDial.new(music.param_info(param), SongPlayer.GLOBAL, music)
 			made.tint = tint
 			add_part(made, self, Vector3(x, MixerBody.STRIPS_TOP, knob[1]))
-		var mute: GearButton = GearButton.new(
-			"mute:%d" % strip, Vector3(0.07, 0.014, 0.045), "MUTE", 0.011
-		)
-		add_part(mute, self, Vector3(x, MixerBody.STRIPS_TOP, MixerBody.MUTE_Z))
 		var fader: MixerFader = MixerFader.new(
 			"fader:%d" % strip, MixerBody.FADER_Z.y - MixerBody.FADER_Z.x
 		)
@@ -301,13 +308,17 @@ func _build_ledge() -> void:
 	body.switch_cap = switch
 	var size: Vector3 = Vector3(0.11, 0.02, 0.07)
 	add_part(
-		GearButton.new("lands", size, "PHRASE", 0.014),
-		self,
-		Vector3(-0.56, MixerBody.LEDGE_Y, 0.66)
+		GearButton.new("lands", size, "BAR", 0.016), self, Vector3(-0.56, MixerBody.LEDGE_Y, 0.66)
 	)
 	add_part(
 		GearButton.new("auto", size, "AUTO", 0.016), self, Vector3(0.56, MixerBody.LEDGE_Y, 0.66)
 	)
+	for index: int in FX.size():
+		var pad: GearButton = GearButton.new(
+			"fx:%d" % index, FX_PAD, Deck.label_of(FX[index]).to_upper(), 0.02
+		)
+		var x: float = (index - (FX.size() - 1) / 2.0) * (FX_PAD.x + 0.025)
+		add_part(pad, self, Vector3(x, MixerBody.LEDGE_Y, MixerBody.FX_Z))
 
 
 func _press(pressed: GearPart) -> void:
@@ -315,13 +326,45 @@ func _press(pressed: GearPart) -> void:
 		&"switch":
 			racks.switch()
 		&"lands":
-			racks.lands_now = not racks.lands_now
+			_next_lands()
+		&"fx":
+			if _deck != null:
+				_deck.hold(FX[pressed.index], self)
 		&"auto":
 			racks.resume()
 		&"mute":
-			_toggle_mute(pressed.index)
+			racks.toggle_mute(pressed.index, pressed.second)
 		&"mouth":
 			_mouth_clicked(pressed.index, pressed.second)
+
+
+## A MUTE on the deck behind a mouth of the row in front is what was
+## pointed at when it is under the pointer at all: a mouth's room for the
+## cartridge standing in it reaches up over the MUTE behind.
+func part_at(screen: Vector2) -> GearPart:
+	var found: GearPart = super(screen)
+	if found == null or found.kind != &"mouth":
+		return found
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var from: Vector3 = camera.project_ray_origin(screen)
+	var direction: Vector3 = camera.project_ray_normal(screen)
+	for rack: int in MixerRacks.RACKS:
+		for strip: int in MixerRacks.KINDS.size():
+			var mute: GearPart = part("mute:%d:%d" % [rack, strip])
+			if mute.ray_distance(from, direction) < INF:
+				return mute
+	return found
+
+
+func _release(released: GearPart) -> void:
+	if released.kind == &"fx" and _deck != null:
+		_deck.let_go(FX[released.index], self)
+
+
+## BAR, PHRASE, NOW, and round.
+func _next_lands() -> void:
+	racks.lands = (racks.lands + 1) % MixerRacks.LANDS.size()
+	(part("lands") as GearButton).relabel(MixerRacks.LANDS[racks.lands])
 
 
 func _drag(held: GearPart, by: Vector2, fine: bool) -> bool:
@@ -350,7 +393,7 @@ func _key(event: InputEvent) -> bool:
 			poke(part("switch"))
 			return true
 		KEY_B:
-			racks.lands_now = not racks.lands_now
+			_next_lands()
 			poke(part("lands"))
 			return true
 		KEY_ENTER, KEY_KP_ENTER:
@@ -359,15 +402,11 @@ func _key(event: InputEvent) -> bool:
 			return true
 	var strip: int = MUTE_KEYS.find(key.physical_keycode)
 	if strip >= 0:
-		_toggle_mute(strip)
-		poke(part("mute:%d" % strip))
+		var rack: int = racks.cued() if shift or key.shift_pressed else racks.playing()
+		racks.toggle_mute(rack, strip)
+		poke(part("mute:%d:%d" % [rack, strip]))
 		return true
 	return false
-
-
-func _toggle_mute(strip: int) -> void:
-	var param: String = strip_param(strip, "mute")
-	music.set_param(param, 0.0 if music.get_param(param) >= 0.5 else 1.0)
 
 
 ## A click on a mouth: the cartridge in the hands goes into its own track
@@ -504,12 +543,6 @@ func _on_emptied() -> void:
 		_on_refilled(rack)
 
 
-## The song played by itself to its end: the party goes on to the next.
-func _on_song_ended() -> void:
-	if racks.auto and next_song.is_valid():
-		next_song.call()
-
-
 ## The spin-back drops the song again: from the top of the section playing,
 ## not from the song's top.
 func _on_starting_again() -> void:
@@ -521,13 +554,20 @@ func _on_starting_again() -> void:
 
 func _light_buttons() -> void:
 	var lands: GearButton = part("lands") as GearButton
-	lands.light(Gear.WARN if racks.lands_now else MixerBody.GOLD, 1.3)
+	var tints: Array[Color] = [MixerBody.GOLD, MixerBody.CUED, Gear.WARN]
+	lands.light(tints[racks.lands], 1.3)
 	var auto: GearButton = part("auto") as GearButton
 	var breath: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
 	auto.light(Gear.GO, (1.2 + breath) if racks.auto else 0.15)
-	for strip: int in 8:
-		var muted: bool = music.get_param(strip_param(strip, "mute")) >= 0.5
-		(part("mute:%d" % strip) as GearButton).light(MixerBody.RED, 2.2 if muted else 0.12)
+	for rack: int in MixerRacks.RACKS:
+		for strip: int in MixerRacks.KINDS.size():
+			var muted: bool = racks.is_muted(rack, strip)
+			var button: GearButton = part("mute:%d:%d" % [rack, strip]) as GearButton
+			button.light(MixerBody.RED, 2.2 if muted else 0.1)
+	for index: int in FX.size():
+		var held: bool = _deck != null and _deck.is_held(FX[index])
+		var pad: GearButton = part("fx:%d" % index) as GearButton
+		pad.light(Deck.color_of(FX[index]), 2.6 if held else 0.45)
 
 
 ## Light strips on the stand's floor from each strip to its instrument.

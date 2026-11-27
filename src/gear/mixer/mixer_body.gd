@@ -51,9 +51,11 @@ const FADER_Z: Vector2 = Vector2(0.1, 0.42)
 const KNOB_RADIUS: float = 0.026
 ## The ledge on the player's side of the strips: the SWITCH, NOW / PHRASE
 ## and AUTO.
-const LEDGE: Rect2 = Rect2(-0.66, 0.5, 1.32, 0.32)
+const LEDGE: Rect2 = Rect2(-0.66, 0.5, 1.32, 0.48)
 const LEDGE_Y: float = TOP - 0.04
-const SWITCH_Z: float = 0.62
+const SWITCH_Z: float = 0.6
+## The row of the laptop's effects on the ledge, nearest the player.
+const FX_Z: float = 0.86
 const SWITCH_TRAVEL: float = 0.34
 const METER_STEPS: int = 6
 ## The sign over the desk, for the runway: its middle, how big it is, and
@@ -240,9 +242,9 @@ func _build_lettering() -> void:
 			var under: Label3D = GearLook.print_on(knob[0], 0.009, GearLook.INK)
 			under.position = Vector3(strip_x(strip), STRIPS_TOP + 0.002, knob[1] + 0.04)
 			add_child(under)
-	for word: Array in [["NOW", -0.56], ["AUTO", 0.56]]:
+	for word: Array in [["SWITCH ON", -0.56], ["AUTO", 0.56]]:
 		var label: Label3D = GearLook.print_on(word[0], 0.022, GearLook.INK)
-		label.position = Vector3(word[1], LEDGE_Y + 0.002, LEDGE.end.y - 0.04)
+		label.position = Vector3(word[1], LEDGE_Y + 0.002, SWITCH_Z + 0.135)
 		add_child(label)
 	var switch_word: Label3D = GearLook.print_on("1        SWITCH        2", 0.024, GearLook.INK)
 	switch_word.position = Vector3(0.0, LEDGE_Y + 0.002, SWITCH_Z + 0.07)
@@ -303,7 +305,7 @@ func _build_lights() -> void:
 		)
 		_phrase_ledge.append(
 			_add(
-				Vector3((strip - 3.5) * 0.09, LEDGE_Y + 0.004, LEDGE.end.y - 0.09),
+				Vector3((strip - 3.5) * 0.09, LEDGE_Y + 0.004, SWITCH_Z + 0.11),
 				Vector3(0.06, 0.008, 0.03)
 			)
 		)
@@ -384,7 +386,16 @@ func _glow(index: int, color: Color, glow: float) -> void:
 ## A cartridge went into a mouth: its window, its cable to its instrument
 ## and its rack's frame flash white.
 func flash(rack: int, strip: int) -> void:
+	_size_flashes()
 	_went_in[rack][strip] = Time.get_ticks_msec()
+
+
+func _size_flashes() -> void:
+	if not _went_in[0].is_empty():
+		return
+	for rack: int in 2:
+		_went_in[rack].resize(8)
+		_went_in[rack].fill(-100000)
 
 
 ## A rack came in: the sign flashes.
@@ -403,10 +414,7 @@ static func _fade(now: int, since: int, length: float) -> float:
 func light_up(racks: MixerRacks, delta: float) -> void:
 	if _lights == null:
 		return
-	if _went_in[0].is_empty():
-		for rack: int in 2:
-			_went_in[rack].resize(8)
-			_went_in[rack].fill(-100000)
+	_size_flashes()
 	var music: SongPlayer = mixer.music
 	var now: int = Time.get_ticks_msec()
 	var switch_flash: float = _fade(now, _switched_at, 700.0)
@@ -436,14 +444,14 @@ func light_up(racks: MixerRacks, delta: float) -> void:
 			_light_window(racks, rack, strip, lit)
 		_letter(racks, rack, playing)
 	var bar: int = music.bar_count - racks.came_in
-	var phrase_bar: int = posmod(bar, racks.phrase) * MixerRacks.PHRASE / racks.phrase
+	var phrase_bar: int = posmod(bar, racks.phrase) * MixerRacks.PHRASE_BARS / racks.phrase
 	for strip: int in 8:
 		var tracks: Array[int] = racks.tracks_of(strip)
 		var level: float = 0.0
 		for track: int in tracks:
 			level = maxf(level, music.track_level(track))
 		var color: Color = music.song.tracks[tracks[0]].color
-		var muted: bool = music.get_param(Song.strips()[strip] + "_mute") >= 0.5
+		var muted: bool = racks.is_muted(playing, strip)
 		for step: int in METER_STEPS:
 			var on: bool = level * METER_STEPS > step + 0.25 and not muted
 			var shade: Color = color if step < METER_STEPS - 1 else Color(1.0, 0.3, 0.2)
@@ -526,6 +534,9 @@ func _light_window(racks: MixerRacks, rack: int, strip: int, lit: bool) -> void:
 	if lit:
 		for track: int in tracks:
 			level = maxf(level, mixer.music.track_level(track))
+	if racks.is_muted(rack, strip):
+		_glow(_windows[rack][strip], RED, 0.45)
+		return
 	var slammed: float = _fade(Time.get_ticks_msec(), _went_in[rack][strip], 500.0)
 	var shown: Color = color.lerp(Color.WHITE, slammed)
 	_glow(_windows[rack][strip], shown, ((0.5 + level * 2.6) if lit else 0.22) + slammed * 4.0)

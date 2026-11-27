@@ -34,7 +34,7 @@ func light(racks: MixerRacks, now: int) -> void:
 	var tint: Color = MixerBody.GOLD
 	var glow: float = 0.9
 	if racks.queued >= 0:
-		var whole: float = float(racks.phrase)
+		var whole: float = float(racks.phrase if racks.lands == MixerRacks.PHRASE else 1)
 		var left: float = float(racks.bars_to_switch()) + (1.0 - racks.music.bar_phase)
 		var done: float = clampf(1.0 - left / whole, 0.0, 1.0) if racks.lands_at >= 0 else 1.0
 		goal = side - side * 2.0 * done

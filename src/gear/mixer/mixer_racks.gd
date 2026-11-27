@@ -17,15 +17,18 @@ extends Node
 ## (`Mixer`).
 ##
 ## The player takes the racks over by changing what one holds (a cartridge
-## slammed into a mouth or pulled out of one, `put_in`, `pull_out`) or by
-## switching (`switch`): AUTO goes off, the section playing goes round by
-## itself (`SongPlayer.holds_section`), the cued rack keeps the section that
-## was coming (or, past the song's last, a copy of the one playing), and the
+## slammed into a mouth or pulled out of one, `put_in`, `pull_out`; a track
+## muted or let back in, `set_muted`) or by switching (`switch`): AUTO goes
+## off, the section playing goes round by itself
+## (`SongPlayer.holds_section`), the cued rack keeps the section that was
+## coming (or, past the song's last, a copy of the one playing), and the
 ## racks stay those two sections until the player switches again. SWITCH
-## changes to the other rack on the next phrase line (`PHRASE` bars from
-## when the rack playing came in), or with `lands_now` at once (the next
-## step, the same place in the bar). AUTO again (`resume`) lets the song
-## carry on from there.
+## changes to the other rack on the next bar line (`lands`: `BAR`, the
+## user's word), on the next phrase line (`PHRASE`, `phrase` bars from when
+## the rack playing came in) or at once (`NOW`: the next step, the same place
+## in the bar). A track muted in a rack is muted in that section, every bar
+## of it: heard from the next bar line, and only while that rack plays. AUTO
+## again (`resume`) lets the song carry on from there.
 ##
 ## The two racks are sections of one engine's song, but a track has one
 ## sound in it: a cartridge in the cued rack does not change what the
@@ -43,9 +46,14 @@ signal refilled(rack: int)
 signal emptied
 
 const RACKS: int = 2
-## How many bars a phrase is: a switch lands on the next phrase line
-## (`phrase`, which a test may shorten).
-const PHRASE: int = 8
+## When a switch lands: on the next bar line (the default), the next phrase
+## line, or at once.
+const BAR: int = 0
+const PHRASE: int = 1
+const NOW: int = 2
+const LANDS: PackedStringArray = ["BAR", "PHRASE", "NOW"]
+## How many bars a phrase is (`phrase`, which a test may shorten).
+const PHRASE_BARS: int = 8
 ## The kinds of cartridge each of the mixer's tracks takes, in the order of
 ## its strips (`Song.strips()`): two drum machines, two basses, two keys, two
 ## leads.
@@ -64,11 +72,11 @@ const OWN_NAME: String = "RACK %d"
 
 var music: SongPlayer
 ## How many bars a phrase is here.
-var phrase: int = PHRASE
+var phrase: int = PHRASE_BARS
 ## The song plays through by itself, filling the racks.
 var auto: bool = true
-## SWITCH lands at once rather than on the next phrase line.
-var lands_now: bool = false
+## When SWITCH lands: `BAR`, `PHRASE` or `NOW`.
+var lands: int = BAR
 ## While the player has the racks (AUTO off): the entry of the song's
 ## arrangement each rack is.
 var entries: PackedInt32Array = PackedInt32Array([0, 1])
@@ -113,15 +121,10 @@ func _exit_tree() -> void:
 	# games the next one's racks may be here already: they put it right
 	# again in their next frame.)
 	music.holds_section = false
-	music.goes_round = true
 
 
 func _process(_delta: float) -> void:
-	# The song goes on to the next of the list at its end, while the song
-	# plays by itself; the player's section goes round while they have the
-	# racks.
-	if music.goes_round:
-		music.goes_round = false
+	# The player's section goes round while they have the racks.
 	if music.holds_section == auto:
 		music.holds_section = not auto
 	if music.bar_count < came_in:
@@ -283,7 +286,7 @@ func take_over() -> void:
 
 
 ## Switch to the other rack: on the next phrase line, or at once with
-## `lands_now`. Pressed again before it lands, it is called off.
+## `lands`. Pressed again before it lands, it is called off.
 func switch() -> void:
 	if queued >= 0:
 		_call_off()
@@ -294,13 +297,45 @@ func switch() -> void:
 		return
 	queued = to
 	_asked = false
-	if lands_now:
-		lands_at = -1
-		_ask_for_switch()
-	else:
-		lands_at = next_phrase()
-		if music.bar_count >= lands_at - 1:
+	match lands:
+		NOW:
+			lands_at = -1
 			_ask_for_switch()
+		PHRASE:
+			lands_at = next_phrase()
+			if music.bar_count >= lands_at - 1:
+				_ask_for_switch()
+		_:
+			# The engine jumps on the next bar line it has not reached.
+			lands_at = music.bar_count + 1
+			_ask_for_switch()
+
+
+## Whether a mixer track is muted in a rack: in that rack's section.
+func is_muted(rack: int, strip: int) -> bool:
+	var section: int = section_of(rack)
+	if section < 0:
+		return false
+	return music.song.sections[section].mutes[tracks_of(strip)[0]] != 0
+
+
+## Mute a mixer track in a rack, or let it back in: every bar of that
+## rack's section (A's mutes on bars), so it is heard from the next bar line
+## and comes back with the rack. The player has the racks from now on.
+func set_muted(rack: int, strip: int, on: bool) -> void:
+	take_over()
+	yours[rack] = true
+	var section: int = section_of(rack)
+	if section < 0:
+		return
+	var mutes: PackedInt64Array = music.song.sections[section].mutes.duplicate()
+	for track: int in tracks_of(strip):
+		mutes[track] = -1 if on else 0
+	music.set_mutes(section, mutes)
+
+
+func toggle_mute(rack: int, strip: int) -> void:
+	set_muted(rack, strip, not is_muted(rack, strip))
 
 
 ## AUTO again: the song carries on by itself from the section playing, the

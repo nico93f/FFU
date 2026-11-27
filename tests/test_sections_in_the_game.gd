@@ -46,9 +46,6 @@ func _start() -> void:
 	_main.alien_seed = CROWD_SEED
 	add_child(_main)
 	_studio = _main.studio
-	# At its end the party's song stops here, rather than the stage's mixer
-	# loading the next of the list into both rooms under the test's feet.
-	_main.mixer.next_song = Callable()
 	await get_tree().process_frame
 	await get_tree().physics_frame
 

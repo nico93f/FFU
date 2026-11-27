@@ -128,9 +128,6 @@ const SEEN_FROM: float = 16.0
 
 ## The studio's song.
 var music: SongPlayer
-## While on, a song loaded into the party is not taken by the studio if it
-## has a song of its own (the party going on to its next song by itself).
-var keeps_own: bool = false
 var keyboard: SynthKeyboard
 var drums: DrumMachine
 var pot: BopPot
@@ -241,13 +238,8 @@ func _ready() -> void:
 	Music.song_loaded.connect(_take_the_party_song)
 
 
-## A song loaded into the party is the studio's too, as it is. (But not
-## the next song the party goes on to by itself at the end of one, the
-## stage's mixer playing a song through, if the studio has a song of its
-## own by then: `keeps_own`.)
+## A song loaded into the party is the studio's too, as it is.
 func _take_the_party_song() -> void:
-	if keeps_own and music.shares != Music:
-		return
 	music.share(Music)
 	_taken_msec = Time.get_ticks_msec()
 
