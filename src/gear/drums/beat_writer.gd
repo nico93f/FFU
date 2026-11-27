@@ -3,9 +3,10 @@ extends RefCounted
 ## Writing drum hits into the pattern, and changing what a hit is: how hard,
 ## how likely, how many times inside its step, how early or late.
 ##
-## It holds nothing: every hit is read from `Music.song` and written through
-## `Music`. A note is replaced whole there, so whatever changes one thing
-## about a hit passes everything else back as it was.
+## It holds nothing: every hit is read from the song of the machine's player
+## (`music`) and written through it. A note is replaced whole there, so
+## whatever changes one thing about a hit passes everything else back as it
+## was.
 
 ## The four things about a hit that can be changed, in the order of the
 ## drum machine's knobs and buttons.
@@ -26,6 +27,13 @@ const USUAL: Array[Array] = [[PLAIN, ACCENT, GHOST], [100, 75, 50, 25], [1, 2, 3
 const NOTCH: Array[int] = [8, 5, 1, 2]
 ## What a hit that repeats is called, by how many times it is hit.
 const REPEATS: Array[String] = ["", "", "FLAM", "DRAG", "ROLL"]
+
+## The song player it writes into.
+var music: SongPlayer
+
+
+func _init(plays: SongPlayer) -> void:
+	music = plays
 
 
 ## The lowest and highest value of a field.
@@ -77,16 +85,16 @@ static func describe(field: Field, amount: int) -> String:
 
 ## The hit of a track on a step, or null.
 func hit(track: int, step: int) -> Note:
-	return Music.song.tracks[track].note_at(step) if step < Music.song.length else null
+	return music.song.tracks[track].note_at(step) if step < music.song.length else null
 
 
 ## Put a plain hit on a step: always there, once, on the grid.
 func put(track: int, step: int, velocity: int = PLAIN) -> Note:
-	return Music.put_note(track, step, Note.DRUM_PITCH, velocity)
+	return music.put_note(track, step, Note.DRUM_PITCH, velocity)
 
 
 func take(track: int, step: int) -> bool:
-	return Music.remove_note(track, step)
+	return music.remove_note(track, step)
 
 
 ## Change one field of the hit on a step. Returns the hit as it is now, or
@@ -97,7 +105,7 @@ func change(track: int, step: int, field: Field, amount: int) -> Note:
 		return null
 	var values: Array[int] = [note.velocity, note.chance, note.repeat, note.nudge]
 	values[field] = clampi(amount, low(field), high(field))
-	return Music.put_note(
+	return music.put_note(
 		track, step, note.pitch, values[0], note.length, values[1], values[3], values[2]
 	)
 
@@ -121,4 +129,4 @@ func next_usual(track: int, step: int, field: Field) -> Note:
 
 ## Take every hit of a track away.
 func clear(track: int) -> void:
-	Music.clear_track(track)
+	music.clear_track(track)

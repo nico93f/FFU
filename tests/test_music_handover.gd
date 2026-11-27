@@ -250,3 +250,40 @@ func test_another_stream_plays_to_musics_clock() -> void:
 				matched += 1
 				break
 	eq(matched, followed.size(), "each on Music's grid: %s and %s" % [followed, ours])
+
+
+func test_a_song_player_follows_another() -> void:
+	# A cartridge previewed over the loop: a song player of its own that
+	# follows the song where the player is (here the party's).
+	await _start(_hats([0, 4, 8, 12]))
+	AudioServer.add_bus()
+	var bus: int = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(bus, FOLLOWER_BUS)
+	AudioServer.set_bus_volume_db(bus, -80.0)
+	var preview: SongPlayer = SongPlayer.new()
+	preview.first_song = "res://songs/empty.json"
+	preview.playing = false
+	preview.bus = FOLLOWER_BUS
+	add_child(preview)
+	var song: Song = _hats([2, 6, 10, 14])
+	song.tempo = 100.0
+	preview.load_song(song)
+	check(preview.follow(Music), "it follows the party")
+	check(preview.is_following(), "and says so")
+	check(not preview.follow(preview), "not itself")
+	preview.set_playing(true)
+	var together: Callable = func() -> bool: return preview.step > 4 and Music.step > 4
+	check(await _until(together), "both play")
+	for frame: int in 30:
+		await get_tree().process_frame
+		check(
+			absi(preview.step - Music.step) <= 1,
+			"on Music's steps: %d, %d" % [preview.step, Music.step]
+		)
+		eq(preview.bar_count, Music.bar_count, "and bars")
+	check(preview.follow(null), "let go")
+	check(not preview.is_following(), "it plays on its own")
+	preview.set_playing(false)
+	preview.queue_free()
+	await get_tree().create_timer(0.3).timeout
+	AudioServer.remove_bus(AudioServer.get_bus_index(FOLLOWER_BUS))

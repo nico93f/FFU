@@ -33,15 +33,21 @@ var frozen: bool = false
 ## Whether the bar buttons choose how long the pattern is, not which bar is
 ## on show: LENGTH is lit. It goes out when a length has been chosen.
 var sets_length: bool = false
+## The song player whose pattern it pages through and sets the length of.
+var music: SongPlayer
 
 var _bar: int = 0
 
 
+func _init(plays: SongPlayer) -> void:
+	music = plays
+
+
 ## The bar on show.
 func bar() -> int:
-	if follow and Music.playing and not frozen:
-		_bar = Music.bar
-	return clampi(_bar, 0, Music.song.bars() - 1)
+	if follow and music.playing and not frozen:
+		_bar = music.bar
+	return clampi(_bar, 0, music.song.bars() - 1)
 
 
 ## The first step of the bar on show, counted from the start of the pattern.
@@ -52,7 +58,7 @@ func first_step() -> int:
 ## A bar button: show that bar and stay on it, or, if it is the one being
 ## held, follow the song again.
 func hold(index: int) -> void:
-	if index < 0 or index >= Music.song.bars():
+	if index < 0 or index >= music.song.bars():
 		return
 	if not follow and _bar == index:
 		follow = true
@@ -82,9 +88,9 @@ func toggle_length() -> void:
 ## are filled by repeating what the pattern had, on every track.
 func choose_length(count: int) -> void:
 	sets_length = false
-	var old: int = Music.song.length
+	var old: int = music.song.length
 	var steps: int = clampi(count, 1, MAX_BARS) * Song.STEPS_PER_BAR
-	Music.set_length(steps, steps > old and is_empty(old, steps))
+	music.set_length(steps, steps > old and is_empty(old, steps))
 
 
 ## While LENGTH is lit the number keys choose the length as well: 1 to 4.
@@ -101,8 +107,8 @@ func length_key(event: InputEvent) -> bool:
 
 ## Whether no track of the song has a note that starts on the steps from
 ## `from` up to, not including, `to`.
-static func is_empty(from: int, to: int) -> bool:
-	for track: Track in Music.song.tracks:
+func is_empty(from: int, to: int) -> bool:
+	for track: Track in music.song.tracks:
 		for note: Note in track.notes:
 			if note.step >= from and note.step < to:
 				return false
@@ -114,11 +120,11 @@ static func is_empty(from: int, to: int) -> bool:
 ## LENGTH lit the buttons show the length instead: lit as far as the pattern
 ## goes, and the rest breathing, waiting to be asked for.
 func light(bars: Array[GearButton], length: GearButton, shown: int) -> void:
-	var count: int = Music.song.bars()
-	var beat: float = 1.0 - Music.beat_phase
+	var count: int = music.song.bars()
+	var beat: float = 1.0 - music.beat_phase
 	var breath: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 110.0)
 	for index: int in bars.size():
-		var on_it: float = beat if Music.playing and Music.bar == index else 0.0
+		var on_it: float = beat if music.playing and music.bar == index else 0.0
 		if sets_length:
 			bars[index].light(LENGTH_COLOR, 1.4 if index < count else 0.02 + 0.1 * breath)
 		elif index >= count:
@@ -133,10 +139,10 @@ func light(bars: Array[GearButton], length: GearButton, shown: int) -> void:
 
 ## Show a bar without changing whether the page follows.
 func show(index: int) -> void:
-	_bar = clampi(index, 0, Music.song.bars() - 1)
+	_bar = clampi(index, 0, music.song.bars() - 1)
 
 
 ## Hold the next bar, or the previous one: round the ends.
 func turn(by: int) -> void:
-	_bar = posmod(bar() + by, Music.song.bars())
+	_bar = posmod(bar() + by, music.song.bars())
 	follow = false

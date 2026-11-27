@@ -6,15 +6,18 @@ extends Dial
 
 ## The engine's name for the parameter.
 var name: String
-## The track it belongs to, or `Music.GLOBAL`.
+## The track it belongs to, or `SongPlayer.GLOBAL`.
 var track: int
+## The song player whose parameter it turns: `Music` unless another is given.
+var music: SongPlayer
 
 var _info: Dictionary
 ## What is left of a drag that has not added up to a whole step yet.
 var _carry: float = 0.0
 
 
-func _init(info: Dictionary, of_track: int) -> void:
+func _init(info: Dictionary, of_track: int, plays: SongPlayer = null) -> void:
+	music = plays if plays != null else Music
 	_info = info
 	name = info["name"]
 	label = info["label"]
@@ -68,7 +71,7 @@ static func _seconds(value: float) -> String:
 
 
 func value() -> float:
-	return Music.get_param(name, track)
+	return music.get_param(name, track)
 
 
 func position() -> float:
@@ -113,4 +116,4 @@ func _whole() -> bool:
 
 
 func _store(new_value: float) -> void:
-	Music.set_param(name, new_value, track)
+	music.set_param(name, new_value, track)

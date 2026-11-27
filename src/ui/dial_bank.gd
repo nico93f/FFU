@@ -38,14 +38,15 @@ func _init() -> void:
 		_pages[track["index"]] = build(track["params"], track["index"])
 
 
-## Lays parameter descriptions out in pages of dials for `track`.
-static func build(params: Array, track: int) -> Array[Page]:
+## Lays parameter descriptions out in pages of dials for `track`, turning
+## the parameters of `plays` (`Music` if none is given).
+static func build(params: Array, track: int, plays: SongPlayer = null) -> Array[Page]:
 	# Parameters by group, groups in the order they first appear.
 	var groups: Dictionary[String, Array] = {}
 	for info: Dictionary in params:
 		if not groups.has(info["group"]):
 			groups[info["group"]] = []
-		groups[info["group"]].append(ParamDial.new(info, track))
+		groups[info["group"]].append(ParamDial.new(info, track, plays))
 	var pages: Array[Page] = []
 	var page: Page = null
 	var groups_on_page: int = 0

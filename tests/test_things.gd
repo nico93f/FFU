@@ -153,7 +153,10 @@ func test_what_is_carried_does_not_go_through_a_wall() -> void:
 	await _start()
 	var ring: Thing = _put(&"pool_ring")
 	await _grab(ring)
-	_player.global_position = Vector3(0.0, 0.0, PartyRoom.HALF_DEPTH - 2.0)
+	# Backing into the wall behind the door, off to the side of the studio's
+	# front: its doorway is an opening.
+	var beside: float = PartyRoom.STUDIO_FRONT.end.x + 1.6
+	_player.global_position = Vector3(beside, 0.0, PartyRoom.HALF_DEPTH - 2.0)
 	Input.action_press(Controls.MOVE_BACK)
 	var deepest: float = 0.0
 	for frame: int in 90:

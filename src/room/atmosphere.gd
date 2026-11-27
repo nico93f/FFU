@@ -36,9 +36,14 @@ func _apply(delta: float) -> void:
 	var closed: float = 1.0 - Music.filter_open
 	_kick = lerpf(_kick, Music.level(&"kick"), 1.0 - exp(-30.0 * delta))
 	var env: Environment = environment
+	# The fog is the party's air, and stays there. What is done to the whole
+	# picture is not done while the camera is away from the party.
 	env.volumetric_fog_density = lerpf(0.028, 0.09, closed)
 	env.volumetric_fog_albedo = OPEN_FOG.lerp(CLOSED_FOG, closed)
-	env.glow_intensity = lerpf(0.85, 0.5, closed) + _kick * 0.35 + Music.fx * 0.6
+	var party: float = 1.0 - PostFx.away
+	var fx: float = Music.fx * party
+	closed *= party
+	env.glow_intensity = lerpf(0.85, 0.5, closed) + _kick * 0.35 * party + fx * 0.6
 	env.adjustment_brightness = lerpf(1.0, 0.62, closed)
-	env.adjustment_saturation = lerpf(1.1, 0.45, closed) + Music.fx * 0.9
-	env.adjustment_contrast = 1.0 + Music.fx * 0.25
+	env.adjustment_saturation = lerpf(1.1, 0.45, closed) + fx * 0.9
+	env.adjustment_contrast = 1.0 + fx * 0.25

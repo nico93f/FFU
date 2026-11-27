@@ -43,7 +43,7 @@ func _physics_process(_delta: float) -> void:
 		set_physics_process(false)
 		return
 	for thing: Thing in things:
-		if thing.held:
+		if thing.held or not Liftoff.lifts(thing.center()):
 			continue
 		if thing.float_at <= 0.0:
 			thing.float_at = Liftoff.height(_dice.randf())
@@ -119,7 +119,7 @@ func _oldest_loose() -> Thing:
 func _on_liftoff() -> void:
 	for thing: Thing in things:
 		thing.float_at = Liftoff.height(_dice.randf())
-		if thing.held:
+		if thing.held or not Liftoff.lifts(thing.center()):
 			continue
 		var speed: Vector3 = Vector3(
 			_dice.randf_range(-0.6, 0.6),
@@ -138,7 +138,7 @@ func _on_liftoff() -> void:
 ## turned a little.
 func _on_push(strength: float) -> void:
 	for thing: Thing in things:
-		if thing.held:
+		if thing.held or not Liftoff.lifts(thing.center()):
 			continue
 		var push: Vector3 = Vector3(
 			_dice.randf_range(-0.35, 0.35),

@@ -14,8 +14,9 @@ extends Instrument
 ##
 ## This class is what the parts do. The object and its lights are
 ## `KeyboardBody`, the screen `KeyboardScreen`, writing by steps `StepWriter`,
-## the knobs `KnobPages`. Everything that plays or edits goes through
-## `Music`; the keyboard keeps only what it is showing.
+## the knobs `KnobPages`. Everything that plays or edits goes through its
+## song player (`music`: `Music` in the party, the studio's in the studio);
+## the keyboard keeps only what it is showing.
 ##
 ## Docs: "How the keyboard works" in docs/specs/03-gear-in-the-world.md.
 
@@ -70,10 +71,10 @@ var track: int = 0
 var base: int = 36
 ## The chord helper: 0 off, or how many notes a key plays (3, 4, 5).
 var chord: int = 0
-var writer: StepWriter = StepWriter.new()
-var pages: KnobPages = KnobPages.new()
+var writer: StepWriter
+var pages: KnobPages
 ## What is held down right now, by the pointer or the computer keyboard.
-var live: LiveKeys = LiveKeys.new()
+var live: LiveKeys
 var body: KeyboardBody
 var screen: KeyboardScreen
 
@@ -84,8 +85,12 @@ var _armed_until: int = 0
 var _actions: Dictionary[StringName, Callable] = {}
 
 
-func _init() -> void:
-	super()
+## `plays` is the song player it plays: `Music` if none is given.
+func _init(plays: SongPlayer = null) -> void:
+	super(plays)
+	writer = StepWriter.new(music)
+	pages = KnobPages.new(music)
+	live = LiveKeys.new(music)
 	gear_name = NAME
 	reach = 2.6
 	var top: float = KeyboardBody.TOP
@@ -98,7 +103,7 @@ func _init() -> void:
 	room_view = View.new(Vector3(0.0, top + 0.9, 0.95), Vector3(0.0, top - 0.35, -2.5), 72.0, 0.0)
 	# It starts on the keys if the song has such a track, or on its first
 	# synth.
-	track = Music.song.track_index(HOME_TRACK)
+	track = music.song.track_index(HOME_TRACK)
 	if not track in synth_tracks():
 		track = synth_tracks()[0]
 	base = _home_base()
@@ -143,7 +148,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	Music.song_loaded.connect(_on_song_loaded)
+	music.song_loaded.connect(_on_song_loaded)
 
 
 func _process(_delta: float) -> void:
@@ -174,8 +179,8 @@ func hint() -> String:
 ## The indices of the song's synth tracks, in the song's order.
 func synth_tracks() -> Array[int]:
 	var found: Array[int] = []
-	for index: int in Music.song.tracks.size():
-		if not Music.song.tracks[index].is_drum():
+	for index: int in music.song.tracks.size():
+		if not music.song.tracks[index].is_drum():
 			found.append(index)
 	return found
 
@@ -247,9 +252,9 @@ func _press(pressed: GearPart) -> void:
 		PAGE:
 			pages.turn(track, pressed.index)
 		PLAY:
-			Music.set_playing(not Music.playing)
+			music.set_playing(not music.playing)
 		RECORD:
-			Music.recording = not Music.recording
+			music.recording = not music.recording
 		CLEAR:
 			_clear()
 		CHORD:
@@ -340,7 +345,7 @@ func _key_down(what: Variant, pitch: int) -> void:
 		return
 	var pitches: PackedInt32Array = PackedInt32Array([pitch])
 	if chord > 0:
-		pitches = Music.song.key.chord(pitch, chord)
+		pitches = music.song.key.chord(pitch, chord)
 	var keys: Array[GearPart] = []
 	for each: int in pitches:
 		var key: GearPart = part(key_id(each))
@@ -352,7 +357,7 @@ func _key_down(what: Variant, pitch: int) -> void:
 		return
 	writer.toggle(track, pitches)
 	for each: int in pitches:
-		Music.preview_note(track, each, writer.velocity, PREVIEW_STEPS)
+		music.preview_note(track, each, writer.velocity, PREVIEW_STEPS)
 
 
 func _let_go() -> void:
@@ -365,8 +370,8 @@ func _let_go() -> void:
 
 func _build_actions() -> void:
 	_actions = {
-		Controls.PLAY_TOGGLE: func() -> void: Music.set_playing(not Music.playing),
-		Controls.RECORD: func() -> void: Music.recording = not Music.recording,
+		Controls.PLAY_TOGGLE: func() -> void: music.set_playing(not music.playing),
+		Controls.RECORD: func() -> void: music.recording = not music.recording,
 		Controls.OCTAVE_DOWN: shift_octave.bind(-1),
 		Controls.OCTAVE_UP: shift_octave.bind(1),
 		Controls.VELOCITY_DOWN:
@@ -416,10 +421,10 @@ func _move_step(by: int) -> void:
 ## Sound what is written on the chosen step, unless the loop is there to do
 ## it.
 func _hear_step() -> void:
-	if Music.playing:
+	if music.playing:
 		return
 	for note: Note in writer.notes(track):
-		Music.preview_note(track, note.pitch, note.velocity, PREVIEW_STEPS)
+		music.preview_note(track, note.pitch, note.velocity, PREVIEW_STEPS)
 
 
 ## CLEAR: empty the chosen step. With none chosen, empty the whole track,
@@ -429,7 +434,7 @@ func _clear() -> void:
 		writer.clear(track)
 	elif is_armed():
 		_armed_until = 0
-		Music.clear_track(track)
+		music.clear_track(track)
 	else:
 		_armed_until = Time.get_ticks_msec() + CONFIRM_MSEC
 
@@ -437,7 +442,7 @@ func _clear() -> void:
 ## Give the track the previous or next sound that fits it, and play it if
 ## the loop is not there to show it off.
 func _step_sound(direction: int) -> void:
-	var mine: Track = Music.song.tracks[track]
+	var mine: Track = music.song.tracks[track]
 	var library: Array[Patch] = Patch.library(mine.kind)
 	if library.is_empty():
 		return
@@ -447,10 +452,10 @@ func _step_sound(direction: int) -> void:
 			current = index
 	if current < 0 and direction < 0:
 		current = 0
-	Music.apply_patch(track, library[posmod(current + direction, library.size())])
-	if not Music.playing:
+	music.apply_patch(track, library[posmod(current + direction, library.size())])
+	if not music.playing:
 		var pitch: int = base + TYPING_FROM
-		Music.preview_note(track, pitch, writer.velocity, Song.STEPS_PER_BEAT)
+		music.preview_note(track, pitch, writer.velocity, Song.STEPS_PER_BEAT)
 
 
 # --- housekeeping ---
@@ -459,7 +464,7 @@ func _step_sound(direction: int) -> void:
 ## The track's home C, where the computer keyboard starts when no octave has
 ## been asked for.
 func _home() -> int:
-	var home: int = Music.song.tracks[track].home_pitch - TYPING_FROM
+	var home: int = music.song.tracks[track].home_pitch - TYPING_FROM
 	return clampi(home - posmod(home, OCTAVE_SPAN), 0, Note.MAX_PITCH)
 
 

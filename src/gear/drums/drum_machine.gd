@@ -18,8 +18,9 @@ extends Instrument
 ## This class is what the parts and the keys do. What the pointer does to
 ## the step pads is `StepHand`, the object is `DrumBody`, its lights
 ## `DrumLights`, the screen `DrumScreen`, changing a hit `BeatWriter`, the
-## voice knobs `DrumKnobs`. Everything that plays or edits
-## goes through `Music`; the machine keeps only what it is showing.
+## voice knobs `DrumKnobs`. Everything that plays or edits goes through its
+## song player (`music`: `Music` in the party, the studio's in the studio);
+## the machine keeps only what it is showing.
 ##
 ## Docs: "How the drum machine works" in docs/specs/03-gear-in-the-world.md.
 
@@ -66,11 +67,11 @@ var mode: int = HITS
 var selected: Vector2i = NO_HIT
 ## Whether a held voice rolls.
 var roll: bool = false
-var pager: BarPager = BarPager.new()
-var writer: BeatWriter = BeatWriter.new()
-var knobs: DrumKnobs = DrumKnobs.new()
+var pager: BarPager
+var writer: BeatWriter
+var knobs: DrumKnobs
 ## What is held down right now, by the pointer or the computer keyboard.
-var live: LiveKeys = LiveKeys.new()
+var live: LiveKeys
 ## What the pointer does to the step pads.
 var step_hand: StepHand
 var body: DrumBody
@@ -93,8 +94,13 @@ var _kits: Array[Kit] = []
 var _actions: Dictionary[StringName, Callable] = {}
 
 
-func _init() -> void:
-	super()
+## `plays` is the song player it plays: `Music` if none is given.
+func _init(plays: SongPlayer = null) -> void:
+	super(plays)
+	pager = BarPager.new(music)
+	writer = BeatWriter.new(music)
+	knobs = DrumKnobs.new(music)
+	live = LiveKeys.new(music)
 	gear_name = NAME
 	reach = 2.5
 	var edge: float = DrumBody.TABLE.z / 2.0
@@ -127,7 +133,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	Music.song_loaded.connect(_on_song_loaded)
+	music.song_loaded.connect(_on_song_loaded)
 
 
 func _process(_delta: float) -> void:
@@ -164,7 +170,7 @@ func hint() -> String:
 ## The indices of the song's drum tracks, in the song's order: voice 0 is the
 ## first of them.
 func tracks() -> Array[int]:
-	return Music.song.drum_tracks()
+	return music.song.drum_tracks()
 
 
 ## The red button empties every voice.
@@ -267,9 +273,9 @@ func _press(pressed: GearPart) -> void:
 			knobs.turn(track(), pressed.index)
 	match pressed.id:
 		"play":
-			Music.set_playing(not Music.playing)
+			music.set_playing(not music.playing)
 		"record":
-			Music.recording = not Music.recording
+			music.recording = not music.recording
 		"clear":
 			_clear()
 		"follow":
@@ -283,7 +289,7 @@ func _press(pressed: GearPart) -> void:
 		"roll":
 			_toggle_roll()
 		"fill":
-			Music.set_fill(true)
+			music.set_fill(true)
 	var button: GearButton = pressed as GearButton
 	if button != null and pressed.kind == PAGE:
 		button.flash(0.6)
@@ -296,7 +302,7 @@ func _release(released: GearPart) -> void:
 		VOICE:
 			_stop(POINTER)
 	if released.id == "fill":
-		Music.set_fill(false)
+		music.set_fill(false)
 
 
 ## Along a row, the pointer slides from step pad to step pad.
@@ -357,7 +363,7 @@ func _part_for(action: StringName) -> String:
 ## the number keys that show one thing on the pads.
 func _held_keys(event: InputEvent) -> bool:
 	if event.is_action(Controls.FILL_HOLD) and not event.is_echo():
-		Music.set_fill(event.is_pressed())
+		music.set_fill(event.is_pressed())
 		_hold_while(Controls.FILL_HOLD, event.is_pressed(), "fill")
 		return true
 	for index: int in Controls.HIT_MODES.size():
@@ -461,13 +467,13 @@ func _play(what: Variant, index: int) -> void:
 	choose_voice(index)
 	if not roll:
 		live.start(what, found[index], Note.DRUM_PITCH, stamp())
-	elif Music.roll_on(found[index], stamp()):
+	elif music.roll_on(found[index], stamp()):
 		_rolls[what] = found[index]
 
 
 func _stop(what: Variant) -> void:
 	if _rolls.has(what):
-		Music.roll_off(_rolls[what])
+		music.roll_off(_rolls[what])
 		_rolls.erase(what)
 	live.stop(what)
 
@@ -485,7 +491,7 @@ func _let_go() -> void:
 		_stop(what)
 	live.release_all()
 	let_go_of_everything()
-	Music.set_fill(false)
+	music.set_fill(false)
 	step_hand.let_go()
 	_armed_until = 0
 	pager.sets_length = false
@@ -499,8 +505,8 @@ func _let_go() -> void:
 
 func _build_actions() -> void:
 	_actions = {
-		Controls.PLAY_TOGGLE: func() -> void: Music.set_playing(not Music.playing),
-		Controls.RECORD: func() -> void: Music.recording = not Music.recording,
+		Controls.PLAY_TOGGLE: func() -> void: music.set_playing(not music.playing),
+		Controls.RECORD: func() -> void: music.recording = not music.recording,
 		Controls.ROLL_LATCH: _toggle_roll,
 		Controls.ROLL_SLOWER: _step_rate.bind(-1),
 		Controls.ROLL_FASTER: _step_rate.bind(1),
@@ -528,8 +534,8 @@ func _build_dials() -> void:
 	var kit: PickDial = PickDial.new(
 		"Kit",
 		kit_names,
-		func() -> int: return kit_names().find(Music.song.kit),
-		func(picked: int) -> void: Music.apply_kit(_kits[picked])
+		func() -> int: return kit_names().find(music.song.kit),
+		func(picked: int) -> void: music.apply_kit(_kits[picked])
 	)
 	(part("kit") as GearKnob).dial = kit
 	var whole: Dictionary[String, String] = {
@@ -537,7 +543,7 @@ func _build_dials() -> void:
 	}
 	for id: String in whole:
 		var knob: GearKnob = part(id) as GearKnob
-		knob.dial = ParamDial.new(Music.param_info(whole[id]), Music.GLOBAL)
+		knob.dial = ParamDial.new(music.param_info(whole[id]), SongPlayer.GLOBAL, music)
 		knob.tint = Gear.ACCENT
 	(part("kit") as GearKnob).tint = Gear.WARN
 
@@ -545,17 +551,17 @@ func _build_dials() -> void:
 func _toggle_mute(index: int) -> void:
 	var found: Array[int] = tracks()
 	if index < found.size():
-		Music.set_mute(found[index], not Music.is_muted(found[index]))
+		music.set_mute(found[index], not music.is_muted(found[index]))
 
 
 func _toggle_solo(index: int) -> void:
 	var found: Array[int] = tracks()
 	if index < found.size():
-		Music.set_solo(found[index], not Music.is_solo(found[index]))
+		music.set_solo(found[index], not music.is_solo(found[index]))
 
 
 func _step_rate(by: int) -> void:
-	Music.set_param("roll_rate", Music.get_param("roll_rate") + by)
+	music.set_param("roll_rate", music.get_param("roll_rate") + by)
 
 
 ## Softer or harder: ghost, plain, accent.

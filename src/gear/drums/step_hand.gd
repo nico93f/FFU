@@ -10,7 +10,8 @@ extends RefCounted
 ## (a drag). While the pads show one value of every hit (`DrumMachine.mode`)
 ## a press steps that value instead and takes nothing away.
 ##
-## It writes through the machine's `BeatWriter`, and so through `Music`.
+## It writes through the machine's `BeatWriter`, and so through its song
+## player.
 
 ## A press shorter than this takes a hit away; a longer one only chooses it.
 const HOLD_MSEC: int = 350
@@ -52,7 +53,7 @@ func _init(machine: DrumMachine) -> void:
 ## A step pad goes down.
 func press(pad: GearPart) -> void:
 	var at: Vector2i = _machine.place_of(pad)
-	if at.y >= Music.song.length:
+	if at.y >= _machine.music.song.length:
 		return
 	var writer: BeatWriter = _machine.writer
 	var note: Note = writer.hit(at.x, at.y)
@@ -179,8 +180,8 @@ func let_go() -> void:
 ## loop is not there to play it.
 func hear(at: Vector2i, always: bool = false) -> void:
 	var note: Note = _machine.writer.hit(at.x, at.y)
-	if note != null and (always or not Music.playing):
-		Music.preview_note(at.x, note.pitch, note.velocity)
+	if note != null and (always or not _machine.music.playing):
+		_machine.music.preview_note(at.x, note.pitch, note.velocity)
 
 
 ## What a drag or the wheel changes on a pad.

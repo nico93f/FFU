@@ -23,6 +23,10 @@ extends Node3D
 ##   guests on their spots and the ones dropped in gone, and gravity is
 ##   normal.
 ##
+## N loads the next song into the song of where the player is (`music_at`):
+## the party's, or in the studio the studio's. Y drops nobody in where guests
+## are kept out (`guests_kept_out`).
+##
 ## None of this is the game. It is here for trying things out.
 
 ## The most things in the room at once.
@@ -83,10 +87,16 @@ var start: Array[Array] = START
 ## How high the floor is at a point (x and z), if it is not flat: a function
 ## of the two. Whoever makes the sandbox says, before it enters the tree.
 var ground: Callable = Callable()
+## The song that is heard at a point of the world: a function of the point
+## that returns a `SongPlayer`. Not valid: `Music` everywhere.
+var music_at: Callable = Callable()
+## Whether guests are kept out of where a point of the world is (the
+## studio): a function of the point. Not valid: nowhere.
+var guests_kept_out: Callable = Callable()
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## The song file `next_song` loaded last.
-var _song: String = ""
+## The song file `next_song` loaded last, for each song player.
+var _songs: Dictionary[SongPlayer, String] = {}
 
 
 func _init(of: Player) -> void:
@@ -150,7 +160,7 @@ func new_thing(id: StringName = &"") -> Thing:
 ## itself a free spot on the dance floor and walks there. Null if there is no
 ## crowd or it has as many dropped-in guests as it may have.
 func new_alien() -> Alien:
-	if crowd == null or crowd.invited() >= GUESTS_MOST:
+	if crowd == null or crowd.invited() >= GUESTS_MOST or _guests_kept_out():
 		return null
 	var facing: Basis = player.body.global_transform.basis
 	var at: Vector3 = player.global_position - facing.z * GUEST_AHEAD
@@ -177,29 +187,38 @@ func lift_off() -> void:
 	Liftoff.toggle(MOMENT_BARS)
 
 
-## Load the song after the one that is playing, in the folder's alphabetical
-## order, and after the last the first again. The loop goes on playing if it
-## was, from the top of the new song. Returns the file it loaded, or "".
+## Load the song after the one that is playing where the player is, in the
+## folder's alphabetical order, and after the last the first again. The loop
+## goes on playing if it was, from the top of the new song. Returns the file
+## it loaded, or "".
 func next_song() -> String:
 	var files: PackedStringArray = Song.list_files(songs)
 	if files.is_empty():
 		return ""
+	var music: SongPlayer = music_here()
 	# The one that is playing is the one this loaded last, or else the one
 	# called what the song is called.
-	var now: int = files.find(_song)
+	var now: int = files.find(_songs.get(music, ""))
 	if now < 0:
-		var wanted: String = Song.file_name(Music.song.name)
+		var wanted: String = Song.file_name(music.song.name)
 		for index: int in files.size():
 			if files[index].get_file().get_basename() == wanted:
 				now = index
 	if now < 0:
-		now = files.find(Music.DEFAULT_SONG)
+		now = files.find(music.first_song)
 	for step: int in files.size():
 		var next: String = files[(now + 1 + step) % files.size()]
-		if Music.open_song(next):
-			_song = next
+		if music.open_song(next):
+			_songs[music] = next
 			return next
 	return ""
+
+
+## The song that is heard where the player is.
+func music_here() -> SongPlayer:
+	if music_at.is_valid():
+		return music_at.call(player.global_position)
+	return Music
 
 
 ## Everything back where it started: the things that were here at the start
@@ -223,15 +242,24 @@ func hint() -> String:
 		weight = "L  come down (%d bars left)" % ceili(Liftoff.bars_left())
 		pull = "none"
 	var guests: String = "Y  new alien"
+	# Q and Z are the laptop's, the party's: not held in the studio.
+	var held: String = "hold Q  effect      hold Z  filter      "
 	if crowd != null and crowd.invited() >= GUESTS_MOST:
 		guests = "Y  no more aliens"
+	elif _guests_kept_out():
+		guests = "Y  no aliens in here"
+		held = ""
 	return (
 		(
 			"T  new thing      %s      G  gravity: %s      %s\n"
-			+ "hold Q  effect      hold Z  filter      N  next song      H  put everything back"
+			+ "%sN  next song      H  put everything back"
 		)
-		% [guests, pull, weight]
+		% [guests, pull, weight, held]
 	)
+
+
+func _guests_kept_out() -> bool:
+	return guests_kept_out.is_valid() and guests_kept_out.call(player.global_position)
 
 
 func _lay_out() -> void:

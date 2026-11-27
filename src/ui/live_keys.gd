@@ -8,8 +8,9 @@ extends RefCounted
 ## tracks: A the kick, S the snare, D the clap, and so on up to K.
 ##
 ## It is behind a switch (`on`), since those keys do other things otherwise.
-## What is played goes through `Music.note_on` and `note_off`, so it is
-## recorded when record is on. The pads at the ends of the panel's rows play
+## What is played goes through `note_on` and `note_off` of its song player
+## (`music`: `Music` unless another is given), so it is recorded when record
+## is on. The pads at the ends of the panel's rows play
 ## through here too (`start`, `stop`).
 
 ## Semitones above the C of the octave being played, by key.
@@ -40,11 +41,17 @@ var on: bool = false:
 ## Counts every time something goes down or comes up, so that whatever shows
 ## what is held knows when to look again.
 var changes: int = 0
+## The song player it plays.
+var music: SongPlayer
 
 ## The notes each thing that is down started, as (track, pitch). The things
 ## are keys of the computer keyboard, and anything else that plays through
 ## here under a name of its own, such as a pad of the panel.
 var _down: Dictionary[Variant, Array] = {}
+
+
+func _init(plays: SongPlayer = null) -> void:
+	music = plays if plays != null else Music
 
 
 ## The letter of the key that plays a pitch, or "" if none does. `base` is
@@ -78,11 +85,11 @@ func start(what: Variant, track: int, pitch: int, velocity: int, chord: int = 0)
 	if _down.has(what):
 		return
 	var pitches: PackedInt32Array = PackedInt32Array([pitch])
-	if chord > 0 and not Music.song.tracks[track].is_drum():
-		pitches = Music.song.key.chord(pitch, chord)
+	if chord > 0 and not music.song.tracks[track].is_drum():
+		pitches = music.song.key.chord(pitch, chord)
 	var sounding: Array[Vector2i] = []
 	for each: int in pitches:
-		if Music.note_on(track, each, velocity):
+		if music.note_on(track, each, velocity):
 			sounding.append(Vector2i(track, each))
 	_down[what] = sounding
 	changes += 1
@@ -91,7 +98,7 @@ func start(what: Variant, track: int, pitch: int, velocity: int, chord: int = 0)
 ## It comes back up.
 func stop(what: Variant) -> void:
 	for played: Vector2i in _down.get(what, []):
-		Music.note_off(played.x, played.y)
+		music.note_off(played.x, played.y)
 	_down.erase(what)
 	changes += 1
 
@@ -112,9 +119,9 @@ func release_all() -> void:
 
 ## The track and pitch a key plays, or (-1, 0) if it plays nothing.
 func _note_for(key: Key, base: int) -> Vector2i:
-	var tracks: Array[Track] = Music.song.tracks
-	if not tracks[Music.selected].is_drum():
-		return Vector2i(Music.selected, mini(base + SEMITONES[key], Note.MAX_PITCH))
+	var tracks: Array[Track] = music.song.tracks
+	if not tracks[music.selected].is_drum():
+		return Vector2i(music.selected, mini(base + SEMITONES[key], Note.MAX_PITCH))
 	var drum: int = DRUM_KEYS.find(key)
 	for index: int in tracks.size():
 		if tracks[index].is_drum():

@@ -1,12 +1,13 @@
 class_name DrumLights
 extends Node
-## Lights the drum machine every frame from `Music` and the song: the grid
+## Lights the drum machine every frame from its song player and the song
+## (the machine's `music`, the party's or the studio's): the grid
 ## from what is written, from which step is playing and from how loud each
 ## voice is right now; the buttons from what is switched on; the knobs from
 ## what they turn; and what the whole object throws into the room.
 ##
 ## A pad's light is what is written. Whether a voice is heard
-## (`Music.is_audible`) and how loud it is (`Music.level`) come from the
+## (`is_audible`) and how loud it is (`level`) come from the
 ## engine, so a hit that the dice left out does not flash and a muted row
 ## goes grey.
 
@@ -69,10 +70,10 @@ func _process(delta: float) -> void:
 	var tracks: Array[int] = _machine.tracks()
 	_pulse = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 110.0)
 	_first = _machine.pager.first_step()
-	_playing = Music.step - _first if Music.playing else -1
+	_playing = _machine.music.step - _first if _machine.music.playing else -1
 	_fill_from = DrumBody.COLUMNS
-	if Music.fill_held():
-		_fill_from -= int(Music.get_param("fill_length"))
+	if _machine.music.fill_held():
+		_fill_from -= int(_machine.music.get_param("fill_length"))
 	for voice: int in DrumBody.VOICES:
 		if voice < tracks.size():
 			_light_voice(voice, tracks[voice])
@@ -131,10 +132,10 @@ static func hit_glow(velocity: int) -> float:
 
 ## One voice: its row of steps, the pad that plays it, its mute and solo.
 func _light_voice(voice: int, track_index: int) -> void:
-	var song: Song = Music.song
+	var song: Song = _machine.music.song
 	var track: Track = song.tracks[track_index]
-	var audible: bool = Music.is_audible(track_index)
-	var level: float = Music.level(track.id)
+	var audible: bool = _machine.music.is_audible(track_index)
+	var level: float = _machine.music.level(track.id)
 	var tint: Color = vivid(track.color) if audible else MUTED
 	var chosen: bool = voice == _machine.voice
 	var mode: int = _machine.mode
@@ -168,10 +169,10 @@ func _light_voice(voice: int, track_index: int) -> void:
 		live_glow = 0.12
 	live.light(tint.lerp(Color.WHITE, clampf(level * 0.55, 0.0, 0.7)), live_glow)
 	_ink(_body.names[voice], live_glow > 0.2)
-	var muted: bool = Music.is_muted(track_index)
+	var muted: bool = _machine.music.is_muted(track_index)
 	_body.mutes[voice].light(Gear.WARN if muted else Color.WHITE, 1.5 if muted else 0.07)
 	_ink(_body.mute_marks[voice], muted)
-	var solo: bool = Music.is_solo(track_index)
+	var solo: bool = _machine.music.is_solo(track_index)
 	_body.solos[voice].light(SOLO if solo else Color.WHITE, 1.6 if solo else 0.07)
 	_ink(_body.solo_marks[voice], solo)
 
@@ -214,11 +215,11 @@ func _light_running() -> void:
 
 
 func _light_buttons() -> void:
-	var beat: float = 1.0 - Music.beat_phase
+	var beat: float = 1.0 - _machine.music.beat_phase
 	var pager: BarPager = _machine.pager
-	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if Music.playing else 0.18)
-	var recording: float = 1.4 + beat * 1.4 if Music.playing else 1.2
-	_button("record").light(Gear.RECORD, recording if Music.recording else 0.18)
+	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if _machine.music.playing else 0.18)
+	var recording: float = 1.4 + beat * 1.4 if _machine.music.playing else 1.2
+	_button("record").light(Gear.RECORD, recording if _machine.music.recording else 0.18)
 	_button("clear").light(Gear.WARN, 1.3 if _machine.is_armed() else 0.12)
 	pager.light(_body.bars, _button(BarPager.LENGTH_ID), pager.bar())
 	_button("follow").light(Gear.GO, 0.95 if pager.follow else 0.1)
@@ -228,8 +229,8 @@ func _light_buttons() -> void:
 	var rolling: bool = _machine.is_rolling()
 	_button("roll").light(Gear.ACCENT, (1.1 if _machine.roll else 0.12) + (1.2 if rolling else 0.0))
 	var filling: float = 0.25
-	if Music.fill_held():
-		filling = 1.4 + beat * 0.8 + (1.2 if Music.filling else 0.0)
+	if _machine.music.fill_held():
+		filling = 1.4 + beat * 0.8 + (1.2 if _machine.music.filling else 0.0)
 	_button("fill").light(FILL, filling)
 	for index: int in _body.modes.size():
 		_body.modes[index].light(FIELD_COLORS[index], 1.2 if _machine.mode == index else 0.16)
@@ -239,7 +240,7 @@ func _light_buttons() -> void:
 
 func _light_knobs() -> void:
 	var track: int = _machine.track()
-	var color: Color = Music.song.tracks[track].color
+	var color: Color = _machine.music.song.tracks[track].color
 	for slot: int in _body.knobs.size():
 		var dial: Dial = _machine.knobs.dial(track, slot)
 		_body.knobs[slot].dial = dial
@@ -254,8 +255,8 @@ func _light_room(tracks: Array[int], delta: float) -> void:
 	var mixed: Color = Color.BLACK
 	var loud: float = 0.0
 	for voice: int in mini(tracks.size(), DrumBody.VOICES):
-		var track: Track = Music.song.tracks[tracks[voice]]
-		var level: float = Music.level(track.id)
+		var track: Track = _machine.music.song.tracks[tracks[voice]]
+		var level: float = _machine.music.level(track.id)
 		mixed += track.color * level
 		loud += level
 		_meters[voice] = maxf(level, _meters[voice] - METER_FALL * delta)
@@ -268,7 +269,7 @@ func _light_room(tracks: Array[int], delta: float) -> void:
 	_body.glow.light_energy = minf(loud, 1.5) * THROW
 	_body.under.light_color = _glow
 	_body.under.light_energy = 0.25 + minf(loud, 1.5) * THROW_UNDER
-	var kick: float = Music.level(Track.KICK)
+	var kick: float = _machine.music.level(Track.KICK)
 	GearLook.light(_body.strip, Gear.ACCENT.lerp(Color.WHITE, kick * 0.6), 0.9 + kick * 5.0)
 
 

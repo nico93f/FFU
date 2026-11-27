@@ -17,7 +17,8 @@ extends Node
 ## On foot, the number keys hold them (`Controls.DECK`), and Q and Z the
 ## glitch and the filter, read as held keys so that letting go anywhere lets
 ## go. Seated, at the booth or at an instrument, they do nothing here: there
-## the keys are the gear's, and the laptop holds its own.
+## the keys are the gear's, and the laptop holds its own. Nor in the studio
+## (`out_of_reach`), where the party is not heard.
 ##
 ## Docs: "As built by package D" in docs/specs/05-cartridges.md.
 
@@ -83,6 +84,9 @@ const Z_KEY: StringName = &"z"
 
 ## The player: on foot the keys are read, seated they are not.
 var player: Player = null
+## Where the keys on foot do not reach the party's effects (the studio): a
+## function of a point of the world. Not valid: nowhere.
+var out_of_reach: Callable = Callable()
 
 ## Who holds each effect.
 var _holders: Dictionary[StringName, Array] = {}
@@ -200,6 +204,8 @@ static func key_of(effect: StringName) -> String:
 
 ## The line of hints for the keys on foot.
 func hint() -> String:
+	if player != null and _out_of_reach():
+		return "the laptop's effects are the party's: not in here"
 	var parts: PackedStringArray = PackedStringArray()
 	for effect: StringName in IDS:
 		parts.append("%s %s" % [key_of(effect), label_of(effect).to_lower()])
@@ -209,7 +215,7 @@ func hint() -> String:
 ## On foot, the number keys, Q and Z hold what they hold for as long as they
 ## are down.
 func _read_feet() -> void:
-	var on_foot: bool = player != null and not player.seated
+	var on_foot: bool = player != null and not player.seated and not _out_of_reach()
 	for index: int in IDS.size():
 		var down: bool = on_foot and Input.is_action_pressed(Controls.DECK[index])
 		if down:
@@ -223,6 +229,10 @@ func _read_feet() -> void:
 			hold(pair[0], pair[2])
 		else:
 			let_go(pair[0], pair[2])
+
+
+func _out_of_reach() -> bool:
+	return out_of_reach.is_valid() and out_of_reach.call(player.global_position)
 
 
 ## The filter closes while it is held, and opens to where it was when it is

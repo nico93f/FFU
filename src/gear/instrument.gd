@@ -36,6 +36,11 @@ extends Focusable
 ## every note of the instrument's own tracks away (`wipes`), and any other
 ## press, any other key, or leaving stands it down.
 ##
+## The song. An instrument plays and writes the song of the place it stands
+## in: `music`, the song player it was made with (`Music`, the party's, unless
+## another is handed to `new`, as the studio does). Everything it and its
+## parts read, light themselves by, play and change is that player's.
+##
 ## Tests and screenshot runs. `point_of("step:3")` is where a part is on the
 ## screen, to send a real mouse event to. `tools/shot.sh --input` reaches it
 ## as `tap=keyboard/step:3`: the instrument's `gear_name`, a slash, the part.
@@ -64,6 +69,9 @@ class View:
 		steady = held_steady
 
 
+## The song player it plays: `Music`, or the one it was made with. It does
+## not change afterwards.
+var music: SongPlayer
 ## What tests and screenshot runs call this instrument: `keyboard`.
 var gear_name: String = ""
 var focused: bool = false
@@ -98,7 +106,8 @@ var _shift_key: bool = false
 var _ctrl_key: bool = false
 
 
-func _init() -> void:
+func _init(plays: SongPlayer = null) -> void:
+	music = plays if plays != null else Music
 	add_to_group(CAPTURE_GROUP)
 
 
@@ -135,6 +144,8 @@ func add_part(part: GearPart, onto: Node3D, at: Vector3) -> GearPart:
 	_parts[part.id] = part
 	if part is WipeButton:
 		wipe = part
+		# A song that came from anywhere else leaves nothing to ask about.
+		music.song_loaded.connect(wipe.disarm)
 	return part
 
 
@@ -159,7 +170,7 @@ func wipes() -> Array[int]:
 func wipe_question() -> String:
 	var titles: PackedStringArray = PackedStringArray()
 	for track: int in wipes():
-		titles.append(Music.song.tracks[track].title.to_upper())
+		titles.append(music.song.tracks[track].title.to_upper())
 	if titles.size() < 2:
 		return "WIPE %s?" % " ".join(titles)
 	var last: String = titles[titles.size() - 1]
@@ -408,7 +419,7 @@ func _wipe_key(event: InputEvent) -> bool:
 ## takes every note of the instrument's tracks away, and nothing else.
 func _push_wipe() -> void:
 	if wipe.push():
-		Music.clear_tracks(wipes())
+		music.clear_tracks(wipes())
 		_wiped()
 
 

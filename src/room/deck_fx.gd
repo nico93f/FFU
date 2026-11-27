@@ -7,7 +7,8 @@ extends CanvasLayer
 ## doing as it is heard, so the picture comes and goes with the sound.
 ##
 ## Hidden, and free, while nothing is going. It respects `PostFx.steady`:
-## over an instrument it keeps the picture still and only colours it.
+## over an instrument it keeps the picture still and only colours it. In the
+## studio (`PostFx.away`) the party's effects do not show at all.
 
 const SHADER: Shader = preload("res://src/room/shaders/deck.gdshader")
 ## Over the room's own pass, under the HUD (`Hud.LAYER`).
@@ -57,6 +58,8 @@ func _process(delta: float) -> void:
 		&"echo": maxf(Music.deck(&"echo"), Music.deck(&"throw") * 0.6),
 		&"freeze": Music.deck(&"freeze"),
 	}
+	for name: StringName in values:
+		values[name] *= 1.0 - PostFx.away
 	var going: bool = false
 	for value: float in values.values():
 		going = going or value > NOTHING

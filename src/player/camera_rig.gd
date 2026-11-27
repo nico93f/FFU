@@ -129,8 +129,11 @@ func _process(delta: float) -> void:
 		target.view_yaw = yaw
 	_see_through_the_player()
 	# The lens breathes with the kick and pulls wide while the effect is held,
-	# unless the view is to be held steady.
-	var breathing: float = Music.level(&"kick") * KICK_FOV + Music.fx * FX_FOV + _speed_fov
+	# unless the view is to be held steady, or the camera is away from the
+	# party (`PostFx.away`, in the studio).
+	var party: float = 1.0 - PostFx.away
+	var music: float = (Music.level(&"kick") * KICK_FOV + Music.fx * FX_FOV) * party
+	var breathing: float = music + _speed_fov
 	camera.fov = _fov + breathing * (1.0 - _steady)
 	PostFx.steady = _steady
 
