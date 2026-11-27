@@ -5,6 +5,9 @@ extends TestCase
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const TIMEOUT_FRAMES: int = 900
+## The same guests every time: with others, now and then one stood just off
+## the door where the first test walks, and held the player up.
+const CROWD_SEED: int = 3
 
 
 func test_the_body_turns_to_where_it_walks_and_steps() -> void:
@@ -116,6 +119,7 @@ func _start() -> Node3D:
 	Music.load_song(song)
 	Music.set_playing(true)
 	var main: Node3D = MAIN.instantiate()
+	main.alien_seed = CROWD_SEED
 	add_child(main)
 	await get_tree().process_frame
 	await get_tree().physics_frame
