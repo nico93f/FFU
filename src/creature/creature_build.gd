@@ -69,6 +69,11 @@ class Wobbler:
 	## What sits on its end, if anything.
 	var end: Node3D = null
 	var end_offset: Vector3 = Vector3.ZERO
+	## What else rides on its end (something worn: a hat on an antenna, a
+	## lens on an eye stalk), each so far from the tip. They keep their own
+	## turn; only where they are follows the tip.
+	var riders: Array[Node3D] = []
+	var rider_offsets: Array[Vector3] = []
 
 
 var recipe: CreatureRecipe
@@ -90,6 +95,15 @@ var mouth: MeshInstance3D = null
 var mouth_size: Vector3
 ## Everything whose glow `Creature.set_glow` sets.
 var glowing: Array[GeometryInstance3D] = []
+## For what it wears (`ItemFit`), in the head's space: its antennae, its eye
+## stalks and its trunk, if it has them; its nose (a button or a cone) and
+## where a nose is or would be on the face; its ears or horns.
+var antennae: Array[Wobbler] = []
+var stalks: Array[Wobbler] = []
+var trunk: Wobbler = null
+var nose: MeshInstance3D = null
+var nose_at: Vector3 = Vector3.ZERO
+var ears: Array[MeshInstance3D] = []
 
 
 func _init(from: CreatureRecipe, onto: Node3D) -> void:
@@ -127,6 +141,7 @@ func _build() -> void:
 	_build_arms()
 	_build_face()
 	_build_extras()
+	ItemFit.new(self).dress()
 
 
 func _blob(
@@ -293,6 +308,7 @@ func _build_face() -> void:
 				stalk.end = eye
 				stalk.end_offset = stalk.out * radius * 0.5
 				wobblers.append(stalk)
+				stalks.append(stalk)
 				continue
 			_:
 				direction = _facing(middle * recipe.eye_spread, recipe.eye_height)
@@ -305,12 +321,14 @@ func _build_face() -> void:
 	if not eyes_on_face:
 		under = 0.25
 	var dark: Color = recipe.eye_dark
+	nose_at = _on(face, _facing(0.0, under))
 	if recipe.nose == CreatureRecipe.Nose.BUTTON:
 		var button: MeshInstance3D = _blob(
 			CreatureRecipe.Shape.BALL, Vector3.ONE * recipe.nose_size, recipe.accent
 		)
 		button.position = _on(face, _facing(0.0, under))
 		head.add_child(button)
+		nose = button
 		under -= recipe.nose_size / half_width * 0.6 + 0.1
 	elif recipe.nose == CreatureRecipe.Nose.CONE:
 		var cone: MeshInstance3D = _blob(
@@ -323,6 +341,7 @@ func _build_face() -> void:
 		cone.position = _on(face, out) + out * recipe.nose_size * 0.55
 		cone.rotation.x = -PI / 2.0 + under
 		head.add_child(cone)
+		nose = cone
 		under -= recipe.nose_size / half_width * 0.4 + 0.1
 	elif recipe.nose == CreatureRecipe.Nose.TRUNK:
 		var trunk: Wobbler = Wobbler.new()
@@ -337,6 +356,7 @@ func _build_face() -> void:
 		trunk.sway = 0.8
 		trunk.wag = 0.12
 		wobblers.append(trunk)
+		self.trunk = trunk
 		under -= 0.3
 	if recipe.mouth > 0.0:
 		# A dark ball sunk most of the way into the face: what shows of it is
@@ -362,6 +382,7 @@ func _build_face() -> void:
 			horn.position = _on(face, out) + out * recipe.ear_size * 0.45
 			horn.rotation.z = -side * 0.6
 			head.add_child(horn)
+			ears.append(horn)
 		elif recipe.ears == CreatureRecipe.Ears.BALLS:
 			var ear: MeshInstance3D = _blob(
 				CreatureRecipe.Shape.BALL,
@@ -371,6 +392,7 @@ func _build_face() -> void:
 			var out: Vector3 = Vector3(side, 0.9, 0.0).normalized()
 			ear.position = _on(face, out) + out * recipe.ear_size * 0.2
 			head.add_child(ear)
+			ears.append(ear)
 
 
 func _build_extras() -> void:
@@ -396,6 +418,7 @@ func _build_extras() -> void:
 		head.add_child(bobble)
 		antenna.end = bobble
 		wobblers.append(antenna)
+		antennae.append(antenna)
 	if recipe.tail > 0.0:
 		var tail: Wobbler = Wobbler.new()
 		tail.noodle = _noodle(recipe.color_of(recipe.segments[0].paint))

@@ -53,14 +53,16 @@ layout(set = 0, binding = 4, std430) restrict readonly buffer Parts {
 	vec4 v[];
 } parts;
 
-// The MultiMeshes: balls, pills, boxes, drums, noodles, eyes. An instance is
-// twenty floats: three rows of its transform, its colour, its custom data.
+// The MultiMeshes: balls, pills, boxes, drums, noodles, eyes, and the rings
+// of what is worn. An instance is twenty floats: three rows of its
+// transform, its colour, its custom data.
 layout(set = 0, binding = 5, std430) restrict writeonly buffer Balls { vec4 v[]; } balls;
 layout(set = 0, binding = 6, std430) restrict writeonly buffer Pills { vec4 v[]; } pills;
 layout(set = 0, binding = 7, std430) restrict writeonly buffer Boxes { vec4 v[]; } boxes;
 layout(set = 0, binding = 8, std430) restrict writeonly buffer Drums { vec4 v[]; } drums;
 layout(set = 0, binding = 9, std430) restrict writeonly buffer Noodles { vec4 v[]; } noodles;
 layout(set = 0, binding = 10, std430) restrict writeonly buffer Eyes { vec4 v[]; } eyes;
+layout(set = 0, binding = 11, std430) restrict writeonly buffer Rings { vec4 v[]; } rings;
 
 // The clock, read from `DanceClock` once a frame (see `FarCrowd._clock`).
 layout(push_constant, std430) uniform Params {
@@ -857,9 +859,12 @@ void put(int kind, int index, mat4x3 t, vec4 color, vec4 custom) {
 	} else if (kind == 4) {
 		noodles.v[o] = rows[0]; noodles.v[o + 1] = rows[1]; noodles.v[o + 2] = rows[2];
 		noodles.v[o + 3] = color; noodles.v[o + 4] = custom;
-	} else {
+	} else if (kind == 5) {
 		eyes.v[o] = rows[0]; eyes.v[o + 1] = rows[1]; eyes.v[o + 2] = rows[2];
 		eyes.v[o + 3] = color; eyes.v[o + 4] = custom;
+	} else {
+		rings.v[o] = rows[0]; rings.v[o + 1] = rows[1]; rings.v[o + 2] = rows[2];
+		rings.v[o + 3] = color; rings.v[o + 4] = custom;
 	}
 }
 

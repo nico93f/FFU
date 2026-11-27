@@ -74,6 +74,13 @@ func footprint() -> Vector2:
 		top += recipe.antenna_length * 0.8 + recipe.bobble
 	if recipe.ears == CreatureRecipe.Ears.HORNS:
 		top += recipe.ear_size * 0.6
+	# And whatever it wears: a top hat, a halo over its antennae.
+	for node: Node in find_children("*", "GeometryInstance3D", true, false):
+		var part: GeometryInstance3D = node as GeometryInstance3D
+		var look: Variant = part.get_instance_shader_parameter(CreatureParts.FINISH)
+		if look != null and float(look) > 0.5:
+			var up: float = part.global_transform.basis.get_scale().y * 0.5
+			top = maxf(top, part.global_position.y - middle.y + up)
 	return Vector2(half * 2.0, top + head * 0.05)
 
 

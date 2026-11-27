@@ -284,8 +284,57 @@ static func _describe() -> KitParams:
 	shape.number(&"swagger", "swagger", 0.0, 3.5, "", "swagger", "Waddle from foot to foot.")
 	shape.number(&"twitchy", "twitchy", 0.1, 3.5, "", "twitchy", "How often it looks elsewhere.")
 
+	shape.group("Items")
+	for place: int in Item.PLACES:
+		_describe_item(shape, place)
+
 	shape.defaults_from(plain)
 	return shape
+
+
+## The parameters of one of the places for something worn (`Item`): which
+## item, its finish, its colours, its pattern and its size, named `item_1`,
+## `item_1_finish`... The maker draws them from `ItemRanges`, not
+## `CreatureRanges`, so they name no entry here.
+static func _describe_item(shape: KitParams, place: int) -> void:
+	var called: String = "item_%d" % (place + 1)
+	var fields: Array[Array] = [
+		[&"kind", "", "item %d" % (place + 1), "Something it wears, fitted to its body."],
+		[&"finish", "_finish", "finish", "Plain, a pattern, metal, shiny, glowing, neon, lights."],
+		[&"colour", "_colour", "colour", "Its colour."],
+		[&"second", "_second", "second colour", "A pattern's other colour, a pompom, lenses."],
+		[&"pattern", "_pattern", "pattern", "For a pattern finish."],
+		[&"size", "_size", "size", "Against its usual size for this body."],
+	]
+	for field: Array in fields:
+		var name: StringName = StringName(called + field[1])
+		var param: KitParam
+		match field[0]:
+			&"kind":
+				param = shape.pick(name, field[2], Item.Kind, "", field[3])
+			&"finish":
+				param = shape.pick(name, field[2], Item.Finish, "", field[3])
+			&"pattern":
+				param = shape.pick(name, field[2], Item.Pattern, "", field[3])
+			&"size":
+				var limits: Vector2 = Item.SIZE_LIMITS
+				param = shape.number(name, field[2], limits.x, limits.y, "x usual", "", field[3])
+			_:
+				param = shape.colour(name, field[2], "", field[3])
+		param.via(_read_item.bind(place, field[0]), _write_item.bind(place, field[0]))
+
+
+static func _read_item(recipe: CreatureRecipe, place: int, field: StringName) -> Variant:
+	var item: Item = recipe.worn[place] if place < recipe.worn.size() else Item.new()
+	return item.get(field)
+
+
+static func _write_item(
+	recipe: CreatureRecipe, value: Variant, place: int, field: StringName
+) -> void:
+	while recipe.worn.size() <= place:
+		recipe.worn.append(Item.new())
+	recipe.worn[place].set(field, value)
 
 
 ## The arms' segment, counted down from the head.

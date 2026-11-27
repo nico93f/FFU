@@ -4,11 +4,16 @@
 //   COLOR            tint (rgb) and glow (a)
 //   INSTANCE_CUSTOM  taper, split, the colour below the split (packed in one
 //                    number, see `FarAlien.pack`) and facets.
+// A part of something worn has no split: below -2 there is its finish and
+// spin instead (`FarAlien.worn_code`), and its second colour is where the
+// colour below the split would be. Rings are drawn with this too.
 // A far alien takes all of the crowd's glow and is never see-through. Keep
 // the look in step with `creature_blob`.
 shader_type spatial;
 
 global uniform float crowd_glow;
+
+#include "res://src/creature/shaders/item_finish.gdshaderinc"
 // A tint for seeing which aliens the card draws (`FarCrowd.mark`); white
 // leaves them as they are.
 uniform vec3 mark : source_color = vec3(1.0);
@@ -17,6 +22,8 @@ varying float height;
 varying vec3 place;
 varying flat vec4 tint_glow;
 varying flat vec4 more;
+varying flat vec3 part_size;
+varying flat float worn;
 
 // A colour packed in one number, eight bits a channel as it is written down
 // (sRGB), back to what the shader works in (linear), as `source_color` does.
@@ -28,6 +35,15 @@ vec3 unpack(float packed) {
 
 void vertex() {
 	float taper = INSTANCE_CUSTOM.x;
+	// A worn part: its finish, and how many whirls it turns.
+	float code = -INSTANCE_CUSTOM.y - 2.0;
+	worn = 0.0;
+	if (code >= 0.0) {
+		float turns = floor(code / 64.0) - 8.0;
+		worn = code - 64.0 * floor(code / 64.0);
+		wear_spin(turns, MODEL_MATRIX, VERTEX, NORMAL);
+		part_size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	}
 	height = VERTEX.y;
 	place = VERTEX;
 	float reach = dot(NORMAL.xz, VERTEX.xz);
@@ -65,4 +81,16 @@ void fragment() {
 		lit *= 1.0 + facets * (1.0 - smoothstep(0.0, 0.07, to_edge)) - facets * (0.5 - height) * 0.6;
 	}
 	EMISSION = colour * (tint_glow.a + crowd_glow) * lit;
+	if (worn > 0.5) {
+		vec3 albedo;
+		float metal;
+		float rough;
+		vec3 emission;
+		wear_look(worn, tint, tint_low, place, part_size, NORMAL, VIEW, INV_VIEW_MATRIX, lit,
+				tint_glow.a + crowd_glow, albedo, metal, rough, emission);
+		ALBEDO = albedo * mark;
+		METALLIC = metal;
+		ROUGHNESS = rough;
+		EMISSION = emission * mark;
+	}
 }

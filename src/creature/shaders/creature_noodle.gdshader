@@ -13,7 +13,15 @@ instance uniform float glow = 0.3;
 // is there.
 instance uniform float shine = 0.0;
 instance uniform float fade = 1.0;
+// As in `creature_blob`: a part of something it wears, and its finish (a
+// noodle's is in its one colour: no second one).
+instance uniform float finish = 0.0;
 global uniform float crowd_glow;
+
+#include "res://src/creature/shaders/item_finish.gdshaderinc"
+
+varying vec3 place;
+varying flat vec3 part_size;
 
 void vertex() {
 	float along = VERTEX.y + 0.5;
@@ -27,6 +35,8 @@ void vertex() {
 	// The flat ends keep facing along the noodle.
 	NORMAL = abs(NORMAL.y) > 0.5 ? tangent * sign(NORMAL.y) : normalize(out_from);
 	VERTEX = vec3(bow, shape.y * along, 0.0) + out_from * radius;
+	place = vec3(ring.x * 0.5, along - 0.5, ring.y * 0.5);
+	part_size = vec3(shape.z * 2.0, shape.y, shape.z * 2.0);
 }
 
 void fragment() {
@@ -41,4 +51,16 @@ void fragment() {
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = tint * (glow + crowd_glow * shine) * (0.62 + 0.38 * up + rim * 0.5);
+	if (finish > 0.5) {
+		vec3 albedo;
+		float metal;
+		float rough;
+		vec3 emission;
+		wear_look(finish, tint, tint, place, part_size, NORMAL, VIEW, INV_VIEW_MATRIX,
+				0.62 + 0.38 * up + rim * 0.5, glow + crowd_glow * shine, albedo, metal, rough, emission);
+		ALBEDO = albedo;
+		METALLIC = metal;
+		ROUGHNESS = rough;
+		EMISSION = emission;
+	}
 }

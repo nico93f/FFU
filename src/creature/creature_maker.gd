@@ -31,6 +31,9 @@ static func random(seed: int, ranges: CreatureRanges = null) -> CreatureRecipe:
 	recipe.pace = _in(rng, ranges.pace)
 	recipe.swagger = _in(rng, ranges.swagger)
 	recipe.twitchy = _in(rng, ranges.twitchy)
+	# What it wears comes from dice of its own, after everything else: the
+	# body is what the seed always gave.
+	recipe.worn = ItemMaker.random(seed)
 	return recipe
 
 

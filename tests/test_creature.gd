@@ -63,9 +63,14 @@ func test_a_recipe_survives_being_written_down() -> void:
 		# Text does not keep the last digit of every number.
 		if before[key] is float:
 			near(after[key], before[key], 0.000001, key)
-		elif key != "segments":
+		elif key != "segments" and key != "worn":
 			eq(after[key], before[key], key)
 	eq(back.segments.size(), recipe.segments.size(), "with its body")
+	# Seed 77 wears two things: they come back too, sizes to the text's digits.
+	eq(back.worn.size(), recipe.worn.size(), "and what it wears")
+	for index: int in mini(back.worn.size(), recipe.worn.size()):
+		eq(back.worn[index].kind, recipe.worn[index].kind, "item %d" % index)
+		near(back.worn[index].size, recipe.worn[index].size, 0.000001, "its size")
 	for index: int in recipe.segments.size():
 		check(
 			back.segments[index].size.is_equal_approx(recipe.segments[index].size),

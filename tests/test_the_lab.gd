@@ -66,6 +66,34 @@ func test_its_controls_change_the_alien_and_undo_takes_it_back() -> void:
 	await _close()
 
 
+func test_it_puts_any_item_in_any_finish_on_the_alien() -> void:
+	await _open()
+	await _click("group=items")
+	await _click("alien:item_1=crown")
+	await _click("alien:item_1_finish=glowing")
+	await _click("alien:item_2=shades")
+	await _click("alien:item_2_finish=pattern")
+	await _click("alien:item_2_pattern=leopard")
+	await _frame()
+	var worn: Array[Item] = Item.worn_of(_lab.stage.alien.recipe.worn)
+	eq(worn.size(), 2, "the alien on the stage wears two things")
+	eq(worn[0].kind, Item.Kind.CROWN, "a crown")
+	eq(worn[0].finish, Item.Finish.GLOWING, "that glows")
+	eq(worn[1].pattern, Item.Pattern.LEOPARD, "and leopard shades")
+	var on: int = 0
+	for node: Node in _lab.stage.alien.find_children("*", "GeometryInstance3D", true, false):
+		var look: Variant = (node as GeometryInstance3D).get_instance_shader_parameter(
+			CreatureParts.FINISH
+		)
+		if look != null and float(look) > 0.5:
+			on += 1
+	check(on > 5, "built on it (%d parts)" % on)
+	await _click("alien:item_1=none")
+	await _frame()
+	eq(Item.worn_of(_lab.stage.alien.recipe.worn).size(), 1, "and taken off again")
+	await _close()
+
+
 func test_a_recipe_is_made_rolled_and_picked_from_a_sheet() -> void:
 	await _open()
 	await _click("page=recipe")

@@ -25,6 +25,8 @@ const SKIN: StringName = &"skin"
 const SHINE: StringName = &"shine"
 const FADE: StringName = &"fade"
 const FACETS: StringName = &"facets"
+const FINISH: StringName = &"finish"
+const SPIN: StringName = &"spin"
 ## How much a box's edges are picked out, so that it reads as a box where
 ## nothing lights it but its own glow.
 const BOX_FACETS: float = 0.35
@@ -42,8 +44,16 @@ const THINNEST: float = 0.4
 ## full stretch.
 const NOODLE_BOUNDS: AABB = AABB(Vector3(-1.5, -0.3, -1.5), Vector3(3.0, 3.6, 3.0))
 
+## A ring (a hoop, a halo) fills the same unit box across as a ball, and is
+## this thick: as thin as a hoop earring, stretched up and down to be
+## thicker.
+const RING_TUBE: float = 0.07
+const RING_AROUND: int = 36
+const RING_TUBE_AROUND: int = 10
+
 static var _meshes: Dictionary[int, Mesh] = {}
 static var _noodle_mesh: Mesh = null
+static var _ring_mesh: Mesh = null
 static var _materials: Dictionary[Shader, ShaderMaterial] = {}
 
 
@@ -72,6 +82,48 @@ static func blob(
 		made.set_instance_shader_parameter(TINT_LOW, low)
 		made.set_instance_shader_parameter(SPLIT, split - 0.5)
 	return made
+
+
+## A part of something worn (`ItemFit`): a blob of a shape, or with `ring`
+## a ring lying flat (its hole up), painted in an item's colours and finish.
+## `second` paints it in the item's second colour (a pompom, a band) and
+## swaps the two for a pattern. It turns `spin` whirls about its own up axis
+## with the music (`wear_clock`), on the graphics card.
+static func worn(
+	shape: CreatureRecipe.Shape,
+	size: Vector3,
+	item: Item,
+	glow: float,
+	second: bool = false,
+	taper: float = 0.0,
+	spin: float = 0.0,
+	ring: bool = false
+) -> MeshInstance3D:
+	var made: MeshInstance3D = blob(
+		shape, size, item.second if second else item.colour, glow, taper
+	)
+	if ring:
+		made.mesh = ring_mesh()
+	made.set_instance_shader_parameter(TINT_LOW, item.colour if second else item.second)
+	made.set_instance_shader_parameter(FINISH, look(item))
+	if spin != 0.0:
+		made.set_instance_shader_parameter(SPIN, spin)
+	return made
+
+
+## A noodle that is part of something worn, in the item's colour and finish.
+static func worn_noodle(item: Item, glow: float) -> MeshInstance3D:
+	var made: MeshInstance3D = noodle(item.colour, glow)
+	made.set_instance_shader_parameter(FINISH, look(item))
+	return made
+
+
+## An item's finish and pattern as the shaders take them
+## (`shaders/item_finish.gdshaderinc`): the finish plus one, plus eight
+## times the pattern for a pattern finish. 0 is a part of the body.
+static func look(item: Item) -> float:
+	var pattern: int = item.pattern if item.finish == Item.Finish.PATTERN else 0
+	return float(item.finish + 1 + 8 * pattern)
 
 
 ## A noodle, to be laid between two points with `bend` every frame.
@@ -143,6 +195,39 @@ static func eye(
 	# the angle it covers.
 	made.set_instance_shader_parameter(PUPIL, cos(asin(clampf(pupil, 0.05, 0.95))))
 	return made
+
+
+## The ring's mesh: a thin torus lying flat, as wide as the unit box.
+static func ring_mesh() -> Mesh:
+	if _ring_mesh != null:
+		return _ring_mesh
+	var points: PackedVector3Array = PackedVector3Array()
+	var normals: PackedVector3Array = PackedVector3Array()
+	var indices: PackedInt32Array = PackedInt32Array()
+	var middle: float = 0.5 - RING_TUBE
+	for step: int in RING_AROUND + 1:
+		var around: float = TAU * step / RING_AROUND
+		var out: Vector3 = Vector3(cos(around), 0.0, sin(around))
+		for tube_step: int in RING_TUBE_AROUND + 1:
+			var turn: float = TAU * tube_step / RING_TUBE_AROUND
+			var normal: Vector3 = out * cos(turn) + Vector3.UP * sin(turn)
+			points.append(out * middle + normal * RING_TUBE)
+			normals.append(normal)
+	var across: int = RING_TUBE_AROUND + 1
+	for step: int in RING_AROUND:
+		for tube_step: int in RING_TUBE_AROUND:
+			var a: int = step * across + tube_step
+			var b: int = a + across
+			indices.append_array([a, a + 1, b, b, a + 1, b + 1])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_ring_mesh = mesh
+	return mesh
 
 
 static func _blob_mesh(shape: CreatureRecipe.Shape) -> Mesh:

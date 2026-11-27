@@ -24,7 +24,7 @@ The user asked for this on 2026-11-27: "I have a few ideas for future iterations
 - **Needs first:** nothing.
 - **Clashes with:** any running package in the creature kit or the crowd.
 - **The user's answers** (2026-11-27), to how dressed a crowd is, whether items are things, and how rarity shows: "most aliens bare, items physical, rarity shown by finish".
-- **State:** spec written, `docs/specs/09-cosmetics.md` (P1 items on bodies, P2 items as things); not started.
+- **State:** spec written, `docs/specs/09-cosmetics.md` (P1 items on bodies, P2 items as things). P1 built on its branch (2026-11-27): ten items in seven finishes on near and far aliens, the player, the line-up and the lab (`src/creature/item*.gd`; "As built by package P1"). P2 not started.
 
 #### User proposal and ideas to kickoff
 

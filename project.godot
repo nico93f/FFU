@@ -59,3 +59,7 @@ crowd_glow={
 "type": "float",
 "value": 0.0
 }
+wear_clock={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

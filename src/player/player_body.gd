@@ -18,6 +18,11 @@ const SHOE: Color = TRIM
 ## How high the top of the booth's stool is.
 const STOOL: float = 0.5
 
+## What the player wears (`Item`): nothing, unless something says otherwise
+## before the body is made. `--player-wear=TOP_HAT:METALLIC` on the command
+## line (`tools/shot.sh --arg player-wear=top_hat:metallic`) puts that on.
+static var wearing: Array[Item] = _from_command_line()
+
 
 ## Seated at the booth, the hands hover over the groovebox and tap on
 ## alternate steps of the song.
@@ -90,4 +95,30 @@ static func design() -> CreatureRecipe:
 	made.bounce = 1.2
 	made.floppy = 1.3
 	made.swagger = 1.0
+	for item: Item in wearing:
+		made.worn.append(item.copy())
 	return made
+
+
+## Items from words: "TOP_HAT:METALLIC", several joined by commas. A finish
+## left out is plain.
+static func wearing_from(words: String) -> Array[Item]:
+	var found: Array[Item] = []
+	for one: String in words.to_upper().split(",", false):
+		var parts: PackedStringArray = one.split(":")
+		if Item.Kind.has(parts[0]):
+			var how: String = parts[1] if parts.size() > 1 else "SOLID"
+			var made: Item = ItemMaker.make(Item.Kind[parts[0]], Item.Finish.get(how, 0), 3)
+			# A pattern's name is that pattern.
+			if Item.Pattern.has(how):
+				made.finish = Item.Finish.PATTERN
+				made.pattern = Item.Pattern[how]
+			found.append(made)
+	return found
+
+
+static func _from_command_line() -> Array[Item]:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--player-wear="):
+			return wearing_from(arg.trim_prefix("--player-wear="))
+	return []
