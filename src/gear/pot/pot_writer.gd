@@ -4,11 +4,15 @@ extends RefCounted
 ## (`GrooveBook`) into the eight drum tracks, puts a feel and a kit on them,
 ## brings blobs in and out, and says what the drums are playing now.
 ##
-## Everything it writes lands on the next bar line, never in the middle of a
-## bar: it is handed over (`SongPlayer.hand_over`), all eight drum tracks at
-## once. A change made while one is on its way calls that one off and goes
-## instead, or, if it is already landing, goes on the bar line after. While
-## the loop is stopped it lands at once.
+## When what it writes is heard is the player's choice (`at_once`, the pot's
+## NOW and BAR switch). NOW, the default: at once, written into the tracks
+## where they are, so the new groove is picked up at the same place in the
+## bar from the next step on, as a drum machine jumps to another pattern in
+## time. BAR: on the next bar line, never in the middle of a bar: it is
+## handed over (`SongPlayer.hand_over`), all eight drum tracks at once; a
+## change made while one is on its way calls that one off and goes instead,
+## or, if it is already landing, goes on the bar line after; while the loop
+## is stopped it lands at once.
 ##
 ## Bringing a blob in or out is a mute, and is at once: a slap is heard. The
 ## mutes are the player's, whatever is on its way: a landing never changes
@@ -22,8 +26,8 @@ extends RefCounted
 ## the drum machine shows; whatever the drum machine changes, the pot shows
 ## as the beat's own, until BUSY is turned and the pot writes again.
 
-## Something of the pot's has been heard taking over: `blobs` has a bit for
-## each blob whose notes it brought.
+## Something of the pot's has been heard taking over (or, NOW, has been
+## written): `blobs` has a bit for each blob whose notes it brought.
 signal landed(blobs: int)
 
 ## What a blob's drums are playing, besides a BUSY of 1 to 5.
@@ -43,6 +47,14 @@ var levels: PackedInt32Array = PackedInt32Array([3, 3, 3, 3])
 var level: int = 3
 ## Which of the three feels (`GrooveBook.FEEL_NAMES`).
 var feel: int = 0
+## Whether a change is heard at once (NOW) or on the next bar line (BAR).
+## Kept while the game runs. Switching to NOW with a change on its way
+## brings it in at once.
+var at_once: bool = true:
+	set(on):
+		at_once = on
+		if on:
+			_send()
 
 ## What is still to be handed over: the blobs whose notes are written again
 ## (a bit each), whether the feel goes too, the kit to put on ("" none), and
@@ -249,7 +261,7 @@ func drums_empty() -> bool:
 ## on its way is called off and goes along, unless it is landing; then this
 ## goes when it has landed.
 func _send() -> void:
-	if not _anything_due():
+	if not _anything_due() and not (at_once and _flight >= 0):
 		return
 	if _flight >= 0:
 		if not music.cancel_hand_over(_flight):
@@ -262,6 +274,9 @@ func _send() -> void:
 			_tempo_due = _flight_tempo
 		_flight = -1
 		_flight_notes = 0
+	if at_once:
+		_write_now()
+		return
 	var source: Song = _staged()
 	var settings: PackedStringArray = PackedStringArray()
 	if _feel_due:
@@ -294,10 +309,7 @@ func _staged() -> Song:
 	var written: GrooveBook = book()
 	if not _kit_due.is_empty():
 		_put_kit(source, drums, Kit.find(_kit_due))
-	var steps: int = GrooveBook.STEPS
-	for track: int in drums:
-		steps = maxi(steps, ceili(source.tracks[track].length / 16.0) * Song.STEPS_PER_BAR)
-	steps = mini(steps, Song.MAX_STEPS)
+	var steps: int = _groove_steps(source)
 	for blob: int in BLOBS:
 		if _notes_due & (1 << blob) == 0 or written == null:
 			continue
@@ -318,6 +330,71 @@ func _staged() -> Song:
 		source.tempo = _tempo_due
 	source.update_length()
 	return source
+
+
+## NOW: what is due, written into the song where it plays. The notes go in
+## step by step, each step whole (a step that keeps a hit never plays
+## empty), heard from the next step the engine has not read yet; the
+## playhead goes on where it is. The mutes are not touched.
+func _write_now() -> void:
+	var written: GrooveBook = book()
+	if not _kit_due.is_empty():
+		var kit: Kit = Kit.find(_kit_due)
+		if kit != null:
+			music.apply_kit(kit)
+	if _tempo_due > 0.0:
+		music.set_param("tempo", _tempo_due)
+	if _feel_due and written != null:
+		music.set_param("swing", written.swings[feel])
+		for track: int in music.song.drum_tracks():
+			var late: float = written.lates[feel].get(music.song.tracks[track].id, 0.0)
+			if not is_equal_approx(music.get_param("offset", track), late):
+				music.set_param("offset", late, track)
+	var brought: int = _notes_due if written != null else 0
+	if brought != 0:
+		var steps: int = _groove_steps(music.song)
+		for blob: int in BLOBS:
+			if brought & (1 << blob) == 0:
+				continue
+			for track: int in tracks_of(blob):
+				var drum: StringName = music.song.tracks[track].id
+				_rewrite(track, written.notes(levels[blob], drum, steps), steps)
+	_notes_due = 0
+	_feel_due = false
+	_kit_due = ""
+	_tempo_due = 0.0
+	_stale = true
+	landed.emit(brought)
+
+
+## One drum track made to play exactly these notes over `steps` steps,
+## changing only the steps that differ.
+func _rewrite(track: int, wanted: Array[Note], steps: int) -> void:
+	var drum: Track = music.song.tracks[track]
+	if drum.length != steps:
+		music.set_track_length(track, steps)
+	var by_step: Dictionary[int, Note] = {}
+	for note: Note in wanted:
+		by_step[note.step] = note
+	for note: Note in drum.notes.duplicate():
+		if not by_step.has(note.step):
+			music.remove_note(track, note.step)
+	for step: int in by_step:
+		var note: Note = by_step[step]
+		if not note.same_as(drum.note_at(step)):
+			music.put_note(
+				track, step, Note.DRUM_PITCH, note.velocity, 1, note.chance, note.nudge, note.repeat
+			)
+
+
+## How long the pot writes the drums: its two bars, or as long as the drums
+## already are if they are longer (the two bars again and again), in whole
+## bars.
+static func _groove_steps(song: Song) -> int:
+	var steps: int = GrooveBook.STEPS
+	for track: int in song.drum_tracks():
+		steps = maxi(steps, ceili(song.tracks[track].length / 16.0) * Song.STEPS_PER_BAR)
+	return mini(steps, Song.MAX_STEPS)
 
 
 static func _put_kit(source: Song, drums: Array[int], kit: Kit) -> void:

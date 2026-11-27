@@ -18,9 +18,10 @@ extends Instrument
 ## - FEEL (STRAIGHT, BOUNCY, LAZY), STYLE, KIT, PLAY, the FILL mushroom to
 ##   hold, and the red button that wipes the drums.
 ##
-## Whatever changes a groove, the feel or the kit lands on the next bar line
-## (`PotWriter`). The studio's drum machine plays the same eight tracks: the
-## two are a pair.
+## Whatever changes a groove, the feel, the style or the kit is heard at
+## once (NOW), picked up where the bar is, or on the next bar line (BAR),
+## as the switch on the left wing says (`PotWriter`). The studio's drum
+## machine plays the same eight tracks: the two are a pair.
 
 const NAME: String = "pot"
 const BLOB: StringName = &"blob"
@@ -32,6 +33,12 @@ const BUSY_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
 const FEEL_KEY: Key = KEY_Z
 const STYLE_KEY: Key = KEY_X
 const KIT_KEY: Key = KEY_C
+## The switch for when a change is heard (`PotWriter.at_once`): its two
+## halves, and the key that flips it.
+const LANDS: StringName = &"lands"
+const LANDS_NAMES: Array[String] = ["NOW", "BAR"]
+const LANDS_KEY: Key = KEY_B
+const LANDS_KEY_NAME: String = "B"
 ## How far the pointer is dragged up or down on a blob for one step of its
 ## BUSY, in pixels.
 const DRAG_STEP: float = 36.0
@@ -86,7 +93,7 @@ func hint() -> String:
 		return "A S D F  slap      1-5  busy      Enter  fill      Tab  back to the pot      E  leave"
 	return (
 		"slap a blob  in, out      drag it  its busy      1-5  busy      hold A S D F + 1-5"
-		+ "      Z X C  feel style kit      Space  play      Enter  fill      E  leave"
+		+ "      Z X C  feel style kit      B  now, bar      Space  play      Enter  fill      E  leave"
 	)
 
 
@@ -140,6 +147,8 @@ func _press(pressed: GearPart) -> void:
 			writer.choose_feel(pressed.index)
 		STYLE:
 			writer.choose_style(pressed.index)
+		LANDS:
+			writer.at_once = pressed.index == 0
 	match pressed.id:
 		"play":
 			toggle_play()
@@ -217,6 +226,11 @@ func _typed(key: InputEventKey) -> bool:
 		if key.pressed and not key.echo:
 			turn_busy(busy + 1)
 			poke(body.knob)
+		return true
+	if code == LANDS_KEY:
+		if key.pressed and not key.echo:
+			writer.at_once = not writer.at_once
+			poke(body.lands[0 if writer.at_once else 1])
 		return true
 	if code in [FEEL_KEY, STYLE_KEY, KIT_KEY]:
 		if key.pressed and not key.echo:
