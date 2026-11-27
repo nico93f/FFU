@@ -1,0 +1,22 @@
+{
+  "name": "Lo-fi ride",
+  "for": "cymbal",
+  "group": "ride",
+  "rarity": "common",
+  "params": {
+    "level": 0.13,
+    "echo": 0,
+    "reverb": 0.15,
+    "vel_amp": 0.75,
+    "decay": 2.2,
+    "tone": 2500,
+    "high_cut": 9000,
+    "metal": 0.05,
+    "ping": 0.32,
+    "ping_pitch": 2800,
+    "ping_decay": 1.8,
+    "tick": 0.55,
+    "swell": 0.0,
+    "darken": 0.6
+  }
+}

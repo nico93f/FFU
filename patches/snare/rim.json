@@ -1,6 +1,8 @@
 {
   "name": "Rim",
   "for": "snare",
+  "group": "rim",
+  "rarity": "common",
   "params": {
     "level": 0.45,
     "echo": 0,

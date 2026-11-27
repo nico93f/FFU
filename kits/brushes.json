@@ -1,0 +1,15 @@
+{
+  "name": "Brushes",
+  "group": "lofi",
+  "rarity": "uncommon",
+  "patches": {
+    "kick": "Feather kick",
+    "snare": "Brush swish",
+    "clap": "Brush slap",
+    "hat": "Hat foot",
+    "open_hat": "Dusty open hat",
+    "tom": "Dusty tom",
+    "perc": "Shaker",
+    "cymbal": "Jazz ride"
+  }
+}

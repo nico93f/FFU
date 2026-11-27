@@ -1,0 +1,16 @@
+{
+  "name": "Chip hat",
+  "for": "hat",
+  "group": "hat",
+  "rarity": "rare",
+  "params": {
+    "level": 0.3,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.03,
+    "tone": 9000,
+    "high_cut": 18000,
+    "metal": 0
+  }
+}

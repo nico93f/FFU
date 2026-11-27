@@ -1,0 +1,15 @@
+{
+  "name": "Chip",
+  "group": "chip",
+  "rarity": "rare",
+  "patches": {
+    "kick": "Chip kick",
+    "snare": "Chip snare",
+    "clap": "Tight clap",
+    "hat": "Chip hat",
+    "open_hat": "Chip open hat",
+    "tom": "Laser tom",
+    "perc": "Blip",
+    "cymbal": "Crash"
+  }
+}

@@ -54,7 +54,7 @@ pub use deck::{DECK_AT_REST, DECK_VALUE_COUNT, DECK_VALUES};
 pub use engine::Engine;
 pub use handover::{HANDOVERS, HandoverId, HandoverState};
 pub use params::{
-    ClapParam, Curve, DRUM_TRACKS, GlobalParam, HatParam, KickParam, Kind, ParamSpec, SnareParam,
-    SynthParam, TRACK_TABLE, TRACKS, TrackInfo,
+    ClapParam, Curve, CymbalParam, DRUM_TRACKS, GlobalParam, HatParam, KickParam, Kind, ParamSpec,
+    SnareParam, SynthParam, TRACK_TABLE, TRACKS, TrackInfo,
 };
 pub use synth::VOICES;

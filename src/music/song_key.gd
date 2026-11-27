@@ -39,6 +39,20 @@ const SCALE_LABELS: Dictionary[String, String] = {
 }
 const NOTE_NAMES: Array[String] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 const NOTES_PER_OCTAVE: int = 12
+## The seven letters, and the pitch class of each without a sharp or flat.
+const LETTERS: Array[String] = ["C", "D", "E", "F", "G", "A", "B"]
+const NATURALS: Array[int] = [0, 2, 4, 5, 7, 9, 11]
+## A pentatonic scale's chords are those of the seven-note scale it is cut
+## from: see `harmony_intervals`.
+const PARENT: Dictionary[String, String] = {
+	"major_pentatonic": "major", "minor_pentatonic": "minor"
+}
+## Scales that read best with flats when sharps and flats come out even
+## (E flat minor rather than D sharp minor, but F sharp major).
+const FLAT_LEANING: Array[String] = ["minor", "dorian", "phrygian", "harmonic_minor"]
+
+## `spelled()` for each key it has been asked of, by root and scale.
+static var _spellings: Dictionary[String, PackedStringArray] = {}
 
 ## The pitch class of the root: 0 for C up to 11 for B.
 var root: int = 0
@@ -139,3 +153,89 @@ func chord(root_pitch: int, size: int = TRIAD) -> PackedInt32Array:
 
 func same_as(other: SongKey) -> bool:
 	return other != null and root == other.root and scale == other.scale
+
+
+# --- harmony: the seven chords and their letters ---
+
+
+## The seven-note scale the key's chords are built from, as semitones above
+## the root: the scale itself, or for a pentatonic one the scale it is cut
+## from (major or minor), so that every key has seven chords.
+func harmony_intervals() -> Array:
+	return SCALES[PARENT.get(scale, scale)]
+
+
+## The seven notes of `harmony_intervals` spelled as a musician writes them
+## in this key: one letter each, with the sharps or flats of its key
+## signature. F major is F G A Bb C D E; F sharp major has an E sharp.
+func spelled() -> PackedStringArray:
+	var key_name: String = "%d %s" % [root, scale]
+	if _spellings.has(key_name):
+		return _spellings[key_name]
+	var intervals: Array = harmony_intervals()
+	var best: PackedStringArray = PackedStringArray()
+	var best_cost: int = 1000000
+	var flats_first: bool = PARENT.get(scale, scale) in FLAT_LEANING
+	for first: int in LETTERS.size():
+		var lift: int = _accidental(root, first)
+		if absi(lift) > 1:
+			continue
+		var names: PackedStringArray = PackedStringArray()
+		var cost: int = 0
+		var flats: int = 0
+		for degree: int in intervals.size():
+			var letter: int = (first + degree) % LETTERS.size()
+			var shift: int = _accidental(root + int(intervals[degree]), letter)
+			cost += absi(shift) + (10 if absi(shift) > 1 else 0)
+			flats += 1 if shift < 0 else 0
+			names.append(LETTERS[letter] + _sign(shift))
+		# Even: the flats win for a minor-ish key, the sharps for the rest.
+		var even_pick: bool = (flats > 0) == flats_first
+		if cost < best_cost or (cost == best_cost and even_pick):
+			best = names
+			best_cost = cost
+	_spellings[key_name] = best
+	return best
+
+
+## The name of a pitch as it is written in this key: a note of the key by
+## its letter (Bb in F major, A# in B major), any other with the key's own
+## leaning (sharps in a sharp key, flats in a flat one).
+func spell(pitch: int) -> String:
+	var intervals: Array = harmony_intervals()
+	var within: int = posmod(pitch - root, NOTES_PER_OCTAVE)
+	var at: int = intervals.find(within)
+	var names: PackedStringArray = spelled()
+	if at >= 0:
+		return names[at]
+	var flat_key: bool = "".join(names).contains("b")
+	if flat_key:
+		var above: int = intervals.find(posmod(within + 1, NOTES_PER_OCTAVE))
+		if above >= 0:
+			return _lowered(names[above])
+	var below: int = intervals.find(posmod(within - 1, NOTES_PER_OCTAVE))
+	if below >= 0:
+		return _raised(names[below])
+	return note_name(pitch)
+
+
+## How far a pitch class is from a letter's natural note, -6 to 5.
+static func _accidental(pitch: int, letter: int) -> int:
+	return posmod(pitch - NATURALS[letter] + 6, NOTES_PER_OCTAVE) - 6
+
+
+static func _sign(shift: int) -> String:
+	return "#".repeat(shift) if shift > 0 else "b".repeat(-shift)
+
+
+## A spelled note a half step lower: Bb from B, Eb from E, F from F#.
+static func _lowered(spelled_note: String) -> String:
+	if spelled_note.ends_with("#"):
+		return spelled_note.left(-1)
+	return spelled_note + "b"
+
+
+static func _raised(spelled_note: String) -> String:
+	if spelled_note.length() > 1 and spelled_note.ends_with("b"):
+		return spelled_note.left(-1)
+	return spelled_note + "#"

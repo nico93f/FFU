@@ -1,0 +1,14 @@
+{
+  "name": "Hat foot",
+  "for": "hat",
+  "params": {
+    "level": 0.95,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.85,
+    "decay": 0.045,
+    "tone": 2800,
+    "high_cut": 7000,
+    "metal": 0.35
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Warehouse",
+  "group": "house",
+  "rarity": "uncommon",
+  "patches": {
+    "kick": "Warehouse kick",
+    "snare": "Warehouse snare",
+    "clap": "Big clap",
+    "hat": "Warehouse hat",
+    "open_hat": "Warehouse open hat",
+    "tom": "Punchy tom",
+    "perc": "Wood block",
+    "cymbal": "Crash"
+  }
+}

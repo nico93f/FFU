@@ -254,6 +254,19 @@ func test_a_kit_changes_all_the_drums_at_once() -> void:
 			var param: String = info["name"]
 			near(Music.get_param(param, index), info["default"], 0.0001, "%s is back" % param)
 
+	# The brush kit, with the ride that was made again: it loads whole, its
+	# ride pings and is heard.
+	var brushes: Kit = Kit.find("Brushes")
+	check(brushes != null and Music.apply_kit(brushes), "the brush kit is put on the drums")
+	var cymbal: int = Music.song.track_index(&"cymbal")
+	eq(Music.song.tracks[cymbal].patch, brushes.patches[&"cymbal"], "with its ride")
+	var ride: Patch = Patch.find(&"cymbal", brushes.patches[&"cymbal"])
+	for param: String in ride.params:
+		near(Music.get_param(param, cymbal), ride.params[param], 0.0001, "the ride's %s" % param)
+	check(Music.get_param("ping", cymbal) > 0.0, "it rings like metal")
+	Music.note_on(cymbal, Note.DRUM_PITCH)
+	check(await _until(func() -> bool: return Music.level(&"cymbal") > 0.0), "and it is heard")
+
 	var broken: Kit = Kit.new()
 	broken.name = "Broken"
 	broken.patches = {&"kick": "No such kick", &"snare": "Rim"}

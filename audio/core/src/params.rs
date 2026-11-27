@@ -358,6 +358,38 @@ track_params! {
 }
 
 track_params! {
+    /// The hat's sound left to ring (its four knobs first, in the same
+    /// places: at the defaults of the rest it is exactly the hat), and what a
+    /// ride or a crash has beyond it: the ring of the struck metal, the
+    /// stick's tick, a wash that blooms after the stick and darkens as it
+    /// fades. See `drums::Cymbal`.
+    pub enum CymbalParam {
+        // The wash: how long it rings, and the band it is kept to.
+        Decay => ParamSpec::exp("decay", "Decay", "amp", (0.01, 6.0, 0.2), "s"),
+        Tone => ParamSpec::exp("tone", "Tone", "tone", (1_000.0, 14_000.0, 7_500.0), "Hz"),
+        HighCut => ParamSpec::exp("high_cut", "High cut", "tone", (2_000.0, 18_000.0, 18_000.0), "Hz"),
+        Metal => ParamSpec::lin("metal", "Metal", "tone", (0.0, 1.0, 0.0), ""),
+        // The ring of the struck metal: a cluster of partials that do not
+        // line up, each beating slowly against a twin, the higher ones
+        // dying sooner. Low it is a bell, high a ride's ping.
+        Ping => ParamSpec::lin("ping", "Ping", "ping", (0.0, 1.0, 0.0), ""),
+        // Where the ping's main partial sits; the others spread from under
+        // half of it to three times it.
+        PingPitch => ParamSpec::exp("ping_pitch", "Ping Hz", "ping", (300.0, 8_000.0, 3_000.0), "Hz"),
+        // How long the main partial rings, to fall by 60 dB.
+        PingDecay => ParamSpec::exp("ping_decay", "Ping D", "ping", (0.1, 10.0, 3.0), "s"),
+        // The stick: a short click of noise on the front.
+        Tick => ParamSpec::lin("tick", "Tick", "strike", (0.0, 1.0, 0.0), ""),
+        // How long the wash takes to bloom after the strike (0 is at once),
+        // and the tick is spread over as long: a brush's bristles land over
+        // a moment, a stick's all at once.
+        Swell => ParamSpec::lin("swell", "Swell", "strike", (0.0, 0.25, 0.0), "s"),
+        // How much darker the wash grows as it fades: its highs die first.
+        Darken => ParamSpec::lin("darken", "Darken", "strike", (0.0, 1.0, 0.0), ""),
+    }
+}
+
+track_params! {
     /// A hand clap: a few quick bursts of noise through a band-pass filter,
     /// the last one ringing out.
     pub enum ClapParam {
@@ -522,8 +554,15 @@ const _: () = {
     assert!(KickParam::COUNT <= MAX_TRACK_PARAMS);
     assert!(SnareParam::COUNT <= MAX_TRACK_PARAMS);
     assert!(HatParam::COUNT <= MAX_TRACK_PARAMS);
+    assert!(CymbalParam::COUNT <= MAX_TRACK_PARAMS);
     assert!(ClapParam::COUNT <= MAX_TRACK_PARAMS);
     assert!(KickParam::Pitch.index() == mix::COUNT);
+    // The cymbal is the hat with more: the hat reads its four from the same
+    // places.
+    assert!(CymbalParam::Decay.index() == HatParam::Decay.index());
+    assert!(CymbalParam::Tone.index() == HatParam::Tone.index());
+    assert!(CymbalParam::HighCut.index() == HatParam::HighCut.index());
+    assert!(CymbalParam::Metal.index() == HatParam::Metal.index());
 };
 
 /// What a track is: the family its patches belong to. Every drum voice is
@@ -581,14 +620,16 @@ impl Kind {
     }
 
     /// The parameters of the kind. A tom is the kick's generator tuned
-    /// higher, an open hat and a cymbal are the hat's left to ring, and the
-    /// percussion voice is the snare's, so those share a table.
+    /// higher, an open hat is the hat's left to ring, and the percussion
+    /// voice is the snare's, so those share a table. The cymbal is the hat's
+    /// with more (its ping, tick, swell and darkening).
     pub fn specs(self) -> &'static [ParamSpec] {
         match self {
             Kind::Kick | Kind::Tom => KickParam::SPECS,
             Kind::Snare | Kind::Perc => SnareParam::SPECS,
             Kind::Clap => ClapParam::SPECS,
-            Kind::Hat | Kind::OpenHat | Kind::Cymbal => HatParam::SPECS,
+            Kind::Hat | Kind::OpenHat => HatParam::SPECS,
+            Kind::Cymbal => CymbalParam::SPECS,
             Kind::Synth => SynthParam::SPECS,
         }
     }

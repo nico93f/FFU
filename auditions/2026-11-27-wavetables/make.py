@@ -38,6 +38,8 @@ from make_songs import kits, patches, pitch  # noqa: E402
 
 BATCH = HERE.name
 LIBRARY = patches()
+# This batch's own sounds, by name: whatever it proposed under them.
+ADOPTED = {json.loads(path.read_text())["name"] for path in (HERE / "patches").glob("*/*.json")}
 KITS = kits()
 DRUMS = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
 STEPS = 16
@@ -88,7 +90,9 @@ def sound(name: str, base: str, **changes) -> dict:
             value = CHOICES[param].index(value)
         params[param] = value
     patch = {"name": name, "for": "synth", "params": params, "base": base, "file": f"patches/synth/{slug(name)}.json"}
-    assert ("synth", name) not in LIBRARY, f"{name} is already the name of one of the game's sounds"
+    # The kept ones went into the game under these names (package A of
+    # iteration 6), so a name may be the game's now: it was this one first.
+    assert ("synth", name) not in LIBRARY or name in ADOPTED, f"{name} is already the name of one of the game's sounds"
     assert ("synth", name) not in NEW_PATCHES, f"two sounds are called {name}"
     NEW_PATCHES[("synth", name)] = patch
     return patch

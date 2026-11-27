@@ -1,0 +1,21 @@
+{
+  "name": "Blip",
+  "for": "perc",
+  "group": "wood",
+  "rarity": "rare",
+  "params": {
+    "level": 0.25,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "pitch": 1200,
+    "sweep": 0,
+    "sweep_time": 0.01,
+    "body": 1,
+    "body_decay": 0.03,
+    "noise": 0,
+    "noise_decay": 0.02,
+    "noise_low": 2000,
+    "noise_high": 9000
+  }
+}

@@ -1,6 +1,8 @@
 {
   "name": "Clave",
   "for": "perc",
+  "group": "wood",
+  "rarity": "common",
   "params": {
     "level": 0.35,
     "echo": 0,

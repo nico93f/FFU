@@ -1,6 +1,8 @@
 {
   "name": "Felt keys",
   "for": "synth",
+  "group": "keys",
+  "rarity": "common",
   "params": {
     "level": 0.22,
     "echo": 0,

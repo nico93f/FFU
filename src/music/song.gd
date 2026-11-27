@@ -53,6 +53,11 @@ var length: int:
 		for track: Track in tracks:
 			track.length = _length
 var key: SongKey = SongKey.new()
+## The song's chords: one a bar, as degrees of `key`, so that a new key
+## moves them with it. What the easy instruments follow on SONG. Change it
+## with `Music.set_progression`; a song file without one has one bar of
+## chord 1.
+var progression: Progression = Progression.new()
 ## Engine parameters of the whole song by name, where they differ from the
 ## engine's defaults. Tempo, swing and length are not in here: they are the
 ## properties above. Change them with `Music.set_param`.
@@ -206,6 +211,12 @@ func read_json(text: String) -> bool:
 	if length != length_read:
 		warnings.append("song: a length of %d is out of range" % length_read)
 	_read_key(data.get("key"))
+	if data.has("progression"):
+		var read: Progression = Progression.read(data["progression"])
+		if read == null:
+			warnings.append('"progression" is not one to four degrees from 0 to 6')
+		else:
+			progression = read
 	_read_params(data.get("params"), params, "params")
 	var listed: Variant = data.get("tracks", [])
 	if not listed is Array:
@@ -232,7 +243,9 @@ func to_json() -> String:
 	var track_texts: PackedStringArray = PackedStringArray()
 	for item: Track in tracks:
 		var own_length: bool = item.length != length
-		if item.patch.is_empty() and item.params.is_empty() and item.is_empty() and not own_length:
+		var plain: bool = item.chord_part == null
+		var bare: bool = item.patch.is_empty() and item.params.is_empty() and item.is_empty()
+		if bare and not own_length and plain:
 			continue
 		var note_texts: PackedStringArray = PackedStringArray()
 		for note: Note in item.notes:
@@ -245,6 +258,8 @@ func to_json() -> String:
 		if not item.patch.is_empty():
 			fields.append('      "patch": %s,' % JSON.stringify(item.patch))
 		fields.append('      "params": %s,' % params_text(item.params, "      "))
+		if not plain:
+			fields.append('      "part": %s,' % JSON.stringify(item.chord_part.to_data()))
 		fields.append('      "notes": [%s]' % ", ".join(note_texts))
 		fields.append("    }")
 		track_texts.append("\n".join(fields))
@@ -257,6 +272,8 @@ func to_json() -> String:
 	lines.append('  "swing": %s,' % number_text(swing))
 	lines.append('  "length": %d,' % length)
 	lines.append('  "key": {"root": %d, "scale": %s},' % [key.root, JSON.stringify(key.scale)])
+	if not progression.is_plain():
+		lines.append('  "progression": %s,' % JSON.stringify(progression.to_array()))
 	lines.append('  "params": %s,' % params_text(params, ""))
 	lines.append('  "tracks": [')
 	lines.append(",\n".join(track_texts))
@@ -366,6 +383,8 @@ func _read_params(source: Variant, into: Dictionary[String, float], where: Strin
 func _read_track(into: Track, entry: Dictionary) -> void:
 	if entry.get("patch") is String:
 		into.patch = entry["patch"]
+	if entry.has("part"):
+		_read_part(into, entry["part"])
 	_read_params(entry.get("params"), into.params, String(into.id))
 	if entry.has("length"):
 		var own: int = roundi(_read_number(entry, "length", into.length, String(into.id)))
@@ -390,6 +409,19 @@ func _read_track(into: Track, entry: Dictionary) -> void:
 		warnings.append("%s: %d notes did not fit and were left out" % [into.id, dropped])
 	if clamped > 0:
 		warnings.append("%s: %d notes were out of range and were put right" % [into.id, clamped])
+
+
+## A track's chord part, from its entry's `"part"`.
+func _read_part(into: Track, data: Variant) -> void:
+	if into.is_drum():
+		warnings.append("%s: a drum track has no chord part" % into.id)
+		return
+	var said: PackedStringArray = PackedStringArray()
+	into.chord_part = ChordPart.from_data(data, said)
+	if into.chord_part == null:
+		warnings.append('%s: "part" is not a chord part' % into.id)
+	for message: String in said:
+		warnings.append("%s: %s" % [into.id, message])
 
 
 ## Whether a note read from `fields` kept the values the file gave it. A drum

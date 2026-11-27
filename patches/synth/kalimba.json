@@ -1,6 +1,8 @@
 {
   "name": "Kalimba",
   "for": "synth",
+  "group": "mallet",
+  "rarity": "common",
   "params": {
     "level": 0.2,
     "echo": 0.2,

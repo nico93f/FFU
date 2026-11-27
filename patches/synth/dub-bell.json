@@ -1,6 +1,8 @@
 {
   "name": "Dub bell",
   "for": "synth",
+  "group": "mallet",
+  "rarity": "uncommon",
   "params": {
     "level": 0.22,
     "echo": 0.55,

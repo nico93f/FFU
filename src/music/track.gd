@@ -46,6 +46,11 @@ var notes: Array[Note] = []
 ## track. Change it with `Music.set_track_length`, or for a song that is not
 ## playing yet with `Song.set_track_length`.
 var length: int = Song.STEPS_PER_BAR
+## What an easy instrument wrote here as roles of the chords, or null: while
+## it follows (`chord_part.following`), the notes are written from it, and
+## written again when the chords change. Given with `Music.set_part`; a
+## synth track only. See `ChordPart`.
+var chord_part: ChordPart = null
 
 ## The same notes by where they start, for `note_at`.
 var _by_cell: Dictionary[int, Note] = {}
@@ -180,19 +185,30 @@ func clear_step(step: int) -> bool:
 	return not found.is_empty()
 
 
+## Take away every note, and the chord part they were written from: the
+## track is empty and plain.
 func clear() -> void:
-	notes.clear()
-	_by_cell.clear()
+	chord_part = null
+	_clear_notes()
+
+
+## Put these notes in place of every note it has, keeping its chord part:
+## for `Music` writing the notes from that part.
+func rewrite(written: Array[Note]) -> void:
+	_clear_notes()
+	for note: Note in written:
+		put(note)
 
 
 ## Becomes what another track of the same kind is: its notes, its sound, its
-## patch label and its length. For building a song in code, and for `Music`
-## when a handover takes over.
+## patch label, its length and its chord part. For building a song in code,
+## and for `Music` when a handover takes over.
 func take(other: Track) -> void:
 	patch = other.patch
 	params = other.params.duplicate()
 	length = other.length
 	clear()
+	chord_part = other.chord_part.copy() if other.chord_part != null else null
 	for note: Note in other.notes:
 		put(note)
 
@@ -203,6 +219,11 @@ func copy() -> Track:
 	twin.chokes = chokes
 	twin.take(self)
 	return twin
+
+
+func _clear_notes() -> void:
+	notes.clear()
+	_by_cell.clear()
 
 
 static func _before(a: Note, b: Note) -> bool:

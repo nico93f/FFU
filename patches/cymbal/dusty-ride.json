@@ -1,6 +1,8 @@
 {
   "name": "Dusty ride",
   "for": "cymbal",
+  "group": "ride",
+  "rarity": "uncommon",
   "params": {
     "level": 0.5,
     "echo": 0,
@@ -9,6 +11,12 @@
     "decay": 1.3,
     "tone": 5200,
     "high_cut": 9500,
-    "metal": 0.75
+    "metal": 0.75,
+    "ping": 0,
+    "ping_pitch": 3000,
+    "ping_decay": 3.0,
+    "tick": 0,
+    "swell": 0,
+    "darken": 0
   }
 }

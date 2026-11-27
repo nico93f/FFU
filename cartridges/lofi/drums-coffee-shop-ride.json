@@ -161,21 +161,27 @@
       "notes": []
     },
     "cymbal": {
-      "patch": "Dusty ride",
+      "patch": "Lo-fi ride",
       "params": {
         "level": 0.5,
         "pan": -0.2,
         "echo": 0,
         "reverb": 0.15,
         "duck": 0,
-        "vel_amp": 0.7,
+        "vel_amp": 0.75,
         "mute": 0,
         "swing": 0,
         "offset": 0,
-        "decay": 1.3,
-        "tone": 5200,
-        "high_cut": 9500,
-        "metal": 0.75
+        "decay": 2.2,
+        "tone": 2500,
+        "high_cut": 9000,
+        "metal": 0.05,
+        "ping": 0.32,
+        "ping_pitch": 2800,
+        "ping_decay": 1.8,
+        "tick": 0.55,
+        "swell": 0,
+        "darken": 0.6
       },
       "notes": [[0, 94], [4, 82], [7, 58, 100, -40], [8, 94], [12, 82], [15, 58, 80, -40], [16, 94], [20, 82], [23, 58, 100, -40], [24, 94], [28, 82], [31, 58, 80, -40]]
     }

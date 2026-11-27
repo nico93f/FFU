@@ -1028,3 +1028,127 @@ fn the_new_feel_does_not_depend_on_block_size() {
     assert!(peak(&whole) > 0.1);
     assert!(whole == chopped, "block size changed the output");
 }
+
+// --- the ride ---
+
+/// A ride with every knob the cymbal has beyond the hat's turned up, its
+/// ping ringing on after its wash.
+fn ride(controls: &Controls, ping: f32, darken: f32) {
+    for (name, value) in [
+        ("reverb", 0.0),
+        ("decay", 2.2),
+        ("tone", 2_500.0),
+        ("high_cut", 9_000.0),
+        ("metal", 0.05),
+        ("ping", ping),
+        ("ping_pitch", 2_800.0),
+        ("ping_decay", 4.0),
+        ("tick", 0.5),
+        ("swell", 0.01),
+        ("darken", darken),
+    ] {
+        set(controls, CYMBAL, name, value);
+    }
+}
+
+fn one_ride_hit(ping: f32, darken: f32, frames: usize) -> Vec<f32> {
+    let controls = Arc::new(Controls::new());
+    ride(&controls, ping, darken);
+    controls.set_step_notes(CYMBAL, 0, &[hit(110)]);
+    controls.set_global(GlobalParam::Length, 64.0);
+    controls.set_playing(true);
+    render(&controls, RATE, frames)
+}
+
+/// How bright a stretch of sound is: the energy of its steps from sample to
+/// sample against its own, which grows with the square of the frequency.
+fn brightness(sound: &[f32]) -> f32 {
+    let steps: f32 = sound
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]).powi(2))
+        .sum();
+    steps / sound.iter().map(|sample| sample * sample).sum::<f32>()
+}
+
+#[test]
+fn a_ride_rings_with_its_ping_and_still_ends_in_exact_silence() {
+    // Four bars at 120 are eight seconds: the ride is over long before the
+    // loop comes round again.
+    let sound = one_ride_hit(0.4, 0.6, BAR * 4);
+    assert!(sound[0] != 0.0, "it starts on the sample it is due");
+    assert_eq!(onsets(&sound), [0], "one hit, then exact silence");
+    assert!(peak(&sound) < 0.9);
+    // The stick's tick: the first two milliseconds have far more in them
+    // than the same ride's without it.
+    let energy = |sound: &[f32]| sound.iter().map(|sample| sample * sample).sum::<f32>();
+    let controls = Arc::new(Controls::new());
+    ride(&controls, 0.4, 0.6);
+    set(&controls, CYMBAL, "tick", 0.0);
+    controls.set_step_notes(CYMBAL, 0, &[hit(110)]);
+    controls.set_playing(true);
+    let untouched = render(&controls, RATE, 960);
+    let (struck, soft) = (energy(&sound[..96]), energy(&untouched[..96]));
+    assert!(
+        struck > soft * 3.0,
+        "a tick on the front: {struck} against {soft}"
+    );
+    // The ping rings on after the wash: the same ride without it is over
+    // sooner, and quieter two seconds in.
+    let rings = |sound: &[f32]| sound.iter().rposition(|sample| *sample != 0.0).unwrap();
+    let washed = one_ride_hit(0.0, 0.6, BAR * 4);
+    assert!(
+        rings(&sound) > rings(&washed),
+        "{} {}",
+        rings(&sound),
+        rings(&washed)
+    );
+    let late = STEP * 16..STEP * 20;
+    let (pinged, plain) = (peak(&sound[late.clone()]), peak(&washed[late]));
+    assert!(
+        pinged > plain * 2.0,
+        "the ping is what is left: {pinged} against {plain}"
+    );
+}
+
+#[test]
+fn a_darkening_wash_loses_its_highs_as_it_fades() {
+    // The wash alone, with and without darkening: alike at the strike,
+    // darker later on.
+    let plain = one_ride_hit(0.0, 0.0, RATE as usize * 2);
+    let dark = one_ride_hit(0.0, 1.0, RATE as usize * 2);
+    let (early, late) = (0..2_400, 24_000..33_600);
+    let (plain_early, dark_early) = (brightness(&plain[early.clone()]), brightness(&dark[early]));
+    let (plain_late, dark_late) = (brightness(&plain[late.clone()]), brightness(&dark[late]));
+    let (plain_fall, dark_fall) = (plain_late / plain_early, dark_late / dark_early);
+    assert!(
+        dark_fall < plain_fall * 0.7,
+        "{dark_early} to {dark_late}, {plain_early} to {plain_late}"
+    );
+}
+
+#[test]
+fn a_ride_does_not_depend_on_block_size() {
+    let played = || {
+        let controls = Arc::new(Controls::new());
+        ride(&controls, 0.5, 0.7);
+        set(&controls, CYMBAL, "swell", 0.03);
+        for step in [0, 3, 4, 6, 8, 11, 12, 14] {
+            controls.set_step_notes(CYMBAL, step, &[hit(60 + step as u8 * 4)]);
+        }
+        controls.set_global(GlobalParam::Length, 16.0);
+        controls.set_playing(true);
+        controls
+    };
+    const FRAMES: usize = 100_000;
+    let whole = render_more(&mut Engine::new(44_100.0, played()), FRAMES);
+    let mut engine = Engine::new(44_100.0, played());
+    let mut chopped = Vec::new();
+    for size in [1, 7, 64, 441, 512, 1_000].into_iter().cycle() {
+        if chopped.len() >= FRAMES {
+            break;
+        }
+        chopped.extend(render_more(&mut engine, size.min(FRAMES - chopped.len())));
+    }
+    assert!(peak(&whole) > 0.05);
+    assert!(whole == chopped, "block size changed the output");
+}

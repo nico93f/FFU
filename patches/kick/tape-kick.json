@@ -1,6 +1,8 @@
 {
   "name": "Tape kick",
   "for": "kick",
+  "group": "kick",
+  "rarity": "common",
   "params": {
     "level": 1,
     "echo": 0,

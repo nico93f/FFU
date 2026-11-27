@@ -1,6 +1,8 @@
 {
   "name": "Dusty tom",
   "for": "tom",
+  "group": "tom",
+  "rarity": "common",
   "params": {
     "level": 0.6,
     "echo": 0,

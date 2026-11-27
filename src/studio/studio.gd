@@ -21,7 +21,11 @@ extends Node3D
 ##   here things keep the world's weight as it was before (`_gravity`).
 ##
 ## Places kept for what comes next (`SHELF`, `TABLES`): see "As built by
-## package C" in docs/specs/05-cartridges.md.
+## package C" in docs/specs/05-cartridges.md. Since iteration 6 the room is
+## three and a half metres deeper, and behind the sofa a row of places waits
+## for the laptop with the song's chords and the four easy instruments
+## (`LAPTOP_AT`, `CHORD_BAR_AT`, `LUG_AT`, `CRANK_AT`, `POT_AT`): see "As built
+## by package B" in docs/specs/08-easy-instruments.md.
 
 ## The song it starts with.
 const SONG: String = "res://songs/empty.json"
@@ -32,7 +36,7 @@ const DRUMS_NAME: String = "studio_drums"
 ## The room inside: from the party wall's outer face to its back wall, and
 ## either side of the middle; its walls are `SHELL` thick.
 const FRONT: float = PartyRoom.HALF_DEPTH + PartyRoom.WALL
-const DEPTH: float = 7.0
+const DEPTH: float = 10.4
 const BACK: float = FRONT + DEPTH
 const SHELL: float = 0.4
 const HALF_WIDTH: float = PartyRoom.STUDIO_FRONT.size.x / 2.0 - SHELL
@@ -69,6 +73,32 @@ const TABLES: Array[Array] = [
 	[Vector3(2.75, 0.0, 19.9), Vector3(1.4, 0.76, 0.7), 0.0],
 ]
 const MONITORS: Array[Vector3] = [Vector3(-4.7, 0.0, 14.1), Vector3(4.7, 0.0, 14.1)]
+
+## The places for iteration 6's gear: the laptop that holds the song's
+## chords in the middle, and the easy instruments either side of it, in a
+## row behind the sofa. Each faces the glass as the keyboard and the drum
+## machine do (turned by `BACK_ROW_TURN`), so that whoever plays it looks out
+## over the room at the party. A place is where the instrument's origin goes
+## (on the floor, in its middle); it may take `PLACE` of floor round it
+## (across, and from its far edge to its near edge), and its player stands
+## within `STAND` of its near edge (+Z), with room for the camera behind
+## them before the back wall. The keys' instruments are on the left, beside
+## the keyboard's side of the room; the drums' on the right, behind the drum
+## machine, its pair.
+const LAPTOP_AT: Vector3 = Vector3(0.0, 0.0, 21.8)
+const CHORD_BAR_AT: Vector3 = Vector3(-2.3, 0.0, 21.8)
+const LUG_AT: Vector3 = Vector3(-4.5, 0.0, 21.8)
+const CRANK_AT: Vector3 = Vector3(2.3, 0.0, 21.8)
+const POT_AT: Vector3 = Vector3(4.5, 0.0, 21.8)
+const BACK_ROW_TURN: float = 0.0
+const PLACE: Vector2 = Vector2(1.7, 1.0)
+const STAND: float = 1.0
+## What the tools call each of them, when it is built.
+const LAPTOP_NAME: String = "studio_laptop"
+const CHORD_BAR_NAME: String = "chord_bar"
+const LUG_NAME: String = "lug"
+const CRANK_NAME: String = "crank"
+const POT_NAME: String = "pot"
 const PLANTS: Array[Vector3] = [
 	Vector3(-5.45, 0.0, 14.0), Vector3(5.45, 0.0, 14.05), Vector3(5.4, 0.0, 19.85)
 ]
@@ -281,7 +311,7 @@ func _build_shell() -> void:
 		Shapes.box(Vector3(HALF_WIDTH * 2.0, 0.12, 0.03), skirting),
 		Vector3(0.0, 0.06, BACK - 0.015)
 	)
-	for beam: int in 3:
+	for beam: int in ceili((DEPTH - 1.6) / 2.2):
 		var z: float = FRONT + 1.6 + beam * 2.2
 		_look(
 			Shapes.box(Vector3(HALF_WIDTH * 2.0, 0.16, 0.22), StudioLook.dark_wood()),
@@ -385,7 +415,7 @@ func _build_furniture() -> void:
 			var at: Vector3 = Vector3(-2.4 + column * 1.2, 1.25 + row * 1.05, BACK - 0.04)
 			_look(Shapes.box(Vector3(1.0, 0.9, 0.08), StudioLook.cloth(column + row * 2)), at)
 	for row: int in 2:
-		for column: int in 4:
+		for column: int in 6:
 			var at: Vector3 = Vector3(HALF_WIDTH - 0.04, 1.35 + row * 1.0, 14.9 + column * 1.15)
 			_look(Shapes.box(Vector3(0.08, 0.85, 0.95), StudioLook.cloth(column + row + 1)), at)
 

@@ -44,6 +44,10 @@ extends Focusable
 ## to the slot first while it is being named (`GearSlot.type_key`). What the
 ## slot does with what is slammed into it, and the naming, are the slot's.
 ##
+## The chords. An instrument with a CHORD PROGRESSION part
+## (`GearProgression.attach`) has it in `progressions`: a press or a turn of
+## the wheel on one of its parts goes to it, not to `_press` or `_wheel`.
+##
 ## The song. An instrument plays and writes the song of the place it stands
 ## in: `music`, the song player it was made with (`Music`, the party's, unless
 ## another is handed to `new`, as the studio does). Everything it and its
@@ -103,6 +107,8 @@ var wipe: WipeButton = null
 ## button.
 var slot: GearSlot = null
 var write_button: GearButton = null
+## Its CHORD PROGRESSION parts, if it has any (`GearProgression.attach`).
+var progressions: Array[GearProgression] = []
 ## Where the player stands while focused, and where they are put on leaving,
 ## in the instrument's space.
 var stand_at: Vector3 = Vector3(0.0, 0.0, 0.8)
@@ -328,7 +334,10 @@ func press(pressed: GearPart, double_click: bool = false) -> void:
 	if pressed != null and pressed == write_button:
 		_push_write()
 	if knob == null:
-		_press(pressed)
+		var on_strip: Callable = func(strip: GearProgression) -> bool:
+			return strip.press(pressed, shift)
+		if not progressions.any(on_strip):
+			_press(pressed)
 	elif double_click and knob.dial != null:
 		knob.dial.reset()
 
@@ -506,7 +515,10 @@ func _mouse_button(button: InputEventMouseButton) -> bool:
 		return false
 	var over: GearPart = part_at(button.position)
 	if over != null:
-		_wheel(over, notches, button.shift_pressed)
+		var on_strip: Callable = func(strip: GearProgression) -> bool:
+			return strip.wheel(over, notches)
+		if not progressions.any(on_strip):
+			_wheel(over, notches, button.shift_pressed)
 		poke(over)
 	return over != null
 
