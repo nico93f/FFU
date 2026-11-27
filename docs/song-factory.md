@@ -12,6 +12,14 @@ A second project beside the game, decided by the user on 2026-11-27. It makes so
 
 Where it came from: `docs/parallel-work.md`, "Demo songs, always being made", and `docs/vision.md` ("A second project: songs made with the game", "Learning from famous songs", "A wacky sidekick", "Levels as briefs").
 
+## When: validate first, scale later
+
+> "Right now I would use the factory to build just one or 2 songs of each genre, validates it can actually make music IN THE game and stop until we have a way more mature engine and a lot more of instruments samples etc, just then we will use it to build HUNDREDS of songs in all kind of genres"
+
+1. **Now: a validation run.** One or two songs in each genre, made only by playing the game's instruments: proof that it can make music in the game, and, as valuable, a list per genre of what the engine and the instruments still lack.
+2. **Then it stops**, while the game grows (engine, instruments, samples, sounds), with that list among its inputs.
+3. **Later: hundreds of songs** in every kind of genre, with the full machinery below (recipes, the autopilot, tutorials, its own lead session).
+
 ## How the two projects feed each other
 
 | The game gives the factory | The factory gives the game |
