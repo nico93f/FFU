@@ -568,7 +568,9 @@ def check_batch(library: Library, folder: Path) -> tuple[list[str], list[str]]:
             if isinstance(name, str) and not library.find(folder.name, name):
                 errors.append(f"{where}: the picture {name} is missing")
         source = item.get("source")
-        if isinstance(source, str) and source and not (library.find(folder.name, source) or (ROOT / source).exists()):
+        # A source may be a path or a sentence; only a path is looked for.
+        looks_like_path = isinstance(source, str) and source and " " not in source
+        if looks_like_path and not (library.find(folder.name, source) or (ROOT / source).exists()):
             notes.append(f"{where}: the source {source} is not in the batch folder or the repository")
         replaces = item.get("replaces")
         if replaces not in (None, "") and not (isinstance(replaces, str) and (ROOT / replaces).exists()):
