@@ -13,13 +13,17 @@ extends RefCounted
 ## each facing the middle of its group (`gathered`), not dancing.
 
 ## Of the guests not in the lobby, this share dances on the dance floor (and
-## never fewer than `Crowd.FLOOR_HOLDS`, while there are that many).
+## never fewer than `Crowd.FLOOR_HOLDS`, while there are that many), unless
+## the room says otherwise (`floor_share`).
 const FLOOR_SHARE: float = 0.75
 ## A group in the lobby: how many stand in it, how far from its middle, and
 ## how far apart the middles of two groups are at the least.
 const GROUP_SIZE: Vector2i = Vector2i(2, 5)
 const GROUP_RADIUS: Vector2 = Vector2(0.55, 0.8)
 const GROUPS_APART: float = 3.2
+## How far a guest of a packed dance floor may step aside, as a share of how
+## far apart they stand there (`elbow`).
+const PACKED_ASIDE: float = 0.3
 ## A guest who comes in late looks for a spot this far round where it lands
 ## first (metres).
 const FIND_NEAR: float = 6.0
@@ -34,6 +38,8 @@ var lobby: Rect2 = Rect2()
 ## What share of a crowd stands in the lobby, and the most that do.
 var lobby_share: float = 0.0
 var lobby_most: int = 0
+## Of the guests not in the lobby, the share that dances on the dance floor.
+var floor_share: float = FLOOR_SHARE
 ## For each spot the last `spots` gave, the middle of the group in the lobby
 ## it stands in (x and z, at y 0), or `Vector3.INF` for a guest who dances.
 var gathered: Array[Vector3] = []
@@ -110,7 +116,7 @@ func counts(count: int) -> Vector3i:
 	if lobby.has_area():
 		standing = mini(floori(count * lobby_share), lobby_most)
 	var dancing: int = count - standing
-	var on_the_floor: int = mini(dancing, maxi(Crowd.FLOOR_HOLDS, roundi(dancing * FLOOR_SHARE)))
+	var on_the_floor: int = mini(dancing, maxi(Crowd.FLOOR_HOLDS, roundi(dancing * floor_share)))
 	return Vector3i(on_the_floor, dancing - on_the_floor, standing)
 
 
@@ -142,8 +148,15 @@ static func facing(spot: Vector3, middle: Vector3) -> float:
 ## there stand (`packed`); or in the hall if the floor has no room, with
 ## elbow room; or, failing everything, anywhere off what is not floor. Spots
 ## within `FIND_NEAR` of `near` come first, so that a guest dropped in walks a
-## few steps, not across the hall.
-func free_spot(near: Vector3, others: Array[Alien], rng: RandomNumberGenerator) -> Vector3:
+## few steps, not across the hall. `taken` are more circles to keep out of,
+## for this guest only (x and z, the radius in y): where the player stands
+## and where things lie, as they are now. A guest whose spot the player
+## stands next to steps aside from them for as long as they stay, and one
+## whose spot a thing lies on is bothered off it again and again: either
+## would never be at home.
+func free_spot(
+	near: Vector3, others: Array[Alien], rng: RandomNumberGenerator, taken: Array[Vector3] = []
+) -> Vector3:
 	var flat: Vector3 = Vector3(near.x, 0.0, near.z)
 	for reach: float in [FIND_NEAR, INF]:
 		for area: Rect2 in [floor_area, hall]:
@@ -153,7 +166,9 @@ func free_spot(near: Vector3, others: Array[Alien], rng: RandomNumberGenerator) 
 				var spot: Vector3 = (
 					_round(flat, area, rng) if reach < INF else _somewhere(area, rng)
 				)
-				if spot.distance_to(flat) > reach or not fits(spot, others, gap):
+				if spot.distance_to(flat) > reach or _in_one(spot, taken):
+					continue
+				if not fits(spot, others, gap):
 					continue
 				if (
 					best == Vector3.INF
@@ -165,15 +180,45 @@ func free_spot(near: Vector3, others: Array[Alien], rng: RandomNumberGenerator) 
 	for gap: float in [Crowd.ELBOW_ROOM * 0.7, Crowd.ELBOW_ROOM * 0.4, 0.0]:
 		for attempt: int in 160:
 			var spot: Vector3 = _somewhere(hall, rng)
-			if fits(spot, others, gap):
+			if not _in_one(spot, taken) and fits(spot, others, gap):
 				return spot
 	return Vector3(floor_area.get_center().x, 0.0, floor_area.get_center().y)
 
 
+## Where a guest asked in now must not make its spot (`free_spot`'s
+## `taken`): round the player (at `who`, or nowhere if INF), and round every
+## thing lying about (`Thing.loose`), in the crowd's space (`back` takes the
+## world to it).
+static func taken(who: Vector3, back: Transform3D) -> Array[Vector3]:
+	var circles: Array[Vector3] = []
+	if who != Vector3.INF:
+		circles.append(Vector3(who.x, Alien.SPACE + 1.0, who.z))
+	for thing: Thing in Thing.loose:
+		if thing.freeze or thing is AlienBody:
+			continue
+		var at: Vector3 = back * thing.center()
+		circles.append(Vector3(at.x, thing.kind.radius + 0.6, at.z))
+	return circles
+
+
+## Whether a point of the floor is inside one of `circles` (x and z, the
+## radius in y).
+static func _in_one(spot: Vector3, circles: Array[Vector3]) -> bool:
+	for circle: Vector3 in circles:
+		if Vector2(spot.x - circle.x, spot.z - circle.z).length() < circle.y:
+			return true
+	return false
+
+
 ## How far a guest on `home`, `radius` wide, may step from it without any of
-## it going into what is not floor.
+## it going into what is not floor; in the packed crowd of the dance floor
+## (`floor_area`, when its guests are closer than elbow room), no further
+## than `PACKED_ASIDE` of the way to its neighbours: a packed crowd shifts,
+## it does not part, and whoever goes through it pushes and squeezes.
 func elbow(home: Vector3, radius: float) -> float:
 	var room: float = clearance(Vector2(home.x, home.z)) - radius - 0.05
+	if packed < Crowd.ELBOW_ROOM and floor_area.has_point(Vector2(home.x, home.z)):
+		room = minf(room, packed * PACKED_ASIDE)
 	return clampf(room, 0.0, Alien.ASIDE_FURTHEST)
 
 

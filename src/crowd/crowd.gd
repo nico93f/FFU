@@ -394,7 +394,11 @@ func invite(at: Vector3) -> Alien:
 	alien.stage = stage
 	alien.ground = plan.ground
 	add_child(alien)
-	var spot: Vector3 = plan.free_spot(at, aliens, _guest_dice)
+	var who: Vector3 = (
+		to_local(player.global_position) if is_instance_valid(player) else Vector3.INF
+	)
+	var taken: Array[Vector3] = plan.taken(who, global_transform.affine_inverse())
+	var spot: Vector3 = plan.free_spot(at, aliens, _guest_dice, taken)
 	alien.place(spot, _facing(spot, _guest_dice))
 	alien.elbow = plan.elbow(alien.home, alien.radius)
 	aliens.append(alien)

@@ -7,7 +7,9 @@ extends Node3D
 ## behind them it swings shut, past closed and back a little, and settles.
 ##
 ## Origin at floor level on the hinge, in the middle of the wall. Shut, the
-## leaf runs along +X; it swings towards +Z (`angle` above 0) or -Z.
+## leaf runs along its own +X; it swings towards its own +Z (`angle` above 0)
+## or -Z. Turned, it hangs in a wall that runs another way (the lobby's,
+## `PartyRoom`).
 ##
 ## The leaf is solid to things and to guests, and the follow camera stays on
 ## the near side of it (`CameraRig.BLOCKS_VIEW`). It is not solid to the
@@ -20,8 +22,8 @@ const WIDTH: float = 1.64
 const HEIGHT: float = 2.78
 const THICK: float = 0.06
 ## How far it opens either way, in radians: just past square, so that
-## swung out into the party its edge stays in the way the guests leave free
-## (`PartyRoom.aisles`).
+## swung out its edge stays in the floor the guests leave free round it
+## (`PartyRoom.SPAWN_CLEAR`, `DOOR_CLEAR`).
 const OPEN_MOST: float = 1.6
 ## Its closer: the spring that brings it back (per second squared) and what
 ## slows it (per second). Light enough that it swings past closed once or
@@ -146,8 +148,11 @@ func _width_of(thing: Thing) -> float:
 	return minf(maxf(size.x, size.z) * 0.5, thing.kind.radius)
 
 
+## An offset in the world, in the door's own frame, flat: x along the shut
+## leaf, y (its z) out of the wall.
 func _flat(offset: Vector3) -> Vector2:
-	return Vector2(offset.x, offset.z)
+	var own: Vector3 = global_basis.inverse() * offset
+	return Vector2(own.x, own.z)
 
 
 ## A wooden frame with a window in it and a brass plate to push on, on both

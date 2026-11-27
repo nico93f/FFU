@@ -178,9 +178,14 @@ func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void
 	# A crowd small enough that every guest is near, built and run as itself:
 	# far ones float on the graphics card (`test_the_far_crowd.gd`).
 	await _start(3, NearAndFar.NEAR_MOST - 8)
-	# In the hall, where the party is: the lobby keeps its weight.
-	_player.global_position = Vector3(0.0, 0.0, PartyRoom.HALL_END - 3.0)
+	# In the hall, where the party is (the lobby keeps its weight), with the
+	# things that lie about where the player comes in put away: the player
+	# grabs one thing up there, the one that floats by.
+	_player.stand(Vector3(0.0, 0.0, PartyRoom.HALL_END - 3.0))
 	await _physics(5)
+	for lying: Thing in _sandbox.pool.things.duplicate():
+		if lying.global_position.distance_to(_player.global_position) < 6.0:
+			_sandbox.pool.park(lying)
 	var chair: Thing = _put(&"chair", 2.5)
 	var things: Array[Thing] = _sandbox.pool.things.duplicate()
 	var pushes: Array[int] = [0]
@@ -377,7 +382,7 @@ func test_the_player_turns_see_through_when_the_camera_is_pushed_into_them() -> 
 	near(_player.body.fade, 1.0, 0.001, "in the open the player is all there")
 	# Their back to the wall: the camera has nowhere to go but their head.
 	var beside: float = PartyRoom.STUDIO_FRONT.end.x + 1.6
-	_player.global_position = Vector3(beside, 0.0, PartyRoom.LOBBY_END - 0.45)
+	_player.global_position = Vector3(beside, 0.0, PartyRoom.HALL_END - 0.45)
 	await _until(func() -> bool: return _player.body.fade < 0.6)
 	check(_player.body.fade < 0.6, "against a wall they turn see-through (%s)" % _player.body.fade)
 	_player.global_position = PartyRoom.SPAWN_POSITION

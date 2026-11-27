@@ -71,20 +71,20 @@ func test_up_and_down_each_ramp_without_jumping() -> void:
 		eq(_camera_inside, 0, "%s: the camera stayed out of the stand and the ramp" % name)
 
 
-# From where the player comes in up to each piece of gear, two at a time:
-# walking to all six in one test took most of a minute, longer than any
-# other test.
-func test_from_the_door_up_to_the_booth_and_the_drum_machine() -> void:
+# From the top of the middle ramp to each piece of gear on the stand, two at
+# a time. (From the studio's door the way is through the crowd, which takes
+# as long as the crowd makes it: `test_the_playground.gd` walks it once.)
+func test_from_the_top_of_the_ramp_to_the_booth_and_the_drum_machine() -> void:
 	await _start()
 	await _walk_up_to([_main.station, _main.drums])
 
 
-func test_from_the_door_up_to_the_keyboard_and_the_lead_keyboard() -> void:
+func test_from_the_top_of_the_ramp_to_the_keyboard_and_the_lead_keyboard() -> void:
 	await _start()
 	await _walk_up_to([_main.keyboard, _main.lead_keyboard])
 
 
-func test_from_the_door_up_to_the_laptop_and_the_bass_keyboard() -> void:
+func test_from_the_top_of_the_ramp_to_the_laptop_and_the_bass_keyboard() -> void:
 	await _start()
 	await _walk_up_to([_main.laptop, _main.bass_keyboard])
 
@@ -235,12 +235,14 @@ func test_a_new_alien_drops_in_finds_a_spot_and_leaves_when_all_is_put_back() ->
 	await _start()
 	var before: int = _crowd.aliens.size()
 	# Not in the lobby: the party is in the hall.
+	_player.stand(PartyRoom.LOBBY.get_center() * Vector3(1.0, 0.0, 1.0))
+	await _physics(5)
 	var refused: Callable = func() -> bool:
 		return _main.hud.prompt().contains("Y  no aliens in here")
 	check(await _until_frames(refused, 60), "in the lobby the hints say nobody drops in here")
 	await _tap(Controls.NEW_ALIEN)
 	eq(_crowd.aliens.size(), before, "and nobody does")
-	_player.global_position = Vector3(2.0, 0.0, PartyRoom.HALL_END - 2.0)
+	_player.stand(Vector3(2.0, 0.0, PartyRoom.HALL_END - 2.0))
 	await _physics(5)
 	# Where the player stood for each: it comes in a step in front of them.
 	var dropped: Array[Vector3] = [_player.global_position, _player.global_position]
@@ -257,7 +259,7 @@ func test_a_new_alien_drops_in_finds_a_spot_and_leaves_when_all_is_put_back() ->
 	await _tap(Controls.NEW_ALIEN)
 	var other: Alien = _crowd.aliens[-1]
 	# And one from up on the stand.
-	_player.global_position = Vector3(3.0, PartyRoom.STAND_HEIGHT, PartyRoom.SIDE_RAMP_Z)
+	_player.stand(Vector3(3.0, PartyRoom.STAND_HEIGHT, PartyRoom.SIDE_RAMP_Z))
 	await _physics(5)
 	dropped.append(_player.global_position)
 	await _tap(Controls.NEW_ALIEN)
@@ -447,14 +449,12 @@ func _walk_to(point: Vector3) -> bool:
 	return flat.call() < 0.5
 
 
-## The way a person walks from where they come in to a piece of gear: down
-## the runway and up the middle ramp onto the stand's front, along it to the
-## gap between the inner and the outer instruments on the gear's side,
-## through it to the walkway between the two rows, and up behind the gear
-## (round the end of the back row for its gear).
+## The way a person walks from the top of the middle ramp to a piece of
+## gear: along the stand's front to the gap between the inner and the outer
+## instruments on the gear's side, through it to the walkway between the two
+## rows, and up behind the gear (round the end of the back row for its gear).
 func _way_to(thing: Focusable) -> Array[Vector3]:
 	var side: float = 1.0 if thing.global_position.x >= 0.0 else -1.0
-	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
 	var top: Vector3 = PartyRoom.ramp_end(0.0, true)
 	var high: float = PartyRoom.STAND_HEIGHT
 	var apron: float = PartyRoom.STAND_FRONT - 0.6
@@ -462,7 +462,6 @@ func _way_to(thing: Focusable) -> Array[Vector3]:
 	var walkway: float = PartyRoom.SIDE_RAMP_Z
 	var behind: Vector3 = thing.global_position + Vector3(0.0, 0.0, -1.5)
 	var way: Array[Vector3] = [
-		foot + Vector3(0.0, 0.0, 1.0),
 		Vector3(top.x, high, apron),
 		Vector3(gap, high, apron),
 		Vector3(gap, high, walkway),
@@ -473,13 +472,13 @@ func _way_to(thing: Focusable) -> Array[Vector3]:
 	return way
 
 
-## From where the player comes in to each of these, one after the other,
+## From the top of the middle ramp to each of these, one after the other,
 ## the way a person would go (`_way_to`): focus on it with the interact key,
 ## leave with Esc.
 func _walk_up_to(gear: Array[Focusable]) -> void:
 	for thing: Focusable in gear:
 		var name: String = thing.prompt().trim_prefix("E  ")
-		_player.global_position = PartyRoom.SPAWN_POSITION
+		_player.stand(PartyRoom.ramp_end(0.0, true) + Vector3(0.0, 0.0, -0.3))
 		_main.rig.yaw = 0.0
 		await _physics(5)
 		var arrived: bool = true
@@ -489,7 +488,7 @@ func _walk_up_to(gear: Array[Focusable]) -> void:
 			arrived = arrived and await _walk_to(point)
 			airborne += _airborne
 			camera_inside += _camera_inside
-		check(arrived, "%s: the way from the lobby is open" % name)
+		check(arrived, "%s: the way across the stand is open" % name)
 		eq(airborne, 0, "%s: walked all the way, never jumped or fell" % name)
 		eq(camera_inside, 0, "%s: the camera stayed out of the stand and the ramps" % name)
 		check(_main.nearest_in_reach() == thing, "%s: is in reach at the end of it" % name)

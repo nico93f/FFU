@@ -4,10 +4,10 @@ extends Node3D
 ## groovebox, a keyboard for each synth part, the drum machine, the laptop of
 ## whole-song effects and the rack the song is built in, all on the DJ stand
 ## at the far end, round the place kept for the mixer (`PartyRoom.MIXER_AT`).
-## The loop keeps playing when you leave. The player comes in in the lobby,
-## the calm room at the hall's other end; behind them is the studio
-## (`studio`), a quiet room with a song of its own and instruments that play
-## it. See `PartyRoom` for the layout.
+## The loop keeps playing when you leave. The player comes in at the door of
+## the studio (`studio`), behind them: a quiet room with a song of its own and
+## instruments that play it. Off the hall's side is the lobby, a calm room
+## behind a swing door. See `PartyRoom` for the layout.
 ##
 ## The songs are one list (`songs`): N goes round it, the key left of 1
 ## opens it over the game (`picker`) from anywhere, and a song loaded from
@@ -111,6 +111,8 @@ func _ready() -> void:
 	player.position = PartyRoom.SPAWN_POSITION
 	add_child(player)
 	studio.listener = player
+	room.lobby_door.player = player
+	studio.lobby = room.lobby_at
 	deck.player = player
 	deck.out_of_reach = studio.contains
 	add_child(deck)

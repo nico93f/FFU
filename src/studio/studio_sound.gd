@@ -11,12 +11,12 @@ extends Node
 ## the studio as faintly. Nothing here touches the engines: it is Godot's
 ## buses, their volume and a low-pass on each.
 ##
-## Since iteration 8 the studio's door opens onto the lobby, which has no
-## music of its own: there the party is heard through the arch and the glass
-## to the hall, quieter and muffled (`LOBBY_SHARE`, `LOBBY_CUTOFF`), and
-## clearer on the last steps through the arch (`hear`'s `lobby`, from
-## `PartyRoom.muffled`). From inside the studio, the party comes in through
-## its door from beyond the lobby, so quieter still.
+## Since iteration 8 the party has a lobby too, a room off the hall with no
+## music of its own and a swing door like the studio's: there the party is
+## heard through the wall, quiet and muffled (`THROUGH_WALL`, `WALL_MUFFLED`),
+## and through the door as the studio hears it through its own, louder and
+## clearer as the door opens and the nearer to it, all of it through the
+## doorway (`hear`'s `lobby`, from `PartyRoom.lobby_at`).
 ##
 ## A bus that is not to be heard at all is muted, so that it is exact
 ## silence. Whatever the room is told when it leaves the tree, the party's
@@ -44,10 +44,10 @@ const FALL_OFF: float = 1.3
 ## door barely open and far away, up to this with it wide open close by.
 const MUFFLED: float = 280.0
 const CLEAR: float = 20000.0
-## How loud the party is in the lobby, as a share of full, and how far its
-## low-pass is down there.
-const LOBBY_SHARE: float = 0.4
-const LOBBY_CUTOFF: float = 420.0
+## How much of the party comes into the lobby through its wall with the door
+## shut, as a share of full, and how far down its low-pass is then.
+const THROUGH_WALL: float = 0.12
+const WALL_MUFFLED: float = 200.0
 ## Below this share of full a bus is muted.
 const SILENT: float = 0.0006
 ## How fast what is heard follows where the player is, per second: quick,
@@ -103,30 +103,30 @@ func _exit_tree() -> void:
 
 ## Where the player is: `inside` 0 out of the studio to 1 in it (between
 ## while they are in the doorway), how far open the door is (0 to 1), how far
-## from the doorway they are, in metres, and how far into the lobby they are
-## (`lobby`: 0 in the hall to 1 in the lobby, `PartyRoom.muffled`).
-func hear(inside: float, open: float, from_door: float, delta: float, lobby: float = 0.0) -> void:
+## from the doorway they are, in metres; and, for the lobby
+## (`PartyRoom.lobby_at`), how far into it they are (`lobby.x`, 0 in the hall
+## to 1 in the lobby) and how much of the party comes through its door to
+## them (`lobby.y`, as `through` here is for the studio's).
+func hear(
+	inside: float, open: float, from_door: float, delta: float, lobby: Vector2 = Vector2.ZERO
+) -> void:
 	var through: float = open / (1.0 + pow(from_door / FALL_OFF, 2.0))
 	var leak: float = through * THROUGH_DOOR
 	var muffled: float = MUFFLED * pow(CLEAR / MUFFLED, clampf(through, 0.0, 1.0))
 	var follow: float = 1.0 - exp(-FOLLOW * delta)
-	# Out of the studio: the party all there in the hall, quiet and muffled
-	# in the lobby.
-	var out_here: float = lerpf(1.0, LOBBY_SHARE, lobby)
-	var out_clear: float = _blend(CLEAR, LOBBY_CUTOFF, lobby)
+	# Out of the studio: the party all there in the hall; in the lobby,
+	# through its wall, and through its door as far as that lets it in.
+	var lobby_leak: float = THROUGH_WALL + (1.0 - THROUGH_WALL) * THROUGH_DOOR * lobby.y
+	var lobby_muffled: float = WALL_MUFFLED * pow(CLEAR / WALL_MUFFLED, clampf(lobby.y, 0.0, 1.0))
+	var out_here: float = lerpf(1.0, lobby_leak, lobby.x)
+	var out_clear: float = _blend(CLEAR, lobby_muffled, lobby.x)
 	# The party's song, shared with the studio, is the studio's song too.
 	var one_song: bool = studio.shares == party
-	var party_wanted: float = (
-		lerpf(out_here, 1.0, inside) if one_song else lerpf(out_here, leak * LOBBY_SHARE, inside)
-	)
+	var party_wanted: float = lerpf(out_here, 1.0 if one_song else leak, inside)
 	var studio_wanted: float = lerpf(leak, 1.0, inside)
 	party_share = lerpf(party_share, party_wanted, follow)
 	studio_share = lerpf(studio_share, studio_wanted, follow)
-	var party_clear: float = (
-		_blend(out_clear, CLEAR, inside)
-		if one_song
-		else _blend(out_clear, minf(muffled, LOBBY_CUTOFF * 2.0), inside)
-	)
+	var party_clear: float = _blend(out_clear, CLEAR if one_song else muffled, inside)
 	party_cutoff = _towards(party_cutoff, party_clear, follow)
 	studio_cutoff = _towards(studio_cutoff, _blend(muffled, CLEAR, inside), follow)
 	_apply()
