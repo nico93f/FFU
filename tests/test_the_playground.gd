@@ -1,13 +1,13 @@
 extends GearCase
-## The playground's layout (iteration 8, package L1): three spaces on one
-## line, the lobby where the player comes in, the hall with the dance floor
-## and the stand, and the studio behind the lobby; what is heard in each;
+## The playground's layout (iteration 8, package L1, after the user played
+## the first one): the hall with the studio off one end and the lobby off one
+## side, each a room of its own behind a swing door; what is heard in each;
 ## four hundred guests, dancing in the hall and standing about in groups in
 ## the lobby, each dressed by the odds of where they are; and the run the
-## game is about, a cartridge carried overhead from the studio's shelf down
-## the runway to the stand and plugged in. In the game itself, with a fixed
-## crowd and the keys a person presses, steered by turning the camera and
-## holding forward.
+## game is about, a cartridge carried overhead from the studio's shelf
+## through the crowd to the stand and plugged in. In the game itself, with a
+## fixed crowd and the keys a person presses, steered by turning the camera
+## and holding forward.
 
 const CROWD_SEED: int = 3
 const WALK_FRAMES: int = 1200
@@ -16,6 +16,13 @@ const SAVES: String = "res://.shots/tests/playground_cartridges"
 const RHODES: String = "Sunday morning Rhodes"
 ## Where the player stands to take a cartridge off the shelf, facing it.
 const AT_THE_SHELF: Vector3 = Vector3(-4.6, 0.0, 17.7)
+## A walk that has not got half a metre nearer in this many physics frames
+## is stuck against somebody: the walker steps sideways for a moment, as a
+## person would.
+const STUCK_FRAMES: int = 45
+const SIDESTEP_FRAMES: int = 25
+## The most the way across the dance floor may take: a minute of the game.
+const CROSSING_FRAMES: int = 3600
 
 var _player: Player
 var _crowd: Crowd
@@ -24,32 +31,62 @@ var _crowd: Crowd
 var _walked: int = 0
 var _dropped: int = 0
 var _lowered: int = 0
+## The guests the last walk made step aside.
+var _shoved: Dictionary[int, bool] = {}
 
 
-func test_three_spaces_on_one_line() -> void:
+func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 	await _start()
 	var studio: Studio = _main.studio
-	check(PartyRoom.in_lobby(_player.global_position), "the player comes in in the lobby")
-	check(not studio.contains(_player.global_position), "not in the studio")
+	var room: PartyRoom = _main.room
+	var here: Vector3 = _player.global_position
+	check(PartyRoom.HALL.has_point(here + Vector3.UP), "the player comes in in the hall")
+	check(
+		not PartyRoom.in_lobby(here) and not studio.contains(here), "not in the lobby or the studio"
+	)
 	check(
 		studio.contains(PartyRoom.SPAWN_POSITION + Vector3(0.0, 1.0, 5.0)),
-		"which is behind them, through its door"
+		"with the studio behind them, through its door"
 	)
-	near(
-		PartyRoom.MIXER_AT.x, PartyRoom.SPAWN_POSITION.x, 0.001, "the mixer's place straight ahead"
-	)
-	near(Studio.WALL_MIDDLE, PartyRoom.LOBBY_END + PartyRoom.WALL / 2.0, 0.001, "on one line")
-	var way: PackedVector2Array = PartyRoom.aisles()[0]
-	near(way[0].x, 0.0, 0.001, "the runway starts at the studio's door")
-	near(way[0].y, PartyRoom.LOBBY_END, 0.001, "on the lobby's side of it")
-	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
+	var outside: Vector3 = Vector3(0.0, 1.0, Studio.WALL_MIDDLE - 0.6)
+	check(PartyRoom.HALL.has_point(outside), "the studio's door opens onto the hall")
+	near(Studio.WALL_MIDDLE, PartyRoom.HALL_END + PartyRoom.WALL / 2.0, 0.001, "in the hall's wall")
+	check(room.lobby_door != null, "the lobby has a door")
+	var door: Vector3 = room.lobby_door.global_position
+	near(door.x, PartyRoom.LOBBY_WALL_X, 0.001, "in the wall between it and the hall")
 	check(
-		way[1].is_equal_approx(Vector2(foot.x, foot.z)), "and runs to the foot of the middle ramp"
+		PartyRoom.in_lobby(Vector3(door.x + 1.0, 0.0, PartyRoom.LOBBY_DOOR_Z)), "the lobby beyond"
 	)
+	# Neither room stands between the other two.
+	var through_lobby: int = 0
+	for step: int in 41:
+		var at: Vector3 = PartyRoom.SPAWN_POSITION.lerp(PartyRoom.MIXER_AT, step / 40.0)
+		if PartyRoom.in_lobby(at):
+			through_lobby += 1
+	eq(through_lobby, 0, "the way from the studio to the stand does not pass the lobby")
 	check(
 		PartyRoom.ground(PartyRoom.MIXER_AT.x, PartyRoom.MIXER_AT.z) == PartyRoom.STAND_HEIGHT,
 		"the mixer's place is up on the stand"
 	)
+
+	# No free way: the guests stand across the dance floor between the
+	# studio's door and the stand; only the ramps' feet are kept clear.
+	eq(PartyRoom.aisles().size(), 0, "nobody keeps a way free")
+	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
+	var in_the_way: int = 0
+	for alien: Alien in _crowd.aliens:
+		var at: Vector2 = _flat(alien.home)
+		var on_line: float = clampf(
+			(at.y - foot.z) / (PartyRoom.SPAWN_POSITION.z - foot.z), 0.0, 1.0
+		)
+		var line: Vector2 = Vector2(0.0, lerpf(foot.z, PartyRoom.SPAWN_POSITION.z, on_line))
+		if at.distance_to(line) < 1.0 and at.y > foot.z + 2.0 and at.y < PartyRoom.SPAWN_POSITION.z:
+			in_the_way += 1
+		check(
+			at.distance_to(Vector2(foot.x, foot.z)) > PartyRoom.RAMP_FOOT_CLEAR - 0.7,
+			"the foot of the middle ramp is clear"
+		)
+	check(in_the_way > 8, "on the straight way across stand %d guests" % in_the_way)
 
 	# Eight places round the mixer, each with room for its player and its
 	# camera, the first of each kind holding today's instrument.
@@ -65,13 +102,13 @@ func test_three_spaces_on_one_line() -> void:
 	)
 	var rooms: Array[Rect2] = []
 	for at: Vector3 in places:
-		var room: Rect2 = _room_of(at)
+		var kept: Rect2 = _room_of(at)
 		var stand: Rect2 = PartyRoom.raised()[0]
-		check(stand.encloses(room), "a place's room is on the stand (%s)" % at)
-		check(not room.intersects(mixer), "and off the mixer's (%s)" % at)
+		check(stand.encloses(kept), "a place's room is on the stand (%s)" % at)
+		check(not kept.intersects(mixer), "and off the mixer's (%s)" % at)
 		for other: Rect2 in rooms:
-			check(not room.intersects(other), "and off its neighbours' (%s)" % at)
-		rooms.append(room)
+			check(not kept.intersects(other), "and off its neighbours' (%s)" % at)
+		rooms.append(kept)
 	eq(
 		_main.keyboard.global_position,
 		PartyRoom.KEYS_AT[0],
@@ -95,31 +132,66 @@ func test_three_spaces_on_one_line() -> void:
 		)
 
 
-func test_the_party_is_heard_muffled_in_the_lobby_and_all_of_it_in_the_hall() -> void:
+func test_the_lobby_hears_the_party_through_its_wall_and_its_door() -> void:
 	await _start()
 	var sound: StudioSound = _main.studio.sound
+	var room: PartyRoom = _main.room
 	var party: int = AudioServer.get_bus_index(StudioSound.PARTY_BUS)
-	var lobby: Callable = func() -> bool:
-		return absf(sound.party_share - StudioSound.LOBBY_SHARE) < 0.01
-	check(await _until(lobby), "in the lobby the party is quieter (%.2f)" % sound.party_share)
-	check(sound.party_cutoff < 600.0, "and muffled (%d Hz)" % sound.party_cutoff)
-	check(AudioServer.is_bus_effect_enabled(party, 0), "by the party's low-pass")
-	check(_main.music_at(_player.global_position) == Music, "there is no song of the lobby's own")
-	check(not Music.resting, "the party's engine plays, being heard")
-	check(
-		AudioServer.is_bus_mute(AudioServer.get_bus_index(StudioSound.STUDIO_BUS)), "not the studio"
-	)
-
-	# Through the arch: clearer on the last steps, all of it in the hall.
-	var muffled: float = sound.party_cutoff
-	check(await _walk_to(Vector3(0.0, 0.0, PartyRoom.LOBBY_START + 0.6)), "up to the arch")
-	check(sound.party_cutoff > muffled * 2.0, "the party comes clearer at the arch")
-	check(await _walk_to(Vector3(0.0, 0.0, PartyRoom.HALL_END - 3.0)), "through it into the hall")
 	var hall: Callable = func() -> bool: return sound.party_share > 0.999
-	check(await _until(hall), "in the hall it is heard, all of it")
+	check(await _until(hall), "at the studio's door the party is heard, all of it")
 	check(not AudioServer.is_bus_effect_enabled(party, 0), "and not muffled")
-	check(await _walk_to(PartyRoom.SPAWN_POSITION), "back into the lobby")
-	check(await _until(lobby), "and it is muffled again")
+
+	# In the lobby, its door shut: through the wall.
+	var inside: Vector3 = Vector3(PartyRoom.LOBBY_WALL_X + 3.0, 0.0, PartyRoom.LOBBY_DOOR_Z - 2.5)
+	_player.stand(inside)
+	var through_wall: Callable = func() -> bool:
+		return absf(sound.party_share - StudioSound.THROUGH_WALL) < 0.01
+	check(
+		await _until(through_wall),
+		"in the lobby it comes through the wall (%.2f)" % sound.party_share
+	)
+	check(sound.party_cutoff < 300.0, "muffled (%d Hz)" % sound.party_cutoff)
+	check(AudioServer.is_bus_effect_enabled(party, 0), "by the party's low-pass")
+	check(_main.music_at(inside) == Music, "there is no song of the lobby's own")
+	check(not Music.resting, "the party's engine plays, being heard")
+	var shut: float = sound.party_share
+	var shut_cutoff: float = sound.party_cutoff
+
+	# A step from the door, the door swung open (out into the hall): louder
+	# and clearer.
+	_player.stand(Vector3(PartyRoom.LOBBY_WALL_X + 1.4, 0.0, PartyRoom.LOBBY_DOOR_Z - 0.6))
+	await _physics(10)
+	room.lobby_door.angle = -1.2
+	room.lobby_door.swing = 0.0
+	await _physics(3)
+	check(sound.party_share > shut * 2.0, "the door opened, the party comes in louder")
+	check(sound.party_cutoff > shut_cutoff * 2.0, "and clearer")
+	var shut_again: Callable = func() -> bool: return room.lobby_door.open() < 0.01
+	check(await _until(shut_again), "the door swings shut by itself")
+	check(await _until(through_wall), "and the party is back behind the wall")
+
+	# Out through the door into the hall: no sudden step on the way.
+	var biggest: float = 0.0
+	var was: float = sound.party_share
+	var out: Vector3 = Vector3(PartyRoom.LOBBY_WALL_X - 3.0, 0.0, PartyRoom.LOBBY_DOOR_Z)
+	var way: Array[Vector3] = [
+		Vector3(PartyRoom.LOBBY_WALL_X + 2.0, 0.0, PartyRoom.LOBBY_DOOR_Z), out
+	]
+	for point: Vector3 in way:
+		var frames: int = 0
+		Input.action_press(Controls.MOVE_FORWARD)
+		while _flat(point - _player.global_position).length() > 0.3 and frames < WALK_FRAMES:
+			var off: Vector3 = point - _player.global_position
+			_aim(atan2(-off.x, -off.z))
+			await get_tree().physics_frame
+			frames += 1
+			biggest = maxf(biggest, absf(sound.party_share - was))
+			was = sound.party_share
+		Input.action_release(Controls.MOVE_FORWARD)
+	check(not PartyRoom.in_lobby(_player.global_position), "out in the hall")
+	check(await _until(hall), "where it is heard, all of it")
+	check(biggest < 0.3, "it grew as the door swung open, never all at once (%.2f)" % biggest)
+	check(not AudioServer.is_bus_effect_enabled(party, 0), "not muffled")
 
 
 func test_four_hundred_guests_dance_in_the_hall_and_stand_about_in_the_lobby() -> void:
@@ -166,7 +238,7 @@ func test_four_hundred_guests_dance_in_the_hall_and_stand_about_in_the_lobby() -
 	check(plain > 0.0 and plain < 0.45, "a few in the lobby do (%.0f %%)" % (plain * 100.0))
 
 
-func test_the_run_from_the_shelf_to_the_stand_with_a_cartridge_overhead() -> void:
+func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	await _start()
 	var keyboard: SynthKeyboard = _main.keyboard
 	var keys: int = Music.song.track_index(&"keys")
@@ -183,15 +255,18 @@ func test_the_run_from_the_shelf_to_the_stand_with_a_cartridge_overhead() -> voi
 	check(await _until(up), "taken off the shelf, it goes up over the head")
 	await _physics(20)
 
-	# Out of the studio's door, through the lobby and the arch, down the
-	# runway, up the middle ramp, round to behind the keys keyboard.
+	# Out of the studio's door, across the dance floor through the crowd to
+	# the foot of the middle ramp, up it, and round to behind the keyboard.
 	var high: float = PartyRoom.STAND_HEIGHT
 	var top: Vector3 = PartyRoom.ramp_end(0.0, true)
+	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
 	var behind: Vector3 = keyboard.global_position + Vector3(0.0, 0.0, -1.0)
-	var way: Array[Vector3] = [
+	var out: Array[Vector3] = [
 		Vector3(-1.2, 0.0, Studio.FRONT + 3.0),
 		Vector3(0.0, 0.0, Studio.FRONT + 1.0),
-		PartyRoom.ramp_end(0.0, false) + Vector3(0.0, 0.0, 1.0),
+		Vector3(0.0, 0.0, Studio.WALL_MIDDLE - 1.5),
+	]
+	var onto: Array[Vector3] = [
 		Vector3(top.x, high, PartyRoom.STAND_FRONT - 0.6),
 		Vector3(-6.0, high, PartyRoom.STAND_FRONT - 0.6),
 		Vector3(-6.0, high, behind.z),
@@ -201,19 +276,29 @@ func test_the_run_from_the_shelf_to_the_stand_with_a_cartridge_overhead() -> voi
 	var walked: int = 0
 	var dropped: int = 0
 	var lowered: int = 0
-	for point: Vector3 in way:
+	for point: Vector3 in out:
+		arrived = arrived and await _walk_to(point, rhodes)
+		walked += _walked
+		dropped += _dropped
+		lowered += _lowered
+	check(arrived, "out of the studio's door")
+	arrived = await _walk_to(foot + Vector3(0.0, 0.0, 0.8), rhodes, CROSSING_FRAMES)
+	var across: float = _walked / float(Engine.physics_ticks_per_second)
+	var shoved: int = _shoved.size()
+	walked += _walked
+	dropped += _dropped
+	lowered += _lowered
+	check(arrived, "across the dance floor through the crowd (%.1f s)" % across)
+	check(shoved >= 4, "guests stepped aside on the way through (%d)" % shoved)
+	for point: Vector3 in onto:
 		arrived = arrived and await _walk_to(point, rhodes)
 		walked += _walked
 		dropped += _dropped
 		lowered += _lowered
 	var seconds: float = walked / float(Engine.physics_ticks_per_second)
-	check(arrived, "the way from the shelf to the stand is open")
+	check(arrived, "up the middle ramp and round to the keyboard (%.1f s in all)" % seconds)
 	eq(dropped, 0, "the cartridge never left the hands")
 	eq(lowered, 0, "and was over the head all the way")
-	check(
-		seconds > 6.0 and seconds < 15.0,
-		"a good handful of seconds of walking (%.1f s of the game)" % seconds
-	)
 	near(_player.global_position.y, high, 0.05, "up on the stand")
 
 	# Turned to the crowd, let go over the keyboard: in it goes, and it pours
@@ -265,31 +350,55 @@ func _aim(yaw: float) -> void:
 
 
 ## Walk to a point the way a person does: turn the camera towards it and
-## hold forward, until the feet are within a few centimetres of it. With
-## `carrying`, note the frames in which it was not held over the head
-## (`_dropped`, `_lowered`). False if they did not get there.
-func _walk_to(point: Vector3, carrying: Thing = null) -> bool:
+## hold forward, until the feet are within a few centimetres of it, stepping
+## sideways a moment whenever somebody in the way holds them up for long
+## (`STUCK_FRAMES`). With `carrying`, note the frames in which it was not
+## held over the head (`_dropped`, `_lowered`); note the guests near the
+## player who stepped aside (`_shoved`). False if they did not get there
+## within `most` physics frames.
+func _walk_to(point: Vector3, carrying: Thing = null, most: int = WALK_FRAMES) -> bool:
 	_dropped = 0
 	_lowered = 0
-	var flat: Callable = func() -> float:
-		var off: Vector3 = point - _player.global_position
-		return Vector2(off.x, off.z).length()
+	_shoved.clear()
 	var frames: int = 0
+	var best: float = _flat(point - _player.global_position).length()
+	var since_best: int = 0
+	var side: float = 1.0
+	var sidestep: int = 0
 	Input.action_press(Controls.MOVE_FORWARD)
-	while flat.call() > 0.25 and frames < WALK_FRAMES:
+	while _flat(point - _player.global_position).length() > 0.25 and frames < most:
 		var off: Vector3 = point - _player.global_position
 		_aim(atan2(-off.x, -off.z))
 		await get_tree().physics_frame
 		frames += 1
+		var now: float = _flat(point - _player.global_position).length()
+		if now < best - 0.5:
+			best = now
+			since_best = 0
+		else:
+			since_best += 1
+		if sidestep > 0:
+			sidestep -= 1
+			if sidestep == 0:
+				Input.action_release(Controls.MOVE_RIGHT if side > 0.0 else Controls.MOVE_LEFT)
+		elif since_best > STUCK_FRAMES:
+			side = -side
+			sidestep = SIDESTEP_FRAMES
+			since_best = 0
+			Input.action_press(Controls.MOVE_RIGHT if side > 0.0 else Controls.MOVE_LEFT)
 		if carrying != null:
 			if not carrying.held:
 				_dropped += 1
 			elif _player.grabber.stance != Grabber.Stance.OVERHEAD:
 				_lowered += 1
-	Input.action_release(Controls.MOVE_FORWARD)
+		for alien: Alien in _crowd.split.aware:
+			if alien.strayed() > 0.15 and alien.on_its_feet():
+				_shoved[alien.get_instance_id()] = true
+	for action: StringName in [Controls.MOVE_FORWARD, Controls.MOVE_LEFT, Controls.MOVE_RIGHT]:
+		Input.action_release(action)
 	_walked = frames
 	await _physics(10)
-	return flat.call() < 0.5
+	return _flat(point - _player.global_position).length() < 0.5
 
 
 ## The floor a place on the stand keeps, on x and z: across and deep, from

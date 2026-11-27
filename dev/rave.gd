@@ -9,15 +9,17 @@ extends Node
 ## `--arg alien-plain` itself, here and in the game (see `Crowd`). This scene
 ## adds:
 ## - `rave-view=NAME`: a camera of its own instead of the player's: `top`
-##   (down the hall from over the arch), `corner` (the hall from a corner),
+##   (down the hall from over the studio's door), `corner` (the hall from a
+##   corner),
 ##   `booth` (what the mixer's place sees: the crowd's faces), `floor` (low,
 ##   among them), `side` (across the floor from beside it), `stand` (the DJ
 ##   stand from the dance floor), `plan` (straight down from far above, the
-##   whole building on its side with the studio at the left, the ceilings
+##   whole building, the stand at the top and the studio at the bottom, the ceilings
 ##   taken away), `studio` (out through the studio's glass from behind its
-##   sofa), `window` (the studio's front from the lobby), `lobby` (the lobby
-##   from its end), `arch` (the arch and the lobby from the hall), `run`
-##   (the runway from over the lobby to the stand), `rack`, `rackfloor`.
+##   sofa), `window` (the studio's front from the hall), `lobby` (the lobby
+##   from its far corner, looking at its door), `lobbydoor` (the lobby's door
+##   from the hall), `run` (down the hall from the studio's door to the
+##   stand), `rack`, `rackfloor`.
 ## - `rave-camera=X,Y,Z,X,Y,Z`: a camera at the first point looking at the
 ##   second.
 ## - `rave-fov=DEGREES`: that camera's lens.
@@ -41,12 +43,14 @@ extends Node
 ##   facing that way (0 faces the stand, 180 the studio), with a thing of that
 ##   kind on the floor in front of them to grab (`--input 30:grab`). On the
 ##   stand Y is `PartyRoom.STAND_HEIGHT`. Or a place by its name (and
-##   `,KIND`), which follows the layout: `lobby` (where the player comes in),
-##   `door` (in front of the studio's door, facing it), `shelf` (in front of
-##   the shelf of cartridges), `arch` (in the hall just through the arch),
-##   `floor` (in the thick of the dance floor), `stand` (on the stand's front,
-##   looking out over the crowd), `mixer` (behind the mixer's place, facing
-##   the crowd): see `PLACES`.
+##   `,KIND`), which follows the layout: `door` (where the player comes in,
+##   at the studio's door), `studio` (facing that door), `shelf` (in front of
+##   the shelf of cartridges), `lobby`, `lobbydoor` (in the hall facing the
+##   lobby's door), `floor` (in the thick of the dance floor), `foot` (by the
+##   middle ramp's foot), `apron` (at its top), `stand` (on the stand's front,
+##   looking out over the crowd), `mixer`, and where the player of each piece
+##   of gear stands (`keys`, `drums`, `lead`, `bass`, `booth`, `laptop`,
+##   `rack`): see `PLACES`.
 ## - `rave-list`: write every alien's number, seed, height, weight, spot and
 ##   dance to `.shots/rave_list.txt`.
 ## - `rave-lift=FRAME` (and `:BARS`): the low-gravity moment starts at that
@@ -132,31 +136,42 @@ class Mark:
 
 
 const VIEWS: Dictionary[String, Array] = {
-	"top": [Vector3(0.0, 8.4, 4.2), Vector3(0.0, 0.0, -9.0)],
-	"corner": [Vector3(18.6, 8.0, 3.6), Vector3(-2.0, 0.6, -10.0)],
+	"top": [Vector3(0.0, 8.4, 12.0), Vector3(0.0, 0.0, -9.0)],
+	"corner": [Vector3(18.6, 8.0, 12.0), Vector3(-2.0, 0.6, -10.0)],
 	"booth": [Vector3(0.0, 3.4, -18.6), Vector3(0.0, 0.7, -5.0)],
-	"floor": [Vector3(3.4, 1.0, -2.0), Vector3(0.0, 0.9, -11.0)],
-	"side": [Vector3(-18.8, 1.8, -7.0), Vector3(0.0, 0.8, -7.0)],
-	"stand": [Vector3(0.0, 1.7, -3.0), Vector3(0.0, 1.5, -19.0)],
-	"plan": [Vector3(0.0, 64.0, -0.1), Vector3(0.0, 0.0, -0.1), Vector3(1.0, 0.0, 0.0)],
+	"floor": [Vector3(3.4, 1.0, 2.0), Vector3(0.0, 0.9, -10.0)],
+	"side": [Vector3(-18.8, 1.8, -5.0), Vector3(0.0, 0.8, -5.0)],
+	"stand": [Vector3(7.0, 5.6, -1.0), Vector3(0.0, 1.8, -19.0)],
+	"plan": [Vector3(7.2, 88.0, -5.99), Vector3(7.2, 0.0, -6.0)],
 	"studio": [Vector3(1.0, 2.2, 20.0), Vector3(0.0, 1.3, 2.0)],
 	"window": [Vector3(-3.0, 2.0, 7.4), Vector3(0.0, 1.5, 15.0)],
-	"lobby": [Vector3(14.6, 3.2, 6.6), Vector3(-2.0, 1.0, 10.4)],
-	"arch": [Vector3(2.0, 2.4, -5.0), Vector3(0.0, 1.8, 8.0)],
-	"run": [Vector3(0.0, 4.0, 12.2), Vector3(0.0, 1.0, -14.0)],
+	"lobby": [Vector3(33.4, 3.2, -23.0), Vector3(21.0, 1.0, -11.5)],
+	"lobbydoor": [Vector3(13.0, 5.0, -3.0), Vector3(20.2, 1.4, -11.5)],
+	"run": [Vector3(0.0, 3.0, 12.2), Vector3(0.0, 1.2, -14.0)],
 	"rack": [Vector3(-8.6, 2.9, -19.2), Vector3(-9.9, 2.75, -23.5)],
 	"rackfloor": [Vector3(-3.0, 2.3, -9.0), Vector3(-9.9, 3.1, -23.5)],
 }
 ## The places `rave-place` knows by name: where the player stands, facing
-## which way (degrees: 0 faces the stand).
+## which way (degrees: 0 faces the stand, 180 the studio, 90 faces -X). The
+## gear's are where its player stands, so that `--input 20:interact` works it.
 const PLACES: Dictionary[String, Vector4] = {
-	"lobby": Vector4(0.0, 0.0, 10.5, 0.0),
-	"door": Vector4(0.0, 0.0, 12.2, 180.0),
+	"door": Vector4(0.0, 0.0, 10.5, 0.0),
+	"studio": Vector4(0.0, 0.0, 12.2, 180.0),
 	"shelf": Vector4(-4.6, 0.0, 17.7, 90.0),
-	"arch": Vector4(0.0, 0.0, 3.0, 0.0),
+	"lobby": Vector4(27.4, 0.0, -16.0, 90.0),
+	"lobbydoor": Vector4(18.4, 0.0, -11.5, -90.0),
 	"floor": Vector4(3.0, 0.0, -7.0, 0.0),
+	"foot": Vector4(0.0, 0.0, -9.0, 0.0),
+	"apron": Vector4(0.0, 1.3, -15.6, 0.0),
 	"stand": Vector4(2.6, 1.3, -16.0, 180.0),
 	"mixer": Vector4(0.0, 1.3, -18.5, 180.0),
+	"keys": Vector4(-4.0, 1.3, -18.4, 180.0),
+	"drums": Vector4(4.0, 1.3, -18.4, 180.0),
+	"lead": Vector4(-4.0, 1.3, -21.9, 180.0),
+	"bass": Vector4(4.0, 1.3, -21.9, 180.0),
+	"booth": Vector4(0.0, 1.3, -22.4, 180.0),
+	"laptop": Vector4(10.5, 1.3, -16.9, 135.0),
+	"rack": Vector4(-9.9, 1.3, -22.4, 0.0),
 }
 const OUT: String = "res://.shots/rave_measure.txt"
 

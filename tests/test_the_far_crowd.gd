@@ -92,6 +92,30 @@ func test_a_far_alien_knocked_over_comes_near_and_goes_far_again() -> void:
 	_main.free()
 
 
+## Calm counts a shuffle's reach as on its spot, so an alien walking the last
+## few centimetres home may go far before it gets there; nothing moves a far
+## alien, so it was left short of its spot for good, and never at home to
+## whoever waited for that (a test that waited for a guest to be back failed
+## now and then on a busy machine, when the last step came later).
+func test_an_alien_that_goes_far_a_step_short_of_its_spot_is_put_on_it() -> void:
+	await _start()
+	await _physics(SETTLE)
+	var near: Alien = null
+	for alien: Alien in _crowd.aliens:
+		if alien.built and alien.body == null and alien.calm:
+			near = alien
+			break
+	check(near != null, "somebody calm is near")
+	# A step short of its spot, still calm.
+	near.position = near.home + Vector3(0.07, 0.0, 0.0)
+	near._offset = Vector3(0.07, 0.0, 0.0)
+	check(near.calm and not near.at_home(), "a step short of its spot it is calm, not home")
+	_crowd.split._go_far(near)
+	check(not near.built, "it goes far")
+	check(near.at_home(), "on its own spot, where the card draws it")
+	_main.free()
+
+
 func test_far_aliens_float_with_everybody_and_come_down() -> void:
 	await _start()
 	await _physics(SETTLE)

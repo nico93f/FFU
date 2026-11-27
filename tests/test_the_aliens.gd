@@ -345,8 +345,9 @@ func test_a_big_crowd_runs_the_far_ones_less_and_lends_few_bodies() -> void:
 	var camera: Camera3D = Camera3D.new()
 	add_child(camera)
 	# In the thick of the crowd on the dance floor, beside the runway.
-	var middle: Vector3 = PartyRoom.DANCE_FLOOR_CENTER + Vector3(3.0, 0.0, 0.0)
-	camera.look_at_from_position(middle + Vector3(0.0, 1.6, 8.1), middle + Vector3(0.0, 1.0, 0.0))
+	var packed: Vector2 = PartyRoom.PACKED.get_center()
+	var middle: Vector3 = Vector3(packed.x + 3.0, 0.0, packed.y)
+	camera.look_at_from_position(middle + Vector3(0.0, 1.6, 4.0), middle + Vector3(0.0, 1.0, 0.0))
 	camera.make_current()
 	var stand_in: Node3D = Node3D.new()
 	stand_in.position = middle

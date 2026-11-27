@@ -1,28 +1,29 @@
 class_name PartyRoom
 extends Node3D
-## The party's building (iteration 8, package L1): three spaces on one line,
-## laid out round the run from the studio's shelf to the DJ stand.
+## The party's building (iteration 8, package L1, as the user asked after
+## playing its first layout): the hall, where the party is, with the studio
+## off one end of it and the lobby off one side, each a room of its own with
+## real walls and a swing door, neither between the other two.
 ##
 ## - The **hall** is the party: a big room with the dance floor and, at its
 ##   -Z end, the DJ stand, a raised platform the width of most of the hall
 ##   that all the gear stands on, looking out over the crowd towards +Z.
-##   Three ramps lead up to it: one in the middle of its front, at the end of
-##   the runway, and one up each of its sides to the walkway between its two
-##   rows of instruments.
-## - The **lobby** is where the player comes in: a lower, calmer room at the
-##   hall's +Z end, with no music of its own (the party is heard through its
-##   arch and its glass, muffled: `muffled`), and guests standing about in
-##   small groups.
-## - The **studio** (`Studio`, which builds itself) is behind the lobby's
-##   back wall, its window looking out through the lobby at the party.
+##   Three ramps lead up to it: one in the middle of its front, and one up
+##   each of its sides to the walkway between its two rows of instruments.
+## - The **studio** (`Studio`, which builds itself) is behind the hall's +Z
+##   wall, its window and its door on the hall, as in the old room. The
+##   player comes in at its door, facing the stand across the dance floor.
+## - The **lobby** is off the hall's +X wall, towards the stand's end: a
+##   lower, calmer room behind a wall and a swing door (`lobby_door`), with no
+##   music of its own (the party is heard through the wall, muffled, and
+##   through the door as far as it is open: `lobby_at`), and guests standing
+##   about in small groups.
 ##
-## Down the middle of all three runs the way the player runs with a
-## cartridge over their head: out of the studio's door, through the lobby,
-## through the arch in the wall between lobby and hall, down the runway the
-## dancers leave free (`aisles`) and up the middle ramp, to the place on the
-## stand kept for the mixer cartridges will be plugged into (`MIXER_AT`).
-## The stand can be seen from the studio's door, and the studio's window
-## from the stand, along that line.
+## The run the game is about goes from the studio's shelf out of its door and
+## through the crowd that fills the dance floor, pushing guests aside, to the
+## middle ramp and the place on the stand kept for the mixer cartridges will
+## be plugged into (`MIXER_AT`). Nobody keeps a way free: the crowd only keeps
+## off the ramps' feet and the doors.
 ##
 ## Everything here is measured in metres from the middle of the hall's
 ## width, z along the building. The floor is at y 0 everywhere but on the
@@ -39,39 +40,25 @@ const WALL: float = 0.4
 const GROUND_DEPTH: float = 3.0
 
 ## The hall: `HALF_WIDTH` either side of the middle, from its back wall
-## behind the stand (`HALL_BACK`) to the wall it shares with the lobby
+## behind the stand (`HALL_BACK`) to the wall the studio's front is in
 ## (`HALL_END`, that wall's face on the hall's side), `HEIGHT` high.
 const HALF_WIDTH: float = 20.0
 const HEIGHT: float = 9.0
 const HALL_BACK: float = -24.0
-const HALL_END: float = 5.0
-## The middle of the wall between hall and lobby.
-const PARTITION: float = HALL_END + WALL / 2.0
-## The lobby: from that wall (`LOBBY_START`, its face on the lobby's side) to
-## the studio's front (`LOBBY_END`), `LOBBY_HALF_WIDTH` either side, under a
-## ceiling `LOBBY_HEIGHT` high.
-const LOBBY_START: float = HALL_END + WALL
-const LOBBY_END: float = 13.0
-const LOBBY_HALF_WIDTH: float = 16.0
+const HALL_END: float = 13.0
+## The lobby: through the hall's +X wall (whose middle is `LOBBY_WALL_X`), by
+## a doorway at `LOBBY_DOOR_Z`; its floor from that wall out to
+## `LOBBY.end.x` and along z as `LOBBY` says, under a ceiling
+## `LOBBY_HEIGHT` high. The doorway is the studio's size (`Studio.DOOR_HALF`,
+## `Studio.DOOR_TOP`), with the same swing door in it.
+const LOBBY_WALL_X: float = HALF_WIDTH + WALL / 2.0
 const LOBBY_HEIGHT: float = 4.5
-## The way through from the lobby to the hall: an arch `ARCH_HALF` either
-## side of the middle, `ARCH_HEIGHT` high, on the runway's line; and either
-## side of it a window of glass from `GLASS_INNER` to `GLASS_OUTER` out from
-## the middle, between `GLASS_SILL` and `GLASS_TOP` over the floor.
-const ARCH_HALF: float = 3.5
-const ARCH_HEIGHT: float = 4.0
-const GLASS_INNER: float = 4.4
-const GLASS_OUTER: float = 12.0
-const GLASS_SILL: float = 0.8
-const GLASS_TOP: float = 3.7
-## The party is muffled in the lobby all the way to this far from the arch
-## (metres), and less on the last steps to it (`muffled`).
-const MUFFLED_FROM: float = 3.0
+const LOBBY_DOOR_Z: float = -11.5
 ## The two rooms as boxes: what counts as indoors (`indoors`); the hall's is
 ## what the low-gravity moment lifts (`Liftoff.room`).
-const HALL: AABB = AABB(Vector3(-HALF_WIDTH, 0.0, HALL_BACK), Vector3(40.0, HEIGHT, 29.0))
+const HALL: AABB = AABB(Vector3(-HALF_WIDTH, 0.0, HALL_BACK), Vector3(40.0, HEIGHT, 37.0))
 const LOBBY: AABB = AABB(
-	Vector3(-LOBBY_HALF_WIDTH, 0.0, LOBBY_START), Vector3(32.0, LOBBY_HEIGHT, 7.6)
+	Vector3(HALF_WIDTH + WALL, 0.0, HALL_BACK), Vector3(14.0, LOBBY_HEIGHT, 16.0)
 )
 
 ## The DJ stand: against the hall's back wall, `STAND_HALF_WIDTH` either side
@@ -83,42 +70,40 @@ const STAND_DEPTH: float = 9.0
 const STAND_FRONT: float = HALL_BACK + STAND_DEPTH
 ## The ramps, each `RAMP_LENGTH` long (a slope of 16 degrees). The middle
 ## one, `MIDDLE_RAMP_WIDTH` wide, from the stand's front edge straight down
-## to the dance floor at the end of the runway; one each side, `RAMP_WIDTH`
-## wide, from the stand's side straight out and down to the floor beside it,
-## its middle at `SIDE_RAMP_Z`, arriving on the walkway between the stand's
-## two rows. A ramp is named by its side: -1, 0 (the middle) or 1
-## (`ramp_end`).
+## to the dance floor; one each side, `RAMP_WIDTH` wide, from the stand's side
+## straight out and down to the floor beside it, its middle at `SIDE_RAMP_Z`,
+## arriving on the walkway between the stand's two rows. A ramp is named by
+## its side: -1, 0 (the middle) or 1 (`ramp_end`).
 const MIDDLE_RAMP_WIDTH: float = 3.2
 const RAMP_WIDTH: float = 2.4
 const RAMP_LENGTH: float = 4.6
 const SIDE_RAMP_Z: float = STAND_FRONT - 4.4
-## The rail along the stand's open edges and up both sides of each ramp:
-## this high over what it stands on. Low enough to jump over.
 ## The frame over the stand's front (`_build_truss`): this high.
 const TRUSS_HEIGHT: float = 6.0
+## The rail along the stand's open edges and up both sides of each ramp:
+## this high over what it stands on. Low enough to jump over.
 const RAIL_HEIGHT: float = 0.75
 const RAIL_POSTS_APART: float = 1.5
 
-## The dance floor: the lit tiles in front of the stand, where most of the
-## guests dance (`DANCE_FLOOR`, on x and z), `DANCE_FLOOR_TILES` of them
-## across and along, each the old room's tile `DANCE_FLOOR_SCALE` times as
-## big.
-const DANCE_FLOOR: Rect2 = Rect2(-17.0, STAND_FRONT + 1.0, 34.0, 14.0)
-const DANCE_FLOOR_CENTER: Vector3 = Vector3(0.0, 0.0, STAND_FRONT + 8.0)
-const DANCE_FLOOR_TILES: Vector2i = Vector2i(23, 10)
+## The dance floor: the lit tiles between the stand and the studio's door,
+## where most of the guests dance (`DANCE_FLOOR`, on x and z),
+## `DANCE_FLOOR_TILES` of them across and along, each the old room's tile
+## `DANCE_FLOOR_SCALE` times as big.
+const DANCE_FLOOR: Rect2 = Rect2(-17.0, STAND_FRONT + 1.0, 34.0, 21.0)
+const DANCE_FLOOR_CENTER: Vector3 = Vector3(0.0, 0.0, STAND_FRONT + 11.5)
+const DANCE_FLOOR_TILES: Vector2i = Vector2i(23, 14)
 const DANCE_FLOOR_SCALE: float = 1.35
-## Where the player comes in: in the lobby, the studio's door at their back,
-## facing down the runway at the stand.
+## Where the crowd is packed: the front of the dance floor, up to the stand,
+## as at any party; the rest of the floor and the hall have the others,
+## looser (`_invite_guests`).
+const PACKED: Rect2 = Rect2(-17.0, STAND_FRONT + 1.0, 34.0, 13.0)
+## Where the player comes in: at the studio's door, its window at their back,
+## facing the stand across the dance floor.
 const SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 10.5)
-## The studio (`Studio`) is behind the lobby's +Z wall, the player's back as
+## The studio (`Studio`) is behind the hall's +Z wall, the player's back as
 ## they come in: this part of that wall (x, and y up from the floor) is the
-## studio's front, built by the studio with its windows and its door. The
-## door is in the middle, on the runway's line, which the guests leave free
-## (`aisles()`).
+## studio's front, built by the studio with its windows and its door.
 const STUDIO_FRONT: Rect2 = Rect2(-6.4, 0.0, 12.8, 3.8)
-## The lobby's floor in front of the studio's window that the guests leave
-## free (x and z), so that the window looks out over the lobby at the party.
-const STUDIO_VIEW: Rect2 = Rect2(-9.0, 10.6, 18.0, 2.4)
 
 ## The place kept for the mixer (iteration 8, the user's word: cartridges
 ## carried from the studio will be plugged into one device on the stand, a
@@ -196,24 +181,29 @@ const MIXER_GLOW: Color = Color(1.0, 0.8, 0.3)
 const PLACE_GLOW: Color = Color(0.7, 0.75, 0.9)
 ## How thick the strips round the stand are (the walls' are 5 cm).
 const STAND_STRIP: float = 0.09
-## The strips either side of the runway, this far out from its middle.
-const RUNWAY_STRIP: float = 1.15
 
 ## The guests stand this far from the stand, the ramps and the walls at the
-## least, leave this much either side of the runway, and stand this far
-## from the foot of each side ramp and from where the player comes in (where
-## a few things lie about in the lobby, `Sandbox.START`).
+## least; nobody stands within `RAMP_FOOT_CLEAR` of a ramp's foot (so that
+## the stand can be got onto, if not easily), within `SPAWN_CLEAR` of where
+## the player comes in (the studio's door swings there, and a few things lie
+## about, `Sandbox.START`), or within `DOOR_CLEAR` of either side of the
+## lobby's door. Everywhere else is theirs: there is no free way across.
 const GUESTS_KEEP_OFF: float = 1.0
-const AISLE_WIDTH: float = 1.1
 const RAMP_FOOT_CLEAR: float = 2.2
 const SPAWN_CLEAR: float = 3.6
-## The share of a crowd that stands about in the lobby (the rest dance in the
-## hall), and the most that fit there.
+const DOOR_CLEAR: float = 2.0
+## The share of a crowd that stands about in the lobby, and the most that fit
+## there; and of the rest, the share that dances on the dance floor (the
+## others about the hall).
 const LOBBY_SHARE: float = 0.1
 const LOBBY_MOST: int = 60
+const FLOOR_SHARE: float = 0.85
 
 ## The guests.
 var crowd: Crowd
+## The lobby's swing door. Whoever makes the room tells it who pushes it
+## (`lobby_door.player`).
+var lobby_door: StudioDoor
 ## The ceilings, for a dev view from above to take away.
 var ceiling: Node3D
 var lobby_ceiling: Node3D
@@ -229,7 +219,6 @@ func _init() -> void:
 	add_child(PostFx.new())
 	add_child(DeckFx.new())
 	_build_shell()
-	_build_partition()
 	_build_lobby()
 	_build_stand()
 	_build_truss()
@@ -240,15 +229,15 @@ func _init() -> void:
 	floor_tiles.scale = Vector3(DANCE_FLOOR_SCALE, 1.0, DANCE_FLOOR_SCALE)
 	add_child(floor_tiles)
 
-	var lights: StageLights = StageLights.new(10.0, 4.5, 6.0)
+	var lights: StageLights = StageLights.new(10.0, 7.0, 6.0)
 	lights.position = DANCE_FLOOR_CENTER + Vector3(0.0, HEIGHT, 0.0)
 	add_child(lights)
 
-	# The strips run from over the front of the stand to near the lobby, so a
-	# note of the lead travels from the DJ down the whole hall.
-	var strips: int = 13
-	var bars: LightBars = LightBars.new(strips, HALF_WIDTH * 2.0 - 4.0)
+	# The strips run from over the front of the stand to near the studio, so
+	# a note of the lead travels from the DJ down the whole hall.
 	var first: float = STAND_FRONT + 0.2
+	var strips: int = floori((HALL_END - 1.0 - first) / LightBars.SPACING) + 1
+	var bars: LightBars = LightBars.new(strips, HALF_WIDTH * 2.0 - 4.0)
 	bars.position = Vector3(0.0, HEIGHT - 0.25, first + (strips - 1) * 0.5 * LightBars.SPACING)
 	add_child(bars)
 
@@ -334,167 +323,204 @@ static func ramp_end(side: float, top: bool) -> Vector3:
 	return Vector3(side * x, STAND_HEIGHT if top else 0.0, SIDE_RAMP_Z)
 
 
-## The ways the guests leave free, as lines of points on the floor (x and
-## z): one, the runway, from the studio's door straight through the lobby,
-## the arch and the dance floor to the foot of the middle ramp and a step up
-## it. Holding forward from where the player comes in walks it to the stand.
+## The ways the guests leave free, as lines of points on the floor: none.
+## The run goes through the crowd (the user, after playing the first layout,
+## which had one: "a direct straight line with almost no aliens is boring,
+## it should not be that easy to travel from one to the other").
 static func aisles() -> Array[PackedVector2Array]:
-	var foot: Vector3 = ramp_end(0.0, false)
-	return [
-		PackedVector2Array(
-			[Vector2(0.0, LOBBY_END), Vector2(foot.x, foot.z), Vector2(foot.x, foot.z - 1.0)]
-		)
-	]
+	return []
 
 
 ## Whether a point is inside the building's two rooms (the hall or the
-## lobby, or the wall between them, which is solid but for the arch and the
-## glass: what is in it is in the arch or touching a face), above the floor:
-## not the studio.
+## lobby, or the lobby's doorway between them), above the floor: not the
+## studio.
 static func indoors(point: Vector3) -> bool:
 	if HALL.has_point(point) or LOBBY.has_point(point):
 		return true
 	return (
-		absf(point.x) < LOBBY_HALF_WIDTH
-		and point.z >= HALL_END - 0.01
-		and point.z <= LOBBY_START + 0.01
+		absf(point.z - LOBBY_DOOR_Z) < Studio.DOOR_HALF
+		and absf(point.x - LOBBY_WALL_X) <= WALL * 0.5 + 0.01
 		and point.y >= 0.0
-		and point.y < LOBBY_HEIGHT
+		and point.y < Studio.DOOR_TOP
 	)
 
 
-## Whether a point of the floor is in the lobby.
+## Whether a point of the floor is in the lobby: past the middle of the wall
+## between it and the hall.
 static func in_lobby(point: Vector3) -> bool:
 	return (
-		point.z > PARTITION
-		and point.z < LOBBY_END + WALL * 0.5
-		and absf(point.x) < LOBBY_HALF_WIDTH + WALL
+		point.x > LOBBY_WALL_X
+		and point.x < LOBBY.end.x + WALL
+		and point.z > LOBBY.position.z - WALL
+		and point.z < LOBBY.end.z + WALL
 	)
 
 
-## How muffled the party is at a point, as far as sound goes: 1 in the
-## lobby, 0 in the hall (and in the studio, which hears for itself), and
-## between on the last steps through the arch.
-static func muffled(point: Vector3) -> float:
-	if not in_lobby(point):
-		return 0.0
-	var off: Vector2 = Vector2(maxf(absf(point.x) - ARCH_HALF, 0.0), point.z - PARTITION)
-	return smoothstep(0.2, MUFFLED_FROM, off.length())
+## How the party is heard at a point of the floor, as far as the lobby goes:
+## how far into the lobby it is (x: 0 in the hall, 1 in the lobby, between in
+## its doorway), and how much of the party comes through the lobby's door
+## from there (y: as far as the door is open, less the further from it, the
+## way the studio's door lets its room in). `StudioSound` turns the two into
+## what is heard.
+func lobby_at(point: Vector3) -> Vector2:
+	var into: float = 1.0 if in_lobby(point) else 0.0
+	if absf(point.z - LOBBY_DOOR_Z) < Studio.DOOR_HALF + 0.3 and point.x < LOBBY.end.x:
+		into = smoothstep(-0.45, 0.45, point.x - LOBBY_WALL_X)
+	var from_door: float = Vector2(point.x - LOBBY_WALL_X, point.z - LOBBY_DOOR_Z).length()
+	var open: float = lobby_door.open() if lobby_door != null else 0.0
+	return Vector2(into, open / (1.0 + pow(from_door / StudioSound.FALL_OFF, 2.0)))
 
 
 func _build_shell() -> void:
 	var wall: StandardMaterial3D = Shapes.paint(WALL_COLOR, 0.0, 0.85)
 	var ground_paint: StandardMaterial3D = Shapes.paint(Color(0.05, 0.05, 0.08), 0.0, 0.35)
 	var width: float = HALF_WIDTH * 2.0 + WALL * 2.0
-	# One floor under the hall and the lobby.
 	var back: float = HALL_BACK - WALL
-	var depth: float = LOBBY_END + WALL - back
+	var front: float = HALL_END + WALL
+	var depth: float = front - back
+	var middle: float = (front + back) / 2.0
 	_place(
 		Shapes.solid_box(Vector3(width, GROUND_DEPTH, depth), ground_paint),
-		Vector3(0.0, -GROUND_DEPTH / 2.0, back + depth / 2.0)
+		Vector3(0.0, -GROUND_DEPTH / 2.0, middle)
 	)
-	var hall_depth: float = HALL_END - HALL_BACK
-	var middle: float = (HALL_END + HALL_BACK) / 2.0
-	ceiling = Shapes.solid_box(Vector3(width, WALL, hall_depth + WALL * 2.0), wall)
+	ceiling = Shapes.solid_box(Vector3(width, WALL, depth), wall)
 	_place(ceiling, Vector3(0.0, HEIGHT + WALL / 2.0, middle))
-	for side: float in [-1.0, 1.0]:
-		_place(
-			Shapes.solid_box(Vector3(WALL, HEIGHT, hall_depth + WALL * 2.0), wall),
-			Vector3(side * (HALF_WIDTH + WALL / 2.0), HEIGHT / 2.0, middle)
-		)
+	_place(
+		Shapes.solid_box(Vector3(WALL, HEIGHT, depth), wall),
+		Vector3(-LOBBY_WALL_X, HEIGHT / 2.0, middle)
+	)
 	_place(
 		Shapes.solid_box(Vector3(width, HEIGHT, WALL), wall),
 		Vector3(0.0, HEIGHT / 2.0, back + WALL / 2.0)
 	)
-
-
-## The wall between the hall and the lobby: the arch in the middle, a window
-## of glass either side of it, and solid wall round them, up to the hall's
-## ceiling. Glass and wall alike stop bodies and the camera.
-func _build_partition() -> void:
-	var wall: StandardMaterial3D = Shapes.paint(WALL_COLOR, 0.0, 0.85)
-	var outer: float = HALF_WIDTH + WALL
-	# As rectangles on x and y, for the side at +X; mirrored for -X.
-	var pieces: Array[Rect2] = [
-		Rect2(GLASS_OUTER, 0.0, outer - GLASS_OUTER, HEIGHT),
-		Rect2(ARCH_HALF, 0.0, GLASS_INNER - ARCH_HALF, HEIGHT),
-		Rect2(GLASS_INNER, 0.0, GLASS_OUTER - GLASS_INNER, GLASS_SILL),
-		Rect2(GLASS_INNER, GLASS_TOP, GLASS_OUTER - GLASS_INNER, HEIGHT - GLASS_TOP),
-	]
-	for side: float in [-1.0, 1.0]:
-		for piece: Rect2 in pieces:
-			var box: StaticBody3D = Shapes.solid_box(
-				Vector3(piece.size.x, piece.size.y, WALL), wall
-			)
-			_place(box, Vector3(side * piece.get_center().x, piece.get_center().y, PARTITION))
-		var high: float = GLASS_TOP - GLASS_SILL
-		var wide: float = GLASS_OUTER - GLASS_INNER
-		var pane: StaticBody3D = Shapes.solid_box(Vector3(wide, high, 0.04), _glass())
-		(pane.get_child(1) as MeshInstance3D).cast_shadow = (
-			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		)
-		_place(pane, Vector3(side * (GLASS_INNER + wide / 2.0), GLASS_SILL + high / 2.0, PARTITION))
-	# Over the arch.
-	var lintel: StaticBody3D = Shapes.solid_box(
-		Vector3(ARCH_HALF * 2.0, HEIGHT - ARCH_HEIGHT, WALL), wall
-	)
-	_place(lintel, Vector3(0.0, (HEIGHT + ARCH_HEIGHT) / 2.0, PARTITION))
-
-
-## The lobby: its walls (the one at +Z round the studio's front), its lower
-## ceiling, a warm floor, a few warm lamps, and air with less of the party's
-## fog in it. The studio builds its own front.
-func _build_lobby() -> void:
-	var wall: StandardMaterial3D = Shapes.paint(LOBBY_WALL, 0.0, 0.9)
-	var depth: float = LOBBY_END - LOBBY_START
-	var middle: float = (LOBBY_START + LOBBY_END) / 2.0
-	var outer: float = LOBBY_HALF_WIDTH + WALL
-	lobby_ceiling = Shapes.solid_box(Vector3(outer * 2.0, WALL, depth), wall)
-	_place(lobby_ceiling, Vector3(0.0, LOBBY_HEIGHT + WALL / 2.0, middle))
-	for side: float in [-1.0, 1.0]:
-		_place(
-			Shapes.solid_box(Vector3(WALL, LOBBY_HEIGHT, depth), wall),
-			Vector3(side * (LOBBY_HALF_WIDTH + WALL / 2.0), LOBBY_HEIGHT / 2.0, middle)
-		)
-	# The +Z wall, round the studio's front.
-	var front: Rect2 = STUDIO_FRONT
-	var z: float = LOBBY_END + WALL / 2.0
+	# The wall at +X, round the lobby's doorway; as rectangles on z and y.
+	var door_half: float = Studio.DOOR_HALF
+	var top: float = Studio.DOOR_TOP
 	for piece: Rect2 in [
-		Rect2(-outer, 0.0, front.position.x + outer, LOBBY_HEIGHT),
-		Rect2(front.end.x, 0.0, outer - front.end.x, LOBBY_HEIGHT),
-		Rect2(front.position.x, front.end.y, front.size.x, LOBBY_HEIGHT - front.end.y),
+		Rect2(back, 0.0, LOBBY_DOOR_Z - door_half - back, HEIGHT),
+		Rect2(LOBBY_DOOR_Z + door_half, 0.0, front - LOBBY_DOOR_Z - door_half, HEIGHT),
+		Rect2(LOBBY_DOOR_Z - door_half, top, door_half * 2.0, HEIGHT - top),
+	]:
+		var size: Vector3 = Vector3(WALL, piece.size.y, piece.size.x)
+		_place(
+			Shapes.solid_box(size, wall),
+			Vector3(LOBBY_WALL_X, piece.get_center().y, piece.get_center().x)
+		)
+	# The wall at +Z, round the studio's front, up to the hall's ceiling.
+	var studio: Rect2 = STUDIO_FRONT
+	var z: float = HALL_END + WALL / 2.0
+	var outer: float = HALF_WIDTH + WALL
+	for piece: Rect2 in [
+		Rect2(-outer, 0.0, studio.position.x + outer, HEIGHT),
+		Rect2(studio.end.x, 0.0, outer - studio.end.x, HEIGHT),
+		Rect2(studio.position.x, studio.end.y, studio.size.x, HEIGHT - studio.end.y),
 	]:
 		var size: Vector3 = Vector3(piece.size.x, piece.size.y, WALL)
 		_place(Shapes.solid_box(size, wall), Vector3(piece.get_center().x, piece.get_center().y, z))
-	# A warm floor over the hall's dark one: drawn only, the ground is under it.
-	var boards: MeshInstance3D = Shapes.box(
-		Vector3(LOBBY_HALF_WIDTH * 2.0, 0.004, depth), Shapes.paint(LOBBY_FLOOR, 0.0, 0.6)
-	)
-	boards.position = Vector3(0.0, 0.002, middle)
-	add_child(boards)
-	# A warm frame round the studio's front, so that its window is found from
-	# the stand, down the runway and through the arch.
+	# A warm frame round the studio's front and round the lobby's doorway, on
+	# the hall's side, so that both are found across the crowd.
 	var warm: StandardMaterial3D = Shapes.paint(LOBBY_LAMP, 2.6, 0.4)
-	var face: float = LOBBY_END - 0.03
+	var face: float = HALL_END - 0.03
 	for side: float in [-1.0, 1.0]:
 		_place(
-			Shapes.box(Vector3(0.07, front.size.y, 0.05), warm),
-			Vector3(side * (front.end.x - 0.04), front.size.y / 2.0, face)
+			Shapes.box(Vector3(0.07, studio.size.y, 0.05), warm),
+			Vector3(side * (studio.end.x - 0.04), studio.size.y / 2.0, face)
+		)
+		_place(
+			Shapes.box(Vector3(0.05, top + 0.1, 0.07), warm),
+			Vector3(HALF_WIDTH - 0.03, (top + 0.1) / 2.0, LOBBY_DOOR_Z + side * (door_half + 0.08))
 		)
 	_place(
-		Shapes.box(Vector3(front.size.x, 0.07, 0.05), warm), Vector3(0.0, front.size.y - 0.04, face)
+		Shapes.box(Vector3(studio.size.x, 0.07, 0.05), warm),
+		Vector3(0.0, studio.size.y - 0.04, face)
 	)
-	for x: float in [-11.5, -4.5, 4.5, 11.5]:
+	_place(
+		Shapes.box(Vector3(0.05, 0.07, door_half * 2.0 + 0.2), warm),
+		Vector3(HALF_WIDTH - 0.03, top + 0.1, LOBBY_DOOR_Z)
+	)
+
+
+## The lobby: a room of its own off the hall's +X wall, through a swing door.
+## Its walls, its lower ceiling, a warm floor, a few warm lamps, half the
+## party's fog, and its own weight in the low-gravity moment.
+func _build_lobby() -> void:
+	var wall: StandardMaterial3D = Shapes.paint(LOBBY_WALL, 0.0, 0.9)
+	var near: float = LOBBY.position.x
+	var far: float = LOBBY.end.x
+	var back: float = LOBBY.position.z
+	var front: float = LOBBY.end.z
+	var wide: float = far - near
+	var deep: float = front - back
+	var middle: Vector3 = Vector3((near + far) / 2.0, 0.0, (back + front) / 2.0)
+	_place(
+		Shapes.solid_box(
+			Vector3(wide + WALL, GROUND_DEPTH, deep + WALL * 2.0),
+			Shapes.paint(Color(0.05, 0.05, 0.08), 0.0, 0.35)
+		),
+		Vector3(middle.x + WALL / 2.0, -GROUND_DEPTH / 2.0, middle.z)
+	)
+	lobby_ceiling = Shapes.solid_box(Vector3(wide + WALL, WALL, deep + WALL * 2.0), wall)
+	_place(lobby_ceiling, Vector3(middle.x + WALL / 2.0, LOBBY_HEIGHT + WALL / 2.0, middle.z))
+	_place(
+		Shapes.solid_box(Vector3(WALL, LOBBY_HEIGHT, deep + WALL * 2.0), wall),
+		Vector3(far + WALL / 2.0, LOBBY_HEIGHT / 2.0, middle.z)
+	)
+	for z: float in [back - WALL / 2.0, front + WALL / 2.0]:
+		_place(
+			Shapes.solid_box(Vector3(wide, LOBBY_HEIGHT, WALL), wall),
+			Vector3(middle.x, LOBBY_HEIGHT / 2.0, z)
+		)
+	# The lining of the hall's wall on the lobby's side, round the doorway.
+	var door_half: float = Studio.DOOR_HALF
+	var top: float = Studio.DOOR_TOP
+	for piece: Rect2 in [
+		Rect2(back, 0.0, LOBBY_DOOR_Z - door_half - back, LOBBY_HEIGHT),
+		Rect2(LOBBY_DOOR_Z + door_half, 0.0, front - LOBBY_DOOR_Z - door_half, LOBBY_HEIGHT),
+		Rect2(LOBBY_DOOR_Z - door_half, top, door_half * 2.0, LOBBY_HEIGHT - top),
+	]:
+		var lining: MeshInstance3D = Shapes.box(Vector3(0.03, piece.size.y, piece.size.x), wall)
+		lining.position = Vector3(near + 0.015, piece.get_center().y, piece.get_center().x)
+		add_child(lining)
+	var boards: MeshInstance3D = Shapes.box(
+		Vector3(wide, 0.004, deep), Shapes.paint(LOBBY_FLOOR, 0.0, 0.6)
+	)
+	boards.position = middle + Vector3(0.0, 0.002, 0.0)
+	add_child(boards)
+	# The door, hung on the hall's wall, and its frame on both faces.
+	lobby_door = StudioDoor.new()
+	lobby_door.position = Vector3(LOBBY_WALL_X, 0.0, LOBBY_DOOR_Z + door_half - 0.02)
+	# Shut, its leaf runs along -Z from the hinge; it swings both ways.
+	lobby_door.rotation.y = PI / 2.0
+	add_child(lobby_door)
+	var frame: StandardMaterial3D = Shapes.paint(StudioDoor.FRAME_COLOR, 0.0, 0.55)
+	for x: float in [HALF_WIDTH - 0.03, near + 0.03]:
+		for side: float in [-1.0, 1.0]:
+			var post: MeshInstance3D = Shapes.box(Vector3(0.08, top, 0.08), frame)
+			post.position = Vector3(x, top / 2.0, LOBBY_DOOR_Z + side * door_half)
+			add_child(post)
+		var lintel: MeshInstance3D = Shapes.box(Vector3(0.08, 0.08, door_half * 2.0 + 0.08), frame)
+		lintel.position = Vector3(x, top, LOBBY_DOOR_Z)
+		add_child(lintel)
+	for spot: Vector2 in [
+		Vector2(-0.3, -0.3), Vector2(0.3, -0.3), Vector2(-0.3, 0.3), Vector2(0.3, 0.3)
+	]:
 		var lamp: OmniLight3D = OmniLight3D.new()
 		lamp.light_color = LOBBY_LAMP
 		lamp.light_energy = 3.0
 		lamp.omni_range = 8.0
 		lamp.omni_attenuation = 1.2
-		lamp.position = Vector3(x, LOBBY_HEIGHT - 0.5, middle)
+		lamp.position = middle + Vector3(spot.x * wide, LOBBY_HEIGHT - 0.5, spot.y * deep)
 		add_child(lamp)
 		var shade: MeshInstance3D = Shapes.cylinder(0.32, 0.12, Shapes.paint(LOBBY_LAMP, 1.6, 0.6))
-		shade.position = Vector3(x, LOBBY_HEIGHT - 0.06, middle)
+		shade.position = middle + Vector3(spot.x * wide, LOBBY_HEIGHT - 0.06, spot.y * deep)
 		add_child(shade)
+	var clearer: FogVolume = FogVolume.new()
+	clearer.size = Vector3(wide, LOBBY_HEIGHT, deep)
+	clearer.position = middle + Vector3(0.0, LOBBY_HEIGHT / 2.0, 0.0)
+	var thinner: FogMaterial = FogMaterial.new()
+	thinner.density = -0.018
+	clearer.material = thinner
+	add_child(clearer)
 	_lobby_weight = Area3D.new()
 	_lobby_weight.gravity_space_override = Area3D.SPACE_OVERRIDE_REPLACE
 	_lobby_weight.gravity_direction = Vector3.DOWN
@@ -502,19 +528,14 @@ func _build_lobby() -> void:
 	_lobby_weight.collision_mask = Layers.PLAYER | Layers.THINGS | Layers.GUESTS
 	_lobby_weight.monitorable = false
 	var air: BoxShape3D = BoxShape3D.new()
-	air.size = Vector3(LOBBY_HALF_WIDTH * 2.0, LOBBY_HEIGHT, depth)
+	# From the hall's side of the doorway on, so that nobody stands in it
+	# without weight.
+	air.size = Vector3(wide + WALL, LOBBY_HEIGHT, deep)
 	var air_shape: CollisionShape3D = CollisionShape3D.new()
 	air_shape.shape = air
-	air_shape.position = Vector3(0.0, LOBBY_HEIGHT / 2.0, middle)
+	air_shape.position = middle + Vector3(-WALL / 2.0, LOBBY_HEIGHT / 2.0, 0.0)
 	_lobby_weight.add_child(air_shape)
 	add_child(_lobby_weight)
-	var clearer: FogVolume = FogVolume.new()
-	clearer.size = Vector3(LOBBY_HALF_WIDTH * 2.0, LOBBY_HEIGHT, depth)
-	clearer.position = Vector3(0.0, LOBBY_HEIGHT / 2.0, middle)
-	var thinner: FogMaterial = FogMaterial.new()
-	thinner.density = -0.018
-	clearer.material = thinner
-	add_child(clearer)
 
 
 ## The stand, its ramps and its rail. The stand and each ramp are solid all
@@ -595,7 +616,7 @@ func _ramp(paint: StandardMaterial3D, width: float) -> StaticBody3D:
 ## A frame over the front of the stand, on two posts at its corners, with a
 ## strip under its beam that flashes with the snare like the walls' and a
 ## row of warm lamps: the stand's sign, to be found over the crowd's heads
-## from the far end of the runway and through the arch.
+## from the studio's door at the far end of the hall.
 func _build_truss() -> void:
 	var metal: StandardMaterial3D = Shapes.paint(Color(0.16, 0.16, 0.2), 0.0, 0.4)
 	metal.metallic = 0.6
@@ -648,33 +669,37 @@ func _outline(at: Vector3, size: Vector2, paint: StandardMaterial3D) -> void:
 
 
 ## Thin glowing strips along the hall's walls and round the stand, so the
-## hall has edges in the dark; round the arch on the hall's side and either
-## side of the runway, so the way to the stand and back to the lobby reads
-## from anywhere on the floor. The lobby has none: it is the calm room.
+## hall has edges in the dark; not across the studio's doorway or the
+## lobby's. The lobby has none: it is the calm room.
 func _build_neon() -> void:
-	var length: float = HALL_END - HALL_BACK
-	var middle: float = (HALL_END + HALL_BACK) / 2.0
+	var back: float = HALL_BACK
+	var front: float = HALL_END
+	var door_half: float = Studio.DOOR_HALF + 0.08
 	for level: int in 2:
 		var material: StandardMaterial3D = Shapes.paint(NEON[level], NEON_GLOW, 0.3)
 		_neon.append(material)
 		var y: float = 0.12 if level == 0 else HEIGHT - 0.12
-		for side: float in [-1.0, 1.0]:
-			_place(
-				Shapes.box(Vector3(0.05, 0.05, length), material),
-				Vector3(side * (HALF_WIDTH - 0.04), y, middle)
-			)
-		# Along the back wall, the low one over the stand.
+		# Along the side walls: the low one not across the lobby's doorway.
+		var gap: Vector2 = Vector2(LOBBY_DOOR_Z - door_half, LOBBY_DOOR_Z + door_half)
+		_strip_along_z(material, -(HALF_WIDTH - 0.04), y, back, front)
+		if level == 0:
+			_strip_along_z(material, HALF_WIDTH - 0.04, y, back, gap.x)
+			_strip_along_z(material, HALF_WIDTH - 0.04, y, gap.y, front)
+		else:
+			_strip_along_z(material, HALF_WIDTH - 0.04, y, back, front)
+		# Along the back wall, the low one over the stand; along the front,
+		# the low one not across the studio's doorway.
 		var back_y: float = y + STAND_HEIGHT if level == 0 else y
 		_place(
 			Shapes.box(Vector3(HALF_WIDTH * 2.0, 0.05, 0.05), material),
-			Vector3(0.0, back_y, HALL_BACK + 0.04)
+			Vector3(0.0, back_y, back + 0.04)
 		)
-		# Along the wall to the lobby, not across the arch.
-		var span: float = HALF_WIDTH - ARCH_HALF
+		var open: float = door_half if level == 0 else 0.0
+		var piece: float = HALF_WIDTH - open
 		for side: float in [-1.0, 1.0]:
 			_place(
-				Shapes.box(Vector3(span, 0.05, 0.05), material),
-				Vector3(side * (ARCH_HALF + span / 2.0), y, HALL_END - 0.04)
+				Shapes.box(Vector3(piece, 0.05, 0.05), material),
+				Vector3(side * (open + piece / 2.0), y, front - 0.04)
 			)
 		# Round the stand's front and sides, a little thicker than the
 		# walls' so its edge reads from the back of the hall: along its top
@@ -687,30 +712,20 @@ func _build_neon() -> void:
 		)
 		var mouth: Vector2 = Vector2(SIDE_RAMP_Z + RAMP_WIDTH * 0.5, SIDE_RAMP_Z - RAMP_WIDTH * 0.5)
 		for side: float in [-1.0, 1.0]:
-			for piece: Vector2 in [Vector2(mouth.x, STAND_FRONT), Vector2(HALL_BACK, mouth.y)]:
+			for stretch: Vector2 in [Vector2(mouth.x, STAND_FRONT), Vector2(HALL_BACK, mouth.y)]:
 				_place(
-					Shapes.box(Vector3(thick, thick, piece.y - piece.x), material),
-					Vector3(side * (STAND_HALF_WIDTH + thick * 0.5), at, (piece.x + piece.y) / 2.0)
+					Shapes.box(Vector3(thick, thick, stretch.y - stretch.x), material),
+					Vector3(
+						side * (STAND_HALF_WIDTH + thick * 0.5), at, (stretch.x + stretch.y) / 2.0
+					)
 				)
-	var cyan: StandardMaterial3D = _neon[_neon.size() - 1]
-	# Round the arch, on the hall's side.
-	for side: float in [-1.0, 1.0]:
-		_place(
-			Shapes.box(Vector3(STAND_STRIP, ARCH_HEIGHT, STAND_STRIP), cyan),
-			Vector3(side * (ARCH_HALF + 0.05), ARCH_HEIGHT / 2.0, HALL_END - 0.05)
-		)
-	_place(
-		Shapes.box(Vector3(ARCH_HALF * 2.0 + 0.2, STAND_STRIP, STAND_STRIP), cyan),
-		Vector3(0.0, ARCH_HEIGHT + 0.05, HALL_END - 0.05)
-	)
-	# Either side of the runway, on the floor, from the arch to the middle ramp.
-	var pink: StandardMaterial3D = _neon[_neon.size() - 2]
-	var foot: float = STAND_FRONT + RAMP_LENGTH
-	for side: float in [-1.0, 1.0]:
-		_place(
-			Shapes.box(Vector3(0.06, 0.01, HALL_END - foot), pink),
-			Vector3(side * RUNWAY_STRIP, 0.07, (HALL_END + foot) / 2.0)
-		)
+
+
+## A wall strip along z at `x`, `y` high, from `from` to `to`.
+func _strip_along_z(
+	material: StandardMaterial3D, x: float, y: float, from: float, to: float
+) -> void:
+	_place(Shapes.box(Vector3(0.05, 0.05, to - from), material), Vector3(x, y, (from + to) / 2.0))
 
 
 ## The wall strips flash white with the snare.
@@ -748,63 +763,50 @@ func _build_gear_lights() -> void:
 		add_child(light)
 
 
-## The guests: most of them dancing on the dance floor in front of the
-## stand, some more wherever there is room in the hall, never on the stand
-## or the ramps or on the runway; and a few standing about in the lobby in
-## small groups (`GuestFloor`).
+## The guests: most of them dancing on the dance floor between the studio's
+## door and the stand, packed, some more wherever there is room in the hall,
+## never on the stand or the ramps nor in their feet's way; and a few
+## standing about in the lobby in small groups (`GuestFloor`).
 func _invite_guests() -> void:
 	crowd = Crowd.new()
-	crowd.plan.floor_area = DANCE_FLOOR
+	crowd.plan.floor_area = PACKED
+	crowd.plan.floor_share = FLOOR_SHARE
 	crowd.plan.hall = Rect2(-HALF_WIDTH, HALL_BACK, HALF_WIDTH * 2.0, HALL_END - HALL_BACK)
-	crowd.plan.lobby = Rect2(
-		-LOBBY_HALF_WIDTH, LOBBY_START, LOBBY_HALF_WIDTH * 2.0, LOBBY_END - LOBBY_START
-	)
+	crowd.plan.lobby = Rect2(LOBBY.position.x, LOBBY.position.z, LOBBY.size.x, LOBBY.size.z)
 	crowd.plan.lobby_share = LOBBY_SHARE
 	crowd.plan.lobby_most = LOBBY_MOST
 	crowd.plan.keep_out = raised()
-	# The walls, as the floor just outside them; and the speakers.
-	var out: float = 1.0
-	var hall_long: float = HALL_END - HALL_BACK
+	# The walls, as they stand; and the speakers.
+	var long: float = HALL_END - HALL_BACK
+	crowd.plan.keep_out.append(Rect2(-HALF_WIDTH - WALL, HALL_BACK, WALL, long))
+	crowd.plan.keep_out.append(Rect2(HALF_WIDTH, HALL_BACK, WALL, long))
+	crowd.plan.keep_out.append(Rect2(-HALF_WIDTH, HALL_BACK - WALL, HALF_WIDTH * 2.0, WALL))
+	crowd.plan.keep_out.append(Rect2(-HALF_WIDTH, HALL_END, HALF_WIDTH * 2.0, WALL))
+	var lobby: Rect2 = crowd.plan.lobby
+	crowd.plan.keep_out.append(Rect2(lobby.end.x, lobby.position.y, WALL, lobby.size.y))
+	crowd.plan.keep_out.append(Rect2(lobby.position.x, lobby.position.y - WALL, lobby.size.x, WALL))
+	crowd.plan.keep_out.append(Rect2(lobby.position.x, lobby.end.y, lobby.size.x, WALL))
 	for side: float in [-1.0, 1.0]:
-		var at: float = HALF_WIDTH if side > 0.0 else -HALF_WIDTH - out
-		crowd.plan.keep_out.append(Rect2(at, HALL_BACK, out, hall_long))
-		var lobby_at: float = LOBBY_HALF_WIDTH if side > 0.0 else -LOBBY_HALF_WIDTH - out
-		crowd.plan.keep_out.append(Rect2(lobby_at, LOBBY_START, out, LOBBY_END - LOBBY_START))
 		var cabinet: Vector2 = (
 			Vector2(Speaker.CABINET.x, Speaker.CABINET.z) * SPEAKER_SIZE + Vector2(0.4, 0.4)
 		)
 		crowd.plan.keep_out.append(
 			Rect2(Vector2(side * SPEAKER_POSITION.x, SPEAKER_POSITION.z) - cabinet * 0.5, cabinet)
 		)
-	crowd.plan.keep_out.append(Rect2(-HALF_WIDTH, HALL_BACK - out, HALF_WIDTH * 2.0, out))
-	crowd.plan.keep_out.append(
-		Rect2(-HALF_WIDTH, HALL_END, HALF_WIDTH * 2.0, LOBBY_START - HALL_END)
-	)
-	crowd.plan.keep_out.append(Rect2(-LOBBY_HALF_WIDTH, LOBBY_END, LOBBY_HALF_WIDTH * 2.0, out))
-	# The floor in front of the studio's window, so that it looks out over the
-	# lobby at the party, not into a group's backs.
-	crowd.plan.keep_out.append(STUDIO_VIEW)
 	crowd.plan.keep_off = GUESTS_KEEP_OFF
 	crowd.plan.aisles = aisles()
-	crowd.plan.aisle_width = AISLE_WIDTH
 	crowd.plan.keep_clear = [Vector3(SPAWN_POSITION.x, SPAWN_CLEAR, SPAWN_POSITION.z)]
-	for side: float in [-1.0, 1.0]:
+	# The foot of each ramp, a little way out from it.
+	for side: float in [-1.0, 0.0, 1.0]:
 		var foot: Vector3 = ramp_end(side, false)
-		crowd.plan.keep_clear.append(Vector3(foot.x + side * 0.6, RAMP_FOOT_CLEAR, foot.z))
+		var out: Vector3 = Vector3(side, 0.0, 1.0 if side == 0.0 else 0.0) * 0.6
+		crowd.plan.keep_clear.append(Vector3(foot.x + out.x, RAMP_FOOT_CLEAR, foot.z + out.z))
+	# Either side of the lobby's door.
+	for side: float in [-1.0, 1.0]:
+		crowd.plan.keep_clear.append(Vector3(LOBBY_WALL_X + side * 1.6, DOOR_CLEAR, LOBBY_DOOR_Z))
 	crowd.stage = MIXER_AT + Vector3(0.0, 1.4, 0.0)
 	crowd.plan.ground = PartyRoom.ground
 	add_child(crowd)
-
-
-## The glass between the lobby and the hall: barely there, a little cool.
-func _glass() -> StandardMaterial3D:
-	var glass: StandardMaterial3D = StandardMaterial3D.new()
-	glass.albedo_color = Color(0.6, 0.8, 1.0, 0.1)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.roughness = 0.05
-	glass.metallic = 0.2
-	glass.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	return glass
 
 
 func _place(node: Node3D, at: Vector3) -> void:

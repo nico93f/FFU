@@ -48,29 +48,32 @@ const MOMENT_BARS: float = 8.0
 ## started with.
 const GUESTS_MOST: int = 40
 ## Where a new guest drops in from: this far in front of the player, this
-## high over them.
+## high over them; and how far beside the last one, if that was dropped
+## within `GUEST_LANDS` physics frames (about the fall and the landing).
 const GUEST_AHEAD: float = 1.9
 const GUEST_HEIGHT: float = 1.6
+const GUEST_APART: float = 1.1
+const GUEST_LANDS: int = 60
 ## A thing is not laid out nearer a guest than this (between their edges),
 ## and is moved no further than this to find a free place.
 const GUEST_ROOM: float = 0.12
 const MOVED_FURTHEST: float = 3.0
 ## What lies about when the game starts: a kind, where it stands (on the
 ## floor, on the stand, or on another thing), and how it is turned (radians
-## about y). Clear of the runway from the studio's door to the stand and of
-## the ways to the gear on the stand.
+## about y). Clear of the studio's door and of the ways to the gear on the
+## stand.
 const START: Array[Array] = [
-	# In the lobby, round where the player comes in, either side of the way.
+	# Round where the player comes in, at the studio's door.
 	[&"chair", Vector3(-2.2, 0.0, 8.6), 0.5],
 	[&"disco_ball", Vector3(2.1, 0.0, 8.6), 0.0],
 	[&"cone", Vector3(-2.7, 0.0, 9.6), 0.3],
 	[&"pool_ring", Vector3(2.6, 0.0, 11.0), 0.0],
-	# A heap in the hall, on the left as you come through the arch.
-	[&"keg", Vector3(-6.6, 0.0, 2.6), 0.0],
-	[&"bass_bin", Vector3(-8.0, 0.0, 1.1), 2.6],
-	[&"pizza_box", Vector3(-8.0, 0.81, 1.1), 2.9],
-	[&"chair", Vector3(-9.1, 0.0, 3.2), -2.2],
-	[&"cone", Vector3(-9.7, 0.0, 1.6), 1.0],
+	# A heap in the hall's corner by the studio, left of its window.
+	[&"keg", Vector3(-15.8, 0.0, 10.6), 0.0],
+	[&"bass_bin", Vector3(-17.4, 0.0, 9.4), 2.6],
+	[&"pizza_box", Vector3(-17.4, 0.81, 9.4), 2.9],
+	[&"chair", Vector3(-18.2, 0.0, 11.4), -2.2],
+	[&"cone", Vector3(-16.4, 0.0, 8.2), 1.0],
 	# On the stand: a ball at the front to throw into the crowd, and a chair
 	# and a cone in the back corner beyond the bass keyboards, clear of the
 	# places and the ways to them.
@@ -115,6 +118,11 @@ var effects_kept_out: Callable = Callable()
 var cartridges: Cartridges = null
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Where and on which physics frame the last guest was dropped in, and which
+## side of it the next goes.
+var _dropped_at: Vector3 = Vector3.INF
+var _dropped_on: int = -1000000
+var _beside: float = 0.0
 
 
 func _init(of: Player) -> void:
@@ -178,13 +186,21 @@ func new_thing(id: StringName = &"") -> Thing:
 
 ## Another random guest, dropping in in front of the player: it lands, finds
 ## itself a free spot on the dance floor and walks there. Null if there is no
-## crowd or it has as many dropped-in guests as it may have.
+## crowd or it has as many dropped-in guests as it may have. Pressed again
+## before the last one has landed, the next drops in beside it, not into it:
+## two bodies made one inside the other fly apart.
 func new_alien() -> Alien:
 	if crowd == null or crowd.invited() >= GUESTS_MOST or _guests_kept_out():
 		return null
 	var facing: Basis = player.body.global_transform.basis
 	var at: Vector3 = player.global_position - facing.z * GUEST_AHEAD
 	at.y += GUEST_HEIGHT
+	var since: int = Engine.get_physics_frames() - _dropped_on
+	if since < GUEST_LANDS and at.distance_to(_dropped_at) < GUEST_APART:
+		_beside = -_beside if _beside != 0.0 else 1.0
+		at += facing.x * GUEST_APART * _beside
+	_dropped_at = at
+	_dropped_on = Engine.get_physics_frames()
 	return crowd.invite(crowd.to_local(at))
 
 

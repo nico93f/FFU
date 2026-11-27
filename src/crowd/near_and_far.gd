@@ -256,6 +256,11 @@ func _go_far(alien: Alien) -> void:
 	alien.built = false
 	alien.fine = false
 	running.erase(alien)
+	# The card draws it on its own spot, so it is put there: it may go far a
+	# step short of it (calm counts a shuffle's reach as on it), and then
+	# nothing would ever move it the rest of the way, and it would never be
+	# at home (`Alien.at_home`) to whoever asks.
+	alien.place(alien.home, alien.home_yaw)
 	far.draw(alien, true)
 
 
