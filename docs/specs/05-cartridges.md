@@ -381,3 +381,4 @@ Nobody has heard any of it or seen any of it move. The sounds were judged from s
 ## Status
 
 - 2026-11-26: packages A, B, C and D started in parallel, each in its own worktree on its own branch. E and F wait for them.
+- 2026-11-26: package D done on its branch: the laptop and its whole-song effects. See "As built by package D".

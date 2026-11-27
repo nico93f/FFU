@@ -41,7 +41,9 @@ func test_walking_up_to_the_laptop_the_camera_shows_the_whole_party() -> void:
 		PartyRoom.DANCE_FLOOR_CENTER + Vector3(3.0, 0.0, -3.0),
 		PartyRoom.BOOTH_POSITION,
 	]:
-		check(_in_picture(point + Vector3(0.0, 1.0, 0.0)), "the party is in the picture: %s" % point)
+		check(
+			_in_picture(point + Vector3(0.0, 1.0, 0.0)), "the party is in the picture: %s" % point
+		)
 	for effect: StringName in [&"lows", &"glitch", &"rewind"]:
 		check(_in_picture(_laptop.key(effect).touch_point()), "and the laptop's keys: %s" % effect)
 	var settled: Callable = func() -> bool: return PostFx.steady < 0.05
@@ -58,8 +60,7 @@ func test_walking_up_to_the_laptop_the_camera_shows_the_whole_party() -> void:
 
 func test_its_keys_hold_the_effects_with_the_pointer_and_the_keyboard() -> void:
 	await _start()
-	_main.focus(_laptop)
-	await _frames(30)
+	await _focus()
 	# The pointer: held while the button is down.
 	_press("slow")
 	near(Music.get_param("slow"), 0.0, 0.0, "nothing is said to the engine before a frame passes")
@@ -101,7 +102,7 @@ func test_its_keys_hold_the_effects_with_the_pointer_and_the_keyboard() -> void:
 
 func test_the_glitch_and_the_filter_are_on_the_laptop_too() -> void:
 	await _start()
-	_main.focus(_laptop)
+	await _focus()
 	await _frames(5)
 	_key(KEY_5, true)
 	await _frames(2)
@@ -135,7 +136,7 @@ func test_each_picture_comes_with_its_sound_and_goes_with_it() -> void:
 		&"stop": KEY_0,
 		&"rewind": KEY_MINUS,
 	}
-	_main.focus(_laptop)
+	await _focus()
 	await _frames(5)
 	for effect: StringName in keys:
 		_key(keys[effect], true)
@@ -151,7 +152,7 @@ func test_each_picture_comes_with_its_sound_and_goes_with_it() -> void:
 func test_the_crowd_holds_still_in_the_freeze_and_dances_on_after_it() -> void:
 	await _start()
 	var clock: DanceClock = DanceClock.now()
-	_main.focus(_laptop)
+	await _focus()
 	await _frames(5)
 	_key(KEY_8, true)
 	var frozen: Callable = func() -> bool: return Music.deck(&"freeze") > 0.5
@@ -167,7 +168,7 @@ func test_the_crowd_holds_still_in_the_freeze_and_dances_on_after_it() -> void:
 
 func test_letting_go_of_the_spin_back_starts_the_song_from_the_top() -> void:
 	await _start()
-	_main.focus(_laptop)
+	await _focus()
 	var later: Callable = func() -> bool: return Music.step >= 6
 	check(await _until_heard(later), "the song gets going")
 	_key(KEY_MINUS, true)
@@ -227,6 +228,16 @@ func _start() -> void:
 	_gear = _laptop
 	await get_tree().process_frame
 	await get_tree().physics_frame
+
+
+## Focus on the laptop, and wait for the camera to get to its view: before
+## that its keys may not be in the picture.
+func _focus() -> void:
+	_main.focus(_laptop)
+	var view: Vector3 = _laptop.global_transform * _laptop.close_view.from
+	var arrived: Callable = func() -> bool:
+		return _main.rig.camera.global_position.distance_to(view) < 0.05
+	check(await _until(arrived), "the camera gets to the laptop's view")
 
 
 func _physics(count: int) -> void:
