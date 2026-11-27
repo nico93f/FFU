@@ -127,6 +127,7 @@ awk -v guess="$GUESS_SECONDS" '
 # the plan is "estimate file part parts tests", `tests` being the part's
 # comma-separated list, or "-" for a file that runs whole.
 sort -k1,1 -k3,3rn "$work/estimated.txt" | awk -v most="$PART_SECONDS" -v start="$START_SECONDS" '
+	BEGIN { count = 0; total = 0 }
 	function flush(   parts, p, i, best) {
 		if (count == 0) return
 		parts = int(total / most + 0.999)
@@ -195,16 +196,16 @@ while ((next < ${#runs[@]} || ${#running[@]} > 0)); do
 	grep -E '^  (ok  |FAIL) \S+  [0-9.]+ s$' "$work/$index.out" |
 		awk '{ print $(NF - 1), $(NF - 2) }' >>"$work/times.txt"
 	# "file ran has": how many tests it ran, of how many its file has.
-	echo "$file $(grep -oE '^[0-9]+ tests, ' "$work/$index.out" | cut -d' ' -f1)" \
-		"$(grep -E '^  file .* has [0-9]+ tests$' "$work/$index.out" | awk '{ print $(NF - 1) }')" \
-		>>"$work/ran.txt"
+	ran="$(grep -oE '^[0-9]+ tests, ' "$work/$index.out" | cut -d' ' -f1)"
+	has="$(grep -E '^  file .* has [0-9]+ tests$' "$work/$index.out" | awk '{ print $(NF - 1) }')"
+	echo "$file ${ran:-0} ${has:-?}" >>"$work/ran.txt"
 	rm -f "$work/$index".*
 done
 
 # Every test of every file ran, and once a round: the plan deals out tests by
 # the names their lines start with, and could miss one written another way.
 if [[ -z $test ]]; then
-	awk -v rounds="$repeat" 'NF == 3 { ran[$1] += $2; has[$1] = $3 }
+	awk -v rounds="$repeat" '{ ran[$1] += $2 } $3 != "?" { has[$1] = $3 }
 		END { for (f in has) if (ran[f] != has[f] * rounds)
 			printf "FAILED %s: %d of its %d tests ran\n", f, ran[f] / rounds, has[f] }' \
 		"$work/ran.txt" | tee -a "$work/failed.txt"
@@ -221,7 +222,7 @@ if [[ -s $work/times.txt && $TIMES != /dev/null ]]; then
 		LC_ALL=C sort -k2 >"$TIMES.$$" && mv "$TIMES.$$" "$TIMES"
 fi
 
-total="$(awk 'NF >= 2 { n += $2 } END { print n + 0 }' "$work/ran.txt")"
+total="$(awk '{ n += $2 } END { print n + 0 }' "$work/ran.txt")"
 failures="$(wc -l <"$work/failed.txt")"
 echo ""
 if [[ $repeat -gt 1 && $failures -gt 0 ]]; then

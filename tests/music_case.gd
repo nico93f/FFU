@@ -87,19 +87,33 @@ func _start(song: Song, quietly: bool = false) -> void:
 	Music.set_playing(true)
 
 
-## Wait until nothing is sounding any more. Not before `Music` has heard the
-## engine at all: right after the game starts it says nothing is, because it
-## has not heard anything yet, and the song it starts with is about to sound
-## (a test that runs first in its process met that).
+## Wait until nothing is sounding any more, in what the engine has mixed
+## since this was called. Until `Music` has heard a mix begun after it,
+## what it says can be older than what was asked of it: right after the
+## game starts it says nothing is sounding, having heard nothing yet, though
+## the song it starts with is about to; right after a load, it reports the
+## last song's filter. (Tests that run first in their process met both.)
 func _silence() -> void:
+	await _heard_anew()
 	var silent: Callable = func() -> bool:
-		if Music.frames_heard == 0:
-			return false
 		for track: Track in Music.song.tracks:
 			if Music.voices(track.id) > 0 or Music.level(track.id) > 0.0:
 				return false
 		return true
 	await _until(silent)
+
+
+## Wait until `Music` has heard two mixes of the engine since now: the second
+## was begun after this was called, and its blocks read every parameter set
+## before.
+func _heard_anew() -> void:
+	var seen: Array[int] = [Music.frames_heard, 0]
+	var anew: Callable = func() -> bool:
+		if Music.frames_heard != seen[0]:
+			seen[0] = Music.frames_heard
+			seen[1] += 1
+		return seen[1] >= 2
+	await _until(anew)
 
 
 ## The highest level each track shows over some seconds. Stops early once
