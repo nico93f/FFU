@@ -95,8 +95,10 @@ func test_describe_lists_every_parameter_with_its_range() -> void:
 		var track: Dictionary = tracks[index]
 		eq(track["index"], index, "tracks are listed in engine order")
 		ids.append(track["id"])
-		var kind: String = track["id"] if index < DRUMS.size() else "synth"
+		var in_set: int = index % (DRUMS.size() + SYNTHS.size())
+		var kind: String = DRUMS[in_set] if in_set < DRUMS.size() else "synth"
 		eq(track["kind"], kind, "kind of %s" % track["id"])
+		eq(track["set"], index / (DRUMS.size() + SYNTHS.size()), "%s is in its set" % track["id"])
 		check(track["color"] is Color, "%s has a colour" % track["id"])
 		check(track["home_pitch"] is int, "%s has a home pitch" % track["id"])
 		check(track["chokes"] is String, "%s says what it chokes" % track["id"])
@@ -119,7 +121,11 @@ func test_describe_lists_every_parameter_with_its_range() -> void:
 				"chorus"
 			]:
 				check(wanted in names, "%s has %s" % [track["id"], wanted])
-	eq(ids, DRUMS + SYNTHS, "eight drums and then the three synths")
+	var second: Array[String] = []
+	for id: String in DRUMS + SYNTHS:
+		second.append(id + "_2")
+	eq(ids, DRUMS + SYNTHS + second, "eight drums and then the three synths, and again")
+	eq(description["strips"].size(), 8, "the stage's mixer has a strip for each of eight")
 	eq(tracks[HAT]["chokes"], "open_hat", "the closed hat cuts off the open hat")
 	eq(tracks[KICK]["chokes"], "", "and the kick cuts off nothing")
 	eq(description["max_nudge"], 50, "how far a note can be nudged")

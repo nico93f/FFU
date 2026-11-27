@@ -49,10 +49,11 @@ func _draw_levels(held: Array[StringName]) -> void:
 	var tint: Color = Color(0.5, 0.6, 1.0)
 	if not held.is_empty():
 		tint = Deck.color_of(held[held.size() - 1])
-	var tracks: Array[Track] = Music.song.tracks
+	# A bar a part, each the louder of its two instruments on the stage.
+	var tracks: Array[int] = Music.song.set_tracks(0)
 	var width: float = MIDDLE.size.x / tracks.size()
 	for index: int in tracks.size():
-		var level: float = Music.level(tracks[index].id)
+		var level: float = Music.level(Music.song.tracks[tracks[index]].id)
 		var tall: float = MIDDLE.size.y * level
 		var rect: Rect2 = Rect2(
 			MIDDLE.position.x + index * width + 3.0, MIDDLE.end.y - tall, width - 6.0, tall

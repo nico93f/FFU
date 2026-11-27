@@ -104,13 +104,10 @@ func rows() -> int:
 	return _drum_tracks().size() if track().is_drum() else ROWS
 
 
-## The indices of the drum tracks, in order: the rows of the drum view.
+## The indices of the drum tracks, in order: the rows of the drum view (of
+## the set the track pointed at is in).
 func _drum_tracks() -> Array[int]:
-	var found: Array[int] = []
-	for index: int in Music.song.tracks.size():
-		if Music.song.tracks[index].is_drum():
-			found.append(index)
-	return found
+	return Music.song.drum_tracks(track().set_index)
 
 
 ## The track a row edits: its own drum, or the selected synth track.

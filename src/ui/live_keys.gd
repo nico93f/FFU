@@ -123,9 +123,8 @@ func _note_for(key: Key, base: int) -> Vector2i:
 	if not tracks[music.selected].is_drum():
 		return Vector2i(music.selected, mini(base + SEMITONES[key], Note.MAX_PITCH))
 	var drum: int = DRUM_KEYS.find(key)
-	for index: int in tracks.size():
-		if tracks[index].is_drum():
-			if drum == 0:
-				return Vector2i(index, Note.DRUM_PITCH)
-			drum -= 1
+	for index: int in music.song.drum_tracks(tracks[music.selected].set_index):
+		if drum == 0:
+			return Vector2i(index, Note.DRUM_PITCH)
+		drum -= 1
 	return Vector2i(-1, 0)

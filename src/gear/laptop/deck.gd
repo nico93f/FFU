@@ -26,6 +26,11 @@ extends Node
 ## from the top (a stop and a start in this frame): whatever arranges the
 ## song (the rack) can set itself for the drop first.
 signal restarting
+## The same moment, with the song stopped and about to start: whatever
+## plays the song from somewhere other than its top (the stage's mixer, its
+## rack's section) asks for that place now (`SongPlayer.jump_to` while
+## stopped is where it starts).
+signal starting_again
 
 ## The effects, in the order of the keys: 1 to 9, 0, minus.
 const IDS: Array[StringName] = [
@@ -87,8 +92,12 @@ const FEET: StringName = &"feet"
 const Q_KEY: StringName = &"q"
 const Z_KEY: StringName = &"z"
 
-## The player: on foot the keys are read, seated they are not.
+## The player: on foot the keys are read, seated they are not, unless
+## `reads_keys` says so (working the stage's mixer).
 var player: Player = null
+## A function: whether the keys are read even though the player is seated
+## (at gear that leaves them to the effects). Not valid: never.
+var reads_keys: Callable = Callable()
 ## Where the keys on foot do not reach the party's effects (the studio): a
 ## function of a point of the world. Not valid: nowhere.
 var out_of_reach: Callable = Callable()
@@ -136,6 +145,7 @@ func _process(delta: float) -> void:
 			# The tune drops again from the top, on the one.
 			restarting.emit()
 			Music.set_playing(false)
+			starting_again.emit()
 			Music.set_playing(true)
 	_close_filter(delta)
 
@@ -221,7 +231,10 @@ func hint() -> String:
 ## On foot, the number keys, Q and Z hold what they hold for as long as they
 ## are down.
 func _read_feet() -> void:
-	var on_foot: bool = player != null and not player.seated and not _out_of_reach()
+	var seated: bool = player != null and player.seated
+	if seated and reads_keys.is_valid() and reads_keys.call():
+		seated = false
+	var on_foot: bool = player != null and not seated and not _out_of_reach()
 	for index: int in IDS.size():
 		var down: bool = on_foot and Input.is_action_pressed(Controls.DECK[index])
 		if down:

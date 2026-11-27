@@ -17,7 +17,10 @@ const FLY_TIME: float = 0.12
 ## How far it bobs with the beat, in metres.
 const BOB: float = 0.008
 
-var rack: Rack
+## What it is held in front of: the rack, or the stage's mixer (any
+## instrument), and where, in its space.
+var rack: Instrument
+var held_at: Vector3 = SPOT
 ## What is held, or null.
 var thing: CartridgeThing = null
 
@@ -25,8 +28,9 @@ var _from: Transform3D
 var _clock: float = 0.0
 
 
-func _init(of: Rack) -> void:
+func _init(of: Instrument, at: Vector3 = SPOT) -> void:
 	rack = of
+	held_at = at
 
 
 func _ready() -> void:
@@ -61,7 +65,7 @@ func release() -> CartridgeThing:
 ## Where it is held, in the world.
 func spot() -> Transform3D:
 	var bob: float = sin(rack.music.beat_phase * TAU) * BOB
-	return rack.global_transform * Transform3D(Basis.IDENTITY, SPOT + Vector3(0.0, bob, 0.0))
+	return rack.global_transform * Transform3D(Basis.IDENTITY, held_at + Vector3(0.0, bob, 0.0))
 
 
 func _process(delta: float) -> void:

@@ -26,12 +26,21 @@ class Staging:
 
 ## The music this slot pours into and captures from.
 var music: MusicPlayer
+## The set of tracks it pours into (`Track.set_index`): the first, which every
+## song plays, or the stage's second instrument of each kind (`kick_2`...,
+## `bass_2`...).
+var into_set: int = 0
+## Whether a drum cartridge brings its tempo, swing, fill length and roll
+## rate with it (and the kit's label). On the stage's mixer it does not: the
+## song keeps its own, and what goes in plays on top of it.
+var brings_song_params: bool = true
 ## What the last pour or capture had to leave out or put right.
 var warnings: PackedStringArray = PackedStringArray()
 
 
-func _init(player: MusicPlayer = null) -> void:
+func _init(player: MusicPlayer = null, of_set: int = 0) -> void:
 	music = player if player != null else Music
+	into_set = of_set
 
 
 ## Pour a cartridge into the tracks it is for: a drum cartridge into the
@@ -57,7 +66,7 @@ func pour(cartridge: Cartridge, into: int = -1) -> bool:
 		if cartridge.parts.has(id):
 			_pour_sound(track, cartridge.parts[id])
 			_pour_notes(track, cartridge.fitted(id, music.song.key))
-	if cartridge.is_drums():
+	if cartridge.is_drums() and brings_song_params:
 		for param: String in cartridge.song_params:
 			music.set_param(param, cartridge.song_params[param])
 		# Only a label, like a track's patch: the values went in above.
@@ -80,7 +89,7 @@ func pour_on_bar(cartridge: Cartridge, into: int = -1, at_bar: int = MusicPlayer
 		warnings.append("a %s cartridge does not go into track %d" % [cartridge.kind, into])
 		return -1
 	var settings: PackedStringArray = PackedStringArray()
-	if cartridge.is_drums():
+	if cartridge.is_drums() and brings_song_params:
 		settings.append_array(PackedStringArray(cartridge.song_params.keys()))
 		settings.append(MusicPlayer.KIT_LABEL)
 	return music.hand_over(staged(cartridge, into), tracks, at_bar, settings)
@@ -142,7 +151,7 @@ func staged_together(
 		for track: int in tracks:
 			if not track in staging.tracks:
 				staging.tracks.append(track)
-		if cartridge.is_drums():
+		if cartridge.is_drums() and brings_song_params:
 			staging.settings.append_array(PackedStringArray(cartridge.song_params.keys()))
 			staging.settings.append(MusicPlayer.KIT_LABEL)
 	for track: int in silenced:
@@ -176,7 +185,7 @@ func _stage(source: Song, cartridge: Cartridge, into: int) -> void:
 			if note.step < target.length:
 				target.put(note)
 	source.update_length()
-	if cartridge.is_drums():
+	if cartridge.is_drums() and brings_song_params:
 		for param: String in cartridge.song_params:
 			var value: float = cartridge.song_params[param]
 			match param:
@@ -239,10 +248,12 @@ func _targets(cartridge: Cartridge, into: int) -> Dictionary[int, StringName]:
 	var song: Song = music.song
 	var found: Dictionary[int, StringName] = {}
 	if cartridge.is_drums():
-		for track: int in song.drum_tracks():
-			found[track] = song.tracks[track].id
+		# A drum cartridge's parts are by the first set's ids (`kick`).
+		for track: int in song.drum_tracks(into_set):
+			found[track] = song.tracks[track].part_id
 		return found
-	var track: int = into if into >= 0 else song.track_index(cartridge.kind)
+	var own: StringName = cartridge.kind if into_set == 0 else StringName("%s_2" % cartridge.kind)
+	var track: int = into if into >= 0 else song.track_index(own)
 	if track >= 0 and track < song.tracks.size() and not song.tracks[track].is_drum():
 		found[track] = cartridge.kind
 	return found

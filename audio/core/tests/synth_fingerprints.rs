@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use groovebox_core::{Controls, Engine, GlobalParam, Note, TRACK_TABLE, track_param_index};
+use groovebox_core::{Controls, Engine, GlobalParam, Note, SET, TRACK_TABLE, track_param_index};
 
 const RATE: f32 = 48_000.0;
 /// Odd on purpose, so blocks do not line up with the synth's slow clock.
@@ -143,7 +143,9 @@ fn scenario(name: &str, value: f32) -> u64 {
         if !heard {
             controls.set_track_param(index, 0, 0.0);
         }
-        if info.kind.is_synth() && name == "everything" {
+        // The first set: what the classic synth played when these were
+        // recorded (the second set, the stage's, is left silent).
+        if info.kind.is_synth() && name == "everything" && index < SET {
             phrase(&controls, index);
         }
     }

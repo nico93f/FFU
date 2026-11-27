@@ -239,7 +239,7 @@ func _paint_key(spot: PanelLayout.Spot) -> void:
 	var held: bool = _panel.active == spot
 	if track.is_drum():
 		var glow: float = 0.75 if index == Music.selected else 0.12
-		glow += 0.25 * Music.level(track.id)
+		glow += 0.25 * Music.track_level(index)
 		Gear.button(self, spot.rect, track.title, track.color, 1.0 if held else glow)
 		return
 	var pitch: int = grid.row_pitch(spot.a)

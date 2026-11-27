@@ -643,15 +643,11 @@ func _build_truss() -> void:
 		add_child(lamp)
 
 
-## The places kept on the stand: a lit outline on its floor round the
-## mixer's, so that the end of the run reads before there is anything to
-## plug into, and a dim one round each place kept for an instrument that
-## does not exist yet.
+## The place of the mixer: a lit outline on the stand's floor round it, so
+## that the end of the run reads from the hall. (Every instrument place has
+## its instrument since iteration 7's package C.)
 func _mark_the_places() -> void:
-	_outline(MIXER_AT, MIXER_ROOM - Vector2(0.8, 0.8), Shapes.paint(MIXER_GLOW, 1.8, 0.4))
-	var dim: StandardMaterial3D = Shapes.paint(PLACE_GLOW, 0.5, 0.5)
-	for at: Vector3 in [KEYS_AT[1], DRUMS_AT[1], LEAD_AT[1], BASS_AT[1]] as Array[Vector3]:
-		_outline(at, Vector2(1.7, 1.0), dim)
+	_outline(MIXER_AT, MIXER_ROOM - Vector2(0.2, 0.2), Shapes.paint(MIXER_GLOW, 1.8, 0.4))
 
 
 ## A thin rectangle on the stand's floor, `size` across and deep, round `at`.
@@ -742,17 +738,10 @@ func _process(_delta: float) -> void:
 ## the hall: hung from over the stand, as high above it as they always were.
 func _build_gear_lights() -> void:
 	var hung: float = STAND_HEIGHT + 5.3
-	for at: Vector3 in (
-		[
-			MIXER_AT,
-			BOOTH_POSITION,
-			KEYBOARD_POSITION,
-			DRUM_MACHINE_POSITION,
-			LEAD_KEYBOARD_POSITION,
-			BASS_KEYBOARD_POSITION
-		]
-		as Array[Vector3]
-	):
+	var places: Array[Vector3] = [MIXER_AT, BOOTH_POSITION]
+	for row: Array[Vector3] in [KEYS_AT, DRUMS_AT, LEAD_AT, BASS_AT]:
+		places.append_array(row)
+	for at: Vector3 in places:
 		var light: SpotLight3D = SpotLight3D.new()
 		light.light_color = Color(1.0, 0.82, 0.62)
 		light.light_energy = 6.5 if at == MIXER_AT else 5.0

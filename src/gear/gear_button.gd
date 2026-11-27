@@ -49,6 +49,12 @@ func _process(delta: float) -> void:
 		_show()
 
 
+## Print something else on it (a switch saying where it stands).
+func relabel(text: String) -> void:
+	if _label != null:
+		_label.text = text
+
+
 ## Light the cap in `color`. A `glow` of 0 is off, 1 clearly lit, 3 and more
 ## blooms.
 func light(color: Color, glow: float) -> void:

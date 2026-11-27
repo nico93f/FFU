@@ -8,8 +8,8 @@ use groovebox_core::params::{
     BASS, CLAP, CYMBAL, HAT, KEYS, KICK, LEAD, OPEN_HAT, PERC, ROLL_RATES, SNARE, TOM,
 };
 use groovebox_core::{
-    Controls, DRUM_TRACKS, Engine, GlobalParam, Kind, MAX_NUDGE, MAX_REPEAT, Note, TRACK_TABLE,
-    TRACKS,
+    Controls, DRUM_TRACKS, Engine, GlobalParam, Kind, MAX_NUDGE, MAX_REPEAT, Note, SET,
+    TRACK_TABLE, TRACKS, strip_of, twin,
 };
 
 const RATE: f32 = 48_000.0;
@@ -104,7 +104,7 @@ fn voices_end(controls: &Arc<Controls>, track: usize, limit: usize) -> usize {
 
 #[test]
 fn there_are_eight_drums_and_then_the_three_synths() {
-    let ids: Vec<&str> = TRACK_TABLE.iter().map(|track| track.id).collect();
+    let ids: Vec<&str> = TRACK_TABLE[..SET].iter().map(|track| track.id).collect();
     assert_eq!(
         ids,
         [
@@ -112,12 +112,12 @@ fn there_are_eight_drums_and_then_the_three_synths() {
             "lead"
         ]
     );
-    assert_eq!((TRACKS, DRUM_TRACKS), (11, 8));
+    assert_eq!((SET, TRACKS, DRUM_TRACKS), (11, 22, 8));
     assert_eq!([KICK, SNARE, CLAP, HAT], [0, 1, 2, 3]);
     assert_eq!([OPEN_HAT, TOM, PERC, CYMBAL], [4, 5, 6, 7]);
     assert_eq!([BASS, KEYS, LEAD], [8, 9, 10]);
     for (index, track) in TRACK_TABLE.iter().enumerate() {
-        assert_eq!(track.kind == Kind::Synth, index >= DRUM_TRACKS);
+        assert_eq!(track.kind == Kind::Synth, index % SET >= DRUM_TRACKS);
     }
     // Every drum is a kind of its own, so each has its own patches.
     for (index, track) in TRACK_TABLE[..DRUM_TRACKS].iter().enumerate() {
@@ -127,6 +127,22 @@ fn there_are_eight_drums_and_then_the_three_synths() {
     assert_eq!(TRACK_TABLE[HAT].chokes, Some("open_hat"));
     assert!(TRACK_TABLE[KICK].ducks);
     assert!(!TRACK_TABLE[TOM].ducks, "a tom is not a kick to the mix");
+    // The second set: the stage's second instrument of each kind, twins of
+    // the first.
+    for (index, track) in TRACK_TABLE[SET..].iter().enumerate() {
+        assert_eq!(track.id, format!("{}_2", TRACK_TABLE[index].id));
+        assert_eq!(track.kind, TRACK_TABLE[index].kind);
+        assert_eq!(twin(index), SET + index);
+    }
+    assert_eq!(TRACK_TABLE[SET + HAT].chokes, Some("open_hat_2"));
+    assert!(TRACK_TABLE[SET + KICK].ducks);
+    // Two of each on the mixer: the drums of a set share a strip.
+    assert_eq!(
+        (0..TRACKS).map(strip_of).collect::<Vec<usize>>(),
+        [
+            0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 1, 1, 1, 1, 1, 1, 1, 1, 3, 5, 7
+        ]
+    );
 }
 
 #[test]
@@ -538,14 +554,15 @@ fn a_synth_notes_end_moves_with_its_track() {
 
 #[test]
 fn a_muted_track_is_silent_and_does_nothing_to_the_others() {
-    // Every track busy, most of it left to chance. `change` is what one
-    // render does differently.
-    let busy = |change: &dyn Fn(&Controls)| {
+    // Every track of a set busy, most of it left to chance. `change` is
+    // what one render does differently. (One set at a time: the other set's
+    // kick ducks the same tracks.)
+    let busy = |of_set: usize, change: &dyn Fn(&Controls)| {
         let controls = Arc::new(Controls::new());
         controls.set_global(GlobalParam::Swing, 0.3);
-        for track in 0..TRACKS {
+        for track in of_set * SET..(of_set + 1) * SET {
             for step in (track % 3..16).step_by(2 + track % 3) {
-                let chance = if track == HAT { 100 } else { 60 };
+                let chance = if track % SET == HAT { 100 } else { 60 };
                 let note = Note::new(48 + track as u8, 100, 2).with_chance(chance);
                 controls.set_step_notes(track, step, &[note]);
             }
@@ -554,25 +571,26 @@ fn a_muted_track_is_silent_and_does_nothing_to_the_others() {
         controls.set_playing(true);
         render(&controls, RATE, 2 * BAR)
     };
-    let everything = busy(&|_| {});
+    let everything = [busy(0, &|_| {}), busy(1, &|_| {})];
     for (track, info) in TRACK_TABLE.iter().enumerate() {
         let id = info.id;
-        let muted = busy(&|controls| set(controls, track, "mute", 1.0));
-        assert!(muted != everything, "muting {id} is heard");
+        let of_set = track / SET;
+        let muted = busy(of_set, &|controls| set(controls, track, "mute", 1.0));
+        assert!(muted != everything[of_set], "muting {id} is heard");
         // Sample for sample, muting is the track turned all the way down,
         // and whatever it does to the other tracks gone with it. The dice
         // are still thrown for its notes, so what the others play by chance
         // stays the same.
-        let silent = busy(&|controls| match track {
+        let silent = busy(of_set, &|controls| match track % SET {
             KICK => {
-                set(controls, KICK, "level", 0.0);
+                set(controls, track, "level", 0.0);
                 for other in 0..TRACKS {
                     set(controls, other, "duck", 0.0);
                 }
             }
             // Nothing here is left to chance, so taking its notes away
             // changes nothing else, and leaves the open hat unchoked.
-            HAT => controls.clear_track(HAT),
+            HAT => controls.clear_track(track),
             _ => set(controls, track, "level", 0.0),
         });
         assert!(muted == silent, "a muted {id} is exactly silent");

@@ -77,6 +77,10 @@ var step_hand: StepHand
 var body: DrumBody
 var screen: DrumScreen
 
+## The set of drum tracks it plays (`Track.set_index`).
+var drum_set: int = 0
+## Played live only, on the stage: REC does nothing.
+var live_only: bool = false
 ## How hard a new hit is unless Shift or Ctrl says otherwise.
 var _stamp: int = BeatWriter.PLAIN
 ## A key that shows one thing on the pads while it is held: which thing,
@@ -89,14 +93,21 @@ var _mode_edits: int = 0
 ## The voices being rolled, by what holds them.
 var _rolls: Dictionary[Variant, int] = {}
 var _armed_until: int = 0
+var _own_kit: String = ""
 var _kits: Array[Kit] = []
 ## What each input action does when its key goes down.
 var _actions: Dictionary[StringName, Callable] = {}
 
 
-## `plays` is the song player it plays: `Music` if none is given.
-func _init(plays: SongPlayer = null) -> void:
+## `plays` is the song player it plays: `Music` if none is given. `of_set`
+## is the set of drum tracks it plays (`Track.set_index`: 0 the song's own,
+## 1 the stage's second drum machine's). One for the stage (`slotted` false)
+## has no slot for cartridges (they go into the mixer) and is played live
+## only: REC does nothing on it.
+func _init(plays: SongPlayer = null, of_set: int = 0, slotted: bool = true) -> void:
 	super(plays)
+	drum_set = of_set
+	live_only = not slotted
 	pager = BarPager.new(music)
 	pager.tracks = tracks
 	writer = BeatWriter.new(music)
@@ -131,8 +142,9 @@ func _init(plays: SongPlayer = null) -> void:
 	hands.visible = false
 	add_child(hands)
 	_build_actions()
-	var made: GearSlot = GearSlot.new([Cartridge.DRUMS])
-	add_slot(made, self, DrumBody.SLOT_AT, body, DrumBody.SLOT_LEAN)
+	if slotted:
+		var made: GearSlot = GearSlot.new([Cartridge.DRUMS])
+		add_slot(made, self, DrumBody.SLOT_AT, body, DrumBody.SLOT_LEAN)
 
 
 func _ready() -> void:
@@ -150,6 +162,8 @@ func _process(_delta: float) -> void:
 
 
 func prompt() -> String:
+	if drum_set > 0:
+		return "E  play drum machine %d" % (drum_set + 1)
 	return "E  play the drum machine"
 
 
@@ -175,7 +189,7 @@ func hint() -> String:
 ## The indices of the song's drum tracks, in the song's order: voice 0 is the
 ## first of them.
 func tracks() -> Array[int]:
-	return music.song.drum_tracks()
+	return music.song.drum_tracks(drum_set)
 
 
 ## The red button empties every voice.
@@ -246,6 +260,12 @@ func is_armed() -> bool:
 	return Time.get_ticks_msec() < _armed_until
 
 
+## The kit it last had put on: the song's (`Song.kit`) for the song's own
+## drums, its own for the stage's second drum machine.
+func kit_name() -> String:
+	return music.song.kit if drum_set == 0 else _own_kit
+
+
 ## The names of the kits there are.
 func kit_names() -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray()
@@ -280,7 +300,7 @@ func _press(pressed: GearPart) -> void:
 		"play":
 			music.set_playing(not music.playing)
 		"record":
-			music.recording = not music.recording
+			_toggle_record()
 		"clear":
 			_clear()
 		"follow":
@@ -508,10 +528,21 @@ func _let_go() -> void:
 # --- the buttons and the knobs ---
 
 
+## REC, but not on the stage: played live only there.
+func _toggle_record() -> void:
+	if not live_only:
+		music.recording = not music.recording
+
+
+func _put_kit(kit: Kit) -> void:
+	if music.apply_kit(kit, drum_set) and drum_set > 0:
+		_own_kit = kit.name
+
+
 func _build_actions() -> void:
 	_actions = {
 		Controls.PLAY_TOGGLE: func() -> void: music.set_playing(not music.playing),
-		Controls.RECORD: func() -> void: music.recording = not music.recording,
+		Controls.RECORD: _toggle_record,
 		Controls.ROLL_LATCH: _toggle_roll,
 		Controls.ROLL_SLOWER: _step_rate.bind(-1),
 		Controls.ROLL_FASTER: _step_rate.bind(1),
@@ -539,8 +570,8 @@ func _build_dials() -> void:
 	var kit: PickDial = PickDial.new(
 		"Kit",
 		kit_names,
-		func() -> int: return kit_names().find(music.song.kit),
-		func(picked: int) -> void: music.apply_kit(_kits[picked])
+		func() -> int: return kit_names().find(kit_name()),
+		func(picked: int) -> void: _put_kit(_kits[picked])
 	)
 	(part("kit") as GearKnob).dial = kit
 	var whole: Dictionary[String, String] = {

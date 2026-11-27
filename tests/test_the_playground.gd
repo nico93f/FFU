@@ -121,11 +121,13 @@ func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 	)
 	eq(_main.lead_keyboard.global_position, PartyRoom.LEAD_AT[0], "the lead keyboard at its place")
 	eq(_main.bass_keyboard.global_position, PartyRoom.BASS_AT[0], "the bass keyboard at its place")
-	for at: Vector3 in [
-		PartyRoom.KEYS_AT[1], PartyRoom.DRUMS_AT[1], PartyRoom.LEAD_AT[1], PartyRoom.BASS_AT[1]
-	]:
-		for thing: Focusable in _main.gear:
-			check(thing.global_position.distance_to(at) > 1.0, "the second places are kept empty")
+	# Since iteration 7's package C the second places have their instruments,
+	# and the mixer stands on its place.
+	eq(_main.keyboard_2.global_position, PartyRoom.KEYS_AT[1], "the second keys keyboard")
+	eq(_main.drums_2.global_position, PartyRoom.DRUMS_AT[1], "the second drum machine")
+	eq(_main.lead_keyboard_2.global_position, PartyRoom.LEAD_AT[1], "the second lead keyboard")
+	eq(_main.bass_keyboard_2.global_position, PartyRoom.BASS_AT[1], "the second bass keyboard")
+	eq(_main.mixer.global_position, PartyRoom.MIXER_AT, "the mixer on its place")
 	for thing: Focusable in [_main.station, _main.laptop] as Array[Focusable]:
 		check(
 			not mixer.has_point(_flat(thing.global_position)), "nothing stands on the mixer's place"
@@ -240,7 +242,7 @@ func test_four_hundred_guests_dance_in_the_hall_and_stand_about_in_the_lobby() -
 
 func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	await _start()
-	var keyboard: SynthKeyboard = _main.keyboard
+	var mouth: MixerMouth = _main.mixer.mouth(0, 4)
 	var keys: int = Music.song.track_index(&"keys")
 	var before: int = Music.song.tracks[keys].notes.size()
 	# In the studio, at the shelf, a keys cartridge taken off it and held up.
@@ -256,21 +258,18 @@ func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	await _physics(20)
 
 	# Out of the studio's door, across the dance floor through the crowd to
-	# the foot of the middle ramp, up it, and round to behind the keyboard.
+	# the foot of the middle ramp, and up it to the mixer (package C), in
+	# front of rack 1's keys.
 	var high: float = PartyRoom.STAND_HEIGHT
-	var top: Vector3 = PartyRoom.ramp_end(0.0, true)
 	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
-	var behind: Vector3 = keyboard.global_position + Vector3(0.0, 0.0, -1.0)
+	var front: Vector3 = mouth.global_position
 	var out: Array[Vector3] = [
 		Vector3(-1.2, 0.0, Studio.FRONT + 3.0),
 		Vector3(0.0, 0.0, Studio.FRONT + 1.0),
 		Vector3(0.0, 0.0, Studio.WALL_MIDDLE - 1.5),
 	]
 	var onto: Array[Vector3] = [
-		Vector3(top.x, high, PartyRoom.STAND_FRONT - 0.6),
-		Vector3(-6.0, high, PartyRoom.STAND_FRONT - 0.6),
-		Vector3(-6.0, high, behind.z),
-		behind,
+		Vector3(front.x, high, PartyRoom.MIXER_AT.z + MixerBody.DEPTH / 2.0 + 0.75),
 	]
 	var arrived: bool = true
 	var walked: int = 0
@@ -301,18 +300,16 @@ func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	eq(lowered, 0, "and was over the head all the way")
 	near(_player.global_position.y, high, 0.05, "up on the stand")
 
-	# Turned to the crowd, let go over the keyboard: in it goes, and it pours
-	# on the bar line.
-	# (Turned at once, as a person would turn round on the spot.)
-	_player.body.rotation.y = PI
-	_aim(PI)
+	# Facing the mixer, let go over it: into rack 1's keys it goes, and the
+	# keys play it from the next bar line.
+	_player.body.rotation.y = 0.0
+	_aim(0.0)
 	await _physics(10)
-	check(keyboard.slot.beckoning, "the keys keyboard's slot beckons")
+	check(mouth.beckoning, "the mixer's KEYS 1 beckons")
 	await _tap(Controls.LET_GO)
-	var in_slot: Callable = func() -> bool: return rhodes.slot == keyboard.slot
-	check(await _until(in_slot), "dropped by its slot, it is slammed in")
-	var poured: Callable = func() -> bool:
-		return not keyboard.slot.is_pouring() and Music.song.tracks[keys].notes.size() != before
+	var in_slot: Callable = func() -> bool: return rhodes.slot == mouth
+	check(await _until(in_slot), "dropped over it, it is slammed in")
+	var poured: Callable = func() -> bool: return Music.song.tracks[keys].notes.size() != before
 	check(await _until(poured), "and the keys play it")
 
 

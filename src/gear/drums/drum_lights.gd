@@ -138,7 +138,7 @@ func _light_voice(voice: int, track_index: int) -> void:
 	var song: Song = _machine.music.song
 	var track: Track = song.tracks[track_index]
 	var audible: bool = _machine.music.is_audible(track_index)
-	var level: float = _machine.music.level(track.id)
+	var level: float = _machine.music.track_level(track_index)
 	var tint: Color = vivid(track.color) if audible else MUTED
 	var chosen: bool = voice == _machine.voice
 	var mode: int = _machine.mode
@@ -259,7 +259,7 @@ func _light_room(tracks: Array[int], delta: float) -> void:
 	var loud: float = 0.0
 	for voice: int in mini(tracks.size(), DrumBody.VOICES):
 		var track: Track = _machine.music.song.tracks[tracks[voice]]
-		var level: float = _machine.music.level(track.id)
+		var level: float = _machine.music.track_level(tracks[voice])
 		mixed += track.color * level
 		loud += level
 		_meters[voice] = maxf(level, _meters[voice] - METER_FALL * delta)
@@ -272,7 +272,7 @@ func _light_room(tracks: Array[int], delta: float) -> void:
 	_body.glow.light_energy = minf(loud, 1.5) * THROW
 	_body.under.light_color = _glow
 	_body.under.light_energy = 0.25 + minf(loud, 1.5) * THROW_UNDER
-	var kick: float = _machine.music.level(Track.KICK)
+	var kick: float = _machine.music.track_level(tracks[0]) if not tracks.is_empty() else 0.0
 	GearLook.light(_body.strip, Gear.ACCENT.lerp(Color.WHITE, kick * 0.6), 0.9 + kick * 5.0)
 
 

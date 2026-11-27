@@ -237,7 +237,9 @@ func _light_buttons(mine: Track) -> void:
 	for index: int in tracks.size():
 		var track: Track = music.song.tracks[synths[index]]
 		var chosen: bool = synths[index] == _keyboard.track
-		tracks[index].light(track.color, (0.95 if chosen else 0.1) + music.level(track.id) * 1.4)
+		tracks[index].light(
+			track.color, (0.95 if chosen else 0.1) + music.track_level(synths[index]) * 1.4
+		)
 	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if music.playing else 0.18)
 	var recording: float = 1.4 + beat * 1.4 if music.playing else 1.2
 	_button("record").light(Gear.RECORD, recording if music.recording else 0.18)
@@ -246,7 +248,7 @@ func _light_buttons(mine: Track) -> void:
 		_button("chord:%d" % size).light(Gear.ACCENT, 1.1 if _keyboard.chord == size else 0.1)
 	for id: String in ["sound:-1", "sound:1", "octave:-1", "octave:1", "page:-1", "page:1"]:
 		_button(id).light(Color.WHITE, 0.1)
-	var level: float = _keyboard.music.level(mine.id)
+	var level: float = _keyboard.music.track_level(_keyboard.track)
 	_glow.light_color = mine.color
 	_glow.light_energy = 0.15 + level * 1.2
 	GearLook.light(_strip, mine.color, 1.2 + level * 5.0)

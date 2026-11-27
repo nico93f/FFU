@@ -235,8 +235,10 @@ func test_every_parameter_the_engine_describes_is_on_an_encoder() -> void:
 	await _sit(KEYS)
 	var described: Dictionary = Music.describe()
 	var targets: Dictionary[int, Array] = {Music.GLOBAL: described["globals"]}
+	# The first set: the stage's second instruments are not on the panel.
 	for track: Dictionary in described["tracks"]:
-		targets[track["index"]] = track["params"]
+		if track["set"] == 0:
+			targets[track["index"]] = track["params"]
 	for target: int in targets:
 		_click("master" if target == Music.GLOBAL else "track:%d" % target)
 		eq(_panel.bank.target(), target, "the encoders are on %d" % target)

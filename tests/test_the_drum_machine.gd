@@ -365,7 +365,9 @@ func test_playing_live_rolling_recording_and_the_fill() -> void:
 	_release("voice:%d" % _v(&"hat"))
 	check(not Music.is_rolling(_t(&"hat")), "until it comes up")
 
-	# Recording both.
+	# Recording both. (On the stage it is played live only, see
+	# `test_the_mixer.gd`; the same drum machine records in the studio.)
+	_drums.live_only = false
 	Music.set_param("tempo", 240.0)
 	_click("play")
 	_click("record")

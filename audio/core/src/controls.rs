@@ -200,6 +200,16 @@ pub(crate) enum LiveEvent {
     },
 }
 
+// A live event keeps its track in five bits.
+const _: () = assert!(TRACKS <= 32);
+
+/// A handover names the song's parameters it brings in one word, so only
+/// the first this many of them can be handed over: every one that is a
+/// sound or a song's (the stage mixer's strips, after them, are played,
+/// never handed over).
+pub(crate) const HANDED_GLOBALS: usize = 64;
+const _: () = assert!(GlobalParam::Drums1Fader.index() < HANDED_GLOBALS);
+
 impl LiveEvent {
     /// Never zero, so zero can mean "nothing written here yet".
     const VALID: u32 = 1 << 31;
@@ -226,17 +236,19 @@ impl LiveEvent {
             } => (4, track, pitch, velocity, 0),
             LiveEvent::RollOff { track } => (5, track, 0, 0, 0),
         };
+        // Pitches are MIDI's, 0 to 127: seven bits, which leaves five for
+        // the track.
         Self::VALID
             | kind << 28
-            | (track as u32 & 0xF) << 24
-            | u32::from(pitch) << 16
+            | (track as u32 & 0x1F) << 23
+            | (u32::from(pitch) & 0x7F) << 16
             | u32::from(velocity) << 8
             | u32::from(steps)
     }
 
     fn unpack(packed: u32) -> LiveEvent {
-        let track = (packed >> 24 & 0xF) as usize;
-        let pitch = (packed >> 16 & 0xFF) as u8;
+        let track = (packed >> 23 & 0x1F) as usize;
+        let pitch = (packed >> 16 & 0x7F) as u8;
         let velocity = (packed >> 8 & 0xFF) as u8;
         let steps = (packed & 0xFF) as u8;
         match packed >> 28 & 0x7 {
@@ -684,8 +696,8 @@ impl Controls {
     /// arrangement (a loop of section 0), and lets go of every sounding
     /// note. Every handover that has not landed is called
     /// off, and one that has is finished. The transport, the seed, whether
-    /// the song ends and the clock this engine follows are left alone. For
-    /// loading a song onto a clean slate.
+    /// the song ends, the clock this engine follows and the stage mixer's
+    /// strips are left alone. For loading a song onto a clean slate.
     pub fn reset(&self) {
         for (index, slot) in self.handovers.iter().enumerate() {
             let current = slot.load();
@@ -705,7 +717,12 @@ impl Controls {
                 Stage::Empty | Stage::Cancelled => {}
             }
         }
-        for param in GlobalParam::ALL {
+        // The stage mixer's strips are the mixer's, not the song's: a new
+        // song leaves its faders where they are.
+        for param in GlobalParam::ALL
+            .iter()
+            .filter(|param| param.spec().group != "strip")
+        {
             self.set_global(*param, param.spec().default);
         }
         for (track, info) in TRACK_TABLE.iter().enumerate() {
@@ -1250,7 +1267,7 @@ impl Controls {
         let Some(slot) = self.filling(id) else {
             return false;
         };
-        if param == GlobalParam::Length {
+        if param == GlobalParam::Length || param.index() >= HANDED_GLOBALS {
             return false;
         }
         let bit = 1_u64 << param.index();
@@ -1360,7 +1377,7 @@ impl Controls {
             }
             self.write[track].store(1 - self.write[track].load(ORDER), ORDER);
         }
-        for param in bits(globals, GlobalParam::COUNT) {
+        for param in bits(globals, HANDED_GLOBALS) {
             let write = &self.global_write[param];
             write.store(1 - write.load(ORDER), ORDER);
         }
@@ -1456,7 +1473,7 @@ impl Controls {
             for track in bits(u64::from(tracks), TRACKS) {
                 self.play_params[track].store(1 - self.write[track].load(ORDER), ORDER);
             }
-            for param in bits(globals, GlobalParam::COUNT) {
+            for param in bits(globals, HANDED_GLOBALS) {
                 let spare = 1 - self.global_write[param].load(ORDER);
                 self.global_play[param].store(spare, ORDER);
             }
@@ -1469,7 +1486,7 @@ impl Controls {
             self.spare_section[track].store(NO_SECTION, Ordering::Release);
             self.play_params[track].store(self.write[track].load(ORDER), ORDER);
         }
-        for param in bits(globals, GlobalParam::COUNT) {
+        for param in bits(globals, HANDED_GLOBALS) {
             self.global_play[param].store(self.global_write[param].load(ORDER), ORDER);
         }
         if handover.advance(taken, Stage::Cancelled, Stage::Empty) {
@@ -1940,7 +1957,12 @@ mod tests {
         controls.set_playing(true);
         controls.reset();
         for param in GlobalParam::ALL {
-            assert_eq!(controls.global(*param), fresh.global(*param));
+            // The stage mixer's strips are the mixer's: a new song leaves them.
+            if param.spec().group == "strip" {
+                assert_eq!(controls.global(*param), param.spec().max);
+            } else {
+                assert_eq!(controls.global(*param), fresh.global(*param));
+            }
         }
         for (track, info) in TRACK_TABLE.iter().enumerate() {
             for param in 0..info.kind.specs().len() {

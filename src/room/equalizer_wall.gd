@@ -2,6 +2,8 @@ class_name EqualizerWall
 extends MultiMeshInstance3D
 ## A wall of bars behind the booth, one group per track: each group jumps when
 ## its track plays, in that track's colour. Origin at floor level, faces +Z.
+## (A group a part of the first set: each jumps with the louder of its two
+## instruments on the stage, `Music.level`.)
 
 const GLOW_SHADER: Shader = preload("res://src/room/shaders/glow_instance.gdshader")
 const BARS_PER_TRACK: int = 5
@@ -22,7 +24,7 @@ func _init() -> void:
 	material.shader = GLOW_SHADER
 	bar.material = material
 
-	var count: int = Music.song.tracks.size() * BARS_PER_TRACK
+	var count: int = Music.song.set_tracks(0).size() * BARS_PER_TRACK
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true

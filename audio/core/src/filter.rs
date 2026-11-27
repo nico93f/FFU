@@ -19,6 +19,15 @@ pub struct SvfCoefs {
 }
 
 impl SvfCoefs {
+    /// A filter that has not been set yet, for whatever works its own out
+    /// before it uses one: it lets nothing through.
+    pub const UNSET: Self = Self {
+        k: 2.0,
+        a1: 1.0,
+        a2: 0.0,
+        a3: 0.0,
+    };
+
     /// `resonance` runs from 0 (none) to 1 (close to self-oscillation).
     pub fn new(cutoff_hz: f32, resonance: f32, sample_rate: f32) -> Self {
         let cutoff = cutoff_hz.clamp(10.0, sample_rate * 0.45);

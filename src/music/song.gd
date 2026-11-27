@@ -50,6 +50,7 @@ const EXTENSION: String = "json"
 
 ## What the engine says its tracks are, read once. See `layout()`.
 static var _layout: Array[Dictionary] = []
+static var _strips: PackedStringArray = PackedStringArray()
 
 var name: String = ""
 ## The name of the kit the drums' sounds came from. Only a label, like a
@@ -135,13 +136,44 @@ static func layout() -> Array[Dictionary]:
 # --- reading ---
 
 
-## The indices of the drum tracks, in order.
-func drum_tracks() -> Array[int]:
+## The indices of the drum tracks of a set of tracks (the first, unless
+## told), in order: the eight drums every song plays, or the stage's second
+## drum machine's.
+func drum_tracks(of_set: int = 0) -> Array[int]:
 	var found: Array[int] = []
 	for index: int in tracks.size():
-		if tracks[index].is_drum():
+		if tracks[index].is_drum() and tracks[index].set_index == of_set:
 			found.append(index)
 	return found
+
+
+## The indices of the tracks of a set, in order: the first set is every
+## song's eight drums, bass, keys and lead.
+func set_tracks(of_set: int = 0) -> Array[int]:
+	var found: Array[int] = []
+	for index: int in tracks.size():
+		if tracks[index].set_index == of_set:
+			found.append(index)
+	return found
+
+
+## The indices of the tracks that play through one strip of the stage's
+## mixer (see `strips()`): a set's eight drums, or one synth track.
+func strip_tracks(strip: int) -> Array[int]:
+	var found: Array[int] = []
+	for index: int in tracks.size():
+		if tracks[index].strip == strip:
+			found.append(index)
+	return found
+
+
+## The names of the stage mixer's strips, in order (`drums1`, `drums2`,
+## `bass1`...), as the engine has them: each is two instruments' worth of
+## one kind, and its parameters are `drums1_fader` and the like.
+static func strips() -> PackedStringArray:
+	if _strips.is_empty():
+		_strips = GrooveboxStream.new().describe().get("strips", PackedStringArray())
+	return _strips
 
 
 ## The index of a track by its id, or -1.

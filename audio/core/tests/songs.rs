@@ -221,8 +221,9 @@ fn each_track_starts_with_the_sound_of_a_patch() {
         "synth/dusty-keys.json",
         "synth/bright-pluck.json",
     ];
-    assert_eq!(starting.len(), TRACKS);
-    for (track, file) in starting.iter().enumerate() {
+    assert_eq!(starting.len() * 2, TRACKS);
+    // Both sets: the second set's tracks start as their twins in the first.
+    for (track, file) in starting.iter().cycle().take(TRACKS).enumerate() {
         let patch = Patch::parse(&read(&project().join("patches").join(file))).unwrap();
         assert_eq!(patch.kind, TRACK_TABLE[track].kind, "{file}");
         for (param, value) in &patch.params {

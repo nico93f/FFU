@@ -1162,6 +1162,14 @@ impl Synth {
         }
     }
 
+    /// Puts it where it would be after a long silence, for a synth that has
+    /// not been worked out while it was silent: its cutoff where it was
+    /// gliding to, and its slow motions read.
+    pub fn wake(&mut self) {
+        self.slow.cutoff = self.config.cutoff;
+        self.slow_tick();
+    }
+
     fn slow_tick(&mut self) {
         let config = self.config;
         let lfo = lfo_value(config.lfo_shape, self.lfo_phase, self.lfo_held);

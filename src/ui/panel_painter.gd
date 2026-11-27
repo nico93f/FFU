@@ -64,7 +64,7 @@ func _paint_spot(spot: PanelLayout.Spot) -> void:
 func _paint_track(spot: PanelLayout.Spot) -> void:
 	var track: Track = Music.song.tracks[spot.a]
 	var chosen: bool = spot.a == Music.selected
-	var level: float = Music.level(track.id)
+	var level: float = Music.track_level(spot.a)
 	# With many tracks the buttons are small: smaller letters, and no room
 	# for the track's number.
 	var small: bool = spot.rect.size.x < 70.0

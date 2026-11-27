@@ -297,7 +297,75 @@ params! {
         Slow => ParamSpec::lin("slow", "Slow", "perform", (0.0, 1.0, 0.0), ""),
         // The tape stops, and gets going again.
         Stop => ParamSpec::choice("stop", "Stop", "perform", ON_OFF, 0),
+        // The stage's mixer: a strip for each of its eight tracks (see
+        // [`STRIPS`] and [`strip_of`]), played like the laptop's effects and
+        // never saved with a song. Each is a fader (1 is as the song has it,
+        // the gain is its square), a mute, a filter (below 0 a low-pass
+        // closing, above 0 a high-pass opening, 0 not there at all), and
+        // sends to the echo and to the reverb on top of the tracks' own.
+        Drums1Fader => ParamSpec::lin("drums1_fader", "Fader", "strip", (0.0, 1.0, 1.0), ""),
+        Drums1Mute => ParamSpec::choice("drums1_mute", "Mute", "strip", ON_OFF, 0),
+        Drums1Filter => ParamSpec::lin("drums1_filter", "Filter", "strip", (-1.0, 1.0, 0.0), ""),
+        Drums1Echo => ParamSpec::lin("drums1_echo", "Echo", "strip", (0.0, 1.0, 0.0), ""),
+        Drums1Space => ParamSpec::lin("drums1_space", "Space", "strip", (0.0, 1.0, 0.0), ""),
+        Drums2Fader => ParamSpec::lin("drums2_fader", "Fader", "strip", (0.0, 1.0, 1.0), ""),
+        Drums2Mute => ParamSpec::choice("drums2_mute", "Mute", "strip", ON_OFF, 0),
+        Drums2Filter => ParamSpec::lin("drums2_filter", "Filter", "strip", (-1.0, 1.0, 0.0), ""),
+        Drums2Echo => ParamSpec::lin("drums2_echo", "Echo", "strip", (0.0, 1.0, 0.0), ""),
+        Drums2Space => ParamSpec::lin("drums2_space", "Space", "strip", (0.0, 1.0, 0.0), ""),
+        Bass1Fader => ParamSpec::lin("bass1_fader", "Fader", "strip", (0.0, 1.0, 1.0), ""),
+        Bass1Mute => ParamSpec::choice("bass1_mute", "Mute", "strip", ON_OFF, 0),
+        Bass1Filter => ParamSpec::lin("bass1_filter", "Filter", "strip", (-1.0, 1.0, 0.0), ""),
+        Bass1Echo => ParamSpec::lin("bass1_echo", "Echo", "strip", (0.0, 1.0, 0.0), ""),
+        Bass1Space => ParamSpec::lin("bass1_space", "Space", "strip", (0.0, 1.0, 0.0), ""),
+        Bass2Fader => ParamSpec::lin("bass2_fader", "Fader", "strip", (0.0, 1.0, 1.0), ""),
+        Bass2Mute => ParamSpec::choice("bass2_mute", "Mute", "strip", ON_OFF, 0),
+        Bass2Filter => ParamSpec::lin("bass2_filter", "Filter", "strip", (-1.0, 1.0, 0.0), ""),
+        Bass2Echo => ParamSpec::lin("bass2_echo", "Echo", "strip", (0.0, 1.0, 0.0), ""),
+        Bass2Space => ParamSpec::lin("bass2_space", "Space", "strip", (0.0, 1.0, 0.0), ""),
+        Keys1Fader => ParamSpec::lin("keys1_fader", "Fader", "strip", (0.0, 1.0, 1.0), ""),
+        Keys1Mute => ParamSpec::choice("keys1_mute", "Mute", "strip", ON_OFF, 0),
+        Keys1Filter => ParamSpec::lin("keys1_filter", "Filter", "strip", (-1.0, 1.0, 0.0), ""),
+        Keys1Echo => ParamSpec::lin("keys1_echo", "Echo", "strip", (0.0, 1.0, 0.0), ""),
+        Keys1Space => ParamSpec::lin("keys1_space", "Space", "strip", (0.0, 1.0, 0.0), ""),
+        Keys2Fader => ParamSpec::lin("keys2_fader", "Fader", "strip", (0.0, 1.0, 1.0), ""),
+        Keys2Mute => ParamSpec::choice("keys2_mute", "Mute", "strip", ON_OFF, 0),
+        Keys2Filter => ParamSpec::lin("keys2_filter", "Filter", "strip", (-1.0, 1.0, 0.0), ""),
+        Keys2Echo => ParamSpec::lin("keys2_echo", "Echo", "strip", (0.0, 1.0, 0.0), ""),
+        Keys2Space => ParamSpec::lin("keys2_space", "Space", "strip", (0.0, 1.0, 0.0), ""),
+        Lead1Fader => ParamSpec::lin("lead1_fader", "Fader", "strip", (0.0, 1.0, 1.0), ""),
+        Lead1Mute => ParamSpec::choice("lead1_mute", "Mute", "strip", ON_OFF, 0),
+        Lead1Filter => ParamSpec::lin("lead1_filter", "Filter", "strip", (-1.0, 1.0, 0.0), ""),
+        Lead1Echo => ParamSpec::lin("lead1_echo", "Echo", "strip", (0.0, 1.0, 0.0), ""),
+        Lead1Space => ParamSpec::lin("lead1_space", "Space", "strip", (0.0, 1.0, 0.0), ""),
+        Lead2Fader => ParamSpec::lin("lead2_fader", "Fader", "strip", (0.0, 1.0, 1.0), ""),
+        Lead2Mute => ParamSpec::choice("lead2_mute", "Mute", "strip", ON_OFF, 0),
+        Lead2Filter => ParamSpec::lin("lead2_filter", "Filter", "strip", (-1.0, 1.0, 0.0), ""),
+        Lead2Echo => ParamSpec::lin("lead2_echo", "Echo", "strip", (0.0, 1.0, 0.0), ""),
+        Lead2Space => ParamSpec::lin("lead2_space", "Space", "strip", (0.0, 1.0, 0.0), ""),
     }
+}
+
+/// The stage's mixer has a strip for each of its eight tracks, in this
+/// order: two of each instrument. A strip's parameters are the five
+/// `{name}_fader`, `_mute`, `_filter`, `_echo` and `_space` above, in that
+/// order, from [`GlobalParam::Drums1Fader`] on.
+pub const STRIPS: [&str; 8] = [
+    "drums1", "drums2", "bass1", "bass2", "keys1", "keys2", "lead1", "lead2",
+];
+/// How many parameters each strip has, and where each is among them.
+pub mod strip {
+    pub const FADER: usize = 0;
+    pub const MUTE: usize = 1;
+    pub const FILTER: usize = 2;
+    pub const ECHO: usize = 3;
+    pub const SPACE: usize = 4;
+    pub const COUNT: usize = 5;
+}
+
+/// The global parameter `which` (one of [`strip`]'s) of a strip.
+pub const fn strip_param(strip: usize, which: usize) -> usize {
+    GlobalParam::Drums1Fader.index() + strip * strip::COUNT + which
 }
 
 /// The stepped values of [`GlobalParam::RollRate`].
@@ -715,11 +783,39 @@ const fn synth_seed(number: u32) -> u32 {
     0x6C8E_9CF5 ^ (number + 1).wrapping_mul(0x9E37_79B9)
 }
 
+/// The tracks come in sets: eight drums, then the bass, the keys and the
+/// lead. A song of the studio's, and every song file there was before the
+/// stage's mixer, plays the first set; the second is the stage's second
+/// instrument of each kind (iteration 7, package C), a twin of the first.
+pub const SET: usize = 11;
+pub const SETS: usize = 2;
 /// How many tracks there are. A track's position in [`TRACK_TABLE`] is its
 /// index everywhere.
-pub const TRACKS: usize = 11;
-/// The drums come first.
+pub const TRACKS: usize = SET * SETS;
+/// The drums come first in each set.
 pub const DRUM_TRACKS: usize = 8;
+
+/// Which set a track is in, from 0.
+pub const fn set_of(track: usize) -> usize {
+    track / SET
+}
+
+/// The same track in the other set: the kick's is the second kick.
+pub const fn twin(track: usize) -> usize {
+    (track + SET) % TRACKS
+}
+
+/// The mixer strip a track plays through (see [`STRIPS`]): the eight drums
+/// of a set together, each synth on its own.
+pub const fn strip_of(track: usize) -> usize {
+    let at = track % SET;
+    let part = if at < DRUM_TRACKS {
+        0
+    } else {
+        at - DRUM_TRACKS + 1
+    };
+    part * SETS + set_of(track)
+}
 
 pub const KICK: usize = 0;
 pub const SNARE: usize = 1;
@@ -733,14 +829,66 @@ pub const BASS: usize = 8;
 pub const KEYS: usize = 9;
 pub const LEAD: usize = 10;
 
-/// The tracks, in order. To add one, add a row (and raise [`TRACKS`]).
+/// The tracks, in order: the first set, then its twins. To add one to a
+/// set, add a row to [`FIRST_SET`] and its twin to [`TRACK_TABLE`] (and
+/// raise [`SET`]).
+pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
+    FIRST_SET[0],
+    FIRST_SET[1],
+    FIRST_SET[2],
+    FIRST_SET[3],
+    FIRST_SET[4],
+    FIRST_SET[5],
+    FIRST_SET[6],
+    FIRST_SET[7],
+    FIRST_SET[8],
+    FIRST_SET[9],
+    FIRST_SET[10],
+    second(FIRST_SET[0], "kick_2", "Kick 2", None),
+    second(FIRST_SET[1], "snare_2", "Snare 2", None),
+    second(FIRST_SET[2], "clap_2", "Clap 2", None),
+    second(FIRST_SET[3], "hat_2", "Hat 2", Some("open_hat_2")),
+    second(FIRST_SET[4], "open_hat_2", "Open hat 2", None),
+    second(FIRST_SET[5], "tom_2", "Tom 2", None),
+    second(FIRST_SET[6], "perc_2", "Perc 2", None),
+    second(FIRST_SET[7], "cymbal_2", "Cymbal 2", None),
+    second(FIRST_SET[8], "bass_2", "Bass 2", None),
+    second(FIRST_SET[9], "keys_2", "Keys 2", None),
+    second(FIRST_SET[10], "lead_2", "Lead 2", None),
+];
+
+/// A track of the second set: the same sound to begin with as its twin in
+/// the first (and the same kick ducking, the hat choking its own open hat),
+/// a noise of its own, and a lighter colour of the same.
+const fn second(
+    first: TrackInfo,
+    id: &'static str,
+    label: &'static str,
+    chokes: Option<&'static str>,
+) -> TrackInfo {
+    let [red, green, blue] = first.color;
+    TrackInfo {
+        id,
+        label,
+        chokes,
+        color: [
+            red + (1.0 - red) * 0.35,
+            green + (1.0 - green) * 0.35,
+            blue + (1.0 - blue) * 0.35,
+        ],
+        seed: first.seed.rotate_left(11) ^ 0x7F4A_7C15,
+        ..first
+    }
+}
+
+/// The first set of tracks, in order.
 ///
 /// The default sounds of the kick, snare, hat, bass and lead are the first
 /// prototype's: a punchy kick, a snappy snare, a short hat, a plucked bass
 /// and a bright plucked lead. The keys default to an electric piano. The
 /// other drums default to the sounds that go with those: together the eight
 /// are the "Punchy" kit.
-pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
+pub const FIRST_SET: [TrackInfo; SET] = [
     TrackInfo {
         ducks: true,
         ..TrackInfo::drum(
@@ -1024,7 +1172,17 @@ mod tests {
     #[test]
     fn enums_index_their_own_tables() {
         assert_eq!(GlobalParam::Cutoff.spec().name, "cutoff");
-        assert_eq!(GlobalParam::Stop.index(), GlobalParam::COUNT - 1);
+        assert_eq!(GlobalParam::Lead2Space.index(), GlobalParam::COUNT - 1);
+        for (strip, name) in STRIPS.iter().enumerate() {
+            for (which, word) in ["fader", "mute", "filter", "echo", "space"]
+                .iter()
+                .enumerate()
+            {
+                let param = GlobalParam::ALL[strip_param(strip, which)];
+                assert_eq!(param.spec().name, format!("{name}_{word}"));
+                assert_eq!(param.spec().group, "strip");
+            }
+        }
         assert_eq!(GlobalParam::Fill.spec().name, "fill");
         assert_eq!(ClapParam::Decay.spec().name, "decay");
         assert_eq!(ROLL_RATE_STEPS.len(), ROLL_RATES.len());
@@ -1046,13 +1204,45 @@ mod tests {
         assert_eq!(
             TRACK_TABLE.map(|track| track.id),
             [
-                "kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "bass",
-                "keys", "lead"
+                "kick",
+                "snare",
+                "clap",
+                "hat",
+                "open_hat",
+                "tom",
+                "perc",
+                "cymbal",
+                "bass",
+                "keys",
+                "lead",
+                "kick_2",
+                "snare_2",
+                "clap_2",
+                "hat_2",
+                "open_hat_2",
+                "tom_2",
+                "perc_2",
+                "cymbal_2",
+                "bass_2",
+                "keys_2",
+                "lead_2"
             ]
         );
         for (index, track) in TRACK_TABLE.iter().enumerate() {
             assert_eq!(track_index(track.id), Some(index));
-            assert_eq!(track.kind.is_synth(), index >= DRUM_TRACKS, "{}", track.id);
+            assert_eq!(
+                track.kind.is_synth(),
+                index % SET >= DRUM_TRACKS,
+                "{}",
+                track.id
+            );
+            let other = &TRACK_TABLE[twin(index)];
+            assert_eq!(twin(twin(index)), index);
+            assert_eq!(other.kind, track.kind);
+            assert_eq!(other.ducks, track.ducks);
+            assert_eq!(other.defaults.len(), track.defaults.len());
+            assert_eq!(strip_of(index) % SETS, set_of(index));
+            assert_eq!(strip_of(index) / SETS, strip_of(twin(index)) / SETS);
             assert!(track.color.iter().all(|part| (0.0..=1.0).contains(part)));
             assert_ne!(track.seed, 0, "{}: a seed of zero makes no noise", track.id);
             let same_seed = TRACK_TABLE.iter().filter(|other| other.seed == track.seed);

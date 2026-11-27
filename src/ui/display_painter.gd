@@ -59,9 +59,9 @@ func _paint_header(glass: Rect2) -> void:
 ## The lights at the end of the top line: one that jumps with each track,
 ## and four that count the beats of the bar.
 func _paint_lights(corner: Vector2) -> void:
-	for index: int in Music.song.tracks.size():
+	for index: int in Music.song.set_tracks(0):
 		var track: Track = Music.song.tracks[index]
-		var height: float = 2.0 + 14.0 * Music.level(track.id)
+		var height: float = 2.0 + 14.0 * Music.track_level(index)
 		var bar: Rect2 = Rect2(corner.x + index * 5.0, corner.y + 16.0 - height, 3.0, height)
 		_panel.draw_rect(bar, track.color)
 	var beats: int = Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT

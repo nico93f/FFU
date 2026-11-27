@@ -263,7 +263,8 @@ func _build_tracks(top: float) -> void:
 	plates.append(Rect2(6.0, top + 4.0, 262.0, CONSOLE_HEIGHT - 8.0))
 	# However many tracks the engine has, their buttons share this space:
 	# three to a row while two rows are enough, four to a row after that.
-	var count: int = Music.song.tracks.size()
+	# (The first set's: the stage's second instruments are not on it.)
+	var count: int = Music.song.set_tracks(0).size()
 	var columns: int = 3 if count <= 6 else 4
 	var rows: int = maxi(ceili(count / float(columns)), 2)
 	var pitch: Vector2 = Vector2(258.0 / columns, 96.0 / rows)

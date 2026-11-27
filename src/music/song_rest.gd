@@ -112,7 +112,7 @@ func song_place(now: float, tempo: float, playing: bool, length: int) -> float:
 ## (a song of sections: -1 past its end).
 func advance(player: SongPlayer, now: float, step_of: Callable = Callable()) -> int:
 	var song: Song = player.song
-	if levels.size() != song.tracks.size():
+	if levels.size() != song.tracks.size() or _hit_at.size() != song.tracks.size():
 		# Asked before it began to keep time (its player was not yet, or no
 		# longer, in the mixer): from silence, here.
 		begin(0, 0.0, 0, now, frames_then, song.tracks.size())
