@@ -41,6 +41,14 @@ We probably can take a lot of ideas from things like Fortnite and games like tha
 And we need a system to just use any item we want or spawn aliens with whenever item we want while we are in our DJ god mode sandbox
 
 
+### Demo songs, always being made
+
+- **The user's words** (2026-11-27, hearing that an agent was making two loops with the studio's instruments): "i want to be able to play all those demo songs with a button and see the instruments playing the actual notes like if i would write them, that would be cool, and we can have subagents in parallel always making cool music with different sets of instruments, and voices, and features, and presets etc, those will be insane for demo, for playtest, and for general QA, we can have literally hundreds and growing with each feature and instrument and sound and samplke and whatever we add in the game music realted"
+- **Touches:** a demo format (the presses that make a song), a player for it in the studio, the listening page, the tests. Each new batch of demos is its own work in `auditions/` and a demo folder.
+- **Needs first:** iteration 6's package H (the first two loops made by pressing the instruments) and a decision on what "playing a demo" shows.
+- **Clashes with:** little once the format and the player exist; each batch of demos is new data.
+- **State:** idea, being talked through.
+
 ### Places that give a feeling of progression
 
 - **The user's words** (2026-11-27): "some places i know i will need: a shady party for the first levels when the player is an unknown DJ, a more normal party for when you start taking off but still not quite known, a small apartment, a better appartment, you know places that gives you some kind of progression feeling when we connect the game loop."
