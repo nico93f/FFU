@@ -100,7 +100,8 @@ def batch_json() -> None:
             "ones (Tank, the wavetable synth; Squelch 16; Grab-Loop). Each has three pictures: the faceplate with what "
             "every control does, the instrument on the DJ stand, and the design in words (who it is for, how it plays "
             "in the room, cartridges, what the engine has and lacks). The sounds are phrases rendered with today's "
-            "engine where it can make them; the Tank, the Mouth Choir and the Grab-Loop have none yet. Remake the "
+            "engine where it can make them (the Tank's and the Wobble Stick's with N3's wavetables, made by package N6); "
+            "the Mouth Choir and the Grab-Loop have none yet. Remake the "
             "sounds with: python3 auditions/2026-11-27-instruments/make.py --sounds"
         ),
         "items": items,

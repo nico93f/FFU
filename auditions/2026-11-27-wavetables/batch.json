@@ -1,0 +1,671 @@
+{
+  "title": "Wavetable sounds",
+  "made_by": "package N6",
+  "date": "2026-11-27",
+  "about": "Sounds made with the wavetable oscillator of package N3: basses, keys, pads, leads and plucks for lo-fi and house, and some beyond (bass music, drum and bass, trance, a game console, a few wild ones). What makes a wavetable come alive is its wave moving while it plays, so each says what moves it and where to hear it. Where a proposal does the job of a sound the game has, A switches to that sound on the same phrase, at the same loudness to the ear. Kept ones go into patches/ later.",
+  "items": [
+    {
+      "id": "bent-keys",
+      "kind": "sound",
+      "title": "Bent keys",
+      "about": "An electric piano made by bending a sine (phase distortion, as on the old Casio synths): each chord is struck with a bend towards a saw that relaxes back to round as it rings, and harder notes bend further. Listen to the soft touch on the and of two against the full chords. A is Dusty keys, the game's lo-fi electric piano.",
+      "audio": [
+        "bent-keys.mp3",
+        "bent-keys.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/bent-keys.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "keys",
+        "electric piano",
+        "bend"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "glass-keys",
+      "kind": "sound",
+      "title": "Glass keys",
+      "about": "Keys made of glass: a sine folded back on itself, a little more at the strike, so each chord rings bright and hollow and settles; two copies a few cents apart shimmer against each other. Slow chords, a soft one on three. Listen to the ring after each strike: does it read as glass, or as a toy?",
+      "audio": [
+        "glass-keys.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/glass-keys.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "keys",
+        "glass",
+        "fold"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "drawbar-swell",
+      "kind": "sound",
+      "title": "Drawbar swell",
+      "about": "An organ whose drawbars pull themselves out while a chord is held: each chord starts as a soft flute and opens over a second and a half into a full, bright organ, then closes again in the breath before the next. A slow wobble in pitch and place, as a rotating speaker would give it. Listen to the swell inside each chord.",
+      "audio": [
+        "drawbar-swell.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/drawbar-swell.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "organ",
+        "pad"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "drift-pad",
+      "kind": "sound",
+      "title": "Drift pad",
+      "about": "A pad whose voice drifts with the song: the position sweeps the whole of a table of eight made-up voices, up and back once every four bars, locked to the bar, so the same chord changes colour as it is held. Three detuned copies, wide. Four bars alone, then with the band. Against Warm pad, the game's pad (A).",
+      "audio": [
+        "drift-pad.mp3",
+        "drift-pad.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/drift-pad.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "pad",
+        "drift"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "hum-pad",
+      "kind": "sound",
+      "title": "Hum pad",
+      "about": "A pad that hums: a voice-like wave going from oo to oh to ah and back every two bars, locked to the song, with a gentle vibrato and three voices a little apart. A first taste of what the Mouth Choir would sing. Listen for the vowel opening to ah in the first bar of each two and closing to oo in the second.",
+      "audio": [
+        "hum-pad.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/hum-pad.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "pad",
+        "vowels",
+        "choir"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "warm-wave-bass",
+      "kind": "sound",
+      "title": "Warm wave bass",
+      "about": "A warm, round bass: a sine bent part of the way towards a saw, bent further for an instant at the start of each note (the thumb), more on the louder notes, over a plain sine for weight. Darker than Mellow bass, the game's lo-fi bass now (A); the walking line of the boot song.",
+      "audio": [
+        "warm-wave-bass.mp3",
+        "warm-wave-bass.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/warm-wave-bass.json",
+      "replaces": "patches/synth/mellow-bass.json",
+      "tags": [
+        "wavetable",
+        "lofi",
+        "bass",
+        "bend"
+      ],
+      "group": "Lo-fi · bass"
+    },
+    {
+      "id": "crushed-bass",
+      "kind": "sound",
+      "title": "Crushed bass",
+      "about": "A bass from an old sampler: a sine cut into a few steps, in loudness and in time, so it buzzes like a sound with too few bits. The harder notes are crunchier and the ghost notes cleaner, with a clean sine under it all. A funky line with octave jumps. Listen for whether the grit sits well under the keys.",
+      "audio": [
+        "crushed-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/crushed-bass.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "bass",
+        "crush",
+        "grit"
+      ],
+      "group": "Lo-fi · bass"
+    },
+    {
+      "id": "wooden-pluck",
+      "kind": "sound",
+      "title": "Wooden pluck",
+      "about": "A mallet on wood: a ringing inside the wave that starts high and drops to the note in a few hundredths of a second, so each note knocks and then sounds. Somewhere between a kalimba and a log drum. The arpeggio over the changes.",
+      "audio": [
+        "wooden-pluck.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/wooden-pluck.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "lead",
+        "pluck",
+        "mallet",
+        "reso"
+      ],
+      "group": "Lo-fi · leads and plucks"
+    },
+    {
+      "id": "vowel-lead",
+      "kind": "sound",
+      "title": "Vowel lead",
+      "about": "A lead that sings: every note opens from oh past ah and settles on ah, with a vibrato in pitch and a little in the vowel. The sleepy tune of the first batch, an octave down, where the vowels sound most like a voice. Listen to the vowel opening on the long notes.",
+      "audio": [
+        "vowel-lead.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/vowel-lead.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "lead",
+        "vowels",
+        "voice"
+      ],
+      "group": "Lo-fi · leads and plucks"
+    },
+    {
+      "id": "hollow-lead",
+      "kind": "sound",
+      "title": "Hollow lead",
+      "about": "A soft saw lead through a comb that drifts slowly by itself, so the tone hollows and fills like a flute heard through a phaser. Vibrato and a hair of glide. The sleepy tune.",
+      "audio": [
+        "hollow-lead.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/hollow-lead.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lofi",
+        "lead",
+        "comb"
+      ],
+      "group": "Lo-fi · leads and plucks"
+    },
+    {
+      "id": "sub-grit",
+      "kind": "sound",
+      "title": "Sub with grit",
+      "about": "A deep house sub with grit on top: a pure sine carries the low end, and over it a wave bent by its own harmonics, a little all the time and hard at the start of each note, so every note growls for an instant and the line is heard on small speakers. The accented notes growl more. A is Sub bass, the game's house sub now.",
+      "audio": [
+        "sub-grit.mp3",
+        "sub-grit.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/sub-with-grit.json",
+      "replaces": "patches/synth/sub-bass.json",
+      "tags": [
+        "wavetable",
+        "house",
+        "bass",
+        "sub",
+        "growl"
+      ],
+      "group": "House · bass"
+    },
+    {
+      "id": "drawbar-organ-bass",
+      "kind": "sound",
+      "title": "Drawbar organ bass",
+      "about": "The early nineties house organ bass with real drawbars: the note, its octave and its twelfth over a sine for weight, every drawbar thrown in for the click of each attack. A bouncy line in octaves. Against Organ bass, the game's now (A).",
+      "audio": [
+        "drawbar-organ-bass.mp3",
+        "drawbar-organ-bass.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/drawbar-organ-bass.json",
+      "replaces": "patches/synth/organ-bass.json",
+      "tags": [
+        "wavetable",
+        "house",
+        "bass",
+        "organ"
+      ],
+      "group": "House · bass"
+    },
+    {
+      "id": "deep-reese",
+      "kind": "sound",
+      "title": "Deep reese",
+      "about": "A reese for deep house: three saws a few cents apart beating slowly against each other over a sine, the wave itself hollowing towards a square and back every two bars, and the filter breathing with it. Long notes, so the movement is heard. Against Reese bass, the game's now (A).",
+      "audio": [
+        "deep-reese.mp3",
+        "deep-reese.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/deep-reese.json",
+      "replaces": "patches/synth/reese-bass.json",
+      "tags": [
+        "wavetable",
+        "house",
+        "bass",
+        "reese",
+        "unison"
+      ],
+      "group": "House · bass"
+    },
+    {
+      "id": "reso-acid",
+      "kind": "sound",
+      "title": "Acid in the wave",
+      "about": "An acid line with no squelching filter: the ringing is in the wave, which starts each note ringing high and falls to the note, further on the accents, and slides on the tied notes. Over four bars the ringing drifts higher and back. Listen for whether it still feels like acid without the filter.",
+      "audio": [
+        "reso-acid.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/acid-in-the-wave.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "house",
+        "bass",
+        "acid",
+        "reso"
+      ],
+      "group": "House · bass"
+    },
+    {
+      "id": "talking-bass",
+      "kind": "sound",
+      "title": "Talking bass",
+      "about": "A bass that says wow: every note opens from oo to ah and closes again, quicker on the short notes, wider on the loud ones, with a sine under it. A funky line round the kick. Listen to the ghost notes against the accents.",
+      "audio": [
+        "talking-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/talking-bass.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "house",
+        "bass",
+        "vowels",
+        "funk"
+      ],
+      "group": "House · bass"
+    },
+    {
+      "id": "wave-stab",
+      "kind": "sound",
+      "title": "Wave stab",
+      "about": "A deep house chord stab whose bite is the wave, not only the filter: each chord is struck bent close to a saw and falls back to round within a beat, two copies a little apart, into an echo. Harder stabs bite more. Against Deep stab, the game's now (A).",
+      "audio": [
+        "wave-stab.mp3",
+        "wave-stab.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/wave-stab.json",
+      "replaces": "patches/synth/deep-stab.json",
+      "tags": [
+        "wavetable",
+        "house",
+        "keys",
+        "stab",
+        "bend"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "drawbar-organ",
+      "kind": "sound",
+      "title": "Drawbar organ",
+      "about": "A house organ with drawbars: a bright mix of pipes, and every pipe pulled out for the click at the start of each chord, so the offbeats pop. Against House organ, the game's now (A).",
+      "audio": [
+        "drawbar-organ.mp3",
+        "drawbar-organ.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/drawbar-organ.json",
+      "replaces": "patches/synth/house-organ.json",
+      "tags": [
+        "wavetable",
+        "house",
+        "keys",
+        "organ"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "pulse-pad",
+      "kind": "sound",
+      "title": "Pulse pad",
+      "about": "A pulse-width pad: a square that narrows to a thin pulse and widens again every two bars, locked to the song, three copies a little apart, the filter opening slowly. The classic moving pad of the old analogue polys. Against Warm pad, the game's now (A).",
+      "audio": [
+        "pulse-pad.mp3",
+        "pulse-pad.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/pulse-pad.json",
+      "replaces": "patches/synth/warm-pad.json",
+      "tags": [
+        "wavetable",
+        "house",
+        "pad",
+        "pulse"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "jet-pad",
+      "kind": "sound",
+      "title": "Jet pad",
+      "about": "A pad with a jet plane in it: a saw through a comb that sweeps down and up once every four bars, locked to the bar, so the chords swoosh like a flanger on a long build. Four bars alone, then with the band.",
+      "audio": [
+        "jet-pad.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/jet-pad.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "house",
+        "pad",
+        "comb",
+        "flanger"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "supersaw-chords",
+      "kind": "sound",
+      "title": "Supersaw chords",
+      "about": "The big chord of piano and progressive house: seven saws spread from left to right, a few cents apart, struck on a pushing rhythm with a short filter snap. Listen to how wide it is, and whether it swamps the band.",
+      "audio": [
+        "supersaw-chords.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/supersaw-chords.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "house",
+        "keys",
+        "supersaw",
+        "unison"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "vowel-pluck",
+      "kind": "sound",
+      "title": "Vowel pluck",
+      "about": "A pluck that talks: every note starts on ee and falls through ah to oo as it fades, so a fast arpeggio chatters like a voice. Played an octave down, where the vowels are clearest. Listen to the accents, which open wider.",
+      "audio": [
+        "vowel-pluck.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/vowel-pluck.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "house",
+        "lead",
+        "pluck",
+        "vowels",
+        "arp"
+      ],
+      "group": "House · leads and plucks"
+    },
+    {
+      "id": "folded-pluck",
+      "kind": "sound",
+      "title": "Folded pluck",
+      "about": "A glassy pluck: a sine folded hard at the strike, the folds smoothing out as it fades, two copies a little apart for width, into an echo. The six-step arpeggio of the first batch. Against Short pluck, the game's now (A).",
+      "audio": [
+        "folded-pluck.mp3",
+        "folded-pluck.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/folded-pluck.json",
+      "replaces": "patches/synth/short-pluck.json",
+      "tags": [
+        "wavetable",
+        "house",
+        "lead",
+        "pluck",
+        "fold",
+        "arp"
+      ],
+      "group": "House · leads and plucks"
+    },
+    {
+      "id": "sync-lead",
+      "kind": "sound",
+      "title": "Sync lead",
+      "about": "The tearing lead of a synced oscillator: each note starts high in the sync and sweeps down in a second to a plainer saw, which is the neeow, with vibrato and a short glide. The hook of Top four. Listen to the long notes, where the sweep is heard whole.",
+      "audio": [
+        "sync-lead.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/sync-lead.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "house",
+        "lead",
+        "sync"
+      ],
+      "group": "House · leads and plucks"
+    },
+    {
+      "id": "growl-wobble",
+      "kind": "sound",
+      "title": "Growl wobble",
+      "about": "A wobble made by the wave, not the filter: a sine bent and driven into a snarl and back on every eighth, locked to the song, with a sine an octave down. At 140, half time; with the beat it goes to sixteenths for a bar and to triplets for the last. Listen for whether the growl is nasty enough.",
+      "audio": [
+        "growl-wobble.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/growl-wobble.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "bass",
+        "wobble",
+        "growl",
+        "dubstep"
+      ],
+      "group": "Beyond · bass"
+    },
+    {
+      "id": "yoi-bass",
+      "kind": "sound",
+      "title": "Yoi bass",
+      "about": "A bass that sings yoi on every beat: the wave falls from ee through ah to oo once a beat, locked to the song, two copies apart and a sine an octave down. A slow riff at 140 that slides between its notes. Listen for the vowel, and for a click at the start of each yoi.",
+      "audio": [
+        "yoi-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/yoi-bass.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "bass",
+        "vowels",
+        "dubstep"
+      ],
+      "group": "Beyond · bass"
+    },
+    {
+      "id": "snarl-bass",
+      "kind": "sound",
+      "title": "Snarl bass",
+      "about": "A bassline for UK garage and bassline house: each note snarls open in a few hundredths of a second and closes again, harder notes snarling wider, two copies a little apart. A bouncy line at 132 on a two-step beat. Listen to the accents.",
+      "audio": [
+        "snarl-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/snarl-bass.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "bass",
+        "growl",
+        "garage"
+      ],
+      "group": "Beyond · bass"
+    },
+    {
+      "id": "rolling-reese",
+      "kind": "sound",
+      "title": "Rolling reese",
+      "about": "A reese for drum and bass: four saws through a comb that slides slowly, locked to two bars, so the bass rolls and phases as it is held, and a sine under it. The bass line of the game's drum and bass song at 174. Against Reese bass, the game's now (A), which that song plays.",
+      "audio": [
+        "rolling-reese.mp3",
+        "rolling-reese.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/rolling-reese.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "bass",
+        "reese",
+        "unison",
+        "drum and bass"
+      ],
+      "group": "Beyond · bass"
+    },
+    {
+      "id": "supersaw-lead",
+      "kind": "sound",
+      "title": "Supersaw lead",
+      "about": "The trance lead: eight saws spread wide and far apart in pitch, a filter that opens on each note, slides on the tied notes. A tune at 138 over A minor, F, C and G with a rolling bass. Listen to the width alone, then in the mix.",
+      "audio": [
+        "supersaw-lead.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/supersaw-lead.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lead",
+        "supersaw",
+        "unison",
+        "trance"
+      ],
+      "group": "Beyond · leads and wild ones"
+    },
+    {
+      "id": "chip-bass",
+      "kind": "sound",
+      "title": "Chip bass, stepped",
+      "about": "The triangle bass of an old game console as it really was: a triangle built of sixteen steps, which is what gives it its buzz. Octaves bouncing in sixteenths at 150. Compare it with the plain triangle of the first batch's NES bass.",
+      "audio": [
+        "chip-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/chip-bass-stepped.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "bass",
+        "chiptune",
+        "chip"
+      ],
+      "group": "Beyond · leads and wild ones"
+    },
+    {
+      "id": "chip-lead",
+      "kind": "sound",
+      "title": "Chip lead, duty flip",
+      "about": "A console lead that flips its pulse on every note: each note starts as a thin eighth pulse, goes through a quarter and lands on a square in about a tenth of a second, the way the old sound chips gave a note its blip. Vibrato on the long notes. With the stepped bass and a beat.",
+      "audio": [
+        "chip-lead.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/chip-lead-duty-flip.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lead",
+        "chiptune",
+        "chip"
+      ],
+      "group": "Beyond · leads and wild ones"
+    },
+    {
+      "id": "alien-choir",
+      "kind": "sound",
+      "title": "Alien choir",
+      "about": "A choir of five voices on every note of the chord, singing every vowel from oo to ee and back every two bars, locked to the song, with a vibrato: a first try at what N5's Mouth Choir would sing. The vowels sit higher than a person's, so it sounds small and strange. Over Top four at 122.",
+      "audio": [
+        "alien-choir.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/alien-choir.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "pad",
+        "choir",
+        "vowels",
+        "alien",
+        "house"
+      ],
+      "group": "Beyond · leads and wild ones"
+    },
+    {
+      "id": "drops",
+      "kind": "sound",
+      "title": "Drops",
+      "about": "Water dripping in a cave: a ringing in the wave that starts on the note and rises a couple of octaves in a tenth of a second, the way a drop's bubble does, so each note goes bloop. A scatter of notes from the A minor pentatonic into a long echo, at 110.",
+      "audio": [
+        "drops.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/drops.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lead",
+        "pluck",
+        "reso",
+        "wild"
+      ],
+      "group": "Beyond · leads and wild ones"
+    },
+    {
+      "id": "crumbling-arp",
+      "kind": "sound",
+      "title": "Crumbling arp",
+      "about": "An arpeggio that falls apart every bar: each bar starts as a clean sine and is ground down, note by note, into a few coarse steps by the end, locked to the bar, then starts clean again. Sixteenths over Top four at 128.",
+      "audio": [
+        "crumbling-arp.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/crumbling-arp.json",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "lead",
+        "arp",
+        "crush",
+        "wild"
+      ],
+      "group": "Beyond · leads and wild ones"
+    }
+  ]
+}

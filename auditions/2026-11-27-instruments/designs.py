@@ -162,9 +162,9 @@ DESIGNS: list[Design] = [
         beside="Plays the bass part (or the lead). The Tank's little sibling: the same wavetable engine, three things to touch.",
         has="Notes, pads that follow the chords (the game's), the filter, and an LFO synced to the song (lfo_sync, lfo_filter): a filter wobble works today.",
         missing="The wavetable oscillator (N3): a table, a position that morphs smoothly, band-limited. The position as a parameter that can be moved live without clicks, and an LFO on the position, synced. The frame at the current position, reported back, for the porthole.",
-        sounds="Today only a stand-in, plainly not the instrument: a bass at dubstep tempo with the filter wobbling at 1/4, 1/8, 1/16 and 1/8T. That is what WOMP and RATE do, without the wave itself moving. The real one waits for N3; N6 renders it.",
-        listen="A stand-in: listen to the rates and the feel of the wobble, not to the sound, which will be a wavetable's.",
-        tags=["bass", "wavetable", "simple", "stand-in"],
+        sounds="Rendered with N3's wavetable oscillator (by package N6). One riff at 140: WOMP at 1/4, 1/8, 1/16 and 1/8T on the GRITTY table; WOMP at 1/8 on each of four tables, GLASSY, VOWEL, GRITTY and HOLLOW (N3's fold, vowels, growl and comb); and a hand rocking the stick without WOMP, the wave from SMOOTH to GNARLY every two bars and the filter from DARK to BRIGHT every four. The stick's sweeps are written as slow LFOs standing in for a hand.",
+        listen="Listen to the wave itself wobbling, not a filter: the four rates, the four tables, and the stick by hand.",
+        tags=["bass", "wavetable", "simple"],
     ),
     Design(
         id="tank",
@@ -191,8 +191,8 @@ DESIGNS: list[Design] = [
         beside="Plays any of the three synth parts, like the studio's keyboard. Where the keyboard is for notes, the Tank is for the sound.",
         has="Notes and steps, a low-pass filter with its envelope, the loudness envelope, one LFO with sync, FM, glide, chorus, echo and reverb sends.",
         missing="N3 is adding the heart: a wavetable oscillator on the synth tracks, our own tables, a position that morphs, band-limited, unison with detune and spread, the position moved by an envelope and the LFO, and the frame at the position reported back. Beyond N3 the Tank wants: two wavetable oscillators a voice, a sub oscillator, warp modes, a third envelope and a second LFO, band and high-pass filters with drive, a modulation matrix (six sources to any knob, each with a depth: the noodles), per-step values for any knob (the steps), and for the screen the whole table once (64 frames of 128 points draws well) and each oscillator's position per voice, every frame.",
-        sounds="None yet: it waits for N3's engine. N6 renders its demo sounds: glassy lo-fi keys, a house bass whose wave moves with every note, a pad that sweeps the whole table over four bars, a wide unison lead.",
-        listen="No sound yet. Rate the design: the tank, the noodle patching, the layout.",
+        sounds="Rendered with N3's wavetable oscillator (by package N6), with what today's engine has of the Tank (one table, ENV 2 and LFO 2 on the position, VELO, unison): glassy lo-fi keys on the FOLD table, the POSITION knob turned up after four bars; a house bass on the FM table whose wave moves with every note, then with a random LFO on sixteenths too; a pad sweeping the whole FOLD table down over four bars and back up over four; a wide lead of six detuned pulses whose width moves every half bar.",
+        listen="Rate the design (the tank, the noodle patching, the layout) and the four sounds: listen for the wave moving inside every note, from note to note, and across bars.",
         tags=["wavetable", "synth", "deep", "sound design"],
     ),
     Design(

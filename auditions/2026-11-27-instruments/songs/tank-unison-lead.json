@@ -1,0 +1,829 @@
+{
+ "format": 1,
+ "name": "Tank, wide lead",
+ "tempo": 122,
+ "swing": 0.0,
+ "length": 64,
+ "key": {
+  "root": 9,
+  "scale": "minor"
+ },
+ "params": {
+  "reverb_time": 1.4,
+  "reverb_damp": 0.5,
+  "reverb_level": 0.6,
+  "echo_time": 3,
+  "echo_feedback": 0.4
+ },
+ "tracks": [
+  {
+   "id": "kick",
+   "patch": "Club kick",
+   "params": {
+    "level": 0.585,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.6,
+    "pitch": 50,
+    "sweep": 26,
+    "sweep_time": 0.07,
+    "attack": 0,
+    "decay": 0.45,
+    "drive": 0.35,
+    "click": 0.25,
+    "tone": 9000
+   },
+   "notes": [
+    [
+     0,
+     60,
+     118,
+     1
+    ],
+    [
+     4,
+     60,
+     118,
+     1
+    ],
+    [
+     8,
+     60,
+     118,
+     1
+    ],
+    [
+     12,
+     60,
+     118,
+     1
+    ]
+   ],
+   "length": 16
+  },
+  {
+   "id": "snare",
+   "patch": "Snappy snare",
+   "params": {
+    "level": 0.5,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 185,
+    "sweep": 10,
+    "sweep_time": 0.14,
+    "body": 0.6,
+    "body_decay": 0.35,
+    "noise": 0.7,
+    "noise_decay": 0.6,
+    "noise_low": 1800,
+    "noise_high": 18000
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "clap",
+   "patch": "Tight clap",
+   "params": {
+    "level": 0.208,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "tone": 1200,
+    "sharp": 0.45,
+    "bursts": 4,
+    "spread": 0.011,
+    "decay": 0.3
+   },
+   "notes": [
+    [
+     4,
+     60,
+     105,
+     1
+    ],
+    [
+     12,
+     60,
+     105,
+     1
+    ]
+   ],
+   "length": 16
+  },
+  {
+   "id": "hat",
+   "patch": "Closed hat",
+   "params": {
+    "level": 0.312,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.2,
+    "tone": 7500,
+    "high_cut": 18000,
+    "metal": 0
+   },
+   "notes": [
+    [
+     0,
+     60,
+     40,
+     1
+    ],
+    [
+     1,
+     60,
+     40,
+     1
+    ],
+    [
+     2,
+     60,
+     70,
+     1
+    ],
+    [
+     3,
+     60,
+     40,
+     1
+    ],
+    [
+     4,
+     60,
+     40,
+     1
+    ],
+    [
+     5,
+     60,
+     40,
+     1
+    ],
+    [
+     6,
+     60,
+     70,
+     1
+    ],
+    [
+     7,
+     60,
+     40,
+     1
+    ],
+    [
+     8,
+     60,
+     40,
+     1
+    ],
+    [
+     9,
+     60,
+     40,
+     1
+    ],
+    [
+     10,
+     60,
+     70,
+     1
+    ],
+    [
+     11,
+     60,
+     40,
+     1
+    ],
+    [
+     12,
+     60,
+     40,
+     1
+    ],
+    [
+     13,
+     60,
+     40,
+     1
+    ],
+    [
+     14,
+     60,
+     70,
+     1
+    ],
+    [
+     15,
+     60,
+     40,
+     1
+    ]
+   ],
+   "length": 16
+  },
+  {
+   "id": "open_hat",
+   "patch": "Tight open hat",
+   "params": {
+    "level": 0.293,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.35,
+    "tone": 7000,
+    "high_cut": 18000,
+    "metal": 0.3
+   },
+   "notes": [
+    [
+     2,
+     60,
+     80,
+     1
+    ],
+    [
+     6,
+     60,
+     80,
+     1
+    ],
+    [
+     10,
+     60,
+     80,
+     1
+    ],
+    [
+     14,
+     60,
+     80,
+     1
+    ]
+   ],
+   "length": 16
+  },
+  {
+   "id": "tom",
+   "patch": "Punchy tom",
+   "params": {
+    "level": 0.6,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 110,
+    "sweep": 9,
+    "sweep_time": 0.09,
+    "attack": 0,
+    "decay": 0.55,
+    "drive": 0.1,
+    "click": 0.15,
+    "tone": 6000
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "perc",
+   "patch": "Shaker",
+   "params": {
+    "level": 0.5,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.8,
+    "pitch": 400,
+    "sweep": 0,
+    "sweep_time": 0.02,
+    "body": 0,
+    "body_decay": 0.05,
+    "noise": 1,
+    "noise_decay": 0.11,
+    "noise_low": 4500,
+    "noise_high": 11000
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "cymbal",
+   "patch": "Crash",
+   "params": {
+    "level": 0.28,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "decay": 2.2,
+    "tone": 4500,
+    "high_cut": 16000,
+    "metal": 0.6
+   },
+   "notes": [],
+   "length": 16
+  },
+  {
+   "id": "keys",
+   "patch": "Warm pad",
+   "params": {
+    "level": 0.14,
+    "echo": 0,
+    "reverb": 0.4,
+    "vel_amp": 0.7,
+    "osc1_shape": 2,
+    "osc1_level": 0.6,
+    "osc2_shape": 2,
+    "osc2_level": 0.35,
+    "osc2_semi": 0,
+    "osc2_detune": 9,
+    "fm": 0,
+    "fm_env": 0,
+    "fm_decay": 1,
+    "noise": 0,
+    "tine": 0,
+    "tine_semi": 36,
+    "tine_decay": 0.6,
+    "glide": 0,
+    "wave_table": 0,
+    "wave_position": 0,
+    "wave_vel": 0,
+    "wave_env": 0,
+    "wave_lfo": 0,
+    "wave_unison": 1,
+    "wave_detune": 20,
+    "wave_width": 0.6,
+    "wave_attack": 0.001,
+    "wave_decay": 0.8,
+    "wave_sustain": 0,
+    "wave_release": 0.5,
+    "wave_lfo_shape": 0,
+    "wave_lfo_rate": 0.5,
+    "wave_lfo_sync": 0,
+    "cutoff": 900,
+    "resonance": 0.1,
+    "filter_env": 1.0,
+    "filter_attack": 0.6,
+    "filter_decay": 2.0,
+    "filter_sustain": 0.6,
+    "filter_release": 1.5,
+    "filter_key": 0.3,
+    "attack": 0.5,
+    "decay": 2.0,
+    "sustain": 0.8,
+    "release": 1.5,
+    "vel_tone": 0.3,
+    "lfo_shape": 0,
+    "lfo_rate": 0.3,
+    "lfo_sync": 0,
+    "lfo_pitch": 0,
+    "lfo_filter": 0.3,
+    "lfo_amp": 0,
+    "lfo_pan": 0,
+    "spread": 0.8,
+    "chorus": 0.5,
+    "chorus_rate": 0.6
+   },
+   "notes": [
+    [
+     0,
+     55,
+     70,
+     16
+    ],
+    [
+     0,
+     57,
+     70,
+     16
+    ],
+    [
+     0,
+     60,
+     70,
+     16
+    ],
+    [
+     0,
+     64,
+     70,
+     16
+    ],
+    [
+     16,
+     53,
+     70,
+     16
+    ],
+    [
+     16,
+     57,
+     70,
+     16
+    ],
+    [
+     16,
+     60,
+     70,
+     16
+    ],
+    [
+     16,
+     64,
+     70,
+     16
+    ],
+    [
+     32,
+     53,
+     70,
+     16
+    ],
+    [
+     32,
+     57,
+     70,
+     16
+    ],
+    [
+     32,
+     60,
+     70,
+     16
+    ],
+    [
+     32,
+     62,
+     70,
+     16
+    ],
+    [
+     48,
+     55,
+     70,
+     16
+    ],
+    [
+     48,
+     59,
+     70,
+     16
+    ],
+    [
+     48,
+     62,
+     70,
+     16
+    ],
+    [
+     48,
+     65,
+     70,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "bass",
+   "patch": "Sub bass",
+   "params": {
+    "level": 0.3,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "osc1_shape": 0,
+    "osc1_level": 1,
+    "osc2_shape": 1,
+    "osc2_level": 0.45,
+    "osc2_semi": 12,
+    "osc2_detune": 0,
+    "fm": 0.8,
+    "fm_env": 0,
+    "fm_decay": 1,
+    "noise": 0,
+    "tine": 0,
+    "tine_semi": 36,
+    "tine_decay": 0.6,
+    "glide": 0,
+    "wave_table": 0,
+    "wave_position": 0,
+    "wave_vel": 0,
+    "wave_env": 0,
+    "wave_lfo": 0,
+    "wave_unison": 1,
+    "wave_detune": 20,
+    "wave_width": 0.6,
+    "wave_attack": 0.001,
+    "wave_decay": 0.8,
+    "wave_sustain": 0,
+    "wave_release": 0.5,
+    "wave_lfo_shape": 0,
+    "wave_lfo_rate": 0.5,
+    "wave_lfo_sync": 0,
+    "cutoff": 400,
+    "resonance": 0.05,
+    "filter_env": 0.5,
+    "filter_attack": 0.001,
+    "filter_decay": 0.25,
+    "filter_sustain": 0,
+    "filter_release": 0.1,
+    "filter_key": 0,
+    "attack": 0.004,
+    "decay": 0.3,
+    "sustain": 0.85,
+    "release": 0.08,
+    "vel_tone": 0.2,
+    "lfo_shape": 0,
+    "lfo_rate": 5,
+    "lfo_sync": 0,
+    "lfo_pitch": 0,
+    "lfo_filter": 0,
+    "lfo_amp": 0,
+    "lfo_pan": 0,
+    "spread": 0,
+    "chorus": 0,
+    "chorus_rate": 0.6,
+    "duck": 0.5
+   },
+   "notes": [
+    [
+     2,
+     33,
+     100,
+     3
+    ],
+    [
+     6,
+     33,
+     100,
+     3
+    ],
+    [
+     10,
+     33,
+     100,
+     3
+    ],
+    [
+     14,
+     33,
+     100,
+     3
+    ],
+    [
+     18,
+     41,
+     100,
+     3
+    ],
+    [
+     22,
+     41,
+     100,
+     3
+    ],
+    [
+     26,
+     41,
+     100,
+     3
+    ],
+    [
+     30,
+     41,
+     100,
+     3
+    ],
+    [
+     34,
+     38,
+     100,
+     3
+    ],
+    [
+     38,
+     38,
+     100,
+     3
+    ],
+    [
+     42,
+     38,
+     100,
+     3
+    ],
+    [
+     46,
+     38,
+     100,
+     3
+    ],
+    [
+     50,
+     43,
+     100,
+     3
+    ],
+    [
+     54,
+     43,
+     100,
+     3
+    ],
+    [
+     58,
+     43,
+     100,
+     3
+    ],
+    [
+     62,
+     43,
+     100,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "lead",
+   "patch": "Tank: six pulses wide",
+   "params": {
+    "level": 0.18,
+    "echo": 0.3,
+    "reverb": 0.35,
+    "vel_amp": 0.7,
+    "osc1_shape": 4,
+    "osc1_level": 1.0,
+    "osc2_shape": 0,
+    "osc2_level": 0.1,
+    "osc2_semi": 12,
+    "osc2_detune": 0,
+    "fm": 0,
+    "fm_env": 0,
+    "fm_decay": 1,
+    "noise": 0,
+    "tine": 0,
+    "tine_semi": 36,
+    "tine_decay": 0.6,
+    "glide": 0.05,
+    "wave_table": 1,
+    "wave_position": 0.25,
+    "wave_vel": 0,
+    "wave_env": 0,
+    "wave_lfo": 0.45,
+    "wave_unison": 6,
+    "wave_detune": 22,
+    "wave_width": 1.0,
+    "wave_attack": 0.001,
+    "wave_decay": 0.8,
+    "wave_sustain": 0,
+    "wave_release": 0.5,
+    "wave_lfo_shape": 1,
+    "wave_lfo_rate": 0.5,
+    "wave_lfo_sync": 4,
+    "cutoff": 4500,
+    "resonance": 0.05,
+    "filter_env": 1.0,
+    "filter_attack": 0.001,
+    "filter_decay": 0.3,
+    "filter_sustain": 0,
+    "filter_release": 0.5,
+    "filter_key": 0.3,
+    "attack": 0.01,
+    "decay": 1.0,
+    "sustain": 0.7,
+    "release": 0.3,
+    "vel_tone": 0.3,
+    "lfo_shape": 0,
+    "lfo_rate": 5.5,
+    "lfo_sync": 0,
+    "lfo_pitch": 0.12,
+    "lfo_filter": 0,
+    "lfo_amp": 0,
+    "lfo_pan": 0,
+    "spread": 0,
+    "chorus": 0,
+    "chorus_rate": 0.6,
+    "duck": 0.3
+   },
+   "notes": [
+    [
+     0,
+     76,
+     104,
+     3
+    ],
+    [
+     3,
+     79,
+     90,
+     2
+    ],
+    [
+     6,
+     81,
+     100,
+     4
+    ],
+    [
+     10,
+     79,
+     86,
+     2
+    ],
+    [
+     12,
+     76,
+     96,
+     4
+    ],
+    [
+     16,
+     77,
+     104,
+     3
+    ],
+    [
+     19,
+     76,
+     88,
+     2
+    ],
+    [
+     22,
+     72,
+     98,
+     4
+    ],
+    [
+     26,
+     74,
+     86,
+     2
+    ],
+    [
+     28,
+     76,
+     96,
+     4
+    ],
+    [
+     32,
+     74,
+     104,
+     3
+    ],
+    [
+     35,
+     77,
+     90,
+     2
+    ],
+    [
+     38,
+     81,
+     100,
+     4
+    ],
+    [
+     42,
+     79,
+     86,
+     2
+    ],
+    [
+     44,
+     77,
+     96,
+     4
+    ],
+    [
+     48,
+     76,
+     104,
+     6
+    ],
+    [
+     54,
+     74,
+     88,
+     2
+    ],
+    [
+     56,
+     71,
+     100,
+     7
+    ]
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "bars": 4
+  },
+  {
+   "bars": 4
+  }
+ ]
+}
