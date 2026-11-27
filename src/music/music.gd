@@ -1051,7 +1051,16 @@ func rename_section(index: int, wanted: String) -> String:
 func set_section_bars(index: int, bars: int) -> void:
 	if index < 0 or index >= song.sections.size():
 		return
-	song.sections[index].bars = clampi(bars, 0, Section.MOST_BARS)
+	var here: Section = song.sections[index]
+	here.bars = clampi(bars, 0, Section.MOST_BARS)
+	# A section made shorter lets go of its mutes past its new end: kept, the
+	# song would be saved with mutes on bars it does not have (the renderer
+	# refuses such a file, and the game's reader drops them with a warning).
+	var kept: int = ceili(here.length_in_bars())
+	if kept < Section.MOST_BARS:
+		var below: int = (1 << kept) - 1
+		for track: int in here.mutes.size():
+			here.mutes[track] = here.mutes[track] & below
 	_edit_structure()
 
 

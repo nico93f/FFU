@@ -44,7 +44,9 @@ Territory: `src/room/` (`PartyRoom` and what it builds), where the studio and th
 - [x] 400 guests by default: the dance floor's dancing (the party's cosmetic odds), the lobby's standing in small groups (the plain odds; their chatting is L3's), and the crowd's tricks keeping the frame within budget (measure).
 - [x] Every scripted walk in `CLAUDE.md` and every test rewritten for the new places; the sandbox, lift-off, the song list, the shelf and the slots working there.
 
-### L2. Lights and details: everything more
+### L2. Lights and details: everything more (deferred)
+
+Deferred by the user on 2026-11-27: "the lights and detail can wait for a next iteration". Not started.
 
 Starts when L1 is merged. Territory: what the spaces look like (`src/room/` and its shaders, the lobby's and the dance floor's dressing), lights that follow the music on the dance floor.
 
@@ -52,7 +54,9 @@ Starts when L1 is merged. Territory: what the spaces look like (`src/room/` and 
 - [ ] The lobby lit and dressed as a calm place, the dance floor as the opposite.
 - [ ] The frame within budget with 400 guests (measure).
 
-### L3. The lobby's life
+### L3. The lobby's life (deferred)
+
+Deferred by the user on 2026-11-27: "ah no i don't want the chatting lobby either, also future iteration". Not started.
 
 Starts when L1 is merged. Territory: the crowd's behaviour for the lobby (`src/crowd/`; `Alien` and `Crowd` are at gdlint's limits), its copy in `far_crowd.glsl` if far chatters need one.
 

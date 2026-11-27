@@ -1,6 +1,6 @@
 # House, full: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. It extends the shipped `songs/house.json` (made by `tools/make_songs.py`), which stays as it is; the full song is to be saved here as `song.json`. Nothing in it has been pressed or heard. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3.
+**The plan** (iteration 7, package F0, 2026-11-27), **made** by package F (2026-11-28). It extends the shipped `songs/house.json` (made by `tools/make_songs.py`), which stays as it is; the full song is `song.json` here, every press `presses.json`, and what changed from the plan while pressing is under "As made" at the end. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3.
 
 | | |
 |---|---|
@@ -88,3 +88,11 @@ The shipped loop is a textbook tech-house tool: a groove, a stab, a little hook,
 - The song has no progression of its own (step 0), and its parts are by hand: the break's stabs and bass are written again (36 key presses with the CHORD button), where followers would have moved with one typed progression.
 - A riser (HIGHS stands in); a beat of silence before the drop; a fill only every 8 bars needs the fill's track muted in the bars between, which works here only because the roll has a track of its own.
 - In `../../walls.md`, under iteration 7.
+
+## As made (package F, 2026-11-28)
+
+Pressed in the studio from the shipped song loaded off the game's list (`auditions/2026-11-28-full-house-techno/sessions.py`, `house_full`; about 500 presses in 31 seconds). The shape, the lengths, the times and the mutes are the plan's: 192 bars, 6:12, the breakdown at 2:04, the drops at 2:50 and 4:08. Changed while pressing:
+
+- **Step 0** went into the loop before it was copied (the chord keys 1 1 4 5), so every section has the loop's chords; the file's key is A minor already, so SCALE and KEY were not touched.
+- **The BREAK**: the stabs, the bass and the chords as planned. The keyboard's red button, the only way to empty the stabs, empties the bass and the lead too, so the hook was written again (8 notes). LOWS dipping darkened the stabs and the hook for twelve of sixteen bars; instead the break stays bright, the hats come back at 9 as planned, and the FILTER closes over its last four bars into the build, which opens it over its first four (new) before HIGHS come in over the last four with the roll: a V across the join. The keys' echo send up has no press. -20.9 LUFS, the build -18.1.
+- Loudness per section (LUFS): INTRO -14.2, MAIN -12.7, BREAK -20.9, BUILD -18.1, DROP -12.6, DROP DOWN -12.9, DROP -12.6, OUTRO -13.7; the master peaks at 0.90.

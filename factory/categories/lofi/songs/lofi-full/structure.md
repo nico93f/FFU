@@ -1,6 +1,6 @@
 # Lo-fi starter, full: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. It extends the shipped `songs/lofi.json` ("Lo-fi starter", made by `tools/make_songs.py`), which stays as it is; the full song is to be saved here as `song.json`. Nothing in it has been pressed or heard. How to read it: `factory/README.md`, "Reading a structure.md"; the genre's shapes: `../../knowledge.md`, "Song structure".
+**Pressed** (iteration 7, package F, 2026-11-28): the full song is `song.json` beside this file, the session `full_session.py` and its presses `presses.json`; how it came out is under "As pressed" at the end. It extends the shipped `songs/lofi.json` ("Lo-fi starter", made by `tools/make_songs.py`), which stays as it is. The plan below is package F0's, as it was written before anything was pressed. How to read it: `factory/README.md`, "Reading a structure.md"; the genre's shapes: `../../knowledge.md`, "Song structure".
 
 | | |
 |---|---|
@@ -88,3 +88,18 @@ The shipped starter is a fine loop with one weakness for a song: it is ii V I vi
 - The song has no progression of its own, so its loop's chords have to be typed in before a section can have others (step 0); every part in it is by hand, so the bridge's bass and tune are written again rather than following.
 - The tape's knobs (wow, crackle) are the master's: whether a section can move them depends on package A. LOWS stands in.
 - Both in `../../walls.md`, under iteration 7.
+
+## As pressed (package F, 2026-11-28)
+
+**56 bars, 2:52**: INTRO 4, VERSE 8, CHORUS 8, BRIDGE 8, CHORUS 8, BREAK 4, BRIDGE 8, OUTRO 8. 236 presses in 38 seconds (`full_session.py`): Lo-fi starter from the song list, PLAY on the laptop (the studio's own, stopped), SUNDAY MORNING (Q) on the loop first (step 0: the loop's own chords, so every copy has them), the six sections as copies of the untouched loop, AGAIN and `]` for the repeats, the mutes and lanes, then the bridge: TWO CUPS (W) on its chords page, the Chord Bar's red button and LUSH, HOLD and a slow swipe (its part follows the bridge's chords), the Lug's and the Crank's red buttons (the bridge's bass and tune, and only the bridge's, go), the bass and the tune on the keyboard, and the bridge's hats muted in its first half.
+
+What changed from the plan, and why:
+
+- **The break's warp is LOWS**, in over three bars and out over the fourth, with the echo thrown on its last beat: neither the tape's wow nor SLOW can be pressed into a section. LOWS goes to 0.8 when it comes in (the page's value), so the warp is a deep dip rather than the plan's 0.4: a filter falling and rising more than a record warping.
+- **The outro's wind-down is LOWS coming in** over its last four bars, without SLOW.
+- **Velocities** of the bridge's tune are the loop tune's (84 to 92, not the plan's 100), and its bass's downbeats 104 like the loop's, so the bridge sits in the same mix.
+- Names: VERSE + TUNE is CHORUS (see Late train).
+
+Rendered whole: to the ear -27.1 dBA, peak 0.76 (the shipped loop -27.1). The sections' means are all within a dB (-16) but the break (-19) and the outro (-17); the bridge is the brightest to the ear (the rolled ninths have five voices and a root). The spectrogram shows the intro opening, the break's V and the outro closing.
+
+**My verdict**: good. The bridge on IV iii vi V with its own tune is what the starter needed, and coming back to Dm9 after G7 feels like home. The Chord Bar's held ninths are a different texture from the loop's hand-played keys, which helps the bridge stand apart; whether the user hears that as a change of colour or as another player is the question.

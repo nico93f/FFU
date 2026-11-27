@@ -61,14 +61,18 @@ func test_one_list_has_the_shipped_the_factory_s_and_the_player_s_songs() -> voi
 	eq(list.next_after().path, all[0].path, "after the last, the first again")
 	var song: Song = SongList.song_of(all[shipped + 2])
 	eq(song.name, "Late night", "a factory song is called by the title it has on the list")
-	# The real folder: the two loops made in the studio, which the user kept.
+	# The real folder: the loops made in the studio (since iteration 7 their
+	# full songs, which wait for the user's verdict).
 	var real: Array[SongList.Entry] = SongList.new().entries()
 	var loops: Array = real.filter(
 		func(e: SongList.Entry) -> bool: return e.category == "studio-loops"
 	)
 	var titles: Array = loops.map(func(e: SongList.Entry) -> String: return e.title)
 	check(titles.has("House loop") and titles.has("Lo-fi loop"), "the studio loops: %s" % [titles])
-	check(loops.all(func(e: SongList.Entry) -> bool: return not e.new), "kept, not new")
+	check(
+		loops.all(func(e: SongList.Entry) -> bool: return e.source == SongList.Source.FACTORY),
+		"the factory's"
+	)
 
 
 func test_n_and_the_list_over_the_game_load_a_song_into_both_rooms() -> void:
@@ -480,3 +484,17 @@ func _walk_to(point: Vector3, each: Callable = Callable()) -> bool:
 		if each.is_valid():
 			each.call()
 	return flat.call() < 0.5
+
+
+func test_a_full_song_takes_its_shipped_loop_s_place_on_the_list() -> void:
+	var all: Array[SongList.Entry] = SongList.new().entries()
+	var shipped: Array = all.filter(
+		func(e: SongList.Entry) -> bool: return e.source == SongList.Source.SHIPPED
+	).map(func(e: SongList.Entry) -> String: return e.path.get_file())
+	check(shipped.has("empty.json") and shipped.has("starter.json"), "Empty and Starter stay: %s" % [shipped])
+	check(not shipped.has("house.json"), "the house loop is left out")
+	var full: Array = all.filter(func(e: SongList.Entry) -> bool: return e.replaces == "house.json")
+	eq(full.size(), 1, "its full song is there instead")
+	if full.size() == 1:
+		eq((full[0] as SongList.Entry).title, "House, full", "called by its title")
+	check(FileAccess.file_exists("res://songs/house.json"), "and the loop is still in songs/ to start from")

@@ -1,6 +1,6 @@
 # Night bus, 174: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
+**The plan F0 wrote** (iteration 7, package F0, 2026-11-27), **pressed by package F** (2026-11-28): the full song is `song.json` beside this file (the loop is `loop.json`), made by `full_session.py`; `notes.md` says how it was judged. Where the song differs from the plan: LOWS go out from 0.8 and HIGHS come in to 0.7 (the lanes' only depths, not 0.6 and 0.5); the breakdown ends with the echo thrown on its last beat; no REVERB send change on the keys (a lane cannot reach a track's knob). How to read the plan: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
 
 | | |
 |---|---|

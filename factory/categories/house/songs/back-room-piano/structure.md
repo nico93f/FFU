@@ -1,6 +1,6 @@
 # Back room piano: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3.
+**The plan** (iteration 7, package F0, 2026-11-27), **made** by package F (2026-11-28): the full song is `song.json` beside this file, the loop it was made from `loop.json`, every press `presses.json`; what changed from the plan while pressing is under "As made" at the end. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3.
 
 | | |
 |---|---|
@@ -99,3 +99,12 @@ It is the classic club mix (`../../knowledge.md`, Part 3): sixteen bars of drums
 - Every part is by hand, so the break's piano and pad are written note by note (28 notes); if they had been the Chord Bar's, one typed progression would have done it.
 - No riser (HIGHS stands in) and no vocal; a beat of silence before the drop's one would land it harder, if a section's changes reach the tracks' levels at a beat.
 - In `../../walls.md`, under iteration 7.
+
+## As made (package F, 2026-11-28)
+
+Pressed in the studio from the loop loaded off the game's list (`auditions/2026-11-28-full-house-techno/sessions.py`, `back_room_piano`; about 530 presses in 35 seconds). The shape, the lengths, the mutes and the times are the plan's: 184 bars, 5:59, the breakdown at 2:05, the drop at 2:52. Changed while pressing, by the renders:
+
+- **The BREAK's piano comps instead of holding.** Held a bar each, Piano house (an FM piano) dies in a beat; with the kick, the bass and the drums out the break measured -26 LUFS, 13 LU under the drop. Now the piano plays the loop's comp on the four new chords (each bar's chord on the "a" of one, the "and" of two and of three, the next bar's chord pushed onto the "and" of four, held over the bar line), at 108 and 124 for the loop's 84 and 100, and the pad at 124: velocity is the only per-section volume (the piano's level is the song's). The clap and the hat come back at bar 9 with the shaker and the bongos. The ECHO is thrown on bar 16's last beat. -23.2 LUFS. The piano's reverb send up has no press (walls, package F, 1).
+- **The BUILD**: HIGHS in over bars 5 to 8 with the roll; LOWS going out over 1 to 6 left a hole of ten seconds with the kick and the bass out. -18.8 LUFS.
+- **The DROP** has a snare under the clap on two and four (its own pattern, 8 hits at 76), so it hits harder than FULL, and the ECHO thrown on its last beat; GROOVE throws its last beat too.
+- Loudness per section (LUFS): INTRO -14.3, GROOVE -12.8, PIANO -12.7, FULL -12.6, BREAK -23.2, BUILD -18.8, DROP -12.6, DROP DOWN -12.7, FULL -12.7, OUTRO -13.4; the master peaks at 0.87.

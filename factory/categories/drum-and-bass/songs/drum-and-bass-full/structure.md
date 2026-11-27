@@ -1,6 +1,6 @@
 # Drum and bass, full: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. It extends the shipped `songs/drum-and-bass.json` (made by `tools/make_songs.py`), which stays as it is; the full song is to be saved here as `song.json`. Nothing in it has been pressed or heard. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
+**The plan F0 wrote** (iteration 7, package F0, 2026-11-27), **pressed by package F** (2026-11-28): the full song is `song.json` beside this file, made by `full_session.py`; `notes.md` says how it was judged. Where the song differs from the plan: LOWS go out from 0.8 and HIGHS come in to 0.7; the breakdown ends with the echo thrown on its last beat; no REVERB send change on the keys. How to read the plan: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
 
 | | |
 |---|---|

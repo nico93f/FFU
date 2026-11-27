@@ -1,6 +1,6 @@
 # Lo-fi loop, with tape: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is: package H's lo-fi loop with the shipped lo-fi song's master (tape wow 0.35, flutter 0.2, drive 0.3, hiss 0.3, crackle 0.3; the low-pass at 6.5 kHz; reverb 1.6 s). How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../../lofi/knowledge.md`, "Song structure".
+**Pressed** (iteration 7, package F, 2026-11-28): the full song is `song.json` beside this file, the session `full_session.py` and its presses `presses.json`; how it came out is under "As pressed" at the end. The plan below is package F0's. The loop is `loop.json` (H's loop presses `loop-presses.json`): package H's lo-fi loop with the shipped lo-fi song's master (tape wow 0.35, flutter 0.2, drive 0.3, hiss 0.3, crackle 0.3; the low-pass at 6.5 kHz; reverb 1.6 s). How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../../lofi/knowledge.md`, "Song structure".
 
 | | |
 |---|---|
@@ -64,3 +64,18 @@ The tape take was the one with the game's lo-fi sound on it, and a record is a t
 - Whether a section can move the master's tape knobs (wow, crackle) is package A's; the plan works without (LOWS stands in, and the song's own hiss and crackle carry the needle and the run-out).
 - Whether the pot writes into one section.
 - Both in `../../../lofi/walls.md`, under iteration 7.
+
+## As pressed (package F, 2026-11-28)
+
+**57 bars, 2:51**: NEEDLE 1, INTRO 4, VERSE 8, CHORUS 8, BRIDGE 8, WARP 4, CHORUS 8, BRIDGE 8, OUTRO 8. 158 presses in 23 seconds (`full_session.py`): the loop from the song list, PLAY on the laptop, the seven sections as copies of the untouched loop (NEEDLE and WARP typed), AGAIN and `]` for the repeats, the mutes and lanes, then the bridge chosen, COFFEE RINGS (R) on its chords page (the bass, the Rhodes and the kalimba follow) and BUSY 2 on the Bop Pot, which landed in the bridge only (its kick pushes on the "a" of two, the rest of the song keeps Ghost notes).
+
+What changed from the plan, and why:
+
+- **The needle is one bar, not two.** The tape's hiss and crackle alone measure -53 dB: two bars of it were six seconds that sounded as if nothing had started. One bar (three seconds) is a needle drop. The tape's crackle cannot be turned up for it (no section reaches the master from the studio).
+- **The outro is eight bars, not six.** A scripted turn of the length's wheel is four bars a notch (Shift, for one bar a notch, is not in the tools' wheel): two bars of everything, two without drums, three of the Rhodes alone with LOWS coming IN, and one bar all muted, the run-out groove.
+- **The warp is LOWS** (in over three bars, out over the fourth) and the echo thrown on its last beat: the tape's wow and SLOW cannot be pressed into a section.
+- Names: VERSE + TUNE is CHORUS, B is BRIDGE.
+
+Rendered whole: -28.6 dBA, peak 0.78 (the loop with tape: about the same). By section: NEEDLE -53 dB (hiss alone), INTRO -23, the verses, choruses and bridges -13, WARP -14, OUTRO -16; the spectrogram is the record's shape, the hiss at both ends, the warp's V in the middle.
+
+**My verdict**: the most "record-like" of the batch and a good use of the tape this take has. The bridge is subtle (one press of chords and one of the pot: everything follows, but nothing is new to the ear except the harmony and the kick's push); it would gain from a new kalimba pinned on the Crank for it.

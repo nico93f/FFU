@@ -33,3 +33,13 @@ From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/str
 5. **The riff written by hand does not follow a section's chords**: the shipped dub song's chorus on new chords has its riff written again (24 notes), and its phrase (10).
 6. **The shipped dub song has no progression** (made in code): its loop's chords have to be typed on the laptop first.
 7. **FREEZE written into a section** holds the crowd still as well as the music (the party laptop's effect does): the plans use it for two beats; whether a written freeze should stop the dancers is the user's call.
+
+## Iteration 7, as pressed (package F, 2026-11-28)
+
+From pressing One drop and Dub, full into full songs (`songs/*/structure.md`, "As pressed"). Sections answered wall 3 (drop-outs over time: dub's main instrument, the mute, now works per bar) and the list's 6 (the loop's chords typed first). What stands, most important first:
+
+1. **The desk is half there.** The ARRANGE page writes five lanes; a section could hold the echo's feedback, the reverb's level, a track's echo send (package A's model can), but nothing in the studio writes them. So every wash is the laptop's ECHO held over two bars (the whole mix into the echo), every throw throws the whole mix, and there are no splashes. This is the wall between these songs and real dubs: a lane for the echo's feedback, and a send per part moved at a beat, would do most of it.
+2. **No FREEZE in a section**: it is not a lane. The plans' held clouds became throws.
+3. **A throw of one part** (wall 1 and the iteration 7 list's 1): still the whole mix.
+4. **A drop-out is two riddim bars at least** (a game bar), as the list said.
+5. **The steppers kick on a sub bass peaks at 0.94** (One drop's switch; the loop was 0.89): under the page's warning, but nothing on the ARRANGE page lowers a level per section to make room.

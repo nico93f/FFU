@@ -507,10 +507,16 @@ func test_new_save_and_load() -> void:
 	check(_panel.shelf.open, "turning the pages leaves the list showing")
 	eq(_panel.shelf.page, 0, "and comes back round to the first")
 	check(titles.has("SAVED Panel test"), "the saved song is there: %s" % [titles])
+	# A shipped song the factory has made a full song of is offered as that
+	# full song instead (`SongList.Entry.replaces`); the others by their name.
+	var replaced: Array = SongList.new().entries().map(
+		func(e: SongList.Entry) -> String: return e.replaces
+	)
 	var templates: PackedStringArray = Song.list_files(Song.TEMPLATE_DIR)
 	for template_path: String in templates:
 		var title: String = "TEMPLATE %s" % Song.load_file(template_path).name
-		eq(titles.count(title), 1, "%s is offered once, by its name: %s" % [template_path, titles])
+		var times: int = 0 if replaced.has(template_path.get_file()) else 1
+		eq(titles.count(title), times, "%s is offered %d times, by its name: %s" % [template_path, times, titles])
 	var factory: int = 0
 	for entry: SongList.Entry in SongList.new().entries():
 		if entry.source == SongList.Source.FACTORY:
@@ -519,8 +525,8 @@ func test_new_save_and_load() -> void:
 			check(titles.has("%s %s" % [tag, entry.title]), "%s is offered" % entry.title)
 	eq(
 		titles.size(),
-		templates.size() + factory + 2,
-		"every template, every song of the factory and both saved songs are offered"
+		templates.size() - replaced.filter(func(r: String) -> bool: return not r.is_empty()).size() + factory + 2,
+		"every template not made full, every song of the factory and both saved songs are offered"
 	)
 	_click("soft:%d" % _turn_to("SAVED Panel test"))
 	check(not _panel.shelf.open, "the button under a song loads it and puts the list away")

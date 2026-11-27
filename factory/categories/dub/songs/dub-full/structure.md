@@ -1,6 +1,6 @@
 # Dub, full: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. It extends the shipped `songs/dub.json` (made by `tools/make_songs.py`), which stays as it is; the full song is to be saved here as `song.json`. Nothing in it has been pressed or heard. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure". A game bar of 16 steps is two riddim bars.
+**Pressed** (iteration 7, package F, 2026-11-28): the full song is `song.json` beside this file, the session `full_session.py` and its presses `presses.json`; how it came out is under "As pressed" at the end. It extends the shipped `songs/dub.json` (made by `tools/make_songs.py`), which stays as it is. The plan below is package F0's. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure". A game bar of 16 steps is two riddim bars.
 
 | | |
 |---|---|
@@ -98,3 +98,18 @@ A discomix is the vocal song followed by its dub, which suits a loop that is all
 - The song has no progression of its own, so the loop's chords are typed in first (step 0); the riff is by hand, so the chorus's riff is written again.
 - A throw of one part (the vocal line's last note) needs the lead's echo send moved at a beat; the laptop's ECHO throws everything.
 - In `../../walls.md`, under iteration 7.
+
+## As pressed (package F, 2026-11-28)
+
+**68 game bars, 3:53**, as planned: INTRO 4, RIDDIM 8, VOCAL 8, CHORUS 8, VERSION 8, VERSION DEEP 8, VOCAL 8, CHORUS 8, DUB OUT 8. 388 presses in 57 seconds (`full_session.py`), the most of the batch: Dub from the song list, PLAY on the laptop, 1 1 4 4 on the loop's chords page (step 0), seven sections as copies of the untouched loop (five names typed), the vocal and the chorus again by AGAIN and `]`, the mutes, throws and lanes; the vocal chosen: the Crank's red button and the vocal line on the keyboard's LEAD; the chorus chosen: 6 7 1 1 on its chords page, the Chord Bar's red button and PLAIN, STABS (the skank on every and, following G A Bm), the Lug's and the Crank's red buttons, the chorus's riff on BASS and its phrase on LEAD.
+
+What changed from the plan, and why (dub's desk, as for One drop):
+
+- **The version's wash is the ECHO held** over its bars 3 and 4 (the bass alone with the rim), not `echo_feedback` swept to 0.8.
+- **Version deep**: LOWS comes IN over bars 1 to 4 and is held ON over 5 and 6 (where the rim and the skank ring alone), let go on bar 7, as planned; the reverb splash and the FREEZE are not lanes, so the last beat of bar 6 is thrown instead.
+- **The dub out** throws bar 6's last beat and holds the echo ON over the two muted bars after it: the tails ring out with nothing under them.
+- Velocities of the vocal line and the phrase are the loop lead's (84 to 92).
+
+Rendered whole: -27.5 dBA, peak 0.86 (the shipped loop -27.5). By section: the intro -19 dB, the song's sections -13.4 to -13.6, the version -14.2, version deep -13.7, the dub out -15.4. The spectrogram shows the chorus's skank higher than the loop's, the version's wash, version deep going underwater (the top of the spectrum closing over four bars and staying shut for two) and coming back on bar 7.
+
+**My verdict**: the fullest song of the batch: a vocal line, a chorus that lifts, and a dub half. The Chord Bar's skank in the chorus is brighter and a little louder than the loop's hand-written one; to the ear it may jump out. The dub half has the same wall as One drop.

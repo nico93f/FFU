@@ -341,3 +341,20 @@ func test_a_cartridge_poured_lands_in_the_section_playing() -> void:
 	eq(Music.song.sections[1].patterns[OPEN_HAT].notes.size(), 4, "into the verse")
 	eq(Music.song.sections[0].patterns[OPEN_HAT].notes.size(), 0, "not the intro")
 	eq(Music.song.sections[2].patterns[OPEN_HAT].notes.size(), 0, "nor the drop")
+
+
+func test_a_section_made_shorter_lets_go_of_its_mutes_past_its_end() -> void:
+	await _start(_beat())
+	var drop: int = Music.add_section("drop", 8, 0)
+	Music.set_bar_mute(drop, KICK, 1, true)
+	Music.set_bar_mute(drop, KICK, 6, true)
+	Music.set_section_bars(drop, 4)
+	var here: Section = Music.song.sections[drop]
+	check(here.is_muted(KICK, 1), "a mute inside it stays")
+	check(not here.is_muted(KICK, 6), "one past its new end goes")
+	Music.set_section_bars(drop, 8)
+	check(not here.is_muted(KICK, 6), "and does not come back when it grows again")
+	var back: Song = Song.from_json(Music.song.to_json())
+	check(back != null, "the song reads back")
+	if back != null:
+		check(not back.sections[drop].is_muted(KICK, 6), "with no mute past the end")

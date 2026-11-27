@@ -4,5 +4,6 @@
   "verdict": "waiting",
   "made": "2026-11-27",
   "extends": "songs/dub.json",
-  "note": "The full song of the shipped dub song: planned in structure.md by iteration 7's package F0, to be made by package F. No song.json yet, so the game's list skips this folder."
+  "note": "The full song of the shipped song it extends, made by iteration 7's package F by pressing the studio's instruments and the laptop (structure.md, full_session.py, presses.json). Waiting for the user's verdict.",
+  "length": "3:53"
 }
