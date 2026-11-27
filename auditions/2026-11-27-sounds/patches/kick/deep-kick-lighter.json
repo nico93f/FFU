@@ -1,0 +1,18 @@
+{
+  "name": "Deep kick, lighter",
+  "for": "kick",
+  "params": {
+    "level": 0.85,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.6,
+    "pitch": 58,
+    "sweep": 22,
+    "sweep_time": 0.035,
+    "attack": 0,
+    "decay": 0.26,
+    "drive": 0.35,
+    "click": 0.3,
+    "tone": 6000
+  }
+}
