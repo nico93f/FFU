@@ -15,6 +15,9 @@
 #   tools/bench.sh --rounds 3 --record "what changed"
 #                                           also add the results to the
 #                                           history, docs/bench/crowd.tsv
+#   tools/bench.sh --counts 1000 --with rave-near=32
+#                                           hand every run (here, and in the
+#                                           other checkout) `--arg NAME=VALUE`
 #
 # Each run is the real game (dev/rave.tscn, crowd seed 3, the lo-fi song
 # playing) in a hidden window at 1280 by 720 and a fixed 60 frames a second
@@ -55,6 +58,7 @@ frames=300
 seed=3
 against=""
 record=""
+with=()
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--counts) counts="$2"; shift 2 ;;
@@ -65,7 +69,8 @@ while [[ $# -gt 0 ]]; do
 		--seed) seed="$2"; shift 2 ;;
 		--against) against="$(realpath "$2")"; shift 2 ;;
 		--record) record="$2"; shift 2 ;;
-		-h | --help) sed -n '2,46p' "$0"; exit 0 ;;
+		--with) with+=(--arg "$2"); shift 2 ;;
+		-h | --help) sed -n '2,49p' "$0"; exit 0 ;;
 		*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 done
@@ -92,7 +97,7 @@ run_one() {
 	rm -f "$out"
 	# shellcheck disable=SC2086
 	(cd "$tree" && tools/shot.sh --frames $((warm + frames + 2)) --arg "alien-seed=$seed" \
-		--arg "aliens=$count" --arg "rave-bench=$warm:$frames" $place res://dev/rave.tscn) \
+		--arg "aliens=$count" --arg "rave-bench=$warm:$frames" $place "${with[@]}" res://dev/rave.tscn) \
 		>"$results/log" 2>&1
 	code=$?
 	if [[ ! -f "$out" ]]; then
