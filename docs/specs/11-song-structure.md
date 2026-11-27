@@ -37,7 +37,7 @@ In the user's next playthrough every song in the list (but Empty and Starter) is
 
 ## Packages
 
-Order: A and F0 start at once. B and C start when A is merged. F starts when B is merged.
+Order: A and F0 start at once. B starts when A is merged; C when A and iteration 8's L1 are merged. F starts when B is merged.
 
 ### A. Songs of sections: the model and the engine
 
@@ -59,14 +59,18 @@ Starts when A is merged. Territory: the studio laptop (`src/gear/laptop/studio_l
 - [ ] **From a loop**: a button that turns the song's loop into a full song in a structure for its genre (decision 2), made of mutes and effects only, about two minutes, then changed by hand.
 - [ ] The progression page edits the chosen section's chords.
 
-### C. Full songs at the party
+### C. The stage: a mixer with two racks, and eight instruments (replaces "full songs at the party")
 
-Starts when A is merged; beside B. Territory: the party's laptop and `Deck` (showing and jumping), the song list's end-of-song behaviour, small changes where the party's instruments meet sections, tests.
+Rewritten 2026-11-27 from the user's playtest and answers (`docs/vision.md`, the entries under "Cartridges carried and plugged in live are the core mechanic"). Starts when A is merged and iteration 8's L1 (the playground's layout, with the stand's places for the mixer and eight instruments) is merged. Territory: the mixer (a new piece of gear on the stand, its own folder in `src/gear/`), the party's instruments losing their cartridge slots and gaining their track, four new party instruments, `Deck` and the party's laptop where they meet the racks, the engine's tracks if that is the way, tests.
 
-- [ ] The party plays a song through its structure; the party's laptop shows the section and the bar of how many, and jumps to a section (keys or parts: its own design, beside its effects).
-- [ ] When a song ends the party goes on to the next song of the list (decision 4); the song list shows each song's length.
-- [ ] Cartridges plugged in live over a full song (decision 7): they ride over section changes, and pulling one out gives the track back to the arrangement; the instrument and the stand show which tracks a cartridge holds.
-- [ ] The crowd knows a drop when one comes (a section named DROP after a BUILD, or a big change): a cheer, jumping, something Big Walk would do, cheap enough for a thousand. Optional if it costs too much; report.
+The user's words: "I feel the instruments in the scenario should not have cartridge input at all, cartridges are only for taking stuff from the studio to the scenario, and you need to plug them somehwere the sound and control it's volume, effects etc, like global track stuff, and the instruments in the scenario are only for live playing stuff on top." "the instruments in the stage should always be playing what the song is playing, and you can add as many tracks of an instrument as instruments you have in the scenario and they relate 1:1 , so you are limited by your mixer and you can always on top change the lines, etc." "For our playground we can a start with a 2 drum machine tracks, 2 bass, 2 lead, 2 keys so we can overlap if we want but not necessarily." "For building the next section maybe we can 2 tracks and changing sections is just changing from rack 1 to 2 and viceversa, so part of the gameplay is build the current section and the next one." Live playing on the stage's instruments is not recorded ("live only for sure").
+
+- [ ] **The mixer**, the destination of the run from the studio (at the stand's place L1 keeps for it): eight tracks, each tied one to one to an instrument on the stand (drums A and B, bass A and B, keys A and B, lead A and B). A cartridge slams into a track's mouth (thrown or dropped as today, or with the pointer while working the mixer; one of the wrong kind is spat out) and plays from the next bar line; pulled out, its track goes quiet. Each track has a fader, mute and a few effects (a filter, an echo send, your choice of one or two more); the whole-song effects stay global (the laptop's).
+- [ ] **Two racks**: rack 1 plays while rack 2 is built, and the other way round. A rack is the eight tracks' cartridges and settings: the section. Switching racks changes section on the next phrase line (8 bars by default; or at once, with a NOW / PHRASE switch as on the Bop Pot), seamless. It is clear at a glance which rack plays, which is being built and when the switch lands.
+- [ ] **The stage's instruments** lose their cartridge slots; each plays and shows what its track plays (pads, keys, lights), and the player can change the line on it live (not recorded into the cartridge on the shelf). Four new instruments for the B tracks (a second drum machine and a second bass, keys and lead keyboard: the existing classes on new tracks), at L1's places.
+- [ ] **A loaded song fills the racks** (the lead's proposal, taken as the user's yes): loading a song from the list puts its current section in one rack and its next in the other; when it moves on, the following section loads into the freed rack by itself, so a full song plays through like an autopilot DJ; the player takes over any time by swapping a cartridge into the playing rack or rebuilding the next one, and from then on that rack is theirs. A song built from scratch is the player filling both racks, back and forth. When the arrangement ends, the party goes on to the next song of the list.
+- [ ] **Sound**: eight tracks of two kinds each mean more than the engine's eight drums and three synths today: more tracks in the engine (a line each in `params.rs`) or a small engine per track following the party's clock (as the cartridge preview does). Choose, measure (a core's share with both racks' worth), and report why.
+- [ ] The studio keeps its cartridge slots and WRITE, where cartridges are made; the shelf, the crate and the C key work as before.
 
 ### F0. The factory plans the full songs
 
