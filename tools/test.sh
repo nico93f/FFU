@@ -120,7 +120,7 @@ for path in $(find tests -name 'test_*.gd' | LC_ALL=C sort); do
 done >"$work/tests.txt"
 touch "$TIMES" 2>/dev/null || TIMES=/dev/null
 awk -v guess="$GUESS_SECONDS" '
-	NR == FNR { took[$2] = $1; next }
+	FILENAME == ARGV[1] { took[$2] = $1; next }
 	{ label = $1 "::" $2; print $1, $2, (label in took) ? took[label] : guess }
 ' "$TIMES" "$work/tests.txt" >"$work/estimated.txt"
 
