@@ -125,10 +125,86 @@ The foundation the other packages build on. Territory: `src/music/` (the song's 
 
 The design: `auditions/2026-11-27-instruments/designs.md`, "3. BOP POT". It plays the studio's eight drum tracks and needs nothing from B. Territory: `src/gear/pot/` (or a name you choose), its tests, its grooves as data (written by a script in `tools/`, like the found cartridges), one constant in `src/studio/studio.gd` for where it stands.
 
-- [ ] The pot, the four blobs (BOOM, TAK, TSS, SHAKE: slapped in and out, squashing and wobbling back), BUSY 1 to 5, FEEL, STYLE (LO-FI and HOUSE first; BOOM BAP and BREAKS if they come out as good), KIT, the FILL mushroom, the ring of lights showing the bar and where each blob plays, PLAY.
-- [ ] Every groove written by hand, five per style, each one something a drummer would play (the user is a drummer). A change lands on the next bar line, never in the middle.
-- [ ] It and the studio's drum machine are a pair: whatever the pot makes, the drum machine shows hit by hit, and a hit changed there is kept (the pot then shows that the beat is its own).
-- [ ] No cartridge slot.
+- [x] The pot, the four blobs (BOOM, TAK, TSS, SHAKE: slapped in and out, squashing and wobbling back), BUSY 1 to 5, FEEL, STYLE (LO-FI and HOUSE first; BOOM BAP and BREAKS if they come out as good), KIT, the FILL mushroom, the ring of lights showing the bar and where each blob plays, PLAY.
+- [x] Every groove written by hand, five per style, each one something a drummer would play (the user is a drummer). A change lands on the next bar line, never in the middle.
+- [x] It and the studio's drum machine are a pair: whatever the pot makes, the drum machine shows hit by hit, and a hit changed there is kept (the pot then shows that the beat is its own).
+- [x] No cartridge slot.
+
+#### As built by package C
+
+**What it is.** The Bop Pot stands at its place in the studio's back row (`Studio.POT_AT`, right of the laptop's place, behind the drum machine it pairs with), called `pot` by the tools. A round glossy pot of pink candy, its rim 0.85 m up on a stubby plum foot; inside, on a dark floor, four jelly domes round a cream BUSY knob, and up the sloping inside wall five rings of lights. Two wings stand out from its sides: FEEL (STRAIGHT, BOUNCY, LAZY) and PLAY on the left; STYLE (LO-FI, HOUSE, BOOM BAP, BREAKS), KIT with the kit's name, and the red WIPE DRUMS on the right. The FILL mushroom, spotted, stands on a tongue of candy out of the near rim. 1.7 m across with its wings and 1.35 m deep with its mushroom, so that it fits its place (`Studio.PLACE`) and leaves the way between the places as B left it. It plays the studio's eight drum tracks through `instrument.music`.
+
+**Playing it.**
+
+| Part (id) | Pointer | Keys | What it does |
+|---|---|---|---|
+| BOOM, TAK, TSS, SHAKE (`blob:0` to `blob:3`) | click | A, S, D, F | A slap: the blob's drums go out (muted) or come back in, at once, heard. A blob with nothing to play is given its groove at its BUSY instead (on the next bar line). Stopped, a blob that comes in is heard once, as a drum is when hit. BOOM is the kick, TAK the snare and the clap, TSS the closed hat, the open hat and the cymbal, SHAKE the percussion and the tom. |
+| a blob held | drag up or down on it (a step every 36 px), or the wheel over it | hold its key and press 1 to 5 | Only that blob's BUSY changes, and it is brought in. |
+| BUSY (`busy`) | drag, wheel | 1 to 5 | Every blob's BUSY (with a blob held, that blob's). The knob shows the held blob's BUSY, or its own. |
+| FEEL (`feel:0` to `feel:2`) | click | Z steps it | STRAIGHT, BOUNCY (swung) or LAZY (swung, the snare and the clap a hair late). |
+| STYLE (`style:0` to `style:3`) | click | X steps it | Which book of grooves BUSY turns through; every blob is written again from it, on the style's kit. |
+| KIT (`kit`) | click: the next; wheel: either way | C | Every kit there is (`Kit.library()`, A's new ones included); its name is printed under the button. |
+| PLAY (`play`) | click | Space | Starts and stops the studio's loop. Started with every drum empty, the pot writes its groove first. |
+| FILL mushroom (`fill`) | hold | hold Enter | The engine's fill, while held. |
+| WIPE DRUMS (`wipe`) | twice | 0 twice | Every drum hit goes (the hint line asks first: the pot has no screen). |
+| | | Tab, right mouse, E or Esc | Look up over the pot at the room and the party; look around; leave. |
+
+Everything that changes a groove, the feel, the kit or a style lands on the next bar line, never in the middle (`hand_over`, all eight drum tracks at once): while the loop is stopped it lands at once. A change asked for while another is on its way calls that one off and goes in its place; if that one is already landing (the last step before the bar line), the new one goes on the bar line after. While a change waits, the blobs it touches breathe; when it lands they jump. The mutes are the player's: a landing never changes one, whatever was slapped meanwhile.
+
+**The hands.** A blob (and the mushroom) is slapped with the whole hand: the palm comes down flat on it and the fingers fan out over it, flattened, and the other hand takes a second blob (`GearPart.flat`, seen to by `GearHands`). The dome goes flat at once (no bounce: Big Walk's snap) and, let go, comes back up on a loose spring, past where it rests and back a few times in half a second (`PotBlob`). Every blob also jiggles with its own sound as it plays. A fingertip turns BUSY.
+
+**The lights.** Each blob glows in its main drum's colour while it is in, flaring with its hits, and is greyed while it is out. The rings, from the inside out: BOOM, TAK, TSS and SHAKE, sixteen lenses each, one a step of the bar their loop is in, lit as hard as the hit there and flashing as the bar passes it; the outer ring is the bar going round like a clock, and a soft light sweeps round behind the step that plays. Five lights at the foot of each blob are its BUSY; all white, breathing, while its beat is its own (OWN), and the lettering under the knob then says OWN instead of BUSY. The candy glows a little with the kick.
+
+**The pair with the drum machine.** The pot keeps no beat of its own: what each blob plays is read from the song (`PotWriter.heard`): one of the book's grooves at a BUSY, nothing (EMPTY), or something else (OWN). So whatever the pot writes, the studio's drum machine shows hit by hit, and a hit changed there is kept: the pot shows that blob as OWN, bar after bar, until BUSY is turned (or the style changed) and the pot writes again. A song loaded into the studio is read the same way: the style whose grooves its drums play, and the feel nearest its swing.
+
+**The first groove.** Written into drums that are all empty (turning BUSY, PLAY, a slap), a groove brings its style's kit and feel, and, while nothing but drums is in the song, the style's tempo (lo-fi 84, house 122, boom bap 90, breaks 100). A style chosen brings its kit, and its tempo on the same condition. Otherwise the tempo is left alone.
+
+**The grooves** are written by hand in `tools/make_grooves.py` (`grooves/<style>.json`, read by `GrooveBook`; edited there, not by hand): five a style, two bars a drum, the second bar where the drummer says something. The backbeat never moves at any BUSY, so that blobs at different BUSYs still play together, and every BUSY has more hits than the one before (the script and a test both check). The closed hat is never on an open hat's step (it would choke it).
+
+| Style (kit, tempo) | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| LO-FI (Dusty, 84, swung 0.45) | Head nod: kick on one and the and of three, snare on two and four, eighths | Lean back: the kick pushes the last sixteenth of two, picks up the top of every second bar; a shaker on the offbeats | Ghost notes: snare ghosts that come and go, a hat tick, an open hat breathing out | Sixteenths: hat and shaker roll sixteenths, kick and snare talk more | Dusty break: doubled kicks, a drag, a soft clap under the backbeat, open hats, a hat triplet, a tom lick into the top |
+| HOUSE (Club, 122, 0.25) | Four on the floor: kick, clap on two and four, open hat on every offbeat | Pedal: a closed hat on the beat cutting each open one short, a shaker on the eighths | Shuffle: shaker sixteenths, the hat ticking the last sixteenth of each beat, a ghost clap | Jack: a rim answering the clap, the kick skipping into the second bar, a tom | Peak: closed hats between the open ones, a snare climbing into the top, toms with the shaker |
+| BOOM BAP (Punchy, 90, 0.32) | Boom bap: boom, bap, boom boom, bap | Neck snap: hat on the offbeats, a bongo answering on the and of four | Ghost in the crate: ghost snares, an open hat, the bongo talking | In the pocket: sixteenth hats, a clap on the backbeat, ghosts | Crate digger: doubled kicks, open hats, a tom roll down into the top |
+| BREAKS (Break, 100, straight) | Breakbeat: kick on one and the and of one, the and of three | Two step: the kick doubles, a ghost, a conga | Ghost break: ghosts round the backbeat, an open hat | Amen: the break everybody knows (its snare: two, the last sixteenth of two, the and of three, four, its last sixteenth) | Funky drummer: sixteenth hats, ghosts between, a clap, the kick stepping on the and of two |
+
+Rendered with `tools/make_grooves.py --stats` (each BUSY alone, four bars, its kit and default feel; the whole to the ear, dBA):
+
+| Style | BUSY 1 | 2 | 3 | 4 | 5 | Peak at 5 |
+|---|---|---|---|---|---|---|
+| LO-FI | -33.1 | -32.3 | -32.1 | -32.0 | -30.6 | 0.60 |
+| HOUSE | -31.0 | -31.0 | -30.9 | -30.3 | -29.2 | 0.77 (0.81 at 4) |
+| BOOM BAP | -31.8 | -31.5 | -31.0 | -30.1 | -29.8 | 0.61 |
+| BREAKS | -33.7 | -33.2 | -32.6 | -31.0 | -31.4 | 0.76 |
+
+So BUSY makes a beat busier, not much louder (2 to 3 dB from 1 to 5), and nothing clips. Within a beat the snare or clap sits 0 to 2 dB under the kick to the ear, the hats 7 to 13 dB under, the shaker or conga 8 to 16 dB under and the open hats, a hit or two a bar, lower still averaged over the bar. The lo-fi shaker and open hats were a step softer at first (-54 dBA): raised; the boom bap and breaks congas a step louder: lowered.
+
+`--render` writes and renders previews (each style BUSY 1 to 5, FEEL at BUSY 3, the blobs at different BUSYs together) into `.shots/grooves/` and `.shots/audio/grooves/`.
+
+**Code.** `src/gear/pot/`: `BopPot` (the instrument: parts, pointer, keys), `PotWriter` (what it does to the song: writing, handing over, mutes, reading the song back), `GrooveBook` (a style's grooves as data, and matching a track against them), `PotBody` (the object), `PotBlob` (a jelly dome; the mushroom too), `PotKnob` (BUSY), `PotLights`, and `shaders/` (`jelly`, `rings`, `pot_floor`). Tests: `tests/test_the_bop_pot.gd` (ten, through the real game with real mouse and key events on parts by id: walking up and focusing, BUSY landing on a bar line after the turn and the drum machine's pads lit for the same hits, slaps out and in with the squash, the hand flat on the blob and the wobble, a mute kept through a landing, a blob held and turned by key, by drag and by the wheel, two blobs turned in one bar, OWN after a hit put on the drum machine and kept until BUSY is turned, feel, style and kit landing, PLAY on an empty pot and the fill, the first groove's kit, tempo and feel, the red button, and the books as data).
+
+**For `tools/shot.sh`.** From the door: `5:look=1122x0,10:move_forward+,95:move_forward-,97:move_left+,159:move_left-,161:move_forward+,235:move_forward-,250:interact` (round the sofa on its right and along behind it; the pot is in reach from there and puts the player behind it). Or `res://dev/rave.tscn --arg rave-place=4.5,0,23.0,0 --input 20:interact`. Then `key=3`, `key=Space`, `tap=pot/blob:0` (a slap), `tap=pot/blob:0+` and `tap=pot/blob:0-` (held), `wheel=pot/blob:2*-2`, `wheel=pot/busy*1`, `key=A+,key=5,key=A-` (only BOOM to 5), `tap=pot/style:1`, `tap=pot/feel:2`, `tap=pot/kit`, `key=Enter+` (the fill), `key=Tab`. Music-driven pictures need `--realtime`; a change lands on the next bar line (2.9 s at 84 BPM). `--arg rave-pot=hidden` in `dev/rave.tscn` does not draw the pot (for measuring), and `rave-measure` writes what its lights cost.
+
+**What it costs**, measured with `dev/rave.tscn --arg rave-measure` (hidden window, 1280 by 720, crowd seed 3), on a machine busy with other agents (load 3 to 9), before the move to its place in the back row: standing behind it in the studio with its groove playing at BUSY 5 and the whole party seen through the glass, 8.3 and 8.9 ms a frame with the pot drawn and 8.4 and 8.9 ms with it hidden (`rave-pot=hidden`), alternating: under the noise. It adds about 100 draw calls (of about 2000 there): its candy is one mesh, the wings' faces another, the rings and the floor one each, and only what is big enough casts a shadow (its own lamp has shadows, as every instrument's does, for the hands). Its lights cost 0.08 to 0.09 ms of script a frame (what each ring shows is read again only when the song or the bar changes; before that it was 0.2 to 0.4 ms). Focused on it, 6.8 ms a frame and 362 draw calls. While nobody looks at the studio it rests with the studio's other instruments (`Studio._rest_unless_seen`). It adds no engine: it only writes notes and hands them over.
+
+**Decisions the user might overturn.**
+- **A slap is a mute, and is at once**; only grooves, feel, kit and style wait for the bar line. A mute is heard the moment the hand comes down, and the drum machine's mute pads show it.
+- **FEEL sets the song's swing**, not the drums' alone, so that a bass or an arpeggio played with the pot grooves with it; LAZY puts the snare and the clap late (0.1 step in lo-fi, 0.08 in house, 0.07 in boom bap, 0.06 in breaks) through their `offset`, which the pot owns while it writes the feel.
+- **BOUNCY and LAZY swing the same**; LAZY only adds the late snare.
+- **The first groove brings tempo, kit and feel; a style brings its kit** (and its tempo while the song has nothing but drums).
+- **Grooves are two bars**, and the drums become two bars long (or stay as long as they are, if longer: the two bars repeat).
+- **KIT steps through every kit**, not four buttons: A's new kits made a fixed row too short.
+- **No cymbal in any groove**: the kits disagree about what the cymbal is (a ride in Dusty and Deep, a crash in Club and Break), and a crash every bar is no groove. The percussion is whatever the kit has (a shaker in most, a conga in Punchy and Break).
+- **Leaving puts the player in front of the pot**, on the way behind the sofa: in the back row the floor behind an instrument is a dead end (B's places leave 0.5 m between neighbours; the player is 0.64 m wide).
+- **The wings** carry FEEL and PLAY on the left and STYLE, KIT and the red button on the right, as on the sheet; the mushroom is in front, between the hands.
+- **The hint line asks before wiping** (the pot has no screen).
+- Its keys: A S D F for the blobs (where the drum machine's voice keys start), 1 to 5 for BUSY, Z X C for feel, style and kit, Space, Enter, 0 as on the drum machine.
+
+**Edits outside `src/gear/pot/`.** `GearPart`: one variable, `flat` (slapped with a flat hand). `GearHands`: a hand on a part that is `flat` lands on it with its palm, flatter and wider, its fingers fanned out over it, and takes no other part meanwhile (a slap wants a hand of its own); five constants, `Limb.slap`, `_slapped`, and a few lines in `_choose_limb`, `_move`, `_move_digit`, `_place_knuckles`, `_draw_palm`, `_draw_digit`. Nothing changes for a part that is not flat (the fingers' tests pass as before). `Studio`: the pot made in `_ready` at `POT_AT`, turned by `BACK_ROW_TURN`, named `POT_NAME`, and added to `_rest_unless_seen`. `Main`: `studio.pot` in `gear`. `dev/rave.gd`: `rave-pot=hidden` and the pot's lights in `rave-measure`. `tests/test_chord_progression.gd` (B's): the place check ignores the pot standing on its own place, and the walk to the back row checks the pot is in reach from the way behind the sofa instead of walking through it. New: `tools/make_grooves.py`, `grooves/`.
+
+**The limits.** The pot has no screen: what it is doing is read from its lights and the hint line. A drag on a blob with the mouse is its only way to hold a blob and turn BUSY with the mouse alone (one pointer). Recognition is exact: a groove with one velocity changed on the drum machine is OWN. Edits made on the drum machine to the drums' sounds between a pot change and its landing (less than a bar, and the player is at the pot) are replaced by the landing, as any handover does. The pot's state (style, BUSY of each blob) is not saved with the song: it is read back from the notes. Each blob's five lights are on its side away from the knob: TSS's are beyond its dome, small from where the player looks.
+
+**What nobody has verified.** Nobody has heard a groove, a fill on them or a feel: they are written by a drummer's reasoning and checked by renders (levels, peaks, where the hits fall) and by tests that compare notes. Whether the grooves make a drummer nod, whether each BUSY is a real step up to the ear, whether the swings and the late snare are the right amounts, whether a slap is a joy (the squash and the wobble were judged from frame sheets) and whether the pot is too big or too pink in the room are the user's to say.
 
 ### D. The studio's laptop: the song's progression
 

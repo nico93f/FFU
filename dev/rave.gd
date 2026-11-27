@@ -85,6 +85,9 @@ extends Node
 ##   (`Rack.fill_demo`); `rave-rack=play` holds it and plays it from the top;
 ##   `rave-rack=play:3` from section 4; `rave-rack=none` takes the rack away
 ##   (for measuring what it costs).
+## - `rave-pot=hidden`: the Bop Pot in the studio is not drawn (it still runs),
+##   for measuring what drawing it costs; `rave-measure` writes what its
+##   lights cost either way.
 ## - `rave-rack-song=PATH`: write what the rack holds, as a song of sections,
 ##   to PATH (for `tools/render.sh --song PATH`).
 ##
@@ -277,6 +280,8 @@ func _ready() -> void:
 				_cues.append([3, "rave-rack", value, 0.0])
 			"rave-rack-song":
 				_cues.append([5, "rave-rack-song", value, 0.0])
+			"rave-pot":
+				_cues.append([3, "rave-pot", value, 0.0])
 			"rave-studio-song":
 				var studio: SongPlayer = (_game.get("studio") as Studio).music
 				studio.open_song(value)
@@ -322,6 +327,8 @@ func _process(_delta: float) -> void:
 				_cartridges_for_measuring(cue[2])
 			"rave-rack":
 				_rack(cue[2])
+			"rave-pot":
+				(_game.get("studio") as Studio).pot.visible = cue[2] != "hidden"
 			"rave-rack-song":
 				var file: FileAccess = FileAccess.open(cue[2], FileAccess.WRITE)
 				if file != null:
@@ -676,6 +683,10 @@ func _measure_frame() -> void:
 		"things: %d, awake: %d" % [_sandbox.pool.things.size(), _awake()],
 		_cartridge_line(),
 		"the rack's lights: %.3f ms" % (RackBody.spent_usec / 1000.0 / _frames),
+		(
+			"the pot's lights: %.3f ms"
+			% ((_game.get("studio") as Studio).pot.lights.cost_usec / 1000.0)
+		),
 		"gravity: %.2f%s" % [Gravity.level, " (lift-off)" if Liftoff.up else ""],
 		"draw calls: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"objects drawn: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),

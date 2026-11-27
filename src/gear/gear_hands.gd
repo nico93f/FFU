@@ -137,6 +137,15 @@ const GROOVE: float = 0.012
 const DRUM: float = 0.016
 ## Springs are stepped at least this often, in seconds, whatever the frame.
 const STEP: float = 1.0 / 240.0
+## A part that is slapped flat (`GearPart.flat`) gets the whole hand: the
+## palm lands on it, this far over where a finger would touch, and the
+## fingers fan out over it, this long, this far apart (radians) and pressed
+## down this much. The palm is flatter and wider while it slaps.
+const SLAP_HOVER: float = 0.02
+const SPLAY: float = 0.07
+const SPLAY_FAN: float = 0.42
+const SPLAY_PRESS: float = 0.016
+const SLAP_FLAT: float = 0.65
 
 # --- who takes what ---
 
@@ -152,6 +161,9 @@ const SLOT_REACH: float = 0.055
 const HOP: float = 0.03
 ## A hand with nothing to do is this keen to be the one that goes.
 const KEEN: float = 0.75
+## What it costs a hand that is slapping something flat to take anything
+## else, or a busy hand to take a slap: the other hand goes instead.
+const SLAPPING: float = 1.5
 
 
 ## One finger or toe.
@@ -227,6 +239,9 @@ class Limb:
 	## A jolt that fades: a digit just snapped home.
 	var bump: float = 0.0
 	var palm: MeshInstance3D = null
+	## Whether it is slapping a part flat: where it lands, in the hands'
+	## space, or `Vector3.INF`.
+	var slap: Vector3 = Vector3.INF
 
 	## How many parts its digits are on.
 	func count() -> int:
@@ -453,7 +468,7 @@ func _follow(held: Array[GearPart]) -> void:
 	for part: GearPart in fresh:
 		if _again(part, points[part]):
 			continue
-		var index: int = _choose_limb(points[part], taken, points)
+		var index: int = _choose_limb(points[part], taken, points, part.flat)
 		if index >= 0:
 			taken[index].append(part)
 	for index: int in _limbs.size():
@@ -487,7 +502,7 @@ func _again(part: GearPart, point: Vector3) -> bool:
 ## -1 if all twenty digits are busy. `taken` is what each has been given
 ## this frame already. The feet only come when both hands are full.
 func _choose_limb(
-	point: Vector3, taken: Array[Array], points: Dictionary[GearPart, Vector3]
+	point: Vector3, taken: Array[Array], points: Dictionary[GearPart, Vector3], flat: bool = false
 ) -> int:
 	var on: Array[Array] = []
 	for index: int in _limbs.size():
@@ -514,6 +529,13 @@ func _choose_limb(
 		var others: Array = on[index ^ 1]
 		if not others.is_empty() and (point.x - _middle_of(others).x) * limb.side < 0.0:
 			cost += CROSSING
+		# A hand that is slapping something flat has no finger to spare, and
+		# a slap wants a hand of its own.
+		var slapping: bool = _slapped(limb) != Vector3.INF
+		for part: GearPart in taken[index]:
+			slapping = slapping or part.flat
+		if not on[index].is_empty() and (flat or slapping):
+			cost += SLAPPING
 		if cost < least:
 			best = index
 			least = cost
@@ -605,6 +627,7 @@ func _move(limb: Limb, delta: float) -> void:
 	var busy: bool = limb.is_busy()
 	limb.idle = 0.0 if busy else limb.idle + delta
 	limb.bump = maxf(limb.bump - delta * 9.0, 0.0)
+	limb.slap = _slapped(limb) if busy and not limb.foot else Vector3.INF
 	var flung: bool = false
 	if busy:
 		var middle: Vector3 = limb.middle(limb.at)
@@ -612,6 +635,9 @@ func _move(limb: Limb, delta: float) -> void:
 		var away: float = FOOT_STANDOFF if limb.foot else STANDOFF
 		away = minf(away + limb.spread(middle) * SPREAD_STANDOFF, MOST_STANDOFF)
 		limb.goal = middle + back * away + Vector3.UP * (FOOT_HOVER if limb.foot else HOVER)
+		if limb.slap != Vector3.INF:
+			# The whole palm comes down on it.
+			limb.goal = limb.slap + Vector3.UP * SLAP_HOVER
 		# Not out of the picture: what it cannot stay back, it rises instead.
 		var edge: float = limb.edge + (FOOT_EDGE if limb.foot else HAND_EDGE)
 		var past: float = limb.goal.z - edge
@@ -663,6 +689,9 @@ func _move_digit(limb: Limb, digit: Digit, delta: float) -> void:
 		return
 	if digit.part != null:
 		digit.goal = to_local(digit.part.touch_point())
+		if digit.part.flat:
+			# Slapped: this finger lies out over the part, ahead of the palm.
+			digit.goal += limb.facing * SPLAY - Vector3.UP * SPLAY_PRESS * 0.5
 	if digit.state == Digit.State.ON and digit.part == null and digit.age >= SHOW:
 		# It lets go: up off the part, and a kick that sets it wobbling.
 		digit.state = Digit.State.LETTING_GO
@@ -726,6 +755,17 @@ static func _sprung(
 	at: Vector3, moving: Vector3, goal: Vector3, speed: float, damping: float, delta: float
 ) -> Vector3:
 	return moving + ((goal - at) * speed * speed - moving * 2.0 * damping * speed) * delta
+
+
+## Where a hand that is slapping a part flat lands, in the hands' space, or
+## `Vector3.INF` if it is not: a part that is down, or was until a moment
+## ago, so that even the quickest slap is seen.
+func _slapped(limb: Limb) -> Vector3:
+	for digit: Digit in limb.digits:
+		var on: GearPart = digit.part if digit.part != null else digit.last
+		if digit.is_out() and on != null and on.flat:
+			return to_local(on.touch_point())
+	return Vector3.INF
 
 
 ## The way from the middle of what a hand is on back to the hand: towards
@@ -825,6 +865,11 @@ func _place_knuckles(limb: Limb) -> void:
 			from = limb.at + across * limb.side * (digit.slot - 2.5) * spread
 			from += limb.facing * size.z * (0.86 - absf(digit.slot - 2.5) * 0.08)
 		digit.knuckle = from
+		if limb.slap != Vector3.INF:
+			# Slapping: every finger fans out flat over what the palm is on.
+			var fan: float = 0.0 if digit.slot == 0 else -limb.side * (digit.slot - 2.5) * SPLAY_FAN
+			digit.home = from + out.rotated(Vector3.UP, fan) * SPLAY - Vector3.UP * SPLAY_PRESS
+			continue
 		var drummed: float = _drumming(limb, digit.slot)
 		digit.home = from + out * (NUB + drummed * DRUM) - Vector3.UP * drummed * DRUM * 0.7
 
@@ -857,9 +902,10 @@ func _draw_palm(limb: Limb) -> void:
 	var size: Vector3 = FOOT if limb.foot else PALM
 	var jolt: float = limb.bump * JOLT
 	var across: Vector3 = limb.facing.cross(Vector3.UP)
+	var flat: float = SLAP_FLAT if limb.slap != Vector3.INF else 1.0
 	var basis: Basis = Basis(
-		across * size.x * (1.0 + jolt),
-		Vector3.UP * size.y * (1.0 - jolt * 0.6),
+		across * size.x * (1.0 + jolt) / sqrt(flat),
+		Vector3.UP * size.y * (1.0 - jolt * 0.6) * flat,
 		-limb.facing * size.z * (1.0 + jolt)
 	)
 	limb.palm.transform = Transform3D(basis, limb.at)
@@ -868,7 +914,8 @@ func _draw_palm(limb: Limb) -> void:
 ## A digit is a noodle from the hand to its tip with a ball on the end: the
 ## further it stretches the thinner it gets. In the hand it is only a nub.
 func _draw_digit(digit: Digit, radius: float) -> void:
-	if digit.state == Digit.State.HOME:
+	# In the hand it is a nub; fanned out over something slapped, a finger.
+	if digit.state == Digit.State.HOME and digit.knuckle.distance_to(digit.home) < NUB * 2.0:
 		_noodles.ball(digit.home, radius * 1.15)
 		return
 	var ball: float = radius * TIP_SWELL

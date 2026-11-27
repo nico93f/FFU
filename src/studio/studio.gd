@@ -111,6 +111,7 @@ const SEEN_FROM: float = 16.0
 var music: SongPlayer
 var keyboard: SynthKeyboard
 var drums: DrumMachine
+var pot: BopPot
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -166,6 +167,11 @@ func _ready() -> void:
 	drums.gear_name = DRUMS_NAME
 	drums.position = DRUMS_AT
 	add_child(drums)
+	pot = BopPot.new(music)
+	pot.gear_name = POT_NAME
+	pot.position = POT_AT
+	pot.rotation.y = BACK_ROW_TURN
+	add_child(pot)
 	for at: Vector3 in MONITORS:
 		var monitor: StudioMonitor = StudioMonitor.new(music)
 		monitor.position = at
@@ -221,7 +227,7 @@ func _rest_unless_seen() -> void:
 		return
 	_awake = awake
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
-	for resting: Node in [keyboard, drums] + _monitors:
+	for resting: Node in [keyboard, drums, pot] + _monitors:
 		resting.process_mode = mode
 	var drawing: SubViewport.UpdateMode = (
 		SubViewport.UPDATE_ALWAYS if awake else SubViewport.UPDATE_DISABLED

@@ -86,6 +86,7 @@ func _ready() -> void:
 		rack,
 		studio.keyboard,
 		studio.drums,
+		studio.pot,
 		studio.sofa
 	]
 
