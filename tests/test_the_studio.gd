@@ -339,13 +339,28 @@ func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
 	Music.set_param("cutoff", 20000.0)
 	Music.set_param("fx", 0.0)
 
+	# The laptop's effects are the party's: their pictures stay out, and the
+	# keys on foot do not reach them from in here.
+	var deck_fx: DeckFx = null
+	for child: Node in _main.room.get_children():
+		if child is DeckFx:
+			deck_fx = child
+	_main.deck.hold(&"crush", self)
+	var crushed: Callable = func() -> bool: return Music.deck(&"crush") > 0.5
+	check(await _until(crushed), "the party's crusher, held from the laptop, is heard out there")
+	await _frames(3)
+	check(deck_fx != null and not deck_fx.visible, "its picture does not show in here")
+	near(deck_fx.shown(&"crush") if deck_fx != null else 1.0, 0.0, 0.001, "not at all")
+	_main.deck.let_go(&"crush", self)
 	Input.action_press(Controls.FX_ON_FOOT)
+	Input.action_press(Controls.DECK[0])
 	await _frames(3)
-	near(_studio.music.get_param("fx"), 1.0, 0.001, "Q holds the studio's effect in here")
-	near(Music.get_param("fx"), 0.0, 0.001, "and not the party's")
+	check(_main.deck.held().is_empty(), "Q and the number keys hold nothing in here")
+	near(Music.get_param("fx"), 0.0, 0.001, "the party's glitch stays off")
+	near(_studio.music.get_param("fx"), 0.0, 0.001, "and so does the studio's")
+	check(_main.hud.prompt().contains("not in here"), "and the hints say so")
 	Input.action_release(Controls.FX_ON_FOOT)
-	await _frames(3)
-	near(_studio.music.get_param("fx"), 0.0, 0.001, "and lets go of it")
+	Input.action_release(Controls.DECK[0])
 	var party: String = Music.song.name
 	var loaded: String = _sandbox.next_song()
 	check(not loaded.is_empty(), "N loads the next song")

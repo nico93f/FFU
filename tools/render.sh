@@ -14,7 +14,7 @@
 #   tools/render.sh --describe                      every parameter, as tables
 #
 # Other options are passed to the renderer (--bars, --tail, --bpm, --rate,
-# --seed, --mute, --sweep, --hold, --fill, --no-stats; see
+# --seed, --mute, --sweep, --hold, --fill, --press, --no-stats; see
 # audio/core/src/bin/render.rs).
 # Writes three files and prints their paths, after the numbers: peak, loudness
 # and where the energy sits, for the mix and for each track alone.

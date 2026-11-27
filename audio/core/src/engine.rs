@@ -14,6 +14,7 @@ use std::sync::Arc;
 use crate::controls::{
     Controls, LiveEvent, MAX_STEPS, NOTES_PER_STEP, Published, STEPS_PER_BAR, STEPS_PER_BEAT,
 };
+use crate::deck::Deck;
 use crate::drums::{Clap, Hat, Kick, Snare};
 use crate::fill::{self, FillHit};
 use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
@@ -23,6 +24,7 @@ use crate::params::{
     track_index,
 };
 use crate::reverb::Reverb;
+use crate::speed::{self, Speed};
 use crate::synth::{Ends, Synth};
 use crate::tape::{Tape, TapeAmounts};
 
@@ -310,6 +312,10 @@ pub struct Engine {
     filter_coefs: SvfCoefs,
     /// The cutoff and resonance `filter_coefs` was worked out for.
     filter_set: (f32, f32),
+    /// The whole-song effects held from the laptop, and how fast the whole
+    /// song runs (see `deck.rs` and `speed.rs`).
+    deck: Deck,
+    speed: Speed,
     /// 1 right after a kick, falling back to 0.
     duck_peak: f32,
     duck_decay: f32,
@@ -387,6 +393,8 @@ impl Engine {
             filter: [Svf::default(); 2],
             filter_coefs: SvfCoefs::default(),
             filter_set: (0.0, 0.0),
+            deck: Deck::new(sample_rate),
+            speed: Speed::new(sample_rate),
             duck_peak: 0.0,
             duck_decay: (-1.0 / (DUCK_SECONDS * sample_rate)).exp(),
             duck: 0.0,
@@ -429,6 +437,29 @@ impl Engine {
     /// Controls are sampled once per call, so a change made from another
     /// thread is heard from the next block on.
     pub fn render(&mut self, out: &mut [[f32; 2]]) {
+        // Slowed down or stopped, the engine makes fewer frames than are
+        // asked for and they are spread out over the output.
+        let slow = self.controls.global(GlobalParam::Slow);
+        let stop = self.controls.global(GlobalParam::Stop);
+        if self.speed.configure(slow, stop, self.controls.tempo()) {
+            self.render_block(out, out.len());
+            self.speed.remember(out);
+        } else {
+            for chunk in out.chunks_mut(speed::CHUNK) {
+                let made = self.speed.plan(chunk.len());
+                let mut frames = std::mem::take(&mut self.speed.frames);
+                self.render_block(&mut frames[..made], chunk.len());
+                self.speed.frames = frames;
+                self.speed.play(chunk);
+            }
+        }
+        let report = self.deck.report(self.speed.report());
+        self.controls.report_deck(&report);
+    }
+
+    /// Renders `out` at the song's own speed. `heard` is how many frames of
+    /// output they make, which is what is reported as rendered.
+    fn render_block(&mut self, out: &mut [[f32; 2]], heard: usize) {
         let playing = self.controls.is_playing();
         let starts = self.controls.starts();
         let restarted = starts != self.starts_seen;
@@ -485,6 +516,7 @@ impl Engine {
             target(GlobalParam::ReverbTime),
             target(GlobalParam::ReverbDamp),
         );
+        self.deck.configure(&targets, self.samples_per_step);
 
         for (track, channel) in self.channels.iter_mut().enumerate() {
             channel.params = read_params(track, &self.controls);
@@ -575,6 +607,7 @@ impl Engine {
             };
             let mix = self.tape.tick(mix, &amounts);
             let mix = self.stutter.tick(mix, hold, stutter_samples);
+            let mix = self.deck.tick(mix, self.place(playing));
 
             let set = (
                 self.global(GlobalParam::Cutoff),
@@ -604,12 +637,23 @@ impl Engine {
             fx: self.stutter.amount(),
             fill: self.current.is_some_and(|report| report.fill),
             peak,
-            frames: out.len() as u64,
+            frames: heard as u64,
         });
     }
 
     fn global(&self, param: GlobalParam) -> f32 {
         self.smoothed[param.index()]
+    }
+
+    /// Where the song is, in steps: since the transport started while it
+    /// runs, on the engine's own clock while it is stopped. What the
+    /// whole-song effects keep time by.
+    fn place(&self, playing: bool) -> f64 {
+        if playing {
+            self.anchor_count as f64 + (self.position as f64 - self.anchor) / self.samples_per_step
+        } else {
+            self.clock as f64 / self.samples_per_step
+        }
     }
 
     /// The sample a place in the song falls on, on the transport's clock.

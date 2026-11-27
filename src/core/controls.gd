@@ -78,6 +78,21 @@ const NEXT_SONG: StringName = &"next_song"
 const NEW_ALIEN: StringName = &"new_alien"
 const FX_ON_FOOT: StringName = &"fx_on_foot"
 const FILTER_ON_FOOT: StringName = &"filter_on_foot"
+## The laptop's whole-song effects, held: the number keys, then 0 and minus,
+## at the laptop and on foot alike (see `Deck`). In the order of `Deck.IDS`.
+const DECK: Array[StringName] = [
+	&"deck_lows",
+	&"deck_highs",
+	&"deck_filter",
+	&"deck_crush",
+	&"deck_glitch",
+	&"deck_gate",
+	&"deck_echo",
+	&"deck_freeze",
+	&"deck_slow",
+	&"deck_stop",
+	&"deck_rewind"
+]
 ## One action per track, in track order: the number keys, then 0 and minus.
 const TRACKS: Array[StringName] = [
 	&"track_1",
@@ -171,6 +186,10 @@ func _enter_tree() -> void:
 	_bind(FILTER_ON_FOOT, [KEY_Z])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
+	# The number row holds the laptop's effects: at the laptop, and on foot,
+	# where nothing else uses it. Seated anywhere else they are tracks.
+	for index: int in DECK.size():
+		_bind(DECK[index], [TRACK_KEYS[index]])
 	for index: int in HIT_MODES.size():
 		_bind(HIT_MODES[index], [TRACK_KEYS[index]])
 	# Keys that neither instrument plays or uses: a note or a voice must

@@ -16,18 +16,16 @@ extends Node3D
 ## - `Controls.NEW_ALIEN` (Y): another random guest drops in in front of
 ##   the player, finds itself a free spot on the dance floor, walks there and
 ##   dances (`Crowd.invite`). No more than `GUESTS_MOST` of them at once.
-## - `Controls.FX_ON_FOOT` (Q), held: the held effect, as at the booth's
-##   flat groovebox (`fx` through `Music`), for as long as the key is down.
-## - `Controls.FILTER_ON_FOOT` (Z), held: the master filter closes, in
-##   `FILTER_CLOSE` seconds, and opens again as it was when the key comes up,
-##   in `FILTER_OPEN`.
+## - Q and Z, held, are the glitch and the filter: since the laptop they are
+##   held by the `Deck` (`main.deck`), with the number keys for the rest of
+##   its effects. Their hints are still written here.
 ## - `Controls.PUT_BACK` (H): everything is back where it started, the
 ##   guests on their spots and the ones dropped in gone, and gravity is
 ##   normal.
 ##
-## N, Q and Z play the song of where the player is (`music_at`): the party's,
-## or in the studio the studio's. A held key keeps to the song it went down
-## in. Y drops nobody in where guests are kept out (`guests_kept_out`).
+## N loads the next song into the song of where the player is (`music_at`):
+## the party's, or in the studio the studio's. Y drops nobody in where guests
+## are kept out (`guests_kept_out`).
 ##
 ## None of this is the game. It is here for trying things out.
 
@@ -47,13 +45,6 @@ const GUESTS_MOST: int = 40
 ## high over them.
 const GUEST_AHEAD: float = 1.9
 const GUEST_HEIGHT: float = 1.6
-## The master filter held closed: where it goes (Hz), and how long it takes
-## to close and to open again (seconds).
-const FILTER_CLOSED: float = 220.0
-const FILTER_CLOSE: float = 0.25
-const FILTER_OPEN: float = 0.4
-const FX: String = "fx"
-const CUTOFF: String = "cutoff"
 ## A thing is not laid out nearer a guest than this (between their edges),
 ## and is moved no further than this to find a free place.
 const GUEST_ROOM: float = 0.12
@@ -106,16 +97,6 @@ var guests_kept_out: Callable = Callable()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## The song file `next_song` loaded last, for each song player.
 var _songs: Dictionary[SongPlayer, String] = {}
-## Whether the effect is held on foot; how far closed the master filter is
-## (0 as the song had it, 1 shut) and whether it is held; and where it was
-## when the key went down.
-var _fx_held: bool = false
-var _shut: float = 0.0
-var _filter_held: bool = false
-var _open_at: float = 0.0
-## The songs the held effect and the held filter are on.
-var _fx_music: SongPlayer = null
-var _filter_music: SongPlayer = null
 
 
 func _init(of: Player) -> void:
@@ -135,14 +116,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	# Gravity is the world's, and outlives the room; so are the song's
-	# effect and filter.
+	# Gravity is the world's, and outlives the room.
 	Liftoff.reset()
 	Gravity.set_level(Gravity.NORMAL, true)
-	if _fx_held and is_instance_valid(_fx_music):
-		_fx_music.set_param(FX, 0.0)
-	if _shut > 0.0 and is_instance_valid(_filter_music):
-		_filter_music.set_param(CUTOFF, _open_at)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -160,35 +136,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		next_song()
 	elif event.is_action_pressed(Controls.NEW_ALIEN):
 		new_alien()
-
-
-## The held keys are read as they are, not as events: let go at a piece of
-## gear (where the sandbox hears no keys), they still let go.
-func _process(delta: float) -> void:
-	var fx: bool = not player.seated and Input.is_action_pressed(Controls.FX_ON_FOOT)
-	if fx != _fx_held:
-		_fx_held = fx
-		if fx:
-			_fx_music = music_here()
-		if is_instance_valid(_fx_music):
-			_fx_music.set_param(FX, 1.0 if fx else 0.0)
-	var shut: bool = not player.seated and Input.is_action_pressed(Controls.FILTER_ON_FOOT)
-	if shut and not _filter_held and _shut == 0.0:
-		_filter_music = music_here()
-		_open_at = _filter_music.get_param(CUTOFF)
-	_filter_held = shut
-	if not is_instance_valid(_filter_music):
-		_shut = 0.0
-		return
-	var goal: float = 1.0 if shut else 0.0
-	if _shut == goal:
-		return
-	_shut = move_toward(_shut, goal, delta / (FILTER_CLOSE if shut else FILTER_OPEN))
-	var info: Dictionary = _filter_music.param_info(CUTOFF)
-	var open: float = Param.position(info, _open_at)
-	var closed: float = Param.position(info, FILTER_CLOSED)
-	var value: float = Param.value(info, lerpf(open, closed, _shut))
-	_filter_music.set_param(CUTOFF, _open_at if _shut == 0.0 else value)
 
 
 ## Another thing, of a random kind or of the one named, falling in front of

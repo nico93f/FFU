@@ -1,10 +1,11 @@
 extends Node3D
 ## The prototype: a party room you can walk around, with gear in it that you
 ## walk up to and focus on: the booth with the flat groovebox, the synth
-## keyboard, the drum machine, all on the DJ stand at the far end. The loop
-## keeps playing when you leave. Behind the wall the player comes in by is
-## the studio (`studio`), a quiet room with a song of its own and a drum
-## machine and a keyboard that play it.
+## keyboard, the drum machine and the laptop of whole-song effects, all on
+## the DJ stand at the far end. The loop keeps playing when you leave.
+## Behind the wall the player comes in by is the studio (`studio`), a quiet
+## room with a song of its own and a drum machine and a keyboard that play
+## it.
 
 ## The room, and the guests in it (`room.crowd`).
 var room: PartyRoom
@@ -15,6 +16,9 @@ var alien_seed: int = -1
 var station: GrooveboxStation
 var keyboard: SynthKeyboard
 var drums: DrumMachine
+var laptop: Laptop
+## The laptop's whole-song effects, held from the laptop or on foot.
+var deck: Deck
 ## The quiet room behind the glass, with its own song (`studio.music`).
 var studio: Studio
 var player: Player
@@ -50,14 +54,24 @@ func _ready() -> void:
 	drums.rotation.y = PartyRoom.DRUM_MACHINE_TURN
 	add_child(drums)
 
+	deck = Deck.new()
+	laptop = Laptop.new()
+	laptop.deck = deck
+	laptop.position = PartyRoom.LAPTOP_POSITION
+	laptop.rotation.y = PartyRoom.LAPTOP_TURN
+	add_child(laptop)
+
 	studio = Studio.new()
 	add_child(studio)
-	gear = [station, keyboard, drums, studio.keyboard, studio.drums, studio.sofa]
+	gear = [station, keyboard, drums, laptop, studio.keyboard, studio.drums, studio.sofa]
 
 	player = Player.new()
 	player.position = PartyRoom.SPAWN_POSITION
 	add_child(player)
 	studio.listener = player
+	deck.player = player
+	deck.out_of_reach = studio.contains
+	add_child(deck)
 
 	sandbox = Sandbox.new(player)
 	sandbox.crowd = room.crowd
@@ -94,7 +108,7 @@ func _process(_delta: float) -> void:
 		hands = "%s      %s" % [near.prompt(), hands]
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hands = "click to look around      WASD  move      %s" % hands
-	hud.set_prompt("%s\n%s" % [hands, sandbox.hint()])
+	hud.set_prompt("%s\n%s\n%s" % [hands, sandbox.hint(), deck.hint()])
 
 
 ## What is focused on sees keys first and takes the ones it uses: at the
