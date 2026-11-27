@@ -64,6 +64,13 @@ const DRUM_MACHINE_TURN: float = PI
 ## other section is kept for the cartridge rack.
 const LAPTOP_POSITION: Vector3 = Vector3(9.3, STAND_HEIGHT, -6.8)
 const LAPTOP_TURN: float = 2.305
+## The rack, where the song is built from cartridges (iteration 5, package
+## F): against the back wall behind the left-hand ramp's section, facing the
+## room, its left end at that section's outer rail and its back just in
+## front of the equalizer wall. Its player stands in front of it, the way
+## up the left-hand ramp to the lead keyboard clear beside it.
+const RACK_POSITION: Vector3 = Vector3(-8.9, STAND_HEIGHT, -12.47)
+const RACK_TURN: float = 0.0
 ## Where the speaker stacks stand: on the floor beside the stand, either side,
 ## and how much bigger than they were made they are.
 const SPEAKER_POSITION: Vector3 = Vector3(12.5, 0.0, -4.6)

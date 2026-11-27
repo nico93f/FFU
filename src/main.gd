@@ -1,8 +1,8 @@
 extends Node3D
 ## The prototype: a party room you can walk around, with gear in it that you
 ## walk up to and focus on: the booth with the flat groovebox, the synth
-## keyboard, the drum machine and the laptop of whole-song effects, all on
-## the DJ stand at the far end. The loop keeps playing when you leave.
+## keyboard, the drum machine, the laptop of whole-song effects and the rack
+## the song is built in, all on the DJ stand at the far end. The loop keeps playing when you leave.
 ## Behind the wall the player comes in by is the studio (`studio`), a quiet
 ## room with a song of its own and a drum machine and a keyboard that play
 ## it.
@@ -23,6 +23,8 @@ var drums: DrumMachine
 var laptop: Laptop
 ## The laptop's whole-song effects, held from the laptop or on foot.
 var deck: Deck
+## The rack where the song is built from cartridges, section by section.
+var rack: Rack
 ## The quiet room behind the glass, with its own song (`studio.music`).
 var studio: Studio
 var player: Player
@@ -67,6 +69,11 @@ func _ready() -> void:
 	laptop.rotation.y = PartyRoom.LAPTOP_TURN
 	add_child(laptop)
 
+	rack = Rack.new()
+	rack.position = PartyRoom.RACK_POSITION
+	rack.rotation.y = PartyRoom.RACK_TURN
+	add_child(rack)
+
 	studio = Studio.new()
 	add_child(studio)
 	gear = [
@@ -76,6 +83,7 @@ func _ready() -> void:
 		lead_keyboard,
 		drums,
 		laptop,
+		rack,
 		studio.keyboard,
 		studio.drums,
 		studio.sofa
@@ -100,6 +108,7 @@ func _ready() -> void:
 	cartridges.music_at = music_at
 	add_child(cartridges)
 	sandbox.cartridges = cartridges
+	rack.join(player, cartridges, deck)
 
 	rig = CameraRig.new()
 	rig.target = player
@@ -172,8 +181,10 @@ func nearest_in_reach() -> Focusable:
 func focus(thing: Focusable) -> void:
 	if focused != null:
 		leave()
-	# Nothing is carried to a piece of gear: it goes over the shoulder.
-	player.grabber.clear_hands()
+	# Nothing is carried to a piece of gear: it goes over the shoulder, unless
+	# the gear takes it into the hands (the rack takes a cartridge).
+	if not thing.takes_from_hands(player.grabber.held):
+		player.grabber.clear_hands()
 	focused = thing
 	thing.enter(player, rig)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -207,7 +218,7 @@ func _keyboard(part: StringName, called: String, at: Vector3) -> SynthKeyboard:
 
 
 func _distance(thing: Focusable) -> float:
-	return thing.global_position.distance_to(player.global_position)
+	return thing.how_far(player.global_position)
 
 
 ## Take the mouse for looking around. Never during a capture run: there is no

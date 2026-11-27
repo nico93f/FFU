@@ -356,9 +356,11 @@ See "As built by package E" below.
 
 ### F. The rack (after E)
 
-- [ ] On the DJ stand, a rack of slots: a row for each instrument of the party, and columns that are the sections of the song. Cartridges go in as objects.
-- [ ] Playing, it pours each section into the instruments on the bar line, and lights what is playing.
-- [ ] Enough to build a small simple song from cartridges, then play on top and fire the laptop's effects, and watch the party.
+- [x] On the DJ stand, a rack of slots: a row for each instrument of the party, and columns that are the sections of the song. Cartridges go in as objects.
+- [x] Playing, it pours each section into the instruments on the bar line, and lights what is playing.
+- [x] Enough to build a small simple song from cartridges, then play on top and fire the laptop's effects, and watch the party.
+
+See "As built by package F" below.
 
 ### G. Focusing on the shelf (the user's first try of E, 2026-11-27; alongside F)
 
@@ -755,6 +757,118 @@ All first guesses, each the user's to overturn.
 
 Nobody has played or heard any of it. Whether the slam feels like a slam (the pull, the jump of the instrument, the flash), whether dropping near a slot is too eager or not eager enough (1.3 m), whether a part dropping in on the one sounds clean, whether the preview is loud enough over the party (-7 dB) and whether it sits in time by ear, whether the shelf reads as a library from across the studio, whether the labels are big enough, whether typing a name at the instrument is natural, and whether the walk from the shelf to the party's gear is too long with a cartridge over the head: all judged from frame sheets, tests and numbers. The mouse has not clicked WRITE: tests and screenshot runs press it. The second-row keyboards were only reached by scripted walks.
 
+## As built by package F
+
+The rack: a cabinet on the DJ stand where the song is built from cartridges, section by section, and played by pouring each section into the party's instruments on its bar line. The code is `src/gear/rack/` (`Rack`, `RackSong`, `RackTransport`, `RackSlot`, `RackBody`, `RackHold`, `rack_light.gdshader`), and one new call in `CartridgeSlot` (`pour_together`). Tests: `tests/test_the_rack.gd` (16, through the real game). Nobody has played or heard any of it.
+
+### Where it stands, and what it looks like
+
+- **Against the back wall of the outer section beyond the left-hand ramp**, facing the room (`PartyRoom.RACK_POSITION`, (-8.9, 1.3, -12.47), turned 0): its left end at that section's outer rail, its back just in front of the equalizer wall, its right end at x -6.85, clear of the way up the ramp to the lead keyboard. It is 4.1 m wide, 2.9 m tall with its marquee (4.2 m over the dance floor) and 0.38 m deep. The player stands in front of it, the party behind them.
+- **The cabinet**: four shelves, one for each of the party's instruments, from the bottom: drums (the kick's red), bass (blue), keys (teal), lead (violet), the instrument's name lit on the wing at the left of each. Eight slots across each shelf, one for each section, section 1 on the left. Every slot is E's `GearSlot` (`RackSlot`), but drawn by the rack: a black mouth with a lit lip, and behind where the cartridge stands a backlit plate in its row's colour, so a cartridge in it stands against a glow. Under each slot a small STOP. Over the shelves a header for each section: its number (a button), a strip with one light for each of its bars (the playhead), and five small buttons for its length (1, 2, 4, 8, 16 bars). On top a **marquee**: a big numbered light for each section, which fills from the bottom as that section plays, so that the whole room can see where the song is. On the wing, a big green PLAY and an amber LOOP. On the floor in front of the wing, a green pedal.
+- **Lit from the song** (all from `Music`): the section playing is a band of gold (its number, its marquee light filling, its bar strip running, its silent slots faintly gold), and its cartridges' plates pulse with their parts' levels (`Music.level`; the drums with the loudest of the eight); an empty slot that carries on what came before it shows a fainter run of its row's colour that moves on while the song plays, and the cartridge heard from an earlier section glows too; a stop is a lit red STOP, brighter in the section playing; the next section blinks on the beat before it lands; a slot flashes white as a cartridge slams in, and red when a STOP is pressed under a cartridge; the slot something would go into breathes white, with the cartridge ghostly in it. Sections after the last one with anything in them are dark.
+- Cheap: the cabinet is one mesh with vertex colours, every light one multimesh (`rack_light.gdshader`), every button one `GearPadField`; the slots light nothing themselves. Small lettering (STOP, the length numbers) is not drawn from further than 7 m.
+
+### How it plays
+
+| Where | What | Does |
+|---|---|---|
+| On foot | carry a cartridge to it | The slot of its own row in the section it is held over beckons, and the cartridge shows in it, ghostly; the hint says `R  drop it in` |
+| | R (drop, put down, throw) | It is slammed into that slot (E's pull and clunk), even from over the head into the bottom row. A full slot's cartridge is knocked out. The rack takes no empty cartridges |
+| | F | Takes out the cartridge in the rack nearest where the middle of the picture meets it, among those beside the player (look up for the lead, down for the drums); the hands' outline shows which |
+| | jump on the pedal | Starts the song, or stops it |
+| | E | Work the rack (focus). A cartridge in the hands comes along into the rack's hands |
+| Working the rack | click a cartridge | Into the hands (low in the middle of the picture, between them, its name on it) |
+| | click a section (any slot of it) | The cartridge in the hands goes into its own row there, flying in; one already there comes into the hands instead. Hovering shows where it would go |
+| | PLAY, or Space | Starts the song from section 1 (on the next bar line if the party's song is playing, at once if not), or stops it |
+| | a section's number, or 1 to 8 | Goes to that section on the next bar line (it blinks until then); with the song stopped, starts it there |
+| | LOOP, or L | The section playing goes round instead of moving on |
+| | a section's 1 2 4 8 16 | How many bars it is |
+| | STOP under a slot | The part stops there (silent from that section on); again, it carries on. Not under a cartridge (the slot flashes red) |
+| | Tab | Looks at the party, over the stand; Tab again, back |
+| | E or Esc | Leaves; a cartridge in the rack's hands is over the player's head again |
+
+The tools call it `rack`: `tap=rack/play`, `tap=rack/loop`, `tap=rack/section:2` (section 3), `tap=rack/bars:2:4` (section 3 four bars long), `tap=rack/stop:1:3` (the bass's STOP in section 4: rows are 0 drums, 1 bass, 2 keys, 3 lead), `tap=rack/slot:3:6` (the lead's slot in section 7; with a cartridge in the hands any slot of a section puts it into its own row there), `hover=rack/slot:3:6`. The walk from the door up the left-hand ramp to its middle, focusing on it: `5:move_forward+,71:move_left+,221:move_left-,366:move_forward-,368:move_left+,392:move_left-,410:interact`; moving left for longer or shorter stands the player in front of another section. `dev/rave.tscn` gained `rave-rack=demo` (the rack holds the demo song below), `rave-rack=play` (and plays it; `play:3` from section 4), `rave-rack=none`, `rave-rack-song=PATH` (writes its song as a song of sections) and two views, `rave-view=rack` and `rave-view=rackfloor` (from the front of the dance floor).
+
+### What a section plays: empty slots carry on
+
+What a row plays in a section is what is written there (`RackSong.written`): the cartridge in its slot; or, if the slot is empty, whatever that row played in the section before, carried on; or silence, if its STOP is set, or if nothing came before it. **Carrying on never wraps**: at the top of the song a row with nothing in section 1 is silent. **The song is as long as its last section with anything in it** (a cartridge or a stop); after it, the rack goes back to section 1. A wholly empty section in between carries everything on for its bars.
+
+So a drum loop put in section 1 plays until a section with other drums or a drums STOP, and its light runs on along its shelf. The price of one object per slot: a part that has stopped comes back only with another cartridge (a different one, or a copy written from an empty one at the instrument). A button for "this part again" was left out on purpose: it is a shortcut, and physical comes first.
+
+### How it plays them (`RackTransport`)
+
+- **By pouring**, as decided: a section's parts are handed over to the party's instruments together in one handover (`CartridgeSlot.pour_together`, A's `hand_over`), exactly on the bar line it begins on, and every section **starts the song's loops from their top** there (`restart`), as the renderer's sections do. Each instrument then shows what plays and can be played on top.
+- **Moving on** (at the end of a section, to the next): only the rows whose part changes are handed over. A row that carries on is left alone, so **what the player did to it (notes played, knobs turned) goes on** until the rack gives that instrument something else. Going round from the last section to section 1 is moving on too: a cartridge in section 1 that is still playing at the end is not poured again.
+- **Launching a section** (PLAY starts section 1, a section's button that one): every row as written there, poured afresh, so what was played on top is gone. On the next bar line if the song plays; at once if it is stopped, which starts it.
+- **A change to the section playing** (a cartridge slammed in or out of it, or into an earlier section that carries on into it; a STOP pressed): that row on the next bar line, without starting anything again. In the last bar or so of a section it is left to the next section's bar line (if the next section carries that row on, it comes in there).
+- **The next section's handover is asked for at the start of the section's last bar**: a bar ahead, never late. One of the rack's handovers is on its way at a time; if what it brings changes (a cartridge into the next section, a stop, a length), it is called off and asked again while at least a quarter of a bar is left, and otherwise what changed comes in on the bar line after.
+- **Bars are the song's own time** (`Music.bar_count`), so the laptop's slowdown slows the sections and the tape stop holds them (tested: slowed, the next section lands on its bar line; stopped, nothing moves).
+- **The spin-back**: letting go of it starts the song again from the top. The rack hears it first (`Deck.restarting`, new) and plays **the section it was in again from its top**: what was on its way to the next section is called off, so nothing drops in on the drop by accident. (If it was already landing, a step before its bar line, the next section drops in instead.) Tested: the next section then lands its own length after the drop.
+- **Stopped from anywhere else** (the booth, an instrument's play button): the rack stops arranging. **Another song** (N, the booth's LOAD): the rack lets go, the new song plays, the cartridges stay in the rack, and PLAY takes the song over again.
+- **An instrument's own slot meanwhile**: a cartridge slammed into an instrument whose track the rack has on its way (the next section) now waits until that has landed and then goes in on the next bar line (before, its pour was refused and it stayed in the slot without pouring); it lasts until the rack gives that instrument something else.
+- **Stopping** (PLAY again, Space, the pedal) stops the song; the instruments keep what was last poured. **An empty rack does not play** (PLAY flashes red).
+
+### Keeping it
+
+The rack remembers what is in it between games: each slot's cartridge (its file), the stops and the lengths, in `user://rack.json` (`Rack.save_path`), written whenever any of it changes and read when the game starts (the cartridges are taken off the shelf into their slots). It is empty the first time. Screenshot runs and headless games neither read nor write it (`save_path` is empty there); the test that checks it uses `res://.shots/tests/rack.json`. **H (put everything back) leaves the rack alone** (`GearSlot.keeps`): its cartridges stay, and the shelf does not get copies of them; the instruments' own slots are emptied as before.
+
+### Hearing it
+
+`Rack.sections_text()` (and `--arg rave-rack-song=PATH` in `dev/rave.tscn`) writes the rack's song as a song of sections for `tools/render.sh`, staged by the same `CartridgeSlot.staged_together` that playing it uses: the party's song for everything else (as in the game, the lo-fi one's master section and tape), every row in section 1, then what changes on each bar line, once through and section 1 again.
+
+**The demo** (`Rack.fill_demo`, `--arg rave-rack=demo`), from house's found cartridges: section 1, 4 bars, Minimal tick; 2, 4 bars, Organ donor comes in; 3, 8 bars, Four to the floor, Midnight pads and Marimba steps (everything); 4, 4 bars, a breakdown (drums and bass stopped, the keys and lead carry on); 5, 8 bars, a drop with Garage skip, Offbeat sub and Chord memory stabs. Rendered (28 bars and section 1 again, 63.5 s): peak 0.70, -28.4 dBA by ear, the tempo stepping 118, 122, 124 with the drum cartridges. Every section came in on its bar line; in the spectrogram and the waveform each part comes in and goes exactly there, the kick keeps its spacing across every edge, the bass and drums stop on the breakdown's bar line, and going round cuts the keys and lead on section 1's. A render with every section one bar long showed the same up close: no gap, no doubled or cut hit, nothing that looks like a click.
+
+### What it costs
+
+Measured with `dev/rave.tscn --arg rave-measure` (hidden window, 1280 by 720, the lo-fi song, crowd seed 3, 900 frames, the last second), `main` as it was before this package (`a050b85`) and this branch run alternately, three rounds, with the rack empty, full and playing (`rave-rack=play`), and taken away (`rave-rack=none`); at the door, and standing in front of the rack (`rave-place=-8.9,1.3,-11.3,0`). Another agent was running tests on the machine all along: the whole frame swung by 2 ms between identical runs, more than anything the rack does, so what the rack costs is read from its own numbers.
+
+| | Draw calls | Nodes | The rack's lights (script, a frame) |
+|---|---|---|---|
+| `main`, at the door | 1249 | 3687 | |
+| This branch, at the door, the rack empty or full and playing | 1274 to 1278 | 3950 | 0.07 to 0.08 ms |
+| `main`, where the rack stands (facing the equalizer wall) | 346 | 3681 | |
+| This branch, standing at the rack, empty | 415 | 3944 | 0.19 to 0.20 ms |
+| The same, full and playing (32 cartridges, their names lent) | 432 | 3968 | 0.19 ms |
+| Before the lights were made cheaper (below), anywhere | | | 0.24 to 0.39 ms |
+
+The whole frame, for the record: at the door `main` 8.3 to 10.0 ms and this branch 7.1 to 10.0 ms; standing at the rack `main` 5.0 to 5.7 ms and this branch 4.6 to 7.4 ms. Within the noise.
+
+- **The rack costs about 25 draw calls from across the room** (the cabinet, the lights and the buttons are three meshes; the lettering that is drawn from afar, the row names and the section numbers, is the rest) **and about 70 to 90 up close** (the small lettering, the cartridges and their names), and 263 nodes, most of them its 32 slots and its buttons as parts.
+- **Its lights are worked out in script every frame while the camera is within 12 m and turned towards it** (0.2 ms), and every third frame otherwise (0.07 ms a frame): from across the room a pulse at twenty a second is enough. Before that, every frame wherever the player was, it was 0.24 to 0.39 ms. The 32 slots do nothing every frame themselves.
+- **The engine**: a section is one handover on its bar line, which costs nothing measurable (package A: a handover of every track on every bar renders as fast as none). What the transport works out every frame (four rows' plans) was not timed on its own.
+
+### Decisions package F made
+
+All first guesses, each the user's to overturn.
+
+- **Where**: against the back wall of the left-hand section, facing the room, rather than a desk facing the crowd: four rows of eight cartridges (the drum ones 32 cm wide) need 4 m across, which only fits along the back; and a wall of lit slots reads as the song from the stand and, with its marquee, from the dance floor. The price: working it, the player has their back to the party; Tab turns round.
+- **Drums at the bottom, lead on top**, like the shelf. Section 1 on the left.
+- **Empty slots carry on, stops silence** (the lead's suggestion, kept): Ableton's session view with stop buttons only where you put them. Carrying never wraps round.
+- **Every section starts the song's loops from their top**; moving on keeps what was played on top of a part that carries on; launching a section (PLAY, its button) pours it afresh.
+- **Sections are 8 bars** to begin with; 1, 2, 4, 8 or 16.
+- **Which slot**: the row is the cartridge's (it knows where it goes). On foot the section is the one it is held over, and taking one out is by looking at it; working the rack, the pointer reaches every slot and is the easy way (after the user found the shelf's top and bottom hard to reach on foot).
+- **The pedal**: jumping on it starts and stops the song; walking over it does nothing.
+- **PLAY stops the song too** (a transport, not a pause of the arrangement); LOOP holds a section.
+- **The spin-back plays the section it was in again from its top**, not section 1: a rewind replays the moment, and PLAY is there for the top.
+- **N or LOAD lets the rack go** rather than the rack taking the new song over at once.
+- **H leaves the rack alone**, and **the rack is kept** in `user://rack.json`.
+- **The number keys at the rack go to sections**, so the laptop's effects are not on them while working it: they are on foot, a step away, and at the laptop.
+
+### The limits
+
+- **One rack, the party's**, four rows: the party's four instruments. Not the studio's song.
+- **Eight sections**, 1 to 16 bars each.
+- **A part that stops comes back only with another cartridge** (see above).
+- **A drum cartridge brings its tempo**, so sections can step from one tempo to another on their bar line, not ramped.
+- **What the player plays on top lasts only while the part carries on**; it is not written into anything (an empty cartridge written at the instrument keeps it).
+- **A change asked for late**, less than a quarter of a bar before one of the rack's handovers already on its way, comes in a bar later. An instrument's own slot whose track the rack has on its way waits for it, and can make the rack's next change for that track a bar late.
+- **On foot**, the player's own body can hide from the camera the slot a cartridge is going into (the ghost is there, behind them).
+- **The view from the rack** shows the rack; the party is Tab, or the laptop.
+
+### What nobody has verified
+
+Nobody has played or heard any of it. Whether building a song in it is fun, whether the slam into a rack slot and the zip from over the head into the bottom row feel right, whether the lights read as the song from the stand and from the dance floor while it plays, whether eight bars is a good first length, whether the marquee is too much, whether the tempo steps between drum cartridges sound fine, whether a section coming in on its bar line sounds clean by ear, whether the spin-back replaying the section is what a DJ wants, and whether anyone finds the pedal: all judged from tests, frame sheets, renders and numbers. The mouse has not clicked the rack: tests and screenshot runs press it.
+
 ## Status
 
 - 2026-11-26: packages A, B, C and D started in parallel, each in its own worktree on its own branch. E and F wait for them.
@@ -764,3 +878,4 @@ Nobody has played or heard any of it. Whether the slam feels like a slam (the pu
 - 2026-11-26: A, B, C and D merged on `main` (`1eaefb0`). The full check after the merge failed once in `test_music_handover.gd` (passes alone); fixed in `99f9ffa` (a hat's fading tail was counted as a hit). Package E started in its own worktree.
 - 2026-11-26: package E done on its branch: cartridges as things in the room, the slot on every instrument, slamming in and pouring on the bar line, the preview over the head, empties written and named, the library shelf, a keyboard for each part in the party, each instrument's own length, and C for random finds. See "As built by package E". Nobody has played or heard any of it.
 - 2026-11-26: E merged on `main` (`b0a5a2a`); the full check passes (223 tests). Package F (the rack) started in its own worktree.
+- 2026-11-27: package F done on its branch: the rack, against the back wall behind the left-hand ramp's section. Four shelves (drums, bass, keys, lead) of eight sections; cartridges go in as objects, on foot in front of a section or with the pointer while working it; playing, each section is poured into the party's instruments on its bar line, an empty slot carries on what came before (with what was played on top), a STOP silences a part, and the song goes round. Lit from the song, with a marquee of the sections for the room; kept in `user://rack.json`; H leaves it alone; its song renders as sections. See "As built by package F". Nobody has played or heard it.
