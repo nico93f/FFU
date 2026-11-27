@@ -1,0 +1,19 @@
+{
+  "name": "Wood block",
+  "for": "perc",
+  "params": {
+    "level": 0.3,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "pitch": 1100,
+    "sweep": 3,
+    "sweep_time": 0.01,
+    "body": 0.9,
+    "body_decay": 0.05,
+    "noise": 0.1,
+    "noise_decay": 0.02,
+    "noise_low": 2000,
+    "noise_high": 9000
+  }
+}
