@@ -84,7 +84,9 @@ func test_three_spaces_on_one_line() -> void:
 	)
 	eq(_main.lead_keyboard.global_position, PartyRoom.LEAD_AT[0], "the lead keyboard at its place")
 	eq(_main.bass_keyboard.global_position, PartyRoom.BASS_AT[0], "the bass keyboard at its place")
-	for at: Vector3 in [PartyRoom.KEYS_AT[1], PartyRoom.DRUMS_AT[1], PartyRoom.LEAD_AT[1]]:
+	for at: Vector3 in [
+		PartyRoom.KEYS_AT[1], PartyRoom.DRUMS_AT[1], PartyRoom.LEAD_AT[1], PartyRoom.BASS_AT[1]
+	]:
 		for thing: Focusable in _main.gear:
 			check(thing.global_position.distance_to(at) > 1.0, "the second places are kept empty")
 	for thing: Focusable in [_main.station, _main.laptop] as Array[Focusable]:

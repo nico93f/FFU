@@ -93,7 +93,8 @@ place_for() {
 	grep -q '"lobby": Vector4' "$tree/dev/rave.gd" 2>/dev/null && named=1
 	case "$view" in
 		door) ;;
-		lobby) [[ -n "$named" ]] && echo "--arg rave-place=lobby" ;;
+		lobby)
+			if [[ -n "$named" ]]; then echo "--arg rave-place=lobby"; fi ;;
 		stand)
 			if [[ -n "$named" ]]; then echo "--arg rave-place=stand"
 			else echo "--arg rave-place=1.2,1.3,-6.7,180"; fi ;;

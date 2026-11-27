@@ -67,8 +67,8 @@ const GLASS_TOP: float = 3.7
 ## The party is muffled in the lobby all the way to this far from the arch
 ## (metres), and less on the last steps to it (`muffled`).
 const MUFFLED_FROM: float = 3.0
-## Both rooms together, as boxes: what the low-gravity moment lifts
-## (`Liftoff.room`), and what counts as indoors (`indoors`).
+## The two rooms as boxes: what counts as indoors (`indoors`); the hall's is
+## what the low-gravity moment lifts (`Liftoff.room`).
 const HALL: AABB = AABB(Vector3(-HALF_WIDTH, 0.0, HALL_BACK), Vector3(40.0, HEIGHT, 29.0))
 const LOBBY: AABB = AABB(
 	Vector3(-LOBBY_HALF_WIDTH, 0.0, LOBBY_START), Vector3(32.0, LOBBY_HEIGHT, 7.6)
