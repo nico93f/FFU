@@ -32,6 +32,7 @@ use crate::handover::{
     stage, word,
 };
 use crate::params::{GlobalParam, MAX_TRACK_PARAMS, TRACK_TABLE, TRACKS, track_default};
+use crate::synth::VOICES;
 
 /// Everything a handover can replace is kept this many times.
 const BANKS: usize = 2;
@@ -307,6 +308,11 @@ pub struct Snapshot {
     /// Enough to draw the frame being played: see
     /// [`crate::wavetable::Table::shape`].
     pub waves: [Option<(u8, f32)>; TRACKS],
+    /// The same for every voice of every track, in the order of the
+    /// voices (which is not the order of the notes): where it reads in the
+    /// table, or -1 for a voice that is silent, a track with no table, and
+    /// a drum.
+    pub wave_voices: [[f32; VOICES]; TRACKS],
 }
 
 /// A level that remembers the loudest it has been until someone looks.
@@ -422,6 +428,7 @@ pub struct Controls {
     /// none) and where in it.
     wave_tables: [AtomicI8; TRACKS],
     wave_positions: [AtomicF32; TRACKS],
+    wave_voices: [[AtomicF32; VOICES]; TRACKS],
 }
 
 impl Drop for Controls {
@@ -500,6 +507,7 @@ impl Controls {
             deck: DECK_AT_REST.map(AtomicF32::new),
             wave_tables: std::array::from_fn(|_| AtomicI8::new(NO_NOTE)),
             wave_positions: std::array::from_fn(|_| AtomicF32::new(0.0)),
+            wave_voices: std::array::from_fn(|_| std::array::from_fn(|_| AtomicF32::new(-1.0))),
         }
     }
 
@@ -1319,6 +1327,9 @@ impl Controls {
                     .ok()
                     .map(|table| (table, self.wave_positions[track].get()))
             }),
+            wave_voices: std::array::from_fn(|track| {
+                std::array::from_fn(|voice| self.wave_voices[track][voice].get())
+            }),
         }
     }
 
@@ -1353,6 +1364,9 @@ impl Controls {
                 });
             self.wave_positions[track].set(position);
             self.wave_tables[track].store(table, ORDER);
+            for (slot, position) in self.wave_voices[track].iter().zip(state.wave_voices[track]) {
+                slot.set(position);
+            }
         }
         self.cutoff.set(state.cutoff);
         self.fx.set(state.fx);
@@ -1387,8 +1401,10 @@ pub(crate) struct Published {
     pub fill: bool,
     pub peak: f32,
     pub frames: u64,
-    /// Which wavetable each track plays and where in it, if any.
+    /// Which wavetable each track plays and where in it, if any, and where
+    /// each voice reads (-1 for none).
     pub waves: [Option<(u8, f32)>; TRACKS],
+    pub wave_voices: [[f32; VOICES]; TRACKS],
 }
 
 #[cfg(test)]

@@ -43,7 +43,7 @@ use crate::params::{
 };
 use crate::reverb::Reverb;
 use crate::speed::{self, Speed};
-use crate::synth::{Ends, Synth};
+use crate::synth::{Ends, Synth, VOICES};
 use crate::tape::{Tape, TapeAmounts};
 
 /// How quickly a parameter glides to a new value, so a knob never zippers.
@@ -785,6 +785,10 @@ impl Engine {
             waves: std::array::from_fn(|track| match &self.channels[track].sound {
                 Sound::Synth(synth) => synth.wave(),
                 _ => None,
+            }),
+            wave_voices: std::array::from_fn(|track| match &self.channels[track].sound {
+                Sound::Synth(synth) => synth.wave_voices(),
+                _ => [-1.0; VOICES],
             }),
         });
         // For whoever follows this engine.

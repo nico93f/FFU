@@ -1053,6 +1053,21 @@ impl Synth {
             .then_some((self.config.wave.table as u8, self.shown))
     }
 
+    /// Where in the table each voice reads, 0 to 1, in the order of the
+    /// voices: -1 for a voice that is silent, and for all of them while
+    /// neither oscillator reads the table. For a screen that draws a line
+    /// for every note that sounds.
+    pub fn wave_voices(&self) -> [f32; VOICES] {
+        std::array::from_fn(|index| {
+            let voice = &self.voices[index];
+            if self.config.wave.on && voice.active {
+                voice.wave.aim
+            } else {
+                -1.0
+            }
+        })
+    }
+
     /// How loud the track is, 0 to 1, before its level.
     pub fn level(&self) -> f32 {
         self.level

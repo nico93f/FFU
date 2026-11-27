@@ -532,8 +532,12 @@ impl GrooveboxStream {
     /// to "wavetable") and `wave_positions` (`PackedFloat32Array`: where in
     /// that table the newest sounding voice reads, 0 to 1, with its
     /// envelope, velocity and LFO in it; while none sounds, where a note
-    /// would start; -1 where there is no table). `wave_frame` turns the two
-    /// into the frame's shape.
+    /// would start; -1 where there is no table), and `wave_voices`
+    /// (`PackedFloat32Array` of `get_track_count() * describe()["voices"]`:
+    /// for track `t` and voice `v` at `t * voices + v`, where that voice
+    /// reads, or -1 for a silent voice, a track with no table and a drum;
+    /// for a screen that draws a line for every note that sounds).
+    /// `wave_frame` turns a table and a position into the frame's shape.
     ///
     /// `levels` (each track's envelope after velocity and level, 0 to 1) and
     /// `peak` (the output) are the loudest they have been since the previous
@@ -562,6 +566,7 @@ impl GrooveboxStream {
             .iter()
             .map(|wave| wave.map_or(-1.0, |(_, position)| position))
             .collect();
+        let wave_voices: PackedFloat32Array = state.wave_voices.into_iter().flatten().collect();
         vdict! {
             "playing" => state.playing,
             "step" => step,
@@ -581,6 +586,7 @@ impl GrooveboxStream {
             "deck" => &state.deck.into_iter().collect::<PackedFloat32Array>(),
             "wave_tables" => &wave_tables.to_variant(),
             "wave_positions" => &wave_positions.to_variant(),
+            "wave_voices" => &wave_voices.to_variant(),
         }
     }
 

@@ -121,14 +121,16 @@ Each is a handful of knobs over the track's own sound; renders of all five, with
 
 In the style of the iteration 2 spec's "Binding API":
 
-- `get_state()` has two more per-track arrays: `wave_tables` (`PackedInt32Array`: the `wave_table` value the track plays, or -1 where neither oscillator is "wavetable") and `wave_positions` (`PackedFloat32Array`: where in that table the newest sounding voice reads, 0 to 1, with its envelope, velocity and the LFO in it; while no voice sounds, where a new note would start, the knob and the LFO; -1 where there is no table). Like `voices`, they describe the last block and are not held.
+- `get_state()` has two more per-track arrays: `wave_tables` (`PackedInt32Array`: the `wave_table` value the track plays, or -1 where neither oscillator is "wavetable") and `wave_positions` (`PackedFloat32Array`: where in that table the newest sounding voice reads, 0 to 1, with its envelope, velocity and the LFO in it; while no voice sounds, where a new note would start, the knob and the LFO; -1 where there is no table). And `wave_voices` (`PackedFloat32Array` of `get_track_count() * describe()["voices"]`, track `t`'s voice `v` at `t * voices + v`): where every voice reads, or -1 for a silent voice, a track with no table and a drum, for a screen that draws a line of light for every note that sounds (N5's Tank asks for one). Voices are in the engine's order, not the notes'. Like `voices`, all three describe the last block and are not held.
 - `wave_frame(table, position, points) -> PackedFloat32Array`: the shape of a table's frame at a position, `points` values (2 to 4096) evenly over one cycle, about -1 to 1, blended between frames exactly as the oscillator plays it (from the richest level). Empty for an unknown table. It reads the shared tables on the calling thread and nothing of the stream: any code may call it, every frame.
 - `wave_frames(table) -> int`: how many frames the table has (0 for none): a screen that draws a table's frames one behind another, as the renderer's pictures do, asks `wave_frame` at `i / (frames - 1)` for each.
 - The tables' names are the `choices` of `wave_table` in `describe()`.
 
 So a screen showing "the waves dancing" reads `wave_tables[track]` and `wave_positions[track]` from `Music` once a frame and draws `wave_frame(table, position, 128)`. Nothing in `Music` passes these on yet: that is a line or two in `src/music/` for whoever builds the instrument (`get_state()` has one owner).
 
-In Rust: `Controls::snapshot().waves` (`[Option<(table, position)>; TRACKS]`), `wavetable::bank().tables()[n].shape(position, points)`.
+In Rust: `Controls::snapshot().waves` (`[Option<(table, position)>; TRACKS]`) and `.wave_voices` (`[[position or -1; VOICES]; TRACKS]`), `wavetable::bank().tables()[n].shape(position, points)`.
+
+Against N5's list of what its wavetable designs need from N3 (`auditions/2026-11-27-instruments/designs.md`, merged while this was built): an oscillator choice in the synth tracks, own named tables (glassy: `fold`; vowels OO to EE: `vowels`; gritty: `crush`, `growl`; hollow: `comb`, `pulse`; basic morphs: `basic`), a position that moves without clicks and does not alias, an envelope and a synced LFO on it, unison with detune and spread (to eight), the frames of a table (`wave_frame`, `wave_frames`) and each voice's position every frame (`wave_voices`): all there. What it lists beyond N3 (a second table per voice, a sub oscillator, warp modes, more envelopes and LFOs, a modulation matrix, formants apart from the pitch) is not.
 
 #### A sound that does not use it is the sound it was
 

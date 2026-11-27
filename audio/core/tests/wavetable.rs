@@ -508,6 +508,47 @@ fn the_engine_reports_where_in_the_table_it_reads() {
 }
 
 #[test]
+fn every_voice_says_where_it_reads() {
+    // Three notes at three velocities: three positions, the rest silent.
+    let controls = wave_keys(&[("wave_position", 0.9), ("wave_vel", 0.9)]);
+    for (pitch, velocity) in [(48, 127), (55, 64), (60, 1)] {
+        controls.note_on(keys(), pitch, velocity);
+    }
+    let mut engine = Engine::new(RATE, Arc::clone(&controls));
+    engine.render(&mut [[0.0; 2]; 960]);
+    let state = controls.snapshot();
+    let mut heard: Vec<f32> = state.wave_voices[keys()]
+        .iter()
+        .copied()
+        .filter(|position| *position >= 0.0)
+        .collect();
+    heard.sort_by(f32::total_cmp);
+    let wanted = [127.0_f32, 64.0, 1.0].map(|velocity| 0.9 - 0.9 * (1.0 - velocity / 127.0));
+    assert_eq!(heard.len(), 3, "{:?}", state.wave_voices[keys()]);
+    for (position, wanted) in heard.iter().zip(wanted.iter().rev()) {
+        assert!(
+            (position - wanted).abs() < 1.0e-4,
+            "{position} for {wanted}"
+        );
+    }
+    // A drum, and a synth track with no table, report no voice.
+    assert!(
+        state.wave_voices[0]
+            .iter()
+            .all(|position| *position == -1.0)
+    );
+    let bass = TRACK_TABLE
+        .iter()
+        .position(|track| track.id == "bass")
+        .unwrap();
+    assert!(
+        state.wave_voices[bass]
+            .iter()
+            .all(|position| *position == -1.0)
+    );
+}
+
+#[test]
 fn a_random_lfo_locked_to_the_song_moves_every_cycle() {
     // A new place in the table every beat (the song puts the LFO's phase
     // right on every step, so a cycle is never seen to wrap by itself).

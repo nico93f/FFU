@@ -85,7 +85,7 @@ Everything is our own code. No GPL sources, no ports of GPL code. The licence ga
 
 ### Binding API
 
-`GrooveboxStream` as built by package A (`audio/godot/src/lib.rs`). Every call is safe from any thread and returns at once; a change is heard from the engine's next mix block (about 10 ms). Tracks are numbers in the engine's order (0 to 10 since iteration 3). Since iteration 5 a track has a length of its own, a set of tracks can be handed over on a bar line, and a stream can follow another's clock: those calls are listed in `docs/specs/05-cartridges.md`, "As built by package A". Since package N3 of the night work `get_state()` says which wavetable each track plays and where in it (`wave_tables`, `wave_positions`), and `wave_frame` and `wave_frames` draw a table's frames: see `docs/specs/07-night-work.md`, "As built by package N3".
+`GrooveboxStream` as built by package A (`audio/godot/src/lib.rs`). Every call is safe from any thread and returns at once; a change is heard from the engine's next mix block (about 10 ms). Tracks are numbers in the engine's order (0 to 10 since iteration 3). Since iteration 5 a track has a length of its own, a set of tracks can be handed over on a bar line, and a stream can follow another's clock: those calls are listed in `docs/specs/05-cartridges.md`, "As built by package A". Since package N3 of the night work `get_state()` says which wavetable each track plays and where in it (`wave_tables`, `wave_positions`, and per voice `wave_voices`), and `wave_frame` and `wave_frames` draw a table's frames: see `docs/specs/07-night-work.md`, "As built by package N3".
 
 **Describing the engine**
 
