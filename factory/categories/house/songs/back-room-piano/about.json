@@ -1,6 +1,9 @@
 {
   "title": "Back room piano",
   "category": "house",
-  "verdict": "kept",
-  "made": "2026-11-27"
+  "verdict": "waiting",
+  "made": "2026-11-27",
+  "length": "5:59",
+  "full": "The full song (iteration 7, package F, 2026-11-28), pressed in the studio from the loop; batch 2026-11-28-full-house-techno. The loop is loop.json.",
+  "loop_verdict": "kept"
 }

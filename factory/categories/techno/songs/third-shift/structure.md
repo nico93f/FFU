@@ -1,6 +1,6 @@
 # Third shift: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3.
+**The plan** (iteration 7, package F0, 2026-11-27), **made** by package F (2026-11-28): the full song is `song.json` beside this file, the loop it was made from `loop.json`, every press `presses.json`; what changed from the plan while pressing is under "As made" at the end. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3.
 
 | | |
 |---|---|
@@ -64,3 +64,13 @@ Hypnotic techno runs seven minutes on one loop, and what moves it is layers ever
 - Every sweep is a straight line written in advance; a hand on the knob would drift (ask package A for curves).
 - The kick out for a single beat (a hiccup before the drop) needs a track's level set at a beat.
 - In `../../walls.md`, under iteration 7.
+
+## As made (package F, 2026-11-28)
+
+Pressed in the studio from the loop loaded off the game's list (`auditions/2026-11-28-full-house-techno/sessions.py`, `third_shift`; about 420 presses in 19 seconds). The shape, the lengths, the times and the layers are the plan's: 216 bars, 6:39, the break at 2:57, the dip at 4:26, the peak at 4:41. The plan's movement is not: the reese's and the stab's CUTOFF, the master's echo feedback and reverb have no press on the ARRANGE page (walls, package F, 1 and 2). What carries the song instead:
+
+- **INTRO and MAIN** throw their last beat into the echo.
+- **The BREAK**: the FILTER closes over bars 1 to 8 and opens over 9 to 16 (the stab, the drone, the hats and the clave going down into the dark and coming back), and **the reese comes back at bar 9**, without its kick, under the opening filter: with the bass out all through the break was -26.5 LUFS, 13 LU under the drop; now -19.0, and it builds by itself into the drop. The roll's last beat is thrown.
+- **The PEAK**: the drone moved to Db4 and Ab4, as planned (a major third below F4 and C5, though the plan's "Why" says up; over the reese's F it is the same chord either way), two more stabs (on the "and" of three in bars 1 and 3, so every bar has two), and the GATE over its last two bars, into the outro.
+- The OUTRO is the plan's, without the stab's closing filter.
+- Loudness per section (LUFS): INTRO -15.7, GROOVE -13.7, MAIN -13.4, BREAK -19.0, DROP -13.4, DIP -15.1, PEAK -13.5, OUTRO -14.4; the master peaks at 0.84.

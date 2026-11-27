@@ -1,6 +1,6 @@
 # Techno, full: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. It extends the shipped `songs/techno.json` (made by `tools/make_songs.py`), which stays as it is; the full song is to be saved here as `song.json`. Nothing in it has been pressed or heard. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3.
+**The plan** (iteration 7, package F0, 2026-11-27), **made** by package F (2026-11-28). It extends the shipped `songs/techno.json` (made by `tools/make_songs.py`), which stays as it is; the full song is `song.json` here, every press `presses.json`, and what changed from the plan while pressing is under "As made" at the end. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3.
 
 | | |
 |---|---|
@@ -83,3 +83,13 @@ The shipped loop is peak-time techno in four bars: a kick, a rolling sub, a stab
 - The stabs are by hand, so the break's chords are written into them (15 key presses) rather than following a progression.
 - No riser (HIGHS stands in); the sweeps are straight lines.
 - In `../../walls.md`, under iteration 7.
+
+## As made (package F, 2026-11-28)
+
+Pressed in the studio from the shipped song loaded off the game's list (`auditions/2026-11-28-full-house-techno/sessions.py`, `techno_full`; about 540 presses in 31 seconds). The shape, the lengths, the times and the layers are the plan's: 224 bars, 6:47, the break at 2:55, the build at 3:24, the dip at 4:36, the peak at 4:51. The pluck's CUTOFF, the stab's ECHO, the master's reverb and echo feedback have no press on the ARRANGE page (walls, package F, 1 and 2). Instead:
+
+- **INTRO and MAIN** throw their last beat into the echo.
+- **The BREAK**: the new stabs on E flat and F as planned (the loop's taken off and put back on the same steps), 6 7 1 1 typed for the screens; the ECHO held over bars 7 and 8 (the chords washed out) and thrown on 16; the clap back at 9 with the pluck. -23.3 LUFS.
+- **The BUILD**: the FILTER opening over bars 1 to 4 (new), then HIGHS over 5 to 8 with the roll (the loop's four hits at the end of bar 4 turned up with the wheel). -18.2 LUFS.
+- **The PEAK** differs from the DROP by the toms in every bar (4 new hits in bars 1 and 3) and the GATE over its last two bars.
+- Loudness per section (LUFS): INTRO -14.2, GROOVE -12.6, MAIN -12.5, BREAK -23.3, BUILD -18.2, DROP -12.5, DIP -14.5, PEAK -12.5, OUTRO -13.3; the master peaks at 0.87.

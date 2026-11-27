@@ -1,6 +1,6 @@
 # Techno
 
-**Maturity: 2 kept songs** (Squelch, Third shift, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (Part 3, song structure; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 2 kept songs** (Squelch, Third shift, kept by the user 2026-11-27: "All songs great love them"), and three full songs waiting (Third shift, Squelch and Techno, full, 2026-11-28). Last changed 2026-11-28, by iteration 7's package F (Part 3, "Made in the game": the full songs pressed and measured; before that F0's plans and the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
 How techno is made, in our own words, and how to make it with this game. Part 1 is the genre: tempos, grids, parts and tricks (patterns only, no riffs taken from records). Part 2 is the game: which instruments, sounds and settings get there, what worked and what did not, from the songs in `songs/`. Part 3 is how a loop becomes a seven-minute track: blocks, sweeps, breaks, DJ intros. Techno shares its skeleton with house (`../house/knowledge.md`: the grid notation, four on the floor, the pump); read that first if you have not. Read `walls.md` for what the game cannot do yet, and `feedback.md` for what the user said.
 
@@ -191,4 +191,21 @@ For the laptop's FROM A LOOP (mutes and effects only), 80 bars (2:28 at 130):
 4. BREAK, 8: the kick and the bass muted; `echo_feedback` up by 0.2 over the eight bars, back on the next one.
 5. DROP, 16: everything.
 6. OUTRO, 8: the drums alone; bars 5 to 8 the kick and the hats.
+
+
+## Made in the game: the full songs (iteration 7, package F)
+
+Third shift (216 bars, 6:39), Squelch (192 bars, 5:46) and Techno, full (224 bars, 6:47) were pressed from their loops on the studio laptop's ARRANGE page (2026-11-28; the sessions are `auditions/2026-11-28-full-house-techno/sessions.py`, every press in each song's `presses.json`). The pressing order is house's (`../house/knowledge.md`, "Made in the game"). Nobody has heard them; they were judged by renders, spectrograms and each section's loudness.
+
+**The movement had to come from somewhere else.** The page's lanes move only the whole mix (walls, package F, 1): none of the plans' sweeps of a track's knob could be pressed. What carried the songs instead, and works:
+
+- **The master FILTER where the kick is out.** In a break the stab, the drone or the acid line is nearly all there is, so the whole-mix filter is almost the part's own: Third shift's break closes over 8 bars and opens over 8, Squelch's opens over 12 like a hand on the line's cutoff. With the kick in, the filter takes the kick's click and the hats with it: keep it to four bars at a section's end (Squelch's ACID closing into the break, ACID 2's dip before its second crash).
+- **A second voice for "the filter wide open".** Squelch's ACID and ACID 2 have the line twice: the Acid line below, and on the empty keys track Acid in the wave (a wavetable acid, ten presses of SOUND back from Dusty keys, its LEVEL five clicks down to 0.2) an octave up. Measured on 8 bars: the second voice at the same octave and 0.3 adds 2 dB to the mix and thickens 60 to 250 Hz; an octave up at 0.2 adds 1.3 dB and puts its energy at 250 Hz to 4 kHz, where the first voice is dark. A section switches the brightness on and off by having the voice or not.
+- **New notes for the peak.** Third shift's drone moving a major third (F4 and C5 down to Db4 and Ab4: F minor turns into D flat over F; the plan called it up) and two stabs a bar instead of one or two: two notes and eight keys, the one harmonic move in seven minutes.
+- **The GATE over a peak's last two bars**, the whole room chopped in time, into the outro (Third shift, Techno, full); **the ECHO held over two bars** in a break (Techno, full's chords washed out at bar 7) and **thrown** on the last beat of a block.
+- **The hypnotic break keeps its rumble for the second half**: Third shift's reese comes back at bar 9 of the break under the filter opening, without its kick, so the break builds by itself and the kick's return is the drop (-19 LUFS against -26 with the reese out all through). A clap back at 9 is not the same: Techno, full's added 0.4 LU (-23.3); what fills a techno break is something low.
+
+**Levels.** The drops and grooves sit at -12.5 to -13.7 LUFS, the intros' drums alone at -14 to -15.7, a dip of four bars without the kick at -14.5 to -15, the breaks at -19 to -24, the builds at -18. These loops are 62 to 75 % sub; a break without its kick and bass falls 10 to 13 LU unless something low stays.
+
+**Pressing notes.** An empty synth track in a song without chords is one bar long: LENGTH on the keyboard first (it sets all three tracks, and a Lug part becomes one bar of notes by hand: write its note into the new bars). The loop's roll on the snare track and crash on the cymbal track are kept to block ends and tops by muting their other repeats (7 taps for a 32-bar intro).
 

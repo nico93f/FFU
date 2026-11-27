@@ -1,0 +1,108 @@
+{
+  "title": "Song factory: house and techno, full songs",
+  "made_by": "the song factory, iteration 7 package F (house and techno)",
+  "date": "2026-11-28",
+  "about": "The house and techno songs of the game's list made into whole songs, 5:46 to 6:47 long, with the club's structure: the DJ's 32 bars of drums at each end, layers in and out every 8 or 16 bars, a break around a third of the way in with new chords or a filter moving, builds with a snare roll and the highs thinning, drops with a crash, a dip of the kick later on. Each was made in the studio by pressing: the loop loaded off the list, its sections, lengths, names, mutes and lanes on the laptop's ARRANGE page, and the new material (a break's chords and parts, rolls, crashes, a peak's drone, a second acid line) on the laptop's chords page, the keyboard and the drum machine. Each says its structure and what was pressed. The plans (structure.md), every press as data (presses.json), the loops (loop.json) and what the game lacked (walls.md) are in factory/categories/house and techno.",
+  "items": [
+    {
+      "id": "back-room-piano",
+      "kind": "song",
+      "title": "Back room piano, full (house, 5:59)",
+      "about": "Back room piano, the classic piano house loop (G dorian, 123), made into a club mix of 184 bars. INTRO 16: the DJ's, drums only, a layer every 8 (kick, hat and shaker; the clap and the open hat; the bongos). GROOVE 16: the organ bass in, a throw at the end. PIANO 16: the comp in. FULL 16: the pad, a crash. BREAK 16: no kick, no bass, the piano comping on four new chords descending through the mode (Fmaj9, Bbmaj9, Am9, Dm9) under the pad, the clap, hats and percussion coming back halfway. BUILD 8: the loop's chords back, a snare roll getting faster over the last four bars and the highs thinning (the riser). DROP 32: everything on the one with a crash, and a snare under the clap. DROP DOWN 16: the groove alone, the piano teasing back. FULL 16 again. OUTRO 32: the intro in reverse. 184 bars, 5:59. Made by pressing in the studio: the loop loaded off the game's list, its sections on the laptop's ARRANGE page, the new material on the instruments. What was pressed: 1. The list of songs (the key left of 1): Back room piano, loaded into the party and the studio. 2. Laptop: PLAY, to stop the song in the studio (it becomes the studio's own). 3. A: the ARRANGE page. 4. COPY (C) 8 times: 9 copies of the loop in a row. Then each block in turn, named (its number key for a name on the list, or T and the name typed) and made as long as it is (the wheel over the length, four bars a click): INTRO 16, GROOVE 16, PIANO 16, FULL 16, BREAK 16, BUILD 8, DROP 32, DROP DOWN 16, OUTRO 32. 5. Block 5, BREAK: on the chords page (A) the chord keys 7 3 2 5 (Fmaj7, Bbmaj7, Am7, Dm7), then A back. 6. Keyboard, with BREAK chosen: the red button twice (the section's bass, piano and pad emptied). KEYS (Piano house): the loop's comp on the new chords, harder than the loop's (the piano carries the break alone), each bar's chord on the 'a' of one (108, two steps), the 'and' of two (124, three steps) and the 'and' of three (108, two), and the next bar's chord pushed onto the 'and' of four (124, four steps): Fmaj9 A3 C4 E4 G4, Bbmaj9 A3 C4 D4 F4, Am9 G3 B3 C4 E4, Dm9 A3 C4 E4 F4. LEAD (Silk pad), VELOCITY 124, LENGTH 16, a chord held each bar: C5 E5 A5, D5 F5 A5, C5 E5 G5, D5 F5 A5. 7. Laptop: block 6, BUILD. 8. Drum machine, with BUILD chosen: SNARE, a roll over the four bars getting faster and louder: quarters (60 to 84), eighths (68 to 92), sixteenths (76 to 100), then sixteenths with the last eight accented (Shift) and doubled in the REPEAT view. 9. Laptop: block 4, FULL; drum machine: CYMBAL (the crash) on the one of bar 1, a click softer (92). The same for block 7, DROP, and there a SNARE under the clap on two and four of every bar, three clicks softer (76): the drop hits harder than FULL. 10. The mutes, block by block (a tap on a bar's cell, a drag along a row for several, a tap on a track's name for all of them), and the lanes under them. 11. INTRO: BASS, KEYS, LEAD all through; CLAP and OPEN HAT bars 1 to 8; TOM (the bongos) bars 1 to 12. 12. GROOVE: KEYS and LEAD all through; ECHO thrown on the last beat of bar 16. 13. PIANO: LEAD all through. 14. FULL: CYMBAL on bars 5, 9 and 13 (the crash on the one only). 15. BREAK: every drum on bars 1 to 8 (the piano and the pad alone); KICK and OPEN HAT on 9 to 16 (the clap, the hat, the shaker and the bongos come back, the groove without its floor); ECHO thrown on the last beat of bar 16. 16. BUILD: KICK and BASS all through; CLAP and SNARE bars 1 to 4 (the roll plays in 5 to 8). HIGHS dragged over bars 5 to 8: IN (the riser), let go on the drop's one. 17. DROP: CYMBAL on bars 5, 9, 13, 21, 25 and 29 (the crash on bars 1 and 17); ECHO thrown on the last beat of bar 32. 18. DROP DOWN: LEAD all through, KEYS bars 1 to 12 (the piano teasing back for the last four). 19. OUTRO: LEAD all through; KEYS from bar 9; BASS from 17; CLAP, OPEN HAT and TOM from 25 (the kick, the hat and the shaker, as it began). 20. Block 4, FULL, AGAIN (R): once more after itself; then ] four times, to after DROP DOWN.",
+      "audio": [
+        "back-room-piano.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/back-room-piano.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "factory",
+        "studio",
+        "full song",
+        "5:59"
+      ],
+      "group": "House"
+    },
+    {
+      "id": "house-full",
+      "kind": "song",
+      "title": "House, full (house, 6:12)",
+      "about": "The shipped house song (A minor, 124) made into a DJ tool of 192 bars with one long breakdown. INTRO 32: kick and hats, the clap and open hat at 9 and 17, the bass for the last 8, the roll only at 16 and 32. MAIN 32: the stabs, the hook from bar 17, the crash on 1 and 17, the roll every 8. BREAK 16: no kick, new chords (Fmaj7, G, Am7, Am7: VI VII i) as stabs over one pluck bass root a bar, the hook over them, the hats back at 9, the filter closing over the last 4. BUILD 8: the filter opening from shut, a snare roll and the highs thinning into the drop. DROP 32. DROP DOWN 8: kick, hats, clap and bass, the roll thrown into the echo. DROP 32 again. OUTRO 32: the hook out, the stabs, the bass, down to kick and hat. 192 bars, 6:12. Made by pressing in the studio: the loop loaded off the game's list, its sections on the laptop's ARRANGE page, the new material on the instruments. What was pressed: 1. The list of songs (the key left of 1): House, loaded into the party and the studio. 2. Laptop: PLAY, to stop the song in the studio (it becomes the studio's own). 3. The chord keys 1 1 4 5: the loop's chords, which its notes play but its file never said (for the screens; nothing in it follows them). 4. A: the ARRANGE page. 5. COPY (C) 6 times: 7 copies of the loop in a row. Then each block in turn, named (its number key for a name on the list, or T and the name typed) and made as long as it is (the wheel over the length, four bars a click): INTRO 32, MAIN 32, BREAK 16, BUILD 8, DROP 32, DROP DOWN 8, OUTRO 32. 6. Block 3, BREAK, on the chords page (A): the chord keys 6 7 1 1 (Fmaj7, G, Am7, Am7), then A back. 7. Keyboard, with BREAK chosen: the red button twice. KEYS (Chord stab), the loop's four stabs a bar on steps 4, 7, 12 and 15 (velocities 96, 88, 96, 84, one step): A3 C4 E4 (Fmaj7) in bar 1, G3 B3 D4 (G) in bar 2, G3 C4 E4 (Am7) in bars 3 and 4. BASS (Pluck bass): one root on the one of each bar, LENGTH 14, VELOCITY 96: F2, G2, A1, A1. LEAD (Bright pluck): the loop's hook again in bars 2 and 4. 8. Laptop: block 4, BUILD. Drum machine: the roll over its four bars (the loop's three hits at the end of bar 4 turned up with the wheel). 9. The mutes and the lanes, block by block. 10. INTRO: KEYS and LEAD all through; BASS bars 1 to 24 (in for the last 8); CLAP bars 1 to 16, OPEN HAT 1 to 8; CYMBAL on 5, 9 ... 29 (the crash on the one only); SNARE on 4, 8, 12, 20, 24 and 28 (the roll in bars 16 and 32 only). 11. MAIN: LEAD bars 1 to 16 (the hook in at 17); CYMBAL but on bars 1 and 17; SNARE on 4, 12, 20 and 28 (the roll every 8 bars). 12. BREAK: CYMBAL and SNARE all through; KICK, CLAP and OPEN HAT all through; HAT bars 1 to 8 (back for the second half). FILTER dragged over bars 13 to 16 and tapped once: CLOSES (into the build, which opens it again). 13. BUILD: KICK, BASS, LEAD and CYMBAL all through; SNARE bars 1 to 4 (the roll in 5 to 8). FILTER dragged over bars 1 to 4 (OPENS), HIGHS over 5 to 8 (IN). 14. DROP: CYMBAL but on bars 1 and 17; SNARE on 4, 12, 20 and 28. 15. DROP DOWN: KEYS, LEAD and CYMBAL all through; SNARE on bar 4 (the roll in bar 8 only); ECHO thrown on the last beat of bar 8. 16. OUTRO: CYMBAL and LEAD all through; KEYS from bar 9; BASS from 17; CLAP and OPEN HAT from 25; SNARE on 4, 12, 20, 24, 28 and 32 (the roll in bars 8 and 16 only). 17. Block 5, DROP, AGAIN (R), then ] once: the drop again after DROP DOWN.",
+      "audio": [
+        "house-full.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/house-full.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "factory",
+        "studio",
+        "full song",
+        "6:12"
+      ],
+      "group": "House"
+    },
+    {
+      "id": "third-shift",
+      "kind": "song",
+      "title": "Third shift, full (techno, 6:39)",
+      "about": "Third shift, the hypnotic techno loop (F minor, 130), made into 216 bars (6:39) where the kick almost never stops. INTRO 32: kick and hats, the open hat at 9, the clave at 17, the clap and the ride at 25, a throw into the groove. GROOVE 32: the rolling reese in, the toms at 17. MAIN 32: the dub stab, the drone at 17. BREAK 16: the kick and the clap out, the stab, drone, hats and clave going down into a closed filter for 8 bars and coming back up for 8 with the reese rolling again under it, the ride back for the last 4, the roll thrown into the echo. DROP 32: the kick back. DIP 8: the kick and bass out for 4 bars. PEAK 32: the drone moves (F minor turns into D flat over F), two stabs a bar, the whole room chopped by the gate for its last 2 bars. OUTRO 32: out a layer every 8. 216 bars, 6:39. Made by pressing in the studio: the loop loaded off the game's list, its sections on the laptop's ARRANGE page, the new material on the instruments. What was pressed: 1. The list of songs (the key left of 1): Third shift, loaded into the party and the studio. 2. Laptop: PLAY, to stop the song in the studio (it becomes the studio's own). 3. A: the ARRANGE page. 4. COPY (C) 7 times: 8 copies of the loop in a row. Then each block in turn, named (its number key for a name on the list, or T and the name typed) and made as long as it is (the wheel over the length, four bars a click): INTRO 32, GROOVE 32, MAIN 32, BREAK 16, DROP 32, DIP 8, PEAK 32, OUTRO 32. 5. Block 7, PEAK. 6. Keyboard, with PEAK chosen: LEAD, the drone's F4 and C5 on the first step pressed again (taken off), then VELOCITY 72, LENGTH 64 and Db4, Ab4: over the reese's F the chord turns from F minor to D flat over F. KEYS: two more stabs (Ab3 C4 Eb4 G4, 84, one step) on the 'and' of three in bars 1 and 3, so every bar has two. 7. The mutes and the lanes, block by block. The SNARE carries only the loop's roll (bar 4): muted where the roll should not be, so it marks the end of a 16. 8. INTRO: TOM, BASS, KEYS and LEAD all through; CLAP and CYMBAL (the ride) bars 1 to 24; PERC (the clave) 1 to 16; OPEN HAT 1 to 8; SNARE but on bar 32. ECHO thrown on the last beat of bar 32. 9. GROOVE (the reese rolls in): KEYS and LEAD all through; TOM bars 1 to 16; SNARE but on bars 16 and 32. 10. MAIN (the stab, then the drone): LEAD bars 1 to 16; SNARE but on 16 and 32; ECHO thrown on the last beat of bar 32. 11. BREAK: KICK, CLAP and TOM all through; BASS bars 1 to 8 (the reese rolls back in for the second half, without its kick); CYMBAL bars 1 to 12; SNARE but on bar 16. FILTER dragged over bars 1 to 8 and tapped once (CLOSES), dragged over 9 to 16 (OPENS): the hats, the clave, the stab and the drone going down into the dark and coming back up with the reese. ECHO thrown on the last beat of bar 16, the roll's. 12. DROP: SNARE but on 16 and 32. 13. DIP: KICK, BASS and TOM bars 1 to 4 (the floor drops away); SNARE but on bar 8; ECHO thrown on the last beat of bar 4. 14. PEAK: SNARE but on 16 and 32; GATE dragged over bars 31 and 32 (the whole room chopped in time, into the outro). 15. OUTRO: LEAD all through (the drone gone); KEYS from bar 9; BASS and PERC from 17; CLAP, OPEN HAT, TOM and CYMBAL from 25 (the kick and the hats, as it began); SNARE but on bar 16.",
+      "audio": [
+        "third-shift.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/third-shift.json",
+      "replaces": null,
+      "tags": [
+        "techno",
+        "factory",
+        "studio",
+        "full song",
+        "6:39"
+      ],
+      "group": "Techno"
+    },
+    {
+      "id": "squelch",
+      "kind": "song",
+      "title": "Squelch, full (techno, 5:46)",
+      "about": "Squelch, the acid techno loop (E minor, 133), made into 192 bars (5:46). INTRO 32: kick and hats, the clap at 17, the sub and the acid line at 25. LINE 32: the line turning its own four-bar sweep, the highs thinning its last 4 bars. ACID 32: a second acid voice, a wavetable one, an octave over the first, crashes on 1 and 17, the filter closing into the break. BREAK 16: no kick, no sub, the line and the hats alone with the filter opening over 12 bars like a hand on the line's cutoff, then held into the echo. BUILD 8: a snare roll and the highs thinning. ACID 2 40: a new acid line, more syncopated, the flat seventh pulling, on both voices; a filter dip and a crash at 17, crashes at 1 and 33, a throw at the end. OUTRO 32: the loop's line, closing down and gone at 17, down to kick and hats. 192 bars, 5:46. Made by pressing in the studio: the loop loaded off the game's list, its sections on the laptop's ARRANGE page, the new material on the instruments. What was pressed: 1. The list of songs (the key left of 1): Squelch, loaded into the party and the studio. 2. Laptop: PLAY, to stop the song in the studio (it becomes the studio's own). 3. A: the ARRANGE page. 4. COPY (C) 6 times: 7 copies of the loop in a row. Then each block in turn, named (its number key for a name on the list, or T and the name typed) and made as long as it is (the wheel over the length, four bars a click): INTRO 32, LINE 32, ACID 32, BREAK 16, BUILD 8, ACID 2 40, OUTRO 32. 5. Block 3, ACID. 6. Keyboard, with ACID chosen: LENGTH, BAR 2 (the empty keys track was one bar long, the length of the loop's chords, and the loop's line is two bars written out twice; the Lug's one-bar sub becomes notes by hand in the first bar only, so BASS gets its E1 again on the first step of bar 2, VELOCITY 108, LENGTH 15). KEYS, SOUND back ten times (Dusty keys to Acid in the wave, a wavetable acid), LEVEL down 5 clicks; then the loop's acid line on it an octave up, note for note (the plain notes, the slides held two steps, the accents at 124): a second acid voice over the first, the filter one below and the wavetable one above. 7. Laptop: block 6, ACID 2. 8. Keyboard, with ACID 2 chosen: LENGTH, BAR 2, and BASS's E1 again in bar 2. LEAD, OCTAVE down once; the loop's line taken off, step by step (each note's key pressed again on its step); then ACID 2's line (structure.md): E2 - E3! E2 E2 - D3~ E3 | E2 E2 - G2! A2 - B2~ D3, then E2 - E3! E2 E2 - D3~ E3 | G3! E3 D3~ B2 A2 G2! - E2. KEYS: the same line an octave up. 9. Laptop: block 5, BUILD. Drum machine: SNARE, the roll over its four bars. 10. The mutes and the lanes, block by block. The CYMBAL is the loop's crash on bar 1: muted where it should not be. 11. INTRO: BASS and LEAD bars 1 to 24 (the sub and the line in for the last 8); CLAP 1 to 16; OPEN HAT 1 to 8; CYMBAL but on bar 1. 12. LINE: CYMBAL but on bar 1. HIGHS dragged over bars 29 to 32 (IN): thinning into ACID. 13. ACID: CYMBAL but on bars 1 and 17. FILTER dragged over bars 29 to 32 and tapped once: CLOSES, into the break. 14. BREAK: KICK, BASS and CYMBAL all through; CLAP bars 1 to 12. FILTER dragged over bars 1 to 12 (OPENS: the hand on the line's filter, the line alone with the hats); ECHO dragged over 13 to 16 (held: the line piling up in the echo). 15. BUILD: KICK, BASS and CYMBAL all through; SNARE bars 1 to 4 (the roll in 5 to 8). HIGHS dragged over 5 to 8 (IN). 16. ACID 2: CYMBAL but on bars 1, 17 and 33. FILTER dragged over bars 13 to 16 and tapped once (CLOSES), let go on 17 with the crash; ECHO thrown on the last beat of bar 40. 17. OUTRO: CYMBAL but on bar 1; LEAD from bar 17; CLAP, OPEN HAT and BASS from 25 (the kick and the hats). FILTER dragged over bars 13 to 16 and tapped once: CLOSES (the line closing down and gone).",
+      "audio": [
+        "squelch.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/squelch.json",
+      "replaces": null,
+      "tags": [
+        "techno",
+        "factory",
+        "studio",
+        "full song",
+        "5:46"
+      ],
+      "group": "Techno"
+    },
+    {
+      "id": "techno-full",
+      "kind": "song",
+      "title": "Techno, full (techno, 6:47)",
+      "about": "The shipped techno song (G minor, 132) made into peak-time techno of 224 bars (6:47) with a Detroit turn in the break. INTRO 32: kick and hats, the open hat, clave, clap and toms coming in, the roll at 32 and a throw. GROOVE 32: the rolling sub, the stab at 17. MAIN 32: the three-against-four pluck, a crash, a throw into the break. BREAK 16: no kick, the stab on new chords (E flat, F, then G minor: VI VII i) with the hats and the clave, washed into the echo at bar 7, the pluck and the clap back at 9. BUILD 8: the filter opening, a snare roll, the highs thinning. DROP 32: crashes at 1 and 17. DIP 8: the kick and sub out for 4 bars, a throw. PEAK 32: the toms in every bar, the gate over the last 2. OUTRO 32: down to kick and hats. 224 bars, 6:47. Made by pressing in the studio: the loop loaded off the game's list, its sections on the laptop's ARRANGE page, the new material on the instruments. What was pressed: 1. The list of songs (the key left of 1): Techno, loaded into the party and the studio. 2. Laptop: PLAY, to stop the song in the studio (it becomes the studio's own). 3. A: the ARRANGE page. 4. COPY (C) 8 times: 9 copies of the loop in a row. Then each block in turn, named (its number key for a name on the list, or T and the name typed) and made as long as it is (the wheel over the length, four bars a click): INTRO 32, GROOVE 32, MAIN 32, BREAK 16, BUILD 8, DROP 32, DIP 8, PEAK 32, OUTRO 32. 5. Block 4, BREAK, on the chords page (A): the chord keys 6 7 1 1 (Eb, F, Gm, Gm: for the screens), then A back. 6. Keyboard, with BREAK chosen: KEYS, the loop's stabs in bars 1 and 2 pressed again (taken off) and put back on the same steps at the same velocities on new notes: Eb (Bb3 Eb4 G4) on steps 4 and 12 of bar 1, F (C4 F4 A4) on steps 4, 10 and 15 of bar 2. With the sub muted the stabs alone say the chords: VI, VII, i. 7. Laptop: block 5, BUILD. Drum machine: the roll over its four bars (the loop's four hits at the end of bar 4 turned up with the wheel). 8. Laptop: block 8, PEAK. Drum machine: TOM in bars 1 and 3 as in 2 (76 on the 'a' of two, 84 on the 'e' of four): the toms in every bar, for the peak. 9. The mutes and the lanes, block by block. The CYMBAL is the loop's crash (bar 1) and the SNARE its roll (bar 4): each muted where it should not be. 10. INTRO: BASS, KEYS and LEAD all through; CLAP and TOM bars 1 to 24; PERC (the clave) 1 to 16; OPEN HAT 1 to 8; CYMBAL but on bar 1; SNARE but on bar 32. ECHO thrown on the last beat of bar 32. 11. GROOVE (the sub, then the stab): LEAD and CYMBAL all through; KEYS bars 1 to 16; SNARE but on 16 and 32. 12. MAIN (the three-step pluck): CYMBAL but on bar 1; SNARE but on 16 and 32; ECHO thrown on the last beat of bar 32. 13. BREAK: KICK, TOM, BASS, CYMBAL and SNARE all through; LEAD and CLAP bars 1 to 8 (the stabs, the hats and the clave; the pluck and the clap back for 9 to 16). ECHO dragged over bars 7 and 8 (held: the chords washed into the echo), and thrown on the last beat of bar 16. 14. BUILD: KICK, BASS and CYMBAL all through; SNARE bars 1 to 4 (the roll in 5 to 8). FILTER dragged over bars 1 to 4 (OPENS), HIGHS over 5 to 8 (IN). 15. DROP: CYMBAL but on bars 1 and 17; SNARE but on 16 and 32. 16. DIP: KICK, BASS and TOM bars 1 to 4; CYMBAL all through; SNARE but on bar 8; ECHO thrown on the last beat of bar 4. 17. PEAK: CYMBAL but on bar 1; SNARE but on 16 and 32; GATE dragged over bars 31 and 32. 18. OUTRO: CYMBAL and LEAD all through; KEYS from bar 9; BASS from 17; CLAP, OPEN HAT, TOM and PERC from 25; SNARE but on bar 16.",
+      "audio": [
+        "techno-full.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/techno-full.json",
+      "replaces": null,
+      "tags": [
+        "techno",
+        "factory",
+        "studio",
+        "full song",
+        "6:47"
+      ],
+      "group": "Techno"
+    }
+  ]
+}

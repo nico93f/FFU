@@ -1,6 +1,6 @@
 # House
 
-**Maturity: 1 kept song** (Back room piano, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (Part 3, song structure; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (Back room piano, kept by the user 2026-11-27: "All songs great love them"), and two full songs waiting (Back room piano and House, full, 2026-11-28). Last changed 2026-11-28, by iteration 7's package F (Part 3, "Made in the game": the full songs pressed and measured; before that F0's plans and the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
 How house is made, in our own words, and how to make it with this game. Part 1 is the genre: tempos, grids, parts and the tricks that make a loop sound like house (patterns only, no melodies taken from records). Part 2 is the game: which instruments, sounds and settings get there, what worked and what did not, from the songs in `songs/`. Part 3 is how a loop becomes a whole track: sections, builds, breakdowns, DJ intros. Read `walls.md` for what the game cannot do yet, and `feedback.md` for what the user said.
 
@@ -208,4 +208,26 @@ For the laptop's FROM A LOOP (mutes and effects only), about two minutes and a q
 4. BREAK, 8: the kick, the clap and the bass muted; LOWS from 0 to 0.5 over bars 1 to 6 and back to 0 over 7 and 8.
 5. DROP, 16: everything.
 6. OUTRO, 8: bars 1 to 4 the drums and the bass; bars 5 to 8 the kick and the hats.
+
+
+## Made in the game: the full songs (iteration 7, package F)
+
+Back room piano (184 bars, 5:59) and House, full (192 bars, 6:12) were pressed from their loops on the studio laptop's ARRANGE page (2026-11-28; the sessions are `auditions/2026-11-28-full-house-techno/sessions.py`, every press in each song's `presses.json`). Nobody has heard them; they were judged by renders, spectrograms and the loudness of each section (`loudness.py` there).
+
+**Pressing a club mix, in this order** (it is the order that works):
+
+1. Load the loop off the game's list (the key left of 1), walk to the studio's laptop and press PLAY to stop it there (the song becomes the studio's own). A shipped song has no chords in its file: type the loop's chords on the chords page now, so every copy has them.
+2. A for ARRANGE, then COPY once for every section the song will have, from the clean loop, so that no mute or lane carries over. Then each block in turn: its name (1 to 8 for INTRO ... OUTRO, T and the letters for GROOVE, PIANO, FULL, DROP DOWN) and its length (the wheel over the length, four bars a click: 32 bars is seven).
+3. The new material, section by section (choose the block, walk to the instrument, write, walk back): a track has a row on the grid only once it has notes in the section, so the crash, the roll and a break's parts go in before the mutes.
+4. The mutes and the lanes, block by block: a tap on a track's name mutes it all through, a drag along its row a run of bars, a tap a single bar.
+5. A section heard twice (FULL, DROP) is made once, then AGAIN (R) and moved with ] to its second place: changing one changes both.
+FROM A LOOP was not used: its 72 bars are too short for a club mix, and copying the loop into the sections the plan wants is quicker than reshaping its result. Each song took about 500 presses and half a minute.
+
+**What the measurements taught** (EBU loudness per section, LUFS):
+
+- **The drop sits at about -12.6 LUFS and the intro's drums alone at -14.** These mixes are 55 to 60 % sub and kick and bass, so taking both out drops a section 10 to 14 LU. Back room piano's first break, the piano and the pad held a bar each as the plan wrote, was -26 LUFS: Piano house is an FM piano that dies in a beat, and its level (0.07) and the pad's (0.08) are the song's. Kept rhythmic (the loop's comp on the new chords, the next chord pushed over the bar line), every hit at 108 to 124 (velocity is the only per-section volume), with the clap, the hats, the shaker and the bongos back for the second half, it is -23. House, full's break, stabs over one pluck bass root a bar with the hook on top, is -21: a break with its bass in breathes without dropping out. Aim for breaks 8 to 10 LU under the drop.
+- **Builds: the roll in the second four bars and HIGHS coming in over the same four**, -18 to -19 LUFS, then the drop. Do not open a build from LOWS at 0.8 with the kick and the bass out: almost nothing is left, a hole of ten seconds after the break. A V of the FILTER across the break's end and the build's start (CLOSES over the break's last four bars, OPENS over the build's first four) is the smooth way into a build.
+- **The drop must differ from the same loop elsewhere**: Back room piano's DROP has a snare under the clap on two and four (its own pattern, 8 hits) and the crash; FULL has only the crash.
+- **Throws at block ends** (the last beat of GROOVE, of BREAK, of DROP) mark the joins without new material.
+- **A crash or a fill at a block's top or end** is the loop's own hit, muted on its other repeats: the crash on bar 1 of a four-bar pattern needs 5, 9 and 13 muted in 16 bars (and 21, 25, 29 in 32); a roll in bar 4 kept every 8 bars needs 4, 12, 20 and 28.
 
