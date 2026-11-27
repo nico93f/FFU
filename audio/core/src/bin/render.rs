@@ -152,6 +152,10 @@ fn parse_args() -> Result<Options, String> {
                 options.describe_json = true;
                 continue;
             }
+            "-h" | "--help" => {
+                print!("{USAGE}");
+                std::process::exit(0);
+            }
             _ => {}
         }
         let value = args.next().ok_or(format!("{flag} needs a value"))?;
@@ -918,7 +922,6 @@ fn run(options: &Options) -> Result<(), String> {
     });
     let timeline = Timeline::new(options, tempo, sections, bars);
 
-    let started = Instant::now();
     let others = (1..options.engines)
         .map(|_| {
             let (_, other) = load(options)?;
@@ -928,6 +931,7 @@ fn run(options: &Options) -> Result<(), String> {
             Ok(other)
         })
         .collect::<Result<Vec<_>, String>>()?;
+    let started = Instant::now();
     let mut outputs = render_all(
         &controls, others, sections, silent, &timeline, options, true,
     )?;

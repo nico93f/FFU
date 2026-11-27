@@ -11,11 +11,17 @@
 #                                                   a kit on the drums, and the
 #                                                   fill held through bar 4
 #   tools/render.sh --name closed --cutoff 300      output is .shots/audio/closed.*
+#   tools/render.sh --song tests/data/sections.json a song of sections, whose
+#                                                   parts change on bar lines
+#   tools/render.sh --song songs/lofi.json --engines 3 --no-stats
+#                                                   three engines on one clock,
+#                                                   timed together
 #   tools/render.sh --describe                      every parameter, as tables
 #
 # Other options are passed to the renderer (--bars, --tail, --bpm, --rate,
-# --seed, --mute, --sweep, --hold, --fill, --no-stats; see
-# audio/core/src/bin/render.rs).
+# --seed, --mute, --sweep, --hold, --fill, --no-stats, --engines,
+# --follower-first). --help shows them all, after this, and the form of a
+# song of sections.
 # Writes three files and prints their paths, after the numbers: peak, loudness
 # and where the energy sits, for the mix and for each track alone.
 #
@@ -37,7 +43,7 @@ while [[ $# -gt 0 ]]; do
 		--name) name="$2"; shift 2 ;;
 		--song) song="$2"; shift 2 ;;
 		--describe | --describe-json) renderer "$1"; exit $? ;;
-		-h | --help) sed -n '2,24p' "$0"; exit 0 ;;
+		-h | --help) sed -n '2,30p' "$0"; echo; renderer --help; exit $? ;;
 		*) args+=("$1"); shift ;;
 	esac
 done

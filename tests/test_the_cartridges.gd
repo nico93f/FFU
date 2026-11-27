@@ -272,10 +272,10 @@ func test_pouring_fits_the_notes_to_the_song_key_and_mode() -> void:
 	for case: Array in cases:
 		Music.load_song(_song(case[0], case[1]))
 		check(slot.pour(bass), "the bass line pours into %s" % case[3])
+		# Written once: the track loops its one bar.
 		var wanted: Array[int] = []
-		for bar: int in 4:
-			for pitch: int in written:
-				wanted.append(pitch + case[2])
+		for pitch: int in written:
+			wanted.append(pitch + case[2])
 		wanted.sort()
 		var heard: Array[int] = _pitches(&"bass")
 		heard.sort()
@@ -394,23 +394,27 @@ func test_pouring_then_capturing_gives_back_the_same_cartridge() -> void:
 	Music.open_song(Music.DEFAULT_SONG)
 
 
-func test_a_shorter_cartridge_fills_the_song_and_a_longer_one_makes_it_longer() -> void:
+func test_a_cartridge_loops_its_own_bars_and_a_longer_one_makes_the_song_longer() -> void:
 	var slot: CartridgeSlot = CartridgeSlot.new()
 	Music.load_song(_song(9, "minor", 64))
+	var bass: int = Music.song.track_index(&"bass")
 	slot.pour(_bass(1))
 	var steps: Array[int] = []
-	for note: Note in Music.song.track(&"bass").notes:
+	for note: Note in Music.song.tracks[bass].notes:
 		if note.pitch == 33:
 			steps.append(note.step)
-	eq(steps, [0, 16, 32, 48] as Array[int], "one bar is played in every bar of four")
-	eq(Music.song.length, 64, "and the song stays four bars")
+	eq(steps, [0] as Array[int], "one bar is written once")
+	eq(Music.song.tracks[bass].length, Song.STEPS_PER_BAR, "and the bass loops it")
+	eq(Music.song.length, 64, "under a song that stays four bars")
 
 	Music.load_song(_song(9, "minor", 16))
 	slot.pour(_drums())
+	for track: int in Music.song.drum_tracks():
+		eq(Music.song.tracks[track].length, 32, "the eight drums are two bars long together")
 	eq(Music.song.length, 32, "two bars of drums make a one-bar song two bars long")
 	var lead: Track = Music.song.track(&"lead")
-	eq(lead.notes.size(), 2, "the other tracks repeat what they had")
-	eq(lead.notes[1].step if lead.notes.size() == 2 else -1, 21, "in the new bar")
+	eq(lead.notes.size(), 1, "the other tracks keep their notes")
+	eq(lead.length, Song.STEPS_PER_BAR, "and loop their own bar in both")
 	Music.open_song(Music.DEFAULT_SONG)
 
 
