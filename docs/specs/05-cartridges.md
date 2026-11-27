@@ -603,3 +603,4 @@ Nobody has heard any of it or seen any of it move. The sounds were judged from s
 - 2026-11-26: package D done on its branch: the laptop and its whole-song effects. See "As built by package D".
 - 2026-11-26: package C done (the studio: a quiet room behind the wall the player comes in by, with its own song, a swing door, a drum machine and a keyboard that play its song, and sound and picture by place). See "As built by package C".
 - 2026-11-26: package A done on its branch, with `main` (packages B, C and D) merged in: own lengths, handovers on a bar line, an engine following another's clock, sections in the renderer. See "As built by package A". Nobody has heard any of it.
+- 2026-11-26: A, B, C and D merged on `main` (`1eaefb0`). The full check after the merge failed once in `test_music_handover.gd` (passes alone); a debugging agent is on it. Package E started in its own worktree.
