@@ -44,7 +44,9 @@ Territory: `src/room/` (`PartyRoom` and what it builds), where the studio and th
 - [x] 400 guests by default: the dance floor's dancing (the party's cosmetic odds), the lobby's standing in small groups (the plain odds; their chatting is L3's), and the crowd's tricks keeping the frame within budget (measure).
 - [x] Every scripted walk in `CLAUDE.md` and every test rewritten for the new places; the sandbox, lift-off, the song list, the shelf and the slots working there.
 
-### L2. Lights and details: everything more
+### L2. Lights and details: everything more (deferred)
+
+Deferred by the user on 2026-11-27: "the lights and detail can wait for a next iteration". Not started.
 
 Starts when L1 is merged. Territory: what the spaces look like (`src/room/` and its shaders, the lobby's and the dance floor's dressing), lights that follow the music on the dance floor.
 
