@@ -250,7 +250,7 @@ func _paint_asking(spot: PanelLayout.Spot, label: String) -> void:
 ## The small readouts beside the matrix: the key, the selected note, the song.
 func _paint_readouts(layout: PanelLayout) -> void:
 	var key: SongKey = Music.song.key
-	_readout(layout.readouts[&"root"], SongKey.note_name(key.root), Gear.ACCENT)
+	_readout(layout.readouts[&"root"], key.root_name(), Gear.ACCENT)
 	_readout(layout.readouts[&"scale"], SongKey.SCALE_LABELS[key.scale], Gear.ACCENT)
 	var chosen: Array[Note] = _panel.grid.selection()
 	var about: String = "new notes"

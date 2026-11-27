@@ -640,7 +640,9 @@ Measured in the studio with `dev/chords.tscn` (hidden window, 1280 by 720, the s
 - `src/main.gd`: `studio.laptop` in the list of gear.
 - `dev/chords.gd`: `chords-laptop=FRAME|none`, the laptop taken out while the bench stands in its place, `chords-parts` with no bench. `dev/chord_bench.gd`: `write_parts` as a static `write_parts_on(music)` too.
 - `tests/test_chord_progression.gd`: the walk to the back row goes through the gap beside each place (straight in, it walked into the laptop's table), and a place's floor is clear but for the gear standing there. Both are written for every place, so the instruments of C, E, F and G pass them as long as they keep to their places and leave the gaps between them open (0.6 m between places; the laptop's table takes 1.44 m of its 1.7).
-- Nothing in `src/music/`, `Instrument` or `GearProgression`.
+- Nothing in `src/music/`, `Instrument` or `GearProgression` (but see the fix below).
+
+**Fixed after the merge** (found by the song factory): the seven chord keys kept the names of the key they were built in (C Dm Em F G Am Bdim in F minor and G dorian), because they were renamed only when the keys' part changed; they are renamed now on every `chords_changed` (KEY, SCALE, a named progression's scale, a new song). And a key was called by its root's sharp name (A# major) while its chords were spelled with flats (Bb, Eb): `SongKey.label()` now names the root as the key spells it (`root_name()`: Bb major, Db major, F# major) everywhere the key is shown, the booth's root readout included, and `upper_label()` (Bb MAJOR) is what the laptop's and the Chord Bar's screens print, so that the flat is not shouted into a B. Tested through the game (KEY and SCALE by keys and clicks, a named progression, a new song: every chord key's name); `test_panel.gd` now expects "Db major" where it expected "C# major".
 
 ### What nobody has verified
 

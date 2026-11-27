@@ -119,7 +119,7 @@ func _draw() -> void:
 		Gear.text(self, names, spelled, MEDIUM, Gear.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 	else:
 		Gear.text(self, TITLE, "BY HAND", MEDIUM + 4, BY_HAND, HORIZONTAL_ALIGNMENT_LEFT)
-	var key: String = music.song.key.label().to_upper()
+	var key: String = music.song.key.upper_label()
 	var top: Rect2 = Rect2(WHERE.position, Vector2(WHERE.size.x, 22.0))
 	Gear.text(self, top, key, SMALL + 1, Gear.ACCENT, HORIZONTAL_ALIGNMENT_RIGHT)
 	var style: ChordBarStyle = _bar.style

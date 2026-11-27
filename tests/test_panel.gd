@@ -366,7 +366,7 @@ func test_the_song_controls() -> void:
 	eq(Music.song.key.scale, SongKey.scale_names()[1], "and its scale steps through the scales")
 	_click("root:-1")
 	_click("scale:-1")
-	eq(Music.song.key.label(), "C# major", "and both step back")
+	eq(Music.song.key.label(), "Db major", "and both step back, named as the key spells it")
 
 	check(not Music.playing, "the loop is stopped")
 	_click("play")

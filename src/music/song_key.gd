@@ -84,9 +84,21 @@ func intervals() -> Array:
 	return SCALES[scale]
 
 
-## "C major", "A minor pentatonic".
+## "C major", "Bb major", "A minor pentatonic": the root as the key spells
+## it (Bb, not A#; Db, not C#), as its chords are.
 func label() -> String:
-	return "%s %s" % [note_name(root), SCALE_LABELS[scale].to_lower()]
+	return "%s %s" % [root_name(), SCALE_LABELS[scale].to_lower()]
+
+
+## The same for a screen in capitals, the flat sign kept small: "Bb MAJOR".
+func upper_label() -> String:
+	return "%s %s" % [root_name(), SCALE_LABELS[scale].to_upper()]
+
+
+## The root as the key spells it: "Bb" in B flat major, "F#" in F sharp
+## major.
+func root_name() -> String:
+	return spelled()[0]
 
 
 ## Whether a pitch belongs to the key, in any octave.

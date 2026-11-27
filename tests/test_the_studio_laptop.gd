@@ -221,6 +221,39 @@ func test_the_key_the_scale_the_tempo_and_play() -> void:
 	check(not _music.playing, "and PLAY stops it")
 
 
+func test_the_chord_keys_are_named_in_the_song_s_key() -> void:
+	await _start()
+	eq(_chord_keys(), "C Dm Em F G Am Bdim", "C major to begin with")
+	for times: int in 5:
+		_key(KEY_X)
+	_key(KEY_C)
+	eq(_music.song.key.label(), "F minor", "five semitones up, the next scale")
+	eq(_chord_keys(), "Fm Gdim Ab Bbm Cm Db Eb", "every chord key is named in F minor")
+	_click("root:1")
+	_click("root:1")
+	_click("scale")
+	eq(_music.song.key.label(), "G dorian", "two up, the next scale again")
+	eq(_chord_keys(), "Gm Am Bb C Dm Edim F", "and in G dorian")
+	for times: int in 3:
+		_click("root:1")
+	_mouse("scale", MOUSE_BUTTON_LEFT, true, true)
+	_mouse("scale", MOUSE_BUTTON_LEFT, false, true)
+	_mouse("scale", MOUSE_BUTTON_LEFT, true, true)
+	_mouse("scale", MOUSE_BUTTON_LEFT, false, true)
+	eq(_music.song.key.root, 10, "the root of B flat")
+	eq(_music.song.key.label(), "Bb major", "named B flat major, as its chords are spelled")
+	eq(_music.song.key.upper_label(), "Bb MAJOR", "and on a screen in capitals")
+	eq(_chord_keys(), "Bb Cm Dm Eb F Gm Adim", "with flats")
+	_key(KEY_3)
+	eq(_laptop.strip.says(0), "3 Dm", "the progression's blocks agree")
+	_key(KEY_T)
+	eq(_music.song.key.label(), "Bb minor", "NIGHT BUS: minor, the root kept")
+	eq(_chord_keys(), "Bbm Cdim Db Ebm Fm Gb Ab", "a named progression's scale renames them too")
+	_key(KEY_0)
+	_key(KEY_0)
+	eq(_chord_keys(), "C Dm Em F G Am Bdim", "a new song: C major again")
+
+
 func test_the_red_button_starts_again_empty() -> void:
 	await _start()
 	_key(KEY_6)
@@ -293,6 +326,14 @@ func _start(focused: bool = true) -> void:
 	_main.focus(_laptop)
 	_main.rig.snap()
 	await _frames(3)
+
+
+## The names on the seven chord keys, chord 1 first.
+func _chord_keys() -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for key: GearProgression.Block in _laptop.body.chord_keys:
+		names.append(key.title.text)
+	return " ".join(names)
 
 
 func _chords() -> Array:

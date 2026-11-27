@@ -139,6 +139,9 @@ func _ready() -> void:
 	music.step_started.connect(_on_step)
 	music.song_loaded.connect(_on_song_loaded)
 	music.chords_changed.connect(_fit_empty_tracks)
+	# The chord keys are named in the song's key: a new key or scale (or song)
+	# renames them.
+	music.chords_changed.connect(body.rename_chords)
 	music.part_changed.connect(_on_part_changed)
 	_on_part_changed(music.song.track_index(&"keys"))
 
