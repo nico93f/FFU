@@ -48,13 +48,16 @@ func test_the_same_seed_fills_the_room_the_same_way_twice() -> void:
 			crowd.plan.clearance(at) >= crowd.plan.keep_off,
 			"off the stand, its ramps and the walls"
 		)
-		check(not crowd.plan.in_an_aisle(at), "and out of the ways from the door to the ramps")
+		check(not crowd.plan.in_an_aisle(at), "and off the runway")
 		check(crowd.find(alien.recipe.seed) == alien, "and can be found by its seed")
 	eq(seeds.size(), Crowd.COUNT, "no two the same")
+	# Packed on the dance floor, but never on top of each other.
+	var closest: float = INF
 	for index: int in Crowd.COUNT:
 		for other_index: int in index:
 			var apart: float = crowd.aliens[index].home.distance_to(crowd.aliens[other_index].home)
-			check(apart >= Crowd.ELBOW_ROOM * 0.8, "they have elbow room (%s)" % apart)
+			closest = minf(closest, apart)
+	check(closest >= 0.6, "they have room to stand (the closest two %.2f m apart)" % closest)
 
 
 func test_every_seed_gives_a_dance_and_they_differ() -> void:
@@ -316,6 +319,7 @@ func test_the_crowd_glows_with_the_keys() -> void:
 		song.tracks[keys].put(Note.new(step, 60, Note.DEFAULT_VELOCITY, 4))
 	await _start(song)
 	var crowd: Crowd = Crowd.new()
+	crowd.guests = FEW
 	add_child(crowd)
 	var bright: Callable = func() -> bool: return crowd.glow > Crowd.KEYS_GLOW * 0.5
 	check(await _until(bright), "the crowd's glow comes up with the keys")
@@ -340,26 +344,31 @@ func test_a_big_crowd_runs_the_far_ones_less_and_lends_few_bodies() -> void:
 	var crowd: Crowd = room.crowd
 	var camera: Camera3D = Camera3D.new()
 	add_child(camera)
-	camera.look_at_from_position(Vector3(0.0, 1.6, 8.6), Vector3(0.0, 1.0, 0.0))
+	# In the thick of the crowd on the dance floor, beside the runway.
+	var middle: Vector3 = PartyRoom.DANCE_FLOOR_CENTER + Vector3(3.0, 0.0, 0.0)
+	camera.look_at_from_position(middle + Vector3(0.0, 1.6, 8.1), middle + Vector3(0.0, 1.0, 0.0))
 	camera.make_current()
-	# In the thick of the crowd in front of the stand.
 	var stand_in: Node3D = Node3D.new()
-	stand_in.position = Vector3(0.0, 0.0, 0.5)
+	stand_in.position = middle
 	add_child(stand_in)
 	crowd.player = stand_in
 	crowd.populate(120, 9)
 	eq(crowd.aliens.size(), 120, "a hundred and twenty guests fit in the room")
 	for alien: Alien in crowd.aliens:
-		if not crowd.plan.hall.has_point(Vector2(alien.home.x, alien.home.z)):
-			check(false, "one of them stands outside the room")
+		var at: Vector2 = Vector2(alien.home.x, alien.home.z)
+		if not crowd.plan.hall.has_point(at) and not crowd.plan.lobby.has_point(at):
+			check(false, "one of them stands outside the hall and the lobby")
 
 	var ranked: Callable = func() -> bool:
 		var slow: int = 0
 		for alien: Alien in crowd.aliens:
 			if alien.interval > 0.0:
 				slow += 1
-		return slow > 20 and crowd.bodies_lent() == Crowd.BODIES
-	check(await _until(ranked), "the far ones are run less often, and the bodies are all lent")
+		# The bodies go to the guests round the player, as many as there are
+		# up to the most the crowd lends that way.
+		var lent: int = crowd.bodies_lent()
+		return slow > 20 and lent > 0 and lent == mini(Crowd.BODIES, crowd.split.aware.size())
+	check(await _until(ranked), "the far ones are run less often, and bodies go to those near")
 	var nearest: Alien = crowd.aliens[0]
 	for alien: Alien in crowd.aliens:
 		var gap: float = alien.position.distance_to(stand_in.position)
@@ -393,8 +402,9 @@ func test_a_big_crowd_runs_the_far_ones_less_and_lends_few_bodies() -> void:
 func test_an_alien_between_the_camera_and_the_player_turns_see_through() -> void:
 	await _start(_beat())
 	var crowd: Crowd = Crowd.new()
+	crowd.guests = 0
 	add_child(crowd)
-	crowd.populate(Crowd.COUNT, 3)
+	crowd.populate(40, 3)
 	var alien: Alien = crowd.aliens[0]
 	var other: Alien = crowd.aliens[1]
 	for candidate: Alien in crowd.aliens:

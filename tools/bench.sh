@@ -41,11 +41,13 @@
 #                nodes of their own; far: aliens drawn by the graphics card
 #                with no nodes (see "As built by package N2")
 #
-# Views: door (the player where they come in, the whole room in front of
-# them), stand (on the DJ stand's apron, looking out over the crowd), floor
-# (in the middle of the dance floor, in the thick of them), walk (from the
-# door straight into the crowd for three seconds while it is measured: the
-# guests step aside, and far ones come near as the player passes).
+# Views: door (the player where they come in: since iteration 8 the lobby,
+# the hall through the arch in front of them), lobby (the same, by name: in a
+# checkout of the old room, its door), stand (on the DJ stand's front,
+# looking out over the crowd), floor (in the thick of the dance floor), walk
+# (from where they come in straight on for three seconds while it is
+# measured: since iteration 8 down the runway, the guests either side). The
+# stand, the floor and the lobby are each checkout's own (`place_for`).
 #
 # The machine may be shared: say how busy it was (the load is printed and
 # recorded) and compare only runs made side by side.
@@ -72,7 +74,7 @@ while [[ $# -gt 0 ]]; do
 		--against) against="$(realpath "$2")"; shift 2 ;;
 		--record) record="$2"; shift 2 ;;
 		--with) with+=(--arg "$2"); shift 2 ;;
-		-h | --help) sed -n '2,49p' "$0"; exit 0 ;;
+		-h | --help) sed -n '2,53p' "$0"; exit 0 ;;
 		*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 done
@@ -82,20 +84,31 @@ here="$PWD"
 results="$(mktemp -d "${TMPDIR:-/tmp}/bench.XXXXXX")"
 trap 'rm -rf "$results"' EXIT
 
+# Where each view stands the player, in the checkout given: by the place's
+# name in a checkout whose dev/rave.gd knows places by name (iteration 8's
+# layout and after), by its numbers in the room before it. A checkout of the
+# old room has no lobby: its lobby is where the player came in (the door).
 place_for() {
-	case "$1" in
+	local view="$1" tree="$2" named=""
+	grep -q '"lobby": Vector4' "$tree/dev/rave.gd" 2>/dev/null && named=1
+	case "$view" in
 		door) ;;
-		stand) echo "--arg rave-place=1.2,1.3,-6.7,180" ;;
-		floor) echo "--arg rave-place=0,0,2.5,0" ;;
+		lobby) [[ -n "$named" ]] && echo "--arg rave-place=lobby" ;;
+		stand)
+			if [[ -n "$named" ]]; then echo "--arg rave-place=stand"
+			else echo "--arg rave-place=1.2,1.3,-6.7,180"; fi ;;
+		floor)
+			if [[ -n "$named" ]]; then echo "--arg rave-place=floor"
+			else echo "--arg rave-place=0,0,2.5,0"; fi ;;
 		walk) echo "--input $((warm + 20)):move_forward+,$((warm + 200)):move_forward-" ;;
-		*) echo "no view called $1" >&2; return 1 ;;
+		*) echo "no view called $view" >&2; return 1 ;;
 	esac
 }
 
 # One run in one checkout. Writes its numbers to $results/<tag>.<view>.<count>.<round>.
 run_one() {
 	local tree="$1" tag="$2" view="$3" count="$4" round="$5" place out code
-	place="$(place_for "$view")" || exit 2
+	place="$(place_for "$view" "$tree")" || exit 2
 	out="$tree/.shots/rave_bench.txt"
 	rm -f "$out"
 	# shellcheck disable=SC2086

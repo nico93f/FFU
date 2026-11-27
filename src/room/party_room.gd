@@ -118,7 +118,7 @@ const SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 10.5)
 const STUDIO_FRONT: Rect2 = Rect2(-6.4, 0.0, 12.8, 3.8)
 ## The lobby's floor in front of the studio's window that the guests leave
 ## free (x and z), so that the window looks out over the lobby at the party.
-const STUDIO_VIEW: Rect2 = Rect2(-7.0, 10.6, 14.0, 2.4)
+const STUDIO_VIEW: Rect2 = Rect2(-9.0, 10.6, 18.0, 2.4)
 
 ## The place kept for the mixer (iteration 8, the user's word: cartridges
 ## carried from the studio will be plugged into one device on the stand, a
@@ -219,6 +219,9 @@ var ceiling: Node3D
 var lobby_ceiling: Node3D
 
 var _neon: Array[StandardMaterial3D] = []
+## The lobby's own weight, kept through the party's low-gravity moment.
+var _lobby_weight: Area3D
+var _weight: float = Gravity.NORMAL
 
 
 func _init() -> void:
@@ -266,11 +269,22 @@ func _init() -> void:
 
 func _enter_tree() -> void:
 	# Where everything turns and what nothing leaves while the world is
-	# weightless, and how high the floor is under what floats: the hall and
-	# the lobby both; the studio keeps its weight.
+	# weightless, and how high the floor is under what floats: the hall. The
+	# lobby keeps its weight (`_lobby_weight`), as the studio does.
 	Liftoff.center = DANCE_FLOOR_CENTER
-	Liftoff.room = HALL.merge(LOBBY)
+	Liftoff.room = HALL
 	Liftoff.ground = PartyRoom.ground
+
+
+func _physics_process(_delta: float) -> void:
+	# The low-gravity moment is the party's: in the lobby things keep the
+	# weight the world had before it, and follow the world's otherwise.
+	if Liftoff.phase == Liftoff.Phase.OFF or Liftoff.phase == Liftoff.Phase.READY:
+		_weight = Gravity.level
+	elif Liftoff.phase == Liftoff.Phase.DOWN:
+		_weight = maxf(Gravity.level, Gravity.wanted)
+	var usual: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+	_lobby_weight.gravity = usual * _weight
 
 
 func _exit_tree() -> void:
@@ -334,16 +348,18 @@ static func aisles() -> Array[PackedVector2Array]:
 
 
 ## Whether a point is inside the building's two rooms (the hall or the
-## lobby, or the arch between them), above the floor: not the studio.
+## lobby, or the wall between them, which is solid but for the arch and the
+## glass: what is in it is in the arch or touching a face), above the floor:
+## not the studio.
 static func indoors(point: Vector3) -> bool:
 	if HALL.has_point(point) or LOBBY.has_point(point):
 		return true
 	return (
-		absf(point.x) < ARCH_HALF
+		absf(point.x) < LOBBY_HALF_WIDTH
 		and point.z >= HALL_END - 0.01
 		and point.z <= LOBBY_START + 0.01
 		and point.y >= 0.0
-		and point.y < ARCH_HEIGHT
+		and point.y < LOBBY_HEIGHT
 	)
 
 
@@ -471,14 +487,27 @@ func _build_lobby() -> void:
 	for x: float in [-11.5, -4.5, 4.5, 11.5]:
 		var lamp: OmniLight3D = OmniLight3D.new()
 		lamp.light_color = LOBBY_LAMP
-		lamp.light_energy = 2.2
-		lamp.omni_range = 7.0
+		lamp.light_energy = 3.0
+		lamp.omni_range = 8.0
 		lamp.omni_attenuation = 1.2
 		lamp.position = Vector3(x, LOBBY_HEIGHT - 0.5, middle)
 		add_child(lamp)
 		var shade: MeshInstance3D = Shapes.cylinder(0.32, 0.12, Shapes.paint(LOBBY_LAMP, 1.6, 0.6))
 		shade.position = Vector3(x, LOBBY_HEIGHT - 0.06, middle)
 		add_child(shade)
+	_lobby_weight = Area3D.new()
+	_lobby_weight.gravity_space_override = Area3D.SPACE_OVERRIDE_REPLACE
+	_lobby_weight.gravity_direction = Vector3.DOWN
+	_lobby_weight.collision_layer = 0
+	_lobby_weight.collision_mask = Layers.PLAYER | Layers.THINGS | Layers.GUESTS
+	_lobby_weight.monitorable = false
+	var air: BoxShape3D = BoxShape3D.new()
+	air.size = Vector3(LOBBY_HALF_WIDTH * 2.0, LOBBY_HEIGHT, depth)
+	var air_shape: CollisionShape3D = CollisionShape3D.new()
+	air_shape.shape = air
+	air_shape.position = Vector3(0.0, LOBBY_HEIGHT / 2.0, middle)
+	_lobby_weight.add_child(air_shape)
+	add_child(_lobby_weight)
 	var clearer: FogVolume = FogVolume.new()
 	clearer.size = Vector3(LOBBY_HALF_WIDTH * 2.0, LOBBY_HEIGHT, depth)
 	clearer.position = Vector3(0.0, LOBBY_HEIGHT / 2.0, middle)

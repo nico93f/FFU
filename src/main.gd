@@ -124,6 +124,7 @@ func _ready() -> void:
 	# Nobody is dropped into the studio or the lobby: neither is the party.
 	sandbox.guests_kept_out = func(point: Vector3) -> bool:
 		return studio.contains(point) or PartyRoom.in_lobby(point)
+	sandbox.effects_kept_out = studio.contains
 	add_child(sandbox)
 
 	cartridges = Cartridges.new(player)

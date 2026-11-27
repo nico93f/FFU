@@ -25,10 +25,9 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 	check(_main.focused == null, "too far away from anything to focus on it")
 
 	# Walk up to it from behind, where its player stands, from out of reach
-	# on the stand: the camera turned to it, as a person turns it.
-	# (Not from straight behind, where the lead keyboard of the second row
-	# is played from.)
-	_main.player.global_position = _keyboard.global_transform * Vector3(-1.3, 0.0, 2.7)
+	# on the stand: the camera turned to it, as a person turns it. (From the
+	# side away from the booth, which is in reach behind the mixer.)
+	_main.player.global_position = _keyboard.global_transform * Vector3(1.3, 0.0, 2.7)
 	_main.rig.yaw = _keyboard.global_rotation.y
 	await get_tree().process_frame
 	check(_main.nearest_in_reach() == null, "a few steps away it is out of reach")

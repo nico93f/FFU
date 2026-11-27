@@ -197,6 +197,9 @@ var dress: ItemRanges = ItemRanges.party()
 ## they move: the plain odds, and no dancing (`DanceRanges.still`).
 var lobby_dress: ItemRanges = ItemRanges.new()
 var lobby_moves: DanceRanges = DanceRanges.still()
+## How many it makes when it enters the tree, unless it was populated before
+## or the command line says (`--aliens=N`).
+var guests: int = COUNT
 ## Whom they notice. Found by itself if nobody says.
 var player: Node3D = null
 ## What is added to every alien's glow right now.
@@ -245,7 +248,7 @@ var _dice: RandomNumberGenerator = RandomNumberGenerator.new()
 func _ready() -> void:
 	if _populated:
 		return
-	var count: int = COUNT
+	var count: int = guests
 	var from_seed: int = randi() % 1000000
 	var given: bool = false
 	var cast: PackedInt32Array = PackedInt32Array()
@@ -889,7 +892,8 @@ func _on_liftoff() -> void:
 	order.sort_custom(by_distance)
 	_faking.clear()
 	for alien: Alien in order:
-		if alien.mode == Alien.Mode.HELD:
+		# Held, or somewhere that keeps its weight (the lobby): not lifted.
+		if alien.mode == Alien.Mode.HELD or not Liftoff.lifts(to_global(alien.home) + Vector3.UP):
 			continue
 		var height: float = maxf(Liftoff.height(_dice.randf()), alien.tall * 0.5 + 0.5)
 		var speed: Vector3 = Vector3(

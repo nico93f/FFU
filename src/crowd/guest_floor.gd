@@ -20,6 +20,9 @@ const FLOOR_SHARE: float = 0.75
 const GROUP_SIZE: Vector2i = Vector2i(2, 5)
 const GROUP_RADIUS: Vector2 = Vector2(0.55, 0.8)
 const GROUPS_APART: float = 3.2
+## A guest who comes in late looks for a spot this far round where it lands
+## first (metres).
+const FIND_NEAR: float = 6.0
 ## How many groups are tried before the lobby is given up as full.
 const GATHER_TRIES: int = 6000
 
@@ -34,6 +37,9 @@ var lobby_most: int = 0
 ## For each spot the last `spots` gave, the middle of the group in the lobby
 ## it stands in (x and z, at y 0), or `Vector3.INF` for a guest who dances.
 var gathered: Array[Vector3] = []
+## How far apart the dancers on the dance floor stand, as the last `spots`
+## spread them: `Crowd.ELBOW_ROOM`, or less when the floor is full.
+var packed: float = Crowd.ELBOW_ROOM
 ## What is not floor to stand on. No spot is nearer to any of it than
 ## `keep_off`, and nobody steps aside into it.
 var keep_out: Array[Rect2] = []
@@ -114,6 +120,7 @@ func counts(count: int) -> Vector3i:
 func spots(count: int, rng: RandomNumberGenerator) -> Array[Vector3]:
 	var found: Array[Vector3] = []
 	var shares: Vector3i = counts(count)
+	packed = minf(Crowd.ELBOW_ROOM, sqrt(floor_area.get_area() / maxf(shares.x, 1.0)) * 0.75)
 	_scatter(found, shares.x, floor_area, shares.x, rng)
 	_scatter(found, shares.y, hall, shares.x + shares.y, rng)
 	gathered.clear()
@@ -131,22 +138,30 @@ static func facing(spot: Vector3, middle: Vector3) -> float:
 
 
 ## A free spot for a guest who comes in late, among `others`: on the dance
-## floor, the nearest such to `near`; or in the hall if the floor has no
-## room; or, failing everything, anywhere off what is not floor.
+## floor, the nearest such to `near`, as close to the others as the dancers
+## there stand (`packed`); or in the hall if the floor has no room, with
+## elbow room; or, failing everything, anywhere off what is not floor. Spots
+## within `FIND_NEAR` of `near` come first, so that a guest dropped in walks a
+## few steps, not across the hall.
 func free_spot(near: Vector3, others: Array[Alien], rng: RandomNumberGenerator) -> Vector3:
-	for area: Rect2 in [floor_area, hall]:
-		var best: Vector3 = Vector3.INF
-		for attempt: int in 160:
-			var spot: Vector3 = _somewhere(area, rng)
-			if not fits(spot, others, Crowd.ELBOW_ROOM):
-				continue
-			if (
-				best == Vector3.INF
-				or spot.distance_squared_to(near) < best.distance_squared_to(near)
-			):
-				best = spot
-		if best != Vector3.INF:
-			return best
+	var flat: Vector3 = Vector3(near.x, 0.0, near.z)
+	for reach: float in [FIND_NEAR, INF]:
+		for area: Rect2 in [floor_area, hall]:
+			var gap: float = packed if area == floor_area else Crowd.ELBOW_ROOM
+			var best: Vector3 = Vector3.INF
+			for attempt: int in 160:
+				var spot: Vector3 = (
+					_round(flat, area, rng) if reach < INF else _somewhere(area, rng)
+				)
+				if spot.distance_to(flat) > reach or not fits(spot, others, gap):
+					continue
+				if (
+					best == Vector3.INF
+					or spot.distance_squared_to(flat) < best.distance_squared_to(flat)
+				):
+					best = spot
+			if best != Vector3.INF:
+				return best
 	for gap: float in [Crowd.ELBOW_ROOM * 0.7, Crowd.ELBOW_ROOM * 0.4, 0.0]:
 		for attempt: int in 160:
 			var spot: Vector3 = _somewhere(hall, rng)
@@ -244,6 +259,17 @@ func _gather(found: Array[Vector3], how_many: int, rng: RandomNumberGenerator) -
 			gathered.append(middle)
 		left -= size
 		tries = 0
+
+
+## A point of `area` within `FIND_NEAR` of `near`.
+func _round(near: Vector3, area: Rect2, rng: RandomNumberGenerator) -> Vector3:
+	var angle: float = rng.randf() * TAU
+	var out: float = sqrt(rng.randf()) * FIND_NEAR
+	return Vector3(
+		clampf(near.x + cos(angle) * out, area.position.x, area.end.x),
+		0.0,
+		clampf(near.z + sin(angle) * out, area.position.y, area.end.y)
+	)
 
 
 func _somewhere(area: Rect2, rng: RandomNumberGenerator) -> Vector3:

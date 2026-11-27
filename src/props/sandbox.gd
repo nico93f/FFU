@@ -103,8 +103,12 @@ var start: Array[Array] = START
 ## of the two. Whoever makes the sandbox says, before it enters the tree.
 var ground: Callable = Callable()
 ## Whether guests are kept out of where a point of the world is (the
-## studio): a function of the point. Not valid: nowhere.
+## studio, the lobby): a function of the point. Not valid: nowhere.
 var guests_kept_out: Callable = Callable()
+## Whether Q and Z hold nothing where a point of the world is (the studio,
+## where the laptop's effects are out of reach, `Deck.out_of_reach`): a
+## function of the point, for the hints. Not valid: nowhere.
+var effects_kept_out: Callable = Callable()
 ## The cartridges, if there are any: C drops random finds in, and putting
 ## everything back puts them back on their shelf. Whoever makes the sandbox
 ## says.
@@ -264,6 +268,7 @@ func hint() -> String:
 		guests = "Y  no more aliens"
 	elif _guests_kept_out():
 		guests = "Y  no aliens in here"
+	if effects_kept_out.is_valid() and effects_kept_out.call(player.global_position):
 		held = ""
 	var finds: String = "      C  cartridges" if cartridges != null else ""
 	return (

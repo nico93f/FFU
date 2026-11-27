@@ -37,7 +37,7 @@ func test_walking_up_to_the_laptop_the_camera_shows_the_whole_party() -> void:
 		PartyRoom.DANCE_FLOOR_CENTER,
 		PartyRoom.DANCE_FLOOR_CENTER + Vector3(-4.0, 0.0, 2.0),
 		PartyRoom.DANCE_FLOOR_CENTER + Vector3(3.0, 0.0, -3.0),
-		PartyRoom.BOOTH_POSITION,
+		PartyRoom.MIXER_AT,
 	]:
 		check(
 			_in_picture(point + Vector3(0.0, 1.0, 0.0)), "the party is in the picture: %s" % point

@@ -175,7 +175,12 @@ func test_an_alien_is_grabbed_carried_thrown_and_goes_back() -> void:
 
 
 func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void:
-	await _start()
+	# A crowd small enough that every guest is near, built and run as itself:
+	# far ones float on the graphics card (`test_the_far_crowd.gd`).
+	await _start(3, NearAndFar.NEAR_MOST - 8)
+	# In the hall, where the party is: the lobby keeps its weight.
+	_player.global_position = Vector3(0.0, 0.0, PartyRoom.HALL_END - 3.0)
+	await _physics(5)
 	var chair: Thing = _put(&"chair", 2.5)
 	var things: Array[Thing] = _sandbox.pool.things.duplicate()
 	var pushes: Array[int] = [0]
@@ -194,7 +199,7 @@ func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void
 		if _player.global_position.y < 0.7 or chair.global_position.y < 0.9:
 			return false
 		for alien: Alien in _crowd.aliens:
-			if alien.global_position.y < 0.3:
+			if _lifted(alien) and alien.global_position.y < 0.3:
 				return false
 		return true
 	var outside: Array[String] = []
@@ -206,6 +211,9 @@ func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void
 	check(_player.global_position.y > 0.7, "the player floats (%s)" % _player.global_position.y)
 	check(chair.global_position.y > 0.9, "a chair floats (%s)" % chair.global_position.y)
 	for alien: Alien in _crowd.aliens:
+		if not _lifted(alien):
+			check(alien.on_its_feet(), "a guest in the lobby keeps its weight")
+			continue
 		check(alien.global_position.y > 0.3, "an alien floats (%s)" % alien.global_position.y)
 		check(alien.airborne, "with nothing under its feet")
 
@@ -363,7 +371,8 @@ func test_the_player_turns_see_through_when_the_camera_is_pushed_into_them() -> 
 	await _start()
 	near(_player.body.fade, 1.0, 0.001, "in the open the player is all there")
 	# Their back to the wall: the camera has nowhere to go but their head.
-	_player.global_position = Vector3(0.0, 0.0, PartyRoom.HALF_DEPTH - 0.45)
+	var beside: float = PartyRoom.STUDIO_FRONT.end.x + 1.6
+	_player.global_position = Vector3(beside, 0.0, PartyRoom.LOBBY_END - 0.45)
 	await _until(func() -> bool: return _player.body.fade < 0.6)
 	check(_player.body.fade < 0.6, "against a wall they turn see-through (%s)" % _player.body.fade)
 	_player.global_position = PartyRoom.SPAWN_POSITION
@@ -434,14 +443,15 @@ func _put(id: StringName, ahead: float = 1.1) -> Thing:
 	return _sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
 
 
-## Inside the room, and not inside the stand or a ramp.
+## Whether the low-gravity moment lifts an alien: in the hall, not the lobby.
+func _lifted(alien: Alien) -> bool:
+	return Liftoff.lifts(alien.home + Vector3.UP)
+
+
+## Inside the hall or the lobby, and not inside the stand or a ramp.
 func _in_the_room(at: Vector3) -> bool:
-	return (
-		absf(at.x) < PartyRoom.HALF_WIDTH
-		and absf(at.z) < PartyRoom.HALF_DEPTH
-		and at.y > PartyRoom.ground(at.x, at.z) - 0.05
-		and at.y < PartyRoom.HEIGHT
-	)
+	var level: Vector3 = Vector3(at.x, maxf(at.y, 0.0), at.z)
+	return PartyRoom.indoors(level) and at.y > PartyRoom.ground(at.x, at.z) - 0.05
 
 
 ## Whoever is outside the room right now is written down, once, with where
