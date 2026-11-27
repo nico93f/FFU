@@ -69,6 +69,12 @@ extends Node
 ##   `tools/render.sh`). `rave-cartridges=no-new-keyboards` takes the
 ##   party's bass and lead keyboards away, `rave-cartridges=no-slots` hides
 ##   every slot: for measuring what those cost.
+## - `rave-rack=demo`: the rack holds a small song of found cartridges
+##   (`Rack.fill_demo`); `rave-rack=play` holds it and plays it from the top;
+##   `rave-rack=play:3` from section 4; `rave-rack=none` takes the rack away
+##   (for measuring what it costs).
+## - `rave-rack-song=PATH`: write what the rack holds, as a song of sections,
+##   to PATH (for `tools/render.sh --song PATH`).
 ##
 ## The player is driven with `--input` as in the game.
 
@@ -83,6 +89,8 @@ const VIEWS: Dictionary[String, Array] = {
 	"plan": [Vector3(0.0, 46.0, 0.01), Vector3(0.0, 0.0, 0.0)],
 	"studio": [Vector3(1.0, 2.2, 20.0), Vector3(0.0, 1.3, 9.0)],
 	"window": [Vector3(-3.0, 2.0, 7.4), Vector3(0.0, 1.5, 15.0)],
+	"rack": [Vector3(-7.9, 2.9, -7.9), Vector3(-8.9, 2.75, -12.5)],
+	"rackfloor": [Vector3(0.5, 2.3, -2.4), Vector3(-8.9, 3.1, -12.5)],
 }
 const OUT: String = "res://.shots/rave_measure.txt"
 
@@ -206,6 +214,10 @@ func _ready() -> void:
 				_cues.append([value.to_int(), "rave-finds", "", 0.0])
 			"rave-cartridges":
 				_cues.append([2, "rave-cartridges", value, 0.0])
+			"rave-rack":
+				_cues.append([3, "rave-rack", value, 0.0])
+			"rave-rack-song":
+				_cues.append([5, "rave-rack-song", value, 0.0])
 			"rave-studio-song":
 				var studio: SongPlayer = (_game.get("studio") as Studio).music
 				studio.open_song(value)
@@ -249,6 +261,12 @@ func _process(_delta: float) -> void:
 				_sandbox.new_cartridges()
 			"rave-cartridges":
 				_cartridges_for_measuring(cue[2])
+			"rave-rack":
+				_rack(cue[2])
+			"rave-rack-song":
+				var file: FileAccess = FileAccess.open(cue[2], FileAccess.WRITE)
+				if file != null:
+					file.store_string((_game.get("rack") as Rack).sections_text())
 			"rave-knock":
 				for alien: Alien in _crowd.aliens:
 					var away: Vector3 = Vector3(
@@ -303,6 +321,19 @@ func _place_player(cue: PackedStringArray) -> void:
 		var at: Vector3 = player.global_position + ahead
 		at.y += -kind.bounds.position.y + 0.01
 		_sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
+
+
+## The rack filled with the demo song, maybe playing; or taken away.
+func _rack(how: String) -> void:
+	var rack: Rack = _game.get("rack")
+	if how == "none":
+		_game.get("gear").erase(rack)
+		rack.queue_free()
+		return
+	rack.fill_demo()
+	if how.begins_with("play"):
+		var pieces: PackedStringArray = how.split(":")
+		rack.transport.launch(pieces[1].to_int() if pieces.size() > 1 else 0)
 
 
 ## Fewer cartridges, no labels, or more cartridges, for measuring.
@@ -477,6 +508,7 @@ func _measure_frame() -> void:
 		"bodies lent: %d, of them loose: %d" % [_crowd.bodies_lent(), _crowd.bodies_loose()],
 		"things: %d, awake: %d" % [_sandbox.pool.things.size(), _awake()],
 		_cartridge_line(),
+		"the rack's lights: %.3f ms" % (RackBody.spent_usec / 1000.0 / _frames),
 		"gravity: %.2f%s" % [Gravity.level, " (lift-off)" if Liftoff.up else ""],
 		"draw calls: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"objects drawn: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
@@ -505,6 +537,7 @@ func _measure_frame() -> void:
 	if story != null:
 		story.store_string("\n".join(_history) + "\n")
 	_frames = 0
+	RackBody.spent_usec = 0
 	_ran = 0
 	_spent = 0
 	_spent_physics = 0

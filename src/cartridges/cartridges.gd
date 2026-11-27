@@ -97,7 +97,7 @@ func _process(_delta: float) -> void:
 		held = null
 	for slot: GearSlot in slots():
 		var near: bool = slot.mouth().distance_to(player.global_position) < BECKON_FROM
-		slot.beckoning = held != null and near and slot.accepts(held)
+		slot.beckoning = held != null and near and slot.would_take(held)
 
 
 ## Follow what left the hands: the nearest slot that would catch it does.
@@ -140,15 +140,22 @@ func slots() -> Array[GearSlot]:
 
 
 ## Put the shelf's cartridges where they belong (every found one and every
-## one of the player's), asleep, and fill the crate.
-func stock() -> void:
+## one of the player's), asleep, and fill the crate. Those `kept` where they
+## are (in the rack) are not put on the shelf again.
+func stock(kept: Array[CartridgeThing] = []) -> void:
 	var own: Array[Cartridge] = []
 	for cartridge: Cartridge in Cartridge.library(PackedStringArray([Cartridge.save_dir])):
 		if cartridge.author != Cartridge.FOUND:
 			own.append(cartridge)
 	own.sort_custom(_in_order)
+	var elsewhere: Dictionary[String, bool] = {}
+	for thing: CartridgeThing in kept:
+		if thing.cartridge != null:
+			elsewhere[thing.cartridge.path] = true
 	var homes: Dictionary[Cartridge, Transform3D] = shelf.homes(found, own)
 	for cartridge: Cartridge in homes:
+		if elsewhere.has(cartridge.path):
+			continue
 		var thing: CartridgeThing = pool.take_cartridge(cartridge, homes[cartridge])
 		thing.home = homes[cartridge]
 	box.fill()
@@ -166,16 +173,24 @@ func settle() -> void:
 ## Everything back: every cartridge out of the slots and on the shelf where
 ## it belongs, those of the player's written since the start among them,
 ## the crate full, and what the sandbox dropped in gone. The instruments
-## keep what was poured into them.
+## keep what was poured into them. What is in a slot that keeps it (the
+## rack's) stays there.
 func put_back() -> void:
 	preview.stop()
+	var kept: Array[CartridgeThing] = []
 	for slot: GearSlot in slots():
-		if slot.docked != null:
+		if slot.docked == null:
+			continue
+		if slot.keeps:
+			kept.append(slot.docked)
+		else:
 			slot.let_out(slot.docked)
 	_flying.clear()
-	pool.clear()
+	for thing: CartridgeThing in pool.cartridges():
+		if not thing in kept:
+			pool.park(thing)
 	box.forget()
-	stock()
+	stock(kept)
 
 
 ## A few random found cartridges, all of one genre, that play well together

@@ -22,6 +22,11 @@ extends Node
 ##
 ## Docs: "As built by package D" in docs/specs/05-cartridges.md.
 
+## The spin-back has been let go of and the song is about to start again
+## from the top (a stop and a start in this frame): whatever arranges the
+## song (the rack) can set itself for the drop first.
+signal restarting
+
 ## The effects, in the order of the keys: 1 to 9, 0, minus.
 const IDS: Array[StringName] = [
 	&"lows",
@@ -129,6 +134,7 @@ func _process(delta: float) -> void:
 		Music.set_param(PARAMS[index], 1.0 if on else 0.0)
 		if effect == REWIND and not on and Music.playing:
 			# The tune drops again from the top, on the one.
+			restarting.emit()
 			Music.set_playing(false)
 			Music.set_playing(true)
 	_close_filter(delta)
