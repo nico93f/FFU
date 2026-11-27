@@ -16,11 +16,15 @@ extends Node3D
 ## song plays (`CartridgeSlot.pour_on_bar`, A's handover): it drops in on the
 ## one. With no `music` the slot only holds it, and says so with its signals
 ## (a rack decides itself when to pour). An empty cartridge pours nothing;
-## `write` then captures what that player holds into it, once and for ever,
-## saved as a file of the player's, and `rename` names it. On an instrument
+## `write` then captures what that player holds into it, saved as a file
+## of the player's, and `rename` names it. On an instrument
 ## the name is typed on the computer keyboard right after WRITE
 ## (`start_naming`, `type_key`, `finish_naming`), shown on the screen
-## (`draw`) and on the cartridge as it is typed.
+## (`draw`) and on the cartridge as it is typed. A written cartridge in the
+## slot, poured in and changed on the instrument, is saved by `write` too
+## (iteration 7, package H): back onto itself if it is the player's own, or,
+## if it was found, as the player's own copy named after it ("Night bus:
+## switch bass, mine"), which the cartridge in the slot holds from then on.
 ##
 ## Taking it out is grabbing it, on foot, as anything else is grabbed: the
 ## song stays as it is (`let_out`). A cartridge in the slot is a frozen
@@ -77,6 +81,9 @@ const NAMING_HINT: String = "type its name      Backspace  rub out      Enter  k
 ## How long the screen talks about what went in.
 const BLANK_SAYS_MSEC: int = 3500
 const IN_SAYS_MSEC: int = 1600
+const SAVED_SAYS_MSEC: int = 2500
+## What a found cartridge's copy is called: after it, as the player's.
+const MINE: String = "%s, mine"
 
 ## The kinds of cartridge that go in (`Cartridge.DRUMS`, `BASS`...); empty is
 ## every kind.
@@ -111,6 +118,10 @@ var pending: int = -1
 var poured_at: int = -1000000
 var went_in_at: int = -1000000
 var refused_at: int = -1000000
+## When what is in it was last saved (`write` of a written one), and what the
+## screen says about it then.
+var saved_at: int = -1000000
+var saved_as: String = ""
 ## A cartridge in the player's hands near it, which it would take: it
 ## beckons. Set by `Cartridges`.
 var beckoning: bool = false
@@ -341,12 +352,18 @@ func eject() -> void:
 ## Write what the song player holds into the empty cartridge in the slot:
 ## the kind it is written as is `writes_as`'s, or the one kind the slot
 ## takes. It is saved at once as a file of the player's
-## (`Cartridge.save_dir`) under a name to begin with ("My bass 3"), looks
-## the part from now on, and never writes again. Returns it, or null if
-## there is no empty one in the slot or nothing to write from.
+## (`Cartridge.save_dir`) under a name to begin with ("My bass 3"), and
+## looks the part from now on. Returns it, or null if there is no cartridge
+## in the slot or nothing to write from.
+##
+## With a written cartridge in the slot, what the song player holds of its
+## kind now is saved instead (`_save`): onto it, if it is the player's own,
+## or as the player's own copy of a found one. Not while it is still pouring.
 func write() -> Cartridge:
-	if docked == null or not docked.is_blank() or music == null:
+	if docked == null or music == null:
 		return null
+	if not docked.is_blank():
+		return _save(docked.cartridge)
 	var kind: StringName = _writes_kind()
 	if kind == &"":
 		return null
@@ -362,6 +379,51 @@ func write() -> Cartridge:
 	poured_at = Time.get_ticks_msec()
 	written.emit(made)
 	return made
+
+
+## Save what the song player holds of a cartridge's kind: onto the
+## cartridge itself (its file written again) if it is the player's own; if
+## it was found, as a new cartridge of the player's named after it
+## (`MINE`), which the cartridge in the slot holds from now on, off the
+## found one's place on the shelf. Null if it is still pouring.
+func _save(old: Cartridge) -> Cartridge:
+	if old == null or is_pouring():
+		return null
+	var mine: bool = old.author != Cartridge.FOUND
+	var title: String = old.name if mine else mine_name(old.name)
+	var author: String = old.author if mine else Cartridge.PLAYER
+	var made: Cartridge = CartridgeSlot.new(music).capture(old.kind, title, author, old.genre)
+	if made == null:
+		return null
+	made.changes = old.changes
+	var target: String = old.path if mine and not old.path.is_empty() else ""
+	if target.is_empty():
+		target = Cartridge.free_path(title, Cartridge.save_dir)
+	if made.save_file(target) != OK:
+		push_warning("could not write a cartridge to %s" % target)
+	docked.hold_cartridge(made)
+	if not mine:
+		docked.home = Transform3D(Basis.IDENTITY, Vector3.INF)
+	docked.global_transform = global_transform * _seat(docked)
+	_jolt = 1.0
+	saved_at = Time.get_ticks_msec()
+	saved_as = "SAVED" if mine else "SAVED AS YOURS"
+	written.emit(made)
+	return made
+
+
+## The name of the player's copy of a found cartridge: "Night bus: switch
+## bass, mine", or "..., mine 2" if the player has one of that name already.
+static func mine_name(found_name: String) -> String:
+	var taken: Dictionary[String, bool] = {}
+	for own: Cartridge in Cartridge.library(PackedStringArray([Cartridge.save_dir])):
+		taken[own.name] = true
+	var title: String = MINE % found_name
+	var number: int = 2
+	while taken.has(title):
+		title = "%s %d" % [MINE % found_name, number]
+		number += 1
+	return title
 
 
 ## Give the cartridge in the slot, written a moment ago, its name: its file
@@ -441,6 +503,9 @@ func draw_banner(on: CanvasItem, rect: Rect2, big: int, small: int) -> void:
 		tint = Color.WHITE
 	elif is_pouring():
 		line = "drops in on the one"
+	elif now - saved_at < SAVED_SAYS_MSEC:
+		line = saved_as
+		tint = Gear.RECORD
 	elif now - poured_at < IN_SAYS_MSEC:
 		line = "IN"
 		tint = CartridgeKinds.color_of(docked.cartridge.kind)
@@ -740,7 +805,9 @@ func _light_up() -> void:
 	GearLook.light(_light, tint, glow * 0.8)
 	if write_button != null:
 		var blank: bool = docked != null and docked.is_blank()
-		write_button.light(Gear.RECORD, 0.9 + 1.6 * breath if blank else 0.12)
+		# A written one in it can be saved: lit, but not calling.
+		var glow_write: float = 0.45 if docked != null and music != null else 0.12
+		write_button.light(Gear.RECORD, 0.9 + 1.6 * breath if blank else glow_write)
 
 
 ## Whether a cartridge this remembers is still in the room. (A `Variant`: a

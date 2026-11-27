@@ -13,7 +13,7 @@ extends Node3D
 ##   they come down now.
 ## - `Controls.NEXT_SONG` (N): the next song of the one list of songs
 ##   (`songs`, a `SongList`: the shipped songs, the song factory's, the
-##   player's own), round and round, into both rooms (`play_song`). The key
+##   player's own), round and round, into the party (`play_song`). The key
 ##   left of 1 opens the same list to pick one (`SongPicker`, `Main`).
 ## - `Controls.NEW_ALIEN` (Y): another random guest drops in in front of
 ##   the player, finds itself a free spot on the dance floor, walks there and
@@ -90,7 +90,7 @@ var player: Player
 var crowd: Crowd = null
 ## The list N goes round.
 var songs: SongList = SongList.new()
-## What loads a song of the list into both rooms: a function of its
+## What loads a song of the list into the party: a function of its
 ## `SongList.Entry` that returns whether it could (`Main.play_song`). Not
 ## valid: N loads it into `Music`.
 var play_song: Callable = Callable()

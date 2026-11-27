@@ -79,8 +79,11 @@ func test_hovering_a_cartridge_plays_it_and_moving_off_stops_it() -> void:
 	await _until(func() -> bool: return _preview.plays(rhodes.cartridge))
 	check(_preview.plays(rhodes.cartridge), "a moment later it plays")
 	check(_preview.player != null and _preview.player.playing, "its own song player plays")
-	check(_preview.alone, "alone: the studio's song is stopped")
-	near(_bus_db(), CartridgePreview.ALONE_DB, 0.01, "alone, about as loud as in a song")
+	# (The studio's song is stopped: it plays with the party's, heard
+	# through the glass and under the headphones since package H.)
+	check(not _preview.alone, "with the party's song: the studio's is stopped")
+	eq(_preview.leader, Music, "the party's")
+	near(_bus_db(), CartridgePreview.VOLUME_DB, 0.01, "under it")
 	var keys: int = _preview.player.song.track_index(&"keys")
 	eq(
 		_preview.player.song.tracks[keys].notes.size(),

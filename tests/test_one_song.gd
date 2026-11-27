@@ -1,11 +1,13 @@
 extends GearCase
-## Iteration 6, package I: one list of songs, and the song shared by both
-## rooms. Through the game itself, with a fixed crowd: N and the list over
-## the game (the key left of 1) loading a song into the party and the
-## studio; walking through the door with the song carrying on; only the
-## room the player can hear rendering; the studio going its own way
-## (stopped, changed, a new song) while the party keeps its song; and the
-## song factory's songs read back by every instrument in the studio.
+## Iteration 6, package I: one list of songs; and (since iteration 7's
+## package H) the studio as the player's workbench. Through the game itself,
+## with a fixed crowd: N and the list over the game (the key left of 1)
+## loading a song into the party and not the studio; walking through the
+## door with the party's song carrying on, heard through the glass; only the
+## room the player can hear rendering, and the studio's song woken on the
+## party's bar; the studio's own song (stopped, changed, a new song) while
+## the party keeps its song; and the song factory's songs read back by every
+## instrument in the studio.
 
 const CROWD_SEED: int = 3
 const WALK_FRAMES: int = 900
@@ -75,14 +77,15 @@ func test_one_list_has_the_shipped_the_factory_s_and_the_player_s_songs() -> voi
 	)
 
 
-func test_n_and_the_list_over_the_game_load_a_song_into_both_rooms() -> void:
+func test_n_and_the_list_over_the_game_load_a_song_into_the_party() -> void:
 	await _start()
+	var studio_song: String = _studio.music.song.to_json()
 	check(_main.hud.prompt().contains("N  next song"), "the hints name N")
 	check(_main.hud.prompt().contains("`  pick a song"), "and the key for the list")
 	await _tap(Controls.NEXT_SONG)
 	eq(Music.song.name, "Song A", "N loads the first song of the list into the party")
-	eq(_studio.music.song.name, "Song A", "and into the studio")
-	check(_studio.plays_party_song(), "where it is the party's song")
+	eq(_studio.music.song.to_json(), studio_song, "and not into the studio, which keeps its own")
+	eq(_studio.music.shares, null, "sharing nothing")
 	check(_main.picker.said().contains("SONG A"), "a line over the game says so")
 
 	_key(KEY_QUOTELEFT)
@@ -104,7 +107,7 @@ func test_n_and_the_list_over_the_game_load_a_song_into_both_rooms() -> void:
 	_key(KEY_ENTER)
 	check(not picker.showing, "Enter loads the song and puts the list away")
 	eq(Music.song.name, "Song C", "in the party")
-	eq(_studio.music.song.name, "Song C", "and in the studio")
+	eq(_studio.music.song.to_json(), studio_song, "not in the studio")
 	await _tap(Controls.NEXT_SONG)
 	eq(Music.song.name, "Song A", "N goes on from the song chosen there")
 
@@ -132,36 +135,36 @@ func test_n_and_the_list_over_the_game_load_a_song_into_both_rooms() -> void:
 	_key(KEY_UP)
 	_key(KEY_ENTER)
 	eq(Music.song.name, "Song A", "a song loaded there goes to the party")
-	eq(_studio.music.song.name, "Song A", "and to the studio")
+	eq(_studio.music.song.to_json(), studio_song, "and not to the studio")
 	check(_main.focused == _studio.keyboard, "and the player is still at the keyboard")
 	_key(KEY_ESCAPE)
 
 
-func test_through_the_door_the_song_carries_on_on_one_engine() -> void:
+func test_through_the_door_the_party_plays_on_behind_the_glass() -> void:
 	await _start()
 	await _tap(Controls.NEXT_SONG)
+	var still: Callable = func() -> bool: return _studio.music.resting
+	check(await _until(still), "the studio's song, stopped, rests")
 	var started: float = _seconds()
 	var studio_frames: int = _studio.music.frames_heard
 	var went_back: Array[int] = []
-	var apart: Array[int] = []
 	var count: int = 0
 	var notes: Callable = func() -> void:
 		var now: int = _count(Music)
 		if now < count:
 			went_back.append(now)
 		count = now
-		if _studio.music.step != Music.step:
-			apart.append(Music.step)
 	check(await _walk_to(IN, notes), "into the studio")
-	check(not Music.resting, "the party's engine plays the song for both rooms")
-	check(_studio.music.resting, "the studio's rests")
-	near(_studio.sound.party_share, 1.0, 0.01, "in here it is heard as the studio's own")
-	check(_studio.sound.party_cutoff > StudioSound.CLEAR * 0.9, "and clear")
+	check(not Music.resting, "the party's engine plays on in here")
+	var glass: Callable = func() -> bool:
+		return absf(_studio.sound.party_share - StudioSound.THROUGH_GLASS) < 0.01
+	check(await _until(glass), "heard through the glass, the door shut behind")
+	check(_studio.sound.party_cutoff < StudioSound.GLASS_MUFFLED * 1.5, "muffled")
+	check(_studio.music.resting, "the studio's stopped song renders nothing")
 	await wall_seconds(1.0)
 	check(await _walk_to(OUT, notes), "and back out")
-	eq(went_back, [] as Array[int], "the song never went back: no restart, no jump")
-	eq(apart, [] as Array[int], "the studio showed the party's place all the way")
-	eq(_studio.music.frames_heard, studio_frames, "and its engine rendered nothing")
+	eq(went_back, [] as Array[int], "the party's song never went back: no restart, no jump")
+	eq(_studio.music.frames_heard, studio_frames, "and the studio's engine rendered nothing")
 	# (Not to the step by the clock on the wall: a machine too busy to mix
 	# the audio in time holds the engine back, which is no fault of this.)
 	var expected: float = (_seconds() - started) * TEMPO / 60.0 * Song.STEPS_PER_BEAT
@@ -175,81 +178,41 @@ func test_only_the_room_the_player_can_hear_plays() -> void:
 	await _start()
 	await _tap(Controls.NEXT_SONG)
 	check(await _walk_to(IN), "into the studio")
-	# Something changed in here: the studio's song is its own, two engines.
 	_main.focus(_studio.laptop)
 	_gear = _studio.laptop
 	_main.rig.snap()
 	await _frames(3)
-	_click("tempo:1")
-	check(not _studio.plays_party_song(), "a change makes the studio's song its own")
-	near(_studio.music.song.tempo, TEMPO + 1.0, 0.01, "a beat a minute faster")
-	near(Music.song.tempo, TEMPO, 0.01, "the party's as it was")
-	var rests: Callable = func() -> bool: return Music.resting
-	check(await _until(rests), "with the door shut the party's engine rests")
-	var heard: int = Music.frames_heard
-	var at: float = _seconds()
-	# Where its song was when it began to rest: the engine's last word.
-	var rested_at: int = _count(Music)
-	var steps: Array[int] = []
-	var kicked: Array[bool] = [false]
-	while _seconds() - at < 2.0:
-		await _frames(1)
-		if steps.is_empty() or steps[-1] != Music.step:
-			steps.append(Music.step)
-		kicked[0] = kicked[0] or Music.level(&"kick") > 0.5
-	check(steps.size() > 8, "its song goes on meanwhile, as data: %d steps" % steps.size())
-	check(kicked[0], "the crowd behind the glass still has its kick")
-	var studio_heard: int = _studio.music.frames_heard
+	_click("play")
+	check(_studio.music.playing, "the laptop's PLAY starts the studio's own song")
+	var locked: Callable = func() -> bool: return _studio.music.is_following()
+	check(await _until(locked), "on the party's clock")
+	check(not Music.resting, "with the party playing under it")
 	_key(KEY_ESCAPE)
 	await _frames(2)
-	# Round the sofa the way it came, and out: when the party's engine
-	# wakes, and when its chord, held over every bar, is heard again.
-	# (When the engine woke; when its chord was heard; the first place it
-	# reported, and when.)
-	var woke: Array[float] = [-1.0, -1.0, -1.0, -1.0]
-	var watch: Callable = func() -> void:
-		if woke[0] < 0.0 and not Music.resting:
-			woke[0] = _seconds()
-		if woke[0] >= 0.0 and woke[2] < 0.0 and Music.frames_heard > heard:
-			woke[2] = _count(Music)
-			woke[3] = _seconds()
-		if woke[0] >= 0.0 and woke[1] < 0.0 and Music.frames_heard > heard:
-			if Music.voices(&"keys") >= 3:
-				woke[1] = _seconds()
-	check(await _walk_to(Vector3(LANE, 0.0, BEHIND_SOFA), watch), "away from the laptop")
-	check(await _walk_to(Vector3(LANE, 0.0, IN.z), watch), "round the sofa")
-	check(await _walk_to(OUT, watch), "and out into the party")
-	var awake: Callable = func() -> bool: return not Music.resting and Music.frames_heard > heard
-	check(await _until(awake), "the party's engine wakes as the door opens")
-	check(woke[1] >= 0.0 and woke[1] - woke[0] < 0.6, "its chord sounds at once: %s" % [woke])
-	var rate: float = AudioServer.get_mix_rate()
-	check(
-		Music.frames_heard - heard < (_seconds() - at) * rate * 0.7,
-		"it rendered nothing while nobody heard it"
-	)
-	# Measured on its own first report after it woke, against where it was
-	# when it began to rest: a machine too busy to mix the audio in time
-	# holds every engine back, resting or not.
-	var gone_by: float = (woke[3] - at) * TEMPO / 60.0 * Song.STEPS_PER_BEAT
-	near(woke[2], rested_at + gone_by, NEAR_STEPS, "and its song is where it would have been")
-	check(_studio.music.frames_heard > studio_heard, "the studio's rendered while it was heard")
+	check(await _walk_to(Vector3(LANE, 0.0, BEHIND_SOFA)), "away from the laptop")
+	check(await _walk_to(Vector3(LANE, 0.0, IN.z)), "round the sofa")
+	check(await _walk_to(OUT), "and out into the party")
 	var studio_rests: Callable = func() -> bool: return _studio.music.resting
-	check(await _until(studio_rests), "out here the studio's engine rests")
-	var rested: Array = [_count(_studio.music), _seconds(), _studio.music.frames_heard]
+	check(await _until(studio_rests), "out here, the door shut, the studio's engine rests")
+	check(not Music.resting, "the party's never did")
+	var rested: int = _studio.music.frames_heard
 	await wall_seconds(1.5)
-	var back: Array[float] = [-1.0, -1.0]
-	var watch_studio: Callable = func() -> void:
-		var awake_again: bool = not _studio.music.resting
-		if back[0] < 0.0 and awake_again and _studio.music.frames_heard > rested[2]:
+	eq(_studio.music.frames_heard, rested, "it rendered nothing while nobody heard it")
+	check(_studio.music.playing, "its song still playing, as data")
+	# Back in: where its engine wakes, and where the party is then.
+	var back: Array[int] = [-1, -1]
+	var watch: Callable = func() -> void:
+		var awake: bool = not _studio.music.resting and _studio.music.frames_heard > rested
+		if back[0] < 0 and awake:
 			back[0] = _count(_studio.music)
-			back[1] = _seconds()
-	check(await _walk_to(IN, watch_studio), "back into the studio")
-	check(back[0] >= 0.0, "where its engine wakes")
-	var gone: float = (back[1] - rested[1]) * (TEMPO + 1.0) / 60.0 * Song.STEPS_PER_BEAT
-	near(back[0], rested[0] + gone, NEAR_STEPS, "its own song where it would have been")
+			back[1] = _count(Music)
+	check(await _walk_to(IN, watch), "back into the studio")
+	check(back[0] >= 0, "where its engine wakes")
+	near(back[0], back[1], NEAR_STEPS, "on the party's bar: step for step with it")
+	_studio.music.set_playing(false)
 
 
-func test_the_studio_goes_its_own_way_and_the_party_keeps_its_song() -> void:
+func test_the_studio_is_a_workbench_and_the_party_keeps_its_song() -> void:
 	await _start()
 	await _tap(Controls.NEXT_SONG)
 	var party: String = Music.song.to_json()
@@ -257,24 +220,19 @@ func test_the_studio_goes_its_own_way_and_the_party_keeps_its_song() -> void:
 	_gear = _studio.laptop
 	_main.rig.snap()
 	await _frames(3)
-	eq(_studio.laptop.screen.whose(), "THE PARTY'S SONG", "the laptop says whose song it is")
+	eq(_studio.laptop.screen.whose(), "THE STUDIO'S OWN SONG", "the laptop says whose song it is")
 	_click("play")
-	check(not _studio.music.playing, "PLAY stops the studio: silence in here")
-	check(not _studio.plays_party_song(), "its song is its own now")
+	check(_studio.music.playing, "PLAY starts the studio's own song")
 	check(Music.playing, "while the party's plays on")
-	eq(_studio.laptop.screen.whose(), "THE STUDIO'S OWN SONG", "and the laptop says so")
-	var silent: Callable = func() -> bool: return _studio.sound.party_share < 0.01
-	check(await _until(silent), "the party is not heard in here")
 	_key(KEY_QUOTELEFT)
 	_key(KEY_DOWN)
 	_key(KEY_ENTER)
 	eq(Music.song.name, "Song B", "the list loads a song into the party from in here")
-	check(_studio.plays_party_song(), "and the studio plays it again, the party's")
-	check(_studio.music.playing, "playing")
+	check(_studio.music.song.name != "Song B", "and not into the studio")
+	check(_studio.music.playing, "whose song plays on")
 	party = Music.song.to_json()
 	_click("chord:3")
-	check(not _studio.plays_party_song(), "a chord typed makes the song the studio's own")
-	eq(_studio.music.song.progression.chords, PackedInt32Array([3]), "changed in here")
+	eq(_studio.music.song.progression.chords, PackedInt32Array([3]), "a chord typed in here")
 	eq(Music.song.to_json(), party, "and not in the party")
 	check(_studio.music.playing and Music.playing, "both playing, each its own")
 	_key(KEY_0)
@@ -282,6 +240,7 @@ func test_the_studio_goes_its_own_way_and_the_party_keeps_its_song() -> void:
 	check(_studio.music.song.tracks[0].notes.is_empty(), "the red button: a new, empty song")
 	eq(Music.song.to_json(), party, "the party keeps its song")
 	_key(KEY_ESCAPE)
+	_studio.music.set_playing(false)
 
 
 func test_a_song_of_the_factory_shows_on_every_instrument_in_the_studio() -> void:
@@ -290,11 +249,11 @@ func test_a_song_of_the_factory_shows_on_every_instrument_in_the_studio() -> voi
 	_main.songs.factory_dir = SongList.FACTORY_DIR
 	_main.focus(_studio.laptop)
 	_main.rig.snap()
-	_main.play_song(_main.songs.find(LOOPS.path_join("house-loop/song.json")))
-	await _frames(5)
+	# (Loaded into the studio itself: the list loads into the party only.)
 	var music: SongPlayer = _studio.music
+	music.load_song(SongList.song_of(_main.songs.find(LOOPS.path_join("house-loop/song.json"))))
+	await _frames(5)
 	eq(music.song.name, "House loop", "the house loop made in the studio, in the studio")
-	check(_studio.plays_party_song(), "as the party's song")
 	eq(_studio.laptop.screen.says(), "[Am9] Fmaj9 Dm9 G9", "the laptop: its chords")
 	eq(ChordBook.find(music.song.progression, music.song.key), 5, "Top four, the named one")
 	eq(_studio.lug.groove(), 3, "the Lug: OFFBEAT")
@@ -312,7 +271,7 @@ func test_a_song_of_the_factory_shows_on_every_instrument_in_the_studio() -> voi
 	check(music.follows(_studio.crank.track), "its take follows the chords")
 	eq(_studio.crank.strip.says(1), "6 F", "and its CHORD PROGRESSION")
 
-	_main.play_song(_main.songs.find(LOOPS.path_join("lofi-loop/song.json")))
+	music.load_song(SongList.song_of(_main.songs.find(LOOPS.path_join("lofi-loop/song.json"))))
 	await _frames(5)
 	eq(_studio.laptop.screen.says(), "[Gm9] C9 Fmaj9 Dm9", "the lo-fi loop's chords")
 	eq(ChordBook.find(music.song.progression, music.song.key), 0, "Sunday morning, in F")
@@ -327,7 +286,7 @@ func test_a_song_of_the_factory_shows_on_every_instrument_in_the_studio() -> voi
 	_key(KEY_ESCAPE)
 
 
-func test_the_studio_waits_silent_with_the_song_the_game_started_with() -> void:
+func test_the_studio_waits_empty_and_silent() -> void:
 	# The party's song as the game starts (Neon coast in the game; here one
 	# built in code, as tests do).
 	Music.load_song(_song("Boot"))
@@ -339,30 +298,30 @@ func test_the_studio_waits_silent_with_the_song_the_game_started_with() -> void:
 	_studio = _main.studio
 	await get_tree().process_frame
 	var music: SongPlayer = _studio.music
-	eq(music.song.name, "Boot", "the song the game started with is in the studio too")
-	check(not _studio.plays_party_song(), "as the studio's own")
-	check(not music.playing, "stopped")
-	eq(_studio.laptop.screen.whose(), "THE STUDIO'S OWN SONG", "and the laptop says so")
+	check(music.song.name != "Boot", "the studio does not start with the party's song")
+	check(music.song.tracks.all(func(t: Track) -> bool: return t.notes.is_empty()), "but empty")
+	check(not music.playing, "and stopped")
+	eq(_studio.laptop.screen.whose(), "THE STUDIO'S OWN SONG", "the laptop says whose it is")
 	check(await _walk_to(IN), "walking in the first time")
-	var party_rests: Callable = func() -> bool: return Music.resting
-	check(await _until(party_rests), "with the door shut behind, the party is not heard")
-	check(music.resting, "and the studio's stopped song renders nothing")
+	var still: Callable = func() -> bool: return music.resting
+	check(await _until(still), "the studio's stopped song renders nothing")
+	check(not Music.resting, "and the party's plays on behind the glass")
 	var heard: int = music.frames_heard
 	await wall_seconds(1.0)
-	eq(music.frames_heard, heard, "a second on: not a frame")
-	eq(music.level(&"kick"), 0.0, "silence in the studio")
+	eq(music.frames_heard, heard, "a second on: not a frame of the studio's")
+	eq(music.level(&"kick"), 0.0, "nothing of its own in the studio")
 
 	_main.focus(_studio.laptop)
 	_gear = _studio.laptop
 	_main.rig.snap()
 	await _frames(3)
+	for step: int in [0, 4, 8, 12]:
+		music.put_note(music.song.track_index(&"kick"), step)
 	_click("play")
 	check(music.playing and not music.resting, "PLAY starts it, and its engine")
 	var kick: Callable = func() -> bool: return music.level(&"kick") > 0.5
 	check(await _until(kick), "and it is heard")
-	check(Music.resting, "the party's still rests behind the shut door")
 	_click("play")
-	var still: Callable = func() -> bool: return music.resting
 	check(await _until(still), "stopped again and quiet, its engine rests again")
 	_click("chord:2")
 	check(not music.resting, "a chord played while stopped wakes it")

@@ -64,6 +64,8 @@ The user's words:
 
 One list of songs, loaded from anywhere into both rooms; one song in both rooms on one engine until the studio changes it; and only the room the player can hear plays.
 
+> **Changed by iteration 7's package H** (`docs/specs/11-song-structure.md`, "As built by package H"): the list, N and the booth load into the party only, and the studio's song is only what the player builds there (empty and stopped at the start, on the party's clock); the party is heard in the studio through the glass, and under headphones at its instruments, so the party's engine no longer rests while the player is in there. `SongPlayer.share` and `own` below are still there, but nothing in the game calls them.
+
 **The list** (`SongList`, `src/music/song_list.gd`), read again from the folders every time it is asked, so a song is on it the moment its file is written:
 
 1. **With the game**: every file in `songs/`, by file name.
