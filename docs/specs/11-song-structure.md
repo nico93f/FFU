@@ -37,7 +37,7 @@ In the user's next playthrough every song in the list (but Empty and Starter) is
 
 ## Packages
 
-Order: A and F0 start at once. B starts when A is merged; C when A and iteration 8's L1 are merged. F starts when B is merged.
+Order: A and F0 start at once. B starts when A is merged; C when A and iteration 8's L1 are merged. F starts when B is merged. G at once (added later); H when C is merged.
 
 ### A. Songs of sections: the model and the engine
 
@@ -177,6 +177,24 @@ The user's words: "I feel the instruments in the scenario should not have cartri
 - [ ] **A loaded song fills the racks** (the lead's proposal, taken as the user's yes): loading a song from the list puts its current section in one rack and its next in the other; when it moves on, the following section loads into the freed rack by itself, so a full song plays through like an autopilot DJ; the player takes over any time by swapping a cartridge into the playing rack or rebuilding the next one, and from then on that rack is theirs. A song built from scratch is the player filling both racks, back and forth. When the arrangement ends, the party goes on to the next song of the list.
 - [ ] **Sound**: eight tracks of two kinds each mean more than the engine's eight drums and three synths today: more tracks in the engine (a line each in `params.rs`) or a small engine per track following the party's clock (as the cartridge preview does). Choose, measure (a core's share with both racks' worth), and report why.
 - [ ] The studio keeps its cartridge slots and WRITE, where cartridges are made; the shelf, the crate and the C key work as before.
+
+### G. A ton of cartridges, organised (today's playtest)
+
+Added 2026-11-27, the user's deliverable for the day: "In the studio, give me a TON of cartridges organized by categories I can use to playtest, so I'll grab leads basslines drums etc all the time and run to the stage and put them in the rack and build some cool 4 bars loops or whatever, and then in the studio mess with the lead or whatever, save the cartridge and run to the stage to change it etc, and build a second section and try to switch plus effect, and that's it, that's the deliverable of today". Starts at once. Territory: the found cartridges (`cartridges/`, made by a script in `tools/`), the shelves in the studio and looking through them (`src/cartridges/cartridge_shelf.gd`, `shelf_focus.gd`, and new files beside them), where the shelves stand in the studio.
+
+- [ ] Hundreds of found cartridges, every genre the game has (lo-fi, boom bap, dub, house, techno, synthwave, drum and bass), every kind (drums, bass, keys, lead): from the factory's full songs (every distinct part of every section of every song in `factory/categories/`, named by song and section: "Night bus: switch bass"), the shipped songs, and the 37 found ones today. No two the same; only parts that play something worth carrying.
+- [ ] Organised so the right one is found in seconds: by kind and by genre (shelves, boards, labels, colours; more shelves or a library wall in the studio if one shelf is not enough), readable from where the player stands; looking through a shelf (package G of iteration 5's view) works for all of them; the player's own cartridges in a place of their own.
+- [ ] Every cartridge plays what it says (a test pours a sample of them and checks notes and sound), the pool's cap and the frame within budget with hundreds on the shelves (measure).
+
+### H. Headphones in the studio, and saving a cartridge (today's playtest)
+
+Starts when C (the stage's mixer) is merged. Territory: what is heard in the studio (`src/studio/studio_sound.gd`, the studio's song player and its clock), package I's sharing rules, the studio instruments' slots and WRITE.
+
+The user's words: "We definetely need to rework what you hear in the studio, right now is not useful and it's annoying. I love the headphone idea, so basically when you take an instrument in the studio, you can hear the song in the party but pretty low, so when you play the instrument you hear what you are playing way over the song, which is great for coming with new parts, but also gives you this feeling that you are not really sure how it's going to land until you go to the stage".
+
+- [ ] At a studio instrument: the party's music (whatever the stage plays) low and clear, as on headphones, and the studio's own tracks loud over it, always on the party's bar. Walking about the studio: the party through the glass, muffled, as in the lobby. Only what is heard is rendered.
+- [ ] The studio is the player's workbench: its song is only what they are building, locked to the party's clock; loading a song from the list goes to the party only (a change to package I's "both rooms", proposed to the user with this package).
+- [ ] Saving a cartridge: a cartridge poured into a studio instrument, changed there, is saved with WRITE back onto that cartridge (the player's own) or as the player's own copy (a found one, named after it), without needing an empty from the crate each time; the crate still works.
 
 ### F0. The factory plans the full songs
 
