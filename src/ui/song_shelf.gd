@@ -1,8 +1,8 @@
 class_name SongShelf
 extends RefCounted
-## The groovebox's songs: the list it offers to load (the templates that ship
-## with the game, then what the player saved), starting a new song, and
-## saving.
+## The groovebox's songs: the list it offers to load (the game's one list,
+## `SongList`: the templates that ship with the game, the song factory's
+## songs, then what the player saved), starting a new song, and saving.
 ##
 ## There is no typing of names on this gear. A song that was loaded from the
 ## player's own folder is saved back over its file. Any other song (a
@@ -20,7 +20,8 @@ const PER_PAGE: int = 7
 ## One song on the shelf.
 class Entry:
 	var title: String = ""
-	## "TEMPLATE" or "SAVED".
+	## "TEMPLATE", "SAVED", or a factory song's category ("HOUSE NEW" while
+	## the user has yet to judge it).
 	var tag: String = ""
 	var path: String = ""
 
@@ -48,13 +49,20 @@ func browse() -> void:
 		return
 	page = 0
 	entries.clear()
-	for folder: String in [Song.TEMPLATE_DIR, dir]:
-		for file: String in Song.list_files(folder):
-			var entry: Entry = Entry.new()
-			entry.path = file
-			entry.tag = "TEMPLATE" if folder == Song.TEMPLATE_DIR else "SAVED"
-			entry.title = _title_of(file)
-			entries.append(entry)
+	var list: SongList = SongList.new()
+	list.own_dir = dir
+	for found: SongList.Entry in list.entries():
+		var entry: Entry = Entry.new()
+		entry.path = found.path
+		entry.title = found.title
+		match found.source:
+			SongList.Source.SHIPPED:
+				entry.tag = "TEMPLATE"
+			SongList.Source.OWN:
+				entry.tag = "SAVED"
+			_:
+				entry.tag = found.group() + (" NEW" if found.new else "")
+		entries.append(entry)
 
 
 ## The songs on the page of the list that is showing.
@@ -83,12 +91,21 @@ func choose(slot: int) -> bool:
 	if not open or slot < 0 or slot >= offered.size():
 		return false
 	open = false
-	return load_song(offered[slot].path)
+	return load_song(offered[slot].path, offered[slot].title)
 
 
-func load_song(file: String) -> bool:
+## Load a song file into the party (and so, as every song the party loads,
+## into the studio). A factory song is called by its title on the list.
+func load_song(file: String, title: String = "") -> bool:
 	_loading = true
-	var loaded: bool = Music.open_song(file)
+	var song: Song = Song.load_file(file)
+	var loaded: bool = song != null
+	if loaded:
+		if not title.is_empty():
+			song.name = title
+		Music.load_song(song)
+	else:
+		Music.open_song(file)
 	_loading = false
 	if loaded:
 		path = file if file.begins_with(dir) else ""
@@ -134,16 +151,6 @@ func song_replaced() -> void:
 
 func _file_for(title: String) -> String:
 	return dir.path_join("%s.%s" % [Song.file_name(title), Song.EXTENSION])
-
-
-## The name written in a song file, or the file's own name if it has none.
-func _title_of(file: String) -> String:
-	var json: JSON = JSON.new()
-	if json.parse(FileAccess.get_file_as_string(file)) == OK and json.data is Dictionary:
-		var name: Variant = json.data.get("name")
-		if name is String and not name.is_empty():
-			return name
-	return file.get_file().get_basename()
 
 
 func _say(text: String) -> void:

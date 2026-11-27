@@ -511,7 +511,17 @@ func test_new_save_and_load() -> void:
 	for template_path: String in templates:
 		var title: String = "TEMPLATE %s" % Song.load_file(template_path).name
 		eq(titles.count(title), 1, "%s is offered once, by its name: %s" % [template_path, titles])
-	eq(titles.size(), templates.size() + 2, "every template and both saved songs are offered")
+	var factory: int = 0
+	for entry: SongList.Entry in SongList.new().entries():
+		if entry.source == SongList.Source.FACTORY:
+			factory += 1
+			var tag: String = entry.group() + (" NEW" if entry.new else "")
+			check(titles.has("%s %s" % [tag, entry.title]), "%s is offered" % entry.title)
+	eq(
+		titles.size(),
+		templates.size() + factory + 2,
+		"every template, every song of the factory and both saved songs are offered"
+	)
 	_click("soft:%d" % _turn_to("SAVED Panel test"))
 	check(not _panel.shelf.open, "the button under a song loads it and puts the list away")
 	eq(Music.song.name, "Panel test", "the song is back")

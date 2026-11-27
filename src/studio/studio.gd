@@ -20,6 +20,14 @@ extends Node3D
 ## - the weight of things: the low-gravity moment is the party's, and in
 ##   here things keep the world's weight as it was before (`_gravity`).
 ##
+## One song in both rooms (iteration 6, package I): a song loaded into the
+## party, from the list of songs or at the booth, is the studio's too
+## (`music.share(Music)`): one engine, the party's, plays it for both rooms,
+## and the studio's instruments show it. The first change made in here (a
+## note, a sound, the transport, a new song) makes the studio's song its own
+## where it is; the party keeps the song as it was. And only the room the
+## player can hear plays: the other's engine rests (`StudioSound`).
+##
 ## Places kept for what comes next (`SHELF`, `TABLES`): see "As built by
 ## package C" in docs/specs/05-cartridges.md. Since iteration 6 the room is
 ## three and a half metres deeper, and behind the sofa a row of places waits
@@ -108,6 +116,10 @@ const PLANTS: Array[Vector3] = [
 ## How fast the picture changes over as the camera goes through the door,
 ## per second.
 const PICTURE_FOLLOW: float = 7.0
+## While the studio plays the party's song, its copy of it is taken again
+## when the party's changed, at most this often (seconds), and only while
+## the player is in here or in the doorway.
+const RETAKE_EVERY: float = 0.25
 ## The studio's instruments are woken while the camera is in here, or looks
 ## this way from no further than this (metres from the middle of the door).
 const SEEN_FROM: float = 16.0
@@ -146,6 +158,8 @@ var _monitors: Array[StudioMonitor] = []
 ## Whether the instruments are lit and drawn right now, and their screens.
 var _awake: bool = true
 var _screens: Array[SubViewport] = []
+## When the party's song was last taken again, on the clock in msec.
+var _taken_msec: int = 0
 
 
 func _init() -> void:
@@ -214,6 +228,19 @@ func _ready() -> void:
 	add_child(crank)
 	for screen: Node in find_children("*", "SubViewport", true, false):
 		_screens.append(screen as SubViewport)
+	Music.song_loaded.connect(_take_the_party_song)
+
+
+## A song loaded into the party is the studio's too, as it is.
+func _take_the_party_song() -> void:
+	music.share(Music)
+	_taken_msec = Time.get_ticks_msec()
+
+
+## Whether the studio plays the party's song (`music.share`): until
+## something is changed in here.
+func plays_party_song() -> bool:
+	return music.shares == Music
 
 
 func _exit_tree() -> void:
@@ -224,6 +251,13 @@ func _process(delta: float) -> void:
 	if listener != null:
 		var ears: Vector3 = listener.global_position
 		heard_inside = inside(ears)
+		# The party's song changed while the studio plays it: what the
+		# instruments in here show is taken again.
+		var shared: SongPlayer = music.shares
+		var stale: bool = shared != null and shared.revision != music.shared_revision
+		var due: bool = Time.get_ticks_msec() - _taken_msec > RETAKE_EVERY * 1000.0
+		if stale and due and heard_inside > 0.0:
+			_take_the_party_song()
 		var doorway: Vector3 = Vector3(0.0, 0.0, WALL_MIDDLE)
 		var from_door: float = Vector2(ears.x - doorway.x, ears.z - doorway.z).length()
 		sound.hear(heard_inside, door.open(), from_door, delta)

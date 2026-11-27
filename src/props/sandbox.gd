@@ -11,8 +11,10 @@ extends Node3D
 ## - `Controls.LIFT_OFF` (L): the low-gravity moment (`Liftoff`): everybody
 ##   and everything floats for `MOMENT_BARS` bars of the song; again, and
 ##   they come down now.
-## - `Controls.NEXT_SONG` (N): the next song in the folder of songs
-##   (`songs`), in alphabetical order, round and round.
+## - `Controls.NEXT_SONG` (N): the next song of the one list of songs
+##   (`songs`, a `SongList`: the shipped songs, the song factory's, the
+##   player's own), round and round, into both rooms (`play_song`). The key
+##   left of 1 opens the same list to pick one (`SongPicker`, `Main`).
 ## - `Controls.NEW_ALIEN` (Y): another random guest drops in in front of
 ##   the player, finds itself a free spot on the dance floor, walks there and
 ##   dances (`Crowd.invite`). No more than `GUESTS_MOST` of them at once.
@@ -26,9 +28,10 @@ extends Node3D
 ##   guests on their spots and the ones dropped in gone, and gravity is
 ##   normal.
 ##
-## N loads the next song into the song of where the player is (`music_at`):
-## the party's, or in the studio the studio's. Y drops nobody in where guests
-## are kept out (`guests_kept_out`).
+## N loads the next song into the party, and so into the studio, which
+## takes the party's song whenever one is loaded (`Studio`), wherever the
+## player is. Y drops nobody in where guests are kept out
+## (`guests_kept_out`).
 ##
 ## None of this is the game. It is here for trying things out.
 
@@ -81,8 +84,15 @@ var player: Player
 ## putting everything back puts them back too. Whoever makes the sandbox
 ## says.
 var crowd: Crowd = null
-## The folder the next song comes from.
-var songs: String = Song.TEMPLATE_DIR
+## The list N goes round.
+var songs: SongList = SongList.new()
+## What loads a song of the list into both rooms: a function of its
+## `SongList.Entry` that returns whether it could (`Main.play_song`). Not
+## valid: N loads it into `Music`.
+var play_song: Callable = Callable()
+## What says over the game which song was loaded: a function of its title
+## (`SongPicker.say`), or not valid.
+var say: Callable = Callable()
 ## Which of `GRAVITIES` the world is at.
 var gravity: int = 0
 ## What is laid out at the start and after putting everything back. Change
@@ -91,9 +101,6 @@ var start: Array[Array] = START
 ## How high the floor is at a point (x and z), if it is not flat: a function
 ## of the two. Whoever makes the sandbox says, before it enters the tree.
 var ground: Callable = Callable()
-## The song that is heard at a point of the world: a function of the point
-## that returns a `SongPlayer`. Not valid: `Music` everywhere.
-var music_at: Callable = Callable()
 ## Whether guests are kept out of where a point of the world is (the
 ## studio): a function of the point. Not valid: nowhere.
 var guests_kept_out: Callable = Callable()
@@ -103,8 +110,6 @@ var guests_kept_out: Callable = Callable()
 var cartridges: Cartridges = null
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## The song file `next_song` loaded last, for each song player.
-var _songs: Dictionary[SongPlayer, String] = {}
 
 
 func _init(of: Player) -> void:
@@ -206,38 +211,27 @@ func lift_off() -> void:
 	Liftoff.toggle(MOMENT_BARS)
 
 
-## Load the song after the one that is playing where the player is, in the
-## folder's alphabetical order, and after the last the first again. The loop
-## goes on playing if it was, from the top of the new song. Returns the file
-## it loaded, or "".
+## Load the song after the one loaded from the list last (or after the one
+## the party is playing), and after the last the first again, into both
+## rooms. The loop plays, from the top of the new song. Returns the file it
+## loaded, or "".
 func next_song() -> String:
-	var files: PackedStringArray = Song.list_files(songs)
-	if files.is_empty():
+	var entry: SongList.Entry = songs.next_after(Music.song)
+	if entry == null:
 		return ""
-	var music: SongPlayer = music_here()
-	# The one that is playing is the one this loaded last, or else the one
-	# called what the song is called.
-	var now: int = files.find(_songs.get(music, ""))
-	if now < 0:
-		var wanted: String = Song.file_name(music.song.name)
-		for index: int in files.size():
-			if files[index].get_file().get_basename() == wanted:
-				now = index
-	if now < 0:
-		now = files.find(music.first_song)
-	for step: int in files.size():
-		var next: String = files[(now + 1 + step) % files.size()]
-		if music.open_song(next):
-			_songs[music] = next
-			return next
-	return ""
-
-
-## The song that is heard where the player is.
-func music_here() -> SongPlayer:
-	if music_at.is_valid():
-		return music_at.call(player.global_position)
-	return Music
+	var loaded: bool = false
+	if play_song.is_valid():
+		loaded = play_song.call(entry)
+	else:
+		var song: Song = SongList.song_of(entry)
+		if song != null:
+			Music.set_playing(true)
+			Music.load_song(song)
+			songs.current = entry.path
+			loaded = true
+	if loaded and say.is_valid():
+		say.call(entry.title)
+	return entry.path if loaded else ""
 
 
 ## Everything back where it started: the things that were here at the start
@@ -274,7 +268,7 @@ func hint() -> String:
 	return (
 		(
 			"T  new thing      %s%s      G  gravity: %s      %s\n"
-			+ "%sN  next song      H  put everything back"
+			+ "%sN  next song      `  pick a song      H  put everything back"
 		)
 		% [guests, finds, pull, weight, held]
 	)

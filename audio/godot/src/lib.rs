@@ -159,6 +159,21 @@ impl GrooveboxStream {
         self.controls.is_playing()
     }
 
+    /// Moves the sequencer on by `frames` frames of output, as if they had
+    /// been played without being heard: from the next mix block the song is
+    /// where it would have been. For a stream whose player was paused (and
+    /// so not mixed) and that is to carry on where its song would be by the
+    /// clock. What was sounding lets go; the steps skipped are not played.
+    /// Only a sequencer that is running (or starting, from the top) and not
+    /// following another stream moves; skips asked for before the next
+    /// block add up.
+    #[func]
+    fn skip(&self, frames: i64) {
+        if let Ok(frames) = u64::try_from(frames) {
+            self.controls.skip(frames);
+        }
+    }
+
     /// Sets a parameter of the whole song by name (see `describe`). The value
     /// is clamped to the parameter's range. Returns false if there is no
     /// parameter with that name.

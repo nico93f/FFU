@@ -6,6 +6,10 @@ extends Node3D
 ## Behind the wall the player comes in by is the studio (`studio`), a quiet
 ## room with a song of its own and a drum machine and a keyboard that play
 ## it.
+##
+## The songs are one list (`songs`): N goes round it, the key left of 1
+## opens it over the game (`picker`) from anywhere, and a song loaded from
+## it plays in both rooms (`play_song`).
 
 ## The room, and the guests in it (`room.crowd`).
 var room: PartyRoom
@@ -37,6 +41,9 @@ var sandbox: Sandbox
 var cartridges: Cartridges
 ## Everything in the room that can be walked up to and focused on.
 var gear: Array[Focusable] = []
+## The one list of songs, and the list over the game that loads one.
+var songs: SongList = SongList.new()
+var picker: SongPicker
 ## What the player is focused on, or null while they walk.
 var focused: Focusable = null
 
@@ -48,6 +55,10 @@ func _ready() -> void:
 	add_child(room)
 
 	hud = Hud.new()
+	picker = SongPicker.new()
+	picker.list = songs
+	picker.load_song = play_song
+	hud.add_child(picker)
 	station = GrooveboxStation.new()
 	station.position = PartyRoom.BOOTH_POSITION
 	station.panel = hud.panel
@@ -105,7 +116,9 @@ func _ready() -> void:
 	sandbox = Sandbox.new(player)
 	sandbox.crowd = room.crowd
 	sandbox.ground = PartyRoom.ground
-	sandbox.music_at = music_at
+	sandbox.songs = songs
+	sandbox.play_song = play_song
+	sandbox.say = picker.say
 	sandbox.guests_kept_out = studio.contains
 	add_child(sandbox)
 
@@ -138,6 +151,10 @@ func _process(_delta: float) -> void:
 		player.body.watch(sight)
 	else:
 		player.body.look_around()
+	# The list of songs over the game says its own keys.
+	if picker.showing:
+		hud.set_prompt("")
+		return
 	if focused != null:
 		hud.set_prompt(focused.hint())
 		return
@@ -172,6 +189,19 @@ func _unhandled_input(event: InputEvent) -> void:
 ## where the player is (a cartridge held up, one day) asks this.
 func music_at(point: Vector3) -> SongPlayer:
 	return studio.music_at(point)
+
+
+## Load a song of the list into both rooms: the party plays it from its
+## top (starting the loop if it was stopped), and the studio takes the
+## party's song (`Studio`). Returns whether the file was a song.
+func play_song(entry: SongList.Entry) -> bool:
+	var song: Song = SongList.song_of(entry)
+	if song == null:
+		return false
+	Music.set_playing(true)
+	Music.load_song(song)
+	songs.current = entry.path
+	return true
 
 
 ## The nearest piece of gear the player is close enough to focus on, or null.

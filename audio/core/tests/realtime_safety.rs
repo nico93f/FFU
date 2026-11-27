@@ -181,6 +181,10 @@ fn render_does_not_allocate() {
         if block % 250 == 240 {
             controls.reset();
         }
+        // Moving on unheard, playing, starting and stopped:
+        if block % 13 == 0 {
+            controls.skip(block as u64 * 517);
+        }
         controls.set_seed(block as u32);
         let _ = controls.snapshot();
         let _ = follower.snapshot();
