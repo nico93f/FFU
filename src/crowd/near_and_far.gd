@@ -31,6 +31,8 @@ const UNSEEN_COUNTS: float = 2.5
 const HYSTERESIS: float = 1.2
 ## How often the line between near and far is drawn again, in seconds.
 const LINE_EVERY: float = 0.1
+## How many steps of its dance an alien that comes near takes at once.
+const WARM_STEPS: int = 6
 
 ## How many dance as themselves while nothing happens to them: `NEAR_MOST`
 ## unless somebody says otherwise (`--arg rave-near=N` in `dev/rave.tscn`:
@@ -263,6 +265,10 @@ func _come_near(alien: Alien, now: bool) -> void:
 	_built_this_frame += 1
 	far.draw(alien, false)
 	alien.built = true
+	# Built standing at rest, while the card had it dancing: a moment of
+	# its dance first, so that it does not come in from a standstill.
+	for step: int in WARM_STEPS:
+		alien.advance(Creature.MAX_DELTA)
 	running.append(alien)
 
 

@@ -155,9 +155,9 @@ float fposmod(float x, float y) {
 	return x - y * floor(x / y);
 }
 
+// (GLSL leaves `%` of a negative number undefined.)
 int posmod(int x, int y) {
-	int m = x % y;
-	return m < 0 ? m + y : m;
+	return x - y * int(floor(float(x) / float(y)));
 }
 
 float move_toward(float from, float to, float by) {

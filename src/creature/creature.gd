@@ -278,7 +278,13 @@ func _set_built(on: bool) -> void:
 	_dress()
 	if fade < 1.0:
 		_set_fade(fade)
+	# Posed in full once, as when it was first made: the eyes, the antennae
+	# and the like are only posed when it is `fine`, and would otherwise
+	# wait inside its head for that.
+	var was_fine: bool = fine
+	fine = true
 	advance(0.001)
+	fine = was_fine
 
 
 ## What an owner puts on its parts each time they are built: Alien's glow.

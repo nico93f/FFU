@@ -60,6 +60,7 @@ var _dyn: PackedFloat32Array = PackedFloat32Array()
 var _dyn_dirty: bool = false
 var _clock: PackedFloat32Array = PackedFloat32Array()
 var _push: float = 0.0
+var _showing: bool = true
 
 
 func _init() -> void:
@@ -247,7 +248,14 @@ func push(strength: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if not available or places == 0:
+	# With nobody far (a crowd no bigger than `NearAndFar.NEAR_MOST`) the
+	# card does nothing and draws nothing.
+	var showing: bool = available and drawn > 0
+	if showing != _showing:
+		_showing = showing
+		for instance: RID in _instances:
+			RenderingServer.instance_set_visible(instance, showing)
+	if not showing:
 		return
 	_tick(delta)
 	RenderingServer.call_on_render_thread(_run)
@@ -336,6 +344,7 @@ func _make_multimeshes(counts: PackedInt32Array) -> void:
 		RenderingServer.instance_geometry_set_cast_shadows_setting(
 			instance, RenderingServer.SHADOW_CASTING_SETTING_OFF
 		)
+		RenderingServer.instance_set_visible(instance, _showing)
 		_multimeshes.append(multimesh)
 		_instances.append(instance)
 
