@@ -1,6 +1,6 @@
 # Lo-fi loop: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press on the laptop's ARRANGE page. Nothing in it has been pressed or heard. The loop is `song.json` beside this file (package H's, iteration 6) and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../../lofi/knowledge.md`, "Song structure".
+**Pressed** (iteration 7, package F, 2026-11-28): the full song is `song.json` beside this file, the loop it was made from (package H's, iteration 6) `loop.json`, the session `full_session.py` and its presses `presses.json` (H's loop presses are `loop-presses.json`); how it came out is under "As pressed" at the end. The plan below is package F0's. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../../lofi/knowledge.md`, "Song structure".
 
 | | |
 |---|---|
@@ -48,3 +48,13 @@ It is the simplest full song there is (the user's first way: "a simple rearrange
 ## What the game lacks for it
 
 Nothing the plan depends on. Two things would make it better, both in `../../../lofi/walls.md` under iteration 7: a beat of silence before the second verse, and a real tape stop to end on.
+
+## As pressed (package F, 2026-11-28)
+
+**48 bars, 2:24**, by one press: the loop from the song list, PLAY on the laptop (the studio's own, stopped), the ARRANGE page and FROM A LOOP (L), the genre guessed LO-FI from the name. 26 presses, most of them the song list's arrow keys. The button made: INTRO 4 (the keys alone, LOWS going OUT), VERSE 8 (no lead), CHORUS 8, BREAK 4 (no drums or bass, the echo thrown on its last beat), CHORUS again, THIN 8 (no kick or bass in 1 to 4 with HIGHS going OUT, no lead in 5 to 8), OUTRO 8 (the drums out in 5 and 6, the keys alone in 7 and 8, LOWS coming IN over 5 to 8).
+
+Against the plan: the same sections, lengths and mutes; package B's changes stand (CHORUS for VERSE + TUNE; the echo thrown instead of the tape drag; no SLOW at the end; LOWS 0.8 rather than 0.7, HIGHS 0.7 rather than 0.4). It was left exactly as the button made it, on purpose: this is the user's first way ("a simple rearrange of existing patterns into a song of 2 mins by muting and adding effects"), and the batch has it to compare against the songs that were pressed by hand.
+
+Rendered whole: -28.4 dBA, peak 0.87; every section where the plan put it (the break at 1:00, THIN at 1:36).
+
+**My verdict**: a fine two minutes; the button does what the knowledge says lo-fi does. It shows its limits beside the others: nothing new ever happens, so the second half is the first half again with things missing. Good as the floor the player starts from.

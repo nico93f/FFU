@@ -1,6 +1,6 @@
 # House loop: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file (package H's, iteration 6) and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../../house/knowledge.md`, Part 3.
+**Pressed** (iteration 7, package F, 2026-11-28): the full song is `song.json` beside this file, the loop it was made from (package H's, iteration 6) `loop.json`, the session `full_session.py` and its presses `presses.json` (H's loop presses are `loop-presses.json`); how it came out is under "As pressed" at the end. The plan below is package F0's. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../../house/knowledge.md`, Part 3.
 
 | | |
 |---|---|
@@ -75,3 +75,13 @@ Deep house wants five to six minutes of a groove that is let in a part at a time
 
 - Whether the Bop Pot can write one section only (its grooves land through the handover) is package A's.
 - No riser; a beat of silence before the drop; both in `../../../house/walls.md`, under iteration 7.
+
+## As pressed (package F, 2026-11-28)
+
+**160 bars, 5:10**, as planned: INTRO 16, GROOVE 16, CHORDS 16, FULL 16, BREAK 16, BUILD 8, DROP 32, DROP DOWN 8, FULL 2 8, OUTRO 24. 336 presses in 45 seconds (`full_session.py`): the loop from the song list, PLAY on the laptop, ten sections as copies of the untouched loop (GROOVE, CHORDS, FULL and DROP DOWN typed; the second FULL is called FULL 2 by the page), the mutes and lanes; UP ALL NIGHT (U) on the break's chords page (the keys and the arpeggio follow); on the build the drum machine's LENGTH and bar 4 (the pot's two bars made four) and the roll, a bar of quarters, one of eighths, two of sixteenths rising, the last half bar doubled in the REPEAT view; a crash on the one of FULL's and DROP's first bar. The crash is heard once in sixteen bars, and twice in the drop's thirty-two, by muting the cymbal's row (a tap on its name) and letting bar 1 (and 17) play (a tap each): patterns are four bars at most, and the drums here two.
+
+What changed from the plan: only the values the lanes have. The chords' filter opening is LOWS going OUT over their first eight bars (the keys' own cutoff cannot be swept from the page); the build's LOWS starts at 0.8 rather than 0.7, and its riser (HIGHS) goes to 0.7 rather than 0.5. The keys' reverb in the break is not reachable either.
+
+Rendered whole: -28.8 dBA, peak 0.90. By section (mean, and the mids to the ear): the intro -14.4 (-27), the groove -12.7, the chords and the full and drop sections -12 to -12.6 (-24), the break -27.7 (-28.5: no kick or bass, the chords and the arpeggio alone), the build -22.4 (-23.5, the roll rising out of the muffle), the outro -13.2. The spectrogram shows the clap at 0:15, the bass at 0:31, the chords opening at 1:02, the break's missing low end, the build's two sweeps and the crash on the drop at 2:50, the outro thinning from 4:48.
+
+**My verdict**: it works as a DJ track: long, patient, a layer every sixteen, a real breakdown and a build that leads into a drop. The roll and the riser make the build; the drop's return lands. It is long for listening on the page (five minutes) and short for a club (six to seven), which is right for this game's party. The arpeggio is the same all through: the next thing to try is the Crank's pins for the drop.

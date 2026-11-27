@@ -61,14 +61,18 @@ func test_one_list_has_the_shipped_the_factory_s_and_the_player_s_songs() -> voi
 	eq(list.next_after().path, all[0].path, "after the last, the first again")
 	var song: Song = SongList.song_of(all[shipped + 2])
 	eq(song.name, "Late night", "a factory song is called by the title it has on the list")
-	# The real folder: the two loops made in the studio, which the user kept.
+	# The real folder: the loops made in the studio (since iteration 7 their
+	# full songs, which wait for the user's verdict).
 	var real: Array[SongList.Entry] = SongList.new().entries()
 	var loops: Array = real.filter(
 		func(e: SongList.Entry) -> bool: return e.category == "studio-loops"
 	)
 	var titles: Array = loops.map(func(e: SongList.Entry) -> String: return e.title)
 	check(titles.has("House loop") and titles.has("Lo-fi loop"), "the studio loops: %s" % [titles])
-	check(loops.all(func(e: SongList.Entry) -> bool: return not e.new), "kept, not new")
+	check(
+		loops.all(func(e: SongList.Entry) -> bool: return e.source == SongList.Source.FACTORY),
+		"the factory's"
+	)
 
 
 func test_n_and_the_list_over_the_game_load_a_song_into_both_rooms() -> void:

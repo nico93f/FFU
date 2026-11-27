@@ -31,3 +31,12 @@ From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/str
 3. **The filtered "sample" alone.** An intro or outro thins the record, not the drums: the keys' own CUTOFF swept in a section's changes. If the changes reach only the laptop's effects, HIGHS on the whole mix stands in (the plans use it).
 4. **The shipped boom bap song has no progression** (it was made in code): its loop's chords have to be typed on the laptop first.
 5. **No scratch and no vocal for a hook** (walls 1 and 8): the hooks are a phrase on the lead.
+
+## Iteration 7, as pressed (package F, 2026-11-28)
+
+From pressing Crate dust and Boom bap, full into full songs (`songs/*/structure.md`, "As pressed"). Of the list above: **4 is answered** (1 4 1 4 typed on the loop's chords page before any section is made); 1, 2, 3 and 5 stand. Most important first:
+
+1. **Every new section's bass is written again, by hand.** Wall 3 is the one pressing felt most: the hook of Crate dust and the bridge of Boom bap, full each took the Lug's red button (which, usefully, takes the bass of the section chosen only) and 14 to 18 notes on the keyboard, about 50 presses each, and the notes follow nothing after. A Lug groove ON THE KICK that follows the section's chords would make each one a press.
+2. **Drop-outs are a bar long.** The genre's beat of silence before the hook is a whole bar here (2.7 s at 90): the record alone for bar 16 of the verse is the stand-in, and it works, but a beat would hit harder. Wanted: mutes at beat positions.
+3. **The "sample" cannot be filtered alone.** The keys' own cutoff is not a lane, so the thin intro and outro are HIGHS on the whole mix (held ON with the keys alone, IN over the outro's last bars). It works because the drums are muted there.
+4. **The shipped song's balance is the song's**: the keys are louder than the kick (-29.6 against -38.4 dBA over the full song), and nothing on the ARRANGE page changes a level per section, so a hook cannot bring the drums forward.
