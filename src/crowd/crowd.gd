@@ -55,8 +55,9 @@ extends Node3D
 ## player by itself (a `Player` beside the room it is in), or is told
 ## (`player`).
 
-## How many there are unless somebody says otherwise.
-const COUNT: int = 40
+## How many there are unless somebody says otherwise: the playground's
+## guests (iteration 8), most on the dance floor and a few in the lobby.
+const COUNT: int = 400
 const SEED_ARG: String = "--alien-seed="
 const COUNT_ARG: String = "--aliens="
 const CAST_ARG: String = "--alien-cast="
@@ -72,8 +73,9 @@ const KEYS_GLOW: float = 1.1
 ## gets before they are allowed closer.
 const ELBOW_ROOM: float = 1.25
 const SPOT_TRIES: int = 40
-## The first this many stand on the dance floor (`plan.floor_area`); any
-## more spread out over the rest of the room (`plan.hall`).
+## At least this many stand on the dance floor (`plan.floor_area`) while
+## there are that many; how many more do, and how many stand about in the
+## lobby, the plan says (`GuestFloor.counts`).
 const FLOOR_HOLDS: int = 28
 ## How many of them face the stage (give or take `FACING_SPREAD`); the rest
 ## face anywhere.
@@ -191,6 +193,10 @@ var stage: Vector3 = Vector3.INF
 ## somewhere else would be handed `ItemRanges.new()`, one in five). Set
 ## before it is populated.
 var dress: ItemRanges = ItemRanges.party()
+## What the guests standing about in the lobby (`plan.lobby`) wear, and how
+## they move: the plain odds, and no dancing (`DanceRanges.still`).
+var lobby_dress: ItemRanges = ItemRanges.new()
+var lobby_moves: DanceRanges = DanceRanges.still()
 ## Whom they notice. Found by itself if nobody says.
 var player: Node3D = null
 ## What is added to every alien's glow right now.
@@ -311,13 +317,24 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 	)
 	var near: Array[bool] = split.start_near(spots, seen_from)
 	for index: int in count:
-		var alien: Alien = Alien.new(seeds[index], null, dress)
+		# In a group in the lobby: dressed plainly, standing, facing the group.
+		var middle: Vector3 = plan.gathered[index]
+		var alien: Alien = (
+			Alien.new(seeds[index], null, dress)
+			if middle == Vector3.INF
+			else Alien.new(seeds[index], null, lobby_dress, lobby_moves)
+		)
 		if not near[index]:
 			split.put_away(alien)
-		alien.stage = stage
+		alien.stage = stage if middle == Vector3.INF else middle + Vector3.UP * 1.2
 		alien.ground = plan.ground
 		add_child(alien)
-		alien.place(spots[index], _facing(spots[index], rng))
+		var yaw: float = (
+			_facing(spots[index], rng)
+			if middle == Vector3.INF
+			else GuestFloor.facing(spots[index], middle)
+		)
+		alien.place(spots[index], yaw)
 		alien.elbow = plan.elbow(alien.home, alien.radius)
 		# Not everybody on the same frame.
 		alien.waited = rng.randf() * FAR_EVERY

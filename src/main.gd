@@ -1,11 +1,13 @@
 extends Node3D
-## The prototype: a party room you can walk around, with gear in it that you
-## walk up to and focus on: the booth with the flat groovebox, the synth
-## keyboard, the drum machine, the laptop of whole-song effects and the rack
-## the song is built in, all on the DJ stand at the far end. The loop keeps playing when you leave.
-## Behind the wall the player comes in by is the studio (`studio`), a quiet
-## room with a song of its own and a drum machine and a keyboard that play
-## it.
+## The playground (iteration 8): the party's hall you can walk around, with
+## gear in it that you walk up to and focus on: the booth with the flat
+## groovebox, a keyboard for each synth part, the drum machine, the laptop of
+## whole-song effects and the rack the song is built in, all on the DJ stand
+## at the far end, round the place kept for the mixer (`PartyRoom.MIXER_AT`).
+## The loop keeps playing when you leave. The player comes in in the lobby,
+## the calm room at the hall's other end; behind them is the studio
+## (`studio`), a quiet room with a song of its own and instruments that play
+## it. See `PartyRoom` for the layout.
 ##
 ## The songs are one list (`songs`): N goes round it, the key left of 1
 ## opens it over the game (`picker`) from anywhere, and a song loaded from
@@ -119,7 +121,9 @@ func _ready() -> void:
 	sandbox.songs = songs
 	sandbox.play_song = play_song
 	sandbox.say = picker.say
-	sandbox.guests_kept_out = studio.contains
+	# Nobody is dropped into the studio or the lobby: neither is the party.
+	sandbox.guests_kept_out = func(point: Vector3) -> bool:
+		return studio.contains(point) or PartyRoom.in_lobby(point)
 	add_child(sandbox)
 
 	cartridges = Cartridges.new(player)

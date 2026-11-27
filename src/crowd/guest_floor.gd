@@ -7,11 +7,33 @@ extends RefCounted
 ## (`spots`, `free_spot`) and for how far a guest may step aside (`elbow`).
 ##
 ## Everything is on the floor's x and z, in the crowd's space.
+##
+## Since iteration 8 (package L1) a room may have a lobby as well (`lobby`):
+## a share of the guests (`lobby_share`) stands about there in small groups,
+## each facing the middle of its group (`gathered`), not dancing.
 
-## Where they stand: the first `Crowd.FLOOR_HOLDS` on the dance floor, any
-## more anywhere in the hall.
+## Of the guests not in the lobby, this share dances on the dance floor (and
+## never fewer than `Crowd.FLOOR_HOLDS`, while there are that many).
+const FLOOR_SHARE: float = 0.75
+## A group in the lobby: how many stand in it, how far from its middle, and
+## how far apart the middles of two groups are at the least.
+const GROUP_SIZE: Vector2i = Vector2i(2, 5)
+const GROUP_RADIUS: Vector2 = Vector2(0.55, 0.8)
+const GROUPS_APART: float = 3.2
+## How many groups are tried before the lobby is given up as full.
+const GATHER_TRIES: int = 6000
+
+## Where they stand: most on the dance floor, the rest anywhere in the hall
+## (`counts`); and, if there is one, some in the lobby.
 var floor_area: Rect2 = Rect2(-4.0, -4.0, 8.0, 8.0)
 var hall: Rect2 = Rect2(-8.0, -8.0, 16.0, 16.0)
+var lobby: Rect2 = Rect2()
+## What share of a crowd stands in the lobby, and the most that do.
+var lobby_share: float = 0.0
+var lobby_most: int = 0
+## For each spot the last `spots` gave, the middle of the group in the lobby
+## it stands in (x and z, at y 0), or `Vector3.INF` for a guest who dances.
+var gathered: Array[Vector3] = []
 ## What is not floor to stand on. No spot is nearer to any of it than
 ## `keep_off`, and nobody steps aside into it.
 var keep_out: Array[Rect2] = []
@@ -75,14 +97,37 @@ func fits(spot: Vector3, others: Array[Alien], gap: float) -> bool:
 	return true
 
 
-## A spot for each of `count` guests: the first `Crowd.FLOOR_HOLDS` on the
-## dance floor, the rest in the hall.
+## How many of `count` guests stand where: on the dance floor (x), anywhere
+## else in the hall (y) and in the lobby (z).
+func counts(count: int) -> Vector3i:
+	var standing: int = 0
+	if lobby.has_area():
+		standing = mini(floori(count * lobby_share), lobby_most)
+	var dancing: int = count - standing
+	var on_the_floor: int = mini(dancing, maxi(Crowd.FLOOR_HOLDS, roundi(dancing * FLOOR_SHARE)))
+	return Vector3i(on_the_floor, dancing - on_the_floor, standing)
+
+
+## A spot for each of `count` guests: first those on the dance floor, then
+## those in the rest of the hall, then those in the lobby (`counts`), in
+## groups there (`gathered`).
 func spots(count: int, rng: RandomNumberGenerator) -> Array[Vector3]:
 	var found: Array[Vector3] = []
-	var on_the_floor: int = mini(count, Crowd.FLOOR_HOLDS)
-	_scatter(found, on_the_floor, floor_area, on_the_floor, rng)
-	_scatter(found, count - on_the_floor, hall, count, rng)
+	var shares: Vector3i = counts(count)
+	_scatter(found, shares.x, floor_area, shares.x, rng)
+	_scatter(found, shares.y, hall, shares.x + shares.y, rng)
+	gathered.clear()
+	gathered.resize(found.size())
+	gathered.fill(Vector3.INF)
+	_gather(found, shares.z, rng)
 	return found
+
+
+## Which way a guest on `spot` faces if it stands in a group round `middle`:
+## at the middle, as a yaw.
+static func facing(spot: Vector3, middle: Vector3) -> float:
+	var to: Vector3 = middle - spot
+	return atan2(-to.x, -to.z)
 
 
 ## A free spot for a guest who comes in late, among `others`: on the dance
@@ -144,6 +189,60 @@ func _scatter(
 		if taken:
 			continue
 		found.append(spot)
+		tries = 0
+
+
+## Add `how_many` spots in the lobby to `found`, in small groups: each group
+## a ring round a middle of its own, the middles well apart, every spot one
+## that fits. Each spot's group middle goes into `gathered`.
+func _gather(found: Array[Vector3], how_many: int, rng: RandomNumberGenerator) -> void:
+	var middles: Array[Vector3] = []
+	var apart: float = GROUPS_APART
+	var none: Array[Alien] = []
+	var left: int = how_many
+	var tries: int = 0
+	var all_tries: int = 0
+	while left > 0:
+		tries += 1
+		all_tries += 1
+		if all_tries > GATHER_TRIES:
+			# No room for them in there: they dance in the hall instead.
+			var before: int = found.size()
+			_scatter(found, left, hall, found.size() + left, rng)
+			for index: int in found.size() - before:
+				gathered.append(Vector3.INF)
+			return
+		if tries > Crowd.SPOT_TRIES * 4:
+			apart *= 0.9
+			tries = 0
+		var size: int = mini(rng.randi_range(GROUP_SIZE.x, GROUP_SIZE.y), left)
+		# Never one left over on its own when it could join the last group.
+		if left - size == 1:
+			size += 1 if size < GROUP_SIZE.y else -1
+		var middle: Vector3 = _somewhere(lobby, rng)
+		var crowded: bool = false
+		for other: Vector3 in middles:
+			if other.distance_squared_to(middle) < apart * apart:
+				crowded = true
+				break
+		if crowded:
+			continue
+		var radius: float = rng.randf_range(GROUP_RADIUS.x, GROUP_RADIUS.y) + 0.06 * size
+		var turn: float = rng.randf() * TAU
+		var ring: Array[Vector3] = []
+		for index: int in size:
+			var angle: float = turn + index * TAU / size + rng.randf_range(-0.3, 0.3)
+			var spot: Vector3 = middle + Vector3(cos(angle), 0.0, sin(angle)) * radius
+			if not fits(spot, none, 0.0):
+				break
+			ring.append(spot)
+		if ring.size() < size:
+			continue
+		middles.append(middle)
+		for spot: Vector3 in ring:
+			found.append(spot)
+			gathered.append(middle)
+		left -= size
 		tries = 0
 
 
