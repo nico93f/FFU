@@ -1,7 +1,8 @@
 class_name Cartridges
 extends Node3D
 ## Every cartridge in the game as a thing (`main.cartridges`): the library
-## shelf in the studio and what stands on it, the crate of empties, the
+## in the studio (`CartridgeLibrary`, a bay for each genre and one for the
+## player's own) and what stands on it, the crate of empties, the
 ## labels lent to the ones near the player, the one held up over the head
 ## playing (`CartridgePreview`), the random finds the sandbox drops in, and
 ## the slamming into slots.
@@ -12,7 +13,7 @@ extends Node3D
 ## (`GearSlot.best_for`, `GearSlot.catch`), which pulls it in or spits it out.
 ## Grabbing one out of a slot tells the slot (`GearSlot.let_out`).
 ##
-## At the start the shelf holds every found cartridge (`Cartridge.found()`)
+## At the start the library holds every found cartridge (`Cartridge.found()`)
 ## and the player's own (`Cartridge.save_dir`), all asleep. `put_back` puts
 ## them all back there, empties the slots, fills the crate and takes away
 ## what the sandbox dropped in.
@@ -35,12 +36,22 @@ const BECKON_FROM: float = 4.0
 ## Where a screenshot run or a test writes the player's cartridges, unless it
 ## said where: never into the player's own folder.
 const LOOKING_DIR: String = "res://.shots/cartridges"
+## The library's cartridges that stand at home are taken out of the physics
+## world while the player is further from the studio than this (z, the
+## party's side of the wall between the rooms): two hundred bodies at rest
+## that nothing out there can touch, which would only weigh on the physics
+## and change how everything else in the party tumbles.
+const LIBRARY_AWAKE_FROM: float = Studio.WALL_MIDDLE - 2.0
+## The cartridges made from the songs (`tools/make_song_cartridges.py`) are
+## put on their shelves the first time the player comes that near: nothing
+## in the party is any different until then, nor the start any slower.
+const LATER_DIR: String = Cartridge.FOUND_DIR + "/songs"
 
 var pool: CartridgePool
 var labels: CartridgeLabels
 var preview: CartridgePreview
-var shelf: CartridgeShelf
-## Looking through the shelf, as gear (`Main` has it in its list).
+var library: CartridgeLibrary
+## Looking through a bay of the library, as gear (`Main` has it in its list).
 var browser: ShelfFocus
 var box: BlankBox
 var player: Player
@@ -54,6 +65,11 @@ var music_at: Callable = Callable():
 			preview.music_at = to
 
 var _flying: Array[CartridgeThing] = []
+## Whether the library's cartridges at home are out of the physics world.
+var _library_resting: bool = false
+## Those made from the songs, and where they go, until the player first comes
+## near the studio.
+var _later: Dictionary[Cartridge, Transform3D] = {}
 ## Physics frames until what was just laid out is put to sleep: a body asked
 ## to sleep before the physics engine has stepped it once is woken again.
 var _lull: int = 0
@@ -70,13 +86,15 @@ func _init(of: Player) -> void:
 	add_child(labels)
 	preview = CartridgePreview.new(player.grabber)
 	add_child(preview)
-	shelf = CartridgeShelf.new(Studio.SHELF)
-	add_child(shelf)
-	browser = ShelfFocus.new(shelf, self)
+	found = Cartridge.found()
+	library = CartridgeLibrary.new(found)
+	add_child(library)
+	browser = ShelfFocus.new(library, self)
 	add_child(browser)
+	labels.favour = _looked_at
 	add_child(browser.pointer)
 	box = BlankBox.new(pool)
-	var table: Array = Studio.TABLES[1]
+	var table: Array = Studio.TABLES[0]
 	var table_at: Vector3 = table[0]
 	var table_size: Vector3 = table[1]
 	box.position = table_at + Vector3(0.0, table_size.y, 0.0)
@@ -92,7 +110,6 @@ func _init(of: Player) -> void:
 func _ready() -> void:
 	player.grabber.grabbed.connect(_on_grabbed)
 	player.grabber.released.connect(_on_released)
-	found = Cartridge.found()
 	stock()
 
 
@@ -103,6 +120,40 @@ func _process(_delta: float) -> void:
 	for slot: GearSlot in slots():
 		var near: bool = slot.mouth().distance_to(player.global_position) < BECKON_FROM
 		slot.beckoning = held != null and near and slot.would_take(held)
+	_rest_the_library()
+
+
+## Out in the party, every cartridge asleep at home is out of the physics
+## world (`process_mode` disabled removes a body from it); one that anything
+## moves from home comes back at once, and all of them as the player comes
+## near the studio, put to sleep again (`settle`).
+func _rest_the_library() -> void:
+	var near: bool = player.global_position.z > LIBRARY_AWAKE_FROM
+	if near and not _later.is_empty():
+		for cartridge: Cartridge in _later:
+			var thing: CartridgeThing = pool.take_cartridge(cartridge, _later[cartridge])
+			thing.home = _later[cartridge]
+		_later.clear()
+		labels.refresh()
+		settle()
+	if near:
+		if _library_resting:
+			_library_resting = false
+			for thing: CartridgeThing in pool.cartridges():
+				if thing.process_mode == Node.PROCESS_MODE_DISABLED:
+					thing.process_mode = Node.PROCESS_MODE_INHERIT
+			settle()
+		return
+	_library_resting = true
+	for thing: CartridgeThing in pool.cartridges():
+		var home: bool = (
+			thing.has_home() and thing.global_position.distance_to(thing.home.origin) < 0.01
+		)
+		if thing.process_mode == Node.PROCESS_MODE_DISABLED:
+			if not home or thing.freeze:
+				thing.process_mode = Node.PROCESS_MODE_INHERIT
+		elif home and thing.sleeping and not thing.freeze:
+			thing.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## Follow what left the hands: the nearest slot that would catch it does.
@@ -157,9 +208,14 @@ func stock(kept: Array[CartridgeThing] = []) -> void:
 	for thing: CartridgeThing in kept:
 		if thing.cartridge != null:
 			elsewhere[thing.cartridge.path] = true
-	var homes: Dictionary[Cartridge, Transform3D] = shelf.homes(found, own)
+	var homes: Dictionary[Cartridge, Transform3D] = library.homes(found, own)
+	var near: bool = player.global_position.z > LIBRARY_AWAKE_FROM and is_inside_tree()
+	_later.clear()
 	for cartridge: Cartridge in homes:
 		if elsewhere.has(cartridge.path):
+			continue
+		if cartridge.path.begins_with(LATER_DIR) and not near:
+			_later[cartridge] = homes[cartridge]
 			continue
 		var thing: CartridgeThing = pool.take_cartridge(cartridge, homes[cartridge])
 		thing.home = homes[cartridge]
@@ -263,6 +319,11 @@ func named(title: String) -> Array[CartridgeThing]:
 
 
 # --- the hands ---
+
+
+## Whether a cartridge stands in the bay being looked through.
+func _looked_at(thing: CartridgeThing) -> bool:
+	return browser.focused and browser.shelf.holds(thing.center())
 
 
 ## What is in the player's hands: on foot, or at the shelf.

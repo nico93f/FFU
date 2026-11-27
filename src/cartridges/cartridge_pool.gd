@@ -25,6 +25,8 @@ func take_cartridge(
 ) -> CartridgeThing:
 	var kind: ThingKind = CartridgeKinds.for_cartridge(cartridge)
 	var thing: CartridgeThing = take(kind, place, speed) as CartridgeThing
+	# Parked while the library rested out of the physics world: back in it.
+	thing.process_mode = Node.PROCESS_MODE_INHERIT
 	thing.cartridge = cartridge
 	thing.slot = null
 	thing.flying = -1.0

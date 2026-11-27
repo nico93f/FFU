@@ -29,8 +29,9 @@ extends Node3D
 ## where it is; the party keeps the song as it was. And only the room the
 ## player can hear plays: the other's engine rests (`StudioSound`).
 ##
-## Places kept for what comes next (`SHELF`, `TABLES`): see "As built by
-## package C" in docs/specs/05-cartridges.md. Since iteration 6 the room is
+## Places kept for what comes next (`TABLES`): see "As built by package C"
+## in docs/specs/05-cartridges.md. The two side walls are the library of
+## cartridges (`CartridgeLibrary`, iteration 7, package G). Since iteration 6 the room is
 ## three and a half metres deeper, and behind the sofa a row of places waits
 ## for the laptop with the song's chords and the four easy instruments
 ## (`LAPTOP_AT`, `CHORD_BAR_AT`, `LUG_AT`, `CRANK_AT`, `POT_AT`): see "As built
@@ -68,17 +69,15 @@ const WINDOW_TOP: float = 2.85
 const KEYBOARD_AT: Vector3 = Vector3(-2.9, 0.0, 15.2)
 const DRUMS_AT: Vector3 = Vector3(2.9, 0.0, 15.2)
 const SOFA_AT: Vector3 = Vector3(0.0, 0.0, 19.2)
-## Kept for the shelf of cartridges (package E): the wall at -X, from
-## `SHELF.position.y` to `SHELF.end.y` along z; the shelf's back to the wall,
-## its front towards +X, and its player standing at about x -4.6.
-const SHELF: Rect2 = Rect2(-HALF_WIDTH, 15.6, 0.8, 4.2)
-## Two empty tables for what comes next: where each stands (on the floor, in
-## its middle), its size, and how it is turned.
+## A table for what comes next (the crate of empties stands on it): where
+## it stands (on the floor, in its middle), its size, and how it is turned.
+## The side walls are the library of cartridges (`CartridgeLibrary`): the
+## bays stand along both of them, from the window to the back row.
 const TABLES: Array[Array] = [
-	[Vector3(5.15, 0.0, 17.6), Vector3(0.8, 0.76, 1.8), 0.0],
 	[Vector3(2.75, 0.0, 19.9), Vector3(1.4, 0.76, 0.7), 0.0],
 ]
-const MONITORS: Array[Vector3] = [Vector3(-4.7, 0.0, 14.1), Vector3(4.7, 0.0, 14.1)]
+## Either side of the door, out of the library's way.
+const MONITORS: Array[Vector3] = [Vector3(-1.12, 0.0, 13.72), Vector3(1.12, 0.0, 13.72)]
 
 ## The places for iteration 6's gear: the laptop that holds the song's
 ## chords in the middle, and the easy instruments either side of it, in a
@@ -110,9 +109,8 @@ const CHORD_BAR_NAME: String = "chord_bar"
 const LUG_NAME: String = "lug"
 const CRANK_NAME: String = "crank"
 const POT_NAME: String = "pot"
-const PLANTS: Array[Vector3] = [
-	Vector3(-5.45, 0.0, 14.0), Vector3(5.45, 0.0, 14.05), Vector3(5.4, 0.0, 19.85)
-]
+## Out of the library's way: in the front corners, by the glass.
+const PLANTS: Array[Vector3] = [Vector3(-5.5, 0.0, 14.0), Vector3(5.5, 0.0, 14.0)]
 
 ## How fast the picture changes over as the camera goes through the door,
 ## per second.
@@ -487,17 +485,12 @@ func _build_furniture() -> void:
 	for at: Vector3 in PLANTS:
 		_plant(at)
 	_floor_lamp(Vector3(-1.75, 0.0, SOFA_AT.z + 0.45))
-	# Cloth panels on the walls, to keep the room quiet: on the back wall
-	# behind the sofa, and on the wall at +X over the table. The wall at -X
-	# is kept bare for the shelf.
+	# Cloth panels on the back wall behind the sofa, to keep the room quiet.
+	# The side walls are the library's.
 	for row: int in 2:
 		for column: int in 5:
 			var at: Vector3 = Vector3(-2.4 + column * 1.2, 1.25 + row * 1.05, BACK - 0.04)
 			_look(Shapes.box(Vector3(1.0, 0.9, 0.08), StudioLook.cloth(column + row * 2)), at)
-	for row: int in 2:
-		for column: int in 6:
-			var at: Vector3 = Vector3(HALF_WIDTH - 0.04, 1.35 + row * 1.0, 14.9 + column * 1.15)
-			_look(Shapes.box(Vector3(0.08, 0.85, 0.95), StudioLook.cloth(column + row + 1)), at)
 
 
 ## An empty table: a top on four legs.
@@ -588,12 +581,14 @@ func _floor_lamp(at: Vector3) -> void:
 
 
 func _build_lights() -> void:
-	# Warm lamps hanging from the beams: over the sofa, over the table, and
-	# one washing the wall where the shelf will be.
+	# Warm lamps hanging from the beams: over the sofa, and two washing each
+	# side wall, where the library is.
 	var hung: Array[Array] = [
 		[Vector3(0.0, HEIGHT, SOFA_AT.z - 0.7), 1.8, 58.0, true],
-		[Vector3(TABLES[0][0].x - 0.3, HEIGHT, TABLES[0][0].z), 2.0, 38.0, false],
-		[Vector3(-3.9, HEIGHT, SHELF.get_center().y), 3.6, 50.0, false],
+		[Vector3(-3.9, HEIGHT, 15.4), 3.0, 55.0, false],
+		[Vector3(-3.9, HEIGHT, 19.2), 3.0, 55.0, false],
+		[Vector3(3.9, HEIGHT, 15.4), 3.0, 55.0, false],
+		[Vector3(3.9, HEIGHT, 19.2), 3.0, 55.0, false],
 	]
 	for lamp: Array in hung:
 		var at: Vector3 = lamp[0]
@@ -615,8 +610,10 @@ func _build_lights() -> void:
 		light.spot_attenuation = 0.8
 		light.shadow_enabled = lamp[3]
 		light.position = at - Vector3(0.0, 0.72, 0.0)
-		# Straight down, or (the one by the shelf) down and across at the wall.
-		var aim: Vector3 = Vector3(-1.0, -0.6, 0.0) if at.x < SHELF.end.x else Vector3.DOWN
+		# Straight down, or (those by the library) down and across at a wall.
+		var aim: Vector3 = Vector3.DOWN
+		if absf(at.x) > 1.0:
+			aim = Vector3(signf(at.x), -0.6, 0.0)
 		light.basis = Basis.looking_at(
 			aim.normalized(), Vector3.BACK if aim == Vector3.DOWN else Vector3.UP
 		)

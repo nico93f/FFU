@@ -514,8 +514,12 @@ func test_the_cartridges_that_ship_read_cleanly() -> void:
 			var track: Track = Music.song.track(id)
 			check(track != null, "%s: there is a %s track" % [where, id])
 			if track != null:
-				var sound: bool = Patch.find(track.kind, cartridge.parts[id].patch) != null
-				check(sound, "%s: the %s sound %s exists" % [where, id, cartridge.parts[id].patch])
+				# A sound of the Lug's is a point along its path, not a file.
+				var patch: String = cartridge.parts[id].patch
+				var sound: bool = (
+					Patch.find(track.kind, patch) != null or patch.begins_with("Lug, ")
+				)
+				check(sound, "%s: the %s sound %s exists" % [where, id, patch])
 		if cartridge.is_drums():
 			check(Kit.find(cartridge.kit) != null, "%s: the kit %s exists" % [where, cartridge.kit])
 	check(true, "%d cartridges ship" % found.size())

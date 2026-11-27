@@ -1,41 +1,65 @@
 class_name CartridgeShelf
 extends StaticBody3D
-## The library: a wooden shelf against the studio's wall at -X
-## (`Studio.SHELF`), where the cartridges stand, labels out, and can be
+## One bay of the library in the studio (`CartridgeLibrary`): a wooden
+## bookcase against a wall, where cartridges stand, labels out, and can be
 ## taken and put back. It is solid, boards and all, so cartridges stand on
 ## it, are put down on it, fall off it and are knocked off it like anything
 ## else; and it says where each cartridge belongs (`homes`).
 ##
-## Organised by kind and genre: a board for each kind, the drum machine's at
-## the bottom, then the bass, the keys and the lead, each cut in two by a
-## divider, lo-fi on the left and house on the right as the player faces
-## it, a sign along the front edge for each half. On the top, open to the
-## room, the player's own cartridges ("YOURS"), and any that do not fit
-## there stand on the floor in front of it.
+## A bay is one genre (its name in big letters along the top, `title`), or
+## the player's own (`YOURS`). Its cartridges stand in the order of the
+## kinds, from the bottom board up and left to right as the player faces it,
+## the way books are shelved: the drum machine's first, then the bass, the
+## keys and the lead, each kind's run starting with a gap and its name on the
+## board's edge, and within a kind by name (so a song's parts stand
+## together). A cartridge's shell is its kind's colour, so the kinds read as
+## bands of colour from across the room. Its own cartridges that do not fit
+## stand on the floor in front of it.
 ##
-## It is in the party room's space (the studio's), its back to the wall, its
-## front towards +X.
+## It lives in a space of its own (`transform`, in the party room's space):
+## its back is at x 0, its front at `DEEP` (+X, towards the room), and it
+## runs from `from_z` to `to_z`, left as the player faces it towards +Z.
 
-## The kinds, from the bottom board up.
+## The kinds, in the order they stand.
 const BOARDS: Array[StringName] = [Cartridge.DRUMS, Cartridge.BASS, Cartridge.KEYS, Cartridge.LEAD]
-## The genres, left to right as the player faces it; others after them.
-const GENRES: Array[String] = ["lofi", "house"]
-const GENRE_NAMES: Dictionary[String, String] = {"lofi": "LO-FI", "house": "HOUSE"}
-## How high the top of each board is over the floor; the last is the top.
-const BOARD_TOPS: Array[float] = [0.08, 0.44, 0.8, 1.16, 1.52]
+const GENRE_NAMES: Dictionary[String, String] = {
+	"lofi": "LO-FI",
+	"boom-bap": "BOOM BAP",
+	"dub": "DUB",
+	"house": "HOUSE",
+	"techno": "TECHNO",
+	"synthwave": "SYNTHWAVE",
+	"drum-and-bass": "DRUM AND BASS",
+}
+## How high the top of each board is over the floor; and of the top.
+const BOARD_TOPS: Array[float] = [0.08, 0.44, 0.8, 1.16, 1.52, 1.88]
+const TOP: float = 2.24
 const BOARD: float = 0.04
 const DEEP: float = 0.45
 const SIDE: float = 0.04
-## Between two cartridges standing side by side.
-const GAP: float = 0.05
+## Between two cartridges standing side by side, and before the first of a
+## kind.
+const GAP: float = 0.025
+const KIND_GAP: float = 0.06
 ## How far in from the front cartridges stand.
 const SET_BACK: float = 0.22
-## How tall the lettering on the signs along the boards' edges is.
-const SIGN: float = 0.03
+## How tall the lettering on the boards' edges is, and the name on top.
+const SIGN: float = 0.028
+const TITLE: float = 0.13
+## The header over the top that carries the name.
+const HEADER: float = 0.24
+## The least a bay is long.
+const SHORTEST: float = 0.8
 
-## Where the shelf is: its back's line along the wall (x), and from where to
-## where along it (z).
-var back_x: float
+## What it is called on top: "LO-FI", "YOURS".
+var title: String = ""
+## The genre it holds, or empty for the player's own.
+var genre: String = ""
+## Whether it holds the player's own cartridges.
+var own: bool = false
+## How long it is, and from where to where along it (z) in its own space.
+var length: float = SHORTEST
+var back_x: float = 0.0
 var from_z: float
 var to_z: float
 
@@ -43,187 +67,219 @@ var _wood: Material
 var _edge: Material
 
 
-func _init(place: Rect2) -> void:
-	back_x = place.position.x
-	from_z = place.position.y
-	to_z = place.end.y
+## A bay `long` metres long, called `called` on top, for `of_genre`, or
+## (`mine`) for the player's own.
+func _init(called: String, of_genre: String, long: float, mine: bool = false) -> void:
+	title = called
+	genre = of_genre
+	own = mine
+	length = long
+	from_z = -long / 2.0
+	to_z = long / 2.0
+	name = "Shelf %s" % called
 	_wood = StudioLook.wood()
 	_edge = StudioLook.dark_wood()
 	_build()
 
 
-## Where each cartridge belongs: a place for every one of `found` (by kind
-## and genre) and of `own` (on the top, then on the floor in front), in the
-## same order. Upright, label out, at rest on what it stands on.
-func homes(found: Array[Cartridge], own: Array[Cartridge]) -> Dictionary[Cartridge, Transform3D]:
+## How long a bay has to be for these cartridges to stand on its boards.
+static func length_for(cartridges: Array[Cartridge]) -> float:
+	var long: float = SHORTEST
+	var sorted: Array[Cartridge] = in_order(cartridges)
+	while long < 12.0:
+		if _flow(sorted, long).size() == sorted.size():
+			return long
+		long += 0.05
+	return long
+
+
+## The cartridges in the order they stand: by kind, then by name.
+static func in_order(cartridges: Array[Cartridge]) -> Array[Cartridge]:
+	var sorted: Array[Cartridge] = cartridges.duplicate()
+	sorted.sort_custom(
+		func(a: Cartridge, b: Cartridge) -> bool:
+			if a.kind != b.kind:
+				return BOARDS.find(a.kind) < BOARDS.find(b.kind)
+			return a.name.naturalnocasecmp_to(b.name) < 0
+	)
+	return sorted
+
+
+## Where each cartridge belongs, in the party room's space: upright, label
+## out, at rest on the board it stands on, in the order they stand
+## (`in_order`). What does not fit stands on the floor in front.
+func homes(cartridges: Array[Cartridge]) -> Dictionary[Cartridge, Transform3D]:
 	var placed: Dictionary[Cartridge, Transform3D] = {}
-	var genres: Array[String] = _genres(found)
-	var section: float = (to_z - from_z - SIDE * 2.0) / genres.size()
-	for board: int in BOARDS.size():
-		for genre: int in genres.size():
-			var row: Array[Cartridge] = []
-			for cartridge: Cartridge in found:
-				if cartridge.kind == BOARDS[board] and _genre_index(cartridge, genres) == genre:
-					row.append(cartridge)
-			# Left as the player faces the shelf is towards +Z.
-			var middle: float = to_z - SIDE - section * (genre + 0.5)
-			_line_up(row, middle, section, BOARD_TOPS[board], placed)
-	var mine: Array[Cartridge] = own.duplicate()
-	var top: float = BOARD_TOPS[BOARD_TOPS.size() - 1]
-	var length: float = to_z - from_z - SIDE * 2.0
-	var fit: Array[Cartridge] = _fitting(mine, length)
-	_line_up(fit, (from_z + to_z) / 2.0, length, top, placed)
-	var rest: Array[Cartridge] = mine.slice(fit.size())
-	var floor_row: int = 0
-	while not rest.is_empty():
-		var row: Array[Cartridge] = _fitting(rest, length)
-		if row.is_empty():
-			break
-		for cartridge: Cartridge in row:
-			rest.erase(cartridge)
-		_line_up(row, (from_z + to_z) / 2.0, length, 0.0, placed, 0.45 + floor_row * 0.35)
-		floor_row += 1
+	var sorted: Array[Cartridge] = in_order(cartridges)
+	var spots: Array[Vector2] = _flow(sorted, length)
+	for index: int in spots.size():
+		var kind: ThingKind = CartridgeKinds.for_cartridge(sorted[index])
+		placed[sorted[index]] = place_on(int(spots[index].x), kind, spots[index].y)
+	# The rest on the floor in front, in rows.
+	var rest: Array[Cartridge] = sorted.slice(spots.size())
+	var row: int = 0
+	var z: float = to_z - SIDE
+	for cartridge: Cartridge in rest:
+		var kind: ThingKind = CartridgeKinds.for_cartridge(cartridge)
+		var wide: float = CartridgeKinds.size_of(cartridge.kind).x
+		if z - wide < from_z + SIDE:
+			row += 1
+			z = to_z - SIDE
+		var at: Vector3 = Vector3(
+			DEEP + 0.45 + row * 0.35, -kind.bounds.position.y + 0.002, z - wide / 2.0
+		)
+		placed[cartridge] = transform * Transform3D(Basis(Vector3.UP, PI / 2.0), at)
+		z -= wide + GAP
 	return placed
 
 
-## The front edge of the shelf, along the wall, in the world.
-func front_x() -> float:
-	return back_x + DEEP
-
-
-## Which board a point is on (the middle of a cartridge standing or lying
-## there): 0 the bottom one, the drum machine's, up to the top, the
-## player's own (`BOARD_TOPS.size() - 1`); -1 if it is not on the shelf.
+## Which board a point of the room is on (the middle of a cartridge standing
+## or lying there): 0 the bottom one up to the top one; -1 if it is not on
+## this bay.
 func board_of(point: Vector3) -> int:
-	if point.x < back_x or point.x > front_x() + 0.06 or point.z < from_z or point.z > to_z:
+	var at: Vector3 = to_local_space(point)
+	if at.x < back_x or at.x > DEEP + 0.06 or at.z < from_z or at.z > to_z:
 		return -1
 	for board: int in range(BOARD_TOPS.size() - 1, -1, -1):
-		if point.y >= BOARD_TOPS[board]:
-			return board if point.y < BOARD_TOPS[board] + 0.4 else -1
+		if at.y >= BOARD_TOPS[board]:
+			return board if at.y < BOARD_TOPS[board] + 0.4 else -1
 	return -1
 
 
-## Where a cartridge of that kind stands on a board, `z` along it: upright,
-## label out, set back from the front like the rest.
+## Whether a point of the room is inside the bay (on it, or in it).
+func holds(point: Vector3) -> bool:
+	var at: Vector3 = to_local_space(point)
+	return (
+		at.x > back_x
+		and at.x < DEEP + 0.06
+		and at.z > from_z
+		and at.z < to_z
+		and at.y > 0.0
+		and at.y < TOP + 0.4
+	)
+
+
+## Where a cartridge of that kind stands on a board, `z` along it (in the
+## bay's own space), in the room: upright, label out, set back from the
+## front like the rest.
 func place_on(board: int, kind: ThingKind, z: float) -> Transform3D:
 	var top: float = BOARD_TOPS[board]
-	var at: Vector3 = Vector3(front_x() - SET_BACK, top - kind.bounds.position.y + 0.002, z)
-	return Transform3D(Basis(Vector3.UP, PI / 2.0), at)
+	var at: Vector3 = Vector3(DEEP - SET_BACK, top - kind.bounds.position.y + 0.002, z)
+	return transform * Transform3D(Basis(Vector3.UP, PI / 2.0), at)
 
 
-## The middle of the shelf, along the wall, at its front, on the floor.
+## The middle of the bay's front, on the floor, in the room.
 func middle() -> Vector3:
-	return Vector3(front_x(), 0.0, (from_z + to_z) / 2.0)
+	return transform * Vector3(DEEP, 0.0, 0.0)
 
 
-## Cartridges in a row, centred on `middle` (z) within `room`, standing on
-## `top`, set back from the front, or `out` in front of it.
-func _line_up(
-	row: Array[Cartridge],
-	middle: float,
-	room: float,
-	top: float,
-	placed: Dictionary[Cartridge, Transform3D],
-	out: float = -1.0
-) -> void:
-	if row.is_empty():
-		return
-	var widths: Array[float] = []
-	var total: float = 0.0
-	for cartridge: Cartridge in row:
+## A point of the bay's own space in the room, and back.
+func to_room(at: Vector3) -> Vector3:
+	return transform * at
+
+
+func to_local_space(point: Vector3) -> Vector3:
+	return transform.affine_inverse() * point
+
+
+## Which way is out of the bay, into the room.
+func out() -> Vector3:
+	return transform.basis.x
+
+
+## How the player faces the bay (yaw, as `CameraRig.yaw` has it).
+func facing_yaw() -> float:
+	return rotation.y + PI / 2.0
+
+
+## How far a point of the room is from the bay's front.
+func distance_to(point: Vector3) -> float:
+	var at: Vector3 = to_local_space(point)
+	var along: float = clampf(at.z, from_z, to_z)
+	return Vector2(at.x - DEEP, at.z - along).length()
+
+
+## Cartridges in the order they stand, flowed along the boards from the
+## bottom one up, left to right: for each that fits, its board and its
+## middle along the bay (z). The ones after the last that fits are left out.
+static func _flow(sorted: Array[Cartridge], long: float) -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	var board: int = 0
+	var start: float = long / 2.0 - SIDE - 0.01
+	var z: float = start
+	var least: float = -long / 2.0 + SIDE + 0.01
+	var last: StringName = &""
+	for cartridge: Cartridge in sorted:
 		var wide: float = CartridgeKinds.size_of(cartridge.kind).x
-		widths.append(wide)
-		total += wide
-	var gap: float = clampf((room - total) / (row.size() + 1), 0.01, GAP)
-	total += gap * (row.size() - 1)
-	# Left to right as the player faces it: from +Z towards -Z.
-	var z: float = middle + total / 2.0
-	var x: float = front_x() - SET_BACK if out < 0.0 else front_x() + out
-	var facing: Basis = Basis(Vector3.UP, PI / 2.0)
-	for index: int in row.size():
-		var kind: ThingKind = CartridgeKinds.for_cartridge(row[index])
-		var at: Vector3 = Vector3(x, top - kind.bounds.position.y + 0.002, z - widths[index] / 2.0)
-		placed[row[index]] = Transform3D(facing, at)
-		z -= widths[index] + gap
-
-
-## As many from the front of `from` as fit along `length`.
-func _fitting(from: Array[Cartridge], length: float) -> Array[Cartridge]:
-	var fit: Array[Cartridge] = []
-	var used: float = 0.0
-	for cartridge: Cartridge in from:
-		var wide: float = CartridgeKinds.size_of(cartridge.kind).x + GAP
-		if used + wide > length:
-			break
-		used += wide
-		fit.append(cartridge)
-	return fit
-
-
-func _genres(found: Array[Cartridge]) -> Array[String]:
-	var genres: Array[String] = GENRES.duplicate()
-	for cartridge: Cartridge in found:
-		if not cartridge.genre in genres:
-			genres.append(cartridge.genre)
-	return genres
-
-
-func _genre_index(cartridge: Cartridge, genres: Array[String]) -> int:
-	return genres.find(cartridge.genre)
+		var before: float = (
+			KIND_GAP if last != &"" and cartridge.kind != last and z < start else 0.0
+		)
+		if z - before - wide < least:
+			board += 1
+			z = start
+			before = 0.0
+			if board >= BOARD_TOPS.size():
+				break
+		z -= before
+		spots.append(Vector2(board, z - wide / 2.0))
+		z -= wide + GAP
+		last = cartridge.kind
+	return spots
 
 
 # --- the wood ---
 
 
 func _build() -> void:
-	var length: float = to_z - from_z
-	var middle_z: float = (from_z + to_z) / 2.0
-	var height: float = BOARD_TOPS[BOARD_TOPS.size() - 1]
-	var middle_x: float = back_x + DEEP / 2.0
-	_piece(Vector3(0.02, height, length), Vector3(back_x + 0.01, height / 2.0, middle_z), _wood)
+	var middle_z: float = 0.0
+	var middle_x: float = DEEP / 2.0
+	_piece(Vector3(0.02, TOP, length), Vector3(0.01, TOP / 2.0, middle_z), _wood)
 	for end: float in [from_z + SIDE / 2.0, to_z - SIDE / 2.0]:
 		_piece(
-			Vector3(DEEP, height + 0.04, SIDE), Vector3(middle_x, (height + 0.04) / 2.0, end), _edge
+			Vector3(DEEP, TOP + HEADER, SIDE), Vector3(middle_x, (TOP + HEADER) / 2.0, end), _edge
 		)
-	for top: float in BOARD_TOPS:
-		var board: Vector3 = Vector3(DEEP, BOARD, length - SIDE * 2.0)
+	var inner: float = length - SIDE * 2.0
+	for top: float in BOARD_TOPS + [TOP]:
+		var board: Vector3 = Vector3(DEEP, BOARD, inner)
 		_piece(board, Vector3(middle_x, top - BOARD / 2.0, middle_z), _wood)
 		# A dark lip along the front of each board.
 		_look(
-			Shapes.box(Vector3(0.012, BOARD + 0.01, length - SIDE * 2.0), _edge),
-			Vector3(back_x + DEEP + 0.006, top - BOARD / 2.0, middle_z)
+			Shapes.box(Vector3(0.012, BOARD + 0.01, inner), _edge),
+			Vector3(DEEP + 0.006, top - BOARD / 2.0, middle_z)
 		)
 	# The plinth under the bottom board.
 	_piece(
-		Vector3(DEEP, BOARD_TOPS[0] - BOARD, length - SIDE * 2.0),
+		Vector3(DEEP, BOARD_TOPS[0] - BOARD, inner),
 		Vector3(middle_x, (BOARD_TOPS[0] - BOARD) / 2.0, middle_z),
 		_edge
 	)
-	# A divider in the middle of every board but the top, and the signs.
-	var genres: Array[String] = GENRES.duplicate()
-	var section: float = (length - SIDE * 2.0) / genres.size()
-	for board: int in BOARDS.size():
-		var low: float = BOARD_TOPS[board]
-		var high: float = BOARD_TOPS[board + 1] - BOARD
-		for cut: int in range(1, genres.size()):
-			var z: float = to_z - SIDE - section * cut
-			_piece(
-				Vector3(DEEP, high - low, 0.025), Vector3(middle_x, (low + high) / 2.0, z), _edge
-			)
-		for genre: int in genres.size():
-			var z: float = to_z - SIDE - section * (genre + 0.5)
-			var words: String = (
-				"%s %s"
-				% [
-					GENRE_NAMES.get(genres[genre], genres[genre].to_upper()),
-					_kind_name(BOARDS[board])
-				]
-			)
-			_sign(words, Vector3(back_x + DEEP + 0.014, low - BOARD / 2.0, z), SIGN)
-	_sign("YOURS", Vector3(back_x + DEEP + 0.014, height - BOARD / 2.0, middle_z), SIGN)
+	# The header over the top, with the bay's name on it, big.
+	_look(
+		Shapes.box(Vector3(0.03, HEADER, inner), _edge),
+		Vector3(DEEP - 0.03, TOP + HEADER / 2.0, middle_z)
+	)
+	var colour: Color = Color(1.0, 0.86, 0.45) if own else Color(0.98, 0.93, 0.8)
+	_sign(title, Vector3(DEEP - 0.01, TOP + HEADER / 2.0, middle_z), TITLE, colour)
 
 
-static func _kind_name(kind: StringName) -> String:
+## The kinds' names on the boards' edges, under the first cartridge of each
+## kind, as they stand for `cartridges` (`homes`). Only for a genre's bay:
+## the player's own come and go.
+func label_kinds(cartridges: Array[Cartridge]) -> void:
+	var sorted: Array[Cartridge] = in_order(cartridges)
+	var spots: Array[Vector2] = _flow(sorted, length)
+	var last: StringName = &""
+	for index: int in spots.size():
+		var kind: StringName = sorted[index].kind
+		if kind == last:
+			continue
+		last = kind
+		var board: int = int(spots[index].x)
+		var at: Vector3 = Vector3(DEEP + 0.014, BOARD_TOPS[board] - BOARD / 2.0, spots[index].y)
+		_sign(kind_name(kind), at, SIGN, CartridgeKinds.color_of(kind).lightened(0.55))
+
+
+static func kind_name(kind: StringName) -> String:
 	match kind:
 		Cartridge.DRUMS:
 			return "DRUMS"
@@ -250,9 +306,9 @@ func _look(node: Node3D, at: Vector3) -> void:
 	add_child(node)
 
 
-## Lettering on the front edge of a board, to be read from the room (+X).
-func _sign(text: String, at: Vector3, height: float) -> void:
-	var words: Label3D = GearLook.print_on(text, height, Color(0.98, 0.9, 0.72))
+## Lettering on the front, to be read from the room (+X).
+func _sign(text: String, at: Vector3, height: float, colour: Color) -> void:
+	var words: Label3D = GearLook.print_on(text, height, colour)
 	words.rotation = Vector3(0.0, PI / 2.0, 0.0)
 	words.double_sided = false
 	words.position = at
