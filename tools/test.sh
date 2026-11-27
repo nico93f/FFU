@@ -5,7 +5,7 @@
 #   tools/test.sh --only drum    only the test files whose name contains "drum"
 #   tools/test.sh --test lift    only the tests whose name contains "lift"
 #   tools/test.sh --jobs 4       at most four Godot processes at once (default:
-#                                $TEST_JOBS, or 8)
+#                                $TEST_JOBS, or two for every three cores: 8)
 #   tools/test.sh --repeat 20    run them 20 times over, then say how often
 #                                each failure came: for finding flaky tests
 #   tools/test.sh --busy 40      hold every frame back 40 ms (Godot's
@@ -37,7 +37,9 @@ TIMES=.shots/test_times.txt
 
 only=""
 test=""
-jobs="${TEST_JOBS:-8}"
+# Two for every three cores: a process uses about half a core while its tests
+# wait in real time, and this machine is shared.
+jobs="${TEST_JOBS:-$(($(nproc) * 2 / 3 > 2 ? $(nproc) * 2 / 3 : 2))}"
 repeat=1
 busy=0
 import=1
@@ -212,8 +214,8 @@ if [[ -z $test ]]; then
 fi
 
 # The times of this run, for the next, and those of the tests it did not run
-# that are still there.
-if [[ -s $work/times.txt && $TIMES != /dev/null ]]; then
+# that are still there. Not those of frames held back, which are longer.
+if [[ -s $work/times.txt && $TIMES != /dev/null && $busy -eq 0 ]]; then
 	for path in $(find tests -name 'test_*.gd'); do
 		grep -oE '^func test_[A-Za-z0-9_]+' "$path" | cut -c6- | sed "s|^|${path#tests/}::|"
 	done >"$work/labels.txt"

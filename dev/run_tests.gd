@@ -17,7 +17,14 @@ extends SceneTree
 ##
 ## Each test prints a line as it starts (`  ..   label`, for finding the one
 ## that hangs) and one when it is over, with its time in seconds:
-## `  ok   label  1.2 s` or `  FAIL label  1.2 s`.
+## `  ok   label  1.2 s` or `  FAIL label  1.2 s`. Each file says first how
+## many tests it has (`  file test_x.gd has 9 tests`), so that the parts of
+## a file run apart can be counted up.
+##
+## Without `--file` every file runs in this one process, one after another
+## in the order of their names, all sharing the one `Music`: tools/test.sh
+## never does that, and the tests no longer keep to the order it needs
+## (`test_music.gd`'s first test looks at the song the game booted into).
 
 const TESTS_DIR: String = "res://tests"
 const ONLY: String = "--only="

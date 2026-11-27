@@ -50,6 +50,16 @@ for package in json.load(sys.stdin)["packages"]:
 	return "$status"
 }
 
+# The listening page (night package N4): every batch in auditions/ against
+# the format, and its server tried on a scratch folder. Only what is wrong
+# is printed, and the summary lines: not the notes about audio that has not
+# been rendered, nor every passing step. (Its --page-test needs Node and a
+# browser, and is not run here.)
+auditions() {
+	{ tools/audition.sh --check; } | { grep -v '^  note: ' || true; } &&
+		{ tools/audition.sh --self-test; } | { grep -v '^ok    ' || true; }
+}
+
 if [[ "${1:-}" == "--fix" ]]; then
 	gdformat "${GD_DIRS[@]}" || exit 1
 	rust fmt --all || exit 1
@@ -90,6 +100,7 @@ start nice "format (fix with: tools/check.sh --fix)" gdformat --check "${GD_DIRS
 start nice "lint" gdlint "${GD_DIRS[@]}"
 start nice "rust format (fix with: tools/check.sh --fix)" rust fmt --all --check
 start nice "rust dependency licences" tools/licenses.py
+start nice "listening page" auditions
 # The Godot steps load the extension, so they need it built from the code
 # that was just checked, and the project imported with it. The Rust steps
 # share its build folder, and would hold it up.

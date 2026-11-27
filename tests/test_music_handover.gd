@@ -270,15 +270,23 @@ func test_another_stream_plays_to_musics_clock() -> void:
 
 	# Every one of its hits is two steps after one of Music's, at Music's
 	# tempo, not its own.
+	# (A hit in the first two steps of listening answers one of Music's from
+	# before it began, or just as it began: when setting the follower up took
+	# longer than two steps, on a busy machine, its first hit has no partner
+	# to be found.)
 	var two_steps: float = AudioServer.get_mix_rate() * 60.0 / TEMPO / Song.STEPS_PER_BEAT * 2
-	check(followed.size() >= 6, "it plays: %d hits" % followed.size())
-	var matched: int = 0
+	var answers: Array[int] = []
 	for hit: int in followed:
+		if hit > two_steps + QUIET_RUN:
+			answers.append(hit)
+	check(answers.size() >= 6, "it plays: %d hits" % answers.size())
+	var matched: int = 0
+	for hit: int in answers:
 		for heard: int in ours:
 			if absf(hit - heard - two_steps) <= HIT_SLACK:
 				matched += 1
 				break
-	eq(matched, followed.size(), "each on Music's grid: %s and %s" % [followed, ours])
+	eq(matched, answers.size(), "each on Music's grid: %s and %s" % [followed, ours])
 
 
 func test_a_song_player_follows_another() -> void:
