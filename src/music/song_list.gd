@@ -44,6 +44,10 @@ class Entry:
 	var made: String = ""
 	## The song's tempo and key, read from its file: "124 BPM  A MINOR".
 	var about: String = ""
+	## For a factory song made from a shipped one (its `about.json`'s
+	## `extends`, "songs/house.json"), that file's name: the full song takes
+	## the shipped loop's place on the list.
+	var replaces: String = ""
 
 	## What heads the group it is in: WITH THE GAME, the category, YOURS.
 	func group() -> String:
@@ -67,9 +71,19 @@ var current: String = ""
 ## Every song on the list, read from the folders now.
 func entries() -> Array[Entry]:
 	var found: Array[Entry] = []
+	var factory: Array[Entry] = _factory()
+	# A shipped loop that the factory has made a full song of is left out:
+	# every song on the list is a whole song (the user: "all songs should be
+	# 2 min up to 6 or 8 minutes"), and the loop is still there to start from
+	# in `songs/`.
+	var replaced: Dictionary[String, bool] = {}
+	for entry: Entry in factory:
+		if not entry.replaces.is_empty():
+			replaced[entry.replaces] = true
 	for file: String in Song.list_files(shipped_dir):
-		found.append(_entry(file, Source.SHIPPED))
-	found.append_array(_factory())
+		if not replaced.has(file.get_file()):
+			found.append(_entry(file, Source.SHIPPED))
+	found.append_array(factory)
 	for file: String in Song.list_files(own_dir):
 		found.append(_entry(file, Source.OWN))
 	return found
@@ -189,6 +203,9 @@ func _factory_song(folder: String, category: String) -> Entry:
 	entry.category = named if named is String and not (named as String).is_empty() else category
 	entry.new = str(about.get("verdict", WAITING)) == WAITING
 	entry.made = str(about.get("made", ""))
+	var extends_file: Variant = about.get("extends")
+	if extends_file is String:
+		entry.replaces = (extends_file as String).get_file()
 	return entry
 
 

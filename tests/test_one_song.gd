@@ -484,3 +484,17 @@ func _walk_to(point: Vector3, each: Callable = Callable()) -> bool:
 		if each.is_valid():
 			each.call()
 	return flat.call() < 0.5
+
+
+func test_a_full_song_takes_its_shipped_loop_s_place_on_the_list() -> void:
+	var all: Array[SongList.Entry] = SongList.new().entries()
+	var shipped: Array = all.filter(
+		func(e: SongList.Entry) -> bool: return e.source == SongList.Source.SHIPPED
+	).map(func(e: SongList.Entry) -> String: return e.path.get_file())
+	check(shipped.has("empty.json") and shipped.has("starter.json"), "Empty and Starter stay: %s" % [shipped])
+	check(not shipped.has("house.json"), "the house loop is left out")
+	var full: Array = all.filter(func(e: SongList.Entry) -> bool: return e.replaces == "house.json")
+	eq(full.size(), 1, "its full song is there instead")
+	if full.size() == 1:
+		eq((full[0] as SongList.Entry).title, "House, full", "called by its title")
+	check(FileAccess.file_exists("res://songs/house.json"), "and the loop is still in songs/ to start from")
