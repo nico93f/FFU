@@ -46,6 +46,12 @@ extends Node
 ## - `rave-things=N`: that many more random things lying about.
 ## - `rave-measure`: every second, write what a frame costs to
 ##   `.shots/rave_measure.txt`. Run it without `--realtime`.
+## - `rave-bench=WARM:FRAMES`: let the room run WARM frames, then measure
+##   FRAMES frames and write what they cost, split as far as it goes (the
+##   frame and its spread, scripts, the crowd, physics, the renderer on the
+##   processor and on the graphics card, draw calls, nodes), to
+##   `.shots/rave_bench.txt`, one `name value` a line. This is what
+##   `tools/bench.sh` runs and reads; run it without `--realtime`.
 ## - `rave-trace=N`: every N frames, write where the player is, whether they
 ##   stand on something, and what is in reach to `.shots/rave_trace.txt`:
 ##   for working out a walk for `--input`.
@@ -73,6 +79,28 @@ extends Node
 ## The player is driven with `--input` as in the game.
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
+## Before everything else, and after: for `rave-bench`, which splits a frame
+## into the physics frame, the process frame and what comes after (drawing).
+const FIRST: int = -2000000000
+const LAST: int = 2000000000
+
+
+## A stopwatch that notes when its turn in the frame came: the physics
+## frame's first, or the process frame's first or last.
+class Mark:
+	extends Node
+	var now: int = 0
+	var before: int = 0
+
+	func _process(_delta: float) -> void:
+		before = now
+		now = Time.get_ticks_usec()
+
+	func _physics_process(_delta: float) -> void:
+		before = now
+		now = Time.get_ticks_usec()
+
+
 const VIEWS: Dictionary[String, Array] = {
 	"top": [Vector3(0.0, 6.6, 12.6), Vector3(0.0, 0.0, 1.0)],
 	"corner": [Vector3(13.0, 6.0, 12.4), Vector3(-1.5, 0.6, -1.5)],
@@ -104,6 +132,15 @@ var _spent_physics: int = 0
 var _history: PackedStringArray = PackedStringArray()
 var _trace_every: int = 0
 var _trace: PackedStringArray = PackedStringArray()
+## For `rave-bench`: from which frame, for how many, and what each frame
+## cost, by name (milliseconds, or counts).
+var _bench_from: int = -1
+var _bench_frames: int = 0
+var _bench: Dictionary[String, PackedFloat32Array] = {}
+var _bench_last: int = 0
+var _physics_starts: Mark = null
+var _process_starts: Mark = null
+var _process_ends: Mark = null
 
 
 func _ready() -> void:
@@ -192,6 +229,15 @@ func _ready() -> void:
 			"rave-measure":
 				_measure = true
 				_since = Time.get_ticks_usec()
+				_time_the_renderer()
+			"rave-bench":
+				var cue: PackedStringArray = value.split(":")
+				_bench_from = maxi(cue[0].to_int(), 1)
+				_bench_frames = maxi(cue[1].to_int() if cue.size() > 1 else 300, 1)
+				_time_the_renderer()
+				_physics_starts = _mark(true, FIRST)
+				_process_starts = _mark(false, FIRST)
+				_process_ends = _mark(false, LAST)
 			"rave-trace":
 				_trace_every = maxi(value.to_int(), 1)
 			"rave-hand":
@@ -257,6 +303,8 @@ func _process(_delta: float) -> void:
 					_crowd.knock(alien, away * 2.5 + Vector3.UP * 2.5, Vector3.UP.cross(away) * 6.0)
 	if _measure and _crowd != null:
 		_measure_frame()
+	if _bench_from > 0 and _crowd != null:
+		_bench_frame()
 	if _trace_every > 0 and _frame % _trace_every == 0:
 		_trace_frame()
 
@@ -454,6 +502,102 @@ func _scatter(count: int) -> void:
 		_sandbox.pool.take(kind, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at))
 
 
+## A stopwatch at the start or end of the physics or the process frame.
+func _mark(physics: bool, priority: int) -> Mark:
+	var mark: Mark = Mark.new()
+	mark.process_priority = priority
+	mark.process_physics_priority = priority
+	add_child(mark)
+	mark.set_process(not physics)
+	mark.set_physics_process(physics)
+	return mark
+
+
+## Ask the renderer to time itself, on the processor and on the card.
+func _time_the_renderer() -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+
+
+## What the renderer took last frame on the processor and on the graphics
+## card, in milliseconds.
+func _render_times() -> Vector2:
+	var rid: RID = get_viewport().get_viewport_rid()
+	return Vector2(
+		(
+			RenderingServer.viewport_get_measured_render_time_cpu(rid)
+			+ RenderingServer.get_frame_setup_time_cpu()
+		),
+		RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	)
+
+
+## One frame of `rave-bench`: what it cost, kept until there are enough.
+func _bench_frame() -> void:
+	var now: int = Time.get_ticks_usec()
+	var took: float = (now - _bench_last) / 1000.0
+	_bench_last = now
+	if _frame <= _bench_from:
+		return
+	var render: Vector2 = _render_times()
+	var tiers: Dictionary = _crowd.call("tiers") if _crowd.has_method("tiers") else {}
+	var near: int = 0
+	if tiers.is_empty():
+		for alien: Alien in _crowd.aliens:
+			near += 1 if alien.interval == 0.0 else 0
+	# The stopwatches have seen all of the frame before this one: its physics
+	# frame, its process frame, and what came after them (drawing it) until
+	# this frame's physics began.
+	var physics_took: float = (_process_starts.before - _physics_starts.before) / 1000.0
+	var process_took: float = (_process_ends.now - _process_starts.before) / 1000.0
+	var after: float = (_physics_starts.now - _process_ends.now) / 1000.0
+	var numbers: Dictionary[String, float] = {
+		"frame_ms": took,
+		"process_ms": process_took,
+		"physics_ms": physics_took,
+		"after_ms": after,
+		"crowd_ms": _crowd.spent / 1000.0,
+		"crowd_physics_ms": _crowd.spent_on_physics / 1000.0,
+		"render_cpu_ms": render.x,
+		"render_gpu_ms": render.y,
+		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		"triangles": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		"aliens_run": _crowd.ran,
+		"bodies": _crowd.bodies_lent(),
+		"loose": _crowd.bodies_loose(),
+		"full": tiers.get("full", _crowd.aliens.size()),
+		"every_frame": tiers.get("every_frame", near),
+		"far": tiers.get("far", 0),
+	}
+	for name: String in numbers:
+		if not _bench.has(name):
+			_bench[name] = PackedFloat32Array()
+		_bench[name].append(numbers[name])
+	if _bench["frame_ms"].size() == _bench_frames:
+		_write_bench()
+
+
+## The averages, and the frame's middle, worst twentieth and worst, as
+## `name value` lines.
+func _write_bench() -> void:
+	var lines: PackedStringArray = ["aliens %d" % _crowd.aliens.size()]
+	for name: String in _bench:
+		var values: PackedFloat32Array = _bench[name]
+		var total: float = 0.0
+		for value: float in values:
+			total += value
+		lines.append("%s %.3f" % [name, total / values.size()])
+	var sorted: PackedFloat32Array = _bench["frame_ms"].duplicate()
+	sorted.sort()
+	lines.append("frame_p50_ms %.3f" % sorted[sorted.size() / 2])
+	lines.append("frame_p95_ms %.3f" % sorted[mini(int(sorted.size() * 0.95), sorted.size() - 1)])
+	lines.append("frame_max_ms %.3f" % sorted[-1])
+	var file: FileAccess = FileAccess.open(OUT.replace("measure", "bench"), FileAccess.WRITE)
+	if file != null:
+		file.store_string("\n".join(lines) + "\n")
+
+
 ## Average over a second what a frame costs, and write it down.
 func _measure_frame() -> void:
 	_frames += 1
@@ -473,6 +617,10 @@ func _measure_frame() -> void:
 		(
 			"physics frame: %.2f ms"
 			% (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		),
+		(
+			"renderer, last frame: %.2f ms on the processor, %.2f ms on the card"
+			% [_render_times().x, _render_times().y]
 		),
 		"bodies lent: %d, of them loose: %d" % [_crowd.bodies_lent(), _crowd.bodies_loose()],
 		"things: %d, awake: %d" % [_sandbox.pool.things.size(), _awake()],

@@ -8,6 +8,13 @@ extends RefCounted
 ## `tick(delta)` once a frame before them (the `Crowd` does). A `Dance` on a
 ## creature nobody runs ticks it itself.
 ##
+## `--dance-clock=fixed` on the command line (`tools/shot.sh --arg
+## dance-clock=fixed`) makes it a clock of its own instead of the song's:
+## 120 beats a minute counted in game time, every part of the song hit on
+## every beat. For pictures that must come out the same twice, frame for
+## frame, before and after a change: the song itself is heard in real time
+## and never lands on the same frames twice.
+##
 ## Reads `Music` only.
 
 ## What an alien listens to. Each is one or more of the engine's tracks.
@@ -39,8 +46,14 @@ const PUNCH_FADE: float = 7.0
 ## times as fast as they go forwards (the record's own speed, in the
 ## engine's `deck.rs`).
 const SPUN_BACK: float = 3.2
+const FIXED_ARG: String = "--dance-clock=fixed"
+## The fixed clock's tempo, in beats a second.
+const FIXED_TEMPO: float = 2.0
 
 static var _shared: DanceClock = null
+
+## Following a clock of its own (`--dance-clock=fixed`), not the song.
+var fixed: bool = false
 
 ## The frame this was last brought up to date in.
 var frame: int = -1
@@ -74,12 +87,16 @@ var _quiet: PackedFloat32Array = _filled(1000.0)
 static func now() -> DanceClock:
 	if _shared == null:
 		_shared = DanceClock.new()
+		_shared.fixed = OS.get_cmdline_user_args().has(FIXED_ARG)
 	return _shared
 
 
 func tick(delta: float) -> void:
 	frame = Engine.get_process_frames()
 	seconds += delta
+	if fixed:
+		_tick_fixed(delta)
+		return
 	var now_playing: bool = Music.playing
 	var phase: float = Music.bar_phase
 	if now_playing and not playing:
@@ -118,6 +135,28 @@ func tick(delta: float) -> void:
 	pitch[Ear.BASS] = Music.pitch(&"bass")
 	pitch[Ear.KEYS] = Music.pitch(&"keys")
 	pitch[Ear.LEAD] = Music.pitch(&"lead")
+
+
+## The clock of its own: the beat counted in game time, every ear hit on
+## every beat (the snares on two and four), the notes going up and down.
+func _tick_fixed(delta: float) -> void:
+	playing = true
+	beats_a_second = FIXED_TEMPO
+	beat += delta * FIXED_TEMPO
+	energy = move_toward(energy, 1.0, delta * WAKE)
+	open = 1.0
+	fx = 0.0
+	var fade: float = exp(-PUNCH_FADE * delta)
+	var since: float = fposmod(beat, 1.0)
+	for ear: int in EARS:
+		var loud: float = exp(-since * 5.0)
+		if ear == Ear.SNARE and posmod(floori(beat), 2) == 0:
+			loud = 0.0
+		level[ear] = loud
+		punch[ear] = maxf(loud, punch[ear] * fade)
+		alive[ear] = minf(alive[ear] + delta * WARM, 1.0)
+	for ear: int in [Ear.BASS, Ear.KEYS, Ear.LEAD]:
+		pitch[ear] = 0.5 + 0.35 * sin(beat * 0.9 + ear)
 
 
 static func _filled(value: float) -> PackedFloat32Array:
