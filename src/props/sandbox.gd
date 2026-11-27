@@ -72,11 +72,11 @@ const START: Array[Array] = [
 	[&"chair", Vector3(-9.1, 0.0, 3.2), -2.2],
 	[&"cone", Vector3(-9.7, 0.0, 1.6), 1.0],
 	# On the stand: a ball at the front to throw into the crowd, and a chair
-	# and a cone in the corner by the keys, clear of the places and the ways
-	# to them.
+	# and a cone in the back corner beyond the bass keyboards, clear of the
+	# places and the ways to them.
 	[&"beach_ball", Vector3(-4.0, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 0.8), 0.0],
-	[&"chair", Vector3(-10.0, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 0.8), 2.2],
-	[&"cone", Vector3(-9.8, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 2.4), 0.4],
+	[&"chair", Vector3(10.0, PartyRoom.STAND_HEIGHT, PartyRoom.HALL_BACK + 1.2), 2.2],
+	[&"cone", Vector3(10.1, PartyRoom.STAND_HEIGHT, PartyRoom.HALL_BACK + 2.6), 0.4],
 ]
 
 var pool: ThingPool

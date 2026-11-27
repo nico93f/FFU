@@ -269,8 +269,10 @@ func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void
 	for thing: Thing in things:
 		check(thing.sleeping, "the %s comes to rest" % _where(thing))
 		var at: Vector3 = thing.global_position
+		# On the floor, the stand or a ramp, or on something on them (up to a
+		# rail at the stand's edge, where the floor under it drops away).
 		check(
-			at.y < PartyRoom.ground(at.x, at.z) + 1.6,
+			at.y < _highest_floor(at) + 1.6,
 			"on the floor or on something (%s at %s)" % [_where(thing), at]
 		)
 	check(outside.is_empty(), "and nobody and nothing ever left the room (%s)" % [outside])
@@ -444,6 +446,16 @@ func _put(id: StringName, ahead: float = 1.1) -> Thing:
 	var at: Vector3 = _player.global_position - facing.z * ahead
 	at.y = -kind.bounds.position.y + 0.01
 	return _sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
+
+
+## The highest the floor is within a metre of a point: the stand, if it is
+## beside it.
+func _highest_floor(at: Vector3) -> float:
+	var highest: float = 0.0
+	for x: float in [-1.0, 0.0, 1.0]:
+		for z: float in [-1.0, 0.0, 1.0]:
+			highest = maxf(highest, PartyRoom.ground(at.x + x, at.z + z))
+	return highest
 
 
 ## Whether the low-gravity moment lifts an alien: in the hall, not the lobby.

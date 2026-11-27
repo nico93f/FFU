@@ -84,7 +84,7 @@ Metres; x across, z along the building (the studio at +Z, the stand at -Z), as b
 | The dance floor | 34 × 14 m (x ±17, z -14 to 0), 23 × 10 of the old tiles at the old size; the sweep crosses it once a bar | 11.9 m square, 8 × 8 |
 | The runway | 1.1 m either side of x 0, from the studio's door (z 13) to a step up the middle ramp (z -11.4); pink strips along its edges in the hall | two aisles from the door to the ramps |
 | Guests | 400: 300 on the dance floor, 60 elsewhere in the hall, 40 in the lobby | 40: 28 on the dance floor, 12 about the room |
-| Things lying about | 12: four round where the player comes in, a heap in the hall left of the arch, three on the stand | 12 |
+| Things lying about | 12: four round where the player comes in, a heap in the hall left of the arch, three on the stand (a beach ball at the front, a chair and a cone in the back corner beyond the bass keyboards) | 12 |
 
 The moving lights, washes, light strips (13 now, 36 m long, from over the stand's front to the arch), the speaker stacks (1.8 times their size, on the floor in front of the side ramps) and the equalizer wall (on the back wall over the stand) are the room's as they were, placed and spread for the bigger hall; every reactive piece follows what it followed. A warm spot from over the stand lights the mixer's place, the booth and each of today's four instruments.
 
