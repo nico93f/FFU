@@ -5,7 +5,9 @@
 //! - parameters, one value per entry of the tables in [`crate::params`];
 //! - the pattern, a fixed grid of note slots (track × step × slot), so an
 //!   edit is a handful of stores and the engine reads whatever is there when
-//!   a step starts, and each track's own pattern length;
+//!   a step starts, and each track's own pattern length; and each track's
+//!   lane, a second grid it plays instead while the lane is held (see
+//!   [`Controls::hold_lane`]);
 //! - a small queue of live events (a key going down or up), which unlike the
 //!   pattern have to arrive in order;
 //! - handovers: a pattern, a sound and some of the song's parameters that
@@ -429,6 +431,14 @@ pub struct Controls {
     wave_tables: [AtomicI8; TRACKS],
     wave_positions: [AtomicF32; TRACKS],
     wave_voices: [[AtomicF32; VOICES]; TRACKS],
+
+    /// Each track's lane: a pattern of its own that the engine plays instead
+    /// of the track's while the lane is held (see [`Controls::hold_lane`]),
+    /// its length ([`SONG_LENGTH`]: the track's own), and which tracks have
+    /// theirs held, a bit each. Played, never handed over: kept once.
+    lanes: [[[AtomicU64; NOTES_PER_STEP]; MAX_STEPS]; TRACKS],
+    lane_lengths: [AtomicU8; TRACKS],
+    lanes_held: AtomicU32,
 }
 
 impl Drop for Controls {
@@ -508,6 +518,11 @@ impl Controls {
             wave_tables: std::array::from_fn(|_| AtomicI8::new(NO_NOTE)),
             wave_positions: std::array::from_fn(|_| AtomicF32::new(0.0)),
             wave_voices: std::array::from_fn(|_| std::array::from_fn(|_| AtomicF32::new(-1.0))),
+            lanes: std::array::from_fn(|_| {
+                std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(EMPTY_SLOT)))
+            }),
+            lane_lengths: std::array::from_fn(|_| AtomicU8::new(SONG_LENGTH as u8)),
+            lanes_held: AtomicU32::new(0),
         }
     }
 
@@ -645,17 +660,11 @@ impl Controls {
     }
 
     fn store_notes(&self, bank: usize, track: usize, step: usize, notes: &[Note]) {
-        let Some(slots) = self.notes[bank]
+        if let Some(slots) = self.notes[bank]
             .get(track)
             .and_then(|steps| steps.get(step))
-        else {
-            return;
-        };
-        for (index, slot) in slots.iter().enumerate() {
-            slot.store(
-                notes.get(index).map_or(EMPTY_SLOT, |note| note.pack()),
-                ORDER,
-            );
+        {
+            store_slots(slots, notes);
         }
     }
 
@@ -666,10 +675,11 @@ impl Controls {
     }
 
     fn load_notes(&self, bank: usize, track: usize, step: usize) -> [Option<Note>; NOTES_PER_STEP] {
-        let slots = self.notes[bank]
-            .get(track)
-            .and_then(|steps| steps.get(step));
-        std::array::from_fn(|index| slots.and_then(|slots| Note::unpack(slots[index].load(ORDER))))
+        load_slots(
+            self.notes[bank]
+                .get(track)
+                .and_then(|steps| steps.get(step)),
+        )
     }
 
     /// Removes every note of a track.
@@ -692,6 +702,80 @@ impl Controls {
 
     pub fn track_length(&self, track: usize) -> Option<usize> {
         (track < TRACKS).then(|| usize::from(self.lengths[self.bank(track)][track].load(ORDER)))
+    }
+
+    // --- the lanes ---
+    //
+    // A track's lane is a second pattern of its own, played instead of the
+    // track's pattern for as long as the lane is held: on the same grid as
+    // the pattern, from the same reading a step ahead, so its notes land on
+    // the exact sample, nudged, swung and repeated alike. It is what an
+    // arpeggio played by hand needs: the game writes the arpeggio into the
+    // lane once and holds it while a crank is turned. A lane is played,
+    // never kept: no handover carries it and `reset` leaves it alone.
+
+    /// Replaces every note that starts on `step` of a track's lane, as
+    /// [`Controls::set_step_notes`] does on its pattern. Unknown tracks and
+    /// steps are ignored.
+    pub fn set_lane_notes(&self, track: usize, step: usize, notes: &[Note]) {
+        if let Some(slots) = self.lanes.get(track).and_then(|steps| steps.get(step)) {
+            store_slots(slots, notes);
+        }
+    }
+
+    /// The notes that start on `step` of a track's lane, in slot order.
+    pub fn lane_notes(&self, track: usize, step: usize) -> [Option<Note>; NOTES_PER_STEP] {
+        load_slots(self.lanes.get(track).and_then(|steps| steps.get(step)))
+    }
+
+    /// Removes every note of a track's lane.
+    pub fn clear_lane(&self, track: usize) {
+        for step in 0..MAX_STEPS {
+            self.set_lane_notes(track, step, &[]);
+        }
+    }
+
+    /// How many steps long a track's lane is, 1 to [`MAX_STEPS`], or
+    /// [`SONG_LENGTH`] for as long as the track's own pattern (what every
+    /// lane starts with). Held, it plays the song's step modulo its length,
+    /// as a track does. Unknown tracks are ignored.
+    pub fn set_lane_length(&self, track: usize, steps: usize) {
+        if let Some(length) = self.lane_lengths.get(track) {
+            length.store(steps.min(MAX_STEPS) as u8, ORDER);
+        }
+    }
+
+    pub fn lane_length(&self, track: usize) -> Option<usize> {
+        self.lane_lengths
+            .get(track)
+            .map(|length| usize::from(length.load(ORDER)))
+    }
+
+    /// Holds a track's lane, or lets go of it. From the next step the engine
+    /// reads (a step ahead of the music), the track plays its lane instead
+    /// of its pattern, until it is let go of; the step already read plays
+    /// what it was read with. Notes the pattern or the lane started ring on
+    /// to their end either way. Unknown tracks are ignored.
+    pub fn hold_lane(&self, track: usize, held: bool) {
+        if track < TRACKS {
+            let bit = 1 << track;
+            if held {
+                self.lanes_held.fetch_or(bit, ORDER);
+            } else {
+                self.lanes_held.fetch_and(!bit, ORDER);
+            }
+        }
+    }
+
+    pub fn is_lane_held(&self, track: usize) -> bool {
+        track < TRACKS && self.lanes_held.load(ORDER) & (1 << track) != 0
+    }
+
+    /// The length of a track's lane if it is held: [`SONG_LENGTH`] for the
+    /// track's own.
+    pub(crate) fn held_lane(&self, track: usize) -> Option<usize> {
+        self.is_lane_held(track)
+            .then(|| usize::from(self.lane_lengths[track].load(ORDER)))
     }
 
     // --- what the engine plays ---
@@ -1380,6 +1464,22 @@ impl Controls {
 
 fn track_spec(track: usize, param: usize) -> Option<&'static crate::params::ParamSpec> {
     TRACK_TABLE.get(track)?.kind.specs().get(param)
+}
+
+/// Writes up to [`NOTES_PER_STEP`] notes into the slots of one step; the
+/// slots left over are emptied.
+fn store_slots(slots: &[AtomicU64; NOTES_PER_STEP], notes: &[Note]) {
+    for (index, slot) in slots.iter().enumerate() {
+        slot.store(
+            notes.get(index).map_or(EMPTY_SLOT, |note| note.pack()),
+            ORDER,
+        );
+    }
+}
+
+/// The notes in the slots of one step, if there is such a step.
+fn load_slots(slots: Option<&[AtomicU64; NOTES_PER_STEP]>) -> [Option<Note>; NOTES_PER_STEP] {
+    std::array::from_fn(|index| slots.and_then(|slots| Note::unpack(slots[index].load(ORDER))))
 }
 
 /// The index of a track's parameter by name.

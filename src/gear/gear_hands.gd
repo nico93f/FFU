@@ -428,6 +428,10 @@ func _follow(held: Array[GearPart]) -> void:
 		if not held.has(part):
 			_on[part].part = null
 			_on.erase(part)
+		elif _on[part].is_out():
+			# A part that moves while it is held (the Crank's handle going
+			# round) keeps its finger, and the hand, on it.
+			_on[part].goal = to_local(part.touch_point())
 	var fresh: Array[GearPart] = []
 	for part: GearPart in held:
 		if not _on.has(part):

@@ -171,8 +171,10 @@ func test_the_way_to_the_back_row_on_the_right() -> void:
 	await _walk_round(RIGHT_LANE, [Studio.POT_AT, Studio.CRANK_AT])
 
 
-## From the door round one side of the sofa, then along behind it to where
-## the player of each place stands.
+## From the door round one side of the sofa, along behind it to the end of
+## the row, round it, and along between the row and the back wall to where
+## the player of each place stands. (Not straight through a place: since
+## package G the Crank stands at its own.)
 func _walk_round(lane: float, places: Array[Vector3]) -> void:
 	_player.global_position = PartyRoom.SPAWN_POSITION
 	await _physics(5)
@@ -180,11 +182,14 @@ func _walk_round(lane: float, places: Array[Vector3]) -> void:
 	arrived = arrived and await _walk_to(Vector3(lane, 0.0, IN.z))
 	arrived = arrived and await _walk_to(Vector3(lane, 0.0, BEHIND_SOFA))
 	check(arrived, "from the door round the sofa")
+	var row_end: float = signf(lane) * (Studio.HALF_WIDTH - Player.RADIUS - 0.04)
+	var stand_z: float = places[0].z + Studio.PLACE.y / 2.0 + 0.5
+	arrived = await _walk_to(Vector3(row_end, 0.0, BEHIND_SOFA))
+	arrived = arrived and await _walk_to(Vector3(row_end, 0.0, stand_z))
+	check(arrived, "round the end of the row")
 	for at: Vector3 in places:
 		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + 0.5)
-		var there: bool = await _walk_to(Vector3(at.x, 0.0, BEHIND_SOFA))
-		there = there and await _walk_to(stand)
-		check(there, "to where the player at %s stands" % at)
+		check(await _walk_to(stand), "to where the player at %s stands" % at)
 		check(_studio.contains(_player.global_position), "inside the studio")
 
 
@@ -233,9 +238,16 @@ func _clear(space: PhysicsDirectSpaceState3D, middle: Vector3, floor_size: Vecto
 	query.transform = Transform3D(Basis.IDENTITY, middle)
 	query.collision_mask = Layers.WORLD | Layers.THINGS
 	var hits: Array[Dictionary] = space.intersect_shape(query, 8)
+	var clear: bool = true
 	for hit: Dictionary in hits:
-		print("in the way at %s: %s" % [middle, hit["collider"]])
-	return hits.is_empty()
+		# The instrument built at a place is meant to be there.
+		var owner_node: Node = hit["collider"]
+		while owner_node != null and not owner_node is Instrument:
+			owner_node = owner_node.get_parent()
+		if owner_node == null:
+			print("in the way at %s: %s" % [middle, hit["collider"]])
+			clear = false
+	return clear
 
 
 func _physics(count: int) -> void:

@@ -148,6 +148,10 @@ fn render_does_not_allocate() {
         if block % 150 == 149 {
             controls.all_notes_off();
         }
+        // Lanes written, held and let go of, at lengths of their own:
+        controls.set_lane_notes(block % TRACKS, (block * 3) % MAX_STEPS, &chord[..block % 5]);
+        controls.set_lane_length(block % TRACKS, block % (MAX_STEPS + 1));
+        controls.hold_lane((block / 7) % TRACKS, block % 11 < 6);
         // Turning every knob there is, all the way both ways:
         let turn = (block as f32 / 37.0).sin() * 0.5 + 0.5;
         for param in GlobalParam::ALL {

@@ -160,8 +160,8 @@ Starts when B is merged. The design: "2. LUG". It plays the studio's bass. Terri
 
 Starts when B is merged. The design: "10. CRANK". It plays the studio's lead. Territory: `src/gear/crank/`, its tests.
 
-- [ ] The crank (turn it and the arpeggio plays on the song's grid; stop and it stops on the next step), the pin drum under glass, SHAPE (UP, DOWN, UP-DOWN, BOUNCE, DICE as the design has it (a new order of the notes each bar, not of the chords), PINS), RATE, RANGE, GATE, SWING, SOUND, PLAY, REC, the CHORD PROGRESSION part (B) in place of the design's FOLLOW and CHORD pads.
-- [ ] How the arpeggio is played (written into the pattern as notes against B's parts, or an arpeggiator in the engine, exact to the sample): your call, measured and reported. The design notes that a live arpeggio played by the game is only as exact as an audio block.
+- [x] The crank (turn it and the arpeggio plays on the song's grid; stop and it stops on the next step), the pin drum under glass, SHAPE (UP, DOWN, UP-DOWN, BOUNCE, DICE as the design has it (a new order of the notes each bar, not of the chords), PINS), RATE, RANGE, GATE, SWING, SOUND, PLAY, REC, the CHORD PROGRESSION part (B) in place of the design's FOLLOW and CHORD pads.
+- [x] How the arpeggio is played (written into the pattern as notes against B's parts, or an arpeggiator in the engine, exact to the sample): your call, measured and reported. The design notes that a live arpeggio played by the game is only as exact as an audio block.
 
 ### H. The proof: two loops made in the studio
 
@@ -361,3 +361,105 @@ Measured in the studio with `dev/chords.tscn` (hidden window, 1280 by 720, the c
 ### What nobody has verified
 
 Nobody has heard any of it: the bass lines, voicings and arpeggios were checked as notes, by reasoning and by a spectrogram. Whether the colours are the right ones for the user, whether stepping through seven chords by tapping is pleasant or tedious, whether a change heard at once in the middle of a bar sounds like a mistake, and whether the back row is a good place to compose in are the user's to say.
+
+## As built by package G
+
+The Crank: a music box with a crank, at `Studio.CRANK_AT`, playing the studio's lead. Turn the crank and the chord of the moment comes out as an arpeggio, on the song's grid; stop and it stops on the next step. How fast it is turned does not change the time.
+
+### How the arpeggio is played: the lead's lane, in the engine
+
+The arpeggio is written by the game, against the chords, as B's parts are: `CrankArp` (SHAPE, RATE, RANGE, GATE, the pins) makes a `ChordPart` of roles (the root, third, fifth and seventh of each octave from the root up), rendered for the chords the Crank's CHORD PROGRESSION part shows (the song's, or the lead's own on OWN). Those notes are played by the engine as **the lead's lane**: a second pattern of the track's own that the engine reads instead of the track's pattern while the lane is held, from the same reading a step ahead, through the same path (swing, the track's offset, nudge, repeats, length). Turning the crank holds the lane; stopping lets go of it.
+
+- **Exact to the sample.** A lane's note lands where the same note in the pattern would: the Rust tests find its onsets on the exact sample, a note nudged 33 hundredths included (`audio/core/tests/lanes.rs`), and the output does not depend on block size (the lane is read where the pattern is). The game only decides, once a frame, whether the lane is held; the engine decides when each note sounds.
+- **When it comes in and stops.** The hold is read when the engine reads a step, a step ahead of the music: the arpeggio comes in from the step after the one already read (between one and two steps after the crank gets going; at 100 BPM 150 to 300 ms) and stops on the next step after it slows down (that step was read with the lane, so it plays: "stops on the next step").
+- **It plays instead of the lead, not over it.** While the crank turns the lead plays the crank's notes and not its own pattern (a melody written on the keyboard is silent meanwhile, and back when it stops). Nothing is written while it only turns: the lead's notes are never touched.
+- **Changes are heard at once**: SHAPE, RATE, RANGE, GATE, pins, a chord changed on the part or the laptop: the lane is rewritten step by step (never empty meanwhile) and heard from the next step the engine reads. Nothing waits for the bar line (which is what the user leans to; see the Bop Pot).
+- **Why not notes in the pattern only, or game-timed notes.** Writing the arpeggio into the lead as it turns would replace whatever the lead had, every time anybody turned it; notes played by the game would land within a mix block (about 10 ms) and a frame of the game, unevenly. The lane is exact and leaves the song alone; REC (below) is what writes.
+- **What the engine gained**: per track, the lane's notes (64 steps of 6 notes, like the pattern, kept once: not part of a handover), its length (0: the track's own) and a held bit; `Controls::set_lane_notes`, `lane_notes`, `clear_lane`, `set_lane_length`, `lane_length`, `hold_lane`, `is_lane_held`; the binding's `set_lane_notes`, `clear_lane`, `set_lane_length`, `hold_lane`, `is_lane_held`; and `SongPlayer.set_lane(track, notes, steps)`, `hold_lane(track, on)`, `lane_held(track)`. `reset` (loading a song) leaves lanes alone. Seven Rust tests and the allocation test cover it. Nothing about it is the Crank's: any instrument can play a lane.
+- **Triplets on a grid of sixteenths.** 1/8T and 1/16T notes are written on the nearest step and nudged off it by the third of a step they are out (+33 or -33 hundredths): 1/8T at steps 0, 1+33, 3-33, 4...; 1/16T two notes on steps 1 and 3 of every beat, one early and one late. A note lands within a hundredth of a step of its triplet place (0.6 ms at 100 BPM). Lengths are whole steps, from the note's own step. The song's swing (and the lead's) moves the odd steps late, triplets on them too, so a triplet rate in a swung song lilts unevenly: left so.
+- **A lane is as long as the arpeggio over the chords**, but the engine plays it only as far as the song goes: in a song one bar long (nothing yet follows a four-bar progression) the crank plays the first bar's chord only, as every part's lit block shows. Recording makes the lead as long as the chords, and the song with it.
+
+### REC: keeping what is turned
+
+REC is the studio's song player's record switch (`music.recording`), the same as the keyboard's and the drum machine's. While it is on and the crank turns, every step the crank plays is written into the lead's chord part: what the crank played on that step replaces whatever the part had there, as a tape takes what is played over it (so a bar turned at 1/4 over a bar of 1/16 empties the steps in between). The steps are written a beat at a time (`set_part`, at most every four steps, and when the crank stops or REC goes off), and the step heard first after the crank starts is not written (it was read from the lead's own before the crank came in). The part keeps what it followed (SONG, or OWN and its chords) and takes the crank's register; a lead with notes by hand or none starts a fresh part. After it the lead plays the take by itself, following the chords, crank or not, and the recording can mix shapes bar by bar (turn UP for two bars, BOUNCE for two). The red button (`WIPE LEAD`, twice) takes it away.
+
+### The object
+
+A wooden box with brass corners on four turned legs, a brass nameplate (CRANK, ARP MILL), and on its far half a glass case over the pin drum. On its right, out on a round brass table, the crank: a post with an arm that turns round it and a wooden handle standing up at its end, like a coffee mill's (the design drew a crank on the box's side; one turning flat is round on the screen, so dragging round it is natural, and its sweep is seen from everywhere). A groove in the table shows where the handle goes round.
+
+The drum (`PinDrum`) lies across the box, the lowest note's row at the left: twelve rows (R 3 5 7 in each of three octaves, printed in front of the case, the rows in RANGE polished, the others dull), steps going round it, 48 to a turn. Its top turns away from the player; the pins come over it and pluck a steel comb on the far side, and as each passes the comb it lights in its chord's colour, its tooth flicks and rings, and a star of light flares there. A pin stands for each note, tinted by its bar's chord (`Chord.COLORS`), placed by how far its note is ahead of the comb (the drum is drawn as if the arpeggio went round it again and again, so it never needs rebuilding); pins and teeth are two MultiMeshes. The drum turns with the song while the crank turns (catching up first, as fast as it can, if it stood a while), and settles on a step when it stops. While nobody is at the crank and the lead plays a recording by itself, the drum turns with that and shows its notes; at the crank it shows what turning plays.
+
+On the near half: SHAPE (a brass lever in a slot down the left, a notch a shape), RATE (a lever across the middle), RANGE 1 2 3 and SOUND on the right, the CHORD PROGRESSION part under RATE (in place of the design's FOLLOW and CHORD pads), and along the near edge GATE and SWING (knobs), PLAY and REC, and a cream card in a brass frame that says the sound, the shape, rate and range, a knob's value for a moment, RECORDING or REC: TURN TO RECORD, and the red button's question. The red button is at the far left under the nameplate. No cartridge slot, no LENGTH or BAR (the arpeggio is as long as the chords). The box, its brass and its glass are drawn as one mesh a material.
+
+**The hands.** The right hand takes the handle and goes round with it, the noodle arm stretching out to the table and round (`GearHands` keeps a finger on a held part that moves); let go, the crank runs on a moment and the hand springs home. The left hand flicks the levers, as any finger goes to what is pressed.
+
+### Controls
+
+| Part | Id (`crank/...`) | Key | What it does |
+|---|---|---|---|
+| Crank | `crank` | hold C | Drag the handle round (the angle follows the pointer round the post, either way), or hold C (about a turn a second), or the wheel over it (each click a push; it runs down by itself). Turned faster than about a quarter turn a second it plays. Turning while the song is stopped starts it. The first turn after a song comes in, on an empty lead with the sound the song came with, puts on the music box. |
+| SHAPE | `shape:0` to `shape:5` | Q W | UP, DOWN, UP-DOWN (no note twice at the turns), BOUNCE (the lowest note between every note of the climb: low, high, low, higher), DICE (every note of the range in an order of its own, a new order for every bar of the chords, never the same note twice running; DICE again throws again), PINS. Each bar starts its shape from the beginning, so every chord begins on its root (UP) or its top (DOWN). The wheel over the slot steps it. |
+| RATE | `rate:0` to `rate:4` | Z X | 1/4, 1/8, 1/8T, 1/16, 1/16T: 4, 8, 12, 16 or 24 notes a bar. |
+| RANGE | `range:1` to `range:3` | 1 2 3 | One, two or three octaves of the chord's root, third, fifth and seventh, from its root (placed from C4 to B4) up. |
+| GATE | `gate` | | How long each note is held: from a quarter to twice the time to the next note, in whole steps (at 1/16 one step, or two with GATE high). |
+| SWING | `swing` | | The lead's own swing, 0 to 100 % (the engine's 0 to 1, on top of the song's). |
+| SOUND | `sound:0` to `sound:3` | [ ] | MUSIC BOX (Music box, Kalimba, ..., the mallets and bells), PLUCK (the plucks), GLASS (Glass bell, Glass pluck, Glass keys, the vibes), SYNTH (the leads). A button gives its first sound, then the next of its own each press (Shift: back); [ ] go through all of them. The button of the family the lead's sound is in is lit. |
+| Pins | `drum`, and `pin:ROW:STEP` for the tools | | On PINS (or any shape: a click turns it to PINS), a click on the drum puts a pin in or takes it out: row 0 to the range's last, step 0 to 15 of the bar, played over every chord. PINS starts from the pins of the shape that was playing. The drum shows holes where pins go; it rests on a step so that they line up. |
+| PLAY, REC | `play`, `record` | Space, R | The studio's song, and its record switch. |
+| WIPE LEAD | `wipe` | 0, twice | Empties the lead, part and notes. |
+| CHORD PROGRESSION | `progression:0` to `3`, `progression_source` | | B's part, on the lead: what the crank follows. |
+| | | Tab, E or Esc | Look up at the room; leave. |
+
+**To reach it**: `tools/shot.sh --realtime --arg rave-place=2.3,0,22.9,0 --input 20:interact,25:key=C+ res://dev/rave.tscn` stands the player at it, focuses and turns it (`key=C-` lets go); `--arg rave-studio-song=res://.shots/crank/lofi-up-8.json` gives the studio a four-chord song with a recording on the lead (after `res://dev/crank_songs.tscn` has written it). On foot from the door it is round the right of the sofa (x 4), along behind it (z 20.8) and to x 2.3 (`test_the_way_to_the_back_row_on_the_right` in `tests/test_chord_progression.gd` walks it). `res://dev/crank_songs.tscn` writes songs of the Crank's arpeggios (eight takes over lo-fi and house: a bass and held chords following the progression, the shipped songs' drums) to `.shots/crank/` for `tools/render.sh`; `res://dev/chords.tscn` takes `chords-crank=none|turn` for measuring.
+
+### Where it is
+
+| | |
+|---|---|
+| `src/gear/crank/crank.gd` | `Crank`: the instrument: the crank's turning, the lane, recording, sounds, keys, the card |
+| `src/gear/crank/crank_arp.gd` | `CrankArp`: the arpeggio as data, and its `ChordPart` |
+| `src/gear/crank/crank_body.gd` | `CrankBody`: the box, the case, the crank, levers, buttons, knobs, the card, the lamp |
+| `src/gear/crank/pin_drum.gd` | `PinDrum`: the drum, its pins, the comb's teeth and sparks |
+| `src/gear/crank/crank_look.gd`, `shaders/` | wood, brass, steel, glass, card; the drum, pins, teeth and sparks |
+| `audio/core/src/controls.rs`, `engine.rs`, `audio/godot/src/lib.rs` | the lane |
+| `src/music/music.gd` | `set_lane`, `hold_lane`, `lane_held` |
+| `tests/test_crank.gd`, `audio/core/tests/lanes.rs` | 12 tests through the real game, 7 of the engine |
+
+### What it costs
+
+The engine: a held lane is read instead of the pattern, a few atomic loads a step; nothing measurable. In the studio, measured with `dev/chords.tscn` (`chords-view=row`, the bench taken away, 300 frames, hidden window at 1280 by 720) on a machine busy with other agents (load 4 to 21, so whole frames vary by more than the Crank costs):
+
+| | Frame | Draw calls | Nodes | The Crank's script | The drum's |
+|---|---|---|---|---|---|
+| The studio, the Crank hidden and resting | 5.9 to 13.0 ms | 125 to 128 | 4095 to 4235 | | |
+| The Crank at rest | 5.2 to 12.4 ms | 253 | 4170 | 30 to 68 µs | 17 to 30 µs |
+| The Crank turning, playing | 5.7 to 10.8 ms | 271 to 287 | 4128 to 4167 | 31 to 64 µs | 22 to 41 µs |
+
+- **About 128 draw calls**, of which about 47 are lettering (a `Label3D` each), 20 the buttons, 16 the CHORD PROGRESSION part; the box, brass and glass are one mesh a material (merged from about 60), pins and teeth one MultiMesh each. Turning adds the pins in sight and the sparks (15 to 35). The frame times are within the noise of the machine. If the back row's five instruments together make the studio slow, the lettering is where to start: printed into one texture instead of a label each.
+- Its script: the crank, the drum's place, laying up to a few dozen pins and ringing the teeth, the lights: tens of microseconds a frame. It rests with the studio's other instruments (`Studio._rest_unless_seen`).
+
+### Decisions the user might overturn
+
+- **The lane**: the crank plays instead of the lead's own notes, not over them, and comes in one to two steps after it starts turning (the engine's reading a step ahead). Turning while stopped starts the song.
+- **REC as a tape** that writes over the steps turned, with the song player's REC switch shared with the studio's keyboard and drum machine; a beat at a time.
+- **The first turn dresses an empty lead in the music box's sound** (only if the lead still has the sound the song came with).
+- **The crank turns flat round a post on a table at the right**, a coffee mill's (the nameplate says ARP MILL), not on the box's side as drawn; the drum lies across the box with the comb on the far side, so time goes away from the player; a glass case over it rather than a glass top.
+- **Seventh chords**: four notes an octave (R 3 5 7), roots from C4; RANGE adds octaves upwards. No triads, no octave on top.
+- **Each bar starts its shape again**, so every chord begins on its root; BOUNCE as a pedal on the lowest note; DICE an order per bar of the chords (with one chord the same order every bar, until thrown again); PINS one bar for every chord.
+- **GATE in whole steps**; **SWING** the lead's own (0 to 100 %); triplets swung with the song.
+- **The sounds in each SOUND family**, chosen from the game's library by hand (lists at the top of `crank.gd`).
+- **No screen**: a card with two lines. WIPE kept (the design has it), out of the way at the far left. No LENGTH or BAR.
+- **The drum at the crank shows what turning plays** (and stands still when not turning, even while a recording plays); away from it, what the lead plays.
+- **One finger on the handle**, the palm going round with it, rather than a hand gripping it.
+
+### Edits outside the package's territory
+
+- `src/music/music.gd`: `set_lane`, `hold_lane`, `lane_held` (three functions, about forty lines with their comments).
+- `src/gear/gear_hands.gd`: a held part that moves keeps its finger and the hand on it (four lines in `_follow`).
+- `src/studio/studio.gd`: `crank`, made in `_ready` at `CRANK_AT`, and in the resting list. `src/main.gd`: `studio.crank` in `gear`.
+- `dev/chords.gd`: `chords-crank=none|turn`, and the Crank's own costs in its measure. New: `dev/crank_songs.gd` and `.tscn`.
+- Docs: this section, a line in the iteration 2 spec's "Binding API", `CLAUDE.md`, `docs/roadmap.md`.
+
+### What nobody has verified
+
+Nobody has heard it: the arpeggios were checked as notes in tests and by spectrograms of the eight takes (each bar climbing from its chord's root, BOUNCE's pedal, the 1/16T's six notes a beat evenly spaced, the lead sitting at about the mix's loudness to the ear). Nobody has turned it with a real mouse: whether dragging round the post feels like cranking, whether a quarter turn a second is the right threshold, whether the arpeggio coming in a step or two late feels like the mechanism engaging or like lag, and whether the hand on the handle is funny or in the way are the user's to say.

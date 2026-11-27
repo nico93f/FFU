@@ -12,6 +12,8 @@
 //! Each track loops a pattern of its own length: it plays the song's step
 //! modulo that length, so a one-bar drum loop plays four times under a
 //! four-bar chord progression. The song is as long as its longest track.
+//! While a track's lane is held (`Controls::hold_lane`) the track reads its
+//! lane instead of its pattern, the same way.
 //!
 //! A handover (see `Controls::begin_handover`) lands in two moments. Its
 //! notes and lengths come in when the engine reads the bar line's step, a
@@ -1475,10 +1477,21 @@ impl Engine {
                 // can follow another of the same pitch.
                 self.lines[track].push(Waiting::once(starts, Action::StepStarts(count)));
             }
-            // Each track loops its own length from the top of the song.
-            let notes = self
-                .controls
-                .playing_notes(track, step % self.lengths[track]);
+            // Each track loops its own length from the top of the song, and
+            // so does its lane, which it plays instead while that is held.
+            let notes = match self.controls.held_lane(track) {
+                Some(lane) => {
+                    let length = if lane == SONG_LENGTH {
+                        self.lengths[track]
+                    } else {
+                        lane
+                    };
+                    self.controls.lane_notes(track, step % length)
+                }
+                None => self
+                    .controls
+                    .playing_notes(track, step % self.lengths[track]),
+            };
             let take = if drum { 1 } else { NOTES_PER_STEP };
             let replaced = filling && fill::replaces(track);
             let mut written = false;

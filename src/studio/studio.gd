@@ -111,6 +111,8 @@ const SEEN_FROM: float = 16.0
 var music: SongPlayer
 var keyboard: SynthKeyboard
 var drums: DrumMachine
+## The Crank, at `CRANK_AT`: an arpeggio turned out of a music box.
+var crank: Crank
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -173,6 +175,11 @@ func _ready() -> void:
 		monitor.rotation.y = atan2(SOFA_AT.x - at.x, SOFA_AT.z - at.z)
 		add_child(monitor)
 		_monitors.append(monitor)
+	crank = Crank.new(music)
+	crank.gear_name = CRANK_NAME
+	crank.position = CRANK_AT
+	crank.rotation.y = BACK_ROW_TURN
+	add_child(crank)
 	for screen: Node in find_children("*", "SubViewport", true, false):
 		_screens.append(screen as SubViewport)
 
@@ -221,7 +228,7 @@ func _rest_unless_seen() -> void:
 		return
 	_awake = awake
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
-	for resting: Node in [keyboard, drums] + _monitors:
+	for resting: Node in [keyboard, drums, crank] + _monitors:
 		resting.process_mode = mode
 	var drawing: SubViewport.UpdateMode = (
 		SubViewport.UPDATE_ALWAYS if awake else SubViewport.UPDATE_DISABLED

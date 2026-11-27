@@ -119,6 +119,7 @@ Everything is our own code. No GPL sources, no ports of GPL code. The licence ga
 - `play_note(track, pitch, velocity, steps) -> bool`: a note that lets go by itself after that many sixteenths at the current tempo. For "placing a note plays it" and for pads.
 - `all_notes_off() -> bool`: the panic button.
 - Since iteration 3: `roll_on(track, pitch, velocity) -> bool` and `roll_off(track) -> bool`, a hit repeated in time for as long as a pad is held.
+- Since iteration 6 (package G): a track's **lane**, a second pattern it plays instead of its own while the lane is held, on the same grid and exact to the sample (the Crank's arpeggio): `set_lane_notes(track, step, ...)` (the six arrays of `set_step_notes`), `clear_lane(track)`, `set_lane_length(track, steps)` (0: the track's own length), `hold_lane(track, held) -> bool`, `is_lane_held(track) -> bool`. Not part of the song: `reset` and handovers leave it alone. See "As built by package G" in `docs/specs/08-easy-instruments.md`.
 - These go through a queue of 64 events that the engine empties once per mix block. They return false if the event was dropped (no such track, or the queue is full).
 
 **What is playing**
