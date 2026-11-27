@@ -271,7 +271,7 @@ The studio is `src/studio/` (`Studio`, `StudioDoor`, `StudioSound`, `StudioSofa`
 
 ### Where it is
 
-Behind the party's +Z wall, the one the player has at their back when they come in: the door is in the middle of that wall, 2.5 m behind where the player starts, inside the way in from the door that the guests already leave free. So nothing about the crowd changed, and no scripted walk crosses it. The studio's front is the party's wall (`PartyRoom.STUDIO_FRONT`, the part of the wall the studio builds); from the party it looks like the rest of the wall with two long windows and a glass-panelled door in it, warm light behind them.
+Behind the party's +Z wall, the one the player has at their back when they come in: the door is in the middle of that wall, 2.5 m behind where the player starts, inside the way in from the door that the guests already leave free. So nothing about the crowd changed, and no scripted walk crosses it. (One test backed into that wall from the door to see that a carried thing stays out of it; it now backs into the wall beside the studio, `tests/test_things.gd`.) The studio's front is the party's wall (`PartyRoom.STUDIO_FRONT`, the part of the wall the studio builds); from the party it looks like the rest of the wall with two long windows and a glass-panelled door in it, warm light behind them.
 
 All in the party room's space (the studio is a child of the game at the origin):
 
@@ -296,11 +296,13 @@ All in the party room's space (the studio is a child of the game at the origin):
 - **Quitting stops every player.** `Music.shut_down()` stops the others in the tree too (they are in the group `SongPlayer.PLAYERS`), so the tools' one `await Music.shut_down()` still covers everything; only the autoload answers the window's close button.
 - **Which song is heard where**: `main.music_at(point)` (and `studio.music_at(point)`) is the studio's inside the studio and `Music` anywhere else. `studio.contains(point)` says whether a point is in the studio. E's cartridge over the head asks `music_at` for the loop to play in time with, and a player of its own for that should play on the bus of the place (`StudioSound.PARTY_BUS` or `STUDIO_BUS`, through `bus`), so that the walls and the door treat it as that room's sound.
 
-The edits to `music.gd`, all of them: `class_name SongPlayer` and the doc comment above it; the constant `PLAYERS`; two variables, `first_song` (the song it opens on, `DEFAULT_SONG` unless set before it enters the tree) and `bus` (with a setter that moves its `AudioStreamPlayer`); in `_ready`, `_player.bus = bus`, `add_to_group(PLAYERS)` and `open_song(first_song)` for `open_song(DEFAULT_SONG)`; in `_notification`, `and get_parent() == get_tree().root` (only the autoload quits the game); in `shut_down`, a loop that awaits `shut_down` on every player in the group after stopping its own.
+The edits to `music.gd`, all of them (it is now exactly 1000 lines, the linter's limit): `class_name SongPlayer` and two lines of the doc comment under it; the constant `PLAYERS`; two variables, `first_song` (the song it opens on, `DEFAULT_SONG` unless set before it enters the tree) and `bus` (with a setter that moves its `AudioStreamPlayer`); in `_ready`, `_player.bus = bus`, `add_to_group(PLAYERS)` and `open_song(first_song)` for `open_song(DEFAULT_SONG)`; in `_notification`, `and get_parent() == get_tree().root` (only the autoload quits the game); and `shut_down` rewritten to stop every player in the group (a new `_stop()`, the old body of it) and wait for all their playbacks in the one coroutine. (Awaiting each player's own `shut_down` instead hangs for ever when one of them is freed meanwhile, as the test runner frees the last game in the frame it shuts down.)
 
 ### How an instrument is pointed at a song
 
 An instrument plays the song player it is made with: `SynthKeyboard.new(studio.music)`, `DrumMachine.new(studio.music)`; with no argument, `Music`. It is `instrument.music`, fixed for the instrument's life, and everything it and its parts read, light themselves by, play and change goes through it: the bodies, lights, screens, writers, pagers, knob pages and dials, the hands' groove, the red button. The shared encoders take one too (`ParamDial.new(info, track, plays)`, `DialBank.build(params, track, plays)`, `LiveKeys.new(plays)`; `Music` when none is given), so the booth's flat groovebox is unchanged and stays the party's. The gear-only helpers (`BarPager`, `StepWriter`, `BeatWriter`, `KnobPages`, `DrumKnobs`) are made with it and have no default. A new instrument: take `plays` in `_init`, pass it to `super(plays)`, and read `music` wherever it read `Music`.
+
+Cartridges pour into the studio the same way: `CartridgeSlot.new(main.studio.music)` (package B's slot types its player by `preload("res://src/music/music.gd")`, which is `SongPlayer`, so nothing in it changed). Tested: a found drum loop and bass line poured into the studio's song, the party's untouched, the studio's drum machine showing them.
 
 The studio's instruments are `studio.keyboard` and `studio.drums`, called `studio_keyboard` and `studio_drums` by the tools (`tap=studio_drums/step:1:4`, `wheel=studio_keyboard/knob:0*2`). Facing the glass, their Tab view looks up over them through the window at the party.
 
@@ -332,7 +334,7 @@ Steady. In the studio the party's music does nothing to the whole screen: no blu
 - **The low-gravity moment is the party's.** `Liftoff.lifts(point)` is whether a point is in the room's air; the things (`ThingPool`) and the player only float there. The studio keeps the weight the world had before the moment (an `Area3D` that overrides gravity in it, following the world's otherwise, G's low gravity included), so the cartridges on E's shelf will not float off. Walking out through the door during the moment, the player floats up once they are in the party; floating back in, they come down. From the studio you watch the party lift off behind the glass.
 - **T** drops a thing in front of the player, in the studio too. **H** puts everything back where it started (in the party).
 - Things are carried in and out over the head (the doorway is 2.85 m high) and thrown at the door bounce off it or swing it.
-- **Guests never come in**: nobody's spot is in the studio or within the door's swing (tested with 40 and 120 guests and three seeds). One knocked through an open door would walk home in a straight line through the wall, as they walk home through anything.
+- **Guests never come in**: nobody's spot is in the studio or within the door's swing (tested with 120 guests and three seeds; the room's own tests cover the 40). One knocked through an open door would walk home in a straight line through the wall, as they walk home through anything.
 
 ### The camera
 
@@ -348,7 +350,18 @@ From the door, turn round and walk straight in: `5:look=1122x0,10:move_forward+,
 
 ### What it costs
 
-TBD
+Measured with `dev/rave.tscn --arg rave-measure` (hidden window, 1280 by 720, crowd seed 3, 900 frames, the party's lo-fi song playing), main as it was before the studio (`43d1eb8`) and this branch run alternately, twice each, with other agents' tests running on the machine:
+
+| | Frame | Draw calls | Nodes |
+|---|---|---|---|
+| Main, the player at the door (no studio) | 3.9 to 4.0 ms | 808 | 1815 |
+| With the studio, the player at the door (the studio behind them) | 4.3 to 4.4 ms | 809 | 2766 |
+| In the studio, looking out through the glass (`rave-place=0,0,17.5,0`) | 6.4 to 6.5 ms | 1680 | 2760 |
+| The same, the studio's song playing too (`rave-studio-song=res://songs/house.json`) | 6.4 ms (one run 8.8, a busy machine) | 1685 | 2760 |
+
+- **The studio costs about 0.4 ms of frame while it is not looked at.** Its two instruments rest then (`Studio._rest_unless_seen`: no lights updated, screens not drawn) whenever the camera is outside and not turned towards the studio within 16 m; awake they cost more than a millisecond (5.7 ms at the door before they rested). The rest of the 0.4 ms is its 950 nodes, the door and the buses.
+- **In the studio the frame is 6.4 ms**: the whole party seen through the glass, and the studio on top, with three more shadowed lamps (one over the sofa, and each instrument's own) and two instrument screens drawn. 155 a second.
+- **The second engine**, timed with the offline renderer (the same code that runs on the audio thread): an empty song, as the studio starts, 1.7 % of one core; a full song playing (lo-fi) 3.1 %, house 2.9 %. So the studio's engine adds 1.7 % of a core while it is idle and about 3 % while it plays. Nothing about the party's engine changed.
 
 ### Decisions package C made
 
@@ -356,7 +369,7 @@ All first guesses, none locked.
 
 - **Behind the wall the player comes in by**, at floor level, with the door in the middle: the guests already keep that way free, so the crowd did not change, and the view from the glass is the whole party face on, the DJ stand lit at the far end. The other places looked at: behind the DJ stand (closest to the gear, but the equalizer wall covers the whole back wall, so the glass would look through its bars) and along a side wall (a profile of the crowd, but the guests stand along the walls, so the crowd's plan would have changed). The price is the walk: the instruments in the party are the whole room away.
 - **12 × 7 m, 3.4 high**: room for two instruments, a sofa, the shelf and two tables, and for the follow camera.
-- **A swinging door both ways, pushed open by the body**, not a door that opens by itself or with a key.
+- **A swinging door both ways, pushed open by the body**, not a door that opens by itself or with a key. Big Walk has doors and buttons but nothing written says how they move; this is the physical first guess.
 - **The studio's song starts empty and stopped**, and **keeps playing when you leave**.
 - **Silent means silent**: with the door shut nothing of the party comes through, not even the kick (a faint thump would be one number, `StudioSound`).
 - **The picture is steady in the studio**, not following its own song.
@@ -371,7 +384,10 @@ All first guesses, none locked.
 - The ambient light is warm only on the studio's own surfaces: the instruments, the player and things carried in still take the party's violet in their shadows.
 - The door is pushed by the player and by awake things only; a thing lying asleep where it swings is knocked by it.
 - A guest thrown through an open door walks home through the wall.
+- The instruments' glow lights (unshadowed, as in the party) spill a little onto the party's floor just outside the windows, through the wall as much as through the glass.
 - `music_at` is by place, not by what the player is focused on.
+- The studio's instruments rest while the camera is outside and not turned towards the studio from within 16 m: seen from further off through the glass, their lights stand still.
+- `music.gd` is now exactly at the linter's limit of 1000 lines.
 
 ### What nobody has verified
 

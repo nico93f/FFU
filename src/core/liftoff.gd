@@ -24,9 +24,9 @@ extends Node
 ##
 ## Whoever owns the room says where it is (`center`, `room`): nothing that
 ## asks `pull` is let out of it, and nothing outside it is lifted (`lifts`:
-## the studio next door keeps its weight). If its floor is not flat everywhere (a
-## stand, a ramp) it says how high it is (`ground`), and what floats over a
-## raised floor floats that much higher.
+## the studio next door keeps its weight). If its floor is not flat
+## everywhere (a stand, a ramp) it says how high it is (`ground`), and what
+## floats over a raised floor floats that much higher.
 
 ## The world has just lost its weight: leave the floor now.
 signal began

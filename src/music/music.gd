@@ -3,10 +3,8 @@
 # it has more public functions than the linter likes in a class.)
 class_name SongPlayer
 extends Node
-## Autoload (`Music`, the party's song). The one place the rest of the game
-## talks to the music. The studio has a second one of these, with its own
-## song, engine and transport (`Studio.music`): whatever plays a song is
-## handed the player it plays (an instrument's `music`), `Music` by default.
+## Autoload (`Music`, the party's song; the studio has another, `Studio.music`).
+## The one place the rest of the game talks to the music.
 ##
 ## It owns the song (the data), has the Rust engine play it, and publishes what
 ## the song is doing right now. Anything that reacts to the music reads these
@@ -58,8 +56,7 @@ const RECORD_MARGIN: float = 0.05
 ## Steps between two hits of a roll, for each value of the `roll_rate`
 ## parameter (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T, 1/64).
 const ROLL_SPACINGS: Array[float] = [4.0, 2.0, 4.0 / 3.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25]
-## Every song player in the tree is in this group, so that quitting stops
-## them all (`shut_down`).
+## Every song player in the tree is in this group (see `shut_down`).
 const PLAYERS: StringName = &"song_players"
 
 
@@ -688,11 +685,9 @@ func save_song(path: String = "") -> String:
 	return target
 
 
-## Stop the engine and wait for Godot's mixer to let go of it. Call before
-## quitting: a stream still playing at exit is reported as a leaked instance.
-## Every other song player in the tree (the studio's) is stopped and waited
-## for too, here, so whatever quits needs one call. (Not by awaiting theirs:
-## one freed meanwhile would never finish.)
+## Stop the engine, and every other song player's in the tree, and wait for
+## Godot's mixer to let go of them. Call before quitting: a stream still
+## playing at exit is reported as a leaked instance.
 func shut_down() -> void:
 	var playbacks: Array[WeakRef] = []
 	for player: Node in get_tree().get_nodes_in_group(PLAYERS):
@@ -705,8 +700,7 @@ func shut_down() -> void:
 		await get_tree().process_frame
 
 
-## Stop the engine and the stream that plays it. Returns the playback to wait
-## for, or null if it was not playing.
+## Stop the engine. Returns the playback to wait for, or null.
 func _stop() -> WeakRef:
 	if _player == null or not _player.playing:
 		return null

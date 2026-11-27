@@ -10,8 +10,6 @@ extends GearCase
 
 const CROWD_SEED: int = 3
 const WALK_FRAMES: int = 900
-## The middle of the doorway, on the floor.
-const DOORWAY: Vector3 = Vector3(0.0, 0.0, Studio.WALL_MIDDLE)
 ## Inside, a few steps past the door; and outside, a few steps from it.
 const IN: Vector3 = Vector3(0.0, 0.0, 16.6)
 const OUT: Vector3 = Vector3(0.0, 0.0, 10.4)
@@ -167,6 +165,36 @@ func test_the_studio_instruments_play_the_studio_song_and_not_the_party() -> voi
 	await _frames(2)
 	eq(Music.song.to_json(), party, "the party's song did not change at all")
 	check(not Music.playing, "nor did its loop start")
+
+
+func test_a_cartridge_poured_into_the_studio_leaves_the_party_alone() -> void:
+	await _start(false)
+	var party: String = Music.song.to_json()
+	var studio: SongPlayer = _studio.music
+	var slot: CartridgeSlot = CartridgeSlot.new(studio)
+	var drums: Cartridge = null
+	var bass: Cartridge = null
+	for found: Cartridge in Cartridge.found():
+		if found.is_drums() and drums == null:
+			drums = found
+		elif found.kind == Cartridge.BASS and bass == null:
+			bass = found
+	check(drums != null and bass != null, "there are found drum loops and bass lines")
+	if drums == null or bass == null:
+		return
+	check(slot.pour(drums), "a found drum loop pours into the studio's song")
+	check(slot.pour(bass), "and a bass line")
+	var hits: int = 0
+	for track: int in studio.song.drum_tracks():
+		hits += studio.song.tracks[track].notes.size()
+	check(hits > 0, "the studio's drum machine has its hits")
+	var line: Track = studio.song.track(&"bass")
+	check(not line.notes.is_empty(), "and its bass the line")
+	near(studio.song.tempo, drums.song_params.get("tempo", studio.song.tempo), 0.01, "its tempo")
+	eq(Music.song.to_json(), party, "the party's song did not change at all")
+	# What the studio's machine shows is what was poured.
+	var shown: Array[int] = _studio.drums.tracks()
+	eq(shown, studio.song.drum_tracks(), "its drum machine reads the studio's song")
 
 
 func test_the_camera_stays_in_the_room() -> void:

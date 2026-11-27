@@ -1,8 +1,8 @@
 class_name Studio
 extends Node3D
-## The studio: a quiet room behind the party's back wall, the one the
-## player comes in by, with a long window onto the dance floor and a door
-## in the middle of it. It has a song of its own (`music`, a second
+## The studio: a quiet room behind the party's +Z wall, the one at the
+## player's back as they come in, with a long window onto the dance floor
+## and a door in the middle of it. It has a song of its own (`music`, a second
 ## `SongPlayer`, empty and stopped to begin with), heard only in here, and
 ## a drum machine and a keyboard that play it. The party goes on behind
 ## the glass, and is not heard while the door is shut.
@@ -73,6 +73,9 @@ const PLANTS: Array[Vector3] = [
 ## How fast the picture changes over as the camera goes through the door,
 ## per second.
 const PICTURE_FOLLOW: float = 7.0
+## The studio's instruments are woken while the camera is in here, or looks
+## this way from no further than this (metres from the middle of the door).
+const SEEN_FROM: float = 16.0
 
 ## The studio's song.
 var music: SongPlayer
@@ -96,6 +99,9 @@ var roof: StaticBody3D
 var _gravity: Area3D
 var _weight: float = Gravity.NORMAL
 var _monitors: Array[StudioMonitor] = []
+## Whether the instruments are lit and drawn right now, and their screens.
+var _awake: bool = true
+var _screens: Array[SubViewport] = []
 
 
 func _init() -> void:
@@ -137,6 +143,8 @@ func _ready() -> void:
 		monitor.rotation.y = atan2(SOFA_AT.x - at.x, SOFA_AT.z - at.z)
 		add_child(monitor)
 		_monitors.append(monitor)
+	for screen: Node in find_children("*", "SubViewport", true, false):
+		_screens.append(screen as SubViewport)
 
 
 func _exit_tree() -> void:
@@ -155,6 +163,7 @@ func _process(delta: float) -> void:
 		PostFx.away = lerpf(PostFx.away, seen, 1.0 - exp(-PICTURE_FOLLOW * delta))
 		if absf(PostFx.away - seen) < 0.002:
 			PostFx.away = seen
+		_rest_unless_seen()
 
 
 func _physics_process(_delta: float) -> void:
@@ -166,6 +175,29 @@ func _physics_process(_delta: float) -> void:
 		_weight = maxf(Gravity.level, Gravity.wanted)
 	var usual: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 	_gravity.gravity = usual * _weight
+
+
+## The instruments light themselves and draw their screens only while they
+## can be seen: the camera in here, or near and turned this way. The party is
+## mostly watched with the studio behind the camera, and two instruments
+## that nobody sees cost a frame more than a millisecond.
+func _rest_unless_seen() -> void:
+	var eye: Vector3 = camera.global_position
+	var doorway: Vector3 = Vector3(0.0, 1.5, WALL_MIDDLE)
+	var ahead: Vector3 = -camera.global_transform.basis.z
+	var toward: float = ahead.dot((doorway - eye).normalized())
+	var awake: bool = contains(eye) or (eye.distance_to(doorway) < SEEN_FROM and toward > -0.3)
+	if awake == _awake:
+		return
+	_awake = awake
+	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
+	for resting: Node in [keyboard, drums] + _monitors:
+		resting.process_mode = mode
+	var drawing: SubViewport.UpdateMode = (
+		SubViewport.UPDATE_ALWAYS if awake else SubViewport.UPDATE_DISABLED
+	)
+	for screen: SubViewport in _screens:
+		screen.render_target_update_mode = drawing
 
 
 ## Whether a point of the world is in the studio: past the middle of the

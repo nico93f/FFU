@@ -17,6 +17,9 @@ extends Node
 
 const PARTY_BUS: StringName = &"Party"
 const STUDIO_BUS: StringName = &"Studio"
+## Every one of these in the tree: the old game and a new one can be there
+## together for a frame, and the one that leaves must not undo the other.
+const GROUP: StringName = &"studio_sounds"
 ## How loud the other room comes through the open door, standing in the
 ## doorway (as a share of full), and how fast that falls away with the
 ## distance from the doorway: half at `FALL_OFF` metres.
@@ -51,6 +54,7 @@ func _init(party_song: SongPlayer, studio_song: SongPlayer) -> void:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_party_filter = _make_bus(PARTY_BUS)
 	_studio_filter = _make_bus(STUDIO_BUS)
 	party.bus = PARTY_BUS
@@ -59,6 +63,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if get_tree().get_nodes_in_group(GROUP).size() > 1:
+		return
 	party.bus = &"Master"
 	party_share = 1.0
 	party_cutoff = CLEAR
