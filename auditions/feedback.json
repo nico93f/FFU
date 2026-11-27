@@ -41,6 +41,22 @@
     "at": "2026-11-27T10:10:57-03:00",
     "verdict": "keep"
   },
+  "2026-11-27-rides/brushes": {
+    "at": "2026-11-27T13:48:15-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-rides/hum-pad": {
+    "at": "2026-11-27T13:48:20-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-rides/jazz-ride": {
+    "at": "2026-11-27T13:48:14-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-rides/lofi-ride": {
+    "at": "2026-11-27T13:48:13-03:00",
+    "verdict": "keep"
+  },
   "2026-11-27-sounds/acid-line": {
     "at": "2026-11-27T09:37:15-03:00",
     "verdict": "keep"
@@ -221,6 +237,14 @@
   },
   "2026-11-27-sounds/wurly": {
     "at": "2026-11-27T09:35:26-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-studio-loops/house-loop": {
+    "at": "2026-11-27T13:47:43-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-studio-loops/lofi-loop": {
+    "at": "2026-11-27T13:47:57-03:00",
     "verdict": "keep"
   },
   "2026-11-27-wavetables/alien-choir": {
