@@ -24,6 +24,13 @@ const QUIET_RUN: int = 64
 ## A hit found that way is within this many frames of where it starts: its
 ## very first samples can be small.
 const HIT_SLACK: float = 4.0
+## A hit also rises to this within `HIT_RISE` frames of where it starts (the
+## short hats of these tests peak near 0.05, and pass 0.01 in five frames).
+## A noisy hit's tail does not: while it fades through `QUIET_LEVEL` it can
+## stay under it for `QUIET_RUN` frames and then come back just over it, a
+## dozen milliseconds after the hit, and that is not a hit.
+const HIT_LEVEL: float = 0.01
+const HIT_RISE: int = 32
 const KICK: int = 0
 const SNARE: int = 1
 const CLAP: int = 2
@@ -157,7 +164,7 @@ func _hits_heard(seconds: float) -> Array[int]:
 	return heard
 
 
-## Where sound starts after a stretch of quiet.
+## Where sound starts after a stretch of quiet, and is loud enough to be a hit.
 func _onsets(frames: PackedVector2Array) -> Array[int]:
 	var found: Array[int] = []
 	var quiet: int = QUIET_RUN
@@ -165,10 +172,17 @@ func _onsets(frames: PackedVector2Array) -> Array[int]:
 		if absf(frames[index].x) < QUIET_LEVEL:
 			quiet += 1
 		else:
-			if quiet >= QUIET_RUN:
+			if quiet >= QUIET_RUN and _rises(frames, index):
 				found.append(index)
 			quiet = 0
 	return found
+
+
+func _rises(frames: PackedVector2Array, from: int) -> bool:
+	for index: int in range(from, mini(from + HIT_RISE, frames.size())):
+		if absf(frames[index].x) >= HIT_LEVEL:
+			return true
+	return false
 
 
 func _listen() -> void:

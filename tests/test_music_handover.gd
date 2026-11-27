@@ -41,6 +41,35 @@ func _gaps(hits: Array[int]) -> Array[int]:
 	return gaps
 
 
+## A hit of the hat below as the master bus hears it: up to `peak` at once,
+## fading to `QUIET_LEVEL` over `fade` frames, and on below it, with the sign
+## going back and forth like noise.
+func _struck(frames: PackedVector2Array, at: int, peak: float, fade: int) -> void:
+	for index: int in range(at, mini(at + fade * 2, frames.size())):
+		var gone: float = float(index - at) / fade
+		var value: float = peak * pow(QUIET_LEVEL / peak, gone) * (1.0 if index % 2 == 0 else -1.0)
+		frames[index] = Vector2(value, value)
+
+
+func test_a_hits_fading_tail_is_not_heard_as_another_hit() -> void:
+	# What made the handover test below fail now and then (on about one hit
+	# of its hat in three hundred): the noisy tail, fading through the quiet
+	# level, stayed under it for more than `QUIET_RUN` frames and then came
+	# back just over it (to 0.00101), 564 frames after the hit, and counted
+	# as a hit of its own. Here it is, shaped as it was measured.
+	var frames: PackedVector2Array = PackedVector2Array()
+	frames.resize(4000)
+	_struck(frames, 0, 0.05, 490)
+	for index: int in range(490, 564):
+		frames[index] = Vector2(0.0007, 0.0007) * (1.0 if index % 2 == 0 else -1.0)
+	for index: int in range(564, 568):
+		frames[index] = Vector2(0.00101, 0.00101) * (1.0 if index % 2 == 0 else -1.0)
+	eq(_onsets(frames), [0] as Array[int], "a tail coming back over the quiet level is no hit")
+	# A real second hit there, the same drum struck twice, is one.
+	_struck(frames, 564, 0.05, 490)
+	eq(_onsets(frames), [0, 564] as Array[int], "a hit struck twice is two")
+
+
 func test_each_track_loops_a_length_of_its_own() -> void:
 	var song: Song = _beat()
 	song.length = 2 * STEPS
