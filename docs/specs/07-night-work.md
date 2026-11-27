@@ -133,7 +133,7 @@ In Rust: `Controls::snapshot().waves` (`[Option<(table, position)>; TRACKS]`), `
 #### A sound that does not use it is the sound it was
 
 - `audio/core/tests/synth_fingerprints.rs` holds fingerprints of the synth's exact output, recorded from `main` (`0ad7449`) before any of this: the three synth tracks at their defaults, every track together with drums, playing by hand, five combinations (FM from a square, a random LFO locked to the song, a saw LFO on pan, a sine pluck with a tine, a wide chorus pad) and every synth parameter turned on its own (56 scenarios, each two seconds of a phrase with a chord, a legato line, soft and hard notes, repeats and nudges, chopped into blocks of 500). All are bit for bit the same. When the classic synth is changed on purpose, they are recorded again (`RECORD_FINGERPRINTS=1`, see the file).
-- Every synth patch in `patches/synth/` now lists the fifteen `wave_*` knobs at their defaults (the test that a patch sets every knob of its kind demands it, as for `glide` before), and every one of them sets `osc1_shape` and `osc2_shape` to a plain shape, so choosing any of them turns the wavetable off. Songs and cartridges were not regenerated: a knob they do not list is its default, which is off.
+- Every synth patch in `patches/synth/` now lists the fifteen `wave_*` knobs at their defaults (the test that a patch sets every knob of its kind demands it, as for `glide` before), and every one of them sets `osc1_shape` and `osc2_shape` to a plain shape, so choosing any of them turns the wavetable off. The 27 synth cartridges were made again with `tools/make_cartridges.py` (which copies each patch's knobs), which added the same fifteen lines and nothing else: the game's test that pours each shipped cartridge into an instrument and captures it back wants every knob in the file. The songs were not made again: a knob a song does not list is its default, which is off.
 - The classic path costs what it did: the lo-fi, house and synthwave songs, 16 bars each, rendered six times in turn with `main`'s renderer and this one, took the same time within the noise (best of six: 1450 against 1398 ms, 819 against 786, 1130 against 1097; the machine was shared, load 4 to 6).
 
 #### What it costs
@@ -172,7 +172,7 @@ So a wavetable voice costs about what a classic one does, and a full twelve-note
 - A voice changes level all at once on the slow clock: a pitch sweep across a level's boundary loses or gains the top octave of harmonics (above a quarter of the sample rate) in one step. Faint (under -90 dB) in the pictures.
 - Tables of a few frames blend between them rather than morph (`basic`, `organ`, `chip`, `drift`): half way from a 50 % to a 25 % pulse in `chip` is a mix of the two, not a 37 % pulse.
 - Every process that makes an engine pays the 60 ms and the 19 MB, used or not: the game, every Godot test run, the renderer.
-- The game has no instrument or screen for it yet, and `Music` does not pass the report on (see above). The core groovebox and the instruments' knob pages show the fifteen knobs by themselves (two more pages), untested by hand.
+- The game has no instrument or screen for it yet, and `Music` does not pass the report on (see above). The core groovebox and the instruments' knob pages show the fifteen knobs by themselves (two more pages), untested by hand. On the flat groovebox a synth track now has ten pages for eight buttons, so its last button is MORE (the next seven pages), as the panel already did for more pages than buttons.
 
 #### Found on the way, not fixed
 
@@ -190,7 +190,7 @@ Made by `tools/render.sh --wavetables`, by the sweep song (the lead gliding up t
 
 #### Edits outside the package's territory
 
-`patches/synth/*.json` (fifteen lines each, at the defaults), `tools/render.sh` (`--wavetables`, `--linear`), and the docs: this section, a status line here and in `docs/roadmap.md`, `CLAUDE.md`, and two pointers in `docs/specs/02-notes-and-lofi.md`.
+`patches/synth/*.json` (fifteen lines each, at the defaults), `cartridges/` (the 27 synth cartridges made again, the same fifteen lines each), `tests/test_panel.gd` (`test_every_parameter_the_engine_describes_is_on_an_encoder` pressed a button per page, which only works for eight pages or fewer: a helper `_page` now presses MORE to reach the rest, and `_show` uses it), `tools/render.sh` (`--wavetables`, `--linear`), and the docs: this section, a status line here and in `docs/roadmap.md`, `CLAUDE.md`, and two pointers in `docs/specs/02-notes-and-lofi.md`.
 
 ## N4. The listening page, and a first batch of sounds
 
