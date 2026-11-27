@@ -57,25 +57,26 @@ const GUEST_ROOM: float = 0.12
 const MOVED_FURTHEST: float = 3.0
 ## What lies about when the game starts: a kind, where it stands (on the
 ## floor, on the stand, or on another thing), and how it is turned (radians
-## about y). Clear of the ways from the door up the ramps to the gear.
+## about y). Clear of the runway from the studio's door to the stand and of
+## the ways to the gear on the stand.
 const START: Array[Array] = [
-	# By the door, in a loose row either side of the way in.
+	# In the lobby, round where the player comes in, either side of the way.
 	[&"chair", Vector3(-2.2, 0.0, 8.6), 0.5],
 	[&"disco_ball", Vector3(2.1, 0.0, 8.6), 0.0],
-	[&"cone", Vector3(-3.6, 0.0, 8.3), 0.3],
-	[&"pool_ring", Vector3(4.2, 0.0, 8.1), 0.0],
-	# A heap by the left wall.
-	[&"keg", Vector3(-8.6, 0.0, 6.8), 0.0],
-	[&"bass_bin", Vector3(-9.9, 0.0, 5.2), 2.6],
-	[&"pizza_box", Vector3(-9.9, 0.81, 5.2), 2.9],
-	[&"chair", Vector3(-10.9, 0.0, 7.4), -2.2],
-	[&"cone", Vector3(-11.6, 0.0, 5.8), 1.0],
-	# On the stand: a ball at the front to throw into the crowd, and a few
-	# things behind the gear, clear of the second row's keyboards and the
-	# ways to them.
-	[&"beach_ball", Vector3(0.0, PartyRoom.STAND_HEIGHT, -6.1), 0.0],
-	[&"chair", Vector3(3.0, PartyRoom.STAND_HEIGHT, -12.1), 2.2],
-	[&"cone", Vector3(-3.0, PartyRoom.STAND_HEIGHT, -12.3), 0.4],
+	[&"cone", Vector3(-2.7, 0.0, 9.6), 0.3],
+	[&"pool_ring", Vector3(2.6, 0.0, 11.0), 0.0],
+	# A heap in the hall, on the left as you come through the arch.
+	[&"keg", Vector3(-6.6, 0.0, 2.6), 0.0],
+	[&"bass_bin", Vector3(-8.0, 0.0, 1.1), 2.6],
+	[&"pizza_box", Vector3(-8.0, 0.81, 1.1), 2.9],
+	[&"chair", Vector3(-9.1, 0.0, 3.2), -2.2],
+	[&"cone", Vector3(-9.7, 0.0, 1.6), 1.0],
+	# On the stand: a ball at the front to throw into the crowd, and a chair
+	# and a cone in the back corner beyond the bass keyboards, clear of the
+	# places and the ways to them.
+	[&"beach_ball", Vector3(-4.0, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 0.8), 0.0],
+	[&"chair", Vector3(10.0, PartyRoom.STAND_HEIGHT, PartyRoom.HALL_BACK + 1.2), 2.2],
+	[&"cone", Vector3(10.1, PartyRoom.STAND_HEIGHT, PartyRoom.HALL_BACK + 2.6), 0.4],
 ]
 
 var pool: ThingPool
@@ -102,8 +103,12 @@ var start: Array[Array] = START
 ## of the two. Whoever makes the sandbox says, before it enters the tree.
 var ground: Callable = Callable()
 ## Whether guests are kept out of where a point of the world is (the
-## studio): a function of the point. Not valid: nowhere.
+## studio, the lobby): a function of the point. Not valid: nowhere.
 var guests_kept_out: Callable = Callable()
+## Whether Q and Z hold nothing where a point of the world is (the studio,
+## where the laptop's effects are out of reach, `Deck.out_of_reach`): a
+## function of the point, for the hints. Not valid: nowhere.
+var effects_kept_out: Callable = Callable()
 ## The cartridges, if there are any: C drops random finds in, and putting
 ## everything back puts them back on their shelf. Whoever makes the sandbox
 ## says.
@@ -263,6 +268,7 @@ func hint() -> String:
 		guests = "Y  no more aliens"
 	elif _guests_kept_out():
 		guests = "Y  no aliens in here"
+	if effects_kept_out.is_valid() and effects_kept_out.call(player.global_position):
 		held = ""
 	var finds: String = "      C  cartridges" if cartridges != null else ""
 	return (

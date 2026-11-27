@@ -1,15 +1,16 @@
 class_name Studio
 extends Node3D
-## The studio: a quiet room behind the party's +Z wall, the one at the
-## player's back as they come in, with a long window onto the dance floor
-## and a door in the middle of it. It has a song of its own (`music`, a second
+## The studio: a quiet room behind the lobby's +Z wall, the one at the
+## player's back as they come in, with a long window looking out through the
+## lobby onto the dance floor and a door in the middle of it, on the runway's
+## line (iteration 8: `PartyRoom`). It has a song of its own (`music`, a second
 ## `SongPlayer`), heard only in here: to begin with the song the game started
 ## with, stopped, so that walking in the first time is silent; and
 ## a drum machine and a keyboard that play it. The party goes on behind
 ## the glass, and is not heard while the door is shut.
 ##
 ## Everything here is in the party room's space (the studio is a child of
-## the game at its origin): the party's +Z wall is the studio's front, and
+## the game at its origin): the lobby's +Z wall is the studio's front, and
 ## the room runs on from it towards +Z. `PartyRoom.STUDIO_FRONT` is the
 ## part of that wall the studio builds, with its windows and its door.
 ##
@@ -42,16 +43,16 @@ const SONG: String = "res://songs/empty.json"
 const KEYBOARD_NAME: String = "studio_keyboard"
 const DRUMS_NAME: String = "studio_drums"
 
-## The room inside: from the party wall's outer face to its back wall, and
+## The room inside: from the lobby wall's outer face to its back wall, and
 ## either side of the middle; its walls are `SHELL` thick.
-const FRONT: float = PartyRoom.HALF_DEPTH + PartyRoom.WALL
+const FRONT: float = PartyRoom.LOBBY_END + PartyRoom.WALL
 const DEPTH: float = 10.4
 const BACK: float = FRONT + DEPTH
 const SHELL: float = 0.4
 const HALF_WIDTH: float = PartyRoom.STUDIO_FRONT.size.x / 2.0 - SHELL
 const HEIGHT: float = PartyRoom.STUDIO_FRONT.size.y - SHELL
 ## The plane of the wall between the two rooms, where the door hangs.
-const WALL_MIDDLE: float = PartyRoom.HALF_DEPTH + PartyRoom.WALL / 2.0
+const WALL_MIDDLE: float = PartyRoom.LOBBY_END + PartyRoom.WALL / 2.0
 ## The doorway: its half width either side of x 0, and its height; the
 ## windows either side of it, from `WINDOW_INNER` to `WINDOW_OUTER` out
 ## from the middle, between `SILL` and `WINDOW_TOP` over the floor.
@@ -266,7 +267,7 @@ func _process(delta: float) -> void:
 			_take_the_party_song()
 		var doorway: Vector3 = Vector3(0.0, 0.0, WALL_MIDDLE)
 		var from_door: float = Vector2(ears.x - doorway.x, ears.z - doorway.z).length()
-		sound.hear(heard_inside, door.open(), from_door, delta)
+		sound.hear(heard_inside, door.open(), from_door, delta, PartyRoom.muffled(ears))
 	if camera != null:
 		var seen: float = 1.0 if contains(camera.global_position) else 0.0
 		PostFx.away = lerpf(PostFx.away, seen, 1.0 - exp(-PICTURE_FOLLOW * delta))
@@ -351,13 +352,13 @@ func _build_shell() -> void:
 	var floor_collider: CollisionShape3D = CollisionShape3D.new()
 	floor_collider.shape = floor_shape
 	floor_collider.position = Vector3(
-		0.0, -SHELL / 2.0, PartyRoom.HALF_DEPTH - 0.2 + floor_shape.size.z / 2.0
+		0.0, -SHELL / 2.0, PartyRoom.LOBBY_END - 0.2 + floor_shape.size.z / 2.0
 	)
 	under.add_child(floor_collider)
 	var boards: MeshInstance3D = Shapes.box(
 		Vector3(wide, SHELL, DEPTH + SHELL * 2.0), StudioLook.floor_boards()
 	)
-	boards.position = Vector3(0.0, -SHELL / 2.0, PartyRoom.HALF_DEPTH + (DEPTH + SHELL * 2.0) / 2.0)
+	boards.position = Vector3(0.0, -SHELL / 2.0, PartyRoom.LOBBY_END + (DEPTH + SHELL * 2.0) / 2.0)
 	under.add_child(boards)
 	_solid(under)
 
@@ -400,7 +401,7 @@ func _build_shell() -> void:
 ## camera.
 func _build_front() -> void:
 	var outer: float = HALF_WIDTH + SHELL
-	var party_wall: Material = Shapes.paint(PartyRoom.WALL_COLOR, 0.0, 0.85)
+	var party_wall: Material = Shapes.paint(PartyRoom.LOBBY_WALL, 0.0, 0.9)
 	var top: float = PartyRoom.STUDIO_FRONT.size.y
 	# The solid pieces, as rectangles on x and y: over the windows and the
 	# door, at either end, under each window, and between window and door.
@@ -454,7 +455,7 @@ func _build_front() -> void:
 				Vector3(side * x, SILL + high / 2.0, FRONT + 0.03)
 			)
 	# The doorway's frame, both sides.
-	for face: float in [FRONT + 0.03, PartyRoom.HALF_DEPTH - 0.03]:
+	for face: float in [FRONT + 0.03, PartyRoom.LOBBY_END - 0.03]:
 		for x: float in [-DOOR_HALF, DOOR_HALF]:
 			_look(
 				Shapes.box(Vector3(0.08, DOOR_TOP, 0.08), frame), Vector3(x, DOOR_TOP / 2.0, face)
@@ -652,7 +653,7 @@ func _build_air() -> void:
 	var shape: BoxShape3D = BoxShape3D.new()
 	# From the party's side of the doorway on, so that nobody stands in it
 	# without weight.
-	var from: float = PartyRoom.HALF_DEPTH
+	var from: float = PartyRoom.LOBBY_END
 	shape.size = Vector3(HALF_WIDTH * 2.0, HEIGHT, BACK - from)
 	var collider: CollisionShape3D = CollisionShape3D.new()
 	collider.shape = shape

@@ -29,11 +29,12 @@ var _slowest: float = INF
 func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
 	await _start()
 	await _physics(10)
-	check(not _studio.contains(_player.global_position), "the player starts in the party")
+	check(not _studio.contains(_player.global_position), "the player starts outside the studio")
+	check(PartyRoom.in_lobby(_player.global_position), "in the lobby")
 	eq(Music.bus, StudioSound.PARTY_BUS, "the party plays on a bus of its own")
 	eq(_studio.music.bus, StudioSound.STUDIO_BUS, "and the studio on another")
-	near(_studio.sound.party_share, 1.0, 0.001, "out here the party is heard, all of it")
-	check(not AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0), "not muffled")
+	near(_studio.sound.party_share, StudioSound.LOBBY_SHARE, 0.01, "out here the party is heard")
+	check(AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0), "muffled")
 	check(AudioServer.is_bus_mute(_bus(StudioSound.STUDIO_BUS)), "and the studio not at all")
 
 	check(await _walk_to(IN), "walking straight on from the door the player gets in")
@@ -69,11 +70,14 @@ func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
 	check(_muffled, "on the way, the party came in muffled as the door opened")
 	check(_both_heard, "and in the doorway both were heard")
 	eq(_camera_astray, [] as Array[String], "the camera never strayed on the way out")
-	check(not _studio.contains(_player.global_position), "they are back in the party")
+	check(not _studio.contains(_player.global_position), "they are back in the lobby")
 	check(await _until_frames(_shut, 360), "the door swings shut again")
 	var gone: Callable = func() -> bool:
 		return AudioServer.is_bus_mute(_bus(StudioSound.STUDIO_BUS))
 	check(await _until_frames(gone, 60), "and the studio is not heard out here")
+	near(_studio.sound.party_share, StudioSound.LOBBY_SHARE, 0.01, "the party is, muffled")
+	# On through the arch into the hall: all of it.
+	check(await _walk_to(Vector3(0.0, 0.0, PartyRoom.HALL_END - 2.0)), "on into the hall")
 	near(_studio.sound.party_share, 1.0, 0.001, "the party is, all of it")
 	check(
 		not AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0),
@@ -294,8 +298,11 @@ func test_lift_off_is_the_party_s_the_studio_keeps_its_weight() -> void:
 	var mine: Thing = _sandbox.pool.take(
 		kind, Transform3D(Basis.IDENTITY, Vector3(-3.6, lift, 18.0))
 	)
-	var theirs: Thing = _sandbox.pool.take(
+	var lobby: Thing = _sandbox.pool.take(
 		kind, Transform3D(Basis.IDENTITY, Vector3(0.5, lift, 7.2))
+	)
+	var theirs: Thing = _sandbox.pool.take(
+		kind, Transform3D(Basis.IDENTITY, Vector3(0.5, lift, PartyRoom.HALL_END - 2.0))
 	)
 	_player.global_position = IN
 	await _physics(60)
@@ -304,9 +311,13 @@ func test_lift_off_is_the_party_s_the_studio_keeps_its_weight() -> void:
 	await _physics(90)
 	check(theirs.global_position.y > lift + 0.5, "out in the party a chair floats up")
 	near(mine.global_position.y, lift, 0.1, "in the studio a chair stays on the floor")
+	near(lobby.global_position.y, lift, 0.1, "and in the lobby")
 	check(not _player.afloat and _player.is_on_floor(), "and so does the player")
 	await _walk_to(OUT)
 	check(not _studio.contains(_player.global_position), "walking out through the door meanwhile")
+	await _physics(30)
+	check(not _player.afloat, "in the lobby they keep their weight")
+	await _walk_to(Vector3(0.0, 0.0, PartyRoom.HALL_END - 3.0))
 	var up: Callable = func() -> bool: return _player.afloat
 	check(await _until_frames(up, 60), "they float off once they are out in the party")
 	Liftoff.stop()
@@ -395,7 +406,7 @@ func test_from_the_door_to_the_studio_gear_and_the_sofa() -> void:
 			check(ahead != Vector3.ZERO, "%s: (there is a camera)" % name)
 		else:
 			var out: Callable = func() -> bool:
-				return _in_picture(Vector3(0.0, 1.6, PartyRoom.HALF_DEPTH - 3.0))
+				return _in_picture(Vector3(0.0, 1.6, PartyRoom.HALL_END - 3.0))
 			check(await _until(out), "%s: sitting, the party is in the picture" % name)
 			check(_player.seated, "%s: the player sits" % name)
 		_key(KEY_ESCAPE)
@@ -534,15 +545,9 @@ func _note_the_way(frames: int, left: float, start: float) -> void:
 		var velocity: Vector3 = _player.velocity
 		_slowest = minf(_slowest, Vector2(velocity.x, velocity.z).length())
 	var eye: Vector3 = _main.rig.camera.global_position
-	var in_party: bool = (
-		absf(eye.x) < PartyRoom.HALF_WIDTH
-		and eye.z < PartyRoom.HALF_DEPTH
-		and eye.z > -PartyRoom.HALF_DEPTH
-		and eye.y < PartyRoom.HEIGHT
-		and eye.y > 0.0
-	)
+	var in_party: bool = PartyRoom.indoors(eye) and eye.y > 0.0
 	var in_doorway: bool = (
-		absf(eye.x) < Studio.DOOR_HALF and eye.z >= PartyRoom.HALF_DEPTH and eye.y < Studio.DOOR_TOP
+		absf(eye.x) < Studio.DOOR_HALF and eye.z >= PartyRoom.LOBBY_END and eye.y < Studio.DOOR_TOP
 	)
 	var in_studio: bool = _studio.contains(eye) and eye.z > Studio.FRONT and eye.y > 0.0
 	if not (in_party or in_doorway or in_studio):

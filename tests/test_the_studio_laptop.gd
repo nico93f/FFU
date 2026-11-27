@@ -55,7 +55,7 @@ func test_from_the_door_to_the_laptop_and_out_through_the_glass() -> void:
 	var out: Callable = func() -> bool: return (-_main.rig.camera.global_transform.basis.z).z < -0.7
 	check(await _until(out), "Tab looks up and out at the party")
 	var party: Callable = func() -> bool:
-		return _in_picture(Vector3(0.0, 1.6, PartyRoom.HALF_DEPTH - 3.0))
+		return _in_picture(Vector3(0.0, 1.6, PartyRoom.HALL_END - 3.0))
 	check(await _until(party), "the party is in the picture")
 	_key(KEY_TAB)
 	_key(KEY_ESCAPE)

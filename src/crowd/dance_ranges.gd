@@ -129,3 +129,19 @@ var accent_bars: Array[int] = [1, 1, 2, 2, 2, 4]
 var accent_beats: Array[int] = [0, 0, 0, 0, 2, 3]
 ## How big: for a jump, how high.
 var accent_size: Vector2 = Vector2(0.5, 1.2)
+
+
+## Limits for guests who do not dance (the lobby's, iteration 8): no groove,
+## no crouch, arms hanging, head still, no accent, mouth shut. They stand
+## about on their own springs, look round and look at the player; the far
+## crowd's copy of the dance (`far_crowd.glsl`) reads the same zeros.
+static func still() -> DanceRanges:
+	var made: DanceRanges = DanceRanges.new()
+	made.groove_size = Vector2.ZERO
+	made.crouch = Vector2.ZERO
+	made.punch = Vector2.ZERO
+	made.arm_moves.assign([DanceStyle.Arms.HANG])
+	made.head_moves.assign([DanceStyle.Head.STILL])
+	made.accents.assign([DanceStyle.Accent.NONE])
+	made.sing_chance = 0.0
+	return made

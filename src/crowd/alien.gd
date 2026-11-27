@@ -294,11 +294,15 @@ var _falling: float = 0.0
 
 ## With `design` (an alien from the lab, see `AlienFiles.make`) it takes that
 ## body and dance; without, the kit's own for `from_seed`, dressed by the
-## odds of where it is (`dress`: the plain ones if none are given).
-func _init(from_seed: int, design: AlienDesign = null, dress: ItemRanges = null) -> void:
+## odds of where it is (`dress`: the plain ones if none are given), dancing
+## within the limits of where it is (`moves`: the usual ones if none are
+## given; the lobby's guests stand still, `DanceRanges.still`).
+func _init(
+	from_seed: int, design: AlienDesign = null, dress: ItemRanges = null, moves: DanceRanges = null
+) -> void:
 	super(design.recipe() if design != null else CreatureMaker.random(from_seed, null, dress))
 	self_driven = false
-	style = design.style() if design != null else DanceStyle.random(from_seed)
+	style = design.style() if design != null else DanceStyle.random(from_seed, moves)
 	dance = Dance.new(style, recipe)
 	add_motion(dance)
 	var widest: float = 0.0

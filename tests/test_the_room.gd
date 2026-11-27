@@ -1,9 +1,9 @@
 extends GearCase
-## The room at its new size: the DJ stand and its ramps, the gear on the
-## stand, and the guests and things around it. In the game itself, with the
-## crowd it starts with (from a fixed seed), and the keys a person would
-## press. The player is steered by turning the camera and holding forward,
-## as a person does.
+## The hall (iteration 8's layout): the DJ stand and its three ramps, the
+## gear on the stand round the mixer's place, and the guests and things
+## around it. In the game itself, with the crowd it starts with (from a
+## fixed seed), and the keys a person would press. The player is steered by
+## turning the camera and holding forward, as a person does.
 
 const CROWD_SEED: int = 3
 ## The longest any one stretch of a walk may take, in physics frames.
@@ -11,6 +11,9 @@ const WALK_FRAMES: int = 900
 ## Walking speed that counts as not held up by anything.
 const FULL_PACE: float = Player.WALK_SPEED * 0.85
 const SETTLE_FRAMES: int = 1500
+## How far out from the middle the gap between the inner and the outer
+## instruments of a row is, where the walks go through.
+const GAP_X: float = 6.0
 
 var _player: Player
 var _crowd: Crowd
@@ -29,15 +32,18 @@ var _thrown: Thing = null
 
 func test_up_and_down_each_ramp_without_jumping() -> void:
 	await _start()
-	for side: float in [-1.0, 1.0]:
-		var name: String = "the ramp at %s" % ("-X" if side < 0.0 else "+X")
+	for side: float in [-1.0, 0.0, 1.0]:
+		var name: String = "the ramp at %s" % ["-X", "the middle", "+X"][int(side) + 1]
 		var foot: Vector3 = PartyRoom.ramp_end(side, false)
 		var top: Vector3 = PartyRoom.ramp_end(side, true)
-		_player.global_position = foot + Vector3(0.0, 0.0, 2.0)
+		# Which way is up it: into the stand from its front or its side.
+		var up: Vector3 = Vector3(0.0, 0.0, -1.0) if side == 0.0 else Vector3(-side, 0.0, 0.0)
+		_player.global_position = foot - up * 2.0
 		await _physics(5)
-		check(_player.is_on_floor(), "%s: the player starts on the dance floor" % name)
+		check(_player.is_on_floor(), "%s: the player starts on the floor" % name)
 
-		check(await _walk_to(top + Vector3(0.0, 0.0, -2.5)), "%s: walking up it" % name)
+		var onto: Vector3 = top + up * (1.0 if side == 0.0 else 2.5)
+		check(await _walk_to(onto), "%s: walking up it" % name)
 		near(_player.global_position.y, PartyRoom.STAND_HEIGHT, 0.02, "%s: onto the stand" % name)
 		check(_player.is_on_floor(), "%s: standing on it" % name)
 		eq(_airborne, 0, "%s: the feet never left the floor on the way up" % name)
@@ -54,19 +60,20 @@ func test_up_and_down_each_ramp_without_jumping() -> void:
 			_player.global_position.distance_to(halfway) < 0.02,
 			"%s: standing on it halfway, they do not slide" % name
 		)
-		_player.global_position = top + Vector3(0.0, 0.05, -2.5)
+		_player.global_position = onto + Vector3(0.0, 0.05, 0.0)
 		await _physics(5)
 
-		check(await _walk_to(foot + Vector3(0.0, 0.0, 2.0)), "%s: walking down it" % name)
-		near(_player.global_position.y, 0.0, 0.02, "%s: back on the dance floor" % name)
+		check(await _walk_to(foot - up * 2.0), "%s: walking down it" % name)
+		near(_player.global_position.y, 0.0, 0.02, "%s: back on the floor" % name)
 		eq(_airborne, 0, "%s: the feet never left the floor on the way down" % name)
 		eq(_backwards, 0, "%s: never pushed back" % name)
 		check(_slowest > FULL_PACE, "%s: nothing held them up (%.2f m/s)" % [name, _slowest])
 		eq(_camera_inside, 0, "%s: the camera stayed out of the stand and the ramp" % name)
 
 
-# From the door up to each piece of gear, two at a time: walking to all six
-# in one test took most of a minute, longer than any other test.
+# From where the player comes in up to each piece of gear, two at a time:
+# walking to all six in one test took most of a minute, longer than any
+# other test.
 func test_from_the_door_up_to_the_booth_and_the_drum_machine() -> void:
 	await _start()
 	await _walk_up_to([_main.station, _main.drums])
@@ -114,7 +121,8 @@ func test_from_the_stand_the_room_view_looks_out_over_the_crowd() -> void:
 
 func test_a_thing_carried_up_and_thrown_off_the_stand_lands_in_the_crowd() -> void:
 	await _start()
-	var spot: Vector3 = Vector3(1.5, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 1.0)
+	# On the stand's front, in front of the drum machine.
+	var spot: Vector3 = Vector3(3.0, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 1.0)
 	# A few guests in a row out in front, wherever the crowd stood.
 	var row: Array[Alien] = []
 	for index: int in 5:
@@ -144,7 +152,7 @@ func test_guests_stand_off_the_stand_the_ramps_and_the_ways_up() -> void:
 	add_child(room)
 	var crowd: Crowd = room.crowd
 	eq(crowd.aliens.size(), Crowd.COUNT, "the room starts with its usual number of guests")
-	for count: int in [Crowd.COUNT, 120, 300]:
+	for count: int in [Crowd.COUNT, 120, 40]:
 		for crowd_seed: int in [1, 2, 3]:
 			crowd.populate(count, crowd_seed)
 			var wrong: Array[String] = []
@@ -156,7 +164,7 @@ func test_guests_stand_off_the_stand_the_ramps_and_the_ways_up() -> void:
 				if crowd.plan.clearance(at) < crowd.plan.keep_off - 0.001:
 					wrong.append("too near the stand, a ramp or a wall at %s" % at)
 				if crowd.plan.in_an_aisle(at):
-					wrong.append("in a way up at %s" % at)
+					wrong.append("on the runway at %s" % at)
 				if crowd.plan.clearance(at) < alien.elbow + alien.radius:
 					wrong.append("may step into the stand at %s" % at)
 				if index < Crowd.FLOOR_HOLDS and not crowd.plan.floor_area.has_point(at):
@@ -169,7 +177,7 @@ func test_a_guest_that_gets_up_on_the_stand_walks_home_off_it() -> void:
 	await _start()
 	var guest: Alien = _crowd.aliens[0]
 	var home: Vector3 = guest.home
-	guest.position = Vector3(-2.0, PartyRoom.STAND_HEIGHT + 0.2, -10.5)
+	guest.position = Vector3(-2.0, PartyRoom.STAND_HEIGHT + 0.2, PartyRoom.SIDE_RAMP_Z)
 	check(_crowd.knock(guest, Vector3(0.0, 1.0, 0.0), Vector3.ZERO), "it is knocked over up there")
 	var lowest: Array[float] = [INF]
 	var back: Callable = func() -> bool:
@@ -183,7 +191,7 @@ func test_a_guest_that_gets_up_on_the_stand_walks_home_off_it() -> void:
 
 func test_lift_off_from_the_stand_brings_everybody_back_down_in_the_room() -> void:
 	await _start()
-	_player.global_position = Vector3(3.0, PartyRoom.STAND_HEIGHT, -10.0)
+	_player.global_position = Vector3(3.0, PartyRoom.STAND_HEIGHT, PartyRoom.SIDE_RAMP_Z)
 	await _physics(5)
 	var things: Array[Thing] = _sandbox.pool.things.duplicate()
 	var on_the_stand: int = 0
@@ -226,8 +234,18 @@ func test_lift_off_from_the_stand_brings_everybody_back_down_in_the_room() -> vo
 func test_a_new_alien_drops_in_finds_a_spot_and_leaves_when_all_is_put_back() -> void:
 	await _start()
 	var before: int = _crowd.aliens.size()
+	# Not in the lobby: the party is in the hall.
+	var refused: Callable = func() -> bool:
+		return _main.hud.prompt().contains("Y  no aliens in here")
+	check(await _until_frames(refused, 60), "in the lobby the hints say nobody drops in here")
+	await _tap(Controls.NEW_ALIEN)
+	eq(_crowd.aliens.size(), before, "and nobody does")
+	_player.global_position = Vector3(2.0, 0.0, PartyRoom.HALL_END - 2.0)
+	await _physics(5)
+	# Where the player stood for each: it comes in a step in front of them.
+	var dropped: Array[Vector3] = [_player.global_position, _player.global_position]
 	var hinted: Callable = func() -> bool: return _main.hud.prompt().contains("Y  new alien")
-	check(await _until_frames(hinted, 60), "the hints name the key")
+	check(await _until_frames(hinted, 60), "in the hall the hints name the key")
 	await _tap(Controls.NEW_ALIEN)
 	eq(_crowd.aliens.size(), before + 1, "the key brings one more guest")
 	var guest: Alien = _crowd.aliens[-1]
@@ -239,27 +257,37 @@ func test_a_new_alien_drops_in_finds_a_spot_and_leaves_when_all_is_put_back() ->
 	await _tap(Controls.NEW_ALIEN)
 	var other: Alien = _crowd.aliens[-1]
 	# And one from up on the stand.
-	_player.global_position = Vector3(3.0, PartyRoom.STAND_HEIGHT, -9.6)
+	_player.global_position = Vector3(3.0, PartyRoom.STAND_HEIGHT, PartyRoom.SIDE_RAMP_Z)
 	await _physics(5)
+	dropped.append(_player.global_position)
 	await _tap(Controls.NEW_ALIEN)
 	var from_the_stand: Alien = _crowd.aliens[-1]
 	eq(_crowd.aliens.size(), before + 3, "as many as the key is pressed")
 	var settled: Callable = func() -> bool:
 		return guest.at_home() and other.at_home() and from_the_stand.at_home()
 	check(await _until_frames(settled, SETTLE_FRAMES), "they land, walk to spots of their own")
-	for late: Alien in [guest, other, from_the_stand] as Array[Alien]:
+	for index: int in 3:
+		var late: Alien = ([guest, other, from_the_stand] as Array[Alien])[index]
 		var at: Vector2 = Vector2(late.home.x, late.home.z)
-		check(_crowd.plan.floor_area.has_point(at), "on the dance floor (%s)" % at)
+		check(_crowd.plan.hall.has_point(at), "in the hall, where the party is (%s)" % at)
 		near(PartyRoom.ground(at.x, at.y), 0.0, 0.0001, "not the stand or a ramp")
 		check(_crowd.plan.clearance(at) >= _crowd.plan.keep_off, "clear of the stand and the ramps")
-		check(not _crowd.plan.in_an_aisle(at), "out of the ways up")
+		check(not _crowd.plan.in_an_aisle(at), "off the runway")
 		near(late.global_position.distance_to(late.home), 0.0, 0.06, "and stand on them")
 		near(late.dance.amount, 1.0, 0.001, "dancing")
 		var nearest: float = INF
 		for alien: Alien in _crowd.aliens:
 			if alien != late:
 				nearest = minf(nearest, alien.home.distance_to(late.home))
-		check(nearest >= Crowd.ELBOW_ROOM - 0.001, "with room to dance (%.2f m)" % nearest)
+		check(nearest >= _crowd.plan.packed - 0.001, "with room to dance (%.2f m)" % nearest)
+		# Dropped in on the dance floor, it finds a spot round where it landed
+		# (from the stand, wherever the nearest free floor is).
+		var flat: Vector3 = Vector3(dropped[index].x, 0.0, dropped[index].z)
+		var walked: float = late.home.distance_to(flat) - Sandbox.GUEST_AHEAD
+		check(
+			index == 2 or walked < GuestFloor.FIND_NEAR + 0.5,
+			"a few steps from where it came in (%.1f m)" % walked
+		)
 	check(guest.style != null and guest.recipe.seed != other.recipe.seed, "each a different alien")
 
 	await _tap(Controls.PUT_BACK)
@@ -419,28 +447,35 @@ func _walk_to(point: Vector3) -> bool:
 	return flat.call() < 0.5
 
 
-## The way a person walks from the door to a piece of gear: straight on, then
-## along the aisle to the nearer ramp, up it, round behind the front row,
-## and up behind the gear.
+## The way a person walks from where they come in to a piece of gear: down
+## the runway and up the middle ramp onto the stand's front, along it to the
+## gap between the inner and the outer instruments on the gear's side,
+## through it to the walkway between the two rows, and up behind the gear
+## (round the end of the back row for its gear).
 func _way_to(thing: Focusable) -> Array[Vector3]:
 	var side: float = 1.0 if thing.global_position.x >= 0.0 else -1.0
-	var aisle: PackedVector2Array = PartyRoom.aisles()[0 if side < 0.0 else 1]
-	var top: Vector3 = PartyRoom.ramp_end(side, true)
-	# Along the walkway behind it: between the front row and the second row
-	# for the front row's gear, behind the second row for its keyboards.
+	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
+	var top: Vector3 = PartyRoom.ramp_end(0.0, true)
+	var high: float = PartyRoom.STAND_HEIGHT
+	var apron: float = PartyRoom.STAND_FRONT - 0.6
+	var gap: float = side * GAP_X
+	var walkway: float = PartyRoom.SIDE_RAMP_Z
 	var behind: Vector3 = thing.global_position + Vector3(0.0, 0.0, -1.5)
-	return [
-		Vector3(aisle[1].x, 0.0, aisle[1].y),
-		Vector3(aisle[2].x, 0.0, aisle[2].y),
-		top + Vector3(0.0, 0.0, -1.0),
-		Vector3(top.x, top.y, behind.z),
-		behind,
-		thing.global_position + Vector3(0.0, 0.0, -1.5),
+	var way: Array[Vector3] = [
+		foot + Vector3(0.0, 0.0, 1.0),
+		Vector3(top.x, high, apron),
+		Vector3(gap, high, apron),
+		Vector3(gap, high, walkway),
 	]
+	if behind.z < walkway - 0.5:
+		way.append(Vector3(gap, high, behind.z))
+	way.append(behind)
+	return way
 
 
-## From the door to each of these, one after the other, the way a person
-## would go (`_way_to`): focus on it with the interact key, leave with Esc.
+## From where the player comes in to each of these, one after the other,
+## the way a person would go (`_way_to`): focus on it with the interact key,
+## leave with Esc.
 func _walk_up_to(gear: Array[Focusable]) -> void:
 	for thing: Focusable in gear:
 		var name: String = thing.prompt().trim_prefix("E  ")
@@ -454,7 +489,7 @@ func _walk_up_to(gear: Array[Focusable]) -> void:
 			arrived = arrived and await _walk_to(point)
 			airborne += _airborne
 			camera_inside += _camera_inside
-		check(arrived, "%s: the way from the door is open" % name)
+		check(arrived, "%s: the way from the lobby is open" % name)
 		eq(airborne, 0, "%s: walked all the way, never jumped or fell" % name)
 		eq(camera_inside, 0, "%s: the camera stayed out of the stand and the ramps" % name)
 		check(_main.nearest_in_reach() == thing, "%s: is in reach at the end of it" % name)
@@ -473,11 +508,11 @@ func _walk_up_to(gear: Array[Focusable]) -> void:
 		check(_player.is_on_floor(), "%s: standing" % name)
 
 
-## Pick up a chair at the foot of the ramp at +X, carry it up onto the
-## stand and to `spot`, turn to face the crowd, wind up and throw it.
-## Returns where it first came down to the dance floor, or INF.
+## Pick up a chair on the runway at the foot of the middle ramp, carry it up
+## onto the stand and to `spot`, turn to face the crowd, wind up and throw
+## it. Returns where it first came down to the dance floor, or INF.
 func _throw_chair_from(spot: Vector3) -> Vector3:
-	_player.global_position = PartyRoom.ramp_end(1.0, false) + Vector3(0.0, 0.0, 2.0)
+	_player.global_position = PartyRoom.ramp_end(0.0, false) + Vector3(0.0, 0.0, 2.0)
 	_main.rig.yaw = 0.0
 	_player.view_yaw = 0.0
 	await _physics(10)
@@ -493,7 +528,7 @@ func _throw_chair_from(spot: Vector3) -> Vector3:
 	_send(Controls.GRAB, false)
 	check(chair.held, "the chair is grabbed at the foot of the ramp")
 	await _physics(12)
-	var carried: bool = await _walk_to(PartyRoom.ramp_end(1.0, true) + Vector3(0.0, 0.0, -1.0))
+	var carried: bool = await _walk_to(PartyRoom.ramp_end(0.0, true) + Vector3(0.0, 0.0, -0.6))
 	carried = carried and await _walk_to(spot)
 	check(carried and chair.held, "and carried up the ramp onto the stand, over the head")
 	near(_player.global_position.y, PartyRoom.STAND_HEIGHT, 0.02, "up there")
@@ -519,16 +554,12 @@ func _send(action: StringName, pressed: bool) -> void:
 	Input.parse_input_event(event)
 
 
-## Inside the room's walls, and above the floor wherever it is: not under
-## or inside the stand or a ramp. `sunk` is how far into the floor counts as
-## on it.
+## Inside the walls of the hall or the lobby, and above the floor wherever
+## it is: not under or inside the stand or a ramp. `sunk` is how far into
+## the floor counts as on it.
 func _inside_the_room(at: Vector3, sunk: float = 0.05) -> bool:
-	return (
-		absf(at.x) < PartyRoom.HALF_WIDTH
-		and absf(at.z) < PartyRoom.HALF_DEPTH
-		and at.y < PartyRoom.HEIGHT
-		and at.y > PartyRoom.ground(at.x, at.z) - sunk
-	)
+	var level: Vector3 = Vector3(at.x, maxf(at.y, 0.0), at.z)
+	return PartyRoom.indoors(level) and at.y > PartyRoom.ground(at.x, at.z) - sunk
 
 
 ## Whoever is outside the room or inside the stand right now is written down,

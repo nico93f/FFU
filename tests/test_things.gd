@@ -153,10 +153,11 @@ func test_what_is_carried_does_not_go_through_a_wall() -> void:
 	await _start()
 	var ring: Thing = _put(&"pool_ring")
 	await _grab(ring)
-	# Backing into the wall behind the door, off to the side of the studio's
-	# front: its doorway is an opening.
+	# Backing into the lobby's wall behind where the player comes in, off to
+	# the side of the studio's front: its doorway is an opening.
+	var wall: float = PartyRoom.LOBBY_END
 	var beside: float = PartyRoom.STUDIO_FRONT.end.x + 1.6
-	_player.global_position = Vector3(beside, 0.0, PartyRoom.HALF_DEPTH - 2.0)
+	_player.global_position = Vector3(beside, 0.0, wall - 2.0)
 	Input.action_press(Controls.MOVE_BACK)
 	var deepest: float = 0.0
 	for frame: int in 90:
@@ -164,15 +165,9 @@ func test_what_is_carried_does_not_go_through_a_wall() -> void:
 		deepest = maxf(deepest, ring.global_position.z + ring.kind.bounds.size.z * 0.5)
 	Input.action_release(Controls.MOVE_BACK)
 	check(ring.held, "still carried")
-	check(
-		deepest < PartyRoom.HALF_DEPTH + 0.05,
-		"the ring stayed this side of the wall (%s)" % deepest
-	)
-	check(_player.global_position.z < PartyRoom.HALF_DEPTH - 0.5, "it held the player off the wall")
-	check(
-		_player.global_position.z > PartyRoom.HALF_DEPTH - 1.2,
-		"and they got as near as it lets them"
-	)
+	check(deepest < wall + 0.05, "the ring stayed this side of the wall (%s)" % deepest)
+	check(_player.global_position.z < wall - 0.5, "it held the player off the wall")
+	check(_player.global_position.z > wall - 1.2, "and they got as near as it lets them")
 
 
 func test_walking_into_things_shoves_them_by_their_weight() -> void:
@@ -509,12 +504,7 @@ func _on_the_floor(thing: Thing, height: float = 0.0) -> bool:
 	var at: Vector3 = thing.global_position
 	var floor_y: float = PartyRoom.ground(at.x, at.z)
 	var top: float = maxf(height, thing.kind.radius) + 0.05
-	return (
-		at.y > floor_y
-		and at.y < floor_y + top
-		and absf(at.x) < PartyRoom.HALF_WIDTH
-		and absf(at.z) < PartyRoom.HALF_DEPTH
-	)
+	return at.y > floor_y and at.y < floor_y + top and PartyRoom.indoors(at)
 
 
 func _flat(offset: Vector3) -> Vector3:

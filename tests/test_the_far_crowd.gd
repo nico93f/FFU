@@ -101,7 +101,8 @@ func test_far_aliens_float_with_everybody_and_come_down() -> void:
 	await _physics(2)
 	var far: Array[Alien] = []
 	for alien: Alien in _crowd.aliens:
-		if not alien.built:
+		# In the hall: the lobby keeps its weight.
+		if not alien.built and Liftoff.lifts(alien.home + Vector3.UP):
 			far.append(alien)
 	check(not far.is_empty(), "with far aliens in the crowd")
 	var floating: bool = true

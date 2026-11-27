@@ -9,12 +9,15 @@ extends Node
 ## `--arg alien-plain` itself, here and in the game (see `Crowd`). This scene
 ## adds:
 ## - `rave-view=NAME`: a camera of its own instead of the player's: `top`
-##   (down the room from over the door), `corner` (the room from a corner),
-##   `booth` (what the booth sees: the crowd's faces), `floor` (low, among
-##   them), `side` (across the floor from beside it), `stand` (the DJ stand
-##   from the dance floor), `plan` (straight down from far above, with the
-##   ceiling taken away), `studio` (out through the studio's glass from
-##   behind its sofa), `window` (the studio's front from the party).
+##   (down the hall from over the arch), `corner` (the hall from a corner),
+##   `booth` (what the mixer's place sees: the crowd's faces), `floor` (low,
+##   among them), `side` (across the floor from beside it), `stand` (the DJ
+##   stand from the dance floor), `plan` (straight down from far above, the
+##   whole building on its side with the studio at the left, the ceilings
+##   taken away), `studio` (out through the studio's glass from behind its
+##   sofa), `window` (the studio's front from the lobby), `lobby` (the lobby
+##   from its end), `arch` (the arch and the lobby from the hall), `run`
+##   (the runway from over the lobby to the stand), `rack`, `rackfloor`.
 ## - `rave-camera=X,Y,Z,X,Y,Z`: a camera at the first point looking at the
 ##   second.
 ## - `rave-fov=DEGREES`: that camera's lens.
@@ -35,9 +38,15 @@ extends Node
 ## - `rave-bring=ALIEN` (and `:AHEAD`, metres): that alien's spot is in front
 ##   of the player, facing them, to be grabbed (`--input 30:grab`).
 ## - `rave-place=X,Y,Z,DEGREES` (and `,KIND`): the player starts there,
-##   facing that way (0 faces the stand, 180 the door), with a thing of that
+##   facing that way (0 faces the stand, 180 the studio), with a thing of that
 ##   kind on the floor in front of them to grab (`--input 30:grab`). On the
-##   stand Y is `PartyRoom.STAND_HEIGHT`.
+##   stand Y is `PartyRoom.STAND_HEIGHT`. Or a place by its name (and
+##   `,KIND`), which follows the layout: `lobby` (where the player comes in),
+##   `door` (in front of the studio's door, facing it), `shelf` (in front of
+##   the shelf of cartridges), `arch` (in the hall just through the arch),
+##   `floor` (in the thick of the dance floor), `stand` (on the stand's front,
+##   looking out over the crowd), `mixer` (behind the mixer's place, facing
+##   the crowd): see `PLACES`.
 ## - `rave-list`: write every alien's number, seed, height, weight, spot and
 ##   dance to `.shots/rave_list.txt`.
 ## - `rave-lift=FRAME` (and `:BARS`): the low-gravity moment starts at that
@@ -123,17 +132,31 @@ class Mark:
 
 
 const VIEWS: Dictionary[String, Array] = {
-	"top": [Vector3(0.0, 6.6, 12.6), Vector3(0.0, 0.0, 1.0)],
-	"corner": [Vector3(13.0, 6.0, 12.4), Vector3(-1.5, 0.6, -1.5)],
-	"booth": [Vector3(0.0, 3.4, -9.2), Vector3(0.0, 0.7, 3.0)],
-	"floor": [Vector3(0.4, 1.0, 9.8), Vector3(0.0, 0.9, 0.0)],
-	"side": [Vector3(-13.2, 1.8, 2.0), Vector3(0.0, 0.8, 2.0)],
-	"stand": [Vector3(0.0, 1.7, 5.5), Vector3(0.0, 1.5, -9.0)],
-	"plan": [Vector3(0.0, 46.0, 0.01), Vector3(0.0, 0.0, 0.0)],
-	"studio": [Vector3(1.0, 2.2, 20.0), Vector3(0.0, 1.3, 9.0)],
+	"top": [Vector3(0.0, 8.4, 4.2), Vector3(0.0, 0.0, -9.0)],
+	"corner": [Vector3(18.6, 8.0, 3.6), Vector3(-2.0, 0.6, -10.0)],
+	"booth": [Vector3(0.0, 3.4, -18.6), Vector3(0.0, 0.7, -5.0)],
+	"floor": [Vector3(3.4, 1.0, -2.0), Vector3(0.0, 0.9, -11.0)],
+	"side": [Vector3(-18.8, 1.8, -7.0), Vector3(0.0, 0.8, -7.0)],
+	"stand": [Vector3(0.0, 1.7, -3.0), Vector3(0.0, 1.5, -19.0)],
+	"plan": [Vector3(0.0, 64.0, -0.1), Vector3(0.0, 0.0, -0.1), Vector3(1.0, 0.0, 0.0)],
+	"studio": [Vector3(1.0, 2.2, 20.0), Vector3(0.0, 1.3, 2.0)],
 	"window": [Vector3(-3.0, 2.0, 7.4), Vector3(0.0, 1.5, 15.0)],
-	"rack": [Vector3(-7.9, 2.9, -7.9), Vector3(-8.9, 2.75, -12.5)],
-	"rackfloor": [Vector3(0.5, 2.3, -2.4), Vector3(-8.9, 3.1, -12.5)],
+	"lobby": [Vector3(14.6, 3.2, 6.6), Vector3(-2.0, 1.0, 10.4)],
+	"arch": [Vector3(2.0, 2.4, -5.0), Vector3(0.0, 1.8, 8.0)],
+	"run": [Vector3(0.0, 4.0, 12.2), Vector3(0.0, 1.0, -14.0)],
+	"rack": [Vector3(-8.6, 2.9, -19.2), Vector3(-9.9, 2.75, -23.5)],
+	"rackfloor": [Vector3(-3.0, 2.3, -9.0), Vector3(-9.9, 3.1, -23.5)],
+}
+## The places `rave-place` knows by name: where the player stands, facing
+## which way (degrees: 0 faces the stand).
+const PLACES: Dictionary[String, Vector4] = {
+	"lobby": Vector4(0.0, 0.0, 10.5, 0.0),
+	"door": Vector4(0.0, 0.0, 12.2, 180.0),
+	"shelf": Vector4(-4.6, 0.0, 17.7, 90.0),
+	"arch": Vector4(0.0, 0.0, 3.0, 0.0),
+	"floor": Vector4(3.0, 0.0, -7.0, 0.0),
+	"stand": Vector4(2.6, 1.3, -16.0, 180.0),
+	"mixer": Vector4(0.0, 1.3, -18.5, 180.0),
 }
 const OUT: String = "res://.shots/rave_measure.txt"
 
@@ -176,6 +199,7 @@ func _ready() -> void:
 			_sandbox = child
 	var from: Vector3 = Vector3.INF
 	var to: Vector3 = Vector3.ZERO
+	var up: Vector3 = Vector3.UP
 	var fov: float = 60.0
 	for arg: String in OS.get_cmdline_user_args():
 		var pieces: PackedStringArray = arg.trim_prefix("--").split("=", true, 1)
@@ -185,11 +209,14 @@ func _ready() -> void:
 				if VIEWS.has(value):
 					from = VIEWS[value][0]
 					to = VIEWS[value][1]
+					if VIEWS[value].size() > 2:
+						up = VIEWS[value][2]
 				else:
 					push_error("rave-view: no view called %s" % value)
 				if value == "plan":
 					fov = 38.0
 					_room().ceiling.visible = false
+					_room().lobby_ceiling.visible = false
 					(_game.get("studio") as Studio).roof.visible = false
 			"rave-camera":
 				var numbers: PackedFloat64Array = value.split_floats(",")
@@ -236,7 +263,7 @@ func _ready() -> void:
 				var cue: PackedStringArray = value.split(":")
 				var index: int = clampi(cue[0].to_int(), 0, _crowd.aliens.size() - 1)
 				var ahead: float = cue[1].to_float() if cue.size() > 1 else 1.2
-				var spot: Vector3 = PartyRoom.SPAWN_POSITION + Vector3(0.0, 0.0, -ahead)
+				var spot: Vector3 = _player_spot() + Vector3(0.0, 0.0, -ahead)
 				_crowd.move(_crowd.aliens[index], spot, PI)
 			"rave-place":
 				_place_player(value.split(","))
@@ -312,7 +339,7 @@ func _ready() -> void:
 		_camera = Camera3D.new()
 		_camera.fov = fov
 		add_child(_camera)
-		_camera.look_at_from_position(from, to)
+		_camera.look_at_from_position(from, to, up)
 		_camera.make_current()
 
 
@@ -399,8 +426,13 @@ func _trace_frame() -> void:
 
 ## The player somewhere else, facing a way, maybe with a thing in front.
 func _place_player(cue: PackedStringArray) -> void:
+	if PLACES.has(cue[0]):
+		var place: Vector4 = PLACES[cue[0]]
+		var named: PackedStringArray = [str(place.x), str(place.y), str(place.z), str(place.w)]
+		named.append_array(cue.slice(1))
+		cue = named
 	if cue.size() < 4:
-		push_error("rave-place wants X,Y,Z,DEGREES")
+		push_error("rave-place wants X,Y,Z,DEGREES or a place's name")
 		return
 	var player: Player = _game.get("player")
 	var rig: CameraRig = _game.get("rig")
@@ -506,6 +538,13 @@ func _slam(called: String, gear: String) -> void:
 	slot.catch(thing)
 
 
+## Where the player stands now: where they came in, or where `rave-place`
+## put them, if it came first.
+func _player_spot() -> Vector3:
+	var player: Player = _game.get("player")
+	return Vector3(player.global_position.x, 0.0, player.global_position.z)
+
+
 func _room() -> PartyRoom:
 	for child: Node in _game.get_children():
 		if child is PartyRoom:
@@ -564,7 +603,7 @@ func _scatter(count: int) -> void:
 			at = Vector3(
 				rng.randf_range(1.5 - PartyRoom.HALF_WIDTH, PartyRoom.HALF_WIDTH - 1.5),
 				0.0,
-				rng.randf_range(PartyRoom.STAND_FRONT + 1.0, PartyRoom.HALF_DEPTH - 1.5)
+				rng.randf_range(PartyRoom.STAND_FRONT + 1.0, PartyRoom.HALL_END - 1.5)
 			)
 			var free: bool = PartyRoom.ground(at.x, at.z) == 0.0
 			for alien: Alien in _crowd.aliens:
