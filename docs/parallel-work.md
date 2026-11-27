@@ -65,4 +65,4 @@ And we need a system to just use any item we want or spawn aliens with whenever 
 - **Touches:** the crowd (`Alien`, `Crowd`, both at gdlint's limits), the physical world (grabbing, throwing).
 - **Needs first:** nothing to make one happen in the sandbox. Whether it counts for anything (keeping the party alive) is the game loop.
 - **Clashes with:** anything running in the crowd.
-- **State:** idea.
+- **State:** idea. Now core, not parallel work: the user wants it designed with them in a session of its own ("a separate session with a lot of design and brainstorm it's a extremely core feature that requires iteration and taste play testing"), with the party meter.
