@@ -54,7 +54,9 @@ Starts when L1 is merged. Territory: what the spaces look like (`src/room/` and 
 - [ ] The lobby lit and dressed as a calm place, the dance floor as the opposite.
 - [ ] The frame within budget with 400 guests (measure).
 
-### L3. The lobby's life
+### L3. The lobby's life (deferred)
+
+Deferred by the user on 2026-11-27: "ah no i don't want the chatting lobby either, also future iteration". Not started.
 
 Starts when L1 is merged. Territory: the crowd's behaviour for the lobby (`src/crowd/`; `Alien` and `Crowd` are at gdlint's limits), its copy in `far_crowd.glsl` if far chatters need one.
 
