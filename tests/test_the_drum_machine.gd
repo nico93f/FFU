@@ -6,7 +6,6 @@ extends GearCase
 ## Songs are built here in code, so nothing depends on the shipped templates.
 ## Voices are found by what the song says its drum tracks are, never by
 ## number: `_t(&"snare")` is a track, `_v(&"snare")` its row on the machine.
-## (The file's name sorts it after `test_music.gd`, which must come first.)
 
 const VELOCITY: int = BeatWriter.Field.VELOCITY
 const CHANCE: int = BeatWriter.Field.CHANCE
@@ -78,7 +77,7 @@ func test_a_press_puts_a_hit_and_another_takes_it_away() -> void:
 	# Held, a pad chooses its hit instead of taking it away.
 	_click(_step(&"kick", 8))
 	_press(_step(&"kick", 8))
-	await get_tree().create_timer(StepHand.HOLD_MSEC / 1000.0 + 0.05).timeout
+	await wall_seconds(StepHand.HOLD_MSEC / 1000.0 + 0.05)
 	_release(_step(&"kick", 8))
 	check(kick.has_note(8), "a long press leaves the hit")
 	eq(_drums.selected, Vector2i(_t(&"kick"), 8), "and chooses it")

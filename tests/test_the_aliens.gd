@@ -4,8 +4,7 @@ extends MusicCase
 ##
 ## Songs are built here in code. Everything that follows the music waits for
 ## a condition and never counts frames or steps: the headless audio driver
-## reports the song in coarse jumps. (The file's name sorts it after
-## `test_music.gd`, which must come first.)
+## reports the song in coarse jumps.
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const SEEDS: int = 300

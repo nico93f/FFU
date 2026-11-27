@@ -139,6 +139,11 @@ var filter_open: float = 1.0
 var fx: float = 0.0
 ## Whether the step being heard is part of a fill (see `set_fill`).
 var filling: bool = false
+## How many frames of the engine's output have been heard, which is what the
+## values here are of. 0 until the engine has mixed something: right after
+## the game starts, every level and voice count is 0 though the song is
+## about to sound.
+var frames_heard: int = 0
 ## The song file it starts with, and the audio bus it plays on. Set before
 ## it enters the tree; the bus can be changed at any time.
 var first_song: String = DEFAULT_SONG
@@ -1226,6 +1231,7 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)
 	fx = state["fx"]
 	filling = state["fill"]
+	frames_heard = state["frames_rendered"]
 	var effects: PackedFloat32Array = state.get("deck", PackedFloat32Array())
 	for index: int in mini(effects.size(), _deck_names.size()):
 		_deck[_deck_names[index]] = effects[index]

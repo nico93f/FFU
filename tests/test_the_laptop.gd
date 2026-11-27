@@ -4,8 +4,6 @@ extends GearCase
 ## (with the pointer, the computer keyboard and fingers on them), the
 ## pictures coming and going with the sound, the crowd held still and spun
 ## back, the spin-back starting the song again, and the number keys on foot.
-##
-## (The file's name sorts it after `test_music.gd`, which must come first.)
 
 const CROWD_SEED: int = 3
 ## How long the engine may take to report something, in seconds: it runs in

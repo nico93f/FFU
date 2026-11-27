@@ -4,8 +4,6 @@ extends GearCase
 ## left out when it comes up. Parts are pressed the way a person presses
 ## them, with real mouse and key events (see `GearCase`); what the hands do
 ## about it is asked of `GearHands`.
-##
-## (The file's name sorts it after `test_music.gd`, which must come first.)
 
 const LEFT_HAND: int = GearHands.LEFT_HAND
 const RIGHT_HAND: int = GearHands.RIGHT_HAND

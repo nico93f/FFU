@@ -47,6 +47,7 @@ gdscript/warnings/untyped_declaration=2
 jolt_physics_3d/simulation/velocity_steps=16
 jolt_physics_3d/simulation/position_steps=4
 jolt_physics_3d/simulation/sleep_velocity_threshold=0.05
+jolt_physics_3d/limits/max_angular_velocity=24.0
 
 [rendering]
 
