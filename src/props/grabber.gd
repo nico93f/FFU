@@ -144,6 +144,11 @@ var stance: Stance = Stance.OVERHEAD
 var held: Thing = null
 ## What would be grabbed if GRAB were pressed now, or null.
 var target: Thing = null
+## Something that may say what the hands would take instead of the nearest
+## thing in front: a function returning a `Thing` in reach, or null to leave
+## it to the hands. The rack does, for the cartridge the player looks at in
+## the column they stand at.
+var prefer: Callable = Callable()
 
 var _motion: Carrying = Carrying.new()
 ## The bright edge around `target`: its mesh again, drawn by `OUTLINE`.
@@ -342,6 +347,10 @@ func _look_for(frame: Transform3D) -> void:
 ## The thing nearest in front and in reach. Nearer wins, and of two equally
 ## near the one more nearly straight ahead.
 func _nearest(frame: Transform3D) -> Thing:
+	if prefer.is_valid():
+		var wanted: Thing = prefer.call()
+		if wanted != null and not wanted.held:
+			return wanted
 	var chest: Vector3 = frame.origin + Vector3(0.0, _chest, 0.0)
 	var ahead: Vector3 = -frame.basis.z
 	var best: Thing = null
