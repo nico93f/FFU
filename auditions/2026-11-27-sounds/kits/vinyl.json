@@ -1,0 +1,13 @@
+{
+  "name": "Vinyl",
+  "patches": {
+    "kick": "Vinyl kick",
+    "snare": "Vinyl snare",
+    "clap": "Dusty clap",
+    "hat": "Vinyl hat",
+    "open_hat": "Vinyl open hat",
+    "tom": "Dusty tom",
+    "perc": "Dark shaker",
+    "cymbal": "Lo-fi ride"
+  }
+}

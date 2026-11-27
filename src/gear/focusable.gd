@@ -15,6 +15,20 @@ func in_range(spot: Vector3) -> bool:
 	return global_position.distance_to(spot) < reach
 
 
+## Whether what the player carries comes along when they focus on it (the
+## rack and the shelf take a cartridge into the hands); otherwise it is tossed
+## over their shoulder.
+func takes_from_hands(_thing: Thing) -> bool:
+	return false
+
+
+## How far the player at `spot` is from it, to choose the nearest piece of
+## gear: from its origin, unless it says otherwise (the rack is long, and is
+## as near as its front).
+func how_far(spot: Vector3) -> float:
+	return global_position.distance_to(spot)
+
+
 ## What the prompt says the interact key will do here: "E  play the keyboard".
 func prompt() -> String:
 	return ""

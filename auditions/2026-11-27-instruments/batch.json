@@ -1,0 +1,233 @@
+{
+  "title": "Instrument designs, on paper",
+  "made_by": "package N5 (an agent, overnight)",
+  "date": "2026-11-27",
+  "about": "Ten instruments for the party, each different in kind: five simple ones you cannot make sound bad (Chord Bar, Lug, Bop Pot, Plonk Bars, Wobble Stick), two in between (Mouth Choir, Crank) and three deep ones (Tank, the wavetable synth; Squelch 16; Grab-Loop). Each has three pictures: the faceplate with what every control does, the instrument on the DJ stand, and the design in words (who it is for, how it plays in the room, cartridges, what the engine has and lacks). The sounds are phrases rendered with today's engine where it can make them; the Tank, the Mouth Choir and the Grab-Loop have none yet. Remake the sounds with: python3 auditions/2026-11-27-instruments/make.py --sounds",
+  "items": [
+    {
+      "id": "chord-bar",
+      "kind": "instrument",
+      "title": "Chord Bar",
+      "about": "Seven fat buttons, each a chord that belongs to the song. Press them in any order: it sounds like a song. Listen for chords that glide into each other (the voice leading) and how the colour and the rhythm change a progression without touching the buttons.",
+      "audio": [
+        "chord-bar-lofi.mp3",
+        "chord-bar-house.mp3"
+      ],
+      "pictures": [
+        "chord-bar.sheet.svg",
+        "chord-bar.room.svg",
+        "chord-bar.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; sounds: sounds.py and songs/chord-bar-*.json)",
+      "replaces": null,
+      "tags": [
+        "keys",
+        "chords",
+        "simple",
+        "lofi",
+        "house"
+      ]
+    },
+    {
+      "id": "lug",
+      "kind": "instrument",
+      "title": "Lug",
+      "about": "A bass box with one big knob and eight pads that always fit the chord. There is no wrong way to turn it. Listen for one knob carrying the same line from a round sub to a growl, and whether every point on the way is usable.",
+      "audio": [
+        "lug-knob.mp3",
+        "lug-house.mp3"
+      ],
+      "pictures": [
+        "lug.sheet.svg",
+        "lug.room.svg",
+        "lug.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; sounds: sounds.py and songs/lug-*.json)",
+      "replaces": null,
+      "tags": [
+        "bass",
+        "simple",
+        "one-knob",
+        "lofi",
+        "house"
+      ]
+    },
+    {
+      "id": "bop-pot",
+      "kind": "instrument",
+      "title": "Bop Pot",
+      "about": "A round pot with four squishy blobs and one dial: how busy. Every beat in it was written by hand, so none of them is bad. Listen for each step of BUSY being a groove of its own and not just more notes, and for FEEL changing the swing of the same beat.",
+      "audio": [
+        "bop-pot-lofi.mp3",
+        "bop-pot-house.mp3"
+      ],
+      "pictures": [
+        "bop-pot.sheet.svg",
+        "bop-pot.room.svg",
+        "bop-pot.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; sounds: sounds.py and songs/bop-pot-*.json)",
+      "replaces": null,
+      "tags": [
+        "drums",
+        "simple",
+        "groove",
+        "lofi",
+        "house"
+      ]
+    },
+    {
+      "id": "plonk-bars",
+      "kind": "instrument",
+      "title": "Plonk Bars",
+      "about": "Wooden bars that are only the notes of the song's key. Hit anything: it is in tune with the song. Listen for the four sounds on the same tune, and the second half where TWO MALLETS adds the voice under it.",
+      "audio": [
+        "plonk-bars-flip.mp3"
+      ],
+      "pictures": [
+        "plonk-bars.sheet.svg",
+        "plonk-bars.room.svg",
+        "plonk-bars.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; sounds: sounds.py and songs/plonk-bars-*.json)",
+      "replaces": null,
+      "tags": [
+        "lead",
+        "mallets",
+        "simple",
+        "lofi"
+      ]
+    },
+    {
+      "id": "wobble-stick",
+      "kind": "instrument",
+      "title": "Wobble Stick",
+      "about": "A joystick that grabs the wave itself. Push it and the sound morphs; let go and it springs back. The easy wavetable. A stand-in: listen to the rates and the feel of the wobble, not to the sound, which will be a wavetable's.",
+      "audio": [
+        "wobble-stick-standin.mp3"
+      ],
+      "pictures": [
+        "wobble-stick.sheet.svg",
+        "wobble-stick.room.svg",
+        "wobble-stick.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; sounds: sounds.py and songs/wobble-stick-*.json)",
+      "replaces": null,
+      "tags": [
+        "bass",
+        "wavetable",
+        "simple",
+        "stand-in"
+      ]
+    },
+    {
+      "id": "tank",
+      "kind": "instrument",
+      "title": "Tank",
+      "about": "The deep wavetable synth: a glass tank full of moving waves, two oscillators, three envelopes, two LFOs, and modulation patched with noodles. No sound yet. Rate the design: the tank, the noodle patching, the layout.",
+      "audio": [],
+      "pictures": [
+        "tank.sheet.svg",
+        "tank.room.svg",
+        "tank.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; no sound yet)",
+      "replaces": null,
+      "tags": [
+        "wavetable",
+        "synth",
+        "deep",
+        "sound design"
+      ]
+    },
+    {
+      "id": "squelch-16",
+      "kind": "instrument",
+      "title": "Squelch 16",
+      "about": "A rubber bass sequencer. Sixteen sliders draw a line you can see, five knobs make it squelch. The acid box, done our way. Listen for the slides and accents, and how far the resonant filter gets with today's engine without a drive.",
+      "audio": [
+        "squelch-16-acid.mp3",
+        "squelch-16-dice.mp3"
+      ],
+      "pictures": [
+        "squelch-16.sheet.svg",
+        "squelch-16.room.svg",
+        "squelch-16.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; sounds: sounds.py and songs/squelch-16-*.json)",
+      "replaces": null,
+      "tags": [
+        "bass",
+        "acid",
+        "deep",
+        "house",
+        "sequencer"
+      ]
+    },
+    {
+      "id": "mouth-choir",
+      "kind": "instrument",
+      "title": "Mouth Choir",
+      "about": "Five alien heads that sing the song's chords. One slider says the vowel: ooo, oh, aah, eh, eee. No sound yet. Rate the idea and the look.",
+      "audio": [],
+      "pictures": [
+        "mouth-choir.sheet.svg",
+        "mouth-choir.room.svg",
+        "mouth-choir.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; no sound yet)",
+      "replaces": null,
+      "tags": [
+        "keys",
+        "voice",
+        "choir",
+        "formant",
+        "house"
+      ]
+    },
+    {
+      "id": "grab-loop",
+      "kind": "instrument",
+      "title": "Grab-Loop",
+      "about": "Grabs the last bar of the party onto tape, cuts it into sixteen pieces and puts them on pads. Resampling as a toy. No sound yet. Rate the idea and the look.",
+      "audio": [],
+      "pictures": [
+        "grab-loop.sheet.svg",
+        "grab-loop.room.svg",
+        "grab-loop.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; no sound yet)",
+      "replaces": null,
+      "tags": [
+        "sampler",
+        "resampling",
+        "deep",
+        "chop"
+      ]
+    },
+    {
+      "id": "crank",
+      "kind": "instrument",
+      "title": "Crank",
+      "about": "A music box with a crank: turn it and it plays the chord as an arpeggio, in time with the song. Stop turning and it stops. Listen for the shapes and rates following the chords, and whether the music box sound is one to keep.",
+      "audio": [
+        "crank-lofi.mp3",
+        "crank-house.mp3"
+      ],
+      "pictures": [
+        "crank.sheet.svg",
+        "crank.room.svg",
+        "crank.card.svg"
+      ],
+      "source": "make.py (designs.py, the sheet in faceplates*.py; sounds: sounds.py and songs/crank-*.json)",
+      "replaces": null,
+      "tags": [
+        "lead",
+        "arpeggio",
+        "music box",
+        "lofi",
+        "house"
+      ]
+    }
+  ]
+}

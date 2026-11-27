@@ -144,6 +144,11 @@ var stance: Stance = Stance.OVERHEAD
 var held: Thing = null
 ## What would be grabbed if GRAB were pressed now, or null.
 var target: Thing = null
+## Something that may say what the hands would take instead of the nearest
+## thing in front: a function returning a `Thing` in reach, or null to leave
+## it to the hands. The rack does, for the cartridge the player looks at in
+## the column they stand at.
+var prefer: Callable = Callable()
 
 var _motion: Carrying = Carrying.new()
 ## The bright edge around `target`: its mesh again, drawn by `OUTLINE`.
@@ -227,6 +232,22 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Press GRAB, as the key does.
 func grab() -> void:
 	_grab_asked = true
+
+
+## Take that thing, without looking for what is nearest: the arms shoot out
+## to it wherever it is and whip it up over the head, as a grab does (the
+## shelf hands over the cartridge the pointer chose). `at_once` skips the
+## reach: it goes straight up from where it is. A thing in somebody else's
+## hands cannot be taken, nor anything while the hands are full.
+func reach_for(thing: Thing, at_once: bool = false) -> void:
+	if held != null or not _valid(thing) or thing.held:
+		return
+	_set_target(null)
+	_prey = thing
+	_clock = 0.0
+	doing = Doing.REACHING
+	if at_once:
+		_snatch(body.global_transform)
 
 
 ## Press and let go of LET_GO, as the key does.
@@ -342,6 +363,10 @@ func _look_for(frame: Transform3D) -> void:
 ## The thing nearest in front and in reach. Nearer wins, and of two equally
 ## near the one more nearly straight ahead.
 func _nearest(frame: Transform3D) -> Thing:
+	if prefer.is_valid():
+		var wanted: Thing = prefer.call()
+		if wanted != null and not wanted.held:
+			return wanted
 	var chest: Vector3 = frame.origin + Vector3(0.0, _chest, 0.0)
 	var ahead: Vector3 = -frame.basis.z
 	var best: Thing = null

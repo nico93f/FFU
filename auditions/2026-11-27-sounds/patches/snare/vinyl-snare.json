@@ -1,0 +1,19 @@
+{
+  "name": "Vinyl snare",
+  "for": "snare",
+  "params": {
+    "level": 0.9,
+    "echo": 0,
+    "reverb": 0.25,
+    "vel_amp": 0.7,
+    "pitch": 180,
+    "sweep": 5,
+    "sweep_time": 0.05,
+    "body": 0.42,
+    "body_decay": 0.14,
+    "noise": 0.95,
+    "noise_decay": 0.26,
+    "noise_low": 900,
+    "noise_high": 6200
+  }
+}
