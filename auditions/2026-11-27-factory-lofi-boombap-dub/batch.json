@@ -1,0 +1,70 @@
+{
+  "title": "Song factory: lo-fi, boom bap and dub, made in the studio",
+  "made_by": "the song factory's validation run (lo-fi, boom bap and dub agent)",
+  "date": "2026-11-27",
+  "about": "The factory's first try at three genres: a loop each, researched, planned and then made in the studio with nothing but its instruments, pressed in the real game (the Bop Pot, the drum machine, the laptop, the Lug, the Chord Bar and the studio keyboard). Each says what was pressed, so you can make it yourself. Each has a second take (A) with the master the studio cannot set (tape, filter, echo), borrowed from the game's shipped song of the genre. The songs, their presses and the notes are in factory/categories/<genre>/songs/.",
+  "items": [
+    {
+      "id": "late-train",
+      "kind": "song",
+      "title": "Late train (lo-fi)",
+      "about": "Four bars of lo-fi in B flat major at 76, made in the studio by pressing its instruments (a script pressed them, in the real game). The royal road progression (Ebmaj9 F9 Dm7 Gm9: IV V iii vi, never landing home, so it floats), the Bop Pot's lean-back groove made my own on the drum machine (ghost hats that swing harder than the kick, a ghost snare, a pickup and an open hat into the top of bar 4), the Lug walking in quarter notes on an upright, Felt piano rolled lazily on the one and the and of two, and a flute tune that asks in bars 1 and 2 and answers in 3 and 4. Listen for the walk and the flute. A is the same song with the shipped lo-fi song's tape and 6.5 kHz filter on the master, which the studio cannot set. What was pressed: 1. Bop Pot: BUSY 2 (LO-FI is where it starts: Lean back, which brings the Dusty kit, 84 BPM and BOUNCY), KIT once (Tape: a brushed snare), FEEL LAZY (the snare a tenth of a step late). 2. Drum machine: GHOST on; hold bar 1: a ghost snare on the last sixteenth before four (a notch softer) and ghost hats on the last sixteenth of two and of four; hold bar 2: the same two ghost hats; GHOST off. LENGTH and bar 4 (four bars, the two the pot wrote twice). Hold bar 4: an open hat on its last and (two notches softer), the snare's last sixteenth taken off and put back plain and six notches softer (a sure pickup into the top instead of a maybe), the last ghost hat taken off (so the open hat rings into the top). On HAT: its SWING three notches up (the sixteenth ghosts swing harder than the kick) and the sound one back ([: Soft hat). On KICK: the sound two back ([ [: Dusty kick). On SNARE: LEVEL up to the top. Then the knobs' next page (MIX/SEND): HAT's PAN 8 notches right, PERC's (the shaker) 6 left. 3. Laptop: LATE TRAIN (E: IV V iii vi), KEY - twice (C major to B flat major: Eb F Dm Gm), the trackpad's wheel eight notches down (84 to 76 BPM). 4. Lug: WALK (quarter notes: the root, its octave, the fifth, a half step into the next chord), the knob two notches towards SUB. 5. Chord Bar: FELT, LAZY TWO (the one, and a push on the and of two), COLOUR up one (LUSH: ninths), a slow swipe along the STRUM strip (a lazy roll). 6. Studio keyboard: on BASS, SOUND on eight times (Thumb upright: the Lug's walk on an upright) and LEVEL up 4 notches; on KEYS, SOUND once on (Felt piano), LEVEL up 5 and PAN 4 left. On LEAD, SOUND once back (Flute, with breath), LEVEL down 2 and PAN 5 right, then the tune written a step at a time (a step pad, then a key; the LENGTH knob for how long, the BAR buttons for the bar), the two pickups at velocity 80 (C twice) and the rest at 100 (V twice): bar 1 Bb4 D5 F5 Eb5 D5 from the last sixteenth of one, bar 2 C5 held, A4, C5; bar 3 as bar 1 ending G5 F5; bar 4 D5 held, Bb4, C5. Enter to finish. 7. Laptop: PLAY. The song, its presses and notes: factory/categories/lofi/songs/late-train/.",
+      "audio": [
+        "late-train.mp3",
+        "late-train-master.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/lofi/songs/late-train/song.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "Lo-fi"
+    },
+    {
+      "id": "crate-dust",
+      "kind": "song",
+      "title": "Crate dust (boom bap)",
+      "about": "Four bars of boom bap in A minor at 90, MPC-style swing (57 %), made in the studio by pressing its instruments. The Bop Pot's boom bap groove on a knocking kick and a break's cracking snare with a clap under it, hats dulled to 8 kHz like a sampler, a conga; a round bass written by hand on every kick (boom, boom-boom); Dusty keys stabbing on the one and the and of two like a chopped record over Am7 Am7 Dm7 Em7; two vibraphone answers. The drums lead: kick and snare are the loudest things in it. A adds the shipped boom bap song's master (tape drive, a 9 kHz filter) and a little crackle. What was pressed: 1. Bop Pot: BOOM BAP (it brings the Punchy kit, 90 BPM and BOUNCY), BUSY 3 (Ghost in the crate), KIT one back with the wheel (Break: a break's kick and snare), FEEL LAZY (the snare a hair late). 2. Drum machine: SWING up five notches (MPC 57 %). A clap under the snare on two and four in bars 1 and 2. LENGTH and bar 4 (four bars). Hold bar 4: the kick on its last and taken off and one put on the last sixteenth of three, three notches softer (boom, ba-boom); the snare's last sixteenth taken off and put back plain, five notches softer (a sure pickup). Then the sounds: KICK's sound four on (] four times: Dusty kick, which knocks) and its LEVEL up to the top; SNARE's LEVEL up 10 notches, CLAP's down 8 (a layer under it); HAT's LEVEL up to the top. On the knobs' next page (MIX/SEND) HAT's PAN 8 right; two pages on (TONE) HAT's and OPEN HAT's HIGH CUT down 18 notches (to about 8 kHz: the sampler's dull top); back on MIX/SEND, OPEN HAT's PAN 8 right and PERC's (the conga) 8 left; back on the first page OPEN HAT's LEVEL up 15. 3. Laptop: SCALE once (minor), KEY - three times (C minor to A minor), then the chords typed: 1 1 4 5 (Am Am Dm Em, a bar each). 4. Chord Bar: DUSTY, LAZY TWO (a stab on the one and on the and of two, where the kick is). 5. Studio keyboard: on BASS, the bass written a step at a time on the kick's hits (a step pad, the LENGTH knob, a key; BAR for the bar): bar 1 A1 A1 C2 A1 on one, the and of two, three and its and; bar 2 A1 A1 E2 G2 C2 on one, its and, three, its and and the last and; bar 3 as bar 1 on D2 F2; bar 4 as bar 2 on E2 E2 G2 B1 G1. On LEAD, SOUND back eight times (Motor vibes), and two answers: bar 2 C5 A4 G4, bar 4 D5 B4 G4. Enter to finish. The mix: BASS's LEVEL up 4 notches, KEYS's down 7 and PAN 4 left, LEAD's PAN 5 right. 6. Laptop: PLAY. The song, its presses and notes: factory/categories/boom-bap/songs/crate-dust/.",
+      "audio": [
+        "crate-dust.mp3",
+        "crate-dust-master.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/boom-bap/songs/crate-dust/song.json",
+      "replaces": null,
+      "tags": [
+        "boom-bap",
+        "hiphop",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "Boom bap"
+    },
+    {
+      "id": "one-drop",
+      "kind": "song",
+      "title": "One drop (dub)",
+      "about": "A dub riddim in G minor at 72 (each bar is two bars of reggae), Gm and F, made in the studio by pressing its instruments. A one drop programmed by hand on the drum machine (kick and rim together on the drop and nothing on the one, swung hats, a ghost rim, a conga and a tom pickup, the rim and conga sent to the echo); a sub bass riff written a step at a time, with holes; the Chord Bar's STABS as an organ skank on every and, into the echo; a hollow lead for a melodica, twice, drowned in echo. A is the same song with the shipped dub song's master: tape, a longer reverb, the echo feeding back harder (0.55 against 0.45). Dub's real tricks, throwing single hits into the echo and dropping parts in and out, cannot be made in a loop here: see the walls. What was pressed: 1. Laptop: SCALE once (minor), KEY - five times (C minor to G minor), the chords typed: 1 7 (Gm F, two bars), the trackpad's wheel 28 notches down (100 to 72 BPM). 2. Drum machine: KIT ten back (Dusty), SWING up 18 notches (0.36). SNARE's sound five on (Rim: the cross-stick) and its LEVEL up 22; KICK's LEVEL up 8; PERC's sound three on (Warm conga). On the next page of knobs (MIX/SEND): SNARE's ECHO up 15 and PERC's ECHO up 15 and PAN 8 left, HAT's PAN 8 right. Then the riddim, bar 1 held: the drop, KICK and SNARE on 4 and 12 (nothing on the one); with GHOST on, soft hats on 0, 3, 4, 7, 8, 11, 12, and with GHOST off loud hats on every and (2, 6, 10, 14). LENGTH and bar 2 (two bars, the second a copy). Bar 2 held: with GHOST, a ghost rim on 7; GHOST off, the conga on 9 (four notches softer) and 11 (two softer), the open hat on 14 (two softer) and the closed hat there taken off. LENGTH and bar 4. Bar 4 held: the conga on 14 too (four softer), and a tom pickup on 14 (three softer) and 15. 3. Studio keyboard, BASS: SOUND on twice (Sub bass), LEVEL up 12 (dub is the bass's music), DUCK down to nothing (the bass does not pump under the kick). The riff written a step at a time (a step pad, then a key; the LENGTH knob for how long, the BAR buttons for the bar): over Gm G1 G1 Bb1 D2 F2 D2 C2 Bb1, over F the same shape a step down, F1 F1 A1 C2 Eb2 C2 Bb1 A1, on steps 0 3 4 6 8 10 11 12 (the ones on 0, 4, 8 and 12 two steps long, the rest one), leaving holes. Enter; LENGTH and bar 4 (four bars, the two copied); bar 4 held, a Bb1 on its last and, one step long, back into the top. 4. Chord Bar: ORGAN, STABS (a short chord on every and: the skank), COLOUR one down (PLAIN: triads). 5. Studio keyboard: KEYS's LEVEL up 1, ECHO up 8, PAN 4 left. LEAD: SOUND once on (Hollow lead, for a melodica), LEVEL up 5, ECHO up 10, PAN 5 right, and two short phrases written a step at a time: bar 2 C5 D5 C5 A4 on steps 8 10 11 12, bar 4 F5 D5 C5 on 8 10 12. Enter. 6. Laptop: PLAY. The song, its presses and notes: factory/categories/dub/songs/one-drop/.",
+      "audio": [
+        "one-drop.mp3",
+        "one-drop-master.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/dub/songs/one-drop/song.json",
+      "replaces": null,
+      "tags": [
+        "dub",
+        "reggae",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "Dub"
+    }
+  ]
+}
