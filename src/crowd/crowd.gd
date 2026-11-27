@@ -13,12 +13,15 @@ extends Node3D
 ## those seeds of their own in the crowd, in place of its first few: for a
 ## look at a favourite from the line-up in the room.
 ##
-## What it does for them, so that a room can hold hundreds:
+## What it does for them, so that a room can hold a thousand:
 ## - It reads the song once a frame for everybody (`DanceClock`).
-## - It runs them, each as often as it deserves: every frame near the camera,
-##   every second or third frame further off, a few times a second out of
-##   sight, and without their eyes and antennae when nobody could tell
-##   (`NEAR`, `MIDDLE` and the intervals below).
+## - Only the aliens near the camera, and whoever something happens to, are
+##   built and run as themselves; the rest are danced and drawn by the
+##   graphics card, with no nodes and no script (`NearAndFar`, `FarCrowd`).
+## - It runs the near ones, each as often as it deserves: every frame near
+##   the camera, every second or third frame further off, a few times a
+##   second out of sight, and without their eyes and antennae when nobody
+##   could tell (`NEAR`, `MIDDLE` and the intervals below).
 ## - The glow that follows the keys is one number for the whole crowd, set
 ##   once a frame (the shader global `crowd_glow`), not once a part.
 ## - Only the aliens near the player are told about them (`AWARE`).
@@ -119,8 +122,6 @@ const BODIES_MOST: int = 128
 ## An alien keeps a body it was lent because something flew past for this
 ## long after.
 const KEPT_FOR: float = 1.0
-## The floor is cut into squares this wide to find who is near a thing.
-const CELL: float = 2.0
 
 # --- being hit ---
 ## How far ahead of a flying thing aliens are given bodies, in seconds of
@@ -176,6 +177,9 @@ const HOMING: Vector2 = Vector2(2.4, 1.7)
 const HOMING_MOST: float = 7.0
 
 var aliens: Array[Alien] = []
+## Who is near and who is far, and the graphics card's far crowd.
+var split: NearAndFar
+var far: FarCrowd
 ## The seed the crowd was made from. `seed` is a function in GDScript.
 var crowd_seed: int = 0
 ## Where they may stand: the dance floor, the hall, what is not floor, the
@@ -188,21 +192,24 @@ var player: Node3D = null
 ## What is added to every alien's glow right now.
 var glow: float = 0.0
 ## No tricks: every alien in full every frame.
-var plain: bool = false
+var plain: bool = false:
+	set(on):
+		plain = on
+		split.plain = on
 ## For measuring: how many aliens were run in the last frame, and how many
 ## microseconds the crowd took over it.
 var ran: int = 0
 var spent: int = 0
 ## The same for its physics frame: bodies, blows, floating.
 var spent_on_physics: int = 0
+## How long making the crowd took, in microseconds (`populate`).
+var made_in: int = 0
 
 var _populated: bool = false
 ## The guests asked in after the crowd was made, and the dice for their seeds.
 var _invited: Array[Alien] = []
 var _guest_dice: RandomNumberGenerator = RandomNumberGenerator.new()
-var _cursor: int = 0
 var _first: int = 0
-var _aware: Array[Alien] = []
 ## Bodies nobody has: out of the tree, so the physics engine does not know
 ## them.
 var _spare: Array[AlienBody] = []
@@ -213,8 +220,7 @@ var _loose: Array[Alien] = []
 var _astray: Array[Alien] = []
 var _faking: Array[Alien] = []
 ## Who stands in each square of the floor.
-var _grid: Dictionary[Vector2i, Array] = {}
-var _found: Array[Alien] = []
+var _grid: CrowdGrid = CrowdGrid.new()
 var _bodies_in: float = 0.0
 var _player_was: Vector3
 var _player_known: bool = false
@@ -250,6 +256,9 @@ func _ready() -> void:
 
 
 func _init() -> void:
+	far = FarCrowd.new()
+	add_child(far)
+	split = NearAndFar.new(far)
 	Liftoff.began.connect(_on_liftoff)
 	Liftoff.pushed.connect(_on_push)
 	Liftoff.ended.connect(_on_landing)
@@ -270,6 +279,7 @@ func _notification(what: int) -> void:
 ## the same aliens on the same spots, dancing the same dances. The first of
 ## them are the aliens whose own seeds are in `cast`, if any.
 func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Array()) -> void:
+	var began: int = Time.get_ticks_usec()
 	_populated = true
 	for alien: Alien in _bodied.duplicate():
 		_take_back(alien)
@@ -278,13 +288,11 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 	aliens.clear()
 	_invited.clear()
 	_guest_dice.seed = from_seed * 7919 + 3
-	_aware.clear()
 	_loose.clear()
 	_astray.clear()
 	_faking.clear()
 	_grid.clear()
 	_eyed = null
-	_cursor = 0
 	crowd_seed = from_seed
 	_dice.seed = from_seed * 131 + 7
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -294,8 +302,14 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 		var drawn: int = rng.randi_range(1, 999999)
 		seeds.append(cast[index] if index < cast.size() else drawn)
 	var spots: Array[Vector3] = plan.spots(count, rng)
+	var seen_from: Vector3 = (
+		to_local(player.global_position) if is_instance_valid(player) else stage
+	)
+	var near: Array[bool] = split.start_near(spots, seen_from)
 	for index: int in count:
 		var alien: Alien = Alien.new(seeds[index])
+		if not near[index]:
+			split.put_away(alien)
 		alien.stage = stage
 		alien.ground = plan.ground
 		add_child(alien)
@@ -304,7 +318,9 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 		# Not everybody on the same frame.
 		alien.waited = rng.randf() * FAR_EVERY
 		aliens.append(alien)
-		_file(alien, spots[index])
+		_grid.file(alien, spots[index])
+	split.reset(aliens)
+	made_in = Time.get_ticks_usec() - began
 	if aliens.size() <= BODIES:
 		for alien: Alien in aliens:
 			_lend(alien)
@@ -340,7 +356,7 @@ func put_back() -> void:
 	_invited.clear()
 	for alien: Alien in aliens:
 		alien.place(alien.home, alien.home_yaw)
-		_file(alien, alien.home)
+		_grid.file(alien, alien.home)
 	_loose.clear()
 	_astray.clear()
 	_faking.clear()
@@ -359,7 +375,8 @@ func invite(at: Vector3) -> Alien:
 	alien.elbow = plan.elbow(alien.home, alien.radius)
 	aliens.append(alien)
 	_invited.append(alien)
-	_file(alien, spot)
+	_grid.file(alien, spot)
+	split.reset_keeping()
 	_lend(alien)
 	alien.place(spot, alien.home_yaw, at)
 	_stir(alien)
@@ -381,7 +398,8 @@ func invited() -> int:
 func move(alien: Alien, spot: Vector3, yaw: float) -> void:
 	alien.place(spot, yaw)
 	alien.elbow = plan.elbow(alien.home, alien.radius)
-	_file(alien, spot)
+	_grid.file(alien, spot)
+	far.home(alien)
 
 
 ## Knock an alien off its feet as a blow would: it leaves at `speed`,
@@ -389,6 +407,7 @@ func move(alien: Alien, spot: Vector3, yaw: float) -> void:
 func knock(alien: Alien, speed: Vector3, spin: Vector3, daze: float = 0.5) -> bool:
 	if alien.mode == Alien.Mode.HELD or not _lend(alien):
 		return false
+	split.near(alien)
 	alien.knock(speed, spin, daze)
 	_set_loose(alien)
 	return true
@@ -415,19 +434,21 @@ func _process(delta: float) -> void:
 		_player_was = who
 		_player_known = true
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	_rank(camera, who)
+	split.tick(delta)
+	split.look_at_some(self, camera, who)
 	if player != null and camera != null:
 		_clear_the_view(to_local(camera.global_position), who)
 
 	# Whoever is due is run, the near ones always and the others until the
 	# frame has had its share; whoever was left out is first in line next
-	# frame.
+	# frame. Only the ones that are built: the card runs the rest.
 	ran = 0
-	var count: int = aliens.size()
+	var running: Array[Alien] = split.running
+	var count: int = running.size()
 	var index: int = _first if _first < count else 0
 	var left_out: int = -1
 	for step: int in count:
-		var alien: Alien = aliens[index]
+		var alien: Alien = running[index]
 		index += 1
 		if index == count:
 			index = 0
@@ -467,7 +488,7 @@ func _physics_process(delta: float) -> void:
 				alien.popped = false
 				_throw_off(alien)
 	for alien: Alien in _astray:
-		_file(alien, alien.position)
+		_grid.file(alien, alien.position)
 	_move_the_loose(delta)
 	_scan(delta)
 	spent_on_physics = Time.get_ticks_usec() - began
@@ -476,63 +497,13 @@ func _physics_process(delta: float) -> void:
 # --- how often each is run ---
 
 
-## Look again at a few of them: how far from the camera, in the picture or
-## not, near the player or not.
-func _rank(camera: Camera3D, who: Vector3) -> void:
-	var count: int = aliens.size()
-	if count == 0:
-		return
-	var eye: Vector3 = Vector3.ZERO
-	var ahead: Vector3 = Vector3.FORWARD
-	var cone: float = -1.0
-	if camera != null:
-		var view: Transform3D = global_transform.affine_inverse() * camera.global_transform
-		eye = view.origin
-		ahead = -view.basis.z
-		var size: Vector2 = get_viewport().get_visible_rect().size
-		var corner: float = sqrt(1.0 + pow(size.x / maxf(size.y, 1.0), 2.0))
-		cone = cos(minf(atan(tan(deg_to_rad(camera.fov) * 0.5) * corner) + VIEW_MARGIN, PI))
-	for step: int in mini(count, RANKED_A_FRAME):
-		_cursor = (_cursor + 1) % count
-		var alien: Alien = aliens[_cursor]
-		var to: Vector3 = alien.position - eye
-		to.y += alien.tall * 0.5
-		var away: float = to.length()
-		var every: float = 0.0
-		if not plain and camera != null and away > ALWAYS:
-			if to.dot(ahead) < away * cone:
-				every = UNSEEN_EVERY
-			elif away > MIDDLE:
-				every = FAR_EVERY
-			elif away > NEAR:
-				every = MIDDLE_EVERY
-		var aware: bool = (
-			player != null
-			and Vector2(who.x - alien.position.x, who.z - alien.position.z).length() < AWARE
-		)
-		# Whoever the player is next to is never neglected.
-		if aware:
-			every = 0.0
-		if every != alien.interval:
-			alien.interval = every
-			alien.fine = every == 0.0
-		if aware != alien.aware:
-			alien.aware = aware
-			if aware:
-				_aware.append(alien)
-			else:
-				_aware.erase(alien)
-				alien.forget()
-				alien.fade_to(1.0)
-
-
 ## Whoever stands between the camera and the player turns see-through, and
 ## so does anybody right in front of the lens.
 func _clear_the_view(eye: Vector3, who: Vector3) -> void:
 	var from: Vector2 = Vector2(eye.x, eye.z)
 	var along: Vector2 = Vector2(who.x, who.z) - from
 	var length: float = maxf(along.length_squared(), 0.0001)
-	for alien: Alien in _aware:
+	for alien: Alien in split.aware:
 		var at: Vector2 = Vector2(alien.position.x, alien.position.z)
 		var part: float = clampf((at - from).dot(along) / length, 0.0, 1.0)
 		var off: float = at.distance_to(from + along * part) - alien.radius
@@ -633,11 +604,11 @@ func _on_released(thing: Thing, _way: Grabber.Way) -> void:
 func _hand_round(who: Vector3) -> void:
 	for index: int in range(_astray.size() - 1, -1, -1):
 		if _astray[index].at_home():
-			_file(_astray[index], _astray[index].home)
+			_grid.file(_astray[index], _astray[index].home)
 			_astray.remove_at(index)
 	if aliens.size() <= BODIES:
 		return
-	var nearest: Array[Alien] = _aware.duplicate()
+	var nearest: Array[Alien] = split.aware.duplicate()
 	if nearest.size() > BODIES:
 		var by_distance: Callable = func(one: Alien, other: Alien) -> bool:
 			return one.position.distance_squared_to(who) < other.position.distance_squared_to(who)
@@ -657,7 +628,7 @@ func _hand_round(who: Vector3) -> void:
 func _lend(alien: Alien) -> bool:
 	if alien.body != null:
 		return true
-	if _bodied.size() >= BODIES_MOST:
+	if _bodied.size() >= BODIES_MOST or (alien.mode == Alien.Mode.OWN and _crowds_a_thing(alien)):
 		return false
 	var body: AlienBody = _spare.pop_back() if not _spare.is_empty() else AlienBody.new()
 	body.fit(alien)
@@ -666,6 +637,22 @@ func _lend(alien: Alien) -> bool:
 	add_child(body)
 	_bodied.append(alien)
 	return true
+
+
+## Whether a thing lies where the alien's pillar would stand. A pillar that
+## appears around a thing throws it across the room, and in a packed crowd
+## (a thousand in this room) the things cannot all be laid out clear of the
+## guests: one such throw used to set the whole floor falling over itself.
+func _crowds_a_thing(alien: Alien) -> bool:
+	var back: Transform3D = global_transform.affine_inverse()
+	for thing: Thing in Thing.loose:
+		if thing.freeze or thing is AlienBody:
+			continue
+		var to: Vector3 = back * thing.center() - alien.position
+		var wide: float = alien.radius + thing.kind.radius * 0.7
+		if Vector2(to.x, to.z).length() < wide and absf(to.y - alien.tall * 0.5) < alien.tall * 0.5:
+			return true
+	return false
 
 
 ## Take an alien's body back: out of the world, and kept for the next.
@@ -694,6 +681,7 @@ func _set_loose(alien: Alien) -> void:
 ## Something is happening to this alien: it is run every frame from now, and
 ## is looked for where it is, not where it lives.
 func _stir(alien: Alien) -> void:
+	split.near(alien)
 	alien.interval = 0.0
 	alien.fine = true
 	if not _astray.has(alien):
@@ -701,25 +689,6 @@ func _stir(alien: Alien) -> void:
 
 
 # --- the physical world ---
-
-
-func _square(at: Vector3) -> Vector2i:
-	return Vector2i(floori(at.x / CELL), floori(at.z / CELL))
-
-
-## Put an alien in the square of the floor that `at` is in, and take it out
-## of the one it was in.
-func _file(alien: Alien, at: Vector3) -> void:
-	var square: Vector2i = _square(at)
-	if alien.filed and alien.square == square:
-		return
-	if alien.filed:
-		_grid[alien.square].erase(alien)
-	if not _grid.has(square):
-		_grid[square] = []
-	_grid[square].append(alien)
-	alien.square = square
-	alien.filed = true
 
 
 ## Every loose thing that is awake, against the aliens it is near: whoever
@@ -743,8 +712,7 @@ func _scan(delta: float) -> void:
 		var size: Vector3 = thing.kind.bounds.size
 		var wide: float = minf(maxf(size.x, size.z) * 0.5, thing.kind.radius)
 		var reach: float = wide + speed.length() * AHEAD + NEARBY
-		_find_near(at, reach + 0.42)
-		for alien: Alien in _found:
+		for alien: Alien in _grid.find_near(at, reach + 0.42):
 			if alien.body == thing or alien.mode == Alien.Mode.HELD:
 				continue
 			var to: Vector3 = at - alien.position
@@ -776,6 +744,7 @@ func _scan(delta: float) -> void:
 				if alien.flat_for <= 0.0:
 					alien.bothered += delta
 					if alien.bothered > Alien.BOTHERED_AFTER:
+						split.near(alien)
 						alien.make_room(from, Alien.BOTHERED_STEP)
 				continue
 			_strike(alien, thing, from, speed, closing)
@@ -798,22 +767,6 @@ func _throw_off(alien: Alien) -> void:
 		thing.linear_velocity = global_basis * (away.normalized() * POP.x + Vector3.UP * POP.y)
 		thing.angular_velocity = Vector3.UP.cross(away.normalized()) * 4.0
 		alien.struck_until = _now + 0.8
-
-
-## The aliens that stand within `reach` of a point on the floor, more or
-## less, into `_found`. They are filed by their own spots, apart from those
-## who are not near theirs (`_astray`), who are filed where they are.
-func _find_near(at: Vector3, reach: float) -> void:
-	_found.clear()
-	# An alien may be a step from its spot: out of somebody's way.
-	var wide: float = reach + Alien.ASIDE_FURTHEST
-	var low: Vector2i = _square(at - Vector3(wide, 0.0, wide))
-	var high: Vector2i = _square(at + Vector3(wide, 0.0, wide))
-	for column: int in range(low.x, high.x + 1):
-		for row: int in range(low.y, high.y + 1):
-			var here: Array = _grid.get(Vector2i(column, row), [])
-			if not here.is_empty():
-				_found.append_array(here)
 
 
 ## A thing hits an alien that is on its feet. `from` is the direction the
@@ -926,7 +879,11 @@ func _on_liftoff() -> void:
 		var spin: Vector3 = Vector3(
 			_dice.randf_range(-0.7, 0.7), _dice.randf_range(-0.5, 0.5), _dice.randf_range(-0.7, 0.7)
 		)
-		_lend(alien)
+		# The far ones float on the graphics card, with no body.
+		if alien.built:
+			_lend(alien)
+		else:
+			far.float_up(alien, true, height, speed.y)
 		alien.lift(height, speed, spin)
 		if alien.mode == Alien.Mode.LOOSE:
 			if not _loose.has(alien):
@@ -937,6 +894,7 @@ func _on_liftoff() -> void:
 
 ## A kick while they are up there: everybody is pushed, upwards mostly.
 func _on_push(strength: float) -> void:
+	far.push(strength)
 	for alien: Alien in _loose:
 		if not alien.floating or alien.mode != Alien.Mode.LOOSE:
 			continue
@@ -955,6 +913,10 @@ func _on_push(strength: float) -> void:
 func _on_landing() -> void:
 	for alien: Alien in aliens:
 		alien.come_down()
+		if not alien.built:
+			# Down on the card; and on its spot as far as anybody else knows.
+			far.float_up(alien, false)
+			alien.place(alien.home, alien.home_yaw)
 	for alien: Alien in _loose:
 		alien.body.sleeping = false
 		if not _astray.has(alien):
@@ -970,17 +932,16 @@ func _send_away(alien: Alien) -> void:
 	if not is_instance_valid(alien):
 		return
 	_take_back(alien)
+	split.forget(alien)
 	aliens.erase(alien)
-	_aware.erase(alien)
 	_loose.erase(alien)
 	_astray.erase(alien)
 	_faking.erase(alien)
-	if alien.filed:
-		_grid[alien.square].erase(alien)
+	_grid.unfile(alien)
 	if _eyed == alien:
 		_eyed = null
-	_cursor = 0
 	_first = 0
+	split.reset_keeping()
 	alien.free()
 
 

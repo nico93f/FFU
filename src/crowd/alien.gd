@@ -230,6 +230,11 @@ var popped: bool = false
 ## them.
 var eyed: bool = false:
 	set = _set_eyed
+## For the crowd: nothing is happening to it, so it may be danced by the
+## graphics card instead of by its own nodes (`FarCrowd`): its own to move,
+## on its spot and on its feet, out of nobody's way, nothing to react to.
+var calm: bool:
+	get = _is_calm
 
 ## For the crowd: how long since it was last updated and how often it is to
 ## be, whether someone is near enough to be noticed, and the body it has
@@ -298,10 +303,7 @@ func _init(from_seed: int, design: AlienDesign = null) -> void:
 	var widest: float = 0.0
 	for segment: CreatureRecipe.Segment in recipe.segments:
 		widest = maxf(widest, maxf(segment.size.x, segment.size.z))
-	# It takes the crowd's glow on top of its own: one number for everybody
-	# (the shader global `crowd_glow`), which the crowd sets once a frame.
-	for part: GeometryInstance3D in _glowing:
-		part.set_instance_shader_parameter(CreatureParts.SHINE, 1.0)
+	_dress()
 	radius = clampf(widest * 0.42, 0.16, 0.42)
 	tall = recipe.height()
 	weight = clampf(PI * radius * radius * tall * DENSITY, WEIGHT.x, WEIGHT.y)
@@ -579,6 +581,28 @@ func _drop_in(at: Vector3) -> void:
 	_crowded = BACK_AFTER
 	_returning = true
 	settle()
+
+
+## It takes the crowd's glow on top of its own: one number for everybody
+## (the shader global `crowd_glow`), which the crowd sets once a frame. Each
+## time it is built.
+func _dress() -> void:
+	for part: GeometryInstance3D in _glowing:
+		part.set_instance_shader_parameter(CreatureParts.SHINE, 1.0)
+	if eyed:
+		set_glow(recipe.glow + EYED_GLOW)
+
+
+func _is_calm() -> bool:
+	return (
+		mode == Mode.OWN
+		and not (floating or landing or _returning or _reacting or eyed)
+		and _adrift <= 0.0
+		and flat_for <= 0.0
+		and _crowded >= BACK_AFTER
+		and _offset.y == 0.0
+		and Vector2(_offset.x, _offset.z).length() <= SHUFFLE_REACH * 1.5
+	)
 
 
 func _set_eyed(on: bool) -> void:
