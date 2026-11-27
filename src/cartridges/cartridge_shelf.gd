@@ -91,6 +91,31 @@ func front_x() -> float:
 	return back_x + DEEP
 
 
+## Which board a point is on (the middle of a cartridge standing or lying
+## there): 0 the bottom one, the drum machine's, up to the top, the
+## player's own (`BOARD_TOPS.size() - 1`); -1 if it is not on the shelf.
+func board_of(point: Vector3) -> int:
+	if point.x < back_x or point.x > front_x() + 0.06 or point.z < from_z or point.z > to_z:
+		return -1
+	for board: int in range(BOARD_TOPS.size() - 1, -1, -1):
+		if point.y >= BOARD_TOPS[board]:
+			return board if point.y < BOARD_TOPS[board] + 0.4 else -1
+	return -1
+
+
+## Where a cartridge of that kind stands on a board, `z` along it: upright,
+## label out, set back from the front like the rest.
+func place_on(board: int, kind: ThingKind, z: float) -> Transform3D:
+	var top: float = BOARD_TOPS[board]
+	var at: Vector3 = Vector3(front_x() - SET_BACK, top - kind.bounds.position.y + 0.002, z)
+	return Transform3D(Basis(Vector3.UP, PI / 2.0), at)
+
+
+## The middle of the shelf, along the wall, at its front, on the floor.
+func middle() -> Vector3:
+	return Vector3(front_x(), 0.0, (from_z + to_z) / 2.0)
+
+
 ## Cartridges in a row, centred on `middle` (z) within `room`, standing on
 ## `top`, set back from the front, or `out` in front of it.
 func _line_up(
