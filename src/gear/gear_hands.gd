@@ -92,6 +92,11 @@ const SPREAD_STANDOFF: float = 0.3
 const MOST_STANDOFF: float = 0.34
 const HOVER: float = 0.05
 const FOOT_HOVER: float = 0.06
+## A hand whose fingers are all on parts to be slapped (`GearPart.palm`)
+## comes down flat on them instead: this far back from their middle and this
+## high over them, and it squashes as it lands.
+const PALM_STANDOFF: float = 0.045
+const PALM_HOVER: float = 0.022
 ## How far past the near edge of the instrument, towards the player, a
 ## working hand may be, and a foot.
 const HAND_EDGE: float = 0.03
@@ -602,6 +607,9 @@ func _put(limb: Limb, digit: Digit, part: GearPart, point: Vector3) -> void:
 	if digit.state == Digit.State.HOME:
 		digit.tip = digit.home
 		digit.sway = Vector3.ZERO
+	if part.palm and not limb.is_busy():
+		# A slap: the palm squashes as it comes down.
+		limb.bump = 1.0
 	digit.state = Digit.State.ON
 	digit.part = part
 	digit.last = part
@@ -609,6 +617,16 @@ func _put(limb: Limb, digit: Digit, part: GearPart, point: Vector3) -> void:
 	digit.age = 0.0
 	limb.idle = 0.0
 	_on[part] = digit
+
+
+## Whether every digit a hand has out is on a part to be slapped.
+func _flat(limb: Limb) -> bool:
+	for digit: Digit in limb.digits:
+		# Still showing a touch that is over: the part it was on.
+		var on: GearPart = digit.part if digit.part != null else digit.last
+		if digit.is_out() and (on == null or not on.palm):
+			return false
+	return true
 
 
 static func _middle_of(points: Array) -> Vector3:
@@ -634,7 +652,11 @@ func _move(limb: Limb, delta: float) -> void:
 		var back: Vector3 = _back(limb, middle)
 		var away: float = FOOT_STANDOFF if limb.foot else STANDOFF
 		away = minf(away + limb.spread(middle) * SPREAD_STANDOFF, MOST_STANDOFF)
-		limb.goal = middle + back * away + Vector3.UP * (FOOT_HOVER if limb.foot else HOVER)
+		var over: float = FOOT_HOVER if limb.foot else HOVER
+		if not limb.foot and _flat(limb):
+			away = PALM_STANDOFF
+			over = PALM_HOVER
+		limb.goal = middle + back * away + Vector3.UP * over
 		if limb.slap != Vector3.INF:
 			# The whole palm comes down on it.
 			limb.goal = limb.slap + Vector3.UP * SLAP_HOVER
