@@ -7,15 +7,37 @@ extends MusicCase
 ## Keep this the first test here: it looks at the song the game started with,
 ## before any other test loads its own. (Each test file runs in a process of
 ## its own, so no other file comes before it: see `tools/test.sh`.)
-func test_the_game_boots_into_the_lofi_song() -> void:
-	eq(Music.DEFAULT_SONG, "res://songs/lofi.json", "the song the game starts with")
-	var shipped: Song = Song.load_file(Music.DEFAULT_SONG)
-	check(shipped != null, "it exists")
-	if shipped == null:
+func test_the_game_boots_into_neon_coast() -> void:
+	eq(
+		Music.DEFAULT_SONG,
+		"res://factory/categories/synthwave/songs/neon-coast/song.json",
+		"the song the game starts with: Neon coast, read where the factory keeps it"
+	)
+	var made: Song = SongList.song_at(Music.DEFAULT_SONG)
+	check(made != null, "it exists")
+	if made == null:
 		return
-	eq(Music.song.to_json(), shipped.to_json(), "it is the song that is loaded")
+	eq(made.name, "Neon coast", "called by its title")
+	eq(Music.song.to_json(), made.to_json(), "it is the song that is loaded")
 	check(Music.playing, "and it is playing")
 	check(await _until(func() -> bool: return Music.step > 0), "the playhead moves")
+
+
+func test_without_neon_coast_the_game_boots_into_the_techno_song() -> void:
+	var player: SongPlayer = SongPlayer.new()
+	player.first_song = "res://.shots/tests/no-such-song.json"
+	player.playing = false
+	add_child(player)
+	eq(SongPlayer.FALLBACK_SONG, "res://songs/techno.json", "hard party music, not chill")
+	var techno: Song = Song.load_file(SongPlayer.FALLBACK_SONG)
+	check(techno != null, "the techno song is there")
+	eq(
+		player.song.to_json(),
+		techno.to_json(),
+		"a first song that is missing gives the techno song"
+	)
+	player.queue_free()
+	await get_tree().process_frame
 
 
 func test_each_shipped_song_plays_on_the_tracks_it_uses() -> void:

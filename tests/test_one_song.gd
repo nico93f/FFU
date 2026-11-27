@@ -323,6 +323,50 @@ func test_a_song_of_the_factory_shows_on_every_instrument_in_the_studio() -> voi
 	_key(KEY_ESCAPE)
 
 
+func test_the_studio_waits_silent_with_the_song_the_game_started_with() -> void:
+	# The party's song as the game starts (Neon coast in the game; here one
+	# built in code, as tests do).
+	Music.load_song(_song("Boot"))
+	Music.set_playing(true)
+	_main = MAIN.instantiate()
+	_main.alien_seed = CROWD_SEED
+	add_child(_main)
+	_player = _main.player
+	_studio = _main.studio
+	await get_tree().process_frame
+	var music: SongPlayer = _studio.music
+	eq(music.song.name, "Boot", "the song the game started with is in the studio too")
+	check(not _studio.plays_party_song(), "as the studio's own")
+	check(not music.playing, "stopped")
+	eq(_studio.laptop.screen.whose(), "THE STUDIO'S OWN SONG", "and the laptop says so")
+	check(await _walk_to(IN), "walking in the first time")
+	var party_rests: Callable = func() -> bool: return Music.resting
+	check(await _until(party_rests), "with the door shut behind, the party is not heard")
+	check(music.resting, "and the studio's stopped song renders nothing")
+	var heard: int = music.frames_heard
+	await wall_seconds(1.0)
+	eq(music.frames_heard, heard, "a second on: not a frame")
+	eq(music.level(&"kick"), 0.0, "silence in the studio")
+
+	_main.focus(_studio.laptop)
+	_gear = _studio.laptop
+	_main.rig.snap()
+	await _frames(3)
+	_click("play")
+	check(music.playing and not music.resting, "PLAY starts it, and its engine")
+	var kick: Callable = func() -> bool: return music.level(&"kick") > 0.5
+	check(await _until(kick), "and it is heard")
+	check(Music.resting, "the party's still rests behind the shut door")
+	_click("play")
+	var still: Callable = func() -> bool: return music.resting
+	check(await _until(still), "stopped again and quiet, its engine rests again")
+	_click("chord:2")
+	check(not music.resting, "a chord played while stopped wakes it")
+	var sounding: Callable = func() -> bool: return music.voices(&"keys") > 0
+	check(await _until(sounding), "and it is heard")
+	_key(KEY_ESCAPE)
+
+
 # --- helpers ---
 
 

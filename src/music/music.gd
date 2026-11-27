@@ -88,8 +88,17 @@ signal section_started(entry: int, section: int)
 ## party goes on to the next), the loop is stopped after this.
 signal song_ended
 
-## The song the game starts with.
-const DEFAULT_SONG: String = "res://songs/lofi.json"
+## The song the game starts with: Neon coast, a song of the song factory's,
+## read where it is (`SongList`). If it is not there, the shipped techno
+## song: the game boots into hard party music, not chill (the user, who
+## moved the boot song off the lo-fi one for exactly that).
+const DEFAULT_SONG: String = "res://factory/categories/synthwave/songs/neon-coast/song.json"
+const FALLBACK_SONG: String = "res://songs/techno.json"
+## A player that rests when still (`rests_when_still`) does so once its
+## transport has been stopped and its sound under this (about -80 dB) for
+## `STILL_AFTER` seconds.
+const STILL_PEAK: float = 0.0001
+const STILL_AFTER: float = 0.5
 ## For `param_info`: the parameters of the whole song, not of one track.
 const GLOBAL: int = -1
 const SHUT_DOWN_TIMEOUT_MSEC: int = 2000
@@ -210,12 +219,19 @@ var shares: SongPlayer = null
 var revision: int = 0
 ## The `revision` of `shares` when its song was last copied here.
 var shared_revision: int = -1
-## Whether its engine rests: not rendered at all, because nobody can hear
-## it (`StudioSound` says, for the room the player is not in). Meanwhile it
-## keeps the song's place by the clock and publishes the song as data
+## Whether nobody can hear it: its room's sound is silent (`StudioSound`
+## says, for the room the player is not in). It rests meanwhile.
+var unheard: bool = false
+## Whether it also rests while its transport is stopped and it has gone
+## quiet: the studio's song, waiting to be played, renders nothing. A note
+## played by hand, or PLAY, wakes it.
+var rests_when_still: bool = false
+## Whether its engine rests: not rendered at all, while it is `unheard`,
+## still (`rests_when_still`), or plays another's song (`shares`). Meanwhile
+## it keeps the song's place by the clock and publishes the song as data
 ## (`SongRest`). Woken, the engine is moved on to where the song would be
 ## by now (`GrooveboxStream.skip`), and the notes that would be sounding
-## there are struck. Always on while it `shares` another's song.
+## there are struck.
 var resting: bool = false:
 	set(on):
 		if on != resting:
@@ -297,6 +313,8 @@ var _syncing: bool = false
 ## it moves the song on by the time it rested.
 var _wake_from: SongPlayer = null
 var _wake_skips: bool = true
+## How long the transport has been stopped and the sound quiet, in seconds.
+var _still_for: float = 0.0
 ## Tracks whose lane, and whether the fill, were held on the engine of the
 ## player shared with, by this one.
 var _lanes_lent: Dictionary[int, bool] = {}
@@ -329,8 +347,9 @@ func _ready() -> void:
 	_player.play()
 	add_to_group(PLAYERS)
 	get_tree().auto_accept_quit = false
-	if not open_song(first_song):
-		load_song(Song.new())
+	var first: String = first_song if FileAccess.file_exists(first_song) else FALLBACK_SONG
+	var starting: Song = SongList.song_at(first)
+	load_song(starting if starting != null else Song.new())
 	set_playing(playing)
 
 
@@ -361,11 +380,17 @@ func _process(delta: float) -> void:
 			_hear(state, now, delta)
 	_write_takes(now)
 	_write_rolls(now, 0.0)
+	var still: bool = rests_when_still and not playing and _still_for >= STILL_AFTER
+	var wanted: bool = shares != null or unheard or still
+	if wanted != resting:
+		resting = wanted
 
 
 ## What the engine reports (`state`, read now), published once it is heard.
 func _hear(state: Dictionary, now: float, delta: float) -> void:
 	_reports.append({"at": now, "state": state})
+	var quiet: bool = not playing and float(state["peak"]) < STILL_PEAK
+	_still_for = _still_for + delta if quiet else 0.0
 	var heard_at: float = now - _output_delay()
 	# A frame can be longer than a mix block, and then more than one report
 	# has come due. The newest is published, but with the loudest level of
@@ -437,6 +462,7 @@ func set_playing(on: bool) -> void:
 		own()
 	var starting: bool = on and not _stream.is_playing()
 	if starting:
+		_stir()
 		_stream.set_seed(randi())
 		ended = false
 		# It starts at its top, or where a jump asked for while stopped says:
@@ -465,6 +491,8 @@ func set_playing(on: bool) -> void:
 ## fill is different. It is played, not written into the song; `filling`
 ## says when one is being heard.
 func set_fill(on: bool) -> void:
+	if on:
+		_stir()
 	for stream: GrooveboxStream in _streams():
 		stream.set_global("fill", 1.0 if on else 0.0)
 	_fill_lent = on and _live != _stream
@@ -482,6 +510,7 @@ func fill_held() -> bool:
 ## is running. On a drum track it is a hit and the pitch does not matter.
 ## Returns false if the engine could not take it.
 func note_on(track: int, midi_pitch: int, velocity: int = Note.DEFAULT_VELOCITY) -> bool:
+	_stir()
 	if not _live.note_on(track, midi_pitch, velocity):
 		return false
 	# A drum hit has no length to wait for.
@@ -505,6 +534,7 @@ func note_off(track: int, midi_pitch: int) -> bool:
 func play_note(
 	track: int, midi_pitch: int, velocity: int = Note.DEFAULT_VELOCITY, steps: int = 1
 ) -> bool:
+	_stir()
 	if not _live.play_note(track, midi_pitch, velocity, steps):
 		return false
 	_begin_take(track, midi_pitch, velocity, maxi(steps, 1))
@@ -517,6 +547,7 @@ func play_note(
 func preview_note(
 	track: int, midi_pitch: int, velocity: int = Note.DEFAULT_VELOCITY, steps: int = 1
 ) -> bool:
+	_stir()
 	return _live.play_note(track, midi_pitch, velocity, steps)
 
 
@@ -539,6 +570,7 @@ func all_notes_off() -> void:
 func roll_on(
 	track: int, velocity: int = Note.DEFAULT_VELOCITY, midi_pitch: int = Note.DRUM_PITCH
 ) -> bool:
+	_stir()
 	if not _live.roll_on(track, midi_pitch, velocity):
 		return false
 	var roll: Roll = _rolls.get(track)
@@ -604,6 +636,8 @@ func set_lane(track: int, notes: Array[Note], steps: int) -> void:
 func hold_lane(track: int, on: bool) -> void:
 	if not _has_track(track):
 		return
+	if on:
+		_stir()
 	for stream: GrooveboxStream in _streams():
 		stream.hold_lane(track, on)
 	if on and _live != _stream:
@@ -1524,6 +1558,14 @@ func _on_song_changed() -> void:
 		own()
 
 
+## Something is about to sound on a player that rests only because it is
+## still: its engine wakes first, so that it is heard.
+func _stir() -> void:
+	_still_for = 0.0
+	if resting and shares == null and not unheard:
+		resting = false
+
+
 ## The engines that notes played by hand go to: its own, and the one of the
 ## player whose song it shares.
 func _streams() -> Array[GrooveboxStream]:
@@ -1552,7 +1594,10 @@ func _rest_engine(on: bool) -> void:
 	_rest.begin(count, into, step, now, _frames_rendered(), song.tracks.size())
 	_rest.song_top = count - (song_place if playing else song.entry_start(entry))
 	_waking = false
-	_joining = false
+	# Resting before it has joined: it plays alone, where it is, when it wakes.
+	if _joining:
+		_joining = false
+		_stream.follow(null)
 	_player.stream_paused = true
 
 

@@ -491,7 +491,12 @@ func _recognise() -> void:
 	_stale = true
 	_hear()
 	var written: GrooveBook = book()
-	if written == null or drums_empty():
+	if written == null:
+		return
+	# Nothing in the drums: a fresh start, on the style's own feel, whatever
+	# the song before was swung.
+	if drums_empty():
+		feel = written.default_feel
 		return
 	var nearest: float = INF
 	for index: int in written.swings.size():
