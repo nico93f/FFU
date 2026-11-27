@@ -52,8 +52,12 @@ func test_only_the_nearest_are_built() -> void:
 			bare = bare and alien.get_child_count() == 0 and not alien.aware
 	check(bare, "a far alien has no nodes and does not notice the player")
 	eq(built, _crowd.split.running.size(), "the crowd runs the built ones, and no others")
+	# Those already near stay near up to `HYSTERESIS` times beyond the line,
+	# so that nobody flickers: in a crowd spread over the floor, up to about
+	# its square as many again. And whoever has a body is near.
+	var most: float = NearAndFar.NEAR_MOST * pow(NearAndFar.HYSTERESIS, 2.0) + Crowd.BODIES
 	check(
-		built >= NearAndFar.NEAR_MOST and built <= NearAndFar.NEAR_MOST + Crowd.BODIES,
+		built >= NearAndFar.NEAR_MOST and built <= most,
 		"about as many are built as may be near (%d of %d)" % [built, GUESTS]
 	)
 	var player: Node3D = _main.player
