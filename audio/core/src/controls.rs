@@ -3,30 +3,37 @@
 //! Four things live here, all made of atomics:
 //!
 //! - parameters, one value per entry of the tables in [`crate::params`];
-//! - the pattern, a fixed grid of note slots (track × step × slot), so an
-//!   edit is a handful of stores and the engine reads whatever is there when
-//!   a step starts, and each track's own pattern length; and each track's
-//!   lane, a second grid it plays instead while the lane is held (see
-//!   [`Controls::hold_lane`]);
+//! - the pattern, a fixed grid of note slots (section × track × step ×
+//!   slot), so an edit is a handful of stores and the engine reads whatever
+//!   is there when a step starts, and each track's own pattern length in
+//!   each section; and each track's lane, a second grid it plays instead
+//!   while the lane is held (see [`Controls::hold_lane`]);
+//! - the song's sections beyond their notes: the arrangement, each section's
+//!   bars, mutes and changes over time (see [`crate::arrangement`]);
 //! - a small queue of live events (a key going down or up), which unlike the
 //!   pattern have to arrive in order;
 //! - handovers: a pattern, a sound and some of the song's parameters that
 //!   take over on a bar line (see [`Controls::begin_handover`]), and the
 //!   clock this engine follows, if any (see [`Controls::follow`]).
 //!
-//! Everything a handover can replace is kept twice: one half is what the
-//! engine plays, the other is where the next handover is written. Each track
-//! says which half the game writes to and which half the engine plays from;
-//! the two are the same except while a handover is on its way. The engine
-//! switches its half when the handover lands, and the game switches its own
-//! when it has heard it land (`finish_handover`). An edit made in between
-//! goes to the half that no longer plays: it is never heard, and never
+//! A handover is written into spares: each track has a spare pattern and
+//! length, and a second half of its parameters, as the song's parameters
+//! have. Each track says which half of its parameters the game writes to
+//! and which half the engine plays from; the two are the same except while
+//! a handover is on its way. When the handover's notes land, the engine
+//! plays the track's spare pattern in the section it landed in (section 0
+//! of a song of one loop); when its sound lands, the other half of the
+//! parameters. The game finishes it when it has heard it land
+//! (`finish_handover`): the spare is copied into that section, and the
+//! game's half of the parameters switches too. An edit made in between goes
+//! where the engine no longer plays from: it is never heard, and never
 //! spoils what took over.
 
 use std::sync::atomic::{
     AtomicBool, AtomicI8, AtomicI32, AtomicI64, AtomicU8, AtomicU32, AtomicU64, Ordering,
 };
 
+use crate::arrangement::{Change, SECTIONS, Shared};
 use crate::clock::{ClockRef, Record, UNKNOWN};
 use crate::deck::{DECK_AT_REST, DECK_VALUE_COUNT};
 use crate::handover::{
@@ -36,8 +43,12 @@ use crate::handover::{
 use crate::params::{GlobalParam, MAX_TRACK_PARAMS, TRACK_TABLE, TRACKS, track_default};
 use crate::synth::VOICES;
 
-/// Everything a handover can replace is kept this many times.
+/// The parameters a handover can replace are kept this many times.
 const BANKS: usize = 2;
+/// One section's notes: track × step × slot.
+type SectionNotes = [[[AtomicU64; NOTES_PER_STEP]; MAX_STEPS]; TRACKS];
+/// A track whose spare pattern is not playing anywhere.
+const NO_SECTION: u8 = u8::MAX;
 /// A track whose length is this follows the song's `length` parameter.
 pub const SONG_LENGTH: usize = 0;
 
@@ -271,6 +282,19 @@ pub struct Snapshot {
     pub count: Option<u64>,
     /// Whether the engine is playing to another engine's clock right now.
     pub following: bool,
+    /// For a song of sections (one with an arrangement), where that step
+    /// is: the entry of the arrangement and its section, how many steps
+    /// into the entry, and how many from the song's top. `None` for a song
+    /// of one loop, and while stopped. (`step` is then the step of the
+    /// section's loop: what its patterns play.)
+    pub entry: Option<usize>,
+    pub section: Option<usize>,
+    pub section_step: Option<usize>,
+    pub place: Option<u64>,
+    /// The song has ended: it played its last entry and was told to end
+    /// there ([`Controls::set_ends`]). Nothing more is played until the
+    /// transport starts again.
+    pub ended: bool,
     /// Position inside the current beat, 0 up to (not including) 1. It runs
     /// evenly: swing moves the steps, not the beat.
     pub beat_phase: f32,
@@ -388,13 +412,20 @@ pub struct Controls {
     global_write: [AtomicU8; GlobalParam::COUNT],
     global_play: [AtomicU8; GlobalParam::COUNT],
     track_params: [[[AtomicF32; MAX_TRACK_PARAMS]; TRACKS]; BANKS],
-    notes: [[[[AtomicU64; NOTES_PER_STEP]; MAX_STEPS]; TRACKS]; BANKS],
-    /// Each track's pattern length in steps, or [`SONG_LENGTH`].
-    lengths: [[AtomicU8; TRACKS]; BANKS],
+    /// Every section's notes, and each track's pattern length in steps in
+    /// each section, or [`SONG_LENGTH`].
+    notes: Box<[SectionNotes]>,
+    lengths: [[AtomicU8; TRACKS]; SECTIONS],
+    /// What a handover brings each track, and the section it plays in once
+    /// its notes have landed ([`NO_SECTION`] otherwise).
+    spare_notes: Box<SectionNotes>,
+    spare_lengths: [AtomicU8; TRACKS],
+    spare_section: [AtomicU8; TRACKS],
     write: [AtomicU8; TRACKS],
-    play_notes: [AtomicU8; TRACKS],
     play_params: [AtomicU8; TRACKS],
     seed: AtomicU32,
+    /// The arrangement, and each section's bars, mutes and changes.
+    sections: Shared,
 
     handovers: [Slot; HANDOVERS],
     /// Tracks and song parameters that a handover on its way has claimed:
@@ -417,6 +448,14 @@ pub struct Controls {
     // Written by the engine, read by everyone else.
     step: AtomicI32,
     count: AtomicU64,
+    /// Where the step sounding is in a song of sections: its entry, its
+    /// section, how far into the entry, and how far from the song's top
+    /// (-1 or `u64::MAX` for none); and whether the song has ended.
+    entry: AtomicI32,
+    section: AtomicI32,
+    section_step: AtomicI32,
+    place: AtomicU64,
+    ended: AtomicBool,
     following: AtomicBool,
     beat_phase: AtomicF32,
     levels: [HeldPeak; TRACKS],
@@ -484,18 +523,19 @@ impl Controls {
                     })
                 })
             }),
-            notes: std::array::from_fn(|_| {
-                std::array::from_fn(|_| {
-                    std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(EMPTY_SLOT)))
-                })
-            }),
+            // Made one section at a time, on the heap: all of them at once
+            // would not fit on a test thread's stack.
+            notes: (0..SECTIONS).map(|_| empty_notes()).collect(),
             lengths: std::array::from_fn(|_| {
                 std::array::from_fn(|_| AtomicU8::new(SONG_LENGTH as u8))
             }),
+            spare_notes: Box::new(empty_notes()),
+            spare_lengths: std::array::from_fn(|_| AtomicU8::new(SONG_LENGTH as u8)),
+            spare_section: std::array::from_fn(|_| AtomicU8::new(NO_SECTION)),
             write: std::array::from_fn(|_| AtomicU8::new(0)),
-            play_notes: std::array::from_fn(|_| AtomicU8::new(0)),
             play_params: std::array::from_fn(|_| AtomicU8::new(0)),
             seed: AtomicU32::new(DEFAULT_SEED),
+            sections: Shared::new(),
             handovers: std::array::from_fn(|_| Slot::new()),
             busy_tracks: AtomicU32::new(0),
             busy_globals: AtomicU64::new(0),
@@ -507,6 +547,11 @@ impl Controls {
             live_tail: AtomicU32::new(0),
             step: AtomicI32::new(NO_STEP),
             count: AtomicU64::new(u64::MAX),
+            entry: AtomicI32::new(NO_STEP),
+            section: AtomicI32::new(NO_STEP),
+            section_step: AtomicI32::new(NO_STEP),
+            place: AtomicU64::new(u64::MAX),
+            ended: AtomicBool::new(false),
             following: AtomicBool::new(false),
             beat_phase: AtomicF32::new(0.0),
             levels: std::array::from_fn(|_| HeldPeak::new()),
@@ -635,10 +680,12 @@ impl Controls {
     }
 
     /// Puts back what a new `Controls` has: every parameter at its default,
-    /// every pattern empty and as long as the song, and lets go of every
-    /// sounding note. Every handover that has not landed is called off, and
-    /// one that has is finished. The transport, the seed and the clock this
-    /// engine follows are left alone. For loading a song onto a clean slate.
+    /// every pattern of every section empty and as long as the song, no
+    /// arrangement (a loop of section 0), and lets go of every sounding
+    /// note. Every handover that has not landed is called
+    /// off, and one that has is finished. The transport, the seed, whether
+    /// the song ends and the clock this engine follows are left alone. For
+    /// loading a song onto a clean slate.
     pub fn reset(&self) {
         for (index, slot) in self.handovers.iter().enumerate() {
             let current = slot.load();
@@ -665,67 +712,189 @@ impl Controls {
             for param in 0..info.kind.specs().len() {
                 self.set_track_param(track, param, track_default(track, param));
             }
-            self.clear_track(track);
-            self.set_track_length(track, SONG_LENGTH);
+            for section in 0..SECTIONS {
+                self.clear_section_track(section, track);
+                self.set_section_length(section, track, SONG_LENGTH);
+            }
         }
+        self.sections.reset();
         self.all_notes_off();
     }
 
     // --- the pattern ---
+    //
+    // A song has up to `SECTIONS` sections, each with its own pattern for
+    // every track. A song of one loop is section 0: the functions without
+    // "section" in their name are about that one.
 
-    /// Replaces every note that starts on `step` of a track. Up to
-    /// [`NOTES_PER_STEP`] notes are kept; an empty slice clears the step.
-    /// Drum tracks play the first note only, and only its velocity matters.
-    /// Unknown tracks and steps are ignored.
+    /// Replaces every note that starts on `step` of a track in section 0.
+    /// Up to [`NOTES_PER_STEP`] notes are kept; an empty slice clears the
+    /// step. Drum tracks play the first note only, and only its velocity
+    /// matters. Unknown tracks and steps are ignored.
     pub fn set_step_notes(&self, track: usize, step: usize, notes: &[Note]) {
-        if track < TRACKS {
-            self.store_notes(self.bank(track), track, step, notes);
-        }
+        self.set_section_notes(0, track, step, notes);
     }
 
-    fn store_notes(&self, bank: usize, track: usize, step: usize, notes: &[Note]) {
-        if let Some(slots) = self.notes[bank]
-            .get(track)
+    /// The same in any section.
+    pub fn set_section_notes(&self, section: usize, track: usize, step: usize, notes: &[Note]) {
+        if let Some(slots) = self
+            .notes
+            .get(section)
+            .and_then(|tracks| tracks.get(track))
             .and_then(|steps| steps.get(step))
         {
             store_slots(slots, notes);
         }
     }
 
-    /// The notes that start on `step` of a track, in slot order.
+    /// The notes that start on `step` of a track in section 0, in slot
+    /// order.
     pub fn step_notes(&self, track: usize, step: usize) -> [Option<Note>; NOTES_PER_STEP] {
-        let bank = if track < TRACKS { self.bank(track) } else { 0 };
-        self.load_notes(bank, track, step)
+        self.section_notes(0, track, step)
     }
 
-    fn load_notes(&self, bank: usize, track: usize, step: usize) -> [Option<Note>; NOTES_PER_STEP] {
+    pub fn section_notes(
+        &self,
+        section: usize,
+        track: usize,
+        step: usize,
+    ) -> [Option<Note>; NOTES_PER_STEP] {
         load_slots(
-            self.notes[bank]
-                .get(track)
+            self.notes
+                .get(section)
+                .and_then(|tracks| tracks.get(track))
                 .and_then(|steps| steps.get(step)),
         )
     }
 
-    /// Removes every note of a track.
+    /// Removes every note of a track in section 0.
     pub fn clear_track(&self, track: usize) {
+        self.clear_section_track(0, track);
+    }
+
+    pub fn clear_section_track(&self, section: usize, track: usize) {
         for step in 0..MAX_STEPS {
-            self.set_step_notes(track, step, &[]);
+            self.set_section_notes(section, track, step, &[]);
         }
     }
 
-    /// How many steps long a track's pattern is, 1 to [`MAX_STEPS`], or
-    /// [`SONG_LENGTH`] for as long as the song's `length` parameter says
-    /// (what every track starts with). A track plays the song's step modulo
-    /// its own length, so it loops on its own from the top of the song; the
-    /// song is as long as its longest track. Unknown tracks are ignored.
+    /// How many steps long a track's pattern is in section 0, 1 to
+    /// [`MAX_STEPS`], or [`SONG_LENGTH`] for as long as the song's `length`
+    /// parameter says (what every track starts with). A track plays the
+    /// song's step modulo its own length, so it loops on its own from the
+    /// top of the song; the song is as long as its longest track. Unknown
+    /// tracks are ignored.
     pub fn set_track_length(&self, track: usize, steps: usize) {
-        if track < TRACKS {
-            self.lengths[self.bank(track)][track].store(steps.min(MAX_STEPS) as u8, ORDER);
-        }
+        self.set_section_length(0, track, steps);
     }
 
     pub fn track_length(&self, track: usize) -> Option<usize> {
-        (track < TRACKS).then(|| usize::from(self.lengths[self.bank(track)][track].load(ORDER)))
+        self.section_length(0, track)
+    }
+
+    /// The same in any section. A section's patterns loop together over it:
+    /// the loop is as long as its longest pattern, and each track loops its
+    /// own length inside the loop, as in a song of one loop.
+    pub fn set_section_length(&self, section: usize, track: usize, steps: usize) {
+        if section < SECTIONS && track < TRACKS {
+            self.lengths[section][track].store(steps.min(MAX_STEPS) as u8, ORDER);
+        }
+    }
+
+    pub fn section_length(&self, section: usize, track: usize) -> Option<usize> {
+        (section < SECTIONS && track < TRACKS)
+            .then(|| usize::from(self.lengths[section][track].load(ORDER)))
+    }
+
+    // --- the song's sections ---
+
+    /// The sections in the order they play, by index (0 to `SECTIONS - 1`),
+    /// a section as often as wanted, up to `ENTRIES`. Empty (what a new
+    /// `Controls` has) plays section 0 as a loop, exactly as a song of one
+    /// loop has always played. With entries, the song plays them one after
+    /// the other from its top, each section's patterns from its first bar,
+    /// exactly on the sample of every boundary, and at the end goes round
+    /// from the top or ends ([`Controls::set_ends`]). The engine takes it on
+    /// its next block, where it is: a song that was a loop carries on where
+    /// it was in section 0's loop.
+    pub fn set_arrangement(&self, entries: &[usize]) {
+        self.sections.set_entries(entries);
+    }
+
+    pub fn arrangement(&self) -> Vec<usize> {
+        self.sections.entries()
+    }
+
+    /// How many bars a section plays for: its loop repeats over them. 0 (what
+    /// every section starts with) is as long as its loop.
+    pub fn set_section_bars(&self, section: usize, bars: usize) {
+        self.sections.set_bars(section, bars);
+    }
+
+    pub fn section_bars(&self, section: usize) -> usize {
+        self.sections.bars(section)
+    }
+
+    /// The bars of a section a track is muted on, a bit each (bit 0 is the
+    /// section's first bar). Muted there as by its `mute` parameter, from
+    /// the sample of the bar line: no note that starts in the bar plays, and
+    /// what still rings fades out at once.
+    pub fn set_bar_mutes(&self, section: usize, track: usize, bars: u64) {
+        self.sections.set_mutes(section, track, bars);
+    }
+
+    pub fn bar_mutes(&self, section: usize, track: usize) -> u64 {
+        self.sections.mutes(section, track)
+    }
+
+    /// Replaces a section's changes over time (see
+    /// [`crate::arrangement::Change`]): while the section plays, each holds
+    /// its parameter at its value from where it starts, sweeping first if it
+    /// sweeps, over whatever the parameter is set to otherwise, until the
+    /// section ends. False, and nothing changed, if there are more than
+    /// `CHANGES` or no such section.
+    pub fn set_changes(&self, section: usize, changes: &[Change]) -> bool {
+        self.sections.set_changes(section, changes)
+    }
+
+    pub fn changes(&self, section: usize) -> Vec<Change> {
+        self.sections.changes(section)
+    }
+
+    /// Whether the song ends after the last entry of its arrangement: it
+    /// then plays nothing more (what rings rings on) and says so
+    /// ([`Snapshot::ended`]). Otherwise (what a new `Controls` has) it goes
+    /// round from its top. A song with no arrangement always goes round.
+    pub fn set_ends(&self, ends: bool) {
+        self.sections.set_ends(ends);
+    }
+
+    pub fn ends(&self) -> bool {
+        self.sections.ends()
+    }
+
+    /// While this is on, the entry playing goes round by itself instead of
+    /// moving on: for working on a section, or holding one at a party.
+    pub fn set_holds(&self, holds: bool) {
+        self.sections.set_holds(holds);
+    }
+
+    pub fn holds(&self) -> bool {
+        self.sections.holds()
+    }
+
+    /// Moves the song to the top of an entry of its arrangement: on the next
+    /// bar line of the section playing, or with `at_once` from the next step
+    /// the engine reads, at the same place in the bar. A jump asked for
+    /// while the transport is stopped is where it starts. A later jump asked
+    /// for before the engine has taken this one replaces it. Nothing for a
+    /// song without an arrangement, or an entry it does not have.
+    pub fn jump(&self, entry: usize, at_once: bool) {
+        self.sections.ask_jump(entry, at_once);
+    }
+
+    pub(crate) fn sections(&self) -> &Shared {
+        &self.sections
     }
 
     // --- the lanes ---
@@ -817,17 +986,30 @@ impl Controls {
         self.track_params[bank][track][param].get()
     }
 
+    /// What a track plays on a step of a section: its spare pattern once a
+    /// handover's notes have landed there, its own pattern in the section
+    /// otherwise.
     pub(crate) fn playing_notes(
         &self,
+        section: usize,
         track: usize,
         step: usize,
     ) -> [Option<Note>; NOTES_PER_STEP] {
-        self.load_notes(usize::from(self.play_notes[track].load(ORDER)), track, step)
+        if self.plays_spare(section, track) {
+            return load_slots(self.spare_notes[track].get(step));
+        }
+        self.section_notes(section, track, step)
     }
 
-    pub(crate) fn playing_length(&self, track: usize) -> usize {
-        let bank = usize::from(self.play_notes[track].load(ORDER));
-        usize::from(self.lengths[bank][track].load(ORDER))
+    pub(crate) fn playing_length(&self, section: usize, track: usize) -> usize {
+        if self.plays_spare(section, track) {
+            return usize::from(self.spare_lengths[track].load(ORDER));
+        }
+        usize::from(self.lengths[section][track].load(ORDER))
+    }
+
+    fn plays_spare(&self, section: usize, track: usize) -> bool {
+        self.spare_section[track].load(Ordering::Acquire) == section as u8
     }
 
     /// What a handover that is landing brings: a track's parameter, or a
@@ -985,6 +1167,7 @@ impl Controls {
                 slot.bar.store(NEXT_BAR, ORDER);
                 slot.restart.store(false, ORDER);
                 slot.landed_count.store(NOT_ON_A_BAR, ORDER);
+                slot.section.store(0, ORDER);
                 return Some(HandoverId::new(taken, index));
             }
         }
@@ -1013,14 +1196,14 @@ impl Controls {
             return false;
         }
         slot.tracks.fetch_or(bit, ORDER);
-        let spare = 1 - self.bank(track);
-        for step in 0..MAX_STEPS {
-            self.store_notes(spare, track, step, &[]);
+        for slots in &self.spare_notes[track] {
+            store_slots(slots, &[]);
         }
+        self.spare_lengths[track].store(length.min(MAX_STEPS) as u8, ORDER);
+        let spare = 1 - self.bank(track);
         for param in 0..TRACK_TABLE[track].kind.specs().len() {
             self.track_params[spare][track][param].set(track_default(track, param));
         }
-        self.lengths[spare][track].store(length.min(MAX_STEPS) as u8, ORDER);
         true
     }
 
@@ -1030,7 +1213,7 @@ impl Controls {
         if !self.in_handover(id, track) || step >= MAX_STEPS {
             return false;
         }
-        self.store_notes(1 - self.bank(track), track, step, notes);
+        store_slots(&self.spare_notes[track][step], notes);
         true
     }
 
@@ -1100,12 +1283,26 @@ impl Controls {
     /// stops, a handover lands at once. False if the handover is not being
     /// written.
     pub fn queue_handover(&self, id: HandoverId, bar: Option<u64>, restart: bool) -> bool {
+        self.queue_handover_in(id, bar, restart, 0)
+    }
+
+    /// The same for a song of sections: it lands in the section playing on
+    /// its bar line, or in `section` (the one being worked on) if it lands
+    /// at once, while the transport is stopped.
+    pub fn queue_handover_in(
+        &self,
+        id: HandoverId,
+        bar: Option<u64>,
+        restart: bool,
+        section: usize,
+    ) -> bool {
         let Some(slot) = self.filling(id) else {
             return false;
         };
         let bar = bar.map_or(NEXT_BAR, |bar| i64::try_from(bar).unwrap_or(i64::MAX));
         slot.bar.store(bar, ORDER);
         slot.restart.store(restart, ORDER);
+        slot.section.store(section.min(SECTIONS - 1) as u8, ORDER);
         slot.advance(id.generation(), Stage::Filling, Stage::Queued)
     }
 
@@ -1127,6 +1324,7 @@ impl Controls {
                 HandoverState::Landed {
                     count: (count != NOT_ON_A_BAR).then_some(count),
                     frame: slot.landed_frame.load(ORDER),
+                    section: usize::from(slot.section.load(ORDER)),
                 }
             }
             Stage::Empty | Stage::Cancelled => HandoverState::Gone,
@@ -1146,6 +1344,20 @@ impl Controls {
         let tracks = slot.tracks.load(ORDER);
         let globals = slot.globals.load(ORDER);
         for track in bits(u64::from(tracks), TRACKS) {
+            // What it brought becomes the section's own pattern; the engine
+            // plays the spare until it is all there.
+            let section = usize::from(self.spare_section[track].load(Ordering::Acquire));
+            if section < SECTIONS {
+                let spare = &self.spare_notes[track];
+                for (own, brought) in self.notes[section][track].iter().zip(spare) {
+                    for (own, brought) in own.iter().zip(brought) {
+                        own.store(brought.load(ORDER), ORDER);
+                    }
+                }
+                let length = self.spare_lengths[track].load(ORDER);
+                self.lengths[section][track].store(length, ORDER);
+                self.spare_section[track].store(NO_SECTION, Ordering::Release);
+            }
             self.write[track].store(1 - self.write[track].load(ORDER), ORDER);
         }
         for param in bits(globals, GlobalParam::COUNT) {
@@ -1210,14 +1422,23 @@ impl Controls {
     }
 
     /// The engine reads the bar line's step: the handover's notes and
-    /// lengths play from now on. False if it was called off.
-    pub(crate) fn land_notes(&self, slot: usize, taken: u64) -> bool {
+    /// lengths play from now on, in `section` (`None`: the one it was asked
+    /// for, as it lands at once). False if it was called off.
+    pub(crate) fn land_notes(&self, slot: usize, taken: u64, section: Option<usize>) -> bool {
         let handover = &self.handovers[slot];
         if !handover.advance(taken, Stage::Adopted, Stage::Read) {
             return false;
         }
+        let section = match section {
+            Some(section) => {
+                let section = section.min(SECTIONS - 1) as u8;
+                handover.section.store(section, ORDER);
+                section
+            }
+            None => handover.section.load(ORDER),
+        };
         for track in bits(u64::from(handover.tracks.load(ORDER)), TRACKS) {
-            self.play_notes[track].store(1 - self.write[track].load(ORDER), ORDER);
+            self.spare_section[track].store(section, Ordering::Release);
         }
         true
     }
@@ -1245,7 +1466,7 @@ impl Controls {
         }
         // Called off: back to what played before it.
         for track in bits(u64::from(tracks), TRACKS) {
-            self.play_notes[track].store(self.write[track].load(ORDER), ORDER);
+            self.spare_section[track].store(NO_SECTION, Ordering::Release);
             self.play_params[track].store(self.write[track].load(ORDER), ORDER);
         }
         for param in bits(globals, GlobalParam::COUNT) {
@@ -1361,6 +1582,7 @@ impl Controls {
             per_step: 1.0,
             tempo: self.global(GlobalParam::Tempo),
             top: 0,
+            song_top: 0,
             change: None,
             restart: None,
         });
@@ -1417,6 +1639,11 @@ impl Controls {
             bar: step.unwrap_or(0) / STEPS_PER_BAR,
             count: step.and((count != u64::MAX).then_some(count)),
             following: self.following.load(ORDER),
+            entry: usize::try_from(self.entry.load(ORDER)).ok(),
+            section: usize::try_from(self.section.load(ORDER)).ok(),
+            section_step: usize::try_from(self.section_step.load(ORDER)).ok(),
+            place: Some(self.place.load(ORDER)).filter(|place| *place != u64::MAX),
+            ended: self.ended.load(ORDER),
             beat_phase: self.beat_phase.get(),
             levels: std::array::from_fn(|track| self.levels[track].take()),
             notes: std::array::from_fn(|track| {
@@ -1461,6 +1688,12 @@ impl Controls {
             .store(state.step.map_or(NO_STEP, |step| step as i32), ORDER);
         self.count.store(state.count.unwrap_or(u64::MAX), ORDER);
         self.following.store(state.following, ORDER);
+        let index = |value: Option<usize>| value.map_or(NO_STEP, |value| value as i32);
+        self.entry.store(index(state.entry), ORDER);
+        self.section.store(index(state.section), ORDER);
+        self.section_step.store(index(state.section_step), ORDER);
+        self.place.store(state.place.unwrap_or(u64::MAX), ORDER);
+        self.ended.store(state.ended, ORDER);
         self.beat_phase.set(state.beat_phase);
         for track in 0..TRACKS {
             self.levels[track].write(state.levels[track]);
@@ -1484,6 +1717,12 @@ impl Controls {
         self.block_frames
             .store(u32::try_from(state.frames).unwrap_or(u32::MAX), ORDER);
     }
+}
+
+fn empty_notes() -> SectionNotes {
+    std::array::from_fn(|_| {
+        std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(EMPTY_SLOT)))
+    })
 }
 
 fn track_spec(track: usize, param: usize) -> Option<&'static crate::params::ParamSpec> {
@@ -1514,6 +1753,11 @@ pub fn track_param_index(track: usize, name: &str) -> Option<usize> {
 pub(crate) struct Published {
     pub step: Option<usize>,
     pub count: Option<u64>,
+    pub entry: Option<usize>,
+    pub section: Option<usize>,
+    pub section_step: Option<usize>,
+    pub place: Option<u64>,
+    pub ended: bool,
     pub following: bool,
     pub beat_phase: f32,
     pub levels: [f32; TRACKS],

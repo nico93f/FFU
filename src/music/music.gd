@@ -45,6 +45,17 @@ extends Node
 ## can play another's song through that one's engine (`share`): the studio,
 ## given the party's song, rests its own engine and is the party's until
 ## something is changed in it (`own`).
+##
+## A song can be sections played in order (`Song.sections`,
+## `Song.arrangement`; see docs/specs/11-song-structure.md, "As built by
+## package A"). The engine plays every section's patterns, mutes and changes
+## over time exactly where they fall; this publishes where the song is (the
+## entry of the arrangement, `song.section`, `section_bar`, `song_bar`) and
+## keeps `song.section` on the section heard, so that whatever edits the
+## song's tracks edits the section playing (or, while stopped, the one
+## chosen: `choose_section`). At its end the song goes round from its top,
+## or with `goes_round` off ends (`song_ended`). It can jump to an entry
+## (`jump_to`), or hold the one playing (`holds_section`).
 
 ## The playhead reached a new step, as heard.
 signal step_started(step: int)
@@ -68,6 +79,14 @@ signal chords_changed
 signal part_changed(track: int)
 ## It began or stopped playing another player's song (`shares`).
 signal shared_changed
+## A song of sections moved on to an entry of its arrangement, as heard (or,
+## while stopped, one was chosen): `song.section` is now `section`, and the
+## tracks show its patterns.
+signal section_started(entry: int, section: int)
+## A song of sections that does not go round (`goes_round`) played its last
+## entry, as heard. Unless something loads another song meanwhile (the
+## party goes on to the next), the loop is stopped after this.
+signal song_ended
 
 ## The song the game starts with.
 const DEFAULT_SONG: String = "res://songs/lofi.json"
@@ -114,6 +133,8 @@ class Take:
 	var due_at: float
 	## In steps. 0 while the key is still down.
 	var length: int = 0
+	## The section it was played in.
+	var section: int = 0
 
 
 ## A roll that is being held.
@@ -200,6 +221,33 @@ var resting: bool = false:
 		if on != resting:
 			resting = on
 			_rest_engine(on)
+## Where a song of sections is, as heard: the entry of its arrangement
+## (`song.section` is its section), how many steps and bars into the entry,
+## and how many from the song's top. A song of one loop is always in entry
+## 0, and its places are the loop's. While stopped, the start of the entry.
+var entry: int = 0
+var section_step: int = 0
+var section_bar: int = 0
+var song_place: int = 0
+var song_bar: int = 0
+## A song that does not go round has played to its end (`song_ended`):
+## until it starts again.
+var ended: bool = false
+## Whether a song of sections goes round from its top after its last entry
+## (the studio's do), or ends there (the party's will, to go on to the next
+## song). A song of one loop always goes round.
+var goes_round: bool = true:
+	set(on):
+		goes_round = on
+		if _stream != null:
+			_stream.set_ends(not on)
+## While on, the entry playing goes round by itself instead of moving on:
+## for working on a section, or holding one at a party.
+var holds_section: bool = false:
+	set(on):
+		holds_section = on
+		if _stream != null:
+			_stream.set_holds(on)
 ## What the laptop's whole-song effects are doing, as heard, by name: see
 ## `deck()`.
 var _deck: Dictionary[StringName, float] = {}
@@ -253,6 +301,11 @@ var _wake_skips: bool = true
 ## player shared with, by this one.
 var _lanes_lent: Dictionary[int, bool] = {}
 var _fill_lent: bool = false
+## Showing another section, which is not an edit.
+var _switching: bool = false
+## The entry the song starts from when the loop starts, asked for while it
+## was stopped (`jump_to`), or -1 for its top.
+var _start_entry: int = -1
 
 
 func _ready() -> void:
@@ -385,6 +438,12 @@ func set_playing(on: bool) -> void:
 	var starting: bool = on and not _stream.is_playing()
 	if starting:
 		_stream.set_seed(randi())
+		ended = false
+		# It starts at its top, or where a jump asked for while stopped says:
+		# the instruments show that section from now.
+		var first: int = _start_entry if _start_entry >= 0 else 0
+		_start_entry = -1
+		_arrive(first, song.arrangement[mini(first, song.arrangement.size() - 1)])
 	playing = on
 	# With the mixer held, a stream that follows this one (`lead`) cannot be
 	# mixed between hearing of the start and this stream starting.
@@ -621,7 +680,7 @@ func clear_tracks(tracks: Array[int]) -> void:
 		if _has_track(track):
 			var had_part: bool = song.tracks[track].chord_part != null
 			song.tracks[track].clear()
-			_stream.clear_track(track)
+			_stream.clear_section_track(song.section, track)
 			cleared = true
 			if had_part:
 				part_changed.emit(track)
@@ -673,12 +732,23 @@ func track_bar(track: int) -> int:
 ## Change the key. It changes what is highlighted, what the chord helper
 ## builds, and the song's chords (degrees of the key: chord 2 of C major is
 ## Dm, of A minor Bdim), so the tracks that follow chords (`set_part`) are
-## written again for them. Other notes stay where they are.
+## written again for them, in every section. Other notes stay where they
+## are.
 func set_key(root: int, scale: String) -> void:
 	if not SongKey.SCALES.has(scale):
 		_warn('there is no scale "%s"' % scale)
 		return
 	song.key = SongKey.new(root, scale)
+	# Every section's parts follow the key: the others' are written again
+	# quietly, the one shown with word of it.
+	var shown: int = song.section
+	for index: int in song.sections.size():
+		if index != shown:
+			song.section = index
+			for track: int in song.tracks.size():
+				if follows(track):
+					_write_part(track)
+	song.section = shown
 	_write_parts(false)
 	chords_changed.emit()
 	song_changed.emit()
@@ -687,9 +757,10 @@ func set_key(root: int, scale: String) -> void:
 # --- the song's chords, and the parts that follow them ---
 
 
-## Give the song a new chord progression: one to four bars, a chord a bar
-## (`Progression`, degrees of the key). Every chord part that follows the
-## song's chords is written again at once, so the change is heard where it
+## Give the section the song is on a new chord progression: one to four
+## bars, a chord a bar (`Progression`, degrees of the key). Every chord part
+## of the section that follows its chords is written again at once, so the
+## change is heard where it
 ## falls: a bar further on when it comes round, the bar playing for the rest
 ## of it (its notes still sounding ring on to their end). Then
 ## `chords_changed`.
@@ -812,6 +883,280 @@ func _plain(track: int) -> void:
 	if part != null and part.following:
 		part.following = false
 		part_changed.emit(track)
+
+
+# --- a song of sections ---
+
+
+## The name of the section the song is on.
+func section_name() -> String:
+	return song.current().name
+
+
+## How many bars the section the song is on plays for (a loop shorter than
+## a bar counts as one).
+func section_bars() -> int:
+	return maxi(ceili(song.current().length_in_bars()), 1)
+
+
+## How long the song is from its top to its end: in bars (rounded up), and
+## in seconds at its tempo.
+func song_bars() -> int:
+	return ceili(song.total_bars())
+
+
+func song_seconds() -> float:
+	return song.seconds()
+
+
+## Moves the song to the top of an entry of its arrangement: on the next bar
+## line of the section playing, or with `at_once` from the next step, at the
+## same place in its first bar (so that the beat goes on). Asked for while
+## the loop is stopped, it is where the song starts, and its section is
+## shown at once. `section_started` says when it is heard. Nothing for a song
+## of one loop.
+func jump_to(at_entry: int, at_once: bool = false) -> void:
+	if at_entry < 0 or at_entry >= song.arrangement.size():
+		_warn("the song has no entry %d" % at_entry)
+		return
+	if shares != null and not _syncing:
+		own()
+	_stream.jump(at_entry, at_once)
+	if not playing or not _stream.is_playing():
+		_start_entry = at_entry
+		_arrive(at_entry, song.arrangement[at_entry])
+		song_place = song.entry_start(at_entry)
+		song_bar = song_place / Song.STEPS_PER_BAR
+
+
+## While the loop is stopped: shows section `index` to the instruments,
+## which then edit it (what the studio's laptop chooses). It does not move
+## where the song starts (`jump_to` does). False while it plays, when the
+## instruments edit the section heard.
+func choose_section(index: int) -> bool:
+	if index < 0 or index >= song.sections.size():
+		return false
+	if playing and _live.is_playing():
+		return false
+	_arrive(maxi(song.entry_of(index), 0), index)
+	return true
+
+
+## Plays the sections in this order (indices into `song.sections`, a
+## section as often as wanted, at most `Song.MOST_ENTRIES`). Sections not
+## listed are kept, and not played. Heard from the next step the engine
+## reads, where the song is.
+func set_arrangement(entries: PackedInt32Array) -> void:
+	var kept: PackedInt32Array = PackedInt32Array()
+	for index: int in entries:
+		if index >= 0 and index < song.sections.size() and kept.size() < Song.MOST_ENTRIES:
+			kept.append(index)
+	if kept.is_empty():
+		_warn("an arrangement plays at least one section")
+		return
+	song.arrangement = kept
+	_edit_structure()
+
+
+## A new section: empty (every track one bar long), or a copy of section
+## `copy_of`, `bars` long (0: as long as its loop), called `wanted` or with a
+## number after it (`Song.unique_name`). Put into the arrangement at entry
+## `at_entry`, or at its end with -1. Returns its index in `song.sections`,
+## or -1 if the song has `Song.MOST_SECTIONS`.
+func add_section(wanted: String, bars: int = 0, copy_of: int = -1, at_entry: int = -1) -> int:
+	var index: int = song.add_section(wanted, bars, copy_of)
+	if index < 0:
+		_warn("a song has at most %d sections" % Song.MOST_SECTIONS)
+		return -1
+	var shown: int = song.section
+	song.section = index
+	_push_patterns()
+	song.section = shown
+	if song.arrangement.size() < Song.MOST_ENTRIES:
+		var at: int = (
+			song.arrangement.size() if at_entry < 0 else mini(at_entry, song.arrangement.size())
+		)
+		song.arrangement.insert(at, index)
+	_edit_structure()
+	return index
+
+
+## Takes a section away, with its entries in the arrangement: the sections
+## after it move down by one. The last one stays. Returns whether it went.
+func remove_section(index: int) -> bool:
+	var showing: bool = index == song.section
+	if not song.remove_section(index):
+		return false
+	# The engine keeps sections by index: every one from here is told again.
+	var shown: int = song.section
+	for section_index: int in range(index, song.sections.size()):
+		song.section = section_index
+		_push_patterns()
+	song.section = shown
+	entry = clampi(song.entry_of(song.section), 0, song.arrangement.size() - 1)
+	_edit_structure()
+	if showing:
+		_switching = true
+		chords_changed.emit()
+		_switching = false
+	return true
+
+
+## Gives a section another name (in capitals, made its own: "DROP 2").
+## Returns the name it got.
+func rename_section(index: int, wanted: String) -> String:
+	if index < 0 or index >= song.sections.size():
+		return ""
+	song.sections[index].name = song.unique_name(wanted, index)
+	_edit_structure()
+	return song.sections[index].name
+
+
+## How many bars a section plays for (0: as long as its loop), at most
+## `Section.MOST_BARS`. Its loop repeats over them.
+func set_section_bars(index: int, bars: int) -> void:
+	if index < 0 or index >= song.sections.size():
+		return
+	song.sections[index].bars = clampi(bars, 0, Section.MOST_BARS)
+	_edit_structure()
+
+
+## Mutes a track on a bar of a section (from 0), or lets it play there: from
+## the sample of the bar line no note of it that starts in the bar plays,
+## and what still rings fades out at once.
+func set_bar_mute(index: int, track: int, at_bar: int, on: bool) -> void:
+	if index < 0 or index >= song.sections.size() or not _has_track(track):
+		return
+	song.sections[index].set_muted(track, at_bar, on)
+	_edit_structure()
+
+
+## A section's changes over time, in place of what it had (`Section.set_at`
+## and `Section.sweep` make them). Each is checked against its parameter
+## and kept inside its range. False, warned, and nothing changed if one
+## names a parameter that cannot change over time, or there are more than
+## `Section.MOST_CHANGES`.
+func set_changes(index: int, changes: Array[Section.Change]) -> bool:
+	if index < 0 or index >= song.sections.size():
+		return false
+	if changes.size() > Section.MOST_CHANGES:
+		_warn("a section has at most %d changes" % Section.MOST_CHANGES)
+		return false
+	var kept: Array[Section.Change] = []
+	for change: Section.Change in changes:
+		var fitted: Section.Change = _fit_change(change)
+		if fitted == null:
+			return false
+		kept.append(fitted)
+	song.sections[index].changes = kept
+	_edit_structure()
+	return true
+
+
+## One more change over time for a section. False, and warned, as
+## `set_changes`.
+func add_change(index: int, change: Section.Change) -> bool:
+	if index < 0 or index >= song.sections.size():
+		return false
+	var changes: Array[Section.Change] = song.sections[index].changes.duplicate()
+	changes.append(change)
+	return set_changes(index, changes)
+
+
+## A copy of a change, its values inside its parameter's range; null, with a
+## warning, if its parameter cannot change over time.
+func _fit_change(change: Section.Change) -> Section.Change:
+	var info: Dictionary = param_info(change.param, change.track if change.track >= 0 else GLOBAL)
+	var fixed: bool = change.param in Section.FIXED if change.track < 0 else change.param == MUTE
+	if info.is_empty() or fixed:
+		var where: String = "the song" if change.track < 0 else "track %d" % change.track
+		_warn('%s: "%s" cannot change over time' % [where, change.param])
+		return null
+	var fitted: Section.Change = change.copy()
+	fitted.from = Param.fit(info, change.from)
+	fitted.to = Param.fit(info, change.to)
+	fitted.bar = maxf(change.bar, 0.0)
+	fitted.bars = maxf(change.bars, 0.0)
+	return fitted
+
+
+## The arrangement, a section's bars, mutes or changes have changed: the
+## engine is told, and whoever listens.
+func _edit_structure() -> void:
+	_push_structure()
+	song_changed.emit()
+
+
+## Tells the engine the song's arrangement, and every section's bars, mutes
+## and changes over time: none at all for a song of one loop, which plays
+## as a loop.
+func _push_structure() -> void:
+	if song.is_plain():
+		_stream.set_arrangement(PackedInt32Array())
+		return
+	for index: int in song.sections.size():
+		var here: Section = song.sections[index]
+		_stream.set_section_bars(index, here.bars)
+		for track: int in song.tracks.size():
+			_stream.set_bar_mutes(index, track, here.mutes[track])
+		_push_changes(index)
+	_stream.set_arrangement(song.arrangement)
+
+
+func _push_changes(index: int) -> void:
+	var tracks: PackedInt32Array = PackedInt32Array()
+	var params: PackedStringArray = PackedStringArray()
+	var starts: PackedFloat32Array = PackedFloat32Array()
+	var spans: PackedFloat32Array = PackedFloat32Array()
+	var froms: PackedFloat32Array = PackedFloat32Array()
+	var tos: PackedFloat32Array = PackedFloat32Array()
+	for change: Section.Change in song.sections[index].changes:
+		var fitted: Section.Change = _fit_change(change)
+		if fitted == null:
+			continue
+		tracks.append(fitted.track)
+		params.append(fitted.param)
+		starts.append(fitted.bar * Song.STEPS_PER_BAR)
+		spans.append(fitted.bars * Song.STEPS_PER_BAR)
+		froms.append(fitted.from)
+		tos.append(fitted.to)
+	if not _stream.set_changes(index, tracks, params, starts, spans, froms, tos):
+		_warn("section %d: the engine refused its changes" % index)
+
+
+## The song is on another entry of its arrangement (heard, or chosen while
+## stopped): its section is shown.
+func _arrive(at_entry: int, at_section: int) -> void:
+	var moved: bool = at_entry != entry or at_section != song.section
+	entry = at_entry
+	_show_section(at_section)
+	if moved:
+		section_started.emit(entry, at_section)
+
+
+## The tracks show another section's patterns: what follows the song's notes
+## and chords hears of it, as of any change, but it is not an edit.
+func _show_section(index: int) -> void:
+	if index == song.section or index < 0 or index >= song.sections.size():
+		return
+	song.section = index
+	_switching = true
+	for track: int in song.tracks.size():
+		if not song.tracks[track].is_drum():
+			part_changed.emit(track)
+	chords_changed.emit()
+	song_changed.emit()
+	_switching = false
+
+
+## A song that does not go round has been heard ending.
+func _end() -> void:
+	ended = true
+	var was: Song = song
+	song_ended.emit()
+	# Unless something went on to another song meanwhile.
+	if song == was and ended and playing and shares == null:
+		set_playing(false)
 
 
 # --- parameters ---
@@ -1020,6 +1365,13 @@ func load_song(new_song: Song) -> void:
 		_stop_sharing(false)
 	song = new_song
 	selected = clampi(selected, 0, song.tracks.size() - 1)
+	entry = maxi(song.entry_of(song.section), 0)
+	ended = false
+	_start_entry = -1
+	section_step = 0
+	section_bar = 0
+	song_place = song.entry_start(entry)
+	song_bar = song_place / Song.STEPS_PER_BAR
 	for message: String in song.warnings:
 		_warn(message)
 	_takes.clear()
@@ -1164,6 +1516,9 @@ func _hand_back(leader: SongPlayer) -> void:
 
 
 func _on_song_changed() -> void:
+	# Another section shown is not a change to the song.
+	if _switching:
+		return
 	revision += 1
 	if shares != null and not _syncing:
 		own()
@@ -1195,6 +1550,7 @@ func _rest_engine(on: bool) -> void:
 	var into: float = _heard_place(now) - step if playing else 0.0
 	var count: int = _count if playing else 0
 	_rest.begin(count, into, step, now, _frames_rendered(), song.tracks.size())
+	_rest.song_top = count - (song_place if playing else song.entry_start(entry))
 	_waking = false
 	_joining = false
 	_player.stream_paused = true
@@ -1210,6 +1566,13 @@ func _wake(leader: SongPlayer, skips: bool) -> void:
 	var now: float = _now()
 	var frames: int = _frames_rendered()
 	var at: float = _rest.song_place(now, song.tempo, playing, song.length)
+	if leader != null:
+		# Where the one it took the song from is: its entry and section too.
+		if leader.entry < song.arrangement.size() and leader.song.section < song.sections.size():
+			_arrive(leader.entry, leader.song.section)
+	elif not song.is_plain() and playing:
+		var counted: float = _rest.place(now, song.tempo, true)
+		at = maxi(_rest_step(floori(counted)), 0) + (counted - floorf(counted))
 	_woke_at = frames
 	_waking = true
 	_mirror = leader
@@ -1272,12 +1635,31 @@ func _publish_from(other: SongPlayer) -> void:
 	_published_at = other._published_at
 	if shares != null:
 		playing = other.playing
+	var other_section: int = other.song.section
+	if other_section < song.sections.size() and other.entry < song.arrangement.size():
+		if other.entry != entry or other_section != song.section:
+			_arrive(other.entry, other_section)
+	section_step = other.section_step
+	section_bar = other.section_bar
+	song_place = other.song_place
+	song_bar = other.song_bar
+	if other.ended and not ended:
+		ended = true
+		song_ended.emit()
+	ended = other.ended
 	_publish_step(other.step if other.step < song.length else 0)
 
 
 ## Publish the song as data at the place the clock says (`SongRest`).
 func _publish_resting(now: float) -> void:
-	var heard: int = _rest.advance(self, now)
+	var step_of: Callable = Callable() if song.is_plain() else _rest_step
+	var heard: int = _rest.advance(self, now, step_of)
+	if heard < 0:
+		# A song that does not go round, at its end.
+		heard = 0
+		if playing and not ended:
+			_end()
+			return
 	_levels = _rest.levels
 	_notes = _rest.notes
 	_voices = _rest.voices
@@ -1297,7 +1679,32 @@ func _publish_resting(now: float) -> void:
 	bar = heard / Song.STEPS_PER_BAR
 	var beat: int = (heard % Song.STEPS_PER_BAR) / Song.STEPS_PER_BEAT
 	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)
+	if song.is_plain():
+		section_step = heard
+		song_place = heard
+	section_bar = section_step / Song.STEPS_PER_BAR
+	song_bar = song_place / Song.STEPS_PER_BAR
 	_publish_step(heard)
+
+
+## For a song of sections resting: the step of its section's loop that step
+## `count` (since the transport started) plays, moving the song on to the
+## entry it falls in; -1 past the end of a song that does not go round.
+func _rest_step(count: int) -> int:
+	var place: int = count - _rest.song_top
+	var total: int = maxi(song.total_steps(), 1)
+	if place >= total:
+		if not goes_round:
+			return -1
+		place = posmod(place, total)
+	var at: Vector3i = song.locate(maxi(place, 0))
+	if at.x < 0:
+		return -1
+	if at.x != entry or at.y != song.section:
+		_arrive(at.x, at.y)
+	section_step = at.z
+	song_place = place
+	return at.z % maxi(song.length, 1)
 
 
 func _publish_step(heard: int) -> void:
@@ -1330,7 +1737,10 @@ func _publish_step(heard: int) -> void:
 ##
 ## A new part comes in where the song is: a four-bar part handed over on the
 ## song's third bar starts on its own third bar, unless `restart`. The notes
-## the old part was holding end on the bar line.
+## the old part was holding end on the bar line. In a song of sections it
+## comes into the section playing on its bar line (into the one shown, if it
+## lands at once): that section's patterns are replaced, and the sound,
+## which is the song's, everywhere.
 ##
 ## Until it is heard taking over, `song` keeps what is playing, and edits to
 ## those tracks are heard as usual until the bar line, then replaced; edits
@@ -1363,7 +1773,7 @@ func hand_over(
 			_handovers.drop(flight)
 			_warn('"%s" cannot be handed over now' % setting)
 			return -1
-	_handovers.queue(flight, at_bar, restart)
+	_handovers.queue(flight, at_bar, restart, song.section)
 	return flight.id
 
 
@@ -1439,10 +1849,14 @@ func _hand_over_setting(flight: Handovers.Flight, source: Song, setting: String)
 	return _handovers.add_global(flight, setting, Param.fit(info, value))
 
 
-## A handover has been heard taking over: the song is what it brought.
+## A handover has been heard taking over: the song is what it brought, in
+## the section it came into.
 func _take(flight: Handovers.Flight) -> void:
+	var into: int = clampi(flight.section, 0, song.sections.size() - 1)
 	for index: int in flight.tracks.size():
-		song.tracks[flight.tracks[index]].take(flight.copies[index])
+		var track: int = flight.tracks[index]
+		song.tracks[track].take_sound(flight.copies[index])
+		song.sections[into].patterns[track].take(flight.copies[index].pattern)
 	song.update_length()
 	for setting: String in flight.settings:
 		match setting:
@@ -1511,12 +1925,8 @@ func _push_song() -> void:
 	_stream.reset()
 	song.tempo = _load_value(_globals["tempo"], song.tempo, "song")
 	song.swing = _load_value(_globals["swing"], song.swing, "song")
-	for track: Track in song.tracks:
-		track.length = int(_load_value(_globals["length"], track.length, track.id))
-	song.update_length()
 	_stream.set_global("tempo", song.tempo)
 	_stream.set_global("swing", song.swing)
-	_push_lengths()
 	_load_params(song.params, _globals, "song")
 	for param: String in song.params:
 		_stream.set_global(param, song.params[param])
@@ -1525,8 +1935,28 @@ func _push_song() -> void:
 		_load_params(track.params, _track_params[index], track.id)
 		for param: String in track.params:
 			_stream.set_track_param(index, param, track.params[param])
-		_push_notes(index)
+	# Every section's patterns, and back to the one shown.
+	var shown: int = song.section
+	for section_index: int in song.sections.size():
+		song.section = section_index
+		_push_patterns()
+	song.section = shown
+	_push_lengths()
+	_push_structure()
+	_stream.set_ends(not goes_round)
+	_stream.set_holds(holds_section)
 	_push_mutes()
+
+
+## Gives the engine the patterns of the section shown: every track's notes
+## and length.
+func _push_patterns() -> void:
+	for track: Track in song.tracks:
+		track.length = int(_load_value(_globals["length"], track.length, track.id))
+	song.update_length()
+	_push_lengths()
+	for index: int in song.tracks.size():
+		_push_notes(index)
 
 
 ## Tell the engine whether a track is to be heard: its own mute, and solo.
@@ -1567,12 +1997,13 @@ func _load_value(info: Dictionary, value: float, where: String) -> float:
 	return fitted
 
 
-## Give the engine every track's length, and the song's (the longest), which
-## the engine needs for none of them but keeps in step.
+## Give the engine every track's length in the section shown, and the
+## song's (the longest), which the engine needs for none of them but keeps
+## in step.
 func _push_lengths() -> void:
 	_stream.set_global("length", song.length)
 	for index: int in song.tracks.size():
-		_stream.set_track_length(index, song.tracks[index].length)
+		_stream.set_section_length(song.section, index, song.tracks[index].length)
 
 
 ## Make one track `steps` long, filling what is new by repeating what was
@@ -1591,9 +2022,9 @@ func _resize(index: int, steps: int, repeat: bool) -> void:
 	_push_notes(index)
 
 
-## Give the engine every note of a track.
+## Give the engine every note of a track, in the section shown.
 func _push_notes(track: int) -> void:
-	_stream.clear_track(track)
+	_stream.clear_section_track(song.section, track)
 	var last: int = -1
 	for note: Note in song.tracks[track].notes:
 		if note.step != last:
@@ -1601,13 +2032,22 @@ func _push_notes(track: int) -> void:
 			_push_step(track, last)
 
 
-## Give the engine the notes that start on one step of a track.
+## Give the engine the notes that start on one step of a track, in the
+## section shown.
 func _push_step(track: int, at_step: int) -> void:
 	var arrays: Array[PackedInt32Array] = Handovers.note_fields(
 		song.tracks[track].notes_at(at_step)
 	)
-	_stream.set_step_notes(
-		track, at_step, arrays[0], arrays[1], arrays[2], arrays[3], arrays[4], arrays[5]
+	_stream.set_section_notes(
+		song.section,
+		track,
+		at_step,
+		arrays[0],
+		arrays[1],
+		arrays[2],
+		arrays[3],
+		arrays[4],
+		arrays[5]
 	)
 
 
@@ -1636,6 +2076,7 @@ func _begin_take(track: int, midi_pitch: int, velocity: int, length: int) -> voi
 	take.pitch = midi_pitch
 	take.velocity = velocity
 	take.step = posmod(nearest, song.tracks[track].length)
+	take.section = song.section
 	take.pressed_at = now
 	take.due_at = now + maxf(ahead, 0.0) * _step_seconds() + RECORD_MARGIN
 	take.length = length
@@ -1674,7 +2115,7 @@ func _write_takes(now: float) -> void:
 	for take: Take in _takes.duplicate():
 		if take.length > 0 and now >= take.due_at:
 			_takes.erase(take)
-			put_note(take.track, take.step, take.pitch, take.velocity, take.length)
+			_put_take(take)
 
 
 ## Write every recorded note now, as long as it has been held so far.
@@ -1683,8 +2124,35 @@ func _finish_takes() -> void:
 	for take: Take in _takes:
 		if take.length == 0:
 			take.length = _steps_held(take, now)
-		put_note(take.track, take.step, take.pitch, take.velocity, take.length)
+		_put_take(take)
 	_takes.clear()
+
+
+## Writes a recorded note into the section it was played in: one played at
+## the end of a section that has gone by goes there, not into the next.
+func _put_take(take: Take) -> void:
+	if take.section == song.section or take.section >= song.sections.size():
+		put_note(take.track, take.step, take.pitch, take.velocity, take.length)
+		return
+	var pattern: TrackPattern = song.sections[take.section].patterns[take.track]
+	var note: Note = Note.new(take.step, take.pitch, take.velocity, take.length)
+	if take.step >= pattern.length or pattern.put(note) == null:
+		return
+	if pattern.chord_part != null:
+		pattern.chord_part.following = false
+	var arrays: Array[PackedInt32Array] = Handovers.note_fields(pattern.notes_at(take.step))
+	_stream.set_section_notes(
+		take.section,
+		take.track,
+		take.step,
+		arrays[0],
+		arrays[1],
+		arrays[2],
+		arrays[3],
+		arrays[4],
+		arrays[5]
+	)
+	song_changed.emit()
 
 
 ## How many hits of a roll at the current rate go into one step when it is
@@ -1780,7 +2248,30 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 		_levels[index] = clampf(loudest[index] / _ceilings[index], 0.0, 1.0)
 	_notes = state["notes"]
 	_voices = state["voices"]
+	_publish_sections(state, engine_step >= 0)
 	if new_step != step:
 		step = new_step
 		if engine_step >= 0:
 			step_started.emit(step)
+	if state.get("ended", false) and not ended:
+		_end()
+
+
+## Where a song of sections is, as the engine reports it (`playing`: a step
+## is sounding); the section heard is shown.
+func _publish_sections(state: Dictionary, sounding: bool) -> void:
+	var heard_entry: int = state.get("entry", -1)
+	var heard_section: int = state.get("section", -1)
+	if heard_entry >= 0 and heard_section >= 0 and heard_section < song.sections.size():
+		if heard_entry != entry or heard_section != song.section:
+			_arrive(heard_entry, heard_section)
+		section_step = state["section_step"]
+		song_place = state["place"]
+	elif sounding:
+		section_step = maxi(state["step"], 0)
+		song_place = section_step
+	else:
+		section_step = 0
+		song_place = song.entry_start(entry)
+	section_bar = section_step / Song.STEPS_PER_BAR
+	song_bar = song_place / Song.STEPS_PER_BAR

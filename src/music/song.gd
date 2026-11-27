@@ -1,3 +1,6 @@
+# gdlint: disable=max-public-methods
+# (The song is the model the whole game reads, and now its sections too:
+# what can live on its own does, in `Section`, `Track` and `TrackPattern`.)
 class_name Song
 extends RefCounted
 ## The song as data: tempo, swing, length, key, the engine parameters it sets,
@@ -11,12 +14,27 @@ extends RefCounted
 ## the engine's own description (`layout()`), not from a list here: a track
 ## added to the engine is a track in every song.
 ##
+## A song is sections (`Section`) played in the order of its arrangement:
+## each with a pattern for every track, its own chords, a length in bars,
+## mutes on bars and changes over time. The tracks (`tracks`) have the
+## song's sound and show the patterns of the section the song is on
+## (`section`): `song.tracks[i].notes` are that section's. A song of one
+## loop is one section that goes round, and is written as it always was
+## (format 1); a song of sections is written as format 2 (see
+## docs/specs/11-song-structure.md, "As built by package A").
+##
 ## This is the model. The audio engine only plays it. Reading is free; the
 ## running song (`Music.song`) is changed through `Music`, which also tells
 ## the engine. A song that is not loaded yet can be built or changed directly
 ## and then handed to `Music.load_song`.
 
+## The format of a song of one loop, and of a song of sections.
 const FORMAT: int = 1
+const FORMAT_SECTIONS: int = 2
+## The most sections a song has, and entries an arrangement has: the
+## engine's.
+const MOST_SECTIONS: int = 16
+const MOST_ENTRIES: int = 128
 const STEPS_PER_BEAT: int = 4
 const STEPS_PER_BAR: int = 16
 const MAX_STEPS: int = 64
@@ -41,10 +59,11 @@ var kit: String = ""
 var tempo: float = 120.0
 ## 0 (straight) to 1 (triplet feel).
 var swing: float = 0.0
-## How many steps long the song is: its longest track (each track loops its
-## own `Track.length` from the top of the song). Setting it sets every track
-## to that length, as the instruments' `LENGTH` does through
-## `Music.set_length`. For one track, `set_track_length`.
+## How many steps long the loop of the section it is on is: its longest
+## track (each track loops its own `Track.length` from the top of the loop).
+## Setting it sets every track (of that section) to that length, as the
+## instruments' `LENGTH` does through `Music.set_length`. For one track,
+## `set_track_length`.
 var length: int:
 	get:
 		return _length
@@ -53,17 +72,37 @@ var length: int:
 		for track: Track in tracks:
 			track.length = _length
 var key: SongKey = SongKey.new()
-## The song's chords: one a bar, as degrees of `key`, so that a new key
-## moves them with it. What the easy instruments follow on SONG. Change it
-## with `Music.set_progression`; a song file without one has one bar of
-## chord 1.
-var progression: Progression = Progression.new()
+## The chords of the section it is on: one a bar, as degrees of `key`, so
+## that a new key moves them with it. What the easy instruments follow on
+## SONG. Change it with `Music.set_progression`; a song file without one has
+## one bar of chord 1.
+var progression: Progression:
+	get:
+		return sections[section].progression
+	set(chords):
+		sections[section].progression = chords
 ## Engine parameters of the whole song by name, where they differ from the
 ## engine's defaults. Tempo, swing and length are not in here: they are the
 ## properties above. Change them with `Music.set_param`.
 var params: Dictionary[String, float] = {}
-## The engine's tracks, in the engine's order.
+## The engine's tracks, in the engine's order: the song's sound, and the
+## patterns of the section it is on.
 var tracks: Array[Track] = []
+## Its sections, at least one, at most `MOST_SECTIONS`, each with a name of
+## its own.
+var sections: Array[Section] = []
+## The sections in the order they play, by index into `sections`: a section
+## as often as it likes, at least one entry.
+var arrangement: PackedInt32Array = PackedInt32Array([0])
+## The section whose patterns `tracks` show: what is being edited. `Music`
+## keeps it on the section being heard while the song plays. Setting it
+## shows another, and tells nobody: on the running song, `Music` does it.
+var section: int = 0:
+	set(index):
+		section = clampi(index, 0, sections.size() - 1)
+		for track_index: int in tracks.size():
+			tracks[track_index].pattern = sections[section].patterns[track_index]
+		update_length()
 ## What was put right or left out while reading the song from a file.
 var warnings: PackedStringArray = PackedStringArray()
 
@@ -73,6 +112,12 @@ var _length: int = STEPS_PER_BAR
 func _init() -> void:
 	for entry: Dictionary in layout():
 		tracks.append(Track.described(entry))
+	var first: Section = Section.new()
+	first.patterns.clear()
+	for track: Track in tracks:
+		first.patterns.append(track.pattern)
+	first.mutes.resize(tracks.size())
+	sections.append(first)
 
 
 ## The engine's tracks, in the engine's order: one dictionary each with `id`,
@@ -113,9 +158,123 @@ func track(id: StringName) -> Track:
 	return tracks[index] if index >= 0 else null
 
 
-## How many bars the song is, rounded up.
+## How many bars the loop of the section it is on is, rounded up.
 func bars() -> int:
 	return ceili(length / float(STEPS_PER_BAR))
+
+
+# --- sections ---
+
+
+## The section it is on.
+func current() -> Section:
+	return sections[section]
+
+
+## Whether it is a song of one loop: one section, plain (`Section.is_plain`),
+## played once and round. It is written as format 1, and played as a loop.
+func is_plain() -> bool:
+	return sections.size() == 1 and arrangement == PackedInt32Array([0]) and sections[0].is_plain()
+
+
+## A new section, empty or a copy of section `copy_of`, at the end of
+## `sections` and not yet in the arrangement: for building a song in code.
+## (On the running song, `Music.add_section`.) Its name is made its own
+## (`unique_name`). Returns its index, or -1 if there are `MOST_SECTIONS`.
+func add_section(wanted: String, bar_count: int = 0, copy_of: int = -1) -> int:
+	if sections.size() >= MOST_SECTIONS:
+		return -1
+	var made: Section
+	if copy_of >= 0 and copy_of < sections.size():
+		made = sections[copy_of].copy()
+	else:
+		made = Section.new(tracks, STEPS_PER_BAR)
+	made.name = unique_name(wanted)
+	made.bars = clampi(bar_count, 0, Section.MOST_BARS)
+	sections.append(made)
+	return sections.size() - 1
+
+
+## Takes a section away, and its entries in the arrangement; the others'
+## indices close up. The last one cannot go. Returns whether it went.
+func remove_section(index: int) -> bool:
+	if sections.size() <= 1 or index < 0 or index >= sections.size():
+		return false
+	var showing: int = section
+	sections.remove_at(index)
+	var kept: PackedInt32Array = PackedInt32Array()
+	for entry: int in arrangement:
+		if entry != index:
+			kept.append(entry - 1 if entry > index else entry)
+	arrangement = kept if not kept.is_empty() else PackedInt32Array([0])
+	section = showing - 1 if showing > index else mini(showing, sections.size() - 1)
+	return true
+
+
+## `wanted` (in capitals), or with a number after it if another section
+## than `except` is called that already: "DROP 2".
+func unique_name(wanted: String, except: int = -1) -> String:
+	var base: String = wanted.strip_edges().to_upper()
+	if base.is_empty():
+		base = "SECTION"
+	var made: String = base
+	var number: int = 1
+	while index_of_section(made, except) >= 0:
+		number += 1
+		made = "%s %d" % [base, number]
+	return made
+
+
+## The index of the section called `called`, or -1 (other than `except`).
+func index_of_section(called: String, except: int = -1) -> int:
+	for index: int in sections.size():
+		if index != except and sections[index].name == called:
+			return index
+	return -1
+
+
+## Where an entry of the arrangement starts, in steps from the song's top
+## (the song's length, for one past the last).
+func entry_start(entry: int) -> int:
+	var at: int = 0
+	for index: int in mini(entry, arrangement.size()):
+		at += sections[arrangement[index]].steps()
+	return at
+
+
+## How long the song is, in steps, played once from its top to its end.
+func total_steps() -> int:
+	return entry_start(arrangement.size())
+
+
+## How long the song is, in bars (a fraction if it ends inside one), and in
+## seconds at its tempo.
+func total_bars() -> float:
+	return total_steps() / float(STEPS_PER_BAR)
+
+
+func seconds() -> float:
+	return total_steps() * 60.0 / tempo / STEPS_PER_BEAT
+
+
+## Where `place` steps from the song's top falls: (entry, section, steps
+## into the entry), or (-1, -1, -1) at or past the end.
+func locate(place: int) -> Vector3i:
+	var at: int = 0
+	for entry: int in arrangement.size():
+		var steps: int = sections[arrangement[entry]].steps()
+		if place >= at and place < at + steps:
+			return Vector3i(entry, arrangement[entry], place - at)
+		at += steps
+	return Vector3i(-1, -1, -1)
+
+
+## The first entry that plays section `index`, or -1.
+func entry_of(index: int) -> int:
+	for entry: int in arrangement.size():
+		if arrangement[entry] == index:
+			return entry
+	return -1
 
 
 ## Make one track `steps` long (1 to `MAX_STEPS`); the song is then as long
@@ -135,9 +294,11 @@ func update_length() -> void:
 	_length = longest
 
 
-## An independent copy.
+## An independent copy, on the same section.
 func copy() -> Song:
-	return Song.from_json(to_json())
+	var twin: Song = Song.from_json(to_json())
+	twin.section = section
+	return twin
 
 
 # --- files ---
@@ -197,7 +358,10 @@ func read_json(text: String) -> bool:
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return false
 	var data: Dictionary = json.data
-	if not is_number(data.get("format")) or int(data["format"]) != FORMAT:
+	if not is_number(data.get("format")):
+		return false
+	var format: int = int(data["format"])
+	if format != FORMAT and format != FORMAT_SECTIONS:
 		return false
 
 	if data.get("name") is String:
@@ -211,35 +375,39 @@ func read_json(text: String) -> bool:
 	if length != length_read:
 		warnings.append("song: a length of %d is out of range" % length_read)
 	_read_key(data.get("key"))
-	if data.has("progression"):
-		var read: Progression = Progression.read(data["progression"])
-		if read == null:
-			warnings.append('"progression" is not one to four degrees from 0 to 6')
-		else:
-			progression = read
+	if format == FORMAT and data.has("progression"):
+		_read_progression(data["progression"], "")
 	_read_params(data.get("params"), params, "params")
-	var listed: Variant = data.get("tracks", [])
-	if not listed is Array:
-		warnings.append('"tracks" is not a list')
-		return true
-	var seen: Array[int] = []
-	for entry: Variant in listed:
-		var id: Variant = entry.get("id") if entry is Dictionary else null
-		var index: int = track_index(id) if id is String else -1
-		if index < 0:
-			warnings.append('there is no track "%s"' % [id])
-		elif index in seen:
-			warnings.append('track "%s" is listed twice' % [id])
-		else:
-			seen.append(index)
-			_read_track(tracks[index], entry)
+	var structured: bool = format == FORMAT_SECTIONS
+	for pair: Array in _listed_tracks(data.get("tracks", []), ""):
+		var track: Track = pair[0]
+		var entry: Dictionary = pair[1]
+		_read_sound(track, entry)
+		if not structured:
+			_read_pattern(track, entry)
+		elif entry.has("notes") or entry.has("part") or entry.has("length"):
+			warnings.append("%s: the notes of a song of sections are in its sections" % track.id)
+	if structured:
+		_read_sections(data)
 	return true
 
 
-## The song as the text of a song file. Notes that start past the end of
-## their track's pattern are left out: the file format has no place for them.
-## A track shorter than the song says how long it is.
+## The song as the text of a song file: of format 1 for a song of one loop
+## (`is_plain`), of format 2 for a song of sections. Notes that start past
+## the end of their track's pattern are left out: the file format has no
+## place for them. A track shorter than the song (or the section) says how
+## long it is.
 func to_json() -> String:
+	if not is_plain():
+		return _sections_json()
+	var shown: int = section
+	section = 0
+	var text: String = _loop_json()
+	section = shown
+	return text
+
+
+func _loop_json() -> String:
 	var track_texts: PackedStringArray = PackedStringArray()
 	for item: Track in tracks:
 		var own_length: bool = item.length != length
@@ -280,6 +448,125 @@ func to_json() -> String:
 	lines.append("  ]")
 	lines.append("}")
 	return "\n".join(lines) + "\n"
+
+
+## A song of sections as the text of a song file of format 2.
+func _sections_json() -> String:
+	var sound_texts: PackedStringArray = PackedStringArray()
+	for item: Track in tracks:
+		if item.patch.is_empty() and item.params.is_empty():
+			continue
+		var fields: PackedStringArray = PackedStringArray(["    {"])
+		fields.append('      "id": %s,' % JSON.stringify(String(item.id)))
+		if not item.patch.is_empty():
+			fields.append('      "patch": %s,' % JSON.stringify(item.patch))
+		fields.append('      "params": %s' % params_text(item.params, "      "))
+		fields.append("    }")
+		sound_texts.append("\n".join(fields))
+	var shown: int = section
+	var section_texts: PackedStringArray = PackedStringArray()
+	for index: int in sections.size():
+		section = index
+		section_texts.append(_section_json(sections[index]))
+	section = shown
+	var names: PackedStringArray = PackedStringArray()
+	for entry: int in arrangement:
+		names.append(JSON.stringify(sections[entry].name))
+	var lines: PackedStringArray = PackedStringArray(["{"])
+	lines.append('  "format": %d,' % FORMAT_SECTIONS)
+	lines.append('  "name": %s,' % JSON.stringify(name))
+	if not kit.is_empty():
+		lines.append('  "kit": %s,' % JSON.stringify(kit))
+	lines.append('  "tempo": %s,' % number_text(tempo))
+	lines.append('  "swing": %s,' % number_text(swing))
+	lines.append('  "key": {"root": %d, "scale": %s},' % [key.root, JSON.stringify(key.scale)])
+	lines.append('  "params": %s,' % params_text(params, ""))
+	lines.append('  "tracks": [')
+	lines.append(",\n".join(sound_texts))
+	lines.append("  ],")
+	lines.append('  "sections": [')
+	lines.append(",\n".join(section_texts))
+	lines.append("  ],")
+	lines.append('  "arrangement": [%s]' % ", ".join(names))
+	lines.append("}")
+	return "\n".join(lines) + "\n"
+
+
+## One section, which the song is on, as written in a song of sections.
+func _section_json(here: Section) -> String:
+	var fields: PackedStringArray = PackedStringArray(["    {"])
+	fields.append('      "name": %s,' % JSON.stringify(here.name))
+	if here.bars > 0:
+		fields.append('      "bars": %d,' % here.bars)
+	fields.append('      "length": %d,' % length)
+	if not progression.is_plain():
+		fields.append('      "progression": %s,' % JSON.stringify(progression.to_array()))
+	var track_texts: PackedStringArray = PackedStringArray()
+	for item: Track in tracks:
+		var own_length: bool = item.length != length
+		if item.is_empty() and item.chord_part == null and not own_length:
+			continue
+		var note_texts: PackedStringArray = PackedStringArray()
+		for note: Note in item.notes:
+			if note.step < item.length:
+				note_texts.append(JSON.stringify(note.to_array()).replace(",", ", "))
+		var parts: PackedStringArray = PackedStringArray(
+			['"id": %s' % JSON.stringify(String(item.id))]
+		)
+		if own_length:
+			parts.append('"length": %d' % item.length)
+		if item.chord_part != null:
+			parts.append('"part": %s' % JSON.stringify(item.chord_part.to_data()))
+		parts.append('"notes": [%s]' % ", ".join(note_texts))
+		track_texts.append("        {%s}" % ", ".join(parts))
+	var mute_texts: PackedStringArray = PackedStringArray()
+	for index: int in tracks.size():
+		var bars_muted: PackedInt32Array = here.muted_bars(index)
+		if not bars_muted.is_empty():
+			var listed: Array = Array(bars_muted)
+			mute_texts.append(
+				(
+					"%s: %s"
+					% [
+						JSON.stringify(String(tracks[index].id)),
+						JSON.stringify(listed).replace(",", ", ")
+					]
+				)
+			)
+	var change_texts: PackedStringArray = PackedStringArray()
+	for change: Section.Change in here.changes:
+		change_texts.append("        " + _change_json(change))
+	var tail: PackedStringArray = PackedStringArray()
+	tail.append(
+		(
+			'      "tracks": [\n%s\n      ]' % ",\n".join(track_texts)
+			if not track_texts.is_empty()
+			else '      "tracks": []'
+		)
+	)
+	if not mute_texts.is_empty():
+		tail.append('      "mutes": {%s}' % ", ".join(mute_texts))
+	if not change_texts.is_empty():
+		tail.append('      "changes": [\n%s\n      ]' % ",\n".join(change_texts))
+	fields.append(",\n".join(tail))
+	fields.append("    }")
+	return "\n".join(fields)
+
+
+func _change_json(change: Section.Change) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	if change.track >= 0:
+		parts.append('"track": %s' % JSON.stringify(String(tracks[change.track].id)))
+	parts.append('"param": %s' % JSON.stringify(change.param))
+	if change.is_sweep():
+		parts.append('"from": %s' % number_text(change.from))
+		parts.append('"to": %s' % number_text(change.to))
+		parts.append('"bar": %s' % number_text(change.bar))
+		parts.append('"bars": %s' % number_text(change.bars))
+	else:
+		parts.append('"value": %s' % number_text(change.to))
+		parts.append('"bar": %s' % number_text(change.bar))
+	return "{%s}" % ", ".join(parts)
 
 
 # --- shared with Patch ---
@@ -380,12 +667,47 @@ func _read_params(source: Variant, into: Dictionary[String, float], where: Strin
 		warnings.append("%s: %s is not a number" % [where, param])
 
 
-func _read_track(into: Track, entry: Dictionary) -> void:
+## The entries of a list of tracks, each with the track it is about:
+## [track, entry] pairs. What is wrong with the list is warned about.
+func _listed_tracks(listed: Variant, where: String) -> Array[Array]:
+	var found: Array[Array] = []
+	if not listed is Array:
+		warnings.append('%s"tracks" is not a list' % where)
+		return found
+	var seen: Array[int] = []
+	for entry: Variant in listed:
+		var id: Variant = entry.get("id") if entry is Dictionary else null
+		var index: int = track_index(id) if id is String else -1
+		if index < 0:
+			warnings.append('%sthere is no track "%s"' % [where, id])
+		elif index in seen:
+			warnings.append('%strack "%s" is listed twice' % [where, id])
+		else:
+			seen.append(index)
+			found.append([tracks[index], entry])
+	return found
+
+
+func _read_progression(value: Variant, where: String) -> void:
+	var read: Progression = Progression.read(value)
+	if read == null:
+		warnings.append('%s"progression" is not one to four degrees from 0 to 6' % where)
+	else:
+		progression = read
+
+
+## A track's sound: its patch label and parameters.
+func _read_sound(into: Track, entry: Dictionary) -> void:
 	if entry.get("patch") is String:
 		into.patch = entry["patch"]
+	_read_params(entry.get("params"), into.params, String(into.id))
+
+
+## A track's pattern in the section it is on: its chord part, length and
+## notes.
+func _read_pattern(into: Track, entry: Dictionary) -> void:
 	if entry.has("part"):
 		_read_part(into, entry["part"])
-	_read_params(entry.get("params"), into.params, String(into.id))
 	if entry.has("length"):
 		var own: int = roundi(_read_number(entry, "length", into.length, String(into.id)))
 		into.length = clampi(own, 1, MAX_STEPS)
@@ -409,6 +731,168 @@ func _read_track(into: Track, entry: Dictionary) -> void:
 		warnings.append("%s: %d notes did not fit and were left out" % [into.id, dropped])
 	if clamped > 0:
 		warnings.append("%s: %d notes were out of range and were put right" % [into.id, clamped])
+
+
+## The sections of a song of format 2, and its arrangement.
+func _read_sections(data: Dictionary) -> void:
+	var listed: Variant = data.get("sections")
+	if not listed is Array or (listed as Array).is_empty():
+		warnings.append('a song of sections has no "sections": it is one empty loop')
+		return
+	var items: Array = listed
+	if items.size() > MOST_SECTIONS:
+		warnings.append("a song has at most %d sections: the rest were left out" % MOST_SECTIONS)
+		items = items.slice(0, MOST_SECTIONS)
+	for index: int in items.size():
+		if index > 0:
+			sections.append(Section.new(tracks))
+		section = index
+		_read_section(items[index], index)
+	_read_arrangement(data.get("arrangement"))
+	section = arrangement[0]
+
+
+func _read_section(item: Variant, index: int) -> void:
+	var here: Section = sections[index]
+	if not item is Dictionary:
+		warnings.append("section %d is not an object" % (index + 1))
+		here.name = unique_name("SECTION %d" % (index + 1), index)
+		return
+	var data: Dictionary = item
+	var called: String = str(data["name"]) if data.get("name") is String else ""
+	if called.is_empty():
+		called = "SECTION %d" % (index + 1)
+	here.name = unique_name(called, index)
+	if here.name != called.strip_edges().to_upper():
+		warnings.append(
+			'section "%s" is called "%s": a name is a section\'s own' % [called, here.name]
+		)
+	var where: String = "%s: " % here.name
+	var bars_read: int = roundi(_read_number(data, "bars", 0, here.name))
+	here.bars = clampi(bars_read, 0, Section.MOST_BARS)
+	if here.bars != bars_read:
+		warnings.append("%sa length of %d bars is out of range" % [where, bars_read])
+	var steps: int = roundi(_read_number(data, "length", STEPS_PER_BAR, here.name))
+	length = clampi(steps, 1, MAX_STEPS)
+	if length != steps:
+		warnings.append("%sa length of %d is out of range" % [where, steps])
+	if data.has("progression"):
+		_read_progression(data["progression"], where)
+	for pair: Array in _listed_tracks(data.get("tracks", []), where):
+		var entry: Dictionary = pair[1]
+		if entry.has("patch") or entry.has("params"):
+			warnings.append("%s%s: a section's tracks have the song's sound" % [where, pair[0].id])
+		_read_pattern(pair[0], entry)
+	_read_mutes(here, data.get("mutes"), where)
+	_read_changes(here, data.get("changes"), where)
+
+
+func _read_mutes(here: Section, value: Variant, where: String) -> void:
+	if value == null:
+		return
+	if not value is Dictionary:
+		warnings.append('%s"mutes" is not an object' % where)
+		return
+	var span: int = ceili(here.length_in_bars())
+	for id: Variant in value:
+		var index: int = track_index(str(id))
+		var listed: Variant = value[id]
+		if index < 0 or not listed is Array:
+			warnings.append('%smutes: "%s" is not a track with a list of bars' % [where, id])
+			continue
+		for bar: Variant in listed:
+			if (
+				not is_number(bar)
+				or roundi(bar) < 0
+				or roundi(bar) >= mini(span, Section.MOST_BARS)
+			):
+				warnings.append("%smutes: %s has no bar %s" % [where, id, bar])
+				continue
+			here.set_muted(index, roundi(bar), true)
+
+
+func _read_changes(here: Section, value: Variant, where: String) -> void:
+	if value == null:
+		return
+	if not value is Array:
+		warnings.append('%s"changes" is not a list' % where)
+		return
+	for item: Variant in value:
+		if here.changes.size() >= Section.MOST_CHANGES:
+			warnings.append(
+				"%sat most %d changes: the rest were left out" % [where, Section.MOST_CHANGES]
+			)
+			return
+		var change: Section.Change = _read_change(item, where, here.length_in_bars())
+		if change != null:
+			here.changes.append(change)
+
+
+## One change over time, or null (with a warning) if it is not one. Its
+## values are as written: `Music` clamps them to the parameter's range.
+func _read_change(item: Variant, where: String, span: float) -> Section.Change:
+	if not item is Dictionary or not (item as Dictionary).get("param") is String:
+		warnings.append('%sa change needs a "param"' % where)
+		return null
+	var data: Dictionary = item
+	var change: Section.Change = Section.Change.new()
+	change.param = data["param"]
+	if data.has("track"):
+		change.track = track_index(str(data["track"])) if data["track"] is String else -1
+		if change.track < 0:
+			warnings.append('%s%s: there is no track "%s"' % [where, change.param, data["track"]])
+			return null
+	elif change.param in Section.FIXED:
+		warnings.append("%s%s cannot change over time" % [where, change.param])
+		return null
+	change.bar = _read_number(data, "bar", 0.0, where + change.param)
+	if change.bar < 0.0 or change.bar >= span:
+		warnings.append("%s%s: bar %s is outside the section" % [where, change.param, change.bar])
+		return null
+	var has: Callable = func(field: String) -> bool: return is_number(data.get(field))
+	if has.call("value") and not has.call("from"):
+		change.to = data["value"]
+		change.from = change.to
+	elif has.call("from") and has.call("to") and has.call("bars") and float(data["bars"]) > 0.0:
+		change.from = data["from"]
+		change.to = data["to"]
+		change.bars = data["bars"]
+	else:
+		warnings.append(
+			(
+				'%s%s: a change has a "value", or sweeps "from" "to" over "bars"'
+				% [where, change.param]
+			)
+		)
+		return null
+	return change
+
+
+func _read_arrangement(value: Variant) -> void:
+	arrangement = PackedInt32Array()
+	if value == null:
+		for index: int in sections.size():
+			arrangement.append(index)
+		return
+	if not value is Array:
+		warnings.append('"arrangement" is not a list: each section plays once')
+		_read_arrangement(null)
+		return
+	for entry: Variant in value:
+		var index: int = -1
+		if entry is String:
+			index = index_of_section(str(entry).strip_edges().to_upper())
+		elif is_number(entry):
+			index = roundi(entry)
+		if index < 0 or index >= sections.size():
+			warnings.append('arrangement: there is no section "%s"' % [entry])
+		elif arrangement.size() >= MOST_ENTRIES:
+			warnings.append("an arrangement has at most %d entries" % MOST_ENTRIES)
+			break
+		else:
+			arrangement.append(index)
+	if arrangement.is_empty():
+		arrangement.append(0)
 
 
 ## A track's chord part, from its entry's `"part"`.

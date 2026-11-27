@@ -9,17 +9,27 @@
 //! Reading is strict: an unknown parameter, a value outside its range or a
 //! note that does not fit is an error, with the place it was found, so a typo
 //! in a shipped file is caught instead of quietly ignored.
+//!
+//! A song file of format 2 is a song of sections (see
+//! `docs/specs/11-song-structure.md`): the tracks at its top have the sound
+//! only, and each section its own patterns, length in bars, mutes and
+//! changes over time; an arrangement says the order they play in. Format 1
+//! is a song of one loop, which may also list the renderer's own
+//! "sections" (parts changed on bar lines, as a cartridge does).
 
+use crate::arrangement::{CHANGES, Change, ENTRIES, SECTION_BARS, SECTIONS, Target};
 use crate::controls::{
-    Controls, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH,
+    Controls, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH, STEPS_PER_BAR,
 };
 use crate::handover::HandoverId;
 use crate::params::{
     DRUM_TRACKS, GlobalParam, Kind, ParamSpec, TRACK_TABLE, TRACKS, mix, track_index,
 };
 
-/// The `format` number this reader understands.
+/// The `format` number of a song of one loop.
 pub const FORMAT: u32 = 1;
+/// The `format` number of a song of sections.
+pub const FORMAT_SECTIONS: u32 = 2;
 
 /// A value read from a JSON text.
 #[derive(Clone, Debug, PartialEq)]
@@ -294,9 +304,81 @@ pub struct Song {
     pub length: usize,
     pub params: Vec<(GlobalParam, f32)>,
     pub tracks: Vec<SongTrack>,
-    /// What the song plays one after the other, if it says (`"sections"`).
-    /// The game reads the tracks above and leaves these to the renderer.
+    /// What the song plays one after the other, if it says (`"sections"` in
+    /// a song of format 1). The game reads the tracks above and leaves these
+    /// to the renderer.
     pub sections: Vec<Section>,
+    /// A song of sections (format 2): its sections and their order. Its
+    /// `tracks` then have the sound only.
+    pub structure: Option<Structure>,
+}
+
+/// The sections of a song of format 2, and the order they play in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Structure {
+    pub sections: Vec<SongSection>,
+    /// Indices into `sections`.
+    pub arrangement: Vec<usize>,
+}
+
+/// One section of a song of sections.
+///
+/// ```json
+/// {"name": "BUILD", "bars": 8, "length": 64, "progression": [0, 5, 3, 4],
+///  "tracks": [{"id": "kick", "length": 16, "notes": [[0, 60, 120, 1]]}],
+///  "mutes": {"kick": [0, 1, 2, 3]},
+///  "changes": [
+///    {"param": "cutoff", "from": 300, "to": 18000, "bar": 0, "bars": 8},
+///    {"param": "throw", "value": 1, "bar": 7.75},
+///    {"track": "keys", "param": "level", "value": 0.2, "bar": 4}]}
+/// ```
+///
+/// Bars count from 0 at the top of the section and may be fractions (7.75
+/// is the last beat of the eighth bar). `bars` is how long it plays (0 or
+/// left out: as long as its loop); `length` is what its tracks are long
+/// unless they say. The progression and a track's `part` are the game's
+/// (its notes are written out already): read past here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SongSection {
+    pub name: String,
+    pub bars: usize,
+    pub length: usize,
+    pub tracks: Vec<SongTrack>,
+    /// (track, a bit for each bar it is muted on).
+    pub mutes: Vec<(usize, u64)>,
+    pub changes: Vec<Change>,
+}
+
+impl SongSection {
+    /// How long its loop is, in steps: its longest pattern.
+    pub fn looped(&self) -> usize {
+        self.tracks
+            .iter()
+            .filter_map(|track| track.length)
+            .fold(self.length, usize::max)
+    }
+
+    /// How long it plays, in steps.
+    pub fn steps(&self) -> usize {
+        if self.bars > 0 {
+            self.bars * STEPS_PER_BAR
+        } else {
+            self.looped()
+        }
+    }
+}
+
+impl Structure {
+    /// Where each entry of the arrangement starts, in bars from the song's
+    /// top, and the song's length (the last).
+    pub fn starts(&self) -> Vec<f64> {
+        let mut starts = vec![0.0];
+        for &section in &self.arrangement {
+            let steps = self.sections[section].steps() as f64;
+            starts.push(starts.last().copied().unwrap_or(0.0) + steps / STEPS_PER_BAR as f64);
+        }
+        starts
+    }
 }
 
 /// A stretch of a song that plays for some bars, and what changes on the
@@ -419,8 +501,11 @@ impl Song {
             return Err("a song file is a JSON object".into());
         }
         let format = json.get("format").and_then(Json::number);
-        if format != Some(f64::from(FORMAT)) {
-            return Err(format!("\"format\" must be {FORMAT}"));
+        let structured = format == Some(f64::from(FORMAT_SECTIONS));
+        if format != Some(f64::from(FORMAT)) && !structured {
+            return Err(format!(
+                "\"format\" must be {FORMAT} (a song of one loop) or {FORMAT_SECTIONS} (a song of sections)"
+            ));
         }
         let name = json
             .get("name")
@@ -440,6 +525,25 @@ impl Song {
 
         let params = global_params(json.get("params"), "params")?;
         let tracks = Self::tracks(json.get("tracks"), length, "")?;
+        if structured {
+            if let Some(track) = tracks.iter().find(|track| !track.notes.is_empty()) {
+                return Err(format!(
+                    "{}: a song of sections has its notes in its sections",
+                    TRACK_TABLE[track.track].id
+                ));
+            }
+            let structure = Structure::parse(&json)?;
+            return Ok(Song {
+                name,
+                tempo,
+                swing,
+                length: structure.sections[0].length,
+                params,
+                tracks,
+                sections: Vec::new(),
+                structure: Some(structure),
+            });
+        }
         let sections = match json.get("sections") {
             None => Vec::new(),
             Some(Json::Array(items)) => items
@@ -457,6 +561,7 @@ impl Song {
             params,
             tracks,
             sections,
+            structure: None,
         })
     }
 
@@ -568,8 +673,12 @@ impl Song {
         Ok(notes)
     }
 
-    /// How many bars the song is, rounded up: its longest track.
+    /// How many bars the song is, rounded up: its longest track, or for a
+    /// song of sections all of them.
     pub fn bars(&self) -> usize {
+        if let Some(structure) = &self.structure {
+            return structure.starts().last().copied().unwrap_or(0.0).ceil() as usize;
+        }
         let longest = self
             .tracks
             .iter()
@@ -593,6 +702,15 @@ impl Song {
         for track in 0..TRACKS {
             controls.clear_track(track);
         }
+        if let Some(structure) = &self.structure {
+            for track in &self.tracks {
+                for (param, value) in &track.params {
+                    controls.set_track_param(track.track, *param, *value);
+                }
+            }
+            structure.apply(controls);
+            return;
+        }
         for track in &self.tracks {
             for (param, value) in &track.params {
                 controls.set_track_param(track.track, *param, *value);
@@ -601,6 +719,228 @@ impl Song {
             for step in 0..MAX_STEPS {
                 controls.set_step_notes(track.track, step, &track.notes_at(step));
             }
+        }
+    }
+
+    /// How many notes a track has, in every section.
+    pub fn note_count(&self, track: usize) -> usize {
+        let count = |tracks: &[SongTrack]| {
+            tracks
+                .iter()
+                .filter(|entry| entry.track == track)
+                .map(|entry| entry.notes.len())
+                .sum::<usize>()
+        };
+        match &self.structure {
+            Some(structure) => structure
+                .sections
+                .iter()
+                .map(|section| count(&section.tracks))
+                .sum(),
+            None => count(&self.tracks),
+        }
+    }
+}
+
+impl Structure {
+    fn parse(json: &Json) -> Result<Structure, String> {
+        let items = match json.get("sections") {
+            Some(Json::Array(items)) if !items.is_empty() => items,
+            _ => return Err("a song of sections lists one or more \"sections\"".into()),
+        };
+        if items.len() > SECTIONS {
+            return Err(format!("a song has at most {SECTIONS} sections"));
+        }
+        let sections = items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| SongSection::parse(item, index + 1))
+            .collect::<Result<Vec<_>, _>>()?;
+        for (index, section) in sections.iter().enumerate() {
+            if sections[..index]
+                .iter()
+                .any(|other| other.name == section.name)
+            {
+                return Err(format!("two sections are called \"{}\"", section.name));
+            }
+        }
+        let arrangement = match json.get("arrangement") {
+            None => (0..sections.len()).collect(),
+            Some(Json::Array(entries)) if !entries.is_empty() => entries
+                .iter()
+                .enumerate()
+                .map(|(index, entry)| {
+                    let what = format!("arrangement: entry {}", index + 1);
+                    match entry {
+                        Json::String(name) => sections
+                            .iter()
+                            .position(|section| &section.name == name)
+                            .ok_or_else(|| format!("{what}: there is no section \"{name}\"")),
+                        _ => whole(entry, 0..=sections.len() - 1, &what),
+                    }
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+            Some(_) => {
+                return Err("\"arrangement\" lists the sections, by name or number".into());
+            }
+        };
+        if arrangement.len() > ENTRIES {
+            return Err(format!("an arrangement has at most {ENTRIES} entries"));
+        }
+        Ok(Structure {
+            sections,
+            arrangement,
+        })
+    }
+
+    /// Loads every section into `controls`, and the arrangement.
+    pub fn apply(&self, controls: &Controls) {
+        for (index, section) in self.sections.iter().enumerate() {
+            for track in 0..TRACKS {
+                controls.clear_section_track(index, track);
+                controls.set_section_length(index, track, section.length);
+                controls.set_bar_mutes(index, track, 0);
+            }
+            for entry in &section.tracks {
+                let length = entry.length.unwrap_or(section.length);
+                controls.set_section_length(index, entry.track, length);
+                for step in 0..MAX_STEPS {
+                    let notes = entry.notes_at(step);
+                    if !notes.is_empty() {
+                        controls.set_section_notes(index, entry.track, step, &notes);
+                    }
+                }
+            }
+            controls.set_section_bars(index, section.bars);
+            for &(track, bars) in &section.mutes {
+                controls.set_bar_mutes(index, track, bars);
+            }
+            controls.set_changes(index, &section.changes);
+        }
+        controls.set_arrangement(&self.arrangement);
+    }
+}
+
+impl SongSection {
+    fn parse(item: &Json, number: usize) -> Result<SongSection, String> {
+        if !matches!(item, Json::Object(_)) {
+            return Err(format!("section {number} must be an object"));
+        }
+        let name = match item.get("name") {
+            None => format!("SECTION {number}"),
+            Some(Json::String(name)) if !name.is_empty() => name.clone(),
+            Some(_) => return Err(format!("section {number}: name must be a word")),
+        };
+        let what = format!("section {name}");
+        let bars = match item.get("bars") {
+            None => 0,
+            Some(value) => whole(value, 0..=SECTION_BARS, &format!("{what}: bars"))?,
+        };
+        let length = match item.get("length") {
+            None => STEPS_PER_BAR,
+            Some(value) => whole(value, 1..=MAX_STEPS, &format!("{what}: length"))?,
+        };
+        let tracks = Song::tracks(item.get("tracks"), length, &format!("{what}: "))?;
+        if let Some(track) = tracks.iter().find(|track| !track.params.is_empty()) {
+            return Err(format!(
+                "{what}: {}: a section's tracks have no sound of their own (it is the song's)",
+                TRACK_TABLE[track.track].id
+            ));
+        }
+        let mut section = SongSection {
+            name,
+            bars,
+            length,
+            tracks,
+            mutes: Vec::new(),
+            changes: Vec::new(),
+        };
+        let span_bars = section.steps().div_ceil(STEPS_PER_BAR);
+        for (id, bars) in members(item.get("mutes"), &format!("{what}: mutes"))? {
+            let track = track_index(id)
+                .ok_or_else(|| format!("{what}: mutes: there is no track \"{id}\""))?;
+            let listed = match bars {
+                Json::Array(listed) => listed,
+                _ => return Err(format!("{what}: mutes: {id} lists bars")),
+            };
+            let mut mask = 0_u64;
+            for bar in listed {
+                let bar = whole(
+                    bar,
+                    0..=span_bars - 1,
+                    &format!("{what}: mutes: {id}: a bar"),
+                )?;
+                mask |= 1 << bar;
+            }
+            section.mutes.push((track, mask));
+        }
+        let listed = match item.get("changes") {
+            None => &[][..],
+            Some(Json::Array(listed)) => listed,
+            Some(_) => return Err(format!("{what}: changes must be a list")),
+        };
+        if listed.len() > CHANGES {
+            return Err(format!("{what}: a section has at most {CHANGES} changes"));
+        }
+        for (index, change) in listed.iter().enumerate() {
+            let change = Self::change(change, &format!("{what}: change {}", index + 1), span_bars)?;
+            section.changes.push(change);
+        }
+        Ok(section)
+    }
+
+    fn change(item: &Json, what: &str, span_bars: usize) -> Result<Change, String> {
+        let param = item
+            .get("param")
+            .and_then(Json::text)
+            .ok_or_else(|| format!("{what} needs a \"param\""))?;
+        let named = match item.get("track") {
+            None => param.to_string(),
+            Some(Json::String(track)) => format!("{track}.{param}"),
+            Some(_) => return Err(format!("{what}: track must be a track's id")),
+        };
+        let target = Target::named(&named).ok_or_else(|| {
+            format!("{what}: {named} is not a parameter that can change over time")
+        })?;
+        let spec = target.spec();
+        let number = |field: &str| -> Result<Option<f64>, String> {
+            match item.get(field) {
+                None => Ok(None),
+                Some(value) => value
+                    .number()
+                    .filter(|number| number.is_finite())
+                    .map(Some)
+                    .ok_or_else(|| format!("{what}: {field} must be a number")),
+            }
+        };
+        let value = |field: &str| -> Result<Option<f32>, String> {
+            match item.get(field) {
+                None => Ok(None),
+                Some(value) => param_value(spec, value, what).map(Some),
+            }
+        };
+        let bar = number("bar")?.unwrap_or(0.0);
+        if bar < 0.0 || bar >= span_bars as f64 {
+            return Err(format!("{what}: bar {bar} is outside the section"));
+        }
+        let at = (bar * STEPS_PER_BAR as f64) as f32;
+        match (
+            value("value")?,
+            value("from")?,
+            value("to")?,
+            number("bars")?,
+        ) {
+            (Some(value), None, None, None) => Ok(Change::set(target, at, value)),
+            (None, Some(from), Some(to), Some(bars)) if bars > 0.0 => Ok(Change::sweep(
+                target,
+                at,
+                (bars * STEPS_PER_BAR as f64) as f32,
+                from,
+                to,
+            )),
+            _ => Err(format!(
+                "{what}: a change has a \"value\", or sweeps \"from\" \"to\" over \"bars\""
+            )),
         }
     }
 }
@@ -890,7 +1230,7 @@ impl Kit {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::params::{HAT, KEYS, KICK, LEAD, SynthParam, TOM};
+    use crate::params::{HAT, KEYS, KICK, LEAD, SNARE, SynthParam, TOM};
 
     const SONG: &str = r#"{
         "format": 1,
@@ -999,7 +1339,7 @@ mod tests {
         assert!(broken("\"mute\": 1", "\"mute\": 0.5").contains("mute"));
         assert!(broken("\"offset\": 0.1", "\"offset\": 0.6").contains("offset"));
         assert!(broken("[[0, 36, 127, 1]]", "[[0, 36, 127, 1], [0, 36, 90, 1]]").contains("kick"));
-        assert!(broken("\"format\": 1", "\"format\": 2").contains("format"));
+        assert!(broken("\"format\": 1", "\"format\": 3").contains("format"));
         assert!(broken("\"tempo\": 78", "\"tempo\": 780").contains("tempo"));
         assert!(broken("\"swing\": 0.35,", "\"swing\": 0.35").contains("line 6"));
     }
@@ -1034,6 +1374,100 @@ mod tests {
         // A note must start inside its own track's pattern.
         let late = short("16").replace("[[0, 36, 127, 1]]", "[[16, 36, 127, 1]]");
         assert!(Song::parse(&late).unwrap_err().contains("step"));
+    }
+
+    const SECTIONS_SONG: &str = r#"{
+        "format": 2,
+        "name": "Three parts",
+        "tempo": 100,
+        "params": {"reverb_level": 0.2},
+        "tracks": [{"id": "keys", "patch": "Dusty keys", "params": {"level": 0.4}}],
+        "sections": [
+            {"name": "INTRO", "bars": 4, "length": 16,
+             "tracks": [{"id": "kick", "notes": [[0, 60, 120, 1]]},
+                        {"id": "keys", "length": 64, "part": {"anything": 1},
+                         "notes": [[0, 57, 90, 16], [48, 60, 90, 16]]}],
+             "progression": [0, 5],
+             "mutes": {"kick": [0, 1], "keys": [3]},
+             "changes": [
+                {"param": "cutoff", "from": 300, "to": 18000, "bar": 0, "bars": 4},
+                {"param": "throw", "value": 1, "bar": 3.75},
+                {"track": "keys", "param": "level", "value": 0.2, "bar": 2}]},
+            {"name": "DROP", "length": 32,
+             "tracks": [{"id": "snare", "length": 16, "notes": [[4, 60, 100, 1]]}]}
+        ],
+        "arrangement": ["INTRO", "DROP", 1, "INTRO"]
+    }"#;
+
+    #[test]
+    fn a_song_of_sections_is_read_and_applied() {
+        let song = Song::parse(SECTIONS_SONG).unwrap();
+        let structure = song.structure.as_ref().unwrap();
+        assert_eq!(structure.arrangement, [0, 1, 1, 0]);
+        let [intro, drop] = &structure.sections[..] else {
+            unreachable!()
+        };
+        assert_eq!(
+            (intro.name.as_str(), intro.bars, intro.steps()),
+            ("INTRO", 4, 64)
+        );
+        assert_eq!((drop.bars, drop.looped(), drop.steps()), (0, 32, 32));
+        assert_eq!(intro.mutes, [(KICK, 0b11), (KEYS, 0b1000)]);
+        assert_eq!(intro.changes.len(), 3);
+        assert_eq!(intro.changes[1].at, 60.0);
+        assert_eq!(intro.changes[0].span, 64.0);
+        assert_eq!(structure.starts(), [0.0, 4.0, 6.0, 8.0, 12.0]);
+        assert_eq!(song.bars(), 12);
+        assert_eq!(song.note_count(KEYS), 2);
+
+        let controls = Controls::new();
+        song.apply(&controls);
+        assert_eq!(controls.arrangement(), [0, 1, 1, 0]);
+        assert_eq!(controls.section_bars(0), 4);
+        assert_eq!(controls.section_length(0, KICK), Some(16));
+        assert_eq!(controls.section_length(0, KEYS), Some(64));
+        assert_eq!(controls.section_length(1, KICK), Some(32));
+        assert_eq!(
+            controls.section_notes(0, KEYS, 48)[0],
+            Some(Note::new(60, 90, 16))
+        );
+        assert_eq!(
+            controls.section_notes(1, SNARE, 4)[0],
+            Some(Note::new(60, 100, 1))
+        );
+        assert_eq!(controls.bar_mutes(0, KICK), 0b11);
+        assert_eq!(controls.changes(0).len(), 3);
+        assert_eq!(controls.track_param_named(KEYS, "level"), Some(0.4));
+        assert_eq!(controls.global(GlobalParam::ReverbLevel), 0.2);
+    }
+
+    #[test]
+    fn mistakes_in_a_song_of_sections_are_errors() {
+        let broken = |from: &str, to: &str| {
+            assert!(SECTIONS_SONG.contains(from), "{from}");
+            Song::parse(&SECTIONS_SONG.replace(from, to)).unwrap_err()
+        };
+        assert!(broken("\"DROP\", 1", "\"DORP\", 1").contains("DORP"));
+        assert!(broken("\"DROP\", 1", "\"DROP\", 2").contains("arrangement"));
+        assert!(broken("\"name\": \"DROP\"", "\"name\": \"INTRO\"").contains("two sections"));
+        assert!(broken("\"bars\": 4, \"length\"", "\"bars\": 65, \"length\"").contains("bars"));
+        assert!(broken("\"kick\": [0, 1]", "\"kick\": [0, 4]").contains("bar"));
+        assert!(broken("\"param\": \"throw\"", "\"param\": \"tempo\"").contains("tempo"));
+        assert!(broken("\"param\": \"cutoff\"", "\"param\": \"cutof\"").contains("cutof"));
+        assert!(broken("\"to\": 18000", "\"to\": 99000").contains("outside"));
+        assert!(broken("\"bar\": 3.75", "\"bar\": 4").contains("outside the section"));
+        assert!(broken(", \"bar\": 0, \"bars\": 4", ", \"bar\": 0").contains("sweeps"));
+        assert!(
+            broken("\"patch\": \"Dusty keys\",", "\"notes\": [[0, 60, 90, 1]],")
+                .contains("in its sections")
+        );
+        assert!(
+            broken(
+                "\"length\": 16, \"notes\": [[4",
+                "\"params\": {\"level\": 1}, \"notes\": [[4"
+            )
+            .contains("no sound of their own")
+        );
     }
 
     #[test]

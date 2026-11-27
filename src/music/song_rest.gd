@@ -39,6 +39,9 @@ var since: float = 0.0
 ## Frames the engine had rendered when it began to rest, to work out how far
 ## to move it on when it wakes.
 var frames_then: int = 0
+## For a song of sections: the step count the song's top is on (its place is
+## the count less this), kept by `SongPlayer`.
+var song_top: int = 0
 var levels: PackedFloat32Array = PackedFloat32Array()
 var notes: PackedInt32Array = PackedInt32Array()
 var voices: PackedInt32Array = PackedInt32Array()
@@ -82,6 +85,7 @@ func restart(now: float, frames: int) -> void:
 	song_step = 0
 	since = now
 	frames_then = frames
+	song_top = 0
 	_last_count = -1
 
 
@@ -103,10 +107,15 @@ func song_place(now: float, tempo: float, playing: bool, length: int) -> float:
 
 
 ## Moves on to `now` and works out what the song is doing there: returns the
-## song's step heard (and `count` of it in `counted`), having played the
-## steps gone by as data onto the levels.
-func advance(player: SongPlayer, now: float) -> int:
+## song's step heard, having played the steps gone by as data onto the
+## levels. `step_of`, if given, says which step of the loop a count plays
+## (a song of sections: -1 past its end).
+func advance(player: SongPlayer, now: float, step_of: Callable = Callable()) -> int:
 	var song: Song = player.song
+	if levels.size() != song.tracks.size():
+		# Asked before it began to keep time (its player was not yet, or no
+		# longer, in the mixer): from silence, here.
+		begin(0, 0.0, 0, now, frames_then, song.tracks.size())
 	var at: float = place(now, song.tempo, player.playing)
 	var counted: int = floori(at)
 	var length: int = maxi(song.length, 1)
@@ -114,11 +123,20 @@ func advance(player: SongPlayer, now: float) -> int:
 		# Every step begun since the last frame is played, as data.
 		var from: int = maxi(_last_count + 1, counted - length + 1)
 		for count: int in range(from, counted + 1):
-			var step: int = posmod(song_step + count - floori(count_place), length)
-			_play_step(player, step, now)
+			var step: int = _step(count, length, step_of)
+			if step >= 0:
+				_play_step(player, step, now)
 		_last_count = counted
 	_fade(song, now)
-	return posmod(song_step + counted - floori(count_place), length)
+	if not player.playing and step_of.is_valid():
+		return 0
+	return _step(counted, length, step_of)
+
+
+func _step(count: int, length: int, step_of: Callable) -> int:
+	if step_of.is_valid():
+		return step_of.call(count)
+	return posmod(song_step + count - floori(count_place), length)
 
 
 ## How many frames of output went by unheard since it began to rest, at

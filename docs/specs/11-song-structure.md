@@ -43,12 +43,12 @@ Order: A and F0 start at once. B starts when A is merged; C when A and iteration
 
 Territory: `src/music/` (the song as sections, `Music`'s interface), the engine under `audio/` if playback needs it, the song file format, `tools/render.sh` for whole songs, tests.
 
-- [ ] The song as sections and an arrangement (decision 1), saved in the song file and read back; old songs load as one section.
-- [ ] Playing it: each section's patterns, progression and mutes from its first bar, exact to the sample at every boundary, and the changes over time (effects, knobs, mutes per bar) where they are written, in the engine wherever exactness matters. The arrangement goes round or ends (decision 4) as `Music` is told. Decide between handing sections over (as the rack does) and patterns switched inside the engine; measure, and report why.
-- [ ] `Music` publishes where the song is (the section, its name and index, the bar in the section and in the song, the song's length in bars and time) and can jump to a section on the next bar line, or at once.
-- [ ] Editing: the instruments' edits go to the section they are on (decision 3) through `Music`, with nothing lost when a section ends.
-- [ ] `tools/render.sh` renders a whole song, start to end, and prints its sections with their times.
-- [ ] Both rooms keep working (package I's sharing: a shared song plays in both; the studio going its own way).
+- [x] The song as sections and an arrangement (decision 1), saved in the song file and read back; old songs load as one section.
+- [x] Playing it: each section's patterns, progression and mutes from its first bar, exact to the sample at every boundary, and the changes over time (effects, knobs, mutes per bar) where they are written, in the engine wherever exactness matters. The arrangement goes round or ends (decision 4) as `Music` is told. Decide between handing sections over (as the rack does) and patterns switched inside the engine; measure, and report why.
+- [x] `Music` publishes where the song is (the section, its name and index, the bar in the section and in the song, the song's length in bars and time) and can jump to a section on the next bar line, or at once.
+- [x] Editing: the instruments' edits go to the section they are on (decision 3) through `Music`, with nothing lost when a section ends.
+- [x] `tools/render.sh` renders a whole song, start to end, and prints its sections with their times.
+- [x] Both rooms keep working (package I's sharing: a shared song plays in both; the studio going its own way).
 
 ### B. Arranging on the studio's laptop
 
@@ -134,3 +134,159 @@ Starts when B is merged (it presses the ARRANGE page). Territory: the factory's 
 - [ ] Every song in the picker but Empty and Starter made into a full song by pressing the instruments and the laptop, from its plan: new sections with their own patterns and chords where the plan says, mutes and effects for the rest. The loop version kept.
 - [ ] Rendered whole and on the listening page; each song's walls added to its category.
 - [ ] In the game's list, each song plays as the full song.
+
+## As built by package A
+
+A song is now sections played in order, in the model, the file, the engine and `Music`; nothing in the room shows it yet (that is B's and C's). Nobody has heard a section change, a mute on a bar or a sweep: checked by tests (to the sample in Rust, through the real game in Godot) and by a render's numbers and pictures.
+
+### The model
+
+- **`Song`** has `sections` (one to 16 `Section`s), `arrangement` (the sections in the order they play, by index, a section as often as wanted, up to 128 entries) and `section`, the section the song is on: the one heard while it plays, the one chosen while it is stopped. `song.tracks` keep the song's **sound** (`patch`, `params`: the same in every section) and show the **patterns of that section**: `song.tracks[i].notes`, `length`, `chord_part`, `put`, `remove`... are that section's. So every instrument works as it did and edits the section it is on, untouched. `song.progression` is that section's chords. Setting `song.section` on a song that is not playing only shows another section; on the running song `Music` does it (below).
+- **`Section`**: `name` (in capitals, each its own: a second DROP is "DROP 2"; a short list in `Section.NAMES`), `bars` (how long it plays, 1 to 64; 0 is "as long as its loop"), `patterns` (a `TrackPattern` per track: notes, a length of up to four bars, a chord part), `progression`, `mutes` (a bit per bar per track: `is_muted`, `set_muted`) and `changes` (`Section.Change`: a parameter of the song, or with `track` of a track, set at `bar` or swept from `from` to `to` over `bars` bars; `Section.set_at(...)` and `Section.sweep(...)` make them). Bars count from 0 at the section's top and may be fractions: 7.75 is the last beat of the eighth bar.
+- **The loop of a section** is its longest pattern (at most four bars), and it repeats over the section's bars; each track loops its own length inside the loop, as in a song of one loop. `Music.step` and `Music.bar` stay the step and bar of that loop, so the instruments' playheads and pages are right in an eight-bar section of four-bar patterns; where the song is in the section is `Music.section_step` and `section_bar`.
+- **A song of one loop** is one section called LOOP, as long as its loop, with no mutes or changes, played once and round (`song.is_plain()`). It is written exactly as before (format 1) and the engine plays it exactly as before (it is given no arrangement): every song in `songs/`, `tests/data/` and the factory renders byte for byte as it did before this package (compared, md5 of every render, with fills, presses and the held effect). Renaming its section, giving it bars, a mute or a change, or a second section makes it a song of sections (format 2).
+- **Changes over time** hold their parameter at their value from where they start (sweeping first, along the knob's travel: a frequency evenly in octaves) to the end of the section, over whatever the song has; then it goes back to the song's own value. Any parameter of the song or of a track can change, the laptop's effects included (`throw`, `gate`, `crush`, `lows`, `highs`, `freeze`, `rewind`, `fill`, `fx`, `cutoff`...), but the four that move the clock or are not a sound (`tempo`, `length`, `slow`, `stop`: `Section.FIXED`) and a track's `mute` (its mutes are bars). The world follows them by itself: the master filter's fog and blur follow a sweep (`Music.filter_open` is the filter as applied), and `Music.deck(name)` reports an effect a section holds.
+- **A mute on a bar** is the track's mute from the sample of the bar line, and no note of it that starts in the bar plays (so a muted kick has no click on the downbeat); what still rings fades out in 10 ms, as the mute button. Back from a muted bar with nothing ringing, the track is at full at once, so the downbeat keeps its edge (tested: the first kick back is as loud as the first of the song within 1 %). A track's own `mute` and solo work as before, on top.
+- **Notes held over the end of an entry** end on its bar line, as a part handed over does (a pad held across a loop point inside a section rings on, as before).
+
+### The file: format 2
+
+A song of one loop is written as format 1, as it always was. A song of sections:
+
+```json
+{
+  "format": 2,
+  "name": "House, arranged",
+  "tempo": 124, "swing": 0,
+  "key": {"root": 9, "scale": "minor"},
+  "params": {"reverb_level": 0.6},
+  "tracks": [{"id": "kick", "patch": "Club kick", "params": {"level": 0.9}}],
+  "sections": [
+    {
+      "name": "BUILD",
+      "bars": 4,
+      "length": 16,
+      "progression": [5, 3],
+      "tracks": [
+        {"id": "kick", "notes": [[0, 60, 120, 1], [4, 60, 120, 1]]},
+        {"id": "keys", "length": 64, "part": {...}, "notes": [...]}
+      ],
+      "mutes": {"kick": [3]},
+      "changes": [
+        {"param": "highs", "from": 0, "to": 1, "bar": 0, "bars": 4},
+        {"param": "throw", "value": 1, "bar": 3.75},
+        {"track": "keys", "param": "cutoff", "from": 600, "to": 8000, "bar": 0, "bars": 4}
+      ]
+    }
+  ],
+  "arrangement": ["INTRO", "VERSE", "BUILD", "DROP", "BUILD", "DROP", "OUTRO"]
+}
+```
+
+The top-level tracks have the sound only; a section's tracks have patterns only (`length`, `part`, `notes`, as in format 1). A section's `length` is what its tracks are long unless they say (the game writes its loop's length there); `bars` left out is "as long as its loop"; `progression` left out is one bar of chord 1. The arrangement names sections (or numbers them from 0); left out, each plays once in order. A change has a `value`, or sweeps `from` `to` over `bars`. The game's reader puts mistakes right with a warning; the renderer's (`audio/core/src/song.rs`) refuses them, with where. `tests/data/song_of_sections.json` is a whole example (the house loop rearranged by mutes and changes, with a build of its own: 48 bars, 1:33), written by the game. Format 1's own `"sections"` (the renderer's parts changed on bar lines, the rack's output) are still read by the renderer as before; the game ignores them, as it did.
+
+### Playing it: inside the engine, not handed over
+
+The engine holds every section's patterns (16 sections × 11 tracks × 64 steps × 6 notes, about 540 KB per engine, on the heap) and the arrangement, and works out from its own step count, on every step it reads, which entry it is in, its section and how far into it: so every boundary is on the exact sample of its bar line, a step ahead as notes always are, and a section's notes, lengths and mutes come in together. Why not hand sections over as the rack does:
+
+1. The changes over time have to be in the engine anyway: done from the game they would step by frames (60 a second, 93 ms headless) and depend on how busy the machine is. With the arrangement in the engine too, one mapping from a step count to a place in the song gives the boundaries, the mutes, the changes, jumps, holding a section, the end, skipping ahead while nobody listens (package I), the renderer and following another engine; with handovers, each of those needs the game to act in time.
+2. A handover waits for the game to queue the next section a bar ahead (and for a resting engine, which renders nothing, to wake), one at a time per track; an edit made between its bar line and the game hearing it is lost; and it brings every parameter of a track, so a knob turned in the last bar of a section would snap back on the bar line. None of that happens here: an edit goes into its section's own storage, heard when that section plays.
+3. Cost, measured on the renderer (`--no-stats`, same 48 bars at 124): the house loop as one 48-bar section plays byte for byte as the loop and costs the same (2.33 to 2.56 s for 93 s of audio, against 2.34 to 2.53 s for the loop: about 2.6 % of a core either way); three sweeps running the whole time (the master filter, the keys' filter, highs only) cost about 5 % of that more (2.50 to 2.67 s). Cost did not decide it: iteration 5's package A measured a handover as costing nothing measurable either.
+
+Changes over time and mutes are worked out on the transport's own samples: at every bar line, at the start and end of every change, at every entry, and every 64 samples (about 1.3 ms) while something sweeps; what they hold is laid over the controls' values ("the overlay") and every parameter glides there over the 10 ms every knob glides. The instants are counted in samples, so the output does not depend on how it is chopped into blocks (tested, with sweeps, sets, mutes and a tempo of 123, against blocks of 1 to 4096 frames). When the transport starts, what the first section holds is there from its first sample, not glided to. The arrangement and each section's changes are copied by the engine under a sequence number when they change (it never plays half an edit); nothing allocates on the audio thread (tested, with jumps, holds, the end, arrangements changed while playing and a handover into a section).
+
+At the end the song goes round from its top, or with `Music.goes_round` off it plays nothing more (what rings rings on), the engine says so, and `Music` emits `song_ended` and stops the loop unless something loaded another song meanwhile. A song of one loop always goes round. A jump lands on the next bar line of the section playing, or "at once" on the next step at the same place in the bar (the beat goes on); asked for while stopped, it is where the song starts. `Music.holds_section` makes the entry playing go round by itself (for working on one, or holding one at a party).
+
+### `Music`, for B, C and F
+
+Where the song is, as heard (all ordinary values on `Music` and on the studio's player, read every frame):
+
+| | |
+|---|---|
+| `song.section`, `section_name()` | the section it is on (heard, or chosen while stopped), and its name |
+| `entry` | which entry of `song.arrangement` it is playing |
+| `section_step`, `section_bar` | how far into the entry, in steps and bars |
+| `section_bars()` | how many bars the section plays for |
+| `song_place`, `song_bar` | how far from the song's top, in steps and bars |
+| `song_bars()`, `song_seconds()` | how long the song is from its top to its end, at its tempo |
+| `ended` | it played to its end and stopped there |
+| `step`, `bar`, `chord_bar()`, `chord()` | as before: the step and bar of the section's loop, the section's chord heard |
+
+Signals: `section_started(entry, section)` when an entry is heard starting (or one is chosen while stopped); `song_ended`. Neither is an edit: the song's `revision` does not move (so the studio does not take the party's song again at every section), but `chords_changed` and `song_changed` are emitted when the section shown changes, so whatever shows notes or chords redraws.
+
+```gdscript
+# Where the song is, for a screen: "DROP  bar 3 of 8  (bar 21 of 48, 1:33)".
+var line: String = "%s  bar %d of %d  (bar %d of %d, %d:%02d)" % [
+	Music.section_name(), Music.section_bar + 1, Music.section_bars(),
+	Music.song_bar + 1, Music.song_bars(),
+	int(Music.song_seconds()) / 60, int(Music.song_seconds()) % 60]
+
+# Jump to the drop on the next bar line, or at once; hold it; let it go.
+Music.jump_to(Music.song.entry_of(Music.song.index_of_section("DROP")))
+Music.jump_to(3, true)
+Music.holds_section = true
+Music.holds_section = false
+
+# The party goes on to the next song when one ends (package C):
+Music.goes_round = false
+Music.song_ended.connect(func() -> void: Music.load_song(SongList.song_of(list.next_after(Music.song))))
+```
+
+Building and changing the running song (each tells the engine, emits `song_changed`, and makes a shared song the studio's own):
+
+```gdscript
+# A copy of section 0 as an eight-bar BUILD after it: a filter sweep over its
+# eight bars, the keys down on its second half, the kick muted on its last
+# bar, an echo throw on the last beat.
+var build: int = Music.add_section("BUILD", 8, 0)        # name, bars, copy of, (at entry)
+Music.set_changes(build, [
+	Section.sweep("cutoff", 300.0, 18000.0, 0.0, 8.0),
+	Section.set_at("throw", 1.0, 7.75),
+	Section.set_at("level", 0.2, 4.0, Music.song.track_index(&"keys")),
+])
+Music.set_bar_mute(build, Music.song.track_index(&"kick"), 7, true)
+Music.set_section_bars(build, 8)
+Music.rename_section(build, "RISE")           # returns the name it got
+Music.set_arrangement(PackedInt32Array([0, build, 0]))
+Music.remove_section(build)                   # and its entries; later ones move down
+# While stopped, show a section to the instruments, which then edit it:
+Music.choose_section(build)                   # false while playing
+```
+
+Editing is as before, into the section shown: `put_note`, `remove_note`, `set_length` and `set_track_length`, `clear_tracks` (the red buttons wipe the section's tracks, not the song's), `set_part` and `set_progression` (the section's chords; its parts follow them). The sound is the song's: `set_param` on a track, `apply_patch`, `apply_kit` change every section. `set_key` writes every section's parts again. A note being recorded at the end of a section goes into that section, not the next. A song being built in code before `Music.load_song` uses `Song`'s own: `song.add_section(name, bars, copy_of)`, `song.section = i` to fill its patterns with `song.tracks[...].put(...)`, `song.sections[i].set_muted(...)`, `song.sections[i].changes.append(Section.sweep(...))`, `song.arrangement = PackedInt32Array([...])` (see `_three()` in `tests/test_song_sections.gd`).
+
+### Building one without the laptop (for B, C and F until the ARRANGE page)
+
+Write a format-2 file by hand (or copy `tests/data/song_of_sections.json`, made from `songs/house.json`), hear it with `tools/render.sh --song FILE` (it prints the sections and when each starts, renders from the top to the end, and the numbers for each track), and play it in the game with `tools/shot.sh --realtime --arg rave-song=res://FILE res://dev/rave.tscn`, `--arg rave-jump=FRAME:ENTRY[:now]` to jump and `--arg rave-ends` for a song that ends.
+
+### Following the song's clock (a cartridge on a channel of its own)
+
+A song player that follows `Music` with a loop of its own (`player.follow(Music)`, `Music.lead(stream)`, as the cartridge preview does, and as the stage's mixer channels will) keeps looping from where the party's transport started (or from a restart handover), through section changes, jumps and holds, and through the song going round: it stays on the same bar lines, since a jump at once keeps the place in the bar and one on the next bar line lands on one (tested: a one-bar loop following a song that jumps at once and on a bar line hits every bar line exactly). At the song's end the song plays nothing more and the follower plays on until `Music` stops the loop (once the end is heard, unless something loaded another song first); the next song starting is a new run, which the follower joins from its own top on the new song's first step, at its tempo. One thing breaks the bar lines: a section that is not whole bars long (`bars` 0 with a loop of, say, 12 steps) moves the song's bar lines off the transport's. A follower that plays a song of sections itself (the studio taking the party's song up in step) takes the leader's song top and is at the same entry and place.
+
+### A pour over a song of sections
+
+`Music.hand_over` (a cartridge into an instrument, the rack) lands into the section playing on its bar line, or the section shown if it lands at once while stopped: that section's patterns of those tracks are replaced, and their sound, which is the song's, everywhere; the other sections keep theirs (tested). `handed_over` and `song` follow as before. The rack's sections are still a song of one loop and play as before. A track held by something live across sections (a cartridge riding over the arrangement) was asked for and then set aside by the user's new direction (cartridges on a mixer on the stage, playing on top as followers): it is not built.
+
+### The two rooms
+
+The studio sharing the party's song follows its sections as it follows its place (the section heard is not an edit, the song stays the party's: tested); its first change makes the song its own where it is, its engine joining the party's at the same entry and place, then playing on alone (tested: in step to within two steps, on into its own next section and round). A room nobody hears rests and keeps its song's place by the clock as data (package I); for a song of sections it moves on through the arrangement by the clock (`SongRest` with `Music._rest_step`), round or to the end as told. A jump asked of a resting player is taken by its engine only when it wakes.
+
+### Decisions the user might overturn
+
+1. Sounds belong to the song, not to a section: a knob turned in the verse changes the drop too, and a section changes a sound only by its changes over time.
+2. A change holds until its section ends, then lets go; and while it holds a parameter it wins over that knob (the knob changes the song's value, heard once the section lets go).
+3. A mute on a bar is the mute button for that bar, and stops the bar's notes starting.
+4. Notes held over from one entry end on the next's bar line.
+5. Starting plays from the top (or where a jump asked for while stopped), not from the section chosen for editing.
+6. "At once" keeps the place in the bar; there is no "at once from its top".
+7. At its end a song that does not go round stops the loop, unless something loads another song in `song_ended`. Both rooms go round until C sets the party's `goes_round` off.
+8. Format 2 only for a song with structure; a song of one section that is renamed becomes one.
+9. The engine's limits: 16 sections, 128 entries, 64 bars a section, 64 changes a section; patterns are still four bars at most.
+
+### What could not be verified
+
+Nobody has heard any of it. The section boundaries, mutes and sweeps are exact by Rust tests and look right in the demo's spectrogram (`tools/render.sh --song tests/data/song_of_sections.json`: the intro's filter opening with the kick joining on bar 5, the build's highs-only sweep and gate, the break without drums, the outro closing). A follower that itself plays a song of sections may be a step out for a moment if its leader jumps while it joins (only the studio taking the party's song up does that, for a moment). A resting player does not follow a jump until it wakes.
+
+### Edits outside the territory
+
+`dev/rave.gd` (three options: `rave-song`, `rave-jump`, `rave-ends`), two existing tests (`tests/test_song.gd` and the Rust `handover.rs`/`song.rs` tests now use format 3 as the unknown one, and a landing's new `section`), two new test files (`tests/test_song_sections.gd`, `tests/test_sections_in_the_game.gd`) and the fixture `tests/data/song_of_sections.json`, and small edits to `CLAUDE.md` and `docs/roadmap.md`. The engine's API grew (sections' notes and lengths, the arrangement, bars, mutes, changes, ends, holds, jumps, a handover's section, `get_state()`'s `entry`, `section`, `section_step`, `place`, `ended`); the old calls are about section 0 and unchanged.

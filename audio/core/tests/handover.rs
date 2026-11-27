@@ -249,7 +249,8 @@ fn a_handover_takes_over_exactly_on_its_bar_line() {
         controls.handover(id),
         HandoverState::Landed {
             count: Some(2 * STEPS_PER_BAR as u64),
-            frame: 2 * BAR as u64
+            frame: 2 * BAR as u64,
+            section: 0
         }
     );
     let expected: Vec<usize> = [0, 4, 16, 20]
@@ -317,7 +318,8 @@ fn a_handover_that_comes_after_its_bar_lines_step_was_read_lands_a_bar_later() {
         controls.handover(id),
         HandoverState::Landed {
             count: Some(2 * STEPS_PER_BAR as u64),
-            frame: 2 * BAR as u64
+            frame: 2 * BAR as u64,
+            section: 0
         }
     );
     assert_eq!(onsets(&heard), [BAR + STEP / 2]);
@@ -356,7 +358,8 @@ fn while_stopped_a_handover_lands_at_once() {
         controls.handover(id),
         HandoverState::Landed {
             count: None,
-            frame: 1_000
+            frame: 1_000,
+            section: 0
         }
     );
     controls.finish_handover(id);

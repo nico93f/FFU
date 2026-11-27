@@ -20,8 +20,9 @@ class Flight:
 	## or another parameter of the song.
 	var settings: Dictionary[String, Variant] = {}
 	## Where it took over, once it has: the bar, counted from the start, or
-	## -1 if the loop was stopped.
+	## -1 if the loop was stopped; and the section of the song it came into.
 	var bar: int = -1
+	var section: int = 0
 
 
 var _stream: GrooveboxStream
@@ -75,9 +76,10 @@ func add_global(flight: Flight, param: String, value: float) -> bool:
 	return true
 
 
-## Sends it on its way. See `Music.hand_over`.
-func queue(flight: Flight, at_bar: int, restart: bool) -> void:
-	_stream.queue_handover(flight.id, at_bar, restart)
+## Sends it on its way: into the section playing on its bar line, or
+## `section` if it lands at once. See `Music.hand_over`.
+func queue(flight: Flight, at_bar: int, restart: bool, section: int = 0) -> void:
+	_stream.queue_handover_in(flight.id, at_bar, restart, section)
 	_flights.append(flight)
 
 
@@ -122,6 +124,7 @@ func heard(heard_frames: int) -> Array[Flight]:
 			"landed":
 				if heard_frames >= state["frame"]:
 					flight.bar = state["bar"]
+					flight.section = state["section"]
 					_stream.finish_handover(flight.id)
 					_flights.erase(flight)
 					done.append(flight)

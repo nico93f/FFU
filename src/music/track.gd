@@ -2,6 +2,12 @@ class_name Track
 extends RefCounted
 ## One track of the song: what it is, the sound it has, and its notes.
 ##
+## The sound (`patch`, `params`) is the song's, the same in every section.
+## The notes, the loop's length and the chord part are the section's: they
+## are its `pattern`, which is the pattern of the section the song is on
+## (`Song.section`), so `notes`, `length`, `chord_part` and the functions on
+## notes read and edit that section's.
+##
 ## Reading is free. Anything in the running song is changed through `Music`,
 ## which also tells the engine; the functions here that change the track are
 ## for `Music`, and for building a song in code before it is loaded.
@@ -38,22 +44,32 @@ var patch: String = ""
 ## Engine parameters of this track by name, where they differ from the
 ## engine's defaults. Change them with `Music.set_track_param`.
 var params: Dictionary[String, float] = {}
-## Every note, sorted by step and then by pitch.
-var notes: Array[Note] = []
+## What the track plays in the section the song is on. Set by `Song` when
+## it moves to another section.
+var pattern: TrackPattern
+## Every note of the pattern, sorted by step and then by pitch.
+var notes: Array[Note]:
+	get:
+		return pattern.notes
 ## How many steps long the track's pattern is, 1 to `Song.MAX_STEPS`. It
-## loops that many steps from the top of the song: it is at `Music.step`
-## modulo this (`Music.track_step`). The song is as long as its longest
-## track. Change it with `Music.set_track_length`, or for a song that is not
-## playing yet with `Song.set_track_length`.
-var length: int = Song.STEPS_PER_BAR
+## loops that many steps from the top of the section's loop: it is at
+## `Music.step` modulo this (`Music.track_step`). The section's loop is as
+## long as its longest track. Change it with `Music.set_track_length`, or
+## for a song that is not playing yet with `Song.set_track_length`.
+var length: int:
+	get:
+		return pattern.length
+	set(steps):
+		pattern.length = steps
 ## What an easy instrument wrote here as roles of the chords, or null: while
 ## it follows (`chord_part.following`), the notes are written from it, and
 ## written again when the chords change. Given with `Music.set_part`; a
 ## synth track only. See `ChordPart`.
-var chord_part: ChordPart = null
-
-## The same notes by where they start, for `note_at`.
-var _by_cell: Dictionary[int, Note] = {}
+var chord_part: ChordPart:
+	get:
+		return pattern.chord_part
+	set(part):
+		pattern.chord_part = part
 
 
 func _init(
@@ -68,6 +84,7 @@ func _init(
 	kind = track_kind
 	color = tint
 	home_pitch = home
+	pattern = TrackPattern.new(is_drum())
 
 
 ## A track as the engine describes it: one entry of `Song.layout()`.
@@ -92,32 +109,26 @@ func is_drum() -> bool:
 
 ## How many notes may start on one step.
 func notes_per_step() -> int:
-	return 1 if is_drum() else Song.NOTES_PER_STEP
+	return pattern.notes_per_step()
 
 
 func is_empty() -> bool:
-	return notes.is_empty()
+	return pattern.is_empty()
 
 
 ## The note that starts on `step` at `pitch`, or null. On a drum track the
 ## pitch is ignored.
 func note_at(step: int, pitch: int = Note.DRUM_PITCH) -> Note:
-	return _by_cell.get(_cell(step, pitch))
+	return pattern.note_at(step, pitch)
 
 
 func has_note(step: int, pitch: int = Note.DRUM_PITCH) -> bool:
-	return _by_cell.has(_cell(step, pitch))
+	return pattern.has_note(step, pitch)
 
 
 ## Every note that starts on `step`, lowest first.
 func notes_at(step: int) -> Array[Note]:
-	var found: Array[Note] = []
-	for note: Note in notes:
-		if note.step == step:
-			found.append(note)
-		elif note.step > step:
-			break
-	return found
+	return pattern.notes_at(step)
 
 
 ## The note at `pitch` that starts on `step` or is still held there, or null:
@@ -150,85 +161,49 @@ func pitch_range() -> Vector2i:
 ## pitch (on a drum track: the one on the same step). Returns the note as it
 ## is now stored, or null if the step already starts as many notes as it can.
 func put(note: Note) -> Note:
-	var stored: Note = note.copy()
-	if is_drum():
-		stored.pitch = Note.DRUM_PITCH
-		stored.length = 1
-	var cell: int = _cell(stored.step, stored.pitch)
-	var old: Note = _by_cell.get(cell)
-	if old != null:
-		notes.erase(old)
-	elif notes_at(stored.step).size() >= notes_per_step():
-		return null
-	_by_cell[cell] = stored
-	notes.insert(notes.bsearch_custom(stored, _before), stored)
-	return stored
+	return pattern.put(note)
 
 
 ## Take away the note that starts on `step` at `pitch`. Returns whether there
 ## was one.
 func remove(step: int, pitch: int = Note.DRUM_PITCH) -> bool:
-	var cell: int = _cell(step, pitch)
-	var old: Note = _by_cell.get(cell)
-	if old == null:
-		return false
-	_by_cell.erase(cell)
-	notes.erase(old)
-	return true
+	return pattern.remove(step, pitch)
 
 
 ## Take away every note that starts on `step`. Returns whether there was one.
 func clear_step(step: int) -> bool:
-	var found: Array[Note] = notes_at(step)
-	for note: Note in found:
-		remove(note.step, note.pitch)
-	return not found.is_empty()
+	return pattern.clear_step(step)
 
 
 ## Take away every note, and the chord part they were written from: the
 ## track is empty and plain.
 func clear() -> void:
-	chord_part = null
-	_clear_notes()
+	pattern.clear()
 
 
 ## Put these notes in place of every note it has, keeping its chord part:
 ## for `Music` writing the notes from that part.
 func rewrite(written: Array[Note]) -> void:
-	_clear_notes()
-	for note: Note in written:
-		put(note)
+	pattern.rewrite(written)
 
 
 ## Becomes what another track of the same kind is: its notes, its sound, its
-## patch label, its length and its chord part. For building a song in code,
-## and for `Music` when a handover takes over.
+## patch label, its length and its chord part (into the pattern it is on).
+## For building a song in code, and for `Music` when a handover takes over.
 func take(other: Track) -> void:
+	take_sound(other)
+	pattern.take(other.pattern)
+
+
+## Takes another track's sound and patch label, and nothing else.
+func take_sound(other: Track) -> void:
 	patch = other.patch
 	params = other.params.duplicate()
-	length = other.length
-	clear()
-	chord_part = other.chord_part.copy() if other.chord_part != null else null
-	for note: Note in other.notes:
-		put(note)
 
 
-## An independent copy.
+## An independent copy: its sound, and the pattern it is on.
 func copy() -> Track:
 	var twin: Track = Track.new(id, title, kind, color, home_pitch)
 	twin.chokes = chokes
 	twin.take(self)
 	return twin
-
-
-func _clear_notes() -> void:
-	notes.clear()
-	_by_cell.clear()
-
-
-static func _before(a: Note, b: Note) -> bool:
-	return a.step < b.step or (a.step == b.step and a.pitch < b.pitch)
-
-
-func _cell(step: int, pitch: int) -> int:
-	return step * (Note.MAX_PITCH + 1) + (Note.DRUM_PITCH if is_drum() else pitch)

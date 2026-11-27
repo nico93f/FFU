@@ -9,8 +9,8 @@ use std::cell::Cell;
 use std::sync::Arc;
 
 use groovebox_core::{
-    Controls, Engine, GlobalParam, HandoverId, HandoverState, MAX_STEPS, Note, STEPS_PER_BAR,
-    TRACK_TABLE, TRACKS,
+    Change, Controls, ENTRIES, Engine, GlobalParam, HandoverId, HandoverState, MAX_STEPS, Note,
+    SECTIONS, STEPS_PER_BAR, TRACK_TABLE, TRACKS, Target,
 };
 
 thread_local! {
@@ -201,6 +201,102 @@ fn render_does_not_allocate() {
         out.iter()
             .all(|frame| frame[0].is_finite() && frame[1].is_finite())
     );
+}
+
+#[test]
+fn a_song_of_sections_does_not_allocate() {
+    // Every section full, an arrangement that changes as it plays, sweeps
+    // and sets on every section, mutes, jumps, the entry held, the end, a
+    // handover into a section, and a follower with a loop of its own.
+    let controls = Arc::new(Controls::new());
+    let cutoff = Target::Global(GlobalParam::Cutoff);
+    let throw = Target::Global(GlobalParam::Throw);
+    let level = Target::Track { track: 9, param: 0 };
+    for section in 0..SECTIONS {
+        for track in 0..TRACKS {
+            controls.set_section_length(section, track, 16 + (section * 7 + track) % 49);
+            for step in (section % 3..MAX_STEPS).step_by(3) {
+                let chord = [45, 52, 57].map(|pitch| Note::new(pitch, 100, 5).with_nudge(-20));
+                controls.set_section_notes(section, track, step, &chord);
+            }
+            controls.set_bar_mutes(section, track, 0b1010 << (track % 4));
+        }
+        controls.set_section_bars(section, section % 5);
+        let changes = [
+            Change::sweep(cutoff, 0.0, 30.0, 100.0, 18_000.0),
+            Change::set(throw, 12.0, 1.0),
+            Change::sweep(level, 3.0, 9.0, 0.0, 1.0),
+        ];
+        controls.set_changes(section, &changes[..section % 4]);
+    }
+    let entries: Vec<usize> = (0..ENTRIES).map(|entry| entry * 5 % SECTIONS).collect();
+    controls.set_arrangement(&entries[..9]);
+    controls.set_playing(true);
+    let mut engine = Engine::new(48_000.0, Arc::clone(&controls));
+    let follower = Arc::new(Controls::new());
+    follower.set_step_notes(0, 0, &[Note::new(60, 100, 1)]);
+    follower.set_playing(true);
+    assert!(follower.follow(&controls));
+    let mut following = Engine::new(48_000.0, Arc::clone(&follower));
+    let mut out = vec![[0.0; 2]; 512];
+    let mut handover = None;
+
+    let before = ALLOCATIONS.with(Cell::get);
+    for block in 0..600_usize {
+        engine.render(&mut out);
+        following.render(&mut out);
+        if block % 17 == 0 {
+            controls.set_arrangement(&entries[block % 50..block % 50 + 1 + block % 7]);
+        }
+        if block % 29 == 0 {
+            controls.jump(block % 4, block % 2 == 0);
+        }
+        controls.set_holds(block % 100 > 70);
+        controls.set_ends(block % 300 > 150);
+        if block % 41 == 0 {
+            let changes = [Change::sweep(
+                cutoff,
+                1.0,
+                4.0 + block as f32 % 20.0,
+                300.0,
+                5_000.0,
+            )];
+            controls.set_changes(block % SECTIONS, &changes);
+            controls.set_section_bars(block % SECTIONS, block % 9);
+        }
+        controls.set_section_notes(block % SECTIONS, block % TRACKS, block % MAX_STEPS, &[]);
+        match handover {
+            None if block % 13 == 0 => {
+                if let Some(id) = controls.begin_handover() {
+                    controls.handover_track(id, 4, 32);
+                    controls.handover_step(id, 4, 3, &[Note::new(38, 100, 1)]);
+                    controls.queue_handover_in(id, None, false, block % SECTIONS);
+                    handover = Some(id);
+                }
+            }
+            Some(id) => {
+                if let HandoverState::Landed { .. } = controls.handover(id) {
+                    controls.finish_handover(id);
+                    handover = None;
+                }
+            }
+            None => {}
+        }
+        if block % 200 == 199 {
+            controls.set_playing(false);
+        }
+        if block % 200 == 5 {
+            controls.set_playing(true);
+        }
+        if block % 13 == 0 {
+            controls.skip(block as u64 * 517);
+        }
+        let _ = controls.snapshot();
+        let _ = follower.snapshot();
+    }
+    let after = ALLOCATIONS.with(Cell::get);
+    assert_eq!(after - before, 0, "render allocated");
+    assert!(out.iter().flatten().all(|sample| sample.is_finite()));
 }
 
 #[test]

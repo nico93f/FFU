@@ -19,9 +19,10 @@ use godot::meta::conv::RawPtr;
 use godot::prelude::*;
 use groovebox_core::params::track_default;
 use groovebox_core::{
-    CLOCKS, Controls, DECK_VALUES, Engine, GlobalParam, HANDOVERS, HandoverId, HandoverState,
-    MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, ParamSpec, STEPS_PER_BAR,
-    STEPS_PER_BEAT, TRACK_TABLE, TRACKS, VOICES, track_param_index,
+    CHANGES, CLOCKS, Change, Controls, DECK_VALUES, ENTRIES, Engine, FIXED_GLOBALS, GlobalParam,
+    HANDOVERS, HandoverId, HandoverState, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note,
+    ParamSpec, SECTION_BARS, SECTIONS, STEPS_PER_BAR, STEPS_PER_BEAT, TRACK_TABLE, TRACKS, Target,
+    VOICES, track_param_index,
 };
 
 struct GrooveboxExtension;
@@ -92,6 +93,11 @@ impl GrooveboxStream {
     ///   `handovers` (how many can be on their way at once) and `clocks`
     ///   (how many engines can be followed at once, in the whole process).
     /// - `deck`: the names of what `get_state()["deck"]` reports, in order.
+    /// - For a song of sections: `sections`, `entries`, `section_bars` and
+    ///   `changes` (the most sections, entries of an arrangement, bars of a
+    ///   section and changes over time of one), and `fixed` (the song's
+    ///   parameters that cannot change over time; a track's `mute` cannot
+    ///   either: its mutes are bars).
     #[func]
     fn describe(&self) -> VarDictionary {
         let globals: VarArray = GlobalParam::SPECS
@@ -138,6 +144,11 @@ impl GrooveboxStream {
             "handovers" => HANDOVERS as i64,
             "clocks" => CLOCKS as i64,
             "deck" => &DECK_VALUES.iter().map(|name| GString::from(*name)).collect::<PackedStringArray>(),
+            "sections" => SECTIONS as i64,
+            "entries" => ENTRIES as i64,
+            "section_bars" => SECTION_BARS as i64,
+            "changes" => CHANGES as i64,
+            "fixed" => &FIXED_GLOBALS.iter().map(|param| GString::from(param.spec().name)).collect::<PackedStringArray>(),
         }
     }
 
@@ -266,6 +277,172 @@ impl GrooveboxStream {
             .ok()
             .and_then(|track| self.controls.track_length(track))
             .map_or(-1, |steps| steps as i32)
+    }
+
+    // --- a song of sections ---
+
+    /// `set_step_notes` in any section (0 to 15) of a song of sections.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn set_section_notes(
+        &self,
+        section: i32,
+        track: i32,
+        step: i32,
+        pitches: PackedInt32Array,
+        velocities: PackedInt32Array,
+        lengths: PackedInt32Array,
+        chances: PackedInt32Array,
+        nudges: PackedInt32Array,
+        repeats: PackedInt32Array,
+    ) {
+        let (Ok(section), Ok(track), Ok(step)) = (
+            usize::try_from(section),
+            usize::try_from(track),
+            usize::try_from(step),
+        ) else {
+            return;
+        };
+        let (notes, count) = notes_from(&[pitches, velocities, lengths, chances, nudges, repeats]);
+        self.controls
+            .set_section_notes(section, track, step, &notes[..count]);
+    }
+
+    /// Removes every note of a track in a section.
+    #[func]
+    fn clear_section_track(&self, section: i32, track: i32) {
+        if let (Ok(section), Ok(track)) = (usize::try_from(section), usize::try_from(track)) {
+            self.controls.clear_section_track(section, track);
+        }
+    }
+
+    /// `set_track_length` in any section. False for an unknown section or
+    /// track.
+    #[func]
+    fn set_section_length(&self, section: i32, track: i32, steps: i32) -> bool {
+        let (Ok(section), Ok(track)) = (usize::try_from(section), usize::try_from(track)) else {
+            return false;
+        };
+        self.controls
+            .set_section_length(section, track, steps.clamp(0, MAX_STEPS as i32) as usize);
+        section < SECTIONS && track < TRACKS
+    }
+
+    /// -1 for an unknown section or track.
+    #[func]
+    fn get_section_length(&self, section: i32, track: i32) -> i32 {
+        match (usize::try_from(section), usize::try_from(track)) {
+            (Ok(section), Ok(track)) => self
+                .controls
+                .section_length(section, track)
+                .map_or(-1, |steps| steps as i32),
+            _ => -1,
+        }
+    }
+
+    /// The sections in the order they play (indices, a section as often as
+    /// wanted, up to 128). Empty plays section 0 as a loop, as a song of one
+    /// loop does. See `Controls::set_arrangement`.
+    #[func]
+    fn set_arrangement(&self, entries: PackedInt32Array) {
+        let entries: Vec<usize> = entries
+            .as_slice()
+            .iter()
+            .filter_map(|entry| usize::try_from(*entry).ok())
+            .collect();
+        self.controls.set_arrangement(&entries);
+    }
+
+    /// How many bars a section plays for (0: as long as its loop).
+    #[func]
+    fn set_section_bars(&self, section: i32, bars: i32) {
+        if let Ok(section) = usize::try_from(section) {
+            self.controls
+                .set_section_bars(section, bars.clamp(0, SECTION_BARS as i32) as usize);
+        }
+    }
+
+    /// The bars of a section a track is muted on, a bit each from its first.
+    #[func]
+    fn set_bar_mutes(&self, section: i32, track: i32, bars: i64) {
+        if let (Ok(section), Ok(track)) = (usize::try_from(section), usize::try_from(track)) {
+            self.controls.set_bar_mutes(section, track, bars as u64);
+        }
+    }
+
+    /// Replaces a section's changes over time, one entry each in arrays
+    /// side by side: the track (-1 for a parameter of the whole song), the
+    /// parameter's name, where it starts and how long it sweeps for (in
+    /// steps from the section's top; 0 sets it at once), and the values it
+    /// sweeps from and to (a set takes `to`). False, and nothing changed,
+    /// if a parameter cannot change over time, the arrays differ in length,
+    /// or there are more than 64.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn set_changes(
+        &self,
+        section: i32,
+        tracks: PackedInt32Array,
+        params: PackedStringArray,
+        at: PackedFloat32Array,
+        spans: PackedFloat32Array,
+        from: PackedFloat32Array,
+        to: PackedFloat32Array,
+    ) -> bool {
+        let Ok(section) = usize::try_from(section) else {
+            return false;
+        };
+        let count = tracks.len();
+        if [params.len(), at.len(), spans.len(), from.len(), to.len()]
+            .iter()
+            .any(|len| *len != count)
+        {
+            return false;
+        }
+        let mut changes = Vec::with_capacity(count);
+        for index in 0..count {
+            let name = params.as_slice()[index].to_string();
+            let target = match usize::try_from(tracks.as_slice()[index]) {
+                Ok(track) => track_param_index(track, &name)
+                    .and_then(|param| Target::new_track(track, param)),
+                Err(_) => GlobalParam::from_name(&name).and_then(Target::new_global),
+            };
+            let Some(target) = target else {
+                return false;
+            };
+            changes.push(Change::sweep(
+                target,
+                at.as_slice()[index],
+                spans.as_slice()[index],
+                from.as_slice()[index],
+                to.as_slice()[index],
+            ));
+        }
+        self.controls.set_changes(section, &changes)
+    }
+
+    /// Whether the song ends after its last entry (otherwise it goes round
+    /// from its top). A song without an arrangement always goes round.
+    #[func]
+    fn set_ends(&self, ends: bool) {
+        self.controls.set_ends(ends);
+    }
+
+    /// While on, the entry playing goes round by itself.
+    #[func]
+    fn set_holds(&self, holds: bool) {
+        self.controls.set_holds(holds);
+    }
+
+    /// Moves the song to the top of an entry of its arrangement: on the
+    /// next bar line of the section playing, or with `at_once` from the next
+    /// step, at the same place in the bar. Asked while stopped, it is where
+    /// the song starts.
+    #[func]
+    fn jump(&self, entry: i32, at_once: bool) {
+        if let Ok(entry) = usize::try_from(entry) {
+            self.controls.jump(entry, at_once);
+        }
     }
 
     // --- a track's lane ---
@@ -430,32 +607,54 @@ impl GrooveboxStream {
         })
     }
 
+    /// The same in a song of sections: it lands in the section playing on
+    /// its bar line, or in `section` (the one worked on) if it lands at
+    /// once, while stopped.
+    #[func]
+    fn queue_handover_in(&self, id: i64, bar: i64, restart: bool, section: i32) -> bool {
+        handover_id(id).is_some_and(|id| {
+            self.controls.queue_handover_in(
+                id,
+                u64::try_from(bar).ok(),
+                restart,
+                usize::try_from(section).unwrap_or(0),
+            )
+        })
+    }
+
     /// How far a handover has got: `state` is "filling", "waiting",
     /// "landing" (its notes are in: the bar line's step has been read),
     /// "landed" or "gone" (finished, cancelled or never there). Once landed,
     /// `count` is the step of the bar line it landed on, counted from the
     /// start (-1 if it landed while stopped), `bar` that divided by 16, and
     /// `frame` where it landed in the output, counted like
-    /// `get_state()["frames_rendered"]`.
+    /// `get_state()["frames_rendered"]`, and `section` the section its
+    /// notes went into (0 for a song of one loop).
     #[func]
     fn handover_state(&self, id: i64) -> VarDictionary {
         let state = handover_id(id).map_or(HandoverState::Gone, |id| self.controls.handover(id));
-        let (name, count, frame) = match state {
-            HandoverState::Filling => ("filling", -1, -1),
-            HandoverState::Waiting => ("waiting", -1, -1),
-            HandoverState::Landing => ("landing", -1, -1),
-            HandoverState::Landed { count, frame } => (
+        let (name, count, frame, section) = match state {
+            HandoverState::Filling => ("filling", -1, -1, -1),
+            HandoverState::Waiting => ("waiting", -1, -1, -1),
+            HandoverState::Landing => ("landing", -1, -1, -1),
+            HandoverState::Landed {
+                count,
+                frame,
+                section,
+            } => (
                 "landed",
                 count.map_or(-1, |count| count as i64),
                 frame as i64,
+                section as i64,
             ),
-            HandoverState::Gone => ("gone", -1, -1),
+            HandoverState::Gone => ("gone", -1, -1, -1),
         };
         vdict! {
             "state" => name,
             "count" => count,
             "bar" => if count < 0 { -1 } else { count / STEPS_PER_BAR as i64 },
             "frame" => frame,
+            "section" => section,
         }
     }
 
@@ -601,7 +800,12 @@ impl GrooveboxStream {
     /// 0), `count` (the same step counted from the sequencer's start, never
     /// going back; -1 while stopped), `following` (whether it plays to
     /// another stream's clock right now), `beat_phase` (0 to 1, unswung),
-    /// and per track, in engine order,
+    /// for a song of sections `entry` and `section` (where the step is in
+    /// its arrangement), `section_step` (how far into the entry) and `place`
+    /// (how far from the song's top), all -1 for a song of one loop and
+    /// while stopped, and `ended` (it played its last entry and was told to
+    /// end there; `step` is then the step of the section's loop), and per
+    /// track, in engine order,
     /// `levels`, `notes` (the MIDI note last played, -1 if none yet) and
     /// `voices` (how many are sounding). Then `cutoff` (master filter, Hz),
     /// `fx` (0 to 1), `fill` (whether the step that is sounding is being
@@ -654,6 +858,11 @@ impl GrooveboxStream {
             "bar" => state.bar as i64,
             "count" => state.count.map_or(-1, |count| count as i64),
             "following" => state.following,
+            "entry" => state.entry.map_or(-1, |entry| entry as i64),
+            "section" => state.section.map_or(-1, |section| section as i64),
+            "section_step" => state.section_step.map_or(-1, |step| step as i64),
+            "place" => state.place.map_or(-1, |place| place as i64),
+            "ended" => state.ended,
             "beat_phase" => state.beat_phase,
             "levels" => &levels.to_variant(),
             "notes" => &notes.to_variant(),

@@ -51,8 +51,12 @@ pub(crate) struct Record {
     pub per_step: f64,
     /// The tempo it would start at, were it started now.
     pub tempo: f32,
-    /// The step count at which its song last started again from the top.
+    /// The step count at which its song last started again from the top
+    /// (of a song of sections: the top of the entry playing).
     pub top: u64,
+    /// Of a song of sections, the step count its song's top is on (the
+    /// song's place is the count less this, wrapping); otherwise `top`.
+    pub song_top: u64,
     /// A tempo it changes to on a bar line it has already read: the step of
     /// the bar line, and the tempo.
     pub change: Option<(u64, f32)>,
@@ -75,6 +79,7 @@ impl Record {
         per_step: 1.0,
         tempo: 120.0,
         top: 0,
+        song_top: 0,
         change: None,
         restart: None,
     };
@@ -97,6 +102,7 @@ struct Slot {
     per_step: AtomicU64,
     tempo: AtomicU32,
     top: AtomicU64,
+    song_top: AtomicU64,
     change_at: AtomicU64,
     change_tempo: AtomicU32,
     restart: AtomicU64,
@@ -123,6 +129,7 @@ impl Slot {
             per_step: AtomicU64::new(0),
             tempo: AtomicU32::new(0),
             top: AtomicU64::new(0),
+            song_top: AtomicU64::new(0),
             change_at: AtomicU64::new(NO_CHANGE),
             change_tempo: AtomicU32::new(0),
             restart: AtomicU64::new(NO_CHANGE),
@@ -217,6 +224,7 @@ impl ClockRef {
         slot.per_step.store(record.per_step.to_bits(), order);
         slot.tempo.store(record.tempo.to_bits(), order);
         slot.top.store(record.top, order);
+        slot.song_top.store(record.song_top, order);
         let (at, tempo) = record.change.unwrap_or((NO_CHANGE, 0.0));
         slot.change_at.store(at, order);
         slot.change_tempo.store(tempo.to_bits(), order);
@@ -249,6 +257,7 @@ impl ClockRef {
                 per_step: f64::from_bits(slot.per_step.load(order)),
                 tempo: f32::from_bits(slot.tempo.load(order)),
                 top: slot.top.load(order),
+                song_top: slot.song_top.load(order),
                 change: (change_at != NO_CHANGE)
                     .then(|| (change_at, f32::from_bits(slot.change_tempo.load(order)))),
                 restart: (restart != NO_CHANGE).then_some(restart),

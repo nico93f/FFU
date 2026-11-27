@@ -25,8 +25,12 @@
 //! Each track loops a pattern of its own length from the top of the song. A
 //! group of tracks can be handed new notes and every parameter to take over
 //! exactly on a bar line ([`Controls::begin_handover`]), and an engine can
-//! play to another engine's clock ([`Controls::follow`]).
+//! play to another engine's clock ([`Controls::follow`]). A song can be
+//! sections played in order, each with patterns of its own, its own length,
+//! mutes on bars and changes over time ([`arrangement`],
+//! [`Controls::set_arrangement`]).
 
+pub mod arrangement;
 mod clock;
 mod controls;
 mod deck;
@@ -45,6 +49,7 @@ mod tape;
 pub mod wav;
 pub mod wavetable;
 
+pub use arrangement::{CHANGES, Change, ENTRIES, FIXED_GLOBALS, SECTION_BARS, SECTIONS, Target};
 pub use clock::CLOCKS;
 pub use controls::{
     Controls, LIVE_QUEUE, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH,
