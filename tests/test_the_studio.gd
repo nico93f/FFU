@@ -299,8 +299,11 @@ func test_lift_off_is_the_party_s_the_studio_keeps_its_weight() -> void:
 	var mine: Thing = _sandbox.pool.take(
 		kind, Transform3D(Basis.IDENTITY, Vector3(-3.6, lift, 18.0))
 	)
-	var theirs: Thing = _sandbox.pool.take(
+	var lobby: Thing = _sandbox.pool.take(
 		kind, Transform3D(Basis.IDENTITY, Vector3(0.5, lift, 7.2))
+	)
+	var theirs: Thing = _sandbox.pool.take(
+		kind, Transform3D(Basis.IDENTITY, Vector3(0.5, lift, PartyRoom.HALL_END - 2.0))
 	)
 	_player.global_position = IN
 	await _physics(60)
@@ -309,9 +312,13 @@ func test_lift_off_is_the_party_s_the_studio_keeps_its_weight() -> void:
 	await _physics(90)
 	check(theirs.global_position.y > lift + 0.5, "out in the party a chair floats up")
 	near(mine.global_position.y, lift, 0.1, "in the studio a chair stays on the floor")
+	near(lobby.global_position.y, lift, 0.1, "and in the lobby")
 	check(not _player.afloat and _player.is_on_floor(), "and so does the player")
 	await _walk_to(OUT)
 	check(not _studio.contains(_player.global_position), "walking out through the door meanwhile")
+	await _physics(30)
+	check(not _player.afloat, "in the lobby they keep their weight")
+	await _walk_to(Vector3(0.0, 0.0, PartyRoom.HALL_END - 3.0))
 	var up: Callable = func() -> bool: return _player.afloat
 	check(await _until_frames(up, 60), "they float off once they are out in the party")
 	Liftoff.stop()

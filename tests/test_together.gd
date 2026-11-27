@@ -269,7 +269,10 @@ func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void
 	for thing: Thing in things:
 		check(thing.sleeping, "the %s comes to rest" % _where(thing))
 		var at: Vector3 = thing.global_position
-		check(at.y < PartyRoom.ground(at.x, at.z) + 1.6, "on the floor or on something")
+		check(
+			at.y < PartyRoom.ground(at.x, at.z) + 1.6,
+			"on the floor or on something (%s at %s)" % [_where(thing), at]
+		)
 	check(outside.is_empty(), "and nobody and nothing ever left the room (%s)" % [outside])
 	Liftoff.pushed.disconnect(count_push)
 

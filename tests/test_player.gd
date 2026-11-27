@@ -49,6 +49,11 @@ func test_a_jump_leaves_the_floor_and_lands() -> void:
 func test_gravity_is_the_worlds() -> void:
 	var main: Node3D = await _start()
 	var player: Player = main.player
+	# In the hall: the lobby, where the player comes in, keeps a weight of its
+	# own (`PartyRoom`), which a hand on the space's gravity does not touch.
+	player.global_position = Vector3(0.0, 0.0, PartyRoom.HALL_END - 3.0)
+	for frame: int in 10:
+		await get_tree().physics_frame
 	var normal: Dictionary = await _jump(player)
 	var space: RID = main.get_world_3d().space
 	var usual: float = ProjectSettings.get_setting("physics/3d/default_gravity")
