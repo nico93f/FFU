@@ -57,6 +57,8 @@ A category may build on another (deep house on house): its `knowledge.md` says s
 
 So using the factory grows it: every song asked for adds to a category, and every category makes the next song easier.
 
+**Heard on the page, played in the game.** The user: "the listening page is great for giving feedback to the songs without the need of opening the game, but playing them on game is a must since it would be super fun to just instantly load it and play with the aliens in the party". So every song folder holds the game song file (`song.json`) and `about.json` (`{"title", "category", "verdict": "waiting" | "kept" | "thrown", "made"}`), and the game's one list of songs reads them as they are: a song is in the game's picker the moment it is made (marked new while it waits for a verdict), stays when kept, and drops out when thrown.
+
 ## How the two projects feed each other
 
 | The game gives the factory | The factory gives the game |
