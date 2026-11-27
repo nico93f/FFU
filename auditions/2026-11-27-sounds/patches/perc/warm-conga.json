@@ -1,0 +1,19 @@
+{
+  "name": "Warm conga",
+  "for": "perc",
+  "params": {
+    "level": 0.45,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.7,
+    "pitch": 260,
+    "sweep": 5,
+    "sweep_time": 0.025,
+    "body": 1.0,
+    "body_decay": 0.28,
+    "noise": 0.08,
+    "noise_decay": 0.03,
+    "noise_low": 1200,
+    "noise_high": 6000
+  }
+}

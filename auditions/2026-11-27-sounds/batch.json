@@ -1,0 +1,849 @@
+{
+  "title": "Sounds, first batch",
+  "made_by": "package N4",
+  "date": "2026-11-27",
+  "about": "Sounds for lo-fi and house from today's engine, better takes on the guesses package B was least sure of, and a few wild ones. Where a proposal would replace a sound the game has, A switches to that sound on the same phrase. Kept ones go into patches/ and kits/ later.",
+  "items": [
+    {
+      "id": "suitcase-rhodes",
+      "kind": "sound",
+      "title": "Suitcase Rhodes",
+      "about": "An electric piano that pans from side to side as the old suitcase amps did, mellow when touched and barking a little when hit. Listen to the soft restrikes against the full chords, and whether the movement is too much. A plays Dusty keys, the game's lo-fi electric piano, on the same chords.",
+      "audio": [
+        "suitcase-rhodes.mp3",
+        "suitcase-rhodes.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/suitcase-rhodes.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "keys",
+        "rhodes",
+        "electric piano"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "felt-piano",
+      "kind": "sound",
+      "title": "Felt piano",
+      "about": "A soft upright with felt on the hammers: a dull thump at the front, the strings beating a little, nothing bright. For slow chords. Does it read as a piano, or as a synth trying to be one?",
+      "audio": [
+        "felt-piano.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/felt-piano.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "keys",
+        "piano"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "wurly",
+      "kind": "sound",
+      "title": "Wurly",
+      "about": "A Wurlitzer-like electric piano: reedy and nasal, a bark on the hard notes and the amp's tremolo wobbling the level. Rawer than the Rhodes sounds.",
+      "audio": [
+        "wurly.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/wurly.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "keys",
+        "electric piano"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "tape-organ",
+      "kind": "sound",
+      "title": "Tape organ",
+      "about": "A small drawbar organ: the note, its octave and a click of the third harmonic on every key, a slow wobble in pitch and place. Held chords, as on an old soul record.",
+      "audio": [
+        "tape-organ.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/tape-organ.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "keys",
+        "organ"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "dusk-pad",
+      "kind": "sound",
+      "title": "Dusk pad",
+      "about": "A slow, warm pad: two waves a little out of tune, a filter that opens over a second and breathes over four bars, wide chorus. Something to sit under a lo-fi loop. Listen for whether it is too dark. A is Warm pad, the game's pad, at the same level.",
+      "audio": [
+        "dusk-pad.mp3",
+        "dusk-pad.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/dusk-pad.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "keys",
+        "pad"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "soft-pluck",
+      "kind": "sound",
+      "title": "Soft pluck",
+      "about": "A picked string, warm and short, for broken chords: closer to a nylon guitar than to a synth pluck, though not quite either. Played as an arpeggio over the changes.",
+      "audio": [
+        "soft-pluck.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/soft-pluck.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "keys",
+        "pluck",
+        "guitar"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "music-box",
+      "kind": "sound",
+      "title": "Music box",
+      "about": "A music box for intros and breaks: a high, glassy tine, a metal strike at the front, a long ring. Played up high, the chords broken into a little tune.",
+      "audio": [
+        "music-box.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/music-box.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "keys",
+        "bell"
+      ],
+      "group": "Lo-fi · keys and pads"
+    },
+    {
+      "id": "thumb-upright",
+      "kind": "sound",
+      "title": "Thumb upright",
+      "about": "A round upright-ish bass: a soft thump and growl at the start of each note that fades into a plain round tone. Compare it with Mellow bass, the game's lo-fi bass now (A).",
+      "audio": [
+        "thumb-upright.mp3",
+        "thumb-upright.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/thumb-upright.json",
+      "replaces": "patches/synth/mellow-bass.json",
+      "tags": [
+        "lofi",
+        "bass",
+        "upright"
+      ],
+      "group": "Lo-fi · bass"
+    },
+    {
+      "id": "felt-sub",
+      "kind": "sound",
+      "title": "Felt sub",
+      "about": "A deep round bass for long notes, with a little of its own overtones mixed in so it is still heard on small speakers. For the slow lines (Deep sigh).",
+      "audio": [
+        "felt-sub.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/felt-sub.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "bass",
+        "sub"
+      ],
+      "group": "Lo-fi · bass"
+    },
+    {
+      "id": "fingered-bass",
+      "kind": "sound",
+      "title": "Fingered electric bass",
+      "about": "An electric bass played with the fingers: a short bright pluck that settles quickly, and slides on the tied notes. A funkier line over the same changes.",
+      "audio": [
+        "fingered-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/fingered-electric-bass.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "bass",
+        "electric bass",
+        "glide"
+      ],
+      "group": "Lo-fi · bass"
+    },
+    {
+      "id": "sliding-808",
+      "kind": "sound",
+      "title": "Sliding 808",
+      "about": "A long, dark 808 bass that slides down into the next note, as in lo-fi hip hop: one held note per chord, tied into the next so it glides. Gritty but round.",
+      "audio": [
+        "sliding-808.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/sliding-808.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "bass",
+        "808",
+        "glide"
+      ],
+      "group": "Lo-fi · bass"
+    },
+    {
+      "id": "kalimba",
+      "kind": "sound",
+      "title": "Kalimba, again",
+      "about": "The thumb piano B guessed at, made again: the metal overtone that rings above the note now lasts long enough to be heard, and a short tick of high partials marks the thumb. Press A to hear the one the game has now.",
+      "audio": [
+        "kalimba.mp3",
+        "kalimba.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/kalimba-again.json",
+      "replaces": "patches/synth/kalimba.json",
+      "tags": [
+        "lofi",
+        "lead",
+        "kalimba"
+      ],
+      "group": "Lo-fi · leads"
+    },
+    {
+      "id": "vibes",
+      "kind": "sound",
+      "title": "Motor vibes",
+      "about": "A vibraphone with its motor on: the bar's bright partial two octaves up, a soft mallet tick, a long ring and a deep tremolo that also moves a little across the stereo field. Against Late vibes, the game's now (A).",
+      "audio": [
+        "vibes.mp3",
+        "vibes.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/motor-vibes.json",
+      "replaces": "patches/synth/late-vibes.json",
+      "tags": [
+        "lofi",
+        "lead",
+        "vibraphone"
+      ],
+      "group": "Lo-fi · leads"
+    },
+    {
+      "id": "flute",
+      "kind": "sound",
+      "title": "Flute, with breath",
+      "about": "A flute made again: almost a pure tone, a breath that follows the note through a resonant filter, a little chiff at the start and a vibrato in both pitch and level. Against Breathy flute, the game's now (A).",
+      "audio": [
+        "flute.mp3",
+        "flute.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/flute-with-breath.json",
+      "replaces": "patches/synth/breathy-flute.json",
+      "tags": [
+        "lofi",
+        "lead",
+        "flute"
+      ],
+      "group": "Lo-fi · leads"
+    },
+    {
+      "id": "warped-lead",
+      "kind": "sound",
+      "title": "Warped cassette lead",
+      "about": "A soft square lead whose pitch wanders as if the tape were stretched: a random, slow drift rather than a vibrato. A lo-fi lead with character, for a short tune.",
+      "audio": [
+        "warped-lead.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/warped-cassette-lead.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "lead",
+        "square"
+      ],
+      "group": "Lo-fi · leads"
+    },
+    {
+      "id": "vinyl-kit",
+      "kind": "kit",
+      "title": "Vinyl kit",
+      "about": "A darker, dustier lo-fi kit: a kick that thuds rather than clicks, a papery snare, soft ticking hats and a shaker. The same beat on the game's Dusty kit is the other side (A).",
+      "audio": [
+        "vinyl-kit.mp3",
+        "vinyl-kit.now.mp3"
+      ],
+      "pictures": [],
+      "source": "kits/vinyl.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "drums",
+        "kit"
+      ],
+      "group": "Lo-fi · drums"
+    },
+    {
+      "id": "brush-kit",
+      "kind": "kit",
+      "title": "Brushes",
+      "about": "Jazz brushes for the slow tunes: a long swish on every beat, a slap on two and four, the hat's foot and a dark ride with the skip note on the triplet. Against the Tape kit on the same beat (A).",
+      "audio": [
+        "brush-kit.mp3",
+        "brush-kit.now.mp3"
+      ],
+      "pictures": [],
+      "source": "kits/brushes.json",
+      "replaces": null,
+      "tags": [
+        "lofi",
+        "drums",
+        "kit",
+        "jazz"
+      ],
+      "group": "Lo-fi · drums"
+    },
+    {
+      "id": "lofi-ride",
+      "kind": "kit",
+      "title": "Lo-fi ride",
+      "about": "The ride, made again for lo-fi: darker and longer, more metal than hiss, softer on the skip notes. A coffee shop beat with a cross-stick. Against the Dusty ride on the same beat (A).",
+      "audio": [
+        "lofi-ride.mp3",
+        "lofi-ride.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/cymbal/lo-fi-ride.json",
+      "replaces": "patches/cymbal/dusty-ride.json",
+      "tags": [
+        "lofi",
+        "drums",
+        "ride"
+      ],
+      "group": "Lo-fi · drums"
+    },
+    {
+      "id": "house-low-end",
+      "kind": "kit",
+      "title": "The low end, lighter",
+      "about": "Package B wondered whether the house low end is too heavy: more than half of it was under 60 Hz. Here the kick is shorter and a little higher, and the sub bass leans on its octave, so the bottom is tighter and the bass line is heard on small speakers. A plays the game's Deep kick and Sub bass on the same groove.",
+      "audio": [
+        "house-low-end.mp3",
+        "house-low-end.now.mp3"
+      ],
+      "pictures": [],
+      "source": "kits/deep-lighter.json",
+      "replaces": "kits/deep.json",
+      "tags": [
+        "house",
+        "drums",
+        "bass",
+        "kick",
+        "sub"
+      ],
+      "group": "House · the low end"
+    },
+    {
+      "id": "light-kick",
+      "kind": "sound",
+      "title": "Deep kick, lighter",
+      "about": "The kick alone from the item before, on the game's Deep kit otherwise, under the game's Sub bass: shorter, a little higher, less boom. A is the Deep kick as it is.",
+      "audio": [
+        "light-kick.mp3",
+        "light-kick.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/kick/deep-kick-lighter.json",
+      "replaces": "patches/kick/deep-kick.json",
+      "tags": [
+        "house",
+        "drums",
+        "kick"
+      ],
+      "group": "House · the low end"
+    },
+    {
+      "id": "light-sub",
+      "kind": "sound",
+      "title": "Round sub, lighter",
+      "about": "The sub bass alone from the low end item: the octave above the note carries the line, the root stays underneath. On the offbeats, ducked by the game's Deep kick. A is the game's Sub bass.",
+      "audio": [
+        "light-sub.mp3",
+        "light-sub.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/round-sub-lighter.json",
+      "replaces": "patches/synth/sub-bass.json",
+      "tags": [
+        "house",
+        "bass",
+        "sub"
+      ],
+      "group": "House · the low end"
+    },
+    {
+      "id": "velvet-fm-bass",
+      "kind": "sound",
+      "title": "Velvet FM bass",
+      "about": "A soft FM bass for deep house: a round note with a short, woody bite at the start, like the digital basses of the early nineties. A rolling line round the kick.",
+      "audio": [
+        "velvet-fm-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/velvet-fm-bass.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "bass",
+        "fm"
+      ],
+      "group": "House · bass"
+    },
+    {
+      "id": "acid-line",
+      "kind": "sound",
+      "title": "Acid line",
+      "about": "A squelchy acid bass: a saw through a filter on the edge of whistling, the accented notes opening it wide, slides on the tied notes, and the filter drifting open over the four bars. Sixteenths in A minor.",
+      "audio": [
+        "acid-line.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/acid-line.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "bass",
+        "acid",
+        "wild"
+      ],
+      "group": "House · bass"
+    },
+    {
+      "id": "memory-stab",
+      "kind": "sound",
+      "title": "Chord memory, warmer",
+      "about": "The deep house stab made again: a saw and a square a little apart, a filter that snaps shut, a touch of resonance and an echo. Against Deep stab, the game's now (A).",
+      "audio": [
+        "memory-stab.mp3",
+        "memory-stab.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/chord-memory-warmer.json",
+      "replaces": "patches/synth/deep-stab.json",
+      "tags": [
+        "house",
+        "keys",
+        "stab"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "house-organ",
+      "kind": "sound",
+      "title": "Club organ",
+      "about": "The early nineties house organ made again: hollower, with the key click two octaves up and a quicker decay to a lower hold, so the offbeats bounce. Against House organ, the game's now (A).",
+      "audio": [
+        "house-organ.mp3",
+        "house-organ.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/club-organ.json",
+      "replaces": "patches/synth/house-organ.json",
+      "tags": [
+        "house",
+        "keys",
+        "organ"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "piano-house",
+      "kind": "sound",
+      "title": "Piano house",
+      "about": "A bright piano for the stabs of piano house: hard and percussive, a ring two octaves up, chords hammered on the offbeats with a push into each bar.",
+      "audio": [
+        "piano-house.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/piano-house.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "keys",
+        "piano"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "deep-rhodes",
+      "kind": "sound",
+      "title": "Deep Rhodes",
+      "about": "A rounder electric piano for deep house: less bell, more body, a slow stereo tremolo. Against Velvet keys, the game's now (A), on the same comp.",
+      "audio": [
+        "deep-rhodes.mp3",
+        "deep-rhodes.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/deep-rhodes.json",
+      "replaces": "patches/synth/velvet-keys.json",
+      "tags": [
+        "house",
+        "keys",
+        "rhodes"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "silk-pad",
+      "kind": "sound",
+      "title": "Silk pad",
+      "about": "A wide, airy pad for the long chords of deep house: an octave of shimmer above, a filter that opens slowly and breathes over two bars. Against Warm pad, the game's now (A).",
+      "audio": [
+        "silk-pad.mp3",
+        "silk-pad.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/silk-pad.json",
+      "replaces": "patches/synth/warm-pad.json",
+      "tags": [
+        "house",
+        "pad"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "dub-chord",
+      "kind": "sound",
+      "title": "Dub chord",
+      "about": "A dub techno chord: one dark minor seventh, struck short, that lives in its echo and reverb. Hear how the repeats fill the bar.",
+      "audio": [
+        "dub-chord.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/dub-chord.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "keys",
+        "dub",
+        "chord"
+      ],
+      "group": "House · keys and pads"
+    },
+    {
+      "id": "marimba",
+      "kind": "sound",
+      "title": "Marimba, again",
+      "about": "The marimba made again: the wooden bar's partial two octaves up rings a little longer, and a mallet click of higher partials sits on the front. Dotted eighths over the chords. A is the game's Marimba.",
+      "audio": [
+        "marimba.mp3",
+        "marimba.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/marimba-again.json",
+      "replaces": "patches/synth/marimba.json",
+      "tags": [
+        "house",
+        "lead",
+        "marimba"
+      ],
+      "group": "House · leads"
+    },
+    {
+      "id": "glass-bell",
+      "kind": "sound",
+      "title": "Glass bell",
+      "about": "The dub bell made again, as a bell should be: partials that are not quite in tune with the note, fading slower than its bright strike. Few notes, left to echo. A is the game's Dub bell.",
+      "audio": [
+        "glass-bell.mp3",
+        "glass-bell.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/glass-bell.json",
+      "replaces": "patches/synth/dub-bell.json",
+      "tags": [
+        "house",
+        "lead",
+        "bell"
+      ],
+      "group": "House · leads"
+    },
+    {
+      "id": "soft-bell",
+      "kind": "sound",
+      "title": "Soft bell",
+      "about": "Another way to the dub bell: a rounder, softer one, its partials closer to the note, more a mallet on metal than glass. Same notes. A is the game's Dub bell.",
+      "audio": [
+        "soft-bell.mp3",
+        "soft-bell.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/soft-bell.json",
+      "replaces": "patches/synth/dub-bell.json",
+      "tags": [
+        "house",
+        "lead",
+        "bell"
+      ],
+      "group": "House · leads"
+    },
+    {
+      "id": "glass-pluck",
+      "kind": "sound",
+      "title": "Glass pluck",
+      "about": "A crisper pluck for arpeggios: the filter closes faster and a touch of resonance gives it a glassy edge. Sixteenths up and down each chord in a six-step cycle. Against Short pluck, the game's now (A).",
+      "audio": [
+        "glass-pluck.mp3",
+        "glass-pluck.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/glass-pluck.json",
+      "replaces": "patches/synth/short-pluck.json",
+      "tags": [
+        "house",
+        "lead",
+        "pluck",
+        "arp"
+      ],
+      "group": "House · leads"
+    },
+    {
+      "id": "steel-pan",
+      "kind": "sound",
+      "title": "Steel pan",
+      "about": "A steel drum for a sunny deep house hook: a bright, ringing strike with an octave in it that mellows as it fades. Plays the hook of Top four.",
+      "audio": [
+        "steel-pan.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/steel-pan.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "lead",
+        "steel drum"
+      ],
+      "group": "House · leads"
+    },
+    {
+      "id": "house-ride",
+      "kind": "kit",
+      "title": "House ride",
+      "about": "The ride, made again for house: bright and metallic, a shorter wash so the offbeats stay clear. Ride the night's beat. Against the game's Ride (A).",
+      "audio": [
+        "house-ride.mp3",
+        "house-ride.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/cymbal/house-ride.json",
+      "replaces": "patches/cymbal/ride.json",
+      "tags": [
+        "house",
+        "drums",
+        "ride"
+      ],
+      "group": "House · drums"
+    },
+    {
+      "id": "warehouse-kit",
+      "kind": "kit",
+      "title": "Warehouse kit",
+      "about": "A harder kit for the peak of the night, after the drum machines of Chicago: a driven kick with a long sweep, a big clap, metal hats and a wood block. Against the game's Club kit on the same beat (A).",
+      "audio": [
+        "warehouse-kit.mp3",
+        "warehouse-kit.now.mp3"
+      ],
+      "pictures": [],
+      "source": "kits/warehouse.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "drums",
+        "kit"
+      ],
+      "group": "House · drums"
+    },
+    {
+      "id": "hand-percussion",
+      "kind": "kit",
+      "title": "Hand percussion",
+      "about": "A warmer conga, a bongo on the tom, a softer shaker and a wooden rim, for deep house grooves with hands in them. Against the Deep kit's own percussion on the same beat (A).",
+      "audio": [
+        "hand-percussion.mp3",
+        "hand-percussion.now.mp3"
+      ],
+      "pictures": [],
+      "source": "kits/hand-percussion.json",
+      "replaces": null,
+      "tags": [
+        "house",
+        "drums",
+        "percussion"
+      ],
+      "group": "House · drums"
+    },
+    {
+      "id": "nes-bass",
+      "kind": "sound",
+      "title": "NES bass",
+      "about": "A bass from an old game console: a bare triangle wave, no filter, octaves bouncing in sixteenths at 150, with a trace of square wave for grit. Alone, then with the chip kit.",
+      "audio": [
+        "nes-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/nes-bass.json",
+      "replaces": null,
+      "tags": [
+        "wild",
+        "bass",
+        "chiptune"
+      ],
+      "group": "Wild ones"
+    },
+    {
+      "id": "chip-lead",
+      "kind": "sound",
+      "title": "Chip lead",
+      "about": "The square wave lead to go with it: two squares an octave apart for the hollow pulse sound of a console, a quick vibrato, a hair of glide. Alone, then with the NES bass and the chip kit.",
+      "audio": [
+        "chip-lead.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/chip-lead.json",
+      "replaces": null,
+      "tags": [
+        "wild",
+        "lead",
+        "chiptune"
+      ],
+      "group": "Wild ones"
+    },
+    {
+      "id": "chip-kit",
+      "kind": "kit",
+      "title": "Chip kit",
+      "about": "Drums to match: a zappy kick, a noise snare, ticking noise hats, a laser tom fill. The chip kit alone, then with the bass and the lead: the whole little console band.",
+      "audio": [
+        "chip-kit.mp3"
+      ],
+      "pictures": [],
+      "source": "kits/chip.json",
+      "replaces": null,
+      "tags": [
+        "wild",
+        "drums",
+        "kit",
+        "chiptune"
+      ],
+      "group": "Wild ones"
+    },
+    {
+      "id": "hoover",
+      "kind": "sound",
+      "title": "Hoover",
+      "about": "The rave hoover: detuned saws an octave apart, a wide warbling chorus and big slides between tied notes, diving down into each bar. Loud and silly on purpose.",
+      "audio": [
+        "hoover.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/hoover.json",
+      "replaces": null,
+      "tags": [
+        "wild",
+        "lead",
+        "rave"
+      ],
+      "group": "Wild ones"
+    },
+    {
+      "id": "crazy-lead",
+      "kind": "sound",
+      "title": "Crazy lead",
+      "about": "A screaming lead: a square bent by a saw an octave and a fifth up, a resonant filter that barks on every note, a fast vibrato and slides. A quick run that climbs and falls.",
+      "audio": [
+        "crazy-lead.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/crazy-lead.json",
+      "replaces": null,
+      "tags": [
+        "wild",
+        "lead"
+      ],
+      "group": "Wild ones"
+    },
+    {
+      "id": "wobble-bass",
+      "kind": "sound",
+      "title": "Wobble bass",
+      "about": "A wobble bass: a saw over a square sub, through a resonant filter that a synced LFO swings open and shut on every eighth. Long notes, so the wobble does the work.",
+      "audio": [
+        "wobble-bass.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/wobble-bass.json",
+      "replaces": null,
+      "tags": [
+        "wild",
+        "bass"
+      ],
+      "group": "Wild ones"
+    },
+    {
+      "id": "alien-chatter",
+      "kind": "sound",
+      "title": "Alien chatter",
+      "about": "A pad that talks: each note with a fifth stacked on it, through a resonant filter that jumps to a new random place every sixteenth, so the chords bubble and chatter. A party of aliens, as a sound.",
+      "audio": [
+        "alien-chatter.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/alien-chatter.json",
+      "replaces": null,
+      "tags": [
+        "wild",
+        "pad",
+        "alien"
+      ],
+      "group": "Wild ones"
+    },
+    {
+      "id": "theremin",
+      "kind": "sound",
+      "title": "Theremin",
+      "about": "A theremin for the alien party: a pure, singing tone that slides between every note and never stops wavering. A slow, spooky tune over the drums.",
+      "audio": [
+        "theremin.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/theremin.json",
+      "replaces": null,
+      "tags": [
+        "wild",
+        "lead",
+        "alien"
+      ],
+      "group": "Wild ones"
+    }
+  ]
+}

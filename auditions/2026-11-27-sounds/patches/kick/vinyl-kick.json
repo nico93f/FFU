@@ -1,0 +1,18 @@
+{
+  "name": "Vinyl kick",
+  "for": "kick",
+  "params": {
+    "level": 0.95,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.6,
+    "pitch": 62,
+    "sweep": 16,
+    "sweep_time": 0.12,
+    "attack": 0.004,
+    "decay": 0.36,
+    "drive": 0.5,
+    "click": 0.15,
+    "tone": 1900
+  }
+}

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Listening room</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181720'/%3E%3Cpath d='M7 18v-4M11 22V10M15 25V7M19 20v-8M23 23V9M27 17v-2' stroke='%23ffc857' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="rail" aria-label="Batches and proposals">
+        <div class="brand">
+          <span class="mark" aria-hidden="true"></span>
+          <span>Listening room</span>
+        </div>
+        <nav id="batches"></nav>
+      </aside>
+
+      <main id="stage">
+        <div id="empty" class="empty" hidden></div>
+
+        <article id="item" hidden>
+          <p class="crumbs"><span id="crumb-batch"></span><span id="crumb-group"></span><span id="crumb-count"></span></p>
+          <h1 id="title"></h1>
+          <p id="about" class="about"></p>
+          <p id="tags" class="tags"></p>
+
+          <section id="player" class="player" aria-label="Player">
+            <div class="transport">
+              <button id="play" class="play" type="button" aria-label="Play (Space)" title="Play or pause (Space)">
+                <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+                <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" /></svg>
+              </button>
+              <div class="time"><span id="time-now">0:00</span><span class="sep">/</span><span id="time-all">0:00</span></div>
+              <div id="takes" class="takes" role="group" aria-label="Which sound"></div>
+              <button id="loop" class="loop" type="button" title="Loop (L)" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M17 7H8a4 4 0 0 0 0 8h1M7 17h9a4 4 0 0 0 0-8h-1" />
+                  <path d="M15 4l3 3-3 3M9 20l-3-3 3-3" />
+                </svg>
+              </button>
+            </div>
+            <div id="scope" class="scope" title="Click to play from there">
+              <img id="spectrogram" alt="" draggable="false" />
+              <canvas id="wave" hidden></canvas>
+              <div id="veil" class="veil"></div>
+              <div id="head" class="head"></div>
+              <div id="hover" class="hover"><span></span></div>
+              <div id="scope-note" class="scope-note" hidden></div>
+            </div>
+          </section>
+
+          <p id="meta" class="meta"></p>
+          <section id="pictures" class="pictures" hidden></section>
+
+          <section class="verdict" aria-label="Verdict">
+            <div class="choices">
+              <button type="button" class="choice keep" data-verdict="keep"><kbd>1</kbd>Keep</button>
+              <button type="button" class="choice improve" data-verdict="improve"><kbd>2</kbd>Improve</button>
+              <button type="button" class="choice throw" data-verdict="throw"><kbd>3</kbd>Throw away</button>
+            </div>
+            <div class="note-wrap">
+              <textarea id="note" rows="2" placeholder="A note for whoever works on it next  (N)" spellcheck="true"></textarea>
+              <span id="saved" class="saved" aria-live="polite"></span>
+            </div>
+          </section>
+        </article>
+
+        <footer class="keys" aria-label="Keys">
+          <span><kbd>Space</kbd> play</span>
+          <span><kbd>J</kbd><kbd>K</kbd> next, back</span>
+          <span><kbd>A</kbd> now / proposal</span>
+          <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> keep, improve, throw</span>
+          <span><kbd>N</kbd> note</span>
+          <span><kbd>?</kbd> all keys</span>
+        </footer>
+      </main>
+    </div>
+
+    <div id="help" class="help" hidden role="dialog" aria-label="Keys">
+      <div class="sheet">
+        <h2>Keys</h2>
+        <dl>
+          <dt><kbd>Space</kbd></dt><dd>play, pause</dd>
+          <dt><kbd>J</kbd> <kbd>&darr;</kbd></dt><dd>next proposal, playing</dd>
+          <dt><kbd>K</kbd> <kbd>&uarr;</kbd></dt><dd>the one before</dd>
+          <dt><kbd>U</kbd></dt><dd>next one without a verdict</dd>
+          <dt><kbd>A</kbd></dt><dd>switch between the proposal and what the game has now, at the same place</dd>
+          <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>back, forward 3 seconds (with Shift, 10)</dd>
+          <dt><kbd>R</kbd></dt><dd>from the top</dd>
+          <dt><kbd>L</kbd></dt><dd>loop</dd>
+          <dt><kbd>1</kbd></dt><dd>keep it, and on to the next</dd>
+          <dt><kbd>2</kbd></dt><dd>improve it: write what, then Enter</dd>
+          <dt><kbd>3</kbd></dt><dd>throw it away, and on to the next</dd>
+          <dt><kbd>0</kbd></dt><dd>take the verdict back</dd>
+          <dt><kbd>N</kbd></dt><dd>write a note. Enter saves it and goes on, Shift+Enter is a new line, Esc leaves it</dd>
+        </dl>
+        <p>Everything is saved as you go, to <code>auditions/feedback.json</code>.</p>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
