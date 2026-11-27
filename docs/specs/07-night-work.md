@@ -46,13 +46,153 @@ Territory: `src/crowd/`, `src/creature/` and their shaders, `dev/rave.gd` (measu
 
 The user's "our own Serum version with wavetables, a sick hardware and screen with the waves dancing like in Serum" (iteration 5's notes). This package is the engine half; the instrument is designed on paper by N5 and built later.
 
-- [ ] A wavetable oscillator for the synth tracks, in Rust, real-time safe like the rest (no allocation in `render`, output independent of block size, denormals flushed): a table of single-cycle frames, a position that morphs smoothly between them, band-limited so high notes do not alias, unison with detune and spread if it fits, and the position modulated by an envelope and an LFO (the synth's own, or new ones).
-- [ ] Our own wavetables, made in code: from additive harmonics, formulas, waveshaping, morphs between basic shapes, vowel-like formants, whatever gives a good range. A named set of them, as data the engine is handed (the engine never touches files).
-- [ ] Every new knob a line in `params.rs`, so `describe()`, song and patch files, the renderer's `--set`, and the core groovebox's encoders pick it up by name. A synth patch that does not use it sounds exactly as before (test it).
-- [ ] Tests in Rust as for the rest of the engine; rendered examples read as spectrograms. A few example patches in `patches/synth/` only if they are needed for tests; sound design is N6's.
-- [ ] Something the game can show later: the engine reports what the oscillator is playing (the frame at the current position, or enough to draw it), so that a screen can show "the waves dancing". Through `get_state()` or a call on the binding; documented in the iteration 2 spec's "Binding API" style.
+- [x] A wavetable oscillator for the synth tracks, in Rust, real-time safe like the rest (no allocation in `render`, output independent of block size, denormals flushed): a table of single-cycle frames, a position that morphs smoothly between them, band-limited so high notes do not alias, unison with detune and spread if it fits, and the position modulated by an envelope and an LFO (the synth's own, or new ones).
+- [x] Our own wavetables, made in code: from additive harmonics, formulas, waveshaping, morphs between basic shapes, vowel-like formants, whatever gives a good range. A named set of them, as data the engine is handed (the engine never touches files).
+- [x] Every new knob a line in `params.rs`, so `describe()`, song and patch files, the renderer's `--set`, and the core groovebox's encoders pick it up by name. A synth patch that does not use it sounds exactly as before (test it).
+- [x] Tests in Rust as for the rest of the engine; rendered examples read as spectrograms. A few example patches in `patches/synth/` only if they are needed for tests; sound design is N6's.
+- [x] Something the game can show later: the engine reports what the oscillator is playing (the frame at the current position, or enough to draw it), so that a screen can show "the waves dancing". Through `get_state()` or a call on the binding; documented in the iteration 2 spec's "Binding API" style.
 
 Territory: `audio/core` (a new file beside `synth.rs`, lines in `synth.rs` and `params.rs`), `audio/godot` if the binding needs it, the renderer.
+
+### As built by package N3
+
+**What it is.** Either oscillator of the synth (all three synth tracks: bass, keys, lead) can be the wavetable: set `osc1_shape` or `osc2_shape` to 4, "wavetable", the fifth choice after sine, triangle, saw and square. Both read the track's one table (`wave_table`) at one position per voice, which the knob, the velocity, an envelope and an LFO of the wavetable's own move; the first oscillator can stack up to eight detuned copies spread across the stereo field (unison). Everything else in the synth (FM from the second oscillator into the first, noise, tine, the filter and its envelope, the loudness envelope, the first LFO, glide, spread, chorus) works as before, around it. Where neither oscillator is "wavetable", the `wave_*` knobs do nothing and the synth runs the code it always ran.
+
+The code: `audio/core/src/wavetable.rs` (the tables, how they are made and read), the oscillator's part in `synth.rs` (`WaveConfig`, `WaveVoice`, `Voice::tick_wave`, the position LFO), fifteen lines in `params.rs`, the report in `controls.rs` and `engine.rs`, two calls and two state keys in the binding.
+
+**For a sound designer who cannot hear** (N6): everything is a parameter by name, so `tools/render.sh --set keys.osc1_shape=4 --set keys.wave_table=8 --set keys.wave_env=0.9 ...` or a patch file does it all. `tools/render.sh --describe` lists the knobs and the tables' names; `tools/render.sh --wavetables` draws every table's frames (`.shots/audio/wavetables/wavetables.png`, one sheet, and `NAME.png` each: the first frame in front, the last at the back); `tools/render.sh --linear ...` draws the spectrogram on a straight frequency scale up to half the sample rate, where an alias would show as a line going the wrong way. Mind the master's soft ceiling (`tanh`) when judging aliasing: played loud, it adds harmonics of its own that fold back; `--set volume=0.06` takes it out of the picture.
+
+#### The knobs
+
+Group `wave` (one page of eight on an instrument), `wave env` and `wave lfo` (sharing the next page):
+
+| Name | Range (default) | What it does |
+|---|---|---|
+| `wave_table` | the tables below (basic) | Which table. Both oscillators read the same one. |
+| `wave_position` | 0 to 1 (0) | Where in the table: 0 the first frame, 1 the last, a blend of the two neighbours between. The next four are added to it and the sum is kept between 0 and 1. |
+| `wave_vel` | -1 to 1 (0) | How much further a harder note reaches. At velocity 127 the position is as set; softer notes sit back by up to this much (forward, below zero). |
+| `wave_env` | -1 to 1 (0) | How far the position's envelope moves it at its peak. 0.8 with a short decay is a pluck that starts far into the table and falls back. |
+| `wave_lfo` | -1 to 1 (0) | How far the position's LFO moves it: from where it is up by this much and back each cycle (down, below zero). Unipolar: 1 from a position of 0 sweeps the whole table. |
+| `wave_unison` | 1 to 8 (1) | Copies of the first oscillator stacked on every note. Only where `osc1_shape` is "wavetable". |
+| `wave_detune` | 0 to 100 cents (20) | How far the outermost copies are from the note, either way; the others evenly between. |
+| `wave_width` | 0 to 1 (0.6) | How far the copies are spread from left to right. 0 keeps a stack mono. |
+| `wave_attack`, `wave_decay`, `wave_sustain`, `wave_release` | as the synth's own envelope (0.001 s, 0.8 s, 0, 0.5 s) | The position's envelope: started by each note (not by a legato slide), one per voice. Times are to fall by 60 dB, like every decay here. |
+| `wave_lfo_shape`, `wave_lfo_rate`, `wave_lfo_sync` | as the synth's LFO (sine, 0.5 Hz, off) | The position's LFO, one for the track. Locked to the song by `wave_lfo_sync` (1/8 is the wobble), it is in the same place every bar. Its random shape picks a new value each cycle, locked or not. |
+
+#### The tables
+
+Fourteen, in `wave_table` order. Made in code from a formula each (`wavetable.rs`), nothing taken from anywhere. "Frames" is how many are stored; between two the oscillator blends, so a table of a few shapes needs only those.
+
+| # | Name | Frames | From position 0 to 1 | For |
+|---|---|---|---|---|
+| 0 | `basic` | 4 | sine (0), triangle (1/3), saw (2/3), square (1), each blending into the next | everything; a supersaw at 2/3 with unison |
+| 1 | `pulse` | 64 | a square narrowing to a pulse 3 % wide | PWM pads and leads (an LFO on the position), hollow basses |
+| 2 | `sync` | 64 | a saw restarted every cycle while running 1 to 8 times faster | screaming leads, sweeps. Its last frame is a saw three octaves up, with nothing of the note under it: up high it can fall silent |
+| 3 | `bend` | 32 | a cosine bent until it is nearly a saw (phase distortion) | soft to biting basses and keys, a filter-like opening without the filter |
+| 4 | `reso` | 64 | a ringing that fades over each cycle and rings higher, from the note to its 16th harmonic | resonant plucks and sweeps |
+| 5 | `fold` | 32 | a sine driven into a fold, harder and harder | glassy, bright, West-coast tones |
+| 6 | `fm` | 32 | a sine bent by itself, index 0 to 5 | electric pianos, brass, bells with an envelope |
+| 7 | `growl` | 32 | a sine bent by its 2nd and 3rd harmonics, then driven | wobble and growl basses |
+| 8 | `vowels` | 64 | a voice singing u, o, a, e, i, the formants gliding between | talking basses and plucks, choirs. True at A2 (110 Hz); played higher the vowels move up with it, as on every wavetable |
+| 9 | `organ` | 5 | drawbars pulled out: a flute (8' alone), then 8' 4' 2 2/3', then 2' too, then a bright mix, then all seven | organs, from soft to full |
+| 10 | `chip` | 5 | 4-bit triangle (0), 4-bit saw (1/4), square (1/2), pulses of a quarter (3/4) and an eighth (1) | old console sounds: set the position to one of those five |
+| 11 | `crush` | 32 | a sine with fewer and fewer steps, in loudness and in time: 64 levels to 2 | lo-fi grit, chip basses |
+| 12 | `comb` | 64 | a saw through a comb that slides down, ending as the saw an octave up | flanging with an LFO, hollow keys |
+| 13 | `drift` | 8 | eight made-up voices, a few humps over the harmonics each | slow evolving pads (a slow LFO) |
+
+#### Starting points
+
+Each is a handful of knobs over the track's own sound; renders of all five, with their numbers, came out clean (peaks 0.25 to 0.64, nothing clipping):
+
+- Wobble bass: `osc1_shape` 4, `wave_table` 7, `wave_position` 0.05, `wave_lfo` 0.85, `wave_lfo_sync` 7 (1/8), a sine an octave down on `osc2` (`osc2_shape` 0, `osc2_level` 0.5, `osc2_semi` -12), `sustain` 1, `cutoff` 3000.
+- Talking pluck: `wave_table` 8, `wave_position` 0, `wave_env` 0.9, `wave_decay` 0.5, `wave_sustain` 0.1, `wave_vel` 0.3, `sustain` 0, `decay` 0.9.
+- Supersaw: `wave_table` 0, `wave_position` 0.667, `wave_unison` 7, `wave_detune` 28, `wave_width` 1, `cutoff` 2600 with some `filter_env`.
+- PWM pad: `wave_table` 1, `wave_position` 0.15, `wave_lfo` 0.6, `wave_lfo_shape` 1, `wave_lfo_rate` 0.25, `wave_unison` 3, `wave_detune` 12, slow `attack` and `release`.
+- Chip lead: `wave_table` 10, `wave_position` 0.75, `cutoff` 18000, `resonance` 0, short notes.
+
+#### How it works
+
+- **Band-limiting.** Every frame is kept at nine levels, one an octave: the first with harmonics up to the 256th, each next with half as many, the last a sine. At every tick of the synth's slow clock (eight samples) each voice picks, for each oscillator, the richest level whose top harmonic stays under half the sample rate at the pitch it plays right now: glide, the pitch LFO and the sharpest unison copy included. Nothing folds back. A note too high for even its fundamental is silent. Levels are read in a straight line between samples and stored finely enough (4096 samples a cycle for the first level, down to 64 for the sine) that what that leaves, faint images of each harmonic, stays about 70 dB or more under the note.
+- **Measured** (`high_notes_do_not_alias_where_the_plain_saw_does`): a held saw from `basic`, at MIDI 84 to 117, has 74 to 83 dB less energy off its harmonics than on them; the classic saw (poly-BLEP) at the same notes 34 to 44 dB. The pictures of a glide from MIDI 24 to 118 show it: no line going down for the wavetable; the classic saw folds back.
+- **The frames.** A table is a formula for each frame, either of the wave over a cycle (sampled at 16384 points and taken apart into harmonics) or of each harmonic's strength. Each frame is then built at every level from its harmonics, with nothing at 0 Hz, and scaled so that its loudest point is 1 (one scale for all its levels, so a note keeps its loudness up the keyboard). Peak-scaled, not loudness-scaled: a thin pulse or a formant buzz is quieter than a sine of the same peak, as on most wavetable synths.
+- **The position** of a voice is worked out at every slow tick (knob + velocity + its envelope + the LFO, kept between 0 and 1) and moves there in a straight line over the next eight samples, so a fast sweep does not step. A new voice starts at its position at once. The envelope runs on the slow clock, one per voice; the LFO is the track's, like the synth's first, and is put right on every step when locked to the song.
+- **Unison.** The copies are spread evenly in pitch, start at fixed points of the cycle (the same every note, so a note sounds the same every time), and are placed so that each pair the same distance from the note goes to opposite sides, the sharper one right in one pair and left in the next. A stack is scaled by one over the square root of its size, which keeps it about as loud as one copy. With any width a voice differs from side to side and is filtered on each side (a second filter per voice, started from where the first one is). FM from the second oscillator pushes every copy.
+- **The bank** of tables is made once per process, on the first `Engine::new` (or the first `wavetable::bank()`), on one thread per table: about 60 ms on this machine under load, 502 frames, 18.9 MB. Never on the audio thread; every engine and stream after that shares it.
+
+#### Binding API (additions)
+
+In the style of the iteration 2 spec's "Binding API":
+
+- `get_state()` has two more per-track arrays: `wave_tables` (`PackedInt32Array`: the `wave_table` value the track plays, or -1 where neither oscillator is "wavetable") and `wave_positions` (`PackedFloat32Array`: where in that table the newest sounding voice reads, 0 to 1, with its envelope, velocity and the LFO in it; while no voice sounds, where a new note would start, the knob and the LFO; -1 where there is no table). Like `voices`, they describe the last block and are not held.
+- `wave_frame(table, position, points) -> PackedFloat32Array`: the shape of a table's frame at a position, `points` values (2 to 4096) evenly over one cycle, about -1 to 1, blended between frames exactly as the oscillator plays it (from the richest level). Empty for an unknown table. It reads the shared tables on the calling thread and nothing of the stream: any code may call it, every frame.
+- `wave_frames(table) -> int`: how many frames the table has (0 for none): a screen that draws a table's frames one behind another, as the renderer's pictures do, asks `wave_frame` at `i / (frames - 1)` for each.
+- The tables' names are the `choices` of `wave_table` in `describe()`.
+
+So a screen showing "the waves dancing" reads `wave_tables[track]` and `wave_positions[track]` from `Music` once a frame and draws `wave_frame(table, position, 128)`. Nothing in `Music` passes these on yet: that is a line or two in `src/music/` for whoever builds the instrument (`get_state()` has one owner).
+
+In Rust: `Controls::snapshot().waves` (`[Option<(table, position)>; TRACKS]`), `wavetable::bank().tables()[n].shape(position, points)`.
+
+#### A sound that does not use it is the sound it was
+
+- `audio/core/tests/synth_fingerprints.rs` holds fingerprints of the synth's exact output, recorded from `main` (`0ad7449`) before any of this: the three synth tracks at their defaults, every track together with drums, playing by hand, five combinations (FM from a square, a random LFO locked to the song, a saw LFO on pan, a sine pluck with a tine, a wide chorus pad) and every synth parameter turned on its own (56 scenarios, each two seconds of a phrase with a chord, a legato line, soft and hard notes, repeats and nudges, chopped into blocks of 500). All are bit for bit the same. When the classic synth is changed on purpose, they are recorded again (`RECORD_FINGERPRINTS=1`, see the file).
+- Every synth patch in `patches/synth/` now lists the fifteen `wave_*` knobs at their defaults (the test that a patch sets every knob of its kind demands it, as for `glide` before), and every one of them sets `osc1_shape` and `osc2_shape` to a plain shape, so choosing any of them turns the wavetable off. Songs and cartridges were not regenerated: a knob they do not list is its default, which is off.
+- The classic path costs what it did: the lo-fi, house and synthwave songs, 16 bars each, rendered six times in turn with `main`'s renderer and this one, took the same time within the noise (best of six: 1450 against 1398 ms, 819 against 786, 1130 against 1097; the machine was shared, load 4 to 6).
+
+#### What it costs
+
+Twelve voices held on the keys, the engine timed with and without them, best of seven rounds (`cargo test --release -p groovebox-core --test wavetable -- --ignored --nocapture cost_per_voice`), per voice:
+
+| Sound | ns a sample | % of a core |
+|---|---|---|
+| plain saw, the classic oscillator | 34 | 0.16 |
+| the keys' default (FM, tine, chorus) | 38 | 0.18 |
+| wavetable | 39 | 0.19 |
+| wavetable on both oscillators | 43 | 0.21 |
+| wavetable, unison 4 (spread, two filters) | 65 | 0.31 |
+| wavetable, unison 8 | 99 | 0.47 |
+| wavetable, unison 8, envelope and LFO moving | 99 | 0.48 |
+
+So a wavetable voice costs about what a classic one does, and a full twelve-note chord of unison 8 about 6 % of a core. Measured on a shared machine (load about 5); the ratios are what to trust. The bank: about 60 ms once per process, 18.9 MB.
+
+#### Decisions the user might overturn
+
+- One table per track, shared by both oscillators at one position (Serum has a table for each). The second oscillator reads it too when set to "wavetable", at its own pitch, without unison: for an octave layer or wavetable FM.
+- Unison only for the first oscillator, and only when it is the wavetable: the classic shapes have none (the `basic` table has the saw, for a supersaw).
+- The position's LFO is one for the track, not one per note, and moves the position one way from the knob (like the tremolo here), not both ways.
+- Velocity reads "the hardest note is as set, softer ones sit back", like `vel_tone`.
+- Up to the 256th harmonic: a note under 94 Hz (at 48 kHz) loses what lies above 256 times its pitch (10.5 kHz for an E at 41 Hz, 8.4 kHz for a C at 33 Hz). Raising it to 512 costs about twice the memory.
+- No warp modes at play time (bending, syncing or folding the read): they would add harmonics past the band limit and alias. They are baked into tables instead (`sync`, `bend`, `fold`, `crush`).
+- Frames are scaled to the same peak, not the same loudness.
+- The tables, their order and their names (lowercase single words, shown on the knob).
+- Unison copies start at the same points every note (not at random ones).
+- The screen is shown the newest voice.
+- No new patches: sound design is N6's.
+
+#### Limits
+
+- FM into or out of a wavetable adds sidebands that can alias, as FM always could here.
+- A voice changes level all at once on the slow clock: a pitch sweep across a level's boundary loses or gains the top octave of harmonics (above a quarter of the sample rate) in one step. Faint (under -90 dB) in the pictures.
+- Tables of a few frames blend between them rather than morph (`basic`, `organ`, `chip`, `drift`): half way from a 50 % to a 25 % pulse in `chip` is a mix of the two, not a 37 % pulse.
+- Every process that makes an engine pays the 60 ms and the 19 MB, used or not: the game, every Godot test run, the renderer.
+- The game has no instrument or screen for it yet, and `Music` does not pass the report on (see above). The core groovebox and the instruments' knob pages show the fifteen knobs by themselves (two more pages), untested by hand.
+
+#### Found on the way, not fixed
+
+- The synth's own LFO with the random shape, locked to the song (`lfo_shape` 4 with any `lfo_sync`), never changes value: the song puts its phase right on every step, so it is never seen to wrap, and a new random value is only taken on a wrap. Free-running it works. Nothing shipped uses it. Fixing it changes how that combination sounds, so it is left for a package that may (the position LFO here counts the song's cycles instead, and works).
+
+#### What nobody has verified
+
+- Nobody has heard any of it: every judgment is from spectrograms and numbers. Whether the tables are musical, whether the defaults are good starting points, and whether unison sounds like a supersaw are N6's and the user's to find out.
+- The binding was checked once from GDScript by a test that was then removed (`tests/` is N1's): `wave_frame` draws a sine and a square from `basic`, and `get_state()` reports the table and the position for the keys and -1 for the kick. No Godot test keeps it.
+- Nothing in the game draws a frame yet, so whether the frames dance well on a screen is untested.
+
+#### Pictures
+
+Made by `tools/render.sh --wavetables`, by the sweep song (the lead gliding up two semitones a step from MIDI 24, `glide` 0.14, filter open; rendered with `--linear --set volume=0.06` and `lead.osc1_shape=4 lead.wave_table=0 lead.wave_position=0.6667`, then `lead.osc1_shape=2`) and by five four-bar songs of the starting points above; the lead's copies of them are in the session's scratchpad (`pkg-n3/`), not in the repository.
+
+#### Edits outside the package's territory
+
+`patches/synth/*.json` (fifteen lines each, at the defaults), `tools/render.sh` (`--wavetables`, `--linear`), and the docs: this section, a status line here and in `docs/roadmap.md`, `CLAUDE.md`, and two pointers in `docs/specs/02-notes-and-lofi.md`.
 
 ## N4. The listening page, and a first batch of sounds
 
@@ -102,3 +242,4 @@ N1, N2, N3, N4 and N5 start at once, each in its own worktree; F and G of iterat
 ## Status
 
 - 2026-11-27, night: N1 to N5 started.
+- 2026-11-27, night: N3 done on its branch: a wavetable oscillator in the synth (either oscillator, fourteen tables made in code, band-limited per octave, a position moved by velocity, an envelope and an LFO that can lock to the song, unison up to eight copies spread in stereo), what it plays reported to the binding for a screen, and every classic sound bit for bit as before. See "As built by package N3".

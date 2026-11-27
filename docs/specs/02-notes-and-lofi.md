@@ -85,7 +85,7 @@ Everything is our own code. No GPL sources, no ports of GPL code. The licence ga
 
 ### Binding API
 
-`GrooveboxStream` as built by package A (`audio/godot/src/lib.rs`). Every call is safe from any thread and returns at once; a change is heard from the engine's next mix block (about 10 ms). Tracks are numbers in the engine's order (0 to 10 since iteration 3). Since iteration 5 a track has a length of its own, a set of tracks can be handed over on a bar line, and a stream can follow another's clock: those calls are listed in `docs/specs/05-cartridges.md`, "As built by package A".
+`GrooveboxStream` as built by package A (`audio/godot/src/lib.rs`). Every call is safe from any thread and returns at once; a change is heard from the engine's next mix block (about 10 ms). Tracks are numbers in the engine's order (0 to 10 since iteration 3). Since iteration 5 a track has a length of its own, a set of tracks can be handed over on a bar line, and a stream can follow another's clock: those calls are listed in `docs/specs/05-cartridges.md`, "As built by package A". Since package N3 of the night work `get_state()` says which wavetable each track plays and where in it (`wave_tables`, `wave_positions`), and `wave_frame` and `wave_frames` draw a table's frames: see `docs/specs/07-night-work.md`, "As built by package N3".
 
 **Describing the engine**
 
@@ -173,6 +173,7 @@ Since iteration 3 the tom has the kick's parameters, the open hat and the cymbal
 | `amp` | `attack`, `decay`, `sustain`, `release`, `vel_tone` | Loudness envelope. With `sustain` at 0 it is a pluck and frees its voice by itself. `vel_tone` is how much velocity changes brightness (filter and FM) |
 | `lfo` | `lfo_shape`, `lfo_rate`, `lfo_sync`, `lfo_pitch`, `lfo_filter`, `lfo_amp`, `lfo_pan` | One LFO per track. `lfo_sync` at 0 runs at `lfo_rate` Hz; otherwise one cycle lasts that stretch of the song and stays locked to it. The last four are how far it moves pitch (semitones), filter (octaves), loudness and stereo position |
 | `stereo` | `spread`, `chorus`, `chorus_rate` | `spread` places the notes of a chord apart from left to right; the first note of a chord, and so any line of single notes, stays in the middle. `chorus` mixes in a slowly wavering copy of the track on each side, which thickens and widens even a single note; `chorus_rate` is how fast it wavers (the amount of detune stays the same). Both at 0 leave the track exactly mono. Keep them off on a bass |
+| `wave`, `wave env`, `wave lfo` | `wave_table`, `wave_position`, `wave_vel`, `wave_env`, `wave_lfo`, `wave_unison`, `wave_detune`, `wave_width`, `wave_attack`... `wave_lfo_sync` | Since package N3: the wavetable, heard where `osc1_shape` or `osc2_shape` is its fifth choice, "wavetable". See `docs/specs/07-night-work.md`, "As built by package N3" |
 
 Each synth track has 12 voices. A note at a pitch that is already sounding takes over that voice; when all are busy the quietest released voice goes first, then the oldest.
 

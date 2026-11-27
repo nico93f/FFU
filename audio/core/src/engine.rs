@@ -782,6 +782,10 @@ impl Engine {
             fill: self.current.is_some_and(|report| report.fill),
             peak,
             frames: heard as u64,
+            waves: std::array::from_fn(|track| match &self.channels[track].sound {
+                Sound::Synth(synth) => synth.wave(),
+                _ => None,
+            }),
         });
         // For whoever follows this engine.
         if let Some(clock) = self.controls.published_clock() {

@@ -17,6 +17,12 @@
 #                                                   three engines on one clock,
 #                                                   timed together
 #   tools/render.sh --describe                      every parameter, as tables
+#   tools/render.sh --wavetables                    a picture of every wavetable's
+#                                                   frames, in .shots/audio/wavetables/
+#   tools/render.sh --linear ...                    the spectrogram on a straight
+#                                                   frequency scale up to half the
+#                                                   sample rate, where an alias shows
+#                                                   as a line going the wrong way
 #
 # Other options are passed to the renderer (--bars, --tail, --bpm, --rate,
 # --seed, --mute, --sweep, --hold, --fill, --press, --no-stats, --engines,
@@ -35,15 +41,29 @@ renderer() {
 	cargo run -q --release --manifest-path "$CARGO_MANIFEST" -p groovebox-core --bin groovebox-render -- "$@"
 }
 
+wavetables() {
+	local dir
+	dir="$(realpath -m .shots/audio/wavetables)"
+	mkdir -p "$dir"
+	renderer --wavetables "$dir" >/dev/null || exit 1
+	for svg in "$dir"/*.svg; do
+		rsvg-convert "$svg" -o "${svg%.svg}.png" || exit 1
+	done
+	echo "wavetables: $dir/wavetables.png (all of them), and one NAME.png each"
+}
+
 name="render"
 song="songs/starter.json"
+scale="showspectrumpic=s=1200x600:legend=1:fscale=log:stop=16000"
 args=()
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--name) name="$2"; shift 2 ;;
 		--song) song="$2"; shift 2 ;;
+		--linear) scale="showspectrumpic=s=1200x600:legend=1:fscale=lin"; shift ;;
 		--describe | --describe-json) renderer "$1"; exit $? ;;
-		-h | --help) sed -n '2,30p' "$0"; echo; renderer --help; exit $? ;;
+		--wavetables) wavetables; exit $? ;;
+		-h | --help) sed -n '2,36p' "$0"; echo; renderer --help; exit $? ;;
 		*) args+=("$1"); shift ;;
 	esac
 done
@@ -58,7 +78,7 @@ renderer --song "$song" --out "$wav" "${args[@]}" || exit 1
 picture() {
 	ffmpeg -v error -y -i "$wav" -lavfi "$1" -frames:v 1 "$2" || exit 1
 }
-picture "showspectrumpic=s=1200x600:legend=1:fscale=log:stop=16000" "$out_dir/$name.spectrogram.png"
+picture "$scale" "$out_dir/$name.spectrogram.png"
 picture "color=c=0x15151c:s=1200x300[bg];[0:a]showwavespic=s=1200x300:split_channels=0:colors=0xffcc55[fg];[bg][fg]overlay" \
 	"$out_dir/$name.waveform.png"
 

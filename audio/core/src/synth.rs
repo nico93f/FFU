@@ -8,12 +8,21 @@
 //! pitch) is worked out every few samples rather than every sample. That
 //! clock counts samples since the engine was made, so the result does not
 //! depend on how the output is chopped into blocks.
+//!
+//! Either oscillator can be the wavetable instead of a plain shape (see
+//! `wavetable.rs`). Then both read the track's table at a position of their
+//! voice's own, which an envelope, the velocity and a second LFO (the
+//! track's, like the first) move, and the first can be a stack of detuned
+//! copies spread across the stereo field (unison). A voice spread like that
+//! is filtered on each side. A track whose oscillators are both plain
+//! shapes goes the way it always went, and sounds exactly as it did.
 
 use std::f32::consts::TAU;
 
 use crate::drums::SILENCE;
 use crate::filter::{Noise, Svf, SvfCoefs, decay_per_sample, flush, glide, pan_gains};
-use crate::params::{LFO_SYNC_STEPS, SynthParam, mix};
+use crate::params::{LFO_SYNC_STEPS, MAX_UNISON, SynthParam, WAVETABLE_SHAPE, mix};
+use crate::wavetable::{Bank, LEVELS, Table, level_for};
 
 /// How many notes one track can sound at once. One more steals a voice.
 pub const VOICES: usize = 12;
@@ -33,6 +42,9 @@ const RUMBLE_BELOW_HZ: f32 = 18.0;
 /// How far apart, in cycles, neighbouring voices start: the golden ratio,
 /// which never brings two of them close together.
 const PHASE_SPREAD: f32 = 0.618_034;
+/// The same for the copies of a unison stack: the fraction of the square
+/// root of two, which keeps clear of the golden ratio's steps.
+const UNISON_SPREAD: f32 = 0.414_213_56;
 /// Where each voice sits from left (-1) to right (1) at full spread. The
 /// first voice is in the middle, so a line of single notes stays there, and
 /// the rest alternate sides, so a chord opens out evenly.
@@ -108,6 +120,37 @@ fn oscillator(shape: u8, phase: f32, step: f32) -> f32 {
             naive + poly_blep(phase, step) - poly_blep(wrap(phase + 0.5), step)
         }
     }
+}
+
+/// Where an LFO of this shape is at `phase`, -1 to 1. `held` is what the
+/// random shape holds for this cycle.
+fn lfo_value(shape: u8, phase: f32, held: f32) -> f32 {
+    match shape {
+        SINE => (phase * TAU).sin(),
+        TRIANGLE => 1.0 - 4.0 * (wrap(phase + 0.25) - 0.5).abs(),
+        // Falls, so on a filter each cycle opens with a bite.
+        SAW => 1.0 - 2.0 * phase,
+        RANDOM => held,
+        _ => {
+            if phase < 0.5 {
+                1.0
+            } else {
+                -1.0
+            }
+        }
+    }
+}
+
+/// Cycles per sample of an LFO at `rate` Hz, or locked to the song: one
+/// cycle every so many steps, `sync` naming which (0 for not locked).
+fn lfo_timing(sync: f32, rate: f32, sample_rate: f32, samples_per_step: f64) -> (f32, Option<f64>) {
+    let sync = sync as usize;
+    let locked = (sync > 0).then(|| LFO_SYNC_STEPS[(sync - 1).min(LFO_SYNC_STEPS.len() - 1)]);
+    let step = match locked {
+        Some(steps) => (1.0 / (steps * samples_per_step)) as f32,
+        None => rate / sample_rate,
+    };
+    (step, locked)
 }
 
 /// When a sounding note lets go.
@@ -241,17 +284,113 @@ struct Config {
     lfo_filter: f32,
     lfo_amp: f32,
     lfo_pan: f32,
+    wave: WaveConfig,
+}
+
+/// The wavetable's part of a track's parameters.
+#[derive(Clone, Copy, Debug)]
+struct WaveConfig {
+    /// Whether either oscillator reads the table, and which.
+    on: bool,
+    reads: [bool; 2],
+    table: usize,
+    position: f32,
+    vel: f32,
+    env: f32,
+    lfo: f32,
+    /// The position's envelope, timed for the slow clock.
+    shape: EnvShape,
+    lfo_shape: u8,
+    /// How far the position's LFO moves per tick of the slow clock.
+    lfo_step: f32,
+    lfo_sync: Option<f64>,
+    /// How many copies the first oscillator stacks, each one's pitch as a
+    /// multiple of the note's, and its left and right gains.
+    unison: usize,
+    ratios: [f32; MAX_UNISON],
+    pans: [[f32; 2]; MAX_UNISON],
+    /// Keeps a stack about as loud as one copy.
+    unison_gain: f32,
+    /// The highest of the ratios, which decides how rich a level it reads.
+    highest: f32,
+    /// Whether a voice comes out different on each side, and so needs a
+    /// filter for each.
+    stereo: bool,
+}
+
+impl WaveConfig {
+    fn new(params: &[f32], sample_rate: f32, samples_per_step: f64) -> Self {
+        let get = |param: SynthParam| params[param.index()];
+        let reads = [SynthParam::Osc1Shape, SynthParam::Osc2Shape]
+            .map(|param| get(param) as u8 == WAVETABLE_SHAPE);
+        let slow_rate = sample_rate / CONTROL_INTERVAL as f32;
+        let (lfo_step, lfo_sync) = lfo_timing(
+            get(SynthParam::WaveLfoSync),
+            get(SynthParam::WaveLfoRate),
+            sample_rate,
+            samples_per_step,
+        );
+        let unison = if reads[0] {
+            (get(SynthParam::WaveUnison) as usize).clamp(1, MAX_UNISON)
+        } else {
+            1
+        };
+        let detune = get(SynthParam::WaveDetune);
+        let width = get(SynthParam::WaveWidth);
+        let mut ratios = [1.0; MAX_UNISON];
+        let mut pans = [[1.0; 2]; MAX_UNISON];
+        if unison > 1 {
+            let last = (unison - 1) as f32;
+            for copy in 0..unison {
+                // Evenly from the flattest to the sharpest.
+                let spread = 2.0 * copy as f32 / last - 1.0;
+                ratios[copy] = (detune * spread / 1_200.0).exp2();
+                // Each pair of copies the same distance from the note goes
+                // to opposite sides, the sharper one right in one pair and
+                // left in the next, so that the sides are as rich as each
+                // other and no side is the sharp one.
+                let pair = (2 * copy).abs_diff(unison - 1).saturating_sub(1) / 2;
+                let side = if pair % 2 == 0 { 1.0 } else { -1.0 };
+                pans[copy] = pan_gains(width * spread * side);
+            }
+        }
+        Self {
+            on: reads[0] || reads[1],
+            reads,
+            table: get(SynthParam::WaveTable) as usize,
+            position: get(SynthParam::WavePosition),
+            vel: get(SynthParam::WaveVel),
+            env: get(SynthParam::WaveEnv),
+            lfo: get(SynthParam::WaveLfo),
+            shape: EnvShape::new(
+                get(SynthParam::WaveAttack),
+                get(SynthParam::WaveDecay),
+                get(SynthParam::WaveSustain),
+                get(SynthParam::WaveRelease),
+                slow_rate,
+            ),
+            lfo_shape: get(SynthParam::WaveLfoShape) as u8,
+            lfo_step: lfo_step * CONTROL_INTERVAL as f32,
+            lfo_sync,
+            unison,
+            ratios,
+            pans,
+            unison_gain: 1.0 / (unison as f32).sqrt(),
+            highest: ratios[..unison].iter().copied().fold(1.0, f32::max),
+            stereo: unison > 1 && width > 0.0,
+        }
+    }
 }
 
 impl Config {
     fn new(params: &[f32], sample_rate: f32, samples_per_step: f64) -> Self {
         let get = |param: SynthParam| params[param.index()];
-        let sync = get(SynthParam::LfoSync) as usize;
-        let lfo_sync = (sync > 0).then(|| LFO_SYNC_STEPS[(sync - 1).min(LFO_SYNC_STEPS.len() - 1)]);
-        let lfo_step = match lfo_sync {
-            Some(steps) => (1.0 / (steps * samples_per_step)) as f32,
-            None => get(SynthParam::LfoRate) / sample_rate,
-        };
+        let (lfo_step, lfo_sync) = lfo_timing(
+            get(SynthParam::LfoSync),
+            get(SynthParam::LfoRate),
+            sample_rate,
+            samples_per_step,
+        );
         let semitones = get(SynthParam::Osc2Semi) + get(SynthParam::Osc2Detune) / 100.0;
         let chorus_rate = get(SynthParam::ChorusRate);
         let glide = get(SynthParam::Glide) / GLIDE_TIME_CONSTANTS;
@@ -306,6 +445,7 @@ impl Config {
             lfo_filter: get(SynthParam::LfoFilter),
             lfo_amp: get(SynthParam::LfoAmp),
             lfo_pan: get(SynthParam::LfoPan),
+            wave: WaveConfig::new(params, sample_rate, samples_per_step),
         }
     }
 }
@@ -318,6 +458,59 @@ struct Slow {
     /// What the LFO does to pitch, as a multiplier.
     pitch: f32,
     cutoff: f32,
+    /// How far the position's LFO moves the wavetable's position.
+    wave: f32,
+}
+
+/// A voice's part of the wavetable.
+#[derive(Clone, Copy, Debug)]
+struct WaveVoice {
+    /// Where each copy of the first oscillator is in its cycle.
+    phases: [f32; MAX_UNISON],
+    /// The level of detail each oscillator reads (`LEVELS` for none: the
+    /// note is too high).
+    levels: [usize; 2],
+    /// The position now, 0 to 1, and how far it moves each sample until
+    /// the slow clock works it out again.
+    position: f32,
+    position_step: f32,
+    /// Where the slow clock last put it.
+    aim: f32,
+    /// A voice that has just started takes its position at once rather
+    /// than moving there.
+    fresh: bool,
+    env: Envelope,
+    /// The right side's filter, while the voice differs from side to side.
+    filter: Svf,
+    stereo: bool,
+}
+
+impl WaveVoice {
+    fn silent() -> Self {
+        Self {
+            phases: [0.0; MAX_UNISON],
+            levels: [0; 2],
+            position: 0.0,
+            position_step: 0.0,
+            aim: 0.0,
+            fresh: true,
+            env: Envelope::IDLE,
+            filter: Svf::default(),
+            stereo: false,
+        }
+    }
+}
+
+/// The position's LFO: one for the track, like the first, moved on by the
+/// slow clock.
+#[derive(Clone, Copy, Debug)]
+struct WaveLfo {
+    phase: f32,
+    held: f32,
+    /// Which cycle of the song it is in, while locked to it: the song puts
+    /// its phase right on every step, so it may never be seen to wrap, and
+    /// a new cycle is told by this instead.
+    cycle: u64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -351,6 +544,7 @@ struct Voice {
     filter_env: Envelope,
     filter: Svf,
     coefs: SvfCoefs,
+    wave: WaveVoice,
 }
 
 impl Voice {
@@ -377,6 +571,7 @@ impl Voice {
             filter_env: Envelope::IDLE,
             filter: Svf::default(),
             coefs: SvfCoefs::default(),
+            wave: WaveVoice::silent(),
         }
     }
 
@@ -392,6 +587,7 @@ impl Voice {
         self.held = false;
         self.amp.gate_off();
         self.filter_env.gate_off();
+        self.wave.env.gate_off();
     }
 
     /// Where it sounds right now, sliding included.
@@ -424,6 +620,33 @@ impl Voice {
             + config.vel_tone * (self.touch - 1.0) * VELOCITY_OCTAVES;
         let cutoff = slow.cutoff * octaves.exp2();
         self.coefs = SvfCoefs::new(cutoff, config.resonance, sample_rate);
+        if config.wave.on {
+            self.aim_wave(&config.wave, slow);
+        }
+    }
+
+    /// The slow part of the wavetable: where the position is going over
+    /// the next few samples, and how rich a level each oscillator can read
+    /// at the pitch it plays.
+    fn aim_wave(&mut self, config: &WaveConfig, slow: &Slow) {
+        let wave = &mut self.wave;
+        let aim = (config.position
+            + config.env * wave.env.level
+            + config.vel * (self.touch - 1.0)
+            + slow.wave)
+            .clamp(0.0, 1.0);
+        wave.aim = aim;
+        if wave.fresh {
+            wave.fresh = false;
+            wave.position = aim;
+            wave.position_step = 0.0;
+        } else {
+            wave.position_step = (aim - wave.position) / CONTROL_INTERVAL as f32;
+        }
+        wave.levels = [
+            level_for(self.steps[0] * config.highest),
+            level_for(self.steps[1]),
+        ];
     }
 
     fn tick(&mut self, config: &Config, noise: f32) -> f32 {
@@ -445,15 +668,28 @@ impl Voice {
 
         let mut raw = first * config.levels[0] + second * config.levels[1] + noise * config.noise;
         if config.tine > 0.0 && self.tine_level > 0.0 && self.tine_step > 0.0 {
-            // Struck harder, it rings brighter, like the rest of the voice.
-            self.tine_phase = wrap(self.tine_phase + self.tine_step);
-            raw += (self.tine_phase * TAU).sin() * config.tine * self.tine_level * brightness;
-            self.tine_level *= config.tine_decay;
-            if self.tine_level < SILENCE {
-                self.tine_level = 0.0;
-            }
+            raw += self.ring_tine(config, brightness);
         }
         let filtered = self.filter.tick(raw, &self.coefs).low;
+        let amp = self.envelopes(config);
+        filtered * amp * self.gain
+    }
+
+    /// One sample of the tine, which then fades a little.
+    fn ring_tine(&mut self, config: &Config, brightness: f32) -> f32 {
+        // Struck harder, it rings brighter, like the rest of the voice.
+        self.tine_phase = wrap(self.tine_phase + self.tine_step);
+        let sample = (self.tine_phase * TAU).sin() * config.tine * self.tine_level * brightness;
+        self.tine_level *= config.tine_decay;
+        if self.tine_level < SILENCE {
+            self.tine_level = 0.0;
+        }
+        sample
+    }
+
+    /// Moves the envelopes on by a sample, and returns the loudness. A
+    /// voice whose loudness has died away is free again.
+    fn envelopes(&mut self, config: &Config) -> f32 {
         self.filter_env.tick(&config.filter);
         let amp = self.amp.tick(&config.amp);
         if self.amp.stage == Stage::Idle {
@@ -461,8 +697,80 @@ impl Voice {
             self.held = false;
             self.filter.reset();
             self.filter_env = Envelope::IDLE;
+            self.wave.filter.reset();
+            self.wave.env = Envelope::IDLE;
+            self.wave.stereo = false;
         }
-        filtered * amp * self.gain
+        amp
+    }
+
+    /// One sample of a voice that reads the wavetable with either
+    /// oscillator, left and right: the same as `tick` but for where the
+    /// oscillators come from, and two filters when the voice is spread.
+    fn tick_wave(&mut self, config: &Config, table: &Table, noise: f32) -> [f32; 2] {
+        let wave = &config.wave;
+        let position = self.wave.position;
+        self.wave.position += self.wave.position_step;
+
+        self.phases[1] = wrap(self.phases[1] + self.steps[1]);
+        let second = if !wave.reads[1] {
+            oscillator(config.shapes[1], self.phases[1], self.steps[1])
+        } else if self.wave.levels[1] < LEVELS {
+            table
+                .reading(self.wave.levels[1], position)
+                .at(self.phases[1])
+        } else {
+            0.0
+        };
+
+        let fade = 1.0 - config.fm_env + config.fm_env * self.fm_level;
+        let brightness = 1.0 - config.vel_tone + config.vel_tone * self.touch;
+        let push = second * config.fm * fade * brightness / TAU;
+        let first = if !wave.reads[0] {
+            self.phases[0] = wrap(self.phases[0] + self.steps[0]);
+            [oscillator(config.shapes[0], wrap(self.phases[0] + push), self.steps[0]); 2]
+        } else if self.wave.levels[0] < LEVELS {
+            let reading = table.reading(self.wave.levels[0], position);
+            let mut sides = [0.0; 2];
+            for copy in 0..wave.unison {
+                let phase = wrap(self.wave.phases[copy] + self.steps[0] * wave.ratios[copy]);
+                self.wave.phases[copy] = phase;
+                let sample = reading.at(wrap(phase + push));
+                sides[0] += sample * wave.pans[copy][0];
+                sides[1] += sample * wave.pans[copy][1];
+            }
+            [sides[0] * wave.unison_gain, sides[1] * wave.unison_gain]
+        } else {
+            [0.0; 2]
+        };
+        self.fm_level *= config.fm_decay;
+        if self.fm_level < SILENCE {
+            self.fm_level = 0.0;
+        }
+
+        let mut shared = second * config.levels[1] + noise * config.noise;
+        if config.tine > 0.0 && self.tine_level > 0.0 && self.tine_step > 0.0 {
+            shared += self.ring_tine(config, brightness);
+        }
+        if wave.stereo != self.wave.stereo {
+            // The right side starts from where the left one is.
+            self.wave.stereo = wave.stereo;
+            self.wave.filter = self.filter;
+        }
+        let left = self
+            .filter
+            .tick(first[0] * config.levels[0] + shared, &self.coefs)
+            .low;
+        let right = if wave.stereo {
+            self.wave
+                .filter
+                .tick(first[1] * config.levels[0] + shared, &self.coefs)
+                .low
+        } else {
+            left
+        };
+        let amp = self.envelopes(config);
+        [left * amp * self.gain, right * amp * self.gain]
     }
 }
 
@@ -492,6 +800,13 @@ pub struct Synth {
     tremolo_glide: f32,
     /// The loudest voice at the last slow tick, for visuals.
     level: f32,
+    /// The wavetables, made before the first engine.
+    bank: &'static Bank,
+    wave_lfo: WaveLfo,
+    wave_lfo_noise: Noise,
+    /// Where in its table the newest voice is reading, for a screen to
+    /// draw; where a new note would start, while none sounds.
+    shown: f32,
 }
 
 impl Synth {
@@ -506,6 +821,7 @@ impl Synth {
                 lfo: 0.0,
                 pitch: 1.0,
                 cutoff: config.cutoff,
+                wave: 0.0,
             },
             clock: 0,
             started: 0,
@@ -529,6 +845,14 @@ impl Synth {
             cutoff_glide: 1.0 - (-1.0 / (CUTOFF_GLIDE_SECONDS * slow_rate)).exp(),
             tremolo_glide: 1.0 - (-1.0 / (TREMOLO_GLIDE_SECONDS * sample_rate)).exp(),
             level: 0.0,
+            bank: crate::wavetable::bank(),
+            wave_lfo: WaveLfo {
+                phase: 0.0,
+                held: 0.0,
+                cycle: 0,
+            },
+            wave_lfo_noise: Noise::new(seed ^ 0x2F6B_A31D),
+            shown: config.wave.position,
         }
     }
 
@@ -580,6 +904,13 @@ impl Synth {
             voice.filter.reset();
             voice.amp = Envelope::IDLE;
             voice.filter_env = Envelope::IDLE;
+            // The copies of a unison stack start apart from each other too.
+            voice.wave = WaveVoice {
+                phases: std::array::from_fn(|copy| {
+                    (index as f32 * PHASE_SPREAD + copy as f32 * UNISON_SPREAD).fract()
+                }),
+                ..WaveVoice::silent()
+            };
         }
         voice.active = true;
         voice.held = true;
@@ -595,6 +926,7 @@ impl Synth {
         voice.tine_level = 1.0;
         voice.amp.gate_on();
         voice.filter_env.gate_on();
+        voice.wave.env.gate_on();
         voice.control(&config, &self.slow, self.sample_rate, VOICE_PLACES[index]);
     }
 
@@ -699,6 +1031,26 @@ impl Synth {
         if let Some(steps) = self.config.lfo_sync {
             self.lfo_phase = (position / steps).fract() as f32;
         }
+        if let Some(steps) = self.config.wave.lfo_sync {
+            let cycles = (position / steps).max(0.0);
+            let lfo = &mut self.wave_lfo;
+            lfo.phase = cycles.fract() as f32;
+            if cycles as u64 != lfo.cycle {
+                lfo.cycle = cycles as u64;
+                lfo.held = self.wave_lfo_noise.tick();
+            }
+        }
+    }
+
+    /// What the wavetable is playing, for a screen to draw: which table,
+    /// and where in it the newest voice reads (0 to 1), or where a note
+    /// would start while none sounds. `None` while neither oscillator reads
+    /// the table.
+    pub fn wave(&self) -> Option<(u8, f32)> {
+        self.config
+            .wave
+            .on
+            .then_some((self.config.wave.table as u8, self.shown))
     }
 
     /// How loud the track is, 0 to 1, before its level.
@@ -726,11 +1078,22 @@ impl Synth {
         let noise = self.noise.tick();
         let config = &self.config;
         let mut sum = [0.0_f32; 2];
-        for voice in &mut self.voices {
-            if voice.active {
-                let sample = voice.tick(config, noise);
-                sum[0] += sample * voice.pan[0];
-                sum[1] += sample * voice.pan[1];
+        if config.wave.on {
+            let table = self.bank.table(config.wave.table);
+            for voice in &mut self.voices {
+                if voice.active {
+                    let sample = voice.tick_wave(config, table, noise);
+                    sum[0] += sample[0] * voice.pan[0];
+                    sum[1] += sample[1] * voice.pan[1];
+                }
+            }
+        } else {
+            for voice in &mut self.voices {
+                if voice.active {
+                    let sample = voice.tick(config, noise);
+                    sum[0] += sample * voice.pan[0];
+                    sum[1] += sample * voice.pan[1];
+                }
             }
         }
         let tremolo = 1.0 - config.lfo_amp * (0.5 - 0.5 * self.slow.lfo);
@@ -786,21 +1149,7 @@ impl Synth {
 
     fn slow_tick(&mut self) {
         let config = self.config;
-        let phase = self.lfo_phase;
-        let lfo = match config.lfo_shape {
-            SINE => (phase * TAU).sin(),
-            TRIANGLE => 1.0 - 4.0 * (wrap(phase + 0.25) - 0.5).abs(),
-            // Falls, so on a filter each cycle opens with a bite.
-            SAW => 1.0 - 2.0 * phase,
-            RANDOM => self.lfo_held,
-            _ => {
-                if phase < 0.5 {
-                    1.0
-                } else {
-                    -1.0
-                }
-            }
-        };
+        let lfo = lfo_value(config.lfo_shape, self.lfo_phase, self.lfo_held);
         glide(&mut self.slow.cutoff, config.cutoff, self.cutoff_glide);
         self.slow.lfo = lfo;
         self.slow.pitch = if config.lfo_pitch > 0.0 {
@@ -808,8 +1157,12 @@ impl Synth {
         } else {
             1.0
         };
+        if config.wave.on {
+            self.slow.wave = self.wave_lfo_tick(&config.wave);
+        }
 
         let mut level = 0.0_f32;
+        let mut newest = None;
         for (voice, place) in self.voices.iter_mut().zip(VOICE_PLACES) {
             if !voice.active {
                 continue;
@@ -823,9 +1176,34 @@ impl Synth {
                     voice.slide = 0.0;
                 }
             }
+            if config.wave.on {
+                voice.wave.env.tick(&config.wave.shape);
+            }
             voice.control(&config, &self.slow, self.sample_rate, place);
             level = level.max(voice.level());
+            if newest.is_none_or(|(started, _)| voice.started > started) {
+                newest = Some((voice.started, voice.wave.aim));
+            }
         }
         self.level = level;
+        if config.wave.on {
+            self.shown = newest.map_or(
+                (config.wave.position + self.slow.wave).clamp(0.0, 1.0),
+                |(_, aim)| aim,
+            );
+        }
+    }
+
+    /// Where the position's LFO is (as how far it moves the position), and
+    /// one tick of the slow clock further on.
+    fn wave_lfo_tick(&mut self, config: &WaveConfig) -> f32 {
+        let lfo = &mut self.wave_lfo;
+        let value = lfo_value(config.lfo_shape, lfo.phase, lfo.held);
+        lfo.phase += config.lfo_step;
+        if lfo.phase >= 1.0 {
+            lfo.phase -= lfo.phase.floor();
+            lfo.held = self.wave_lfo_noise.tick();
+        }
+        config.lfo * (0.5 + 0.5 * value)
     }
 }

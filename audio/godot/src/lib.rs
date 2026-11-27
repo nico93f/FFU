@@ -526,7 +526,14 @@ impl GrooveboxStream {
     /// `fx` (0 to 1), `fill` (whether the step that is sounding is being
     /// played as a fill), `peak`, `frames_rendered` and `block_frames`, and
     /// `deck`: what each whole-song effect is doing, named in order by
-    /// `describe()["deck"]`.
+    /// `describe()["deck"]`. And per track, for a screen that draws the
+    /// wave being played: `wave_tables` (`PackedInt32Array`: the
+    /// `wave_table` the track plays, or -1 where neither oscillator is set
+    /// to "wavetable") and `wave_positions` (`PackedFloat32Array`: where in
+    /// that table the newest sounding voice reads, 0 to 1, with its
+    /// envelope, velocity and LFO in it; while none sounds, where a note
+    /// would start; -1 where there is no table). `wave_frame` turns the two
+    /// into the frame's shape.
     ///
     /// `levels` (each track's envelope after velocity and level, 0 to 1) and
     /// `peak` (the output) are the loudest they have been since the previous
@@ -545,6 +552,16 @@ impl GrooveboxStream {
             .map(|note| note.map_or(-1, i32::from))
             .collect();
         let voices: PackedInt32Array = state.voices.into_iter().map(i32::from).collect();
+        let wave_tables: PackedInt32Array = state
+            .waves
+            .iter()
+            .map(|wave| wave.map_or(-1, |(table, _)| i32::from(table)))
+            .collect();
+        let wave_positions: PackedFloat32Array = state
+            .waves
+            .iter()
+            .map(|wave| wave.map_or(-1.0, |(_, position)| position))
+            .collect();
         vdict! {
             "playing" => state.playing,
             "step" => step,
@@ -562,7 +579,43 @@ impl GrooveboxStream {
             "frames_rendered" => state.frames_rendered as i64,
             "block_frames" => state.block_frames,
             "deck" => &state.deck.into_iter().collect::<PackedFloat32Array>(),
+            "wave_tables" => &wave_tables.to_variant(),
+            "wave_positions" => &wave_positions.to_variant(),
         }
+    }
+
+    /// The shape of a wavetable's frame: `points` values (2 to 4096) evenly
+    /// spaced over one cycle, from about -1 to 1, of table `table` (the
+    /// `wave_table` value; `describe()` names them) at `position` (0 to 1),
+    /// blended between the two frames either side as the oscillator plays
+    /// it. Worked out on the calling thread from tables every stream shares;
+    /// it reads nothing of this stream and takes nothing from the engine, so
+    /// anything may call it, as often as it draws. Empty for an unknown
+    /// table.
+    #[func]
+    fn wave_frame(&self, table: i32, position: f32, points: i32) -> PackedFloat32Array {
+        let tables = groovebox_core::wavetable::bank().tables();
+        usize::try_from(table)
+            .ok()
+            .and_then(|table| tables.get(table))
+            .map_or_else(PackedFloat32Array::new, |table| {
+                let points = points.clamp(2, 4096) as usize;
+                table
+                    .shape(position.clamp(0.0, 1.0), points)
+                    .into_iter()
+                    .collect()
+            })
+    }
+
+    /// How many frames table `table` has (0 for an unknown one): a screen
+    /// that draws every frame of a table one behind the other asks
+    /// `wave_frame` at `i / (frames - 1)` for each.
+    #[func]
+    fn wave_frames(&self, table: i32) -> i32 {
+        usize::try_from(table)
+            .ok()
+            .and_then(|table| groovebox_core::wavetable::bank().tables().get(table))
+            .map_or(0, |table| table.frames() as i32)
     }
 }
 
