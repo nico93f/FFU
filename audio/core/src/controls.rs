@@ -26,6 +26,7 @@ use std::sync::atomic::{
 };
 
 use crate::clock::{ClockRef, Record, UNKNOWN};
+use crate::deck::{DECK_AT_REST, DECK_VALUE_COUNT};
 use crate::handover::{
     HANDOVERS, HandoverId, HandoverState, NEXT_BAR, NOT_ON_A_BAR, Slot, Stage, bits, generation,
     stage, word,
@@ -294,6 +295,9 @@ pub struct Snapshot {
     /// Size in frames of the last block the host asked for. Everything above
     /// is only as fresh as one block.
     pub block_frames: u32,
+    /// What the whole-song effects are doing, in the order of
+    /// [`crate::DECK_VALUES`].
+    pub deck: [f32; DECK_VALUE_COUNT],
 }
 
 /// A level that remembers the loudest it has been until someone looks.
@@ -404,6 +408,7 @@ pub struct Controls {
     peak: HeldPeak,
     frames_rendered: AtomicU64,
     block_frames: AtomicU32,
+    deck: [AtomicF32; DECK_VALUE_COUNT],
 }
 
 impl Drop for Controls {
@@ -479,6 +484,7 @@ impl Controls {
             peak: HeldPeak::new(),
             frames_rendered: AtomicU64::new(0),
             block_frames: AtomicU32::new(0),
+            deck: DECK_AT_REST.map(AtomicF32::new),
         }
     }
 
@@ -1218,6 +1224,7 @@ impl Controls {
             starts: self.starts(),
             run: 0,
             position: 0,
+            rate: 1.0,
             anchor: 0.0,
             anchor_count: 0,
             per_step: 1.0,
@@ -1291,6 +1298,21 @@ impl Controls {
             peak: self.peak.take(),
             frames_rendered: self.frames_rendered.load(ORDER),
             block_frames: self.block_frames.load(ORDER),
+            deck: self.deck(),
+        }
+    }
+
+    /// What the whole-song effects are doing, in the order of
+    /// [`crate::DECK_VALUES`]. Unlike the levels this takes nothing away:
+    /// anyone may read it.
+    pub fn deck(&self) -> [f32; DECK_VALUE_COUNT] {
+        std::array::from_fn(|index| self.deck[index].get())
+    }
+
+    /// Called by the engine once per rendered block.
+    pub(crate) fn report_deck(&self, values: &[f32; DECK_VALUE_COUNT]) {
+        for (slot, value) in self.deck.iter().zip(values) {
+            slot.set(*value);
         }
     }
 

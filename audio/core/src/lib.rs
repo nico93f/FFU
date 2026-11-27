@@ -14,8 +14,9 @@
 //! The signal path: eleven tracks (eight drums and three instances of one
 //! polyphonic synth, see [`params::TRACK_TABLE`]) are mixed, each with its
 //! own level, pan and sends to a shared echo and reverb. Then the whole mix
-//! goes through the tape section, the held stutter, a low-pass filter and a
-//! soft ceiling.
+//! goes through the tape section, the held stutter, the whole-song effects
+//! of the laptop (`deck`), a low-pass filter and a soft ceiling; and all of
+//! it can be slowed down or stopped like a tape (`speed`).
 //!
 //! Every knob is a named parameter described in [`params`]. [`song`] reads
 //! the song and patch files that set them; the engine itself never touches
@@ -28,6 +29,7 @@
 
 mod clock;
 mod controls;
+mod deck;
 mod drums;
 mod engine;
 mod fill;
@@ -37,6 +39,7 @@ mod handover;
 pub mod params;
 mod reverb;
 pub mod song;
+mod speed;
 mod synth;
 mod tape;
 pub mod wav;
@@ -46,6 +49,7 @@ pub use controls::{
     Controls, LIVE_QUEUE, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH,
     STEPS_PER_BAR, STEPS_PER_BEAT, Snapshot, track_param_index,
 };
+pub use deck::{DECK_AT_REST, DECK_VALUE_COUNT, DECK_VALUES};
 pub use engine::Engine;
 pub use handover::{HANDOVERS, HandoverId, HandoverState};
 pub use params::{

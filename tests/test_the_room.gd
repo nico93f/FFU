@@ -69,7 +69,7 @@ func test_up_and_down_each_ramp_without_jumping() -> void:
 
 func test_from_the_door_up_to_each_piece_of_gear() -> void:
 	await _start()
-	var gear: Array[Focusable] = [_main.station, _main.drums, _main.keyboard]
+	var gear: Array[Focusable] = [_main.station, _main.drums, _main.keyboard, _main.laptop]
 	for thing: Focusable in gear:
 		var name: String = thing.prompt().trim_prefix("E  ")
 		_player.global_position = PartyRoom.SPAWN_POSITION
@@ -331,11 +331,11 @@ func test_the_effect_and_the_filter_are_held_from_anywhere_on_foot() -> void:
 	await _frames(2)
 	var closing: float = Music.get_param("cutoff")
 	check(
-		closing < open and closing > Sandbox.FILTER_CLOSED * 1.5,
+		closing < open and closing > Deck.FILTER_CLOSED * 1.5,
 		"held, the filter starts to close, not all at once (%.0f Hz)" % closing
 	)
 	var shut: Callable = func() -> bool:
-		return absf(Music.get_param("cutoff") - Sandbox.FILTER_CLOSED) < 1.0
+		return absf(Music.get_param("cutoff") - Deck.FILTER_CLOSED) < 1.0
 	check(await _until(shut), "and closes (%.0f Hz)" % Music.get_param("cutoff"))
 	await _frames(5)
 	check(shut.call(), "and stays closed while the key is held")
@@ -343,7 +343,7 @@ func test_the_effect_and_the_filter_are_held_from_anywhere_on_foot() -> void:
 	await _frames(2)
 	var opening: float = Music.get_param("cutoff")
 	check(
-		opening > Sandbox.FILTER_CLOSED and opening < open * 0.67,
+		opening > Deck.FILTER_CLOSED and opening < open * 0.67,
 		"let go, it starts to open again (%.0f Hz)" % opening
 	)
 	var opened: Callable = func() -> bool: return Music.get_param("cutoff") == open

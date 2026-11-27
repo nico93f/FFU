@@ -40,6 +40,10 @@ pub(crate) struct Record {
     pub run: u32,
     /// Samples since its transport started, at `frames`.
     pub position: u64,
+    /// How many of its own samples it made per frame of output in that
+    /// block: 1 at its own speed, less while a whole-song effect slows it
+    /// down (see `speed.rs`), 0 while its tape is stopped.
+    pub rate: f64,
     /// Its tempo map: step `anchor_count` begins at sample `anchor`, and
     /// every step from there is `per_step` samples long.
     pub anchor: f64,
@@ -65,6 +69,7 @@ impl Record {
         starts: 0,
         run: 0,
         position: 0,
+        rate: 1.0,
         anchor: 0.0,
         anchor_count: 0,
         per_step: 1.0,
@@ -86,6 +91,7 @@ struct Slot {
     starts: AtomicU32,
     run: AtomicU32,
     position: AtomicU64,
+    rate: AtomicU64,
     anchor: AtomicU64,
     anchor_count: AtomicU64,
     per_step: AtomicU64,
@@ -111,6 +117,7 @@ impl Slot {
             starts: AtomicU32::new(0),
             run: AtomicU32::new(0),
             position: AtomicU64::new(0),
+            rate: AtomicU64::new(0),
             anchor: AtomicU64::new(0),
             anchor_count: AtomicU64::new(0),
             per_step: AtomicU64::new(0),
@@ -204,6 +211,7 @@ impl ClockRef {
         slot.starts.store(record.starts, order);
         slot.run.store(record.run, order);
         slot.position.store(record.position, order);
+        slot.rate.store(record.rate.to_bits(), order);
         slot.anchor.store(record.anchor.to_bits(), order);
         slot.anchor_count.store(record.anchor_count, order);
         slot.per_step.store(record.per_step.to_bits(), order);
@@ -235,6 +243,7 @@ impl ClockRef {
                 starts: slot.starts.load(order),
                 run: slot.run.load(order),
                 position: slot.position.load(order),
+                rate: f64::from_bits(slot.rate.load(order)),
                 anchor: f64::from_bits(slot.anchor.load(order)),
                 anchor_count: slot.anchor_count.load(order),
                 per_step: f64::from_bits(slot.per_step.load(order)),

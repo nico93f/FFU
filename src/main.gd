@@ -1,8 +1,8 @@
 extends Node3D
 ## The prototype: a party room you can walk around, with gear in it that you
 ## walk up to and focus on: the booth with the flat groovebox, the synth
-## keyboard, the drum machine, all on the DJ stand at the far end. The loop
-## keeps playing when you leave.
+## keyboard, the drum machine and the laptop of whole-song effects, all on
+## the DJ stand at the far end. The loop keeps playing when you leave.
 
 ## The room, and the guests in it (`room.crowd`).
 var room: PartyRoom
@@ -13,6 +13,9 @@ var alien_seed: int = -1
 var station: GrooveboxStation
 var keyboard: SynthKeyboard
 var drums: DrumMachine
+var laptop: Laptop
+## The laptop's whole-song effects, held from the laptop or on foot.
+var deck: Deck
 var player: Player
 var rig: CameraRig
 var hud: Hud
@@ -45,11 +48,20 @@ func _ready() -> void:
 	drums.position = PartyRoom.DRUM_MACHINE_POSITION
 	drums.rotation.y = PartyRoom.DRUM_MACHINE_TURN
 	add_child(drums)
-	gear = [station, keyboard, drums]
+
+	deck = Deck.new()
+	laptop = Laptop.new()
+	laptop.deck = deck
+	laptop.position = PartyRoom.LAPTOP_POSITION
+	laptop.rotation.y = PartyRoom.LAPTOP_TURN
+	add_child(laptop)
+	gear = [station, keyboard, drums, laptop]
 
 	player = Player.new()
 	player.position = PartyRoom.SPAWN_POSITION
 	add_child(player)
+	deck.player = player
+	add_child(deck)
 
 	sandbox = Sandbox.new(player)
 	sandbox.crowd = room.crowd
@@ -83,7 +95,7 @@ func _process(_delta: float) -> void:
 		hands = "%s      %s" % [near.prompt(), hands]
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hands = "click to look around      WASD  move      %s" % hands
-	hud.set_prompt("%s\n%s" % [hands, sandbox.hint()])
+	hud.set_prompt("%s\n%s\n%s" % [hands, sandbox.hint(), deck.hint()])
 
 
 ## What is focused on sees keys first and takes the ones it uses: at the

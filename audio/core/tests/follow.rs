@@ -321,3 +321,71 @@ fn an_engine_does_not_follow_itself_or_its_own_follower() {
     assert!(two.follow(&one));
     assert!(!one.follow(&two), "never in a circle");
 }
+
+#[test]
+fn a_follower_keeps_to_a_slowed_leader() {
+    // The laptop's slowdown runs the leader's whole engine at half speed: a
+    // follower follows its clock (it plays on the leader's slowed steps),
+    // not its pitch, and never has to join afresh.
+    for follower_first in [true, false] {
+        let leader = ticks(HAT, &[0, 4, 8, 12], 120.0);
+        leader.set_playing(true);
+        let follower = ticks(OPEN_HAT, &[2, 6, 10, 14], 120.0);
+        follower.set_playing(true);
+        follower.follow(&leader);
+        let mut host = Host::new(48_000.0, &leader, &follower, follower_first);
+        host.both(100);
+        leader.set_global(GlobalParam::Slow, 1.0);
+        let mut apart = 0_u64;
+        for block in 0..1700 {
+            if block == 1200 {
+                leader.set_global(GlobalParam::Slow, 0.0);
+            }
+            host.both(1);
+            if let (Some(led), Some(followed)) =
+                (leader.snapshot().count, follower.snapshot().count)
+            {
+                apart = apart.max(led.abs_diff(followed));
+            }
+        }
+        assert!(
+            apart <= 1,
+            "follower first: {follower_first}: {apart} steps apart"
+        );
+        // Each of its offbeats falls half way between two of the leader's
+        // beats, however slow those are. (Looked at where the speed holds
+        // steady: while it is changing, half way through a beat of the song
+        // is not half way through it in time.)
+        let led = onsets(&host.led);
+        let followed = onsets(&host.followed);
+        assert!(followed.len() + 1 >= led.len() && followed.len() <= led.len() + 1);
+        let mut checked = 0;
+        for hit in &followed {
+            let Some(after) = led.iter().position(|beat| beat > hit) else {
+                continue;
+            };
+            if after < 2 || after + 1 >= led.len() {
+                continue;
+            }
+            let gaps = [
+                led[after - 1] - led[after - 2],
+                led[after] - led[after - 1],
+                led[after + 1] - led[after],
+            ];
+            let steady = gaps
+                .iter()
+                .all(|gap| (*gap as f64 - gaps[1] as f64).abs() < gaps[1] as f64 * 0.01);
+            if !steady {
+                continue;
+            }
+            let (before, next) = (led[after - 1] as f64, led[after] as f64);
+            let half = (before + next) / 2.0;
+            assert!(
+                (*hit as f64 - half).abs() < (next - before) * 0.01,
+                "follower first: {follower_first}: {hit} between {before} and {next}"
+            );
+            checked += 1;
+        }
+        assert!(checked > 10, "{checked}");
+    }
+}

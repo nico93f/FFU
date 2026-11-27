@@ -135,6 +135,10 @@ var filter_open: float = 1.0
 var fx: float = 0.0
 ## Whether the step being heard is part of a fill (see `set_fill`).
 var filling: bool = false
+## What the laptop's whole-song effects are doing, as heard, by name: see
+## `deck()`.
+var _deck: Dictionary[StringName, float] = {}
+var _deck_names: Array[StringName] = []
 
 var _stream: GrooveboxStream
 var _player: AudioStreamPlayer
@@ -231,6 +235,17 @@ func pitch(track: StringName) -> float:
 		return 0.5
 	var above: float = _notes[index] - song.tracks[index].home_pitch
 	return clampf(above / Track.HOME_SPAN, 0.0, 1.0)
+
+
+## What a whole-song effect of the laptop is doing right now, as heard, 0 to
+## 1 (see `DECK_VALUES` in the engine's `deck.rs`): `lows`, `highs`, `crush`
+## (how far each has taken over), `gate` (chopping) and `gate_open` (how open
+## it is this moment), `throw` (the echo's send) and `echo` (how loud its
+## repeats are), `freeze`, `rewind` (how much of the music it has taken away)
+## and `spin`, `slow` and `stop` (how far each has gone) and `speed` (the
+## whole song's, 1 normal and 0 stopped). Unknown names read as 0.
+func deck(effect: StringName) -> float:
+	return _deck.get(effect, 0.0)
 
 
 ## How many notes a track is sounding right now: 3 for a triad being held.
@@ -885,6 +900,8 @@ func _read_description() -> void:
 		_globals[info["name"]] = _tidy(info)
 	var rates: PackedStringArray = _globals["roll_rate"]["choices"]
 	assert(rates.size() == ROLL_SPACINGS.size(), "ROLL_SPACINGS must list the engine's roll rates")
+	for effect: String in _description.get("deck", PackedStringArray()):
+		_deck_names.append(StringName(effect))
 	var described: Array = _description["tracks"]
 	assert(described.size() == song.tracks.size(), "a song has the engine's tracks")
 	for index: int in described.size():
@@ -1162,6 +1179,9 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)
 	fx = state["fx"]
 	filling = state["fill"]
+	var effects: PackedFloat32Array = state.get("deck", PackedFloat32Array())
+	for index: int in mini(effects.size(), _deck_names.size()):
+		_deck[_deck_names[index]] = effects[index]
 	filter_open = Param.position(_globals["cutoff"], state["cutoff"])
 	# The engine reports each track's level after its velocity and volume, so
 	# it tops out somewhere below 1 that depends on both. Measuring it against

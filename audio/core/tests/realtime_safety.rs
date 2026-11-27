@@ -186,7 +186,9 @@ fn render_does_not_allocate() {
     assert_eq!(after - before, 0, "render allocated");
     assert!(controls.snapshot().frames_rendered == 600 * 512);
     assert!(follower.snapshot().frames_rendered == 600 * 512);
-    assert!(landed >= 5, "handovers landed: {landed}");
+    // (Fewer than there might be: the knobs turned include the slowdown and
+    // the tape stop, which hold the song's own time back.)
+    assert!(landed >= 3, "handovers landed: {landed}");
     assert!(
         out.iter()
             .all(|frame| frame[0].is_finite() && frame[1].is_finite())

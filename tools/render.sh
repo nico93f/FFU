@@ -19,7 +19,7 @@
 #   tools/render.sh --describe                      every parameter, as tables
 #
 # Other options are passed to the renderer (--bars, --tail, --bpm, --rate,
-# --seed, --mute, --sweep, --hold, --fill, --no-stats, --engines,
+# --seed, --mute, --sweep, --hold, --fill, --press, --no-stats, --engines,
 # --follower-first). --help shows them all, after this, and the form of a
 # song of sections.
 # Writes three files and prints their paths, after the numbers: peak, loudness

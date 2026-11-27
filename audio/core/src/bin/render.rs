@@ -39,6 +39,11 @@ usage: groovebox-render --song FILE --out FILE [options]
   --resonance N       master filter resonance, same as --set resonance=N
   --sweep             sweep the master filter from closed to open instead
   --hold BAR          hold the stutter effect for that bar (the first bar is 1)
+  --press NAME=FROM:TO[:VALUE]
+                      hold a global parameter at VALUE (default 1) from bar
+                      FROM until bar TO, then put it back (repeatable; bars
+                      count from 1 and may be fractions: 2.5 is half way
+                      through the second), e.g. --press slow=2:3 --press gate=3:4
   --fill BAR          hold the fill through that bar (repeatable)
   --no-stats          skip the per-track numbers (they render the song once per track)
   --engines N         render N engines at once, the others following the first's
@@ -99,11 +104,50 @@ struct Options {
     sweep: bool,
     hold: Option<u32>,
     fills: Vec<u32>,
+    presses: Vec<Press>,
     stats: bool,
     engines: usize,
     follower_first: bool,
     describe: bool,
     describe_json: bool,
+}
+
+/// A parameter held for a stretch of the render (`--press`).
+struct Press {
+    param: GlobalParam,
+    from: f64,
+    to: f64,
+    value: f32,
+}
+
+impl Press {
+    fn parse(text: &str) -> Result<Press, String> {
+        let bad = || format!("--press {text}: expected NAME=FROM:TO or NAME=FROM:TO:VALUE");
+        let (name, range) = text.split_once('=').ok_or_else(bad)?;
+        let param = GlobalParam::from_name(name).ok_or(format!(
+            "--press {text}: there is no global parameter \"{name}\""
+        ))?;
+        let numbers: Vec<f64> = range
+            .split(':')
+            .map(|part| part.parse::<f64>().map_err(|_| bad()))
+            .collect::<Result<_, _>>()?;
+        let (from, to, value) = match numbers[..] {
+            [from, to] => (from, to, 1.0),
+            [from, to, value] => (from, to, value as f32),
+            _ => return Err(bad()),
+        };
+        if from < 1.0 || to <= from {
+            return Err(format!(
+                "--press {text}: bars start at 1 and TO comes after FROM"
+            ));
+        }
+        Ok(Press {
+            param,
+            from,
+            to,
+            value,
+        })
+    }
 }
 
 fn parse_args() -> Result<Options, String> {
@@ -123,6 +167,7 @@ fn parse_args() -> Result<Options, String> {
         sweep: false,
         hold: None,
         fills: Vec::new(),
+        presses: Vec::new(),
         stats: true,
         engines: 1,
         follower_first: false,
@@ -187,6 +232,7 @@ fn parse_args() -> Result<Options, String> {
             "--hold" => options.hold = Some(whole()?),
             "--fill" => options.fills.push(whole()?),
             "--engines" => options.engines = whole()?.clamp(1, 64) as usize,
+            "--press" => options.presses.push(Press::parse(&value)?),
             "--kit" => options.kit = Some(value.clone()),
             "--solo" => options.solo.push(track()?),
             "--mute" => options.mute.push(track()?),
@@ -505,13 +551,13 @@ fn render_all(
         // The bar a held effect or fill is asked for by: counted in frames
         // for a song of one tempo, as it always was, and by the engine's own
         // count where sections change the tempo.
-        let bar = if sections.is_empty() {
-            (done as f64 / bar_frames) as u32 + 1
+        let (bar, place) = if sections.is_empty() {
+            let into = done as f64 / bar_frames;
+            (into as u32 + 1, into + 1.0)
         } else {
-            controls
-                .snapshot()
-                .count
-                .map_or(1, |count| (count / STEPS_PER_BAR as u64) as u32 + 1)
+            let count = controls.snapshot().count.unwrap_or(0);
+            let into = count as f64 / STEPS_PER_BAR as f64;
+            ((count / STEPS_PER_BAR as u64) as u32 + 1, into + 1.0)
         };
         for (index, player) in players.iter_mut().enumerate() {
             let controls = &player.controls;
@@ -532,6 +578,23 @@ fn render_all(
             if !options.fills.is_empty() {
                 let held = options.fills.contains(&bar);
                 controls.set_global(GlobalParam::Fill, if held { 1.0 } else { 0.0 });
+            }
+            // Each pressed parameter is held while the render is inside its
+            // stretch, and put back to its default outside it.
+            for param in GlobalParam::ALL {
+                let mut presses = options
+                    .presses
+                    .iter()
+                    .filter(|press| press.param == *param)
+                    .peekable();
+                if presses.peek().is_none() {
+                    continue;
+                }
+                let held = presses.find(|press| place >= press.from && place < press.to);
+                controls.set_global(
+                    *param,
+                    held.map_or(param.spec().default, |press| press.value),
+                );
             }
             let first = if options.follower_first {
                 (index + 1) % outputs.len()

@@ -31,6 +31,7 @@ use crate::controls::{
     Controls, LiveEvent, MAX_STEPS, NOTES_PER_STEP, Published, SONG_LENGTH, STEPS_PER_BAR,
     STEPS_PER_BEAT,
 };
+use crate::deck::Deck;
 use crate::drums::{Clap, Hat, Kick, Snare};
 use crate::fill::{self, FillHit};
 use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
@@ -41,6 +42,7 @@ use crate::params::{
     track_index,
 };
 use crate::reverb::Reverb;
+use crate::speed::{self, Speed};
 use crate::synth::{Ends, Synth};
 use crate::tape::{Tape, TapeAmounts};
 
@@ -67,6 +69,11 @@ const FULL_SWING: f64 = 1.0 / 3.0;
 const WAITING: usize = 40;
 /// How much of the time between two hits of a roll a synth holds its note.
 const ROLL_GATE: f64 = 0.5;
+/// How far, in samples of its leader's, an engine that follows may find
+/// itself from where the leader says before it joins afresh rather than
+/// simply taking the leader's word. While the leader's speed changes (a
+/// slowdown), each block is a few samples out.
+const JOIN_TOLERANCE: f64 = 256.0;
 
 fn samples_per_step(sample_rate: f32, tempo: f32) -> f64 {
     f64::from(sample_rate) * 60.0 / f64::from(tempo) / STEPS_PER_BEAT as f64
@@ -234,7 +241,10 @@ struct LeaderNow {
     offset: i64,
     playing: bool,
     run: u32,
-    position: u64,
+    /// In the leader's own samples, which it makes `rate` of per frame of
+    /// output.
+    position: f64,
+    rate: f64,
     anchor: f64,
     anchor_count: u64,
     per_step: f64,
@@ -246,8 +256,13 @@ struct LeaderNow {
 
 impl LeaderNow {
     fn advanced(self, frames: u64) -> Self {
+        let moved = if self.playing {
+            frames as f64 * self.rate
+        } else {
+            0.0
+        };
         Self {
-            position: self.position + if self.playing { frames } else { 0 },
+            position: self.position + moved,
             ..self
         }
     }
@@ -380,6 +395,10 @@ pub struct Engine {
     filter_coefs: SvfCoefs,
     /// The cutoff and resonance `filter_coefs` was worked out for.
     filter_set: (f32, f32),
+    /// The whole-song effects held from the laptop, and how fast the whole
+    /// song runs (see `deck.rs` and `speed.rs`).
+    deck: Deck,
+    speed: Speed,
     /// 1 right after a kick, falling back to 0.
     duck_peak: f32,
     duck_decay: f32,
@@ -465,10 +484,18 @@ pub struct Engine {
     /// The leader this engine follows, as it was at the start of this block.
     lead: Option<LeaderNow>,
     /// `controls`' frame count and this engine's own clock when the block
-    /// began, and how long the last block was.
+    /// began, how many frames of output the block makes and how many the
+    /// engine renders for them (fewer while D's effects slow it down), and
+    /// how much output the last block made.
     block_frames: u64,
     block_clock: u64,
+    block_heard: u64,
+    block_made: u64,
     last_block: u64,
+    /// For an engine that follows: how many of its leader's samples go by
+    /// per frame of this one's, and the part of one carried over.
+    rate: f64,
+    carry: f64,
 }
 
 impl Engine {
@@ -493,6 +520,8 @@ impl Engine {
             filter: [Svf::default(); 2],
             filter_coefs: SvfCoefs::default(),
             filter_set: (0.0, 0.0),
+            deck: Deck::new(sample_rate),
+            speed: Speed::new(sample_rate),
             duck_peak: 0.0,
             duck_decay: (-1.0 / (DUCK_SECONDS * sample_rate)).exp(),
             duck: 0.0,
@@ -538,7 +567,11 @@ impl Engine {
             lead: None,
             block_frames: 0,
             block_clock: 0,
+            block_heard: 0,
+            block_made: 0,
             last_block: 0,
+            rate: 1.0,
+            carry: 0.0,
         };
         engine.read_lengths();
         engine
@@ -554,8 +587,33 @@ impl Engine {
     /// Controls are sampled once per call, so a change made from another
     /// thread is heard from the next block on.
     pub fn render(&mut self, out: &mut [[f32; 2]]) {
+        // Slowed down or stopped, the engine makes fewer frames than are
+        // asked for and they are spread out over the output.
+        let slow = self.controls.global(GlobalParam::Slow);
+        let stop = self.controls.global(GlobalParam::Stop);
+        if self.speed.configure(slow, stop, self.controls.tempo()) {
+            self.render_block(out, out.len());
+            self.speed.remember(out);
+        } else {
+            for chunk in out.chunks_mut(speed::CHUNK) {
+                let made = self.speed.plan(chunk.len());
+                let mut frames = std::mem::take(&mut self.speed.frames);
+                self.render_block(&mut frames[..made], chunk.len());
+                self.speed.frames = frames;
+                self.speed.play(chunk);
+            }
+        }
+        let report = self.deck.report(self.speed.report());
+        self.controls.report_deck(&report);
+    }
+
+    /// Renders `out` at the song's own speed. `heard` is how many frames of
+    /// output they make, which is what is reported as rendered.
+    fn render_block(&mut self, out: &mut [[f32; 2]], heard: usize) {
         self.block_frames = self.controls.frames_rendered();
         self.block_clock = self.clock;
+        self.block_heard = heard as u64;
+        self.block_made = out.len() as u64;
         let lead = self.read_leader();
         let starts = self.controls.starts();
         let restarted = starts != self.starts_seen;
@@ -615,7 +673,11 @@ impl Engine {
                 if self.position as f64 >= self.due {
                     self.run_due();
                 }
-                self.position += 1;
+                if self.lead.is_some() {
+                    self.follow_on();
+                } else {
+                    self.position += 1;
+                }
             } else if rolling && self.clock as f64 >= self.free_due {
                 self.run_free_rolls();
             }
@@ -687,6 +749,7 @@ impl Engine {
             };
             let mix = self.tape.tick(mix, &amounts);
             let mix = self.stutter.tick(mix, self.hold, self.stutter_samples);
+            let mix = self.deck.tick(mix, self.place(playing));
 
             let set = (
                 self.global(GlobalParam::Cutoff),
@@ -718,16 +781,21 @@ impl Engine {
             fx: self.stutter.amount(),
             fill: self.current.is_some_and(|report| report.fill),
             peak,
-            frames: out.len() as u64,
+            frames: heard as u64,
         });
         // For whoever follows this engine.
         if let Some(clock) = self.controls.published_clock() {
             clock.publish(&Record {
-                frames: self.block_frames + out.len() as u64,
+                frames: self.block_frames + self.block_heard,
                 playing: self.was_playing,
                 starts: self.starts_seen,
                 run: self.run,
                 position: self.position,
+                rate: if self.block_heard == 0 {
+                    1.0
+                } else {
+                    self.block_made as f64 / self.block_heard as f64
+                },
                 anchor: self.anchor,
                 anchor_count: self.anchor_count,
                 per_step: self.samples_per_step,
@@ -750,7 +818,7 @@ impl Engine {
                 },
             });
         }
-        self.last_block = out.len() as u64;
+        self.last_block = self.block_heard;
     }
 
     fn global(&self, param: GlobalParam) -> f32 {
@@ -763,7 +831,21 @@ impl Engine {
 
     /// Where in `controls`' count of frames the sample being rendered is.
     fn frame(&self) -> u64 {
-        self.block_frames + (self.clock - self.block_clock)
+        let done = self.clock - self.block_clock;
+        if self.block_made == self.block_heard || self.block_made == 0 {
+            return self.block_frames + done;
+        }
+        self.block_frames + done * self.block_heard / self.block_made
+    }
+
+    /// An engine that follows moves on by its leader's rate: one sample of
+    /// its leader's per frame at the leader's own speed, fewer while the
+    /// leader is slowed down, none while its tape is stopped.
+    fn follow_on(&mut self) {
+        self.carry += self.rate;
+        let whole = self.carry.floor();
+        self.position += whole as u64;
+        self.carry -= whole;
     }
 
     /// Reads the song's parameters as the engine plays them, and what
@@ -804,6 +886,7 @@ impl Engine {
         let echo_left = f64::from(self.target(GlobalParam::EchoTime)) * self.samples_per_step;
         self.echo_samples = [echo_left as usize, (echo_left * 2.0) as usize];
         self.stutter_samples = (STUTTER_STEPS * self.samples_per_step) as usize;
+        self.deck.configure(&self.targets, self.samples_per_step);
         for (track, channel) in self.channels.iter_mut().enumerate() {
             channel.params = read_params(track, &self.controls);
             channel.configure(self.samples_per_step);
@@ -1008,7 +1091,8 @@ impl Engine {
                     offset,
                     playing: false,
                     run: record.run,
-                    position: 0,
+                    position: 0.0,
+                    rate: 1.0,
                     anchor: 0.0,
                     anchor_count: 0,
                     per_step: 1.0,
@@ -1031,7 +1115,8 @@ impl Engine {
             offset,
             playing: record.playing,
             run: record.run,
-            position: record.position,
+            position: record.position as f64,
+            rate: record.rate,
             anchor: record.anchor,
             anchor_count: record.anchor_count,
             per_step: record.per_step,
@@ -1041,17 +1126,19 @@ impl Engine {
             restart: record.restart,
         };
         // How far the frame this block begins on is past the end of the
-        // leader's latest block. Not negative: the leader has yet to render
-        // this frame (it is mixed after this engine), and on its next block
-        // it starts or stops as it has been asked.
+        // leader's latest block, in frames of output; the leader makes
+        // `rate` of its own samples in each. Not negative: the leader has
+        // yet to render this frame (it is mixed after this engine), and on
+        // its next block it starts or stops as it has been asked.
         let ahead = self.block_frames as i64 + offset - record.frames as i64;
+        let moved = ahead.unsigned_abs() as f64 * record.rate;
         if ahead >= 0 {
             let (starts, playing) = clock.asked();
             if playing && (!record.playing || starts != record.starts) {
                 now = LeaderNow {
                     playing: true,
                     run: record.run.wrapping_add(1),
-                    position: ahead as u64,
+                    position: moved,
                     anchor: 0.0,
                     anchor_count: 0,
                     per_step: samples_per_step(self.sample_rate, record.tempo),
@@ -1063,13 +1150,14 @@ impl Engine {
             } else if !playing {
                 now.playing = false;
             } else if record.playing {
-                now.position = record.position + ahead as u64;
+                now.position += moved;
             }
         } else if record.playing {
-            match record.position.checked_sub(ahead.unsigned_abs()) {
-                Some(position) => now.position = position,
+            if moved <= now.position {
+                now.position -= moved;
+            } else {
                 // It started after this frame.
-                None => now.playing = false,
+                now.playing = false;
             }
         }
         Some(now)
@@ -1083,7 +1171,7 @@ impl Engine {
             || self.lead.is_none_or(|before| {
                 before.clock != now.clock || before.offset != now.offset || before.run != now.run
             })
-            || self.position != now.position
+            || (self.position as f64 + self.carry - now.position).abs() > JOIN_TOLERANCE
     }
 
     /// Takes the leader's tempo map.
@@ -1097,7 +1185,9 @@ impl Engine {
     /// Joins the leader where it is: every step that has yet to begin is
     /// read, the first of them at once.
     fn join(&mut self, now: &LeaderNow) {
-        self.position = now.position;
+        self.position = now.position.floor() as u64;
+        self.carry = now.position.fract();
+        self.rate = now.rate;
         self.adopt_map(now);
         self.top = now.top;
         self.next_top = now.restart;
@@ -1131,6 +1221,13 @@ impl Engine {
     /// it have changed, a tempo change it has coming on a bar line, and a
     /// bar line it starts again from the top on.
     fn keep_up(&mut self, now: &LeaderNow) {
+        // Where the leader says it is. Exactly where this engine is, at the
+        // leader's own speed; a few samples off while its speed changes.
+        if self.position as f64 + self.carry != now.position {
+            self.position = now.position.floor() as u64;
+            self.carry = now.position.fract();
+        }
+        self.rate = now.rate;
         self.top = now.top;
         self.next_top = now.restart;
         self.tempo_change = now.change;
@@ -1177,6 +1274,17 @@ impl Engine {
     /// leader's steps since its song's top, wrapped at this song's length.
     fn song_step(&self, count: u64) -> usize {
         (count.saturating_sub(self.top) % self.length as u64) as usize
+    }
+
+    /// Where the song is, in steps: since the transport started while it
+    /// runs, on the engine's own clock while it is stopped. What the
+    /// whole-song effects keep time by.
+    fn place(&self, playing: bool) -> f64 {
+        if playing {
+            self.anchor_count as f64 + (self.position as f64 - self.anchor) / self.samples_per_step
+        } else {
+            self.clock as f64 / self.samples_per_step
+        }
     }
 
     /// The sample a place in the song falls on, on the transport's clock.

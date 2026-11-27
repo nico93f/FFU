@@ -693,3 +693,56 @@ fn a_handover_does_not_depend_on_how_the_output_is_chopped() {
     assert!(whole.iter().any(|frame| frame[0].abs() > 0.1));
     assert!(whole == chopped, "block size changed the output");
 }
+
+fn landed_count(state: HandoverState) -> Option<u64> {
+    match state {
+        HandoverState::Landed { count, .. } => count,
+        _ => None,
+    }
+}
+
+#[test]
+fn a_handover_keeps_to_the_bar_line_while_the_song_is_slowed_or_stopped() {
+    // The laptop's slowdown and tape stop run the whole engine slower:
+    // musical time is the engine's own, so a handover lands on its bar line
+    // all the same, and waits while the tape stands still.
+    let controls = hats();
+    controls.set_step_notes(HAT, 0, &hit());
+    controls.set_global(GlobalParam::Slow, 1.0);
+    controls.set_playing(true);
+    let mut engine = Engine::new(RATE, Arc::clone(&controls));
+    render_blocks(&mut engine, BAR / 2);
+    let id = begin(&controls, &[HAT], 16);
+    hat_on(&controls, id, &[8]);
+    assert!(controls.queue_handover(id, Some(2), false));
+    // Half speed: two bars of the song take about four of output.
+    render_blocks(&mut engine, 4 * BAR);
+    assert_eq!(
+        landed_count(controls.handover(id)),
+        Some(32),
+        "on bar 2 of the song's own time"
+    );
+    assert!(controls.finish_handover(id));
+
+    controls.set_global(GlobalParam::Slow, 0.0);
+    controls.set_global(GlobalParam::Stop, 1.0);
+    render_blocks(&mut engine, 2 * BAR);
+    let stood = controls.snapshot().count.unwrap();
+    let waiting = begin(&controls, &[HAT], 16);
+    controls.queue_handover(waiting, None, false);
+    render_blocks(&mut engine, 2 * BAR);
+    assert_eq!(
+        controls.snapshot().count,
+        Some(stood),
+        "the tape stands still"
+    );
+    assert!(landed_count(controls.handover(waiting)).is_none());
+    controls.set_global(GlobalParam::Stop, 0.0);
+    render_blocks(&mut engine, 2 * BAR);
+    let lands = (stood + 2).next_multiple_of(STEPS_PER_BAR as u64);
+    assert_eq!(
+        landed_count(controls.handover(waiting)),
+        Some(lands),
+        "and lands on the next bar line once it runs"
+    );
+}

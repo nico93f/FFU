@@ -47,6 +47,12 @@ const KEYBOARD_POSITION: Vector3 = Vector3(-3.8, STAND_HEIGHT, -8.0)
 const KEYBOARD_TURN: float = PI
 const DRUM_MACHINE_POSITION: Vector3 = Vector3(3.8, STAND_HEIGHT, -8.0)
 const DRUM_MACHINE_TURN: float = PI
+## The laptop, the effects desk: at the front of the section beyond the top
+## of the right-hand ramp, behind the rail, turned to look across the whole
+## room at the middle of the dance floor (atan2 of the way there). The
+## other section is kept for the cartridge rack.
+const LAPTOP_POSITION: Vector3 = Vector3(9.3, STAND_HEIGHT, -6.8)
+const LAPTOP_TURN: float = 2.305
 ## Where the speaker stacks stand: on the floor beside the stand, either side,
 ## and how much bigger than they were made they are.
 const SPEAKER_POSITION: Vector3 = Vector3(12.5, 0.0, -4.6)
@@ -77,6 +83,7 @@ var _neon: Array[StandardMaterial3D] = []
 func _init() -> void:
 	add_child(Atmosphere.new())
 	add_child(PostFx.new())
+	add_child(DeckFx.new())
 	_build_shell()
 	_build_stand()
 	_build_neon()
