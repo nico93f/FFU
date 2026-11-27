@@ -24,7 +24,7 @@ In the user's next playthrough every song in the list (but Empty and Starter) is
 4. **At the party, a song plays through its structure.** The party's laptop shows where the song is (the section, the bar of how many) and can jump to a section (performing). When a song ends the party goes on to the next song of the list, like a DJ set; in the studio a song goes round from the top.
 5. **Old songs still load**, as one section that goes round.
 6. **Every song in the picker but Empty and Starter becomes a full song**, made by the song factory by pressing the instruments and the laptop, with the structure its category's knowledge says. The loop versions are kept in the songs' folders.
-7. Cartridges and the rack stay as they are (set aside). The rack's sections and the renderer's songs of sections (`tests/data/sections.json`) are prior art to reuse, not to extend.
+7. **Cartridges are the core mechanic** (the user's playtest the same day, `docs/vision.md`): a cartridge plugged into an instrument while a full song plays takes that instrument's tracks over and keeps them across section changes, the arrangement playing underneath and the cartridge riding on top, until it is pulled out or another goes in; then the track goes back to the arrangement. The rack stays set aside. The rack's sections and the renderer's songs of sections (`tests/data/sections.json`) are prior art to reuse, not to extend.
 
 ## For every package
 
@@ -65,6 +65,7 @@ Starts when A is merged; beside B. Territory: the party's laptop and `Deck` (sho
 
 - [ ] The party plays a song through its structure; the party's laptop shows the section and the bar of how many, and jumps to a section (keys or parts: its own design, beside its effects).
 - [ ] When a song ends the party goes on to the next song of the list (decision 4); the song list shows each song's length.
+- [ ] Cartridges plugged in live over a full song (decision 7): they ride over section changes, and pulling one out gives the track back to the arrangement; the instrument and the stand show which tracks a cartridge holds.
 - [ ] The crowd knows a drop when one comes (a section named DROP after a BUILD, or a big change): a cheer, jumping, something Big Walk would do, cheap enough for a thousand. Optional if it costs too much; report.
 
 ### F0. The factory plans the full songs
