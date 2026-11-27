@@ -1,0 +1,68 @@
+{
+  "title": "The song factory: synthwave and drum and bass",
+  "made_by": "the song factory's validation run (a genre agent)",
+  "date": "2026-11-27",
+  "about": "Songs made in the studio with nothing but its instruments, pressed in the real game, to prove the game can make these genres and to find what it lacks: one synthwave loop and two drum and bass loops (a liquid one programmed on the drum machine and the keyboard, a jungle one from the easy instruments only). Each says what was pressed, so you can make it yourself. What each genre taught and what the game lacked is in factory/categories/synthwave/ and factory/categories/drum-and-bass/.",
+  "items": [
+    {
+      "id": "neon-coast",
+      "kind": "song",
+      "title": "Neon coast (synthwave), made in the studio",
+      "about": "Outrun synthwave in A minor at 104, four bars of Am F C G (i VI III VII), made with nothing but the studio's instruments, pressed as you would press them (a script did the pressing, in the real game). Listen for: the octave-pumping bass in eighths ducking under the kick; the snare with a clap that stands in for a gated reverb (six bursts 40 ms apart and then nothing: a burst that stops dead, since the engine has no gate); sixteenth hats; a supersaw pad that swells into each bar; a bright sixteenth arpeggio with echo; a crash on bar 1 and toms at the end of bar 4. A has the shipped synthwave song's master on it (a 2.6 s reverb, brighter), which only the booth in the party can set: that take could not be made in the studio. What was pressed: 1. Laptop: SCALE once (C minor), KEY - three times (A minor), the chords typed 1 6 3 7 (Am F C G: i VI III VII), FASTER four times (104). 2. Drum machine, bar 1 on the pads: KICK on 1 and 3, SNARE and CLAP on 2 and 4, HAT on every eighth; GHOST on, HAT on every sixteenth between, GHOST off. LENGTH, BAR 4 (the bar copied to all four). Then BAR 1: CYMBAL (the crash) on 1; BAR 2 and BAR 4: KICK on the and of 3; BAR 4: TOM on the last three sixteenths. 3. Drum machine, the sounds: SNARE: REVERB up 10, DECAY down 6. CLAP (the gate: six bursts 40 ms apart and a short tail, a plateau that stops dead): TUNE up 4, DECAY down 16, SHARP down 15, REVERB up 7; KNOBS > three times (the AMP page), BURSTS up 2, SPREAD up 26 (all the way); KNOBS < three times. KICK: LEVEL up 5 (all the way), DECAY down 8, DRIVE up 16; KNOBS > three times, CLICK up 15; back. HAT: LEVEL up 4; KNOBS >, PAN up 5; back. PLAY. 4. Studio keyboard: BASS, SOUND back twice (Pluck bass), the note LENGTH knob up one (two steps). Then by steps, a bar at a time (BAR 1 to 4 on the pads, a step pad, then a key): the root on every beat, A1, F1, C2, G1; Enter, VELOCITY down three notches; the octave over it on every and, A2, F2, C3, G2; Enter. Its DUCK up 10 notches (the pump), LEVEL down 5; KNOBS > six times (FILTER), CUTOFF up 5, RESO up 8 (a little bite); KNOBS < six times. 5. Chord Bar: PAD (Warm pad), HOLD, COLOUR down one (PLAIN: triads). 6. Crank: PLUCK five times (Folded pluck), UP, 1/16, RANGE 1, REC, turned for five bars, REC off. 7. Studio keyboard, the pad: KEYS, SOUND back four times (Supersaw chords: seven detuned saws, a stab), its LEVEL down 5 and DUCK up 10 (the pad pumps too); KNOBS > six times (FILTER), F SUSTAIN up 15; KNOBS > once (AMP), ATTACK up 28, SUSTAIN up 25, RELEASE up 7: the stab becomes a pad that swells in; KNOBS < seven times.",
+      "audio": [
+        "neon-coast.mp3",
+        "neon-coast-master.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/neon-coast.json",
+      "replaces": null,
+      "tags": [
+        "synthwave",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "Synthwave"
+    },
+    {
+      "id": "night-bus-174",
+      "kind": "song",
+      "title": "Night bus, 174 (liquid drum and bass), made in the studio",
+      "about": "A liquid roller in G minor at 174, four bars of Gm Cm F Bb (i iv VII III, the laptop's NIGHT BUS moved to G). Listen for the drums first: the two-step on the drum machine (kick on 1 and the and of 3, snare on 2 and 4, ghost snares round them), two bars, the second with a double kick into the snare and a thirty-second hat into the loop; a rolling reese with a sub under it on beat 1 and the and of 3, locked to the kick; a pad of minor ninths; a quiet glass bell going up and down each chord. Four bars at 174 come round every 5.5 seconds: this plays them four times. What was pressed: 1. Laptop: NIGHT BUS (T: i iv VII III in C minor), KEY - five times (G minor: Gm Cm F Bb), the wheel over the trackpad 74 notches (174 BPM). 2. Drum machine: KIT back one (Break). Bar 1 on the pads: KICK on 1 and on the and of 3; ACCENT on, SNARE on 2 and 4, ACCENT off; GHOST on, SNARE on the a of 2 and the e of 3, HAT on every beat, GHOST off, HAT on every and. LENGTH, BAR 2 (two bars, the second a copy). BAR 2: KICK on the a of 3 (into the snare), the SNARE ghost on the e of 3 taken off; GHOST on, SNARE and HAT on the last sixteenth, GHOST off; REPEAT view, that hat pressed once (x2, two thirty-seconds), REPEAT view off. 3. Drum machine, the levels: KICK chosen, LEVEL up 8 (all the way); HAT chosen, LEVEL up 6. PLAY. 4. Studio keyboard: BASS, SOUND forward 18 times (Rolling reese), the note LENGTH knob up 9 (ten steps). By steps: BAR 1, step 1, G1; BAR 2 (the chosen step goes with it), C2; BAR 3, F1; BAR 4, Bb1; Enter. LENGTH down 4 (six steps); BAR 1, the and of 3 (step 11), G1; BAR 2, C2; BAR 3, F1; BAR 4, Bb1; Enter. 5. Studio keyboard, the reese: KNOBS > four times (WAVE), POSITION up 25 (further into the comb table: the mids that roll); KNOBS > twice (FILTER), CUTOFF up 5; KNOBS < six times; LEVEL down 7. 6. Chord Bar: PAD (Warm pad), HOLD, COLOUR up one (LUSH: rootless ninths over the root), HIGH / LOW up one (HIGHER). 7. Crank: GLASS (Glass bell), UP-DOWN, 1/8, RANGE 1, REC, turned for five bars, REC off. 8. Studio keyboard, the mix: KEYS, LEVEL down 13; LEAD, LEVEL down 7 (the Glass bell comes in nine decibels over everything else).",
+      "audio": [
+        "night-bus-174.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/night-bus-174.json",
+      "replaces": null,
+      "tags": [
+        "drum-and-bass",
+        "liquid",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "Drum and bass"
+    },
+    {
+      "id": "pot-jungle-170",
+      "kind": "song",
+      "title": "Pot jungle, 170 (jungle), made with the easy instruments",
+      "about": "Atmospheric jungle in A minor at 170, Am Dm Am F, made with the easy instruments only: the Bop Pot's BREAKS at BUSY 4 (its hand-written Amen) sped up to 170, the Lug's sub holding each chord, the Chord Bar's open pad, the Crank climbing each chord in quarter notes. Listen for whether the pot's Amen, written at 100, works as jungle at 170, and for the sub, which breathes out for the last sixteenth of every bar (the Lug's HOLD is fifteen steps). What was pressed: 1. Bop Pot: STYLE BREAKS, BUSY 4 for every blob (the Amen; the first groove brings the Break kit and 100 BPM), FEEL STRAIGHT (the pot was still on LO-FI's BOUNCY), PLAY. 2. Laptop: DEEP END (I: i iv, two bars, C minor), KEY - three times (A minor: Am Dm), BARS + twice (Am Dm Am Dm), bar 4 clicked and chord 6 typed (F), the wheel over the trackpad 70 notches (170 BPM). 3. Lug: HOLD, the knob twelve notches back (all the way to SUB). 4. Chord Bar: PAD (Warm pad), HOLD, COLOUR up two (FLOATY: open chords, no thirds). 5. Crank: SYNTH (the lead's Soft lead is in that family already, so the press goes on to Hollow lead), UP, 1/4, RANGE 2, REC, turned for five bars, REC off. 6. Studio keyboard, the mix: KEYS, LEVEL down 13; LEAD, LEVEL down 2. 7. Drum machine, the mix: HAT chosen, LEVEL up 9 (the pot's hats are quiet at this speed).",
+      "audio": [
+        "pot-jungle-170.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/pot-jungle-170.json",
+      "replaces": null,
+      "tags": [
+        "drum-and-bass",
+        "jungle",
+        "factory",
+        "studio",
+        "loop"
+      ],
+      "group": "Drum and bass"
+    }
+  ]
+}
