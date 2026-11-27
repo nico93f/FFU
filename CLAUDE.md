@@ -67,6 +67,7 @@ Always go through these scripts rather than calling `godot` directly. They refre
 - `python3 auditions/2026-11-27-studio-loops/make.py [--play]` — a house loop and a lo-fi loop made in the studio with nothing but its instruments (iteration 6, package H): `--play` plays both sessions of presses (`sessions.py` there) in a hidden window in real time and keeps the songs they leave; then `tools/audition.sh --render 2026-11-27-studio-loops`. Every press is kept as data in `presses/`. See "As built by package H".
 - `tools/build.sh` — build the Rust audio extension into `bin/`. Needed once after a fresh clone; after that the other tools rebuild it whenever something under `audio/` changed.
 - `tools/play.sh` — for the user only: the game in a normal window with sound.
+- `tools/launch.py` — for the user only: a menu in the terminal that starts the game or the alien lab with any of its options (aliens, seed, cosmetics, what the player wears, the lab's seed, recipe or alien, extra options), presets on Tab, settings kept in `.shots/launch.json`, back to the menu when the game closes. It reads the item and finish lists from `src/creature/item.gd`: a new option the game reads should get a line there. An agent may run only `tools/launch.py --print` (the command the saved settings give) and `--self-test`.
 - `tools/lab.sh` — for the user only: the alien lab (making aliens, and recipes for them) in a window with sound. An agent looks at it with `tools/shot.sh res://src/lab/lab.tscn`; its `--arg`s and ids are in `docs/specs/06-alien-lab.md`, "As built".
 
 ## Layout
