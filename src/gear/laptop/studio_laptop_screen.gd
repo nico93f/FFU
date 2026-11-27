@@ -10,6 +10,11 @@ extends Control
 ## song it is: the party's, as it was loaded from the list of songs, or the
 ## studio's own once something was changed in here (package I).
 ##
+## In a song of sections the header starts with the section whose chords
+## these are, in its colour (the one heard while the song plays, the one
+## chosen on the ARRANGE page while it is stopped). On the ARRANGE page the
+## screen is `arrange` instead, drawn over all of it.
+##
 ## Drawn at `StudioLaptopBody.SCREEN_PIXELS` and shown on the lid by a
 ## `GearScreen`.
 
@@ -32,6 +37,9 @@ const WHOSE: Rect2 = Rect2(WIDTH - 22.0 - 300.0, 400.0, 300.0, 56.0)
 const PARTY_TINT: Color = Color(1.0, 0.45, 0.78)
 const OWN_TINT: Color = Color(0.45, 0.95, 0.75)
 
+## The ARRANGE page's screen, shown over this one on that page.
+var arrange: ArrangeScreen
+
 var _laptop: StudioLaptop
 ## The voiced chord of every bar, worked out again only when the chords,
 ## the key or the keys' part change.
@@ -43,11 +51,25 @@ var _shown: Array = []
 
 func _init(laptop: StudioLaptop) -> void:
 	_laptop = laptop
+	arrange = ArrangeScreen.new(laptop)
+	arrange.visible = false
+	add_child(arrange)
+
+
+func _ready() -> void:
+	arrange.size = size
+	arrange.live.size = size
 
 
 ## Drawn again only when something it shows has changed: the song, the beat
 ## (the bar heard pulses in a few steps), the pointer, the red button.
 func _process(_delta: float) -> void:
+	var arranging: bool = _laptop.page == StudioLaptop.ARRANGE_PAGE
+	if arrange.visible != arranging:
+		arrange.visible = arranging
+		_shown = []
+	if arranging:
+		return
 	var music: SongPlayer = _laptop.music
 	var song: Song = music.song
 	var now: int = Time.get_ticks_msec()
@@ -70,6 +92,9 @@ func _process(_delta: float) -> void:
 		snappedf(_laptop.wipe.time_left(), 0.02) if _laptop.is_wiping() else -1.0,
 		music.shares != null,
 		song.name,
+		song.section,
+		song.current().name,
+		song.is_plain(),
 	]
 	if wanted != _shown:
 		_shown = wanted
@@ -78,6 +103,8 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), BACK)
+	if _laptop.page == StudioLaptop.ARRANGE_PAGE:
+		return
 	var music: SongPlayer = _laptop.music
 	_voice(music)
 	_draw_header(music)
@@ -101,6 +128,13 @@ func says() -> String:
 	return " ".join(words)
 
 
+## The section whose chords the screen shows, as its header names it: "" for
+## a song of one loop.
+func section_shown() -> String:
+	var song: Song = _laptop.music.song
+	return "" if song.is_plain() else song.current().name
+
+
 ## Whose song it is, as the screen says it: "THE PARTY'S SONG" or
 ## "THE STUDIO'S OWN SONG".
 func whose() -> String:
@@ -119,19 +153,34 @@ func notes_of(bar: int) -> PackedInt32Array:
 func _draw_header(music: SongPlayer) -> void:
 	draw_rect(HEADER, Color(1.0, 1.0, 1.0, 0.04))
 	var song: Song = music.song
+	# With a section's name first, the rest moves along to make room.
+	var section: String = section_shown()
+	var at: Array[float] = [22.0, 330.0, 490.0, 690.0]
+	var key_size: int = 34
+	if not section.is_empty():
+		var tint: Color = ArrangeScreen.color_of(section)
+		var pill: Rect2 = Rect2(14.0, 8.0, 150.0, 44.0)
+		Gear.fill(self, pill, tint.darkened(0.3), 8)
+		Gear.outline(self, pill, tint, 8, 2)
+		Gear.text(self, pill.grow_individual(-6.0, -2.0, -6.0, -15.0), section, 22, Color.WHITE)
+		var under: Rect2 = Rect2(pill.position.x, pill.end.y - 15.0, pill.size.x, 13.0)
+		var which: String = "HEARD" if music.playing else "CHOSEN"
+		Gear.text(self, under, which, 11, Color(1.0, 1.0, 1.0, 0.75))
+		at = [180.0, 400.0, 530.0, 690.0]
+		key_size = 30
 	var key: String = song.key.upper_label()
 	Gear.text(
 		self,
-		Rect2(22.0, 0.0, 300.0, HEADER.size.y),
+		Rect2(at[0], 0.0, at[1] - at[0] - 10.0, HEADER.size.y),
 		key,
-		34,
+		key_size,
 		Gear.ACCENT,
 		HORIZONTAL_ALIGNMENT_LEFT
 	)
 	var tempo: String = "%d BPM" % roundi(song.tempo)
 	Gear.text(
 		self,
-		Rect2(330.0, 0.0, 150.0, HEADER.size.y),
+		Rect2(at[1], 0.0, at[2] - at[1] - 10.0, HEADER.size.y),
 		tempo,
 		30,
 		Gear.TEXT,
@@ -146,7 +195,7 @@ func _draw_header(music: SongPlayer) -> void:
 	var length_color: Color = Gear.WARN if short else Gear.TEXT
 	Gear.text(
 		self,
-		Rect2(490.0, 0.0, 200.0, HEADER.size.y),
+		Rect2(at[2], 0.0, at[3] - at[2], HEADER.size.y),
 		length,
 		30,
 		length_color,
@@ -163,7 +212,7 @@ func _draw_header(music: SongPlayer) -> void:
 			var entry: ChordBook.Entry = ChordBook.entry(current)
 			named = "%s  %s" % [entry.name.to_upper(), ChordBook.STYLE_NAMES[entry.style]]
 			named_color = StudioLaptopBody.STYLE_COLORS[entry.style]
-	Gear.text(self, Rect2(690.0, 0.0, 230.0, HEADER.size.y), named, 24, named_color)
+	Gear.text(self, Rect2(at[3], 0.0, 230.0, HEADER.size.y), named, 24, named_color)
 	var beat: int = int(music.bar_phase * 4.0) % 4 if music.playing else -1
 	for index: int in 4:
 		var spot: Rect2 = Rect2(WIDTH - 148.0 + index * 32.0, 18.0, 22.0, 22.0)

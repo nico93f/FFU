@@ -1031,6 +1031,19 @@ func set_bar_mute(index: int, track: int, at_bar: int, on: bool) -> void:
 	_edit_structure()
 
 
+## A section's mutes all at once, in place of what it had: for each track a
+## bit for each bar it is muted on (bit 0 the first), as `Section.mutes`.
+## For whatever writes many at a time (the studio laptop's FROM A LOOP, a
+## whole row): one word to the engine instead of one a bar.
+func set_mutes(index: int, mutes: PackedInt64Array) -> void:
+	if index < 0 or index >= song.sections.size():
+		return
+	var here: Section = song.sections[index]
+	for track: int in mini(mutes.size(), here.mutes.size()):
+		here.mutes[track] = mutes[track]
+	_edit_structure()
+
+
 ## A section's changes over time, in place of what it had (`Section.set_at`
 ## and `Section.sweep` make them). Each is checked against its parameter
 ## and kept inside its range. False, warned, and nothing changed if one

@@ -35,9 +35,17 @@ extends Instrument
 ## whenever it changes (anywhere), so the song's loop is as long as its
 ## chords before anything plays them.
 ##
+## Its screen has two pages, switched by the rocker at the right of the PLAY
+## row (or A): the chords, as above, and ARRANGE (`ArrangePage`), where the
+## song is arranged in sections on the screen itself, a touchscreen, and the
+## camera leans in to it. The chords page edits the chords of the section
+## the song is on: the one heard while it plays, the one chosen on the
+## ARRANGE page while it is stopped.
+##
 ## The object and its lights are `StudioLaptopBody`, the screen
-## `StudioLaptopScreen`. Docs: "As built by package D" in
-## docs/specs/08-easy-instruments.md.
+## `StudioLaptopScreen` (and `ArrangeScreen`). Docs: "As built by package D"
+## in docs/specs/08-easy-instruments.md, and "As built by package B" in
+## docs/specs/11-song-structure.md.
 
 const NAME: String = "studio_laptop"
 ## The kinds of part (`chord:3`, `preset:7`, `root:-1`...).
@@ -51,6 +59,10 @@ const SCALE_ID: String = "scale"
 const PLAY_ID: String = "play"
 const PAD_ID: String = "pad"
 const LAND_ID: String = "land"
+## The rocker that switches the screen's page, and the pages.
+const PAGE_ID: String = "page"
+const CHORDS_PAGE: int = 0
+const ARRANGE_PAGE: int = 1
 ## The keys of the computer keyboard, by what they press.
 const CHORD_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7]
 const PRESET_KEYS: Array[Key] = [
@@ -65,6 +77,7 @@ const OTHER_KEYS: Dictionary[Key, String] = {
 	KEY_COMMA: "tempo:-1",
 	KEY_PERIOD: "tempo:1",
 	KEY_B: LAND_ID,
+	KEY_A: PAGE_ID,
 }
 ## What is printed in front of each part for the computer keyboard.
 const KEY_HINTS: Dictionary[String, String] = {
@@ -76,6 +89,7 @@ const KEY_HINTS: Dictionary[String, String] = {
 	"tempo:-1": ",",
 	"tempo:1": ".",
 	LAND_ID: "B",
+	PAGE_ID: "A",
 }
 ## How a chord is heard while the loop is stopped: on the keys, this long.
 const PREVIEW_STEPS: int = 6
@@ -89,6 +103,11 @@ const TAPS_COUNTED: int = 4
 ## the engine reads a step ahead of what is heard, and what is heard lags
 ## the engine a little more.
 const LAND_AHEAD: int = 2
+## How far the camera is from the screen on the ARRANGE page, in metres.
+const ARRANGE_DISTANCE: float = 0.74
+## Where the hands wait on the ARRANGE page: this far out to either side of
+## the screen's middle, this high over the keys.
+const SCREEN_HANDS: Vector2 = Vector2(0.95, 0.12)
 
 ## The bar the next chord goes into: 0 to 3, which may be one past the
 ## progression's end (a new bar).
@@ -103,6 +122,10 @@ var body: StudioLaptopBody
 var screen: StudioLaptopScreen
 ## The song's progression as parts (`bar:0` to `bar:3`).
 var strip: GearProgression
+## Which page the screen shows: the chords, or ARRANGE.
+var page: int = CHORDS_PAGE
+## The ARRANGE page.
+var arrange: ArrangePage
 
 ## The progression as it was before BARS - cut it, to give back what was
 ## cut when it is made longer again; null if nothing was.
@@ -110,6 +133,17 @@ var _cut: Progression = null
 ## Taps on the pad, in msec, for the tempo.
 var _taps: Array[int] = []
 var _dragged: bool = false
+## The section the cursor's bar is in: another shown, the cursor starts on its
+## first bar again.
+var _cursor_in: int = 0
+## The close view of each page: down at the keys, or leaning in to the screen.
+var _chords_view: View
+var _arrange_view: View
+## The hands of each page: at the near edge, or waiting either side of the
+## screen, so that a finger reaches in from the side instead of across it
+## from behind the camera.
+var _keys_hands: GearHands
+var _screen_hands: GearHands
 
 
 func _init(plays: SongPlayer = null) -> void:
@@ -123,19 +157,34 @@ func _init(plays: SongPlayer = null) -> void:
 	# shut in between the instruments and the wall.
 	exit_at = Vector3(0.0, 0.0, Studio.BACK_ROW_EXIT)
 	# Over the player's head, looking down at the keys and the screen.
-	close_view = View.new(Vector3(0.0, top + 0.76, 0.78), Vector3(0.0, top + 0.1, -0.25), 50.0, 1.0)
+	_chords_view = View.new(
+		Vector3(0.0, top + 0.76, 0.78), Vector3(0.0, top + 0.1, -0.25), 50.0, 1.0
+	)
+	close_view = _chords_view
+	# ARRANGE: square on to the screen, near enough that it fills the picture.
+	var middle: Vector3 = StudioLaptopBody.screen_middle()
+	var facing: Vector3 = StudioLaptopBody.screen_facing()
+	_arrange_view = View.new(middle + facing * ARRANGE_DISTANCE, middle - facing * 0.02, 50.0, 1.0)
 	# Tab: up over the lid and the sofa, out through the glass at the party.
 	room_view = View.new(Vector3(0.0, top + 0.95, 0.9), Vector3(0.0, 1.15, -8.0), 66.0, 0.0)
 	strip = GearProgression.new(-1, String(BAR))
+	arrange = ArrangePage.new(self)
 	screen = StudioLaptopScreen.new(self)
 	body = StudioLaptopBody.new(self, screen)
 	add_child(body)
-	hands = GearHands.new(Vector3(-0.34, top, near - 0.02), Vector3(0.34, top, near - 0.02))
-	hands.visible = false
-	add_child(hands)
+	_keys_hands = GearHands.new(Vector3(-0.34, top, near - 0.02), Vector3(0.34, top, near - 0.02))
+	var beside: Vector3 = StudioLaptopBody.screen_middle() + Vector3(SCREEN_HANDS.x, 0.0, 0.0)
+	beside.y = top + SCREEN_HANDS.y
+	_screen_hands = GearHands.new(beside * Vector3(-1.0, 1.0, 1.0), beside, 0.0)
+	for pair: GearHands in [_keys_hands, _screen_hands]:
+		pair.visible = false
+		add_child(pair)
+	hands = _keys_hands
 
 
 func _ready() -> void:
+	# (Entering the tree switched it on.)
+	_screen_hands.set_process(false)
 	music.step_started.connect(_on_step)
 	music.song_loaded.connect(_on_song_loaded)
 	music.chords_changed.connect(_fit_empty_tracks)
@@ -149,6 +198,11 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if waiting >= 0 and not music.playing:
 		_choose(waiting)
+	arrange.update()
+	if music.song.section != _cursor_in:
+		_cursor_in = music.song.section
+		cursor = 0
+		_cut = null
 
 
 # --- for the rest of the game, the screen, tests and the screenshot tool ---
@@ -161,9 +215,14 @@ func prompt() -> String:
 func hint() -> String:
 	if looking_at_room:
 		return "Space  play, stop      Tab  back to the keys      right mouse  look      Esc  leave"
+	if page == ARRANGE_PAGE:
+		return (
+			"click a block  edit it      tap a bar  mute      drag a lane  an effect"
+			+ "      L  from a loop      A  chords      Space  play      Esc  leave"
+		)
 	return (
 		"1-7  a chord      click a bar  where it goes      Q-T  lo-fi   Y-P  house"
-		+ "      Space  play      Tab  look out      Esc  leave"
+		+ "      A  arrange      Space  play      Tab  look out      Esc  leave"
 	)
 
 
@@ -180,18 +239,48 @@ func wipe_question() -> String:
 ## it: "SUNDAY MORNING", "BARS +". Empty for none.
 func says(part_id: String) -> String:
 	var found: GearPart = part(part_id)
-	if found == null:
-		return ""
-	match found.kind:
-		CHORD:
-			var chord: Chord = Chord.new(music.song.key, found.index, strip.colour)
-			return "CHORD %d  %s  INTO BAR %d" % [chord.number(), chord.name(), cursor + 1]
-		PRESET:
-			var entry: ChordBook.Entry = ChordBook.entry(found.index)
-			return "%s  %s  %s" % [entry.name.to_upper(), entry.numerals, entry.scale.to_upper()]
-		BAR:
-			return "BAR %d  CLICK: PUT THE NEXT CHORD HERE" % (found.index + 1)
-	return ""
+	var words: String = ""
+	if found is ScreenSpot:
+		words = arrange.says(part_id)
+	elif found != null and found.kind == CHORD:
+		var chord: Chord = Chord.new(music.song.key, found.index, strip.colour)
+		words = "CHORD %d  %s  INTO BAR %d" % [chord.number(), chord.name(), cursor + 1]
+	elif found != null and found.kind == PRESET:
+		var entry: ChordBook.Entry = ChordBook.entry(found.index)
+		words = "%s  %s  %s" % [entry.name.to_upper(), entry.numerals, entry.scale.to_upper()]
+	elif found != null and found.kind == BAR:
+		words = "BAR %d  CLICK: PUT THE NEXT CHORD HERE" % (found.index + 1)
+	elif part_id == PAGE_ID:
+		words = "THE SCREEN: ARRANGE THE SONG IN SECTIONS"
+	return words
+
+
+## A double click on a block of the ARRANGE page plays from it.
+func press(pressed: GearPart, double_click: bool = false) -> void:
+	super(pressed, double_click)
+	if double_click and pressed is ScreenSpot and pressed.kind == ArrangePage.BLOCK:
+		arrange.listen_here()
+
+
+## Show a page on the screen (`CHORDS_PAGE`, `ARRANGE_PAGE`); the camera
+## leans in to the screen for ARRANGE, and back.
+func show_page(which: int) -> void:
+	if which == page:
+		return
+	page = which
+	arrange.stop_naming()
+	# What the pointer was on, on the other page, is not there any more.
+	release()
+	_hover(null)
+	close_view = _arrange_view if page == ARRANGE_PAGE else _chords_view
+	var other: GearHands = _screen_hands if page == ARRANGE_PAGE else _keys_hands
+	hands.lift_all()
+	hands.visible = false
+	hands.set_process(false)
+	hands = other
+	hands.visible = focused
+	hands.set_process(true)
+	show_room(false)
 
 
 ## Choose the bar the next chord goes into (0 to 3; a bar past the end is
@@ -302,6 +391,8 @@ func taps() -> int:
 
 
 func _press(pressed: GearPart) -> void:
+	if arrange.press(pressed):
+		return
 	match pressed.kind:
 		BAR:
 			choose_bar(pressed.index)
@@ -322,6 +413,8 @@ func _press(pressed: GearPart) -> void:
 			music.set_playing(not music.playing)
 		LAND_ID:
 			flip_landing()
+		PAGE_ID:
+			show_page(CHORDS_PAGE if page == ARRANGE_PAGE else ARRANGE_PAGE)
 		PAD_ID:
 			_dragged = false
 	var button: GearButton = pressed as GearButton
@@ -330,8 +423,13 @@ func _press(pressed: GearPart) -> void:
 
 
 func _release(released: GearPart) -> void:
+	arrange.release(released)
 	if released.id == PAD_ID and not _dragged:
 		tap_tempo()
+
+
+func _slides(from: GearPart, onto: GearPart) -> bool:
+	return arrange.slides(from, onto)
 
 
 ## Dragging on the pad: up or right is faster.
@@ -346,6 +444,8 @@ func _drag(held: GearPart, by: Vector2, fine: bool) -> bool:
 
 
 func _wheel(over: GearPart, notches: int, fine: bool) -> void:
+	if arrange.wheel(over, notches, fine):
+		return
 	if over.kind == BAR:
 		strip.step_block(over.index, notches)
 	elif over.id == PAD_ID or over.kind == TEMPO:
@@ -362,11 +462,13 @@ func _key(event: InputEvent) -> bool:
 	if event.is_action(Controls.PLAY_TOGGLE):
 		if event.is_action_pressed(Controls.PLAY_TOGGLE):
 			music.set_playing(not music.playing)
-			poke(part(PLAY_ID))
+			poke(part(PLAY_ID) if page == CHORDS_PAGE else part(ArrangePage.TOP_ID))
 		return true
 	var key: InputEventKey = event as InputEventKey
 	if key == null or key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
 		return false
+	if page == ARRANGE_PAGE and key.physical_keycode != KEY_A:
+		return arrange.key(key)
 	var id: String = _id_of_key(key.physical_keycode)
 	if id.is_empty():
 		return _cursor_key(key)
@@ -382,6 +484,12 @@ func _key(event: InputEvent) -> bool:
 
 func _focus_changed() -> void:
 	_taps.clear()
+	arrange.stop_naming()
+
+
+## While the ARRANGE page is typing a section's name, every key goes to it.
+func _name_key(event: InputEvent) -> bool:
+	return arrange.type_key(event) or super(event)
 
 
 ## The red button's second press: a new, empty song.
