@@ -1,0 +1,6 @@
+tools/shot.sh --realtime --frames 471 \
+  --input 36:key=QuoteLeft,45:key=Home,49:key=Down,53:key=Down,58:key=Down,62:key=Down,66:key=Down,70:key=Down,74:key=Down,79:key=Down,83:key=Down,87:key=Down,91:key=Down,95:key=Down,100:key=Down,104:key=Down,108:key=Down,112:key=Down,116:key=Down,121:key=Down,125:key=Down,134:key=Enter,236:key=Space,305:key=A,371:key=L \
+  --arg chords-bench=none \
+  --arg chords-go=194:laptop \
+  --arg chords-save=461:res://.shots/full-lofi-boombap-dub/studio-loops-lofi-loop.json \
+  --arg alien-seed=3 res://dev/chords.tscn

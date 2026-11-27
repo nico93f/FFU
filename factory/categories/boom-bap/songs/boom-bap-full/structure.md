@@ -1,6 +1,6 @@
 # Boom bap, full: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. It extends the shipped `songs/boom-bap.json` (made by `tools/make_songs.py`), which stays as it is; the full song is to be saved here as `song.json`. Nothing in it has been pressed or heard. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
+**Pressed** (iteration 7, package F, 2026-11-28): the full song is `song.json` beside this file, the session `full_session.py` and its presses `presses.json`; how it came out is under "As pressed" at the end. It extends the shipped `songs/boom-bap.json` (made by `tools/make_songs.py`), which stays as it is. The plan below is package F0's. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
 
 | | |
 |---|---|
@@ -90,3 +90,13 @@ The shipped beat is a two-chord vamp with answers, which is a verse; it has no h
 - The song has no progression of its own, so its loop's chords are typed in first (step 0); every part is by hand, so the bridge's bass is written again rather than following.
 - No scratch for the hook, no chopped sample for the bridge (walls 1 and 8).
 - In `../../walls.md`, under iteration 7.
+
+## As pressed (package F, 2026-11-28)
+
+**80 bars, 3:33**, as planned: INTRO 8, VERSE 16, HOOK 8, VERSE 16, HOOK 8, BRIDGE 8, HOOK 8, OUTRO 8. 292 presses in 46 seconds (`full_session.py`): Boom bap from the song list, PLAY on the laptop, 1 4 1 4 on the loop's chords page (step 0), the five sections as copies of the untouched loop (HOOK typed), the repeats, the mutes and HIGHS; then the hook chosen: the Crank's red button (its answers go), the open hat on the and of three in bars 1 and 3, the hook phrase on the keyboard's LEAD; then the bridge: 3 3 2 5 on its chords page, the Chord Bar's red button and WARM, LAZY TWO (its stabs follow Ebmaj7 Dm7 Gm7), the Lug's red button and the bridge's bass on the keyboard, its hats muted and its answers out for its first half.
+
+What changed from the plan: the hook phrase's velocities are the loop's answers' (84 to 92), not 100, so it sits where the answers sat. Nothing else.
+
+Rendered whole: -27.5 dBA, peak 0.81 (the shipped loop -27.8). By section: the intro -19 dB, the verses -16, the hooks and the bridge -15.6 to -15.9, the outro -17; the hook is the loudest to the ear by a dB. The spectrogram shows the intro's first four bars without their low end (HIGHS), the drop-outs on bars 8 and 16, the hook phrase as a line over 450 Hz, the bridge without the hats.
+
+**My verdict**: solid. The hook phrase makes the shipped beat a song with a chorus, and the bridge's other side of the record (Ebmaj7 to Gm7, the stabs, a walking bass) is the strongest new section in the batch. The shipped song's keys are loud against its drums (its own balance, kept); a boom bap purist would want the kick and snare a few dB up.

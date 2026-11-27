@@ -1,0 +1,9 @@
+# Studio loops: what the game lacked
+
+For the game's lead. This category builds on house and lo-fi: their `walls.md` hold what the genres lack. This file is what pressing package H's three loops into full songs found (iteration 7, package F, 2026-11-28: `songs/*/structure.md`, "As pressed"), most important first. The lo-fi ones are also in `../lofi/walls.md`, under "Iteration 7, as pressed".
+
+1. **A hit heard once in a long section takes a mute on every other bar.** Patterns are four bars at most (the pot's drums here are two), so the house loop's crash on the one of a sixteen-bar section plays every two bars unless the cymbal is muted on fifteen of them; the page makes it two taps (the row muted by its name, bar 1 let play), which works but is a trick. Wanted: a hit marked "once a section", or a crash lane.
+2. **The chords cannot open their own filter.** The house loop's plan opened the keys' cutoff over the chords' first eight bars; a track's knob is not a lane, so LOWS goes OUT on the whole mix instead, and its sweep sounds open after two bars of eight (even on the knob, not to the ear).
+3. **The tape take cannot reach its tape.** The lo-fi loop with tape has the shipped lo-fi master (wow, crackle, hiss), but no section can move it from the studio: the needle drop is the song's own hiss alone at -53 dB (one bar, as two sounded like nothing had started), and the warp is LOWS.
+4. **A long name is cut on a narrow block**: DROP DOWN (8 bars of 160) shows as "DROP DOW". The editing tab and the line along the bottom say it whole.
+5. **What worked and should stay**: the Bop Pot's BUSY 2 pressed with the bridge chosen landed in the bridge only (its two bars, the rest of the song keeping Ghost notes); one press of a named progression gave a section new chords that the bass, the Rhodes and the kalimba (or the keys and the arpeggio) followed at once. On the easy instruments a B section costs two presses.

@@ -1,6 +1,6 @@
 # One drop: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure". Counting as the loop does: a game bar of 16 steps is two riddim bars.
+**Pressed** (iteration 7, package F, 2026-11-28): the full song is `song.json` beside this file, the loop it was made from `loop.json`, the session `full_session.py` and its presses `presses.json` (the loop's own are `loop-presses.json`); how it came out is under "As pressed" at the end. The plan below is package F0's. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure". Counting as the loop does: a game bar of 16 steps is two riddim bars.
 
 | | |
 |---|---|
@@ -64,3 +64,18 @@ The loop was a riddim, not a dub: dub happens on the desk, and the desk is what 
 - A drop-out of one riddim bar is half a game bar: mutes per game bar make every drop-out two riddim bars at least.
 - The echo's time cannot change per section, nor can the spring boing.
 - In `../../walls.md`, under iteration 7.
+
+## As pressed (package F, 2026-11-28)
+
+**68 game bars, 3:47**, as planned: INTRO 4, RIDDIM 8, MELODY 8, DUB 8, STEPPERS 8, STEPPERS DUB 8, MELODY 8, DUB 8, OUTRO 8. 218 presses in 28 seconds (`full_session.py`): the loop from the song list, PLAY on the laptop, six sections as copies of the untouched loop (every name but INTRO and OUTRO typed); the steppers chosen and its kick written on the drum machine (six hits a bar three notches under the drop, in all four bars); then STEPPERS DUB as a COPY of the steppers, so it has their kick; the melody and the dub again by AGAIN and `]`; the mutes, throws and lanes.
+
+What changed from the plan, and why. Dub leans on the desk more than any genre, and the ARRANGE page reaches five lanes, none of them the echo's feedback, the reverb or a track's send:
+
+- **The washes are the ECHO held.** Where the plan turned `echo_feedback` up to 0.75 over the dub's bars 3 to 6, the echo is dragged ON over bars 3 and 4, where the bass is alone with the rim: the whole mix held in the echo for two bars, which washes. The last beat of bar 6 is thrown, as planned.
+- **No freeze**: FREEZE is not a lane. The steppers dub throws the last beats of bars 4 and 6 instead of freezing the drums.
+- **No spring splash**, and the throws throw the whole mix, not the rim alone (a track's send cannot be moved by a section from the studio).
+- The dub keeps the melodica in its bars 5 to 8, as the plan's mutes say.
+
+Rendered whole: -28.1 dBA, **peak 0.94**, the highest of the batch (the loop was 0.89): the steppers' extra kicks land on the sub bass. Under the listening page's warning (0.98), and the master's ceiling is soft. By section: the intro -19 dB, the riddim, melody and dubs -12 to -12.6, the steppers -11 (the busiest), the outro -15. The spectrogram shows the dub's bass alone smeared in the echo, the bass gone on bars 5 and 6, the steppers dub's low end swept away by HIGHS over four bars and the drums alone after it, the outro's tails ringing out.
+
+**My verdict**: the song that gained most from sections: it is finally a dub, not a riddim. The steppers switch gives it a second half, and the one drop's return after it is the drop. It is still a pale dub without the echo's feedback and a send per part, which is the first wall.

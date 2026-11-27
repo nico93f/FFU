@@ -1,6 +1,6 @@
 # Boom bap: how to make it with this game
 
-**Maturity: 1 kept song** (Crate dust, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (Crate dust, kept by the user 2026-11-27: "All songs great love them"; its full version and Boom bap, full wait for a verdict). Last changed 2026-11-28, by iteration 7's package F (pressing full songs, at the end); before that F0 (a section on song structure) and the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` and the song folders.
 
@@ -123,3 +123,13 @@ For the laptop's FROM A LOOP (mutes and effects only), the short beat, 48 bars (
 4. VERSE, 8: everything but the lead; bar 8 the drums and the bass muted.
 5. HOOK, 8: everything.
 6. OUTRO, 4: bars 1 and 2 everything, bars 3 and 4 the drums muted; HIGHS from 0 to 0.7 over the four bars.
+
+### Pressing a full song (package F, 2026-11-28)
+
+Crate dust and Boom bap, full were pressed on the ARRANGE page (`songs/*/structure.md`, "As pressed"); the order that works for any genre is in `../lofi/knowledge.md`, "Pressing a full song". For boom bap:
+
+- **The verse is the loop four times round with two drop-outs**, and they are the genre: the kick and the bass out on bar 8, the record alone on bar 16 (a tap on bar 16's number mutes every track, a tap on the keys' cell lets the record play). They show in the spectrogram as the only gaps and read right.
+- **The hook is one press of chords and the instruments that follow**: the Chord Bar's stabs follow the hook's chords by themselves; the vibes or a phrase on the lead are the "second sample"; the hat opening every bar (an open hat added in bars 1 and 3) lifts it. The bass is the cost: the Lug's red button and the hook's bass written on the kicks again (`walls.md`, as pressed 1).
+- **The thin intro is the keys alone with HIGHS held ON** (dragged over the bars, tapped twice); the drop of the full beat after it is about 11 dB to the measure, and the biggest moment of the song. The outro thins the same way, HIGHS coming IN.
+- **A bridge** (the record's other side: III ii v under a dorian vamp) with the Chord Bar's LAZY TWO, WARM and a new bass is the strongest new section a shipped boom bap loop can get for about 60 presses.
+- Levels: the full songs land within half a dB of their loops (-27.5 dBA); the hook is the loudest section by a dB.

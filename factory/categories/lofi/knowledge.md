@@ -1,6 +1,6 @@
 # Lo-fi hip hop: how to make it with this game
 
-**Maturity: 1 kept song** (Late train, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (Late train, kept by the user 2026-11-27: "All songs great love them"; its full version and three more full songs wait for a verdict). Last changed 2026-11-28, by iteration 7's package F (pressing full songs, at the end of the section on song structure); before that F0 (the section on song structure) and the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` (what the game cannot do yet, so you do not lose an hour on it) and the song folders (what was pressed, and what came of it).
 
@@ -140,3 +140,14 @@ For the laptop's FROM A LOOP (mutes and effects only, no new notes), the first s
 7. OUTRO, 8: bars 1 to 4 everything; 5 and 6 the drums muted; 7 and 8 the keys alone; LOWS from 0 to 0.9 over bars 5 to 8; SLOW from 0 to 0.6 over bar 8.
 
 The lo-fi loop's plan (`../studio-loops/songs/lofi-loop/structure.md`) is exactly this, to compare the button against.
+
+### Pressing a full song (package F, 2026-11-28)
+
+Four lo-fi full songs were pressed on the ARRANGE page (Late train, Lo-fi starter full, the lo-fi loop and its tape take: `songs/*/structure.md`, "As pressed", and `full_session.py` in each; the runner is `auditions/2026-11-28-full-lofi-boombap-dub/`). What was learned, for any genre:
+
+- **The order that works**: load the loop from the song list (the key left of 1); PLAY on the studio laptop (the shared song becomes the studio's own, and stops: everything after is pressed stopped, so the instruments edit the section chosen); a shipped song's chords first, on the loop (one press of a named progression, or typed), so every section has them; then **every section as COPY after COPY of the untouched loop**, named and sized as it goes (a copy takes its section's mutes and lanes: copy before muting); the repeats by AGAIN and `]` (linked: change one, both change); then each section's mutes and lanes; then the new material, section by section; mutes on a track that had no notes last (a track has a row only once it has notes).
+- **New material in one section**: choose its block on the laptop, then the instrument. The Lug's red button takes the bass of that section only, the Crank's the lead, the Chord Bar's the keys: wipe first, then write (a new line on the keyboard) or press (the Chord Bar's colour and rhythm write a part that follows the section's chords). The Bop Pot's BUSY lands in that section only. A section's chords are the chords page, with its block chosen.
+- **Lengths**: the wheel over the length readout is four bars a notch; 2 and 1 are 4 halved (`-`). Lo-fi wants 4 and 8 anyway.
+- **Stand-ins for what the page cannot do** (`walls.md`, "Iteration 7, as pressed"): the tape drag is the echo thrown on the section's last beat; the wind-down is LOWS coming in over the outro's last bars with the beat gone; the warp is LOWS in over three bars and out over one (a deep dip); the needle drop is a bar with every track muted (the tape's own hiss, if the song has the tape).
+- **Levels**: a full song of these lands within a dB of its loop to the ear (-27 to -28.6 dBA); an intro of the keys alone or behind LOWS measures 6 to 10 dB under the verse (as it should), a break 3 dB. A part that replaces another in one section is matched to it by render: the bridge's ride at the kit's 0.13 already sat where the hats sit (a ride is loud in 2 to 3 kHz); turned up as the plan guessed it was 11 dB over.
+- **Shapes that came out well**: a bridge on a second named progression (ii V I vi under a loop that never lands home; IV iii vi V under one that does) with a new tune is a real second part for 30 to 40 presses; the beat dropping in on the verse after a muffled intro; a break of two bars of the record alone thrown into the echo. Flat energy, as the genre wants: sections differ by 1 dB except the intro, break and outro.

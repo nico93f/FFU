@@ -1,6 +1,6 @@
 # Late train: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press on the studio's instruments and the laptop's ARRANGE page. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is (the loop version). How to read it: `factory/README.md`, "Reading a structure.md"; the genre's shapes: `../../knowledge.md`, "Song structure".
+**Pressed** (iteration 7, package F, 2026-11-28): the full song is `song.json` beside this file, the loop it was made from `loop.json`, the session `full_session.py` and its presses `presses.json`; how it came out is under "As pressed" at the end. The plan below is package F0's, as it was written before anything was pressed. How to read it: `factory/README.md`, "Reading a structure.md"; the genre's shapes: `../../knowledge.md`, "Song structure".
 
 | | |
 |---|---|
@@ -73,3 +73,18 @@ Lo-fi wants two to three minutes and almost no drama: the change is in things go
 - A beat of silence before the second verse (the drums out for bar 4's last beat only) would beat the tape drag, if a section's changes could set the tracks' levels at a beat.
 - A real tape stop to end on: STOP freezes the song's own time, so the plan winds down with SLOW.
 - Both in `../../walls.md`, under iteration 7.
+
+## As pressed (package F, 2026-11-28)
+
+**52 bars, 2:44**: INTRO 4, VERSE 8, CHORUS 8, BRIDGE 8, BREAK 4, CHORUS 8, BRIDGE 8, OUTRO 4. 196 presses in 30 seconds of a session, in the real game (`full_session.py`, played by `auditions/2026-11-28-full-lofi-boombap-dub/play.py lofi/late-train`): the loop from the song list, the laptop's PLAY (the shared song made the studio's own, stopped), the six sections as COPY after COPY of the untouched loop, named and sized, the chorus and the bridge again by AGAIN and `]`, then the mutes and lanes of each, the bridge's chords (Q), its ride on the drum machine, the Crank's red button and the flute line on the keyboard, and the bridge's hats muted last (the cymbal row only shows once it has notes).
+
+What changed from the plan, and why:
+
+- **Names**: VERSE + TUNE is CHORUS and B is BRIDGE: a typed name has no `+`, and the list's names have colours on the page.
+- **No SLOW**: the slowdown cannot be a section's change (it holds the song's clock), so the break's tape drag is the echo thrown on its last beat, and the outro winds down with LOWS coming in over its last two bars, the drums gone.
+- **The ride is quieter, not louder**: the plan guessed the Lo-fi ride at 0.13 would be too quiet. Rendered with ten notches up it was 11 dB over the hats it replaces (the band at 2 to 3 kHz lit the whole bridge); two notches down (0.09) puts it at the hats' loudness while it plays (about -44 dBA either way).
+- The flute line, the chords and the drums are as planned.
+
+Rendered whole (`tools/render.sh --song`): to the ear -28.5 dBA, peak 0.83 (the loop: -28.4). By section (mean level): the intro -22 dB (the piano and the shaker, LOWS opening), the verses, choruses and bridges -16, the break -19, the outro -17. In the spectrogram the bridge is the ride's band and the flute's new line, the break a gap in the top where the drums go, the outro the top closing.
+
+**My verdict**: the best of the lo-fi three. The bridge is a real second part (the only time the song lands home, a new flute line, another room's drums) and the rest is lo-fi's own taking out and putting back. It stays flat in energy on purpose; the break is short and could be a beat of silence if mutes went by beats. Without the master it is cleaner than lo-fi should be (the loop's old wall 1).

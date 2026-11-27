@@ -1,0 +1,1186 @@
+{
+ "song": "song.json",
+ "about": "Every press that made this song, in order, from an empty studio song. `at` is seconds from the start of the session (`frame` at 60 a second); `gear` is the instrument the player is at, by the tools' name; `walk up` is walking up to it and focusing on it. A `click` is on one of its parts by id (`how`: a tap, or held and let go), a `key` on the computer keyboard (the instrument's own keys), `wheel` turns the mouse wheel over a part that many clicks (down if negative), `drag to` moves the held pointer onto a part. Nothing waits for the music: everything is pressed while the song is stopped, and PLAY comes last.",
+ "recipe": [
+  "Bop Pot: BOOM BAP (it brings the Punchy kit, 90 BPM and BOUNCY), BUSY 3 (Ghost in the crate), KIT one back with the wheel (Break: a break's kick and snare), FEEL LAZY (the snare a hair late).",
+  "Drum machine: SWING up five notches (MPC 57 %). A clap under the snare on two and four in bars 1 and 2. LENGTH and bar 4 (four bars). Hold bar 4: the kick on its last and taken off and one put on the last sixteenth of three, three notches softer (boom, ba-boom); the snare's last sixteenth taken off and put back plain, five notches softer (a sure pickup). Then the sounds: KICK's sound four on (] four times: Dusty kick, which knocks) and its LEVEL up to the top; SNARE's LEVEL up 10 notches, CLAP's down 8 (a layer under it); HAT's LEVEL up to the top. On the knobs' next page (MIX/SEND) HAT's PAN 8 right; two pages on (TONE) HAT's and OPEN HAT's HIGH CUT down 18 notches (to about 8 kHz: the sampler's dull top); back on MIX/SEND, OPEN HAT's PAN 8 right and PERC's (the conga) 8 left; back on the first page OPEN HAT's LEVEL up 15.",
+  "Laptop: SCALE once (minor), KEY - three times (C minor to A minor), then the chords typed: 1 1 4 5 (Am Am Dm Em, a bar each).",
+  "Chord Bar: DUSTY, LAZY TWO (a stab on the one and on the and of two, where the kick is).",
+  "Studio keyboard: on BASS, the bass written a step at a time on the kick's hits (a step pad, the LENGTH knob, a key; BAR for the bar): bar 1 A1 A1 C2 A1 on one, the and of two, three and its and; bar 2 A1 A1 E2 G2 C2 on one, its and, three, its and and the last and; bar 3 as bar 1 on D2 F2; bar 4 as bar 2 on E2 E2 G2 B1 G1. On LEAD, SOUND back eight times (Motor vibes), and two answers: bar 2 C5 A4 G4, bar 4 D5 B4 G4. Enter to finish. The mix: BASS's LEVEL up 4 notches, KEYS's down 7 and PAN 4 left, LEAD's PAN 5 right.",
+  "Laptop: PLAY."
+ ],
+ "presses": [
+  {
+   "at": 0.4,
+   "frame": 24,
+   "gear": "pot",
+   "action": "walk up"
+  },
+  {
+   "at": 1.0,
+   "frame": 60,
+   "gear": "pot",
+   "action": "click",
+   "part": "style:2",
+   "how": "tap"
+  },
+  {
+   "at": 1.4,
+   "frame": 84,
+   "gear": "pot",
+   "action": "key",
+   "key": "3",
+   "how": "tap"
+  },
+  {
+   "at": 1.8,
+   "frame": 108,
+   "gear": "pot",
+   "action": "wheel",
+   "part": "kit",
+   "clicks": -1
+  },
+  {
+   "at": 2.1,
+   "frame": 126,
+   "gear": "pot",
+   "action": "click",
+   "part": "feel:2",
+   "how": "tap"
+  },
+  {
+   "at": 3.0,
+   "frame": 180,
+   "gear": "studio_drums",
+   "action": "walk up"
+  },
+  {
+   "at": 3.5,
+   "frame": 210,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "swing",
+   "clicks": 5
+  },
+  {
+   "at": 3.8,
+   "frame": 228,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "bar:0",
+   "how": "tap"
+  },
+  {
+   "at": 4.1,
+   "frame": 246,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "step:2:4",
+   "how": "tap"
+  },
+  {
+   "at": 4.4,
+   "frame": 264,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "step:2:12",
+   "how": "tap"
+  },
+  {
+   "at": 4.7,
+   "frame": 282,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "bar:1",
+   "how": "tap"
+  },
+  {
+   "at": 5.0,
+   "frame": 300,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "step:2:4",
+   "how": "tap"
+  },
+  {
+   "at": 5.3,
+   "frame": 318,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "step:2:12",
+   "how": "tap"
+  },
+  {
+   "at": 5.6,
+   "frame": 336,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "length",
+   "how": "tap"
+  },
+  {
+   "at": 5.9,
+   "frame": 354,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "bar:3",
+   "how": "tap"
+  },
+  {
+   "at": 6.2,
+   "frame": 372,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "bar:3",
+   "how": "tap"
+  },
+  {
+   "at": 6.5,
+   "frame": 390,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "step:0:14",
+   "how": "tap"
+  },
+  {
+   "at": 6.8,
+   "frame": 408,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "step:0:11",
+   "how": "tap"
+  },
+  {
+   "at": 7.1,
+   "frame": 426,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "step:0:11",
+   "clicks": -3
+  },
+  {
+   "at": 7.4,
+   "frame": 444,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "step:1:15",
+   "how": "tap"
+  },
+  {
+   "at": 7.7,
+   "frame": 462,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "step:1:15",
+   "how": "tap"
+  },
+  {
+   "at": 8.0,
+   "frame": 480,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "step:1:15",
+   "clicks": -5
+  },
+  {
+   "at": 8.3,
+   "frame": 498,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "voice:0",
+   "how": "tap"
+  },
+  {
+   "at": 8.6,
+   "frame": 516,
+   "gear": "studio_drums",
+   "action": "key",
+   "key": "BracketRight",
+   "how": "tap"
+  },
+  {
+   "at": 8.9,
+   "frame": 534,
+   "gear": "studio_drums",
+   "action": "key",
+   "key": "BracketRight",
+   "how": "tap"
+  },
+  {
+   "at": 9.2,
+   "frame": 552,
+   "gear": "studio_drums",
+   "action": "key",
+   "key": "BracketRight",
+   "how": "tap"
+  },
+  {
+   "at": 9.5,
+   "frame": 570,
+   "gear": "studio_drums",
+   "action": "key",
+   "key": "BracketRight",
+   "how": "tap"
+  },
+  {
+   "at": 9.8,
+   "frame": 588,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": 8
+  },
+  {
+   "at": 10.1,
+   "frame": 606,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "voice:1",
+   "how": "tap"
+  },
+  {
+   "at": 10.4,
+   "frame": 624,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": 10
+  },
+  {
+   "at": 10.7,
+   "frame": 642,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "voice:2",
+   "how": "tap"
+  },
+  {
+   "at": 11.0,
+   "frame": 660,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": -8
+  },
+  {
+   "at": 11.3,
+   "frame": 678,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "voice:3",
+   "how": "tap"
+  },
+  {
+   "at": 11.6,
+   "frame": 696,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": 35
+  },
+  {
+   "at": 11.9,
+   "frame": 714,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "page:1",
+   "how": "tap"
+  },
+  {
+   "at": 12.2,
+   "frame": 732,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": 8
+  },
+  {
+   "at": 12.5,
+   "frame": 750,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "page:1",
+   "how": "tap"
+  },
+  {
+   "at": 12.8,
+   "frame": 768,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "page:1",
+   "how": "tap"
+  },
+  {
+   "at": 13.1,
+   "frame": 786,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": -18
+  },
+  {
+   "at": 13.4,
+   "frame": 804,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "voice:4",
+   "how": "tap"
+  },
+  {
+   "at": 13.7,
+   "frame": 822,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "page:1",
+   "how": "tap"
+  },
+  {
+   "at": 14.0,
+   "frame": 840,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "page:1",
+   "how": "tap"
+  },
+  {
+   "at": 14.3,
+   "frame": 858,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": -18
+  },
+  {
+   "at": 14.6,
+   "frame": 876,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "page:-1",
+   "how": "tap"
+  },
+  {
+   "at": 14.9,
+   "frame": 894,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "page:-1",
+   "how": "tap"
+  },
+  {
+   "at": 15.2,
+   "frame": 912,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": 8
+  },
+  {
+   "at": 15.5,
+   "frame": 930,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "voice:6",
+   "how": "tap"
+  },
+  {
+   "at": 15.8,
+   "frame": 948,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": -8
+  },
+  {
+   "at": 16.1,
+   "frame": 966,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "page:-1",
+   "how": "tap"
+  },
+  {
+   "at": 16.4,
+   "frame": 984,
+   "gear": "studio_drums",
+   "action": "click",
+   "part": "voice:4",
+   "how": "tap"
+  },
+  {
+   "at": 16.7,
+   "frame": 1002,
+   "gear": "studio_drums",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": 15
+  },
+  {
+   "at": 17.6,
+   "frame": 1056,
+   "gear": "studio_laptop",
+   "action": "walk up"
+  },
+  {
+   "at": 18.1,
+   "frame": 1086,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "C",
+   "how": "tap"
+  },
+  {
+   "at": 18.4,
+   "frame": 1104,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "Z",
+   "how": "tap"
+  },
+  {
+   "at": 18.7,
+   "frame": 1122,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "Z",
+   "how": "tap"
+  },
+  {
+   "at": 19.0,
+   "frame": 1140,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "Z",
+   "how": "tap"
+  },
+  {
+   "at": 19.3,
+   "frame": 1158,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "1",
+   "how": "tap"
+  },
+  {
+   "at": 19.6,
+   "frame": 1176,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "1",
+   "how": "tap"
+  },
+  {
+   "at": 19.9,
+   "frame": 1194,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "4",
+   "how": "tap"
+  },
+  {
+   "at": 20.2,
+   "frame": 1212,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "5",
+   "how": "tap"
+  },
+  {
+   "at": 21.1,
+   "frame": 1266,
+   "gear": "chord_bar",
+   "action": "walk up"
+  },
+  {
+   "at": 21.6,
+   "frame": 1296,
+   "gear": "chord_bar",
+   "action": "click",
+   "part": "sound:1",
+   "how": "tap"
+  },
+  {
+   "at": 22.0,
+   "frame": 1320,
+   "gear": "chord_bar",
+   "action": "click",
+   "part": "rhythm:3",
+   "how": "tap"
+  },
+  {
+   "at": 22.9,
+   "frame": 1374,
+   "gear": "studio_keyboard",
+   "action": "walk up"
+  },
+  {
+   "at": 23.4,
+   "frame": 1404,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "track:0",
+   "how": "tap"
+  },
+  {
+   "at": 23.7,
+   "frame": 1422,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "knob:0",
+   "clicks": 4
+  },
+  {
+   "at": 23.95,
+   "frame": 1437,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:6",
+   "how": "tap"
+  },
+  {
+   "at": 24.2,
+   "frame": 1452,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "note:1",
+   "clicks": 1
+  },
+  {
+   "at": 24.45,
+   "frame": 1467,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:21",
+   "how": "tap"
+  },
+  {
+   "at": 24.7,
+   "frame": 1482,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:8",
+   "how": "tap"
+  },
+  {
+   "at": 24.95,
+   "frame": 1497,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:24",
+   "how": "tap"
+  },
+  {
+   "at": 25.2,
+   "frame": 1512,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:1",
+   "how": "tap"
+  },
+  {
+   "at": 25.45,
+   "frame": 1527,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:0",
+   "how": "tap"
+  },
+  {
+   "at": 25.7,
+   "frame": 1542,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:21",
+   "how": "tap"
+  },
+  {
+   "at": 25.95,
+   "frame": 1557,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:2",
+   "how": "tap"
+  },
+  {
+   "at": 26.2,
+   "frame": 1572,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:21",
+   "how": "tap"
+  },
+  {
+   "at": 26.45,
+   "frame": 1587,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:8",
+   "how": "tap"
+  },
+  {
+   "at": 26.7,
+   "frame": 1602,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:28",
+   "how": "tap"
+  },
+  {
+   "at": 26.95,
+   "frame": 1617,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:14",
+   "how": "tap"
+  },
+  {
+   "at": 27.2,
+   "frame": 1632,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:24",
+   "how": "tap"
+  },
+  {
+   "at": 27.45,
+   "frame": 1647,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:2",
+   "how": "tap"
+  },
+  {
+   "at": 27.7,
+   "frame": 1662,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:6",
+   "how": "tap"
+  },
+  {
+   "at": 27.95,
+   "frame": 1677,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:26",
+   "how": "tap"
+  },
+  {
+   "at": 28.2,
+   "frame": 1692,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:8",
+   "how": "tap"
+  },
+  {
+   "at": 28.45,
+   "frame": 1707,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:29",
+   "how": "tap"
+  },
+  {
+   "at": 28.7,
+   "frame": 1722,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:3",
+   "how": "tap"
+  },
+  {
+   "at": 28.95,
+   "frame": 1737,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:0",
+   "how": "tap"
+  },
+  {
+   "at": 29.2,
+   "frame": 1752,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:28",
+   "how": "tap"
+  },
+  {
+   "at": 29.45,
+   "frame": 1767,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:2",
+   "how": "tap"
+  },
+  {
+   "at": 29.7,
+   "frame": 1782,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:28",
+   "how": "tap"
+  },
+  {
+   "at": 29.95,
+   "frame": 1797,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:8",
+   "how": "tap"
+  },
+  {
+   "at": 30.2,
+   "frame": 1812,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:31",
+   "how": "tap"
+  },
+  {
+   "at": 30.45,
+   "frame": 1827,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:14",
+   "how": "tap"
+  },
+  {
+   "at": 30.7,
+   "frame": 1842,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:19",
+   "how": "tap"
+  },
+  {
+   "at": 30.95,
+   "frame": 1857,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:10",
+   "how": "tap"
+  },
+  {
+   "at": 31.2,
+   "frame": 1872,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "note:1",
+   "clicks": 1
+  },
+  {
+   "at": 31.45,
+   "frame": 1887,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:23",
+   "how": "tap"
+  },
+  {
+   "at": 31.7,
+   "frame": 1902,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:1",
+   "how": "tap"
+  },
+  {
+   "at": 31.95,
+   "frame": 1917,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:31",
+   "how": "tap"
+  },
+  {
+   "at": 32.2,
+   "frame": 1932,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:0",
+   "how": "tap"
+  },
+  {
+   "at": 32.45,
+   "frame": 1947,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:12",
+   "how": "tap"
+  },
+  {
+   "at": 32.7,
+   "frame": 1962,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "note:1",
+   "clicks": 1
+  },
+  {
+   "at": 32.95,
+   "frame": 1977,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:10",
+   "how": "tap"
+  },
+  {
+   "at": 33.2,
+   "frame": 1992,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:21",
+   "how": "tap"
+  },
+  {
+   "at": 33.45,
+   "frame": 2007,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:2",
+   "how": "tap"
+  },
+  {
+   "at": 33.7,
+   "frame": 2022,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:26",
+   "how": "tap"
+  },
+  {
+   "at": 33.95,
+   "frame": 2037,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:0",
+   "how": "tap"
+  },
+  {
+   "at": 34.2,
+   "frame": 2052,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "note:1",
+   "clicks": 1
+  },
+  {
+   "at": 34.45,
+   "frame": 2067,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:26",
+   "how": "tap"
+  },
+  {
+   "at": 34.7,
+   "frame": 2082,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:0",
+   "how": "tap"
+  },
+  {
+   "at": 34.95,
+   "frame": 2097,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:21",
+   "how": "tap"
+  },
+  {
+   "at": 35.25,
+   "frame": 2115,
+   "gear": "studio_keyboard",
+   "action": "key",
+   "key": "Enter",
+   "how": "tap"
+  },
+  {
+   "at": 35.55,
+   "frame": 2133,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "track:2",
+   "how": "tap"
+  },
+  {
+   "at": 35.8,
+   "frame": 2148,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "sound:-1",
+   "how": "tap"
+  },
+  {
+   "at": 36.05,
+   "frame": 2163,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "sound:-1",
+   "how": "tap"
+  },
+  {
+   "at": 36.3,
+   "frame": 2178,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "sound:-1",
+   "how": "tap"
+  },
+  {
+   "at": 36.55,
+   "frame": 2193,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "sound:-1",
+   "how": "tap"
+  },
+  {
+   "at": 36.8,
+   "frame": 2208,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "sound:-1",
+   "how": "tap"
+  },
+  {
+   "at": 37.05,
+   "frame": 2223,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "sound:-1",
+   "how": "tap"
+  },
+  {
+   "at": 37.3,
+   "frame": 2238,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "sound:-1",
+   "how": "tap"
+  },
+  {
+   "at": 37.55,
+   "frame": 2253,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "sound:-1",
+   "how": "tap"
+  },
+  {
+   "at": 37.8,
+   "frame": 2268,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:1",
+   "how": "tap"
+  },
+  {
+   "at": 38.05,
+   "frame": 2283,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:6",
+   "how": "tap"
+  },
+  {
+   "at": 38.3,
+   "frame": 2298,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "note:1",
+   "clicks": -3
+  },
+  {
+   "at": 38.55,
+   "frame": 2313,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:24",
+   "how": "tap"
+  },
+  {
+   "at": 38.8,
+   "frame": 2328,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:14",
+   "how": "tap"
+  },
+  {
+   "at": 39.05,
+   "frame": 2343,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:19",
+   "how": "tap"
+  },
+  {
+   "at": 39.3,
+   "frame": 2358,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:3",
+   "how": "tap"
+  },
+  {
+   "at": 39.55,
+   "frame": 2373,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:6",
+   "how": "tap"
+  },
+  {
+   "at": 39.8,
+   "frame": 2388,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:26",
+   "how": "tap"
+  },
+  {
+   "at": 40.05,
+   "frame": 2403,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:12",
+   "how": "tap"
+  },
+  {
+   "at": 40.3,
+   "frame": 2418,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "note:1",
+   "clicks": 2
+  },
+  {
+   "at": 40.55,
+   "frame": 2433,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:19",
+   "how": "tap"
+  },
+  {
+   "at": 40.8,
+   "frame": 2448,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:1",
+   "how": "tap"
+  },
+  {
+   "at": 41.05,
+   "frame": 2463,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:8",
+   "how": "tap"
+  },
+  {
+   "at": 41.3,
+   "frame": 2478,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:21",
+   "how": "tap"
+  },
+  {
+   "at": 41.55,
+   "frame": 2493,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "bar:3",
+   "how": "tap"
+  },
+  {
+   "at": 41.8,
+   "frame": 2508,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:9",
+   "how": "tap"
+  },
+  {
+   "at": 42.05,
+   "frame": 2523,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "note:1",
+   "clicks": -1
+  },
+  {
+   "at": 42.3,
+   "frame": 2538,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "step:8",
+   "how": "tap"
+  },
+  {
+   "at": 42.55,
+   "frame": 2553,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "key:23",
+   "how": "tap"
+  },
+  {
+   "at": 42.85,
+   "frame": 2571,
+   "gear": "studio_keyboard",
+   "action": "key",
+   "key": "Enter",
+   "how": "tap"
+  },
+  {
+   "at": 43.15,
+   "frame": 2589,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": 5
+  },
+  {
+   "at": 43.45,
+   "frame": 2607,
+   "gear": "studio_keyboard",
+   "action": "click",
+   "part": "track:1",
+   "how": "tap"
+  },
+  {
+   "at": 43.75,
+   "frame": 2625,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "knob:0",
+   "clicks": -7
+  },
+  {
+   "at": 44.05,
+   "frame": 2643,
+   "gear": "studio_keyboard",
+   "action": "wheel",
+   "part": "knob:1",
+   "clicks": -4
+  },
+  {
+   "at": 44.95,
+   "frame": 2697,
+   "gear": "studio_laptop",
+   "action": "walk up"
+  },
+  {
+   "at": 45.45,
+   "frame": 2727,
+   "gear": "studio_laptop",
+   "action": "key",
+   "key": "Space",
+   "how": "tap"
+  }
+ ]
+}

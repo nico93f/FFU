@@ -1,6 +1,6 @@
 # Dub: how to make it with this game
 
-**Maturity: 1 kept song** (One drop, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (One drop, kept by the user 2026-11-27: "All songs great love them"; its full version and Dub, full wait for a verdict). Last changed 2026-11-28, by iteration 7's package F (pressing full songs, at the end); before that F0 (a section on song structure) and the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` and the song folders.
 
@@ -125,3 +125,14 @@ For the laptop's FROM A LOOP (mutes and effects only), the version, 40 game bars
 4. DUB, 8: bars 1 and 2 the drums and the bass; bars 3 and 4 the bass alone with the rim; bars 5 and 6 everything but the bass; bars 7 and 8 everything. `echo_feedback` from the song's own up to 0.75 over bars 3 to 6, back on bar 7's one; ECHO held over the last beat of bar 6.
 5. MELODY, 8: everything.
 6. OUTRO, 4: bars 1 and 2 the drums and the bass; bars 3 and 4 everything muted, ECHO held from the last beat of bar 2 to the end, `echo_feedback` at 0.75: the tails ring out alone.
+
+### Pressing a full song (package F, 2026-11-28)
+
+One drop and Dub, full were pressed on the ARRANGE page (`songs/*/structure.md`, "As pressed"); the order that works for any genre is in `../lofi/knowledge.md`, "Pressing a full song". For dub:
+
+- **The mute works now, per game bar** (two riddim bars): the dub sections are the loop with parts taken out in pairs of bars (drum and bass; the bass alone with the rim; everything but the bass; the bass dropping back in on the one), and that alone makes a riddim into a version.
+- **The desk is the laptop's ECHO lane** until the echo's feedback and the sends are reachable (`walls.md`, as pressed 1): a tap on a bar throws its last beat (the whole mix), a drag over two bars holds the mix in the echo, which washes (best over a bar or two where little plays: the bass alone with the rim); an echo thrown on a bar's last beat and held ON over the muted bars after it ends a song in its tails. LOWS IN and held ON is underwater; HIGHS IN over four bars sweeps the bass and the kick away before the drums play alone.
+- **A section that is another's patterns on the desk** (STEPPERS DUB from STEPPERS) is a COPY made after the patterns are written, not before.
+- **A steppers switch is one pattern**: the kick on every second step (every riddim beat), the drop's two hits as they were, the six new ones three notches softer. After sixteen bars of it, the one drop's return is the song's drop. It pushes the peak to 0.94 over a sub bass.
+- **A discomix** (the vocal song, then its dub) suits a shipped riddim with a lead that plays where a singer would: a vocal line on the lead and a chorus on VI VII i (its skank from the Chord Bar's STABS, PLAIN; a new riff and phrase) make the song half, the loop on the desk the dub half.
+- Levels: within half a dB of the loops (-27.5 to -28.1 dBA); the intro of the drums alone 6 to 7 dB under the riddim.
