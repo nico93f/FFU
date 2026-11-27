@@ -230,9 +230,9 @@ Starts when B is merged. The design: "1. CHORD BAR". It plays the studio's keys.
 
 Starts when B is merged. The design: "2. LUG". It plays the studio's bass. Territory: `src/gear/lug/`, its tests.
 
-- [ ] THE KNOB (SUB, ROUND, PLUCK, RUBBER, GROWL: about fifteen engine knobs along one path that sounds good everywhere, a helping wheel in the game), the eight note pads (the chord's notes, HOME brightest, and two leading into the next chord), GROOVE (HOLD, BOUNCE, WALK, OFFBEAT), PUMP, OCTAVE, the strip screen, PLAY, REC, the CHORD PROGRESSION part (B).
-- [ ] The hand round the dinner-plate knob, the arm winding up like a rubber band.
-- [ ] What it writes follows its chords (B).
+- [x] THE KNOB (SUB, ROUND, PLUCK, RUBBER, GROWL: about fifteen engine knobs along one path that sounds good everywhere, a helping wheel in the game), the eight note pads (the chord's notes, HOME brightest, and two leading into the next chord), GROOVE (HOLD, BOUNCE, WALK, OFFBEAT), PUMP, OCTAVE, the strip screen, PLAY, REC, the CHORD PROGRESSION part (B).
+- [x] The hand round the dinner-plate knob, the arm winding up like a rubber band.
+- [x] What it writes follows its chords (B).
 
 ### G. The Crank
 
@@ -559,3 +559,135 @@ Measured in the studio with `dev/chords.tscn` (hidden window, 1280 by 720, the s
 ### What nobody has verified
 
 Nobody has played or heard it. Whether typing chords into bars with the mark moving on feels like picking colours or like data entry; whether the keyboard is too full (seven chords, ten names, eight small keys, a pad); whether a named progression landing on the bar line feels right or slow; whether the ten progressions sound like lo-fi and house over the instruments to come (they are textbook changes, chosen by reasoning); whether the chord heard while stopped (six steps on the keys) is long enough; whether tap tempo on a trackpad is fun or fiddly. The lid's lights were seen from the sofa and the door in screenshots only.
+
+## As built by package F
+
+The Lug, at `Studio.LUG_AT` (the back row's left end, facing the glass), plays the studio's bass. Everything it writes is a `ChordPart` given through `set_part`, so it follows the chords: the song's (the laptop's) or its own, on its CHORD PROGRESSION part. It has no cartridge slot.
+
+### In short
+
+| Control | Part id | Key | What it does |
+|---|---|---|---|
+| THE KNOB | `knob` | drag, wheel, `[` `]` | From SUB through ROUND, PLUCK and RUBBER to GROWL: 56 of the engine's knobs set, 17 of them moving, along one path (`LugPath`, below). Dragged up or to the right is towards GROWL, 250 pixels the whole way (Shift fine); a notch of the wheel a fortieth, `[` `]` a twentieth. Heard at once. The track's sound is then called "Lug, pluck" (the nearest word). |
+| GROOVE | `groove:0` to `groove:3` | `1` to `4` | HOLD, BOUNCE, WALK, OFFBEAT: a bar written over the chords, played on each chord of the loop (`LugGrooves`). Pressing one writes it at once, follows the chords from then on, and drops the pads' changes and any hand edits (the player's choice). A bass without a sound of the knob's gets the knob's. |
+| Note pads | `pad:0` to `pad:7` | `A` `S` `D` `F` `G` `H` `J` `K` | The chord's notes, low to high: the root (HOME, brightest), third, fifth, seventh, the root an octave up (HOME), the third over it, and in amber two that lead into the next chord (a half step under its root, the key's note over it). Each says its note (D, F, F#...) for the chord heard now. A tap sounds the note over the chord of the step it falls on (`preview_note`: never recorded by the song player). |
+| REC | `record` | `R` | The studio's record (`music.recording`, as on every instrument). With it on and the loop running, a tapped pad is written into the bass on the nearest step, in place of what was there (its length and weight kept; a tap of two steps on an empty step), in that bar only, once that step has been heard. The groove then shows YOUR OWN; it still follows the chords. Over notes written by hand the pads write nothing. |
+| PUMP | `pump` | `P` | The bass ducks under the kick: the engine's `duck` at 0.6, or 0. The KICK light beside it shows the kick; with PUMP on the whole box dips and springs back on every kick. |
+| OCTAVE | `octave:-1`, `octave:1` | `Z` `X` | The bass's register an octave down or up (-1 to 1), written again at once. |
+| PLAY | `play` | `Space` | The studio's song. |
+| The red button | `wipe` | `0`, twice | The bass goes, and its part with it. |
+| CHORD PROGRESSION | `progression:0` to `progression:3`, `progression_source` | | B's part (blocks, SONG / OWN). |
+
+Reaching it: in `res://dev/rave.tscn`, `--arg rave-place=-4.5,0,22.8,0 --input 20:interact` stands the player at it and focuses on it; then `tap=lug/groove:1`, `tap=lug/play`, `tap=lug/knob+` and `wheel=lug/knob*8` (a hand round the knob, the arm winding as it turns) and `tap=lug/knob-`, `key=J`, `key=BracketRight`. A drag of the knob needs a mouse movement with a distance, which `move=` does not send: in screenshot runs turn it with the wheel or `[` `]`. Walking: from behind the sofa, round the side of the Lug nearer the middle of the room (x about -3.3), to z 22.6, then left; `E` focuses. In `res://dev/chords.tscn`, `--arg chords-lug=play` has it playing BOUNCE with PUMP from the start, `--arg chords-view=lug` (beside its player) and `lug_back` (from the sofa's side) look at it, `--arg chords-lug=none` takes it out (for measuring).
+
+Everything on the Lug is heard at once: a groove, the knob, the octave, PUMP and the chord blocks change what plays now, not on the next bar line (the user's leaning, after the Bop Pot). The one wait is a recorded pad, which is written once its own step has been heard, so that the pattern does not play it again on top of the hand.
+
+### The grooves
+
+- **HOLD**: the root, fifteen steps long.
+- **BOUNCE**: the root, the octave on the "a" of one, the root, the fifth on three, the octave, the root, and a half step under the next chord's root on the last eighth (the line N5's render was heard with, and kept).
+- **WALK**: quarter notes, root, octave, fifth, and a half step under the next root.
+- **OFFBEAT**: the root on every "and", between the kicks.
+
+Each is one bar (`ChordPart.bars` 1), so over four chords the track is four bars, a bar on each. A groove is recognised by its hits (`LugGrooves.which`): the screen says which, or YOUR OWN once a pad has changed it, or NO GROOVE.
+
+### Where the bass sits
+
+The key puts it: the roots go from the key's own note (its tonic) placed between G1 and F#2, up an octave (`LugGrooves.low_for`): C2 to B2 in C major, A1 to G#2 in A minor, G1 to F#2 in G major, so the home chord always has the lowest root, and the others climb from it. OCTAVE moves that by an octave. When the key changes the part's register moves with it (`chords_changed`). N5's phrases put their roots the same way.
+
+### The knob's path
+
+`LugPath`: the five sounds are anchors at 0, 0.25, 0.5, 0.75 and 1; between two, each moving knob goes straight, the exponential ones (cutoff, the envelope times) on their curve; the level is set per anchor in decibels, also straight between. The one choice that changes on the way (the second oscillator, a sine and then a saw) changes at RUBBER, where the second oscillator is silent and does nothing to the first (no FM there), so it is never heard. N5's path, as heard on the page, had three such changes in the middle of sounds (a sine becoming a saw at 0.125, the second oscillator dropping an octave at 0.375, a sine becoming a square at 0.625), each a jump in brightness or loudness between two neighbouring points, and its loudness drifted 5 dB (PLUCK -36.5, GROWL -31.3 dBA): this one keeps N5's five sounds as near as one smooth path allows.
+
+| Knob | SUB | ROUND | PLUCK | RUBBER | GROWL |
+|---|---|---|---|---|---|
+| `osc1_level` (a saw throughout) | 0.25 | 0.8 | 1.0 | 1.0 | 0.62 |
+| `osc2_level` (a sine to RUBBER, then a saw) | 1.0 | 0.55 | 0.6 | 0 | 0.62 |
+| `osc2_detune` | 0 | 0 | 0 | 0 | 24 ct |
+| `fm` | 0 | 0 | 0 | 0 | 0.7 |
+| `cutoff` | 240 | 480 | 170 | 380 | 520 Hz |
+| `resonance` | 0.05 | 0.08 | 0.25 | 0.6 | 0.4 |
+| `filter_env` | 0.4 | 1.2 | 3.6 | 3.2 | 1.4 oct |
+| `filter_decay` | 0.25 | 0.4 | 0.4 | 0.22 | 0.35 s |
+| `filter_sustain` | 0 | 0 | 0 | 0 | 0.4 |
+| `filter_release` | 0.1 | 0.2 | 0.3 | 0.15 | 0.2 s |
+| `attack` | 0.004 | 0.005 | 0.002 | 0.003 | 0.005 s |
+| `decay` | 0.4 | 0.8 | 0.55 | 0.35 | 0.5 s |
+| `sustain` | 0.9 | 0.75 | 0.15 | 0.35 | 0.9 |
+| `release` | 0.1 | 0.15 | 0.15 | 0.1 | 0.12 s |
+| `vel_tone` | 0.2 | 0.3 | 0.5 | 0.5 | 0.3 |
+| `lfo_filter` (sine, on the eighths) | 0 | 0 | 0 | 0 | 0.45 oct |
+| `glide` | 0 | 0 | 0 | 0.05 | 0.03 s |
+| level | -4.3 | -7.4 | -4.6 | -6.1 | -10.9 dB |
+
+Every other synth knob is fixed (`LugPath.FIXED`: no wavetable, no noise or tine, no sends, the LFO on the eighths), so a sound chosen before on the keyboard does not linger. `pan`, `duck` (PUMP's), `mute`, `swing` and `offset` are left alone.
+
+Checked by rendering (`tools/render.sh`) a bass line alone at 21 points along the path (BOUNCE over ii V I vi in C at 82, as the game writes it), each from a song file, and reading the numbers and spectrograms; in four rounds:
+
+- **First draft**, N5's anchors on a path with no jumps: smooth, but from -38.8 dBA at SUB to -31.1 at GROWL to the ear. The game's own basses in the same phrase (Sub bass, Round bass, Pluck bass, Reese bass) all measure -34 dBA, so that is the level they are set to.
+- **Levels per anchor**, and SUB a little brighter (more saw, cutoff 240) so that it needs less gain to be heard, PLUCK a little longer: every one of the 21 points within 1.7 dB to the ear (-32.5 to -34.2 dBA), the brightness (the spectrum's centre) rising from 95 Hz at SUB through 112 (ROUND) and 122 (PLUCK) to 181 at RUBBER and 186 at GROWL, sub energy (under 60 Hz) falling from 13 % to 8 %. No two neighbouring points more than 0.5 dB or 25 Hz of centre apart. PLUCK is the quietest by average (it dies away), with the highest peaks.
+- **In the house phrase** (OFFBEAT in A minor at 122, roots from A1): -35.3 to -38.5 dBA along the path, lower because the roots are, smooth.
+- **In context**: N5's two phrases with their beat and keys, the Lug's bass put in. Lo-fi (BOUNCE at the five points, two bars each, roots from C2 as the game puts them): the bass -33.0 dBA against -32.3 for N5's path, as much under 60 Hz (9 % against 8 %), a little less from 250 Hz up (3 % against 8 %: ROUND and PLUCK have the sine at the note itself, not an octave up). House (OFFBEAT at 0.3, WALK at 0.7, PUMP on, roots from A1): -38.2 against -36.4, with more sub (39 % against 12 %) ducking under the kick. Within two decibels of what the user heard and kept.
+
+The path in the game was compared with the bench's: the song a test saved with the knob at 0.62 has all 56 knobs as the bench computes them.
+
+The knob reads its place back from the track's sound when a song is loaded (`LugPath.nearest`, the nearest of a hundred points by the moving knobs), if the sound is called "Lug, ..." and is within 0.02 of the path; another sound (chosen on the keyboard) leaves the ring dim until the knob is turned.
+
+### The hands, and the look
+
+- **A hand round the knob** (`LugHands`, a `GearHands` that knows the knob): the knob is not poked by one finger. While it is held, or for 0.45 s after the wheel or a key turned it, the left hand (the right if the left is busy on pads) comes down over the dish, the palm on top, its five fingers on five points round the rim that turn with the knob, the thumb round the near side. Its noodle arm winds up as the knob turns since it took it: the arm's middle coils round where it would be, 4.5 coils a turn, standing out up to 3.4 cm and bunching thicker. Let go, the arm unwinds on a spring (past straight and back, damped 0.22) and the hand spins with it on its way home; the fingers let go and wobble as everywhere else. The other hand taps the pads.
+- **The ring of light** round the knob (the game's knob ring, five times bigger) is lit from SUB to where the knob stands, in the bass's colour, and swells (7 %) and brightens with the bass.
+- **The box**: a chunky slab 1.06 by 0.76 m, 0.34 thick, tilted 0.3 rad to the player, its faceplate's middle at 0.98 m, on a fat short post with a round foot; a fat blue rubber bumper round its middle and a thinner lip round the faceplate. The bumper glows in its own blue with every bass note, and LUG glows on the back of the box: from the sofa and the door the Lug pulses with the bass. With PUMP on the box dips 1.6 cm on each kick at its loudest and springs back (a little squash), past where it rests and back.
+- **The strip screen** (440 by 110 pixels): the chord heard, big, in its colour, the groove and the octave; the bar of the bass being heard as dashes of light, as high as the notes and as long, joined by a thin line, the one sounding lit, the playhead running; the knob's word big for a moment while it is turned; NOTES BY HAND, or PRESS A GROOVE; the red button's question.
+- **The lamp** over it casts shadows (of the hands, the knob, the box); nothing lying flat on the faceplate does (`LugBody.flat_shadows`).
+
+### Where it is
+
+| | |
+|---|---|
+| `src/gear/lug/lug.gd` | `Lug`: what every part does, the keys, recording pads, the knob's sound, reading a song back |
+| `src/gear/lug/lug_body.gd` | `LugBody`: the object, where each part is, its lights, the bounce |
+| `src/gear/lug/lug_knob.gd` | `LugKnob`: the knob as a part, its ring, its grip points |
+| `src/gear/lug/lug_path.gd` | `LugPath`: the knob's path through the engine's knobs |
+| `src/gear/lug/lug_grooves.gd` | `LugGrooves`: the four grooves, the pads' roles, the register, recording into a part |
+| `src/gear/lug/lug_hands.gd` | `LugHands`: the grip and the arm winding up |
+| `src/gear/lug/lug_screen.gd` | `LugScreen`: the strip screen |
+| `tests/test_lug.gd` | 14 tests through the real game |
+
+### What it costs
+
+Measured in the studio with `dev/chords.tscn` (hidden window, 1280 by 720, `chords-view=row`: the back row from the front of the room), the studio's song playing the Lug's BOUNCE in both (with `chords-lug=play`, and with the Lug taken out, `chords-lug=none`), three rounds alternating, the machine busy with other agents (load about 3.7):
+
+| | Frame (mean of three, best) | Draw calls | Nodes |
+|---|---|---|---|
+| The studio without the Lug | 5.6 ms (5.0) | 125 | about 4000 |
+| With the Lug | 5.9 ms (5.2) | 185 | about 4170 |
+
+About 60 draw calls and 170 nodes, and about 0.3 ms a frame within the noise. Two rounds of trimming got there: its first build cost 125 draw calls (24 ridges on the knob each a mesh, now one multimesh; and everything on the faceplate drawn again for the lamp's shadow, now only the knob, the box, the bumper, the post and the hands are). What it does every frame is cheap: whether the sound is the knob's and which groove plays are worked out only when the song changes, the pads' names only when the bar, the chords, the key or the register do. Writing the part again (a groove, a pad recorded, a chord block) is B's `set_part` (B measured 1.7 ms for three parts), on a press, never every frame. It rests with the studio's other instruments while nobody looks at the studio.
+
+### Decisions the user might overturn
+
+- **The path** (the table above): its five sounds, the level of each by the A-weighted measure the game's basses use, the second oscillator a sine at the note (not an octave up as in N5's ROUND, so the Lug has more weight under 60 Hz), the reese and the wobble only in the last quarter, the LFO on the eighths. The knob also sets the track's level, so a level set on the keyboard is lost when it is turned.
+- **The drag**: up or right towards GROWL, 250 pixels the whole way, not round and round the knob.
+- **BOUNCE, WALK and OFFBEAT as N5 wrote them**; HOLD a root of fifteen steps. Grooves are one bar, played on each chord.
+- **The pads**: root, third, fifth, seventh, octave, tenth, and the two into the next chord; a seventh on a pad even though the chords are triads; the third over the octave as the sixth pad.
+- **Recording replaces** what is on the step and keeps its length and weight (the rhythm from the groove, the notes from the pads), in that bar only; on an empty step it writes a short tap. Pads do not record over notes written by hand. REC is the studio's own (shared with the keyboard and the drum machine).
+- **A tap sounds two steps** (an eighth): pads are struck, not held, so a long press does not hold the note.
+- **The register from the key** (the tonic between G1 and F#2), moving when the key changes; OCTAVE -1 to 1.
+- **PUMP** is a duck of 0.6; the empty studio song starts with the bass ducked (0.4), so PUMP is lit from the start.
+- **A groove press makes the bass follow again**, dropping hand edits and the pads' changes, at once.
+- **The grip**: the left hand, palm on top; the arm coils rather than twisting (a twist on a plain tube cannot be seen).
+- **The bumper glows with the bass** and LUG is on the back; the box is chunkier than the design's picture, on a short fat post.
+- **No keys for the knob on the design**: `[` `]` added (the keyboard's SOUND keys).
+
+### Edits outside package F's territory
+
+- `src/studio/studio.gd`: `var lug`, five lines in `_ready` that make it at `LUG_AT`, and the Lug in `_rest_unless_seen`'s list.
+- `src/main.gd`: `studio.lug` in the list of gear.
+- `tests/test_chord_progression.gd` (B's): a place whose instrument has been built is not checked for an empty floor, and the walk to each player's place goes round the side of the place nearer the middle of the room and then along behind the row, instead of straight through the place. Every package that puts an instrument at its place needs this.
+- `dev/chords.gd` (B's): `chords-lug=play|none|noshadow`, and the views `lug` and `lug_back`.
+- Nothing in `Instrument`, `GearHands`, `GearProgression` or `src/music/`: B's interface had everything the Lug needed.
+
+### What nobody has verified
+
+Nobody has heard it: the path was checked by numbers and spectrograms only, so whether every point of it sounds good, whether RUBBER squelches and GROWL growls, and whether the Lug sits right under the user's own drums and chords are theirs to say. Nobody has turned the knob with a real mouse: whether 250 pixels is the right travel, whether up-and-right reads as clockwise, and whether a hand that closes round the knob and an arm that winds up are funny or in the way. Whether recording pads over a groove feels like playing, and whether replacing a note in one bar only is what a player expects, are untested by hand.

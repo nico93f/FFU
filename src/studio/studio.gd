@@ -114,6 +114,8 @@ var drums: DrumMachine
 var pot: BopPot
 ## The laptop where the song's chords are made (iteration 6, package D).
 var laptop: StudioLaptop
+## The Lug, at `LUG_AT`: the bass (iteration 6, package F).
+var lug: Lug
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -178,6 +180,11 @@ func _ready() -> void:
 	laptop.position = LAPTOP_AT
 	laptop.rotation.y = BACK_ROW_TURN
 	add_child(laptop)
+	lug = Lug.new(music)
+	lug.gear_name = LUG_NAME
+	lug.position = LUG_AT
+	lug.rotation.y = BACK_ROW_TURN
+	add_child(lug)
 	for at: Vector3 in MONITORS:
 		var monitor: StudioMonitor = StudioMonitor.new(music)
 		monitor.position = at
@@ -234,7 +241,7 @@ func _rest_unless_seen() -> void:
 	_awake = awake
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
 	# An instrument a dev scene took out is skipped, with its screen.
-	for resting: Node in [keyboard, drums, pot, laptop] + _monitors:
+	for resting: Node in [keyboard, drums, pot, laptop, lug] + _monitors:
 		if is_instance_valid(resting):
 			resting.process_mode = mode
 	var drawing: SubViewport.UpdateMode = (
