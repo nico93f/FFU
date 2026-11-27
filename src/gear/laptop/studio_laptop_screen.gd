@@ -166,7 +166,7 @@ func _draw_header(music: SongPlayer) -> void:
 		var under: Rect2 = Rect2(pill.position.x, pill.end.y - 15.0, pill.size.x, 13.0)
 		var which: String = "HEARD" if music.playing else "CHOSEN"
 		Gear.text(self, under, which, 11, Color(1.0, 1.0, 1.0, 0.75))
-		at = [180.0, 400.0, 530.0, 690.0]
+		at = [180.0, 390.0, 545.0, 700.0]
 		key_size = 30
 	var key: String = song.key.upper_label()
 	Gear.text(

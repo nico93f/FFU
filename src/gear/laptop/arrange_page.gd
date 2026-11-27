@@ -116,8 +116,8 @@ var listing: bool = false
 ## Whether a name is being typed, and what has been typed.
 var naming: bool = false
 var typed: String = ""
-## The genre FROM A LOOP makes, and whether the player chose it (otherwise it
-## is guessed again for every song).
+## The genre FROM A LOOP makes, and whether the player chose it: guessed
+## again for every song.
 var genre: StringName = SongShapes.LOFI
 var genre_chosen: bool = false
 ## A stretch being drawn along a lane: its lane (or -1), and the bars it is
@@ -674,9 +674,8 @@ func _new_song(song: Song) -> void:
 	drawing = -1
 	_confirm_until = 0
 	_finish_naming(false)
-	if not genre_chosen or song.sections.size() == 1:
-		genre = SongShapes.guess(song)
-		genre_chosen = false
+	genre = SongShapes.guess(song)
+	genre_chosen = false
 
 
 ## The first name of the list no section has yet, or SECTION.

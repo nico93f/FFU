@@ -54,10 +54,116 @@ Territory: `src/music/` (the song as sections, `Music`'s interface), the engine 
 
 Starts when A is merged. Territory: the studio laptop (`src/gear/laptop/studio_laptop*.gd` and what it needs), its tests.
 
-- [ ] An ARRANGE page on the studio's laptop: the sections as blocks along the song (name, length, colour by name), the one playing lit, the one chosen for editing marked; add (a copy or empty), remove, move, lengthen, rename from a short list or typed, repeat.
-- [ ] For the chosen section: mutes per track per bar (a grid to tap), and changes over time: a laptop effect or a knob set or swept over bars (a short list of the useful ones first: the filter, the echo throw, the gate, a riser), drawn on the same grid.
-- [ ] **From a loop**: a button that turns the song's loop into a full song in a structure for its genre (decision 2), made of mutes and effects only, about two minutes, then changed by hand.
-- [ ] The progression page edits the chosen section's chords.
+- [x] An ARRANGE page on the studio's laptop: the sections as blocks along the song (name, length, colour by name), the one playing lit, the one chosen for editing marked; add (a copy or empty), remove, move, lengthen, rename from a short list or typed, repeat.
+- [x] For the chosen section: mutes per track per bar (a grid to tap), and changes over time: a laptop effect or a knob set or swept over bars (a short list of the useful ones first: the filter, the echo throw, the gate, a riser), drawn on the same grid.
+- [x] **From a loop**: a button that turns the song's loop into a full song in a structure for its genre (decision 2), made of mutes and effects only, about two minutes, then changed by hand.
+- [x] The progression page edits the chosen section's chords.
+
+#### As built by package B
+
+The studio's laptop has a second page, ARRANGE. Its screen turns into a touchscreen and the camera leans in to it. The song shows as blocks along the top, one for each entry of the arrangement, and you choose one. Under the blocks are the tools for the chosen block's section, then its grid: a row for each track that plays in it and a column a bar, a tap mutes a bar, and below the rows five lanes of effects drawn along the bars. FROM A LOOP turns a loop into a song of about two minutes in its genre's shape. The chords page edits the chords of the section the song is on and says which section that is. Nobody has pressed it with a real mouse or heard a song arranged on it: it was checked through the real game with real clicks and keys, by screenshots, and by renders of what FROM A LOOP made of the shipped songs.
+
+**Where it is.**
+
+| | |
+|---|---|
+| `src/gear/laptop/arrange_page.gd` | `ArrangePage` (`main.studio.laptop.arrange`): what the page does: the chosen entry, every action, its keys, typing a name, its spots |
+| `src/gear/laptop/arrange_layout.gd` | `ArrangeLayout`: where everything is on the screen, in its pixels: what the screen draws and where the spots go |
+| `src/gear/laptop/arrange_screen.gd` | `ArrangeScreen` (`laptop.screen.arrange`): the picture, in two layers: what changes with the song, and `live` (the playhead, the pointer, what is held, a stretch being drawn) |
+| `src/gear/laptop/section_lanes.gd` | `SectionLanes`: the five lanes as stretches of bars, written into a section's changes and read back |
+| `src/gear/laptop/song_shapes.gd` | `SongShapes`: FROM A LOOP's recipes, one for each genre, and the genre guessed for a song |
+| `src/gear/screen_spot.gd` | `ScreenSpot`: a patch of a screen pressed like a key, for any instrument with a touchscreen |
+| `tests/test_arranging.gd` | five tests through the real game |
+| `tests/test_arrange_shapes.gd` | six tests of the lanes and the recipes as data |
+
+**Getting there.** At the studio's laptop (`rave-place=0,0,22.8,0` and `20:interact` in `res://dev/rave.tscn`), the rocker at the right end of the PLAY row, THE SCREEN (`page`, key A), flips between CHORDS and ARRANGE. On ARRANGE the camera leans in square to the screen, which then fills the picture, and the hands wait just outside it on either side: a finger reaches in from the side to what is pressed (from the near edge it would cross the whole picture from behind the camera). Tab still looks out at the party, and Esc leaves. The page stays as it was left.
+
+**The screen.** The header holds CHORDS (back), the song's name, its length in bars and minutes (always shown), GENRE and FROM A LOOP. Under it is the song as blocks, each as wide as its bars (no narrower than 58 pixels), in the colour of its name (INTRO teal, VERSE blue, CHORUS and HOOK gold, BUILD orange, DROP pink-red, BREAK violet, BRIDGE green, OUTRO slate; another name gets a colour of its own; DROP 2 is a DROP), with its name and bars. The chosen block is framed in white with an EDITING tab under it, and the other entries of the same section are outlined. The block heard has a play mark, lights up as far as it has been played, pulses on the beat, and a white playhead runs through the strip. Ticks every 15 seconds run under the strip (every 30 past six minutes), with the time every other tick. Then come the tools (or the names to choose from), then the chosen section's grid: the bar numbers along its top, a row for each track that has notes in the section (or a mute in it), each bar's cell showing the track's hits in its colour, and dark with a dash where it is muted. While the chosen block is the one heard, its bar is lit and a line runs through it. Under the rows are the five lanes, each in its effect's colour. The footer holds PLAY, FROM HERE and LOOP IT, and a line saying what the pointer is on (or what is heard and what is edited). An empty section says that nothing plays in it yet, and an empty lane says faintly what it does.
+
+**Its parts, ids and keys.** All of these are on the screen unless marked otherwise; tools reach them as `tap=studio_laptop/ID`. Keys work while the page shows. On this page the chords page's keys are off (1 to 8 are names there).
+
+| Part | Id | Key | Does |
+|---|---|---|---|
+| THE SCREEN (on the keyboard) | `page` | A | CHORDS or ARRANGE, on either page |
+| CHORDS | `chords` | A | Back to the chords |
+| GENRE | `genre` | G (Shift: back), the wheel | Which genre FROM A LOOP makes: GUESS (from the song's name or tempo) until chosen |
+| FROM A LOOP | `loop` | L | The chosen section's loop made into a whole song in the genre's shape (below). Over a song of more than one section it asks first (a box on the screen) and does it on a second press within 3 s; anything else pressed calls it off |
+| A block | `block:E` | Left, Right | Chooses entry E (from 0) for editing. While stopped the instruments and the chords page then edit its section. A double click plays from it. The wheel: 4 bars longer or shorter (1 with Shift) |
+| NEW | `new` | N | A new, empty section after the chosen block: 8 bars, named the first name of the list no section has, chosen |
+| COPY | `copy` | C | A copy of the chosen section after it, its own from then on (DROP 2), chosen |
+| AGAIN | `again` | R | The same section once more after itself: change one and both change (outlined together) |
+| REMOVE | `remove` | X, Delete, Backspace | The chosen block out of the song, and its section with it if that played nowhere else. The last block stays |
+| Move earlier, later | `move:-1`, `move:1` | [ and ] | Swaps the block with its neighbour |
+| -8, -4, +4, +8 | `long:-8`, `long:-4`, `long:4`, `long:8` | minus, equals (with Shift: 8) | Shorter or longer, to the next multiple of 4 (or 8) down or up; under four bars, halved and doubled; 1 to 64 |
+| The length | `length` | | Shows it. A tap steps through 4, 8, 16 and 32; the wheel works as on a block |
+| NAME | `name` | | Opens the list of names in place of the tools, and closes it |
+| A name | `name:0` to `name:7` | 1 to 8 | INTRO, VERSE, CHORUS, BUILD, DROP, BREAK, BRIDGE, OUTRO (a second DROP is DROP 2) |
+| TYPE | `type` | T | Types a name on the computer keyboard (letters, digits, a space, a dash, 14 at most). Backspace takes back, Enter keeps it, Esc does not; a press anywhere else keeps it |
+| A bar's number | `column:B` | | Mutes every track with a row on bar B (from 0), or lets all of them play |
+| A track's name | `row:T` | | Mutes track T all through the section, or lets it play |
+| A cell | `mute:T:B` | | Mutes track T on bar B, or lets it play. Dragging along the row does the same to every bar passed |
+| A lane's name | `lane:L` | | Clears lane L |
+| A lane's cell | `fx:L:B` | | Dragged along a lane, a stretch over the bars passed, in the lane's first shape. A tap on a stretch gives it its next shape (after the last it goes). A tap on an empty bar makes a stretch of that bar (the echo: thrown on its last beat) |
+| PLAY | `top` | Space | Plays the song from its top, or stops it |
+| FROM HERE | `here` | Enter | Plays from the chosen block: at once while stopped, or from the next bar line while playing |
+| LOOP IT | `hold` | H | The block heard goes round by itself (`holds_section`). Switched on, the song first goes to the chosen block (starting it if stopped). Switched off, it plays on |
+
+T is a track by its index in the engine's order: 0 kick, 1 snare, 2 clap, 3 hat, 4 open hat, 5 tom, 6 perc, 7 cymbal, 8 bass, 9 keys, 10 lead. A track has a row (and cells) only while it has notes in the section or a mute in it. L is a lane: 0 FILTER, 1 LOWS, 2 HIGHS, 3 ECHO, 4 GATE. B counts bars from 0, and every bar of the section has a column (up to 64; a 32-bar section's cells are 30 pixels wide). A spot is laid out again as soon as anything changes, in the same press. A spot that is not on the page (a bar past the section's end, a track with no notes) is hidden, and a click at its old place hits whatever is there now: a tool presses only what the page shows.
+
+**The lanes** (`SectionLanes`) are the short list of changes over time. Each is a laptop effect, and each stretch of bars on it is written into the section's changes (`Section.sweep` and `Section.set_at`, through `set_changes`), so the song plays and saves like any other. At the end of a stretch a change puts the knob back where the song has it, unless the next stretch on the lane starts there or the section ends there. Any other change a section has (another knob, a track's, a factory's) is kept as it is and not drawn.
+
+| Lane | Moves | Dragged: first shape | A tap cycles | Values |
+|---|---|---|---|---|
+| FILTER | the master `cutoff` | OPENS | OPENS, CLOSES, SHUT, gone | from 350 Hz up to the song's own cutoff, back down, or held at 350 Hz |
+| LOWS | `lows` (bass only) | IN | IN, OUT, ON, gone | 0 up to 0.8, 0.8 down to 0, or held at 0.7 |
+| HIGHS | `highs` (highs only: the riser) | IN | IN, OUT, ON, gone | 0 up to 0.7, down, or held at 0.6 |
+| ECHO | `throw` | ON (held) | gone | 1 over the bars; a tap on an empty bar throws its last beat (3.75 to 4 for bar 4) |
+| GATE | `gate` | ON | gone | 1 over the bars |
+
+A stretch is drawn as the knob moves: a ramp rising as the filter opens or LOWS come in, falling as they close or go out, and a full block while held. Its word sits where the ramp is low.
+
+**FROM A LOOP** (`SongShapes`) builds the song from the chosen section's loop: every other section goes, and each section of the genre's recipe is a copy of the loop (its patterns, chords and parts), with its own length, mutes and lanes. A section played twice in the recipe is one section in two entries, so changing the drop changes both drops. The genre comes from a word in the song's name (drum and bass, dnb, jungle, boom, synth, techno, house, dub, lo-fi, lofi). Otherwise it comes from the tempo: under 84 lo-fi, under 96 boom bap, under 117 synthwave, under 127 house, under 150 techno, and drum and bass above. Dub is only ever guessed by name. GENRE chooses another genre; a new song is guessed again. While the song plays, FROM A LOOP goes back to its top on the next bar line; while stopped it is shown from its intro.
+
+| Genre | Bars (time) | Sections |
+|---|---|---|
+| Lo-fi | 48 (2:24 at 80) | INTRO 4: the keys alone, LOWS going OUT over the four bars. VERSE 8: no lead. CHORUS 8: everything. BREAK 4: no drums or bass, the echo thrown on its last beat. CHORUS again. THIN 8: no kick or bass in bars 1 to 4 with HIGHS going OUT over them, no lead in 5 to 8. OUTRO 8: the drums out in 5 and 6, the keys alone in 7 and 8, LOWS coming IN over 5 to 8 |
+| Boom bap | 48 (2:08 at 90) | INTRO 4: the keys alone, HIGHS held ON. VERSE 16: no lead, bar 16 without drums or bass. HOOK 8: everything. VERSE 2 8: the same, bar 8 without drums or bass. HOOK again. OUTRO 4: the drums out in 3 and 4, HIGHS coming IN |
+| Dub | 40 (2:13 at 72) | INTRO 4: the drums alone, then with the keys, the echo thrown on its last beat. RIDDIM 8: no lead. MELODY 8: everything, the echo on its last beat. DUB 8: drums and bass, then bass, snare and perc, then all but the bass, then all, the echo thrown on bars 2 and 6. MELODY again. OUTRO 4: drums and bass, then nothing, the echo held from bar 2 to the end |
+| House | 72 (2:19 at 124) | INTRO 16: kick and hats, then all the drums from bar 9. BUILD 8: no lead, the FILTER OPENS over the eight bars. DROP 16: everything. BREAK 8: no kick, clap or bass, LOWS IN over 6 bars and OUT over 2. DROP again. OUTRO 8: drums and bass, then kick and hats |
+| Techno | 80 (2:28 at 130) | INTRO 16: kick and hats, then all the drums from bar 9, the tom only in bar 16. GROOVE 16: no keys or lead. BUILD 16: everything, the FILTER OPENS over sixteen bars. BREAK 8: no kick or bass, the echo thrown on its last beat. DROP 16: everything. OUTRO 8: the drums alone, then kick and hats |
+| Synthwave | 72 (2:46 at 104) | INTRO 8: keys and lead, the hats from bar 5, the tom in bar 8, LOWS going OUT over eight bars. VERSE 16: the lead from bar 9, no cymbal, the tom in bar 16. CHORUS 16: everything, the cymbal on bars 1 and 9, the tom on 8 and 16. BREAK 8: no drums or bass, LOWS IN and OUT over four bars each. CHORUS again. OUTRO 8: the drums out from bar 3, the bass from 5, the lead out in 8, LOWS IN over 3 to 8 |
+| Drum and bass | 112 (2:34 at 174) | INTRO 16: keys and lead, the drums but the kick from bar 9 with HIGHS IN over 9 to 15, bar 16 the keys alone. DROP 32: everything, no lead in 17 to 24. BREAK 16: no drums or bass, the hats back in 13 to 16 with HIGHS IN. DROP again. OUTRO 16: drums and bass, then the drums alone |
+
+They follow F0's "From a loop" recipes, with these changes:
+
+- Where a recipe moved something a section cannot, the change is moved onto a lane. The slowdown is one of `Section.FIXED`: it holds the song's own clock, so lo-fi's break gets the echo thrown on its last beat in place of a tape drag, and its outro winds down with LOWS alone. Dub's and techno's `echo_feedback` became echo throws and holds.
+- Some names changed. Lo-fi's VERSE + TUNE is CHORUS. Techno's MAIN is BUILD (its filter opens) and the second time DROP. Drum and bass's "pad and top" are the keys and the lead.
+
+Rendered (`tools/render.sh --song`) from the house and lo-fi songs as the button made them, the sections start where the table says (house: the build at 0:30.97, the drop at 0:46.45, the break at 1:17.42; lo-fi: the break at 1:01.54, THIN at 1:38.46). The spectrograms show the build's filter opening as a wedge, the break's low end gone and LOWS closing and opening, and the lo-fi intro and outro opening and closing. All seven shipped genre songs were made full by the button, from 2:08 to 2:37.
+
+**The chords page and the chosen section.** In a song of sections the chords page's header starts with a pill naming the section whose chords it shows, in its colour: CHOSEN while stopped, HEARD while playing. While stopped that is the block chosen on ARRANGE, which the laptop keeps showing to the studio's instruments (`choose_section`, every frame while it is awake). While playing it is the section heard: A's rule for every instrument. The mark for the next chord goes back to bar 1 whenever another section is shown. Nothing in `src/music/` was needed for this: A routes `set_progression` to the section shown.
+
+**For `tools/shot.sh` and the factory.** `tools/shot.sh --realtime --arg rave-place=0,0,22.8,0 --arg rave-studio-song=res://songs/house.json --input 20:interact,50:key=A,70:key=L res://dev/rave.tscn` is the house song made full and playing. More: `80:tap=studio_laptop/block:1` (the build), `90:tap=studio_laptop/mute:8:2` (the bass out on its bar 3), `100:tap=studio_laptop/fx:2:0+,103:move=studio_laptop/fx:2:3,106:tap=studio_laptop/fx:2:3-` (a riser over bars 1 to 4), `110:tap=studio_laptop/fx:3:7` (the echo thrown on bar 8's last beat), `120:key=T,122:key=R,124:key=I,126:key=S,128:key=E,130:key=Enter` (named RISE). Leave a frame or two between taps. The song is the studio's own from the first edit (package I), and `Music.save_song` writes it.
+
+**What it costs.** Drawing the page's still layer (every block, the grid's hits, the lanes) takes about 2.5 ms, but only when the song or the page changes (a press, a new song); the live layer takes about 0.1 ms a step (measured on synthwave made full, playing, in a hidden window). The spots are made the first time they are laid out and kept (hidden when not on the page): a few hundred nodes without meshes for a usual song, about 1100 at most (64 bars and every track).
+
+**Decisions the user might overturn.**
+
+- **ARRANGE is a page of the laptop's screen, made a touchscreen, with the camera leaning in to it.** The alternatives were keys relabelled per page, or a new device beside the laptop (outside the territory). Every control is on the screen, so the keyboard is not needed there, and Space, A, Tab and Esc work as before.
+- **A block is an entry of the arrangement.** AGAIN repeats the same section (linked: change one, both change); COPY makes a section of its own. REMOVE takes the block, and the section only if it plays nowhere else.
+- **Only tracks with notes in the section have rows**, so the grid fits; an empty section shows only its lanes.
+- **Five lanes, with their shapes and values**: the filter shuts to 350 Hz and opens to the song's own; LOWS 0.8 and HIGHS 0.7 when they come in, 0.7 and 0.6 held. A stretch lets go at its end. The ramps draw the knob, so a filter opening rises. "Any knob later" is not built.
+- **While the song plays, the chosen block stays where it was chosen** (it does not follow the playhead), and the instruments and the chords page edit the section heard (A's rule; the pill says HEARD). To work on one section while hearing it, use LOOP IT.
+- **Lengths**: shortening goes to the next multiple of 4 or 8 down and lengthening to the next one up, halving and doubling under four bars. The length readout steps through 4, 8, 16 and 32. NEW is 8 bars, named the first free name.
+- **FROM A LOOP replaces every section** with copies of the chosen one, asks twice only when the song has more than one section, guesses the genre from the name and then the tempo (dub only by name), and makes the changes to F0's recipes listed above.
+- **LOOP IT jumps to the chosen block first.** LOOP IT, FROM HERE and PLAY make a shared song the studio's own, as the laptop's PLAY did (package I).
+- **E does nothing on the ARRANGE page**: only Esc leaves, as on the chords page.
+- **The look**: section colours by name, the playhead and progress on the block heard, the EDITING tab, the faint hints in empty lanes, the hands waiting at the screen's sides.
+
+**Edits outside the territory.** `src/music/music.gd`: `SongPlayer.set_mutes(index, mutes)`, a section's mutes all at once (FROM A LOOP and a whole row or bar in one word to the engine instead of one a bar). `src/gear/screen_spot.gd`: `ScreenSpot`, new and reusable. Small edits to `CLAUDE.md` (iteration 7's paragraph, the laptop's line for `tools/shot.sh`, the layout, two gotchas) and a Status entry in `docs/roadmap.md`. Nothing in `src/room/` or the studio's placement.
+
+**What could not be verified.** Nobody has pressed it with a real mouse or heard an arranged song. Unknowns: whether the lean-in view is comfortable to work in; whether rows 14 to 26 pixels tall are easy to hit (a song with every track has 16 rows); whether the hands reaching in from the side read as fun or get in the way; whether the recipes sound like their genres (two rendered and seen as spectrograms only); whether a filter opening from 350 Hz is the right build. The page was not timed in a whole frame with `tools/bench.sh`, only its drawing.
+
 
 ### C. The stage: a mixer with two racks, and eight instruments (replaces "full songs at the party")
 

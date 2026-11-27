@@ -38,6 +38,14 @@ const COLORS: Dictionary[String, Color] = {
 }
 ## How the chosen block is marked.
 const CHOSEN: Color = Color.WHITE
+## What an empty lane says, faintly.
+const LANE_HINTS: Array[String] = [
+	"DRAG ALONG THE BARS IT OPENS OVER: A BUILD",
+	"DRAG ALONG: BASS ONLY, MUFFLED, COMING IN",
+	"DRAG ALONG: HIGHS ONLY, A RISER",
+	"TAP A BAR: AN ECHO THROWN ON ITS LAST BEAT.  DRAG: HELD ON",
+	"DRAG ALONG: THE GATE CHOPS IT IN TIME",
+]
 ## The FROM A LOOP button's colour.
 const LOOP_TINT: Color = Color(1.0, 0.78, 0.3)
 
@@ -584,6 +592,10 @@ func _draw_lane(
 	for bar: int in range(1, layout.bars):
 		var x: float = layout.cells_x + bar * layout.bar_wide
 		draw_line(Vector2(x, lane_box.position.y), Vector2(x, lane_box.end.y), FAINT, 1.0)
+	if not spans.any(func(span: SectionLanes.Span) -> bool: return span.lane == lane):
+		# An empty lane says, faintly, what it is for.
+		var letters: int = mini(13, int(row.size.y * 0.62))
+		Gear.text(self, lane_box, LANE_HINTS[lane], letters, Color(tint, 0.4))
 	for span: SectionLanes.Span in spans:
 		if span.lane != lane:
 			continue
