@@ -144,8 +144,10 @@ func test_the_studio_has_places_for_the_easy_instruments() -> void:
 	for name: String in places:
 		var at: Vector3 = places[name]
 		check(_studio.contains(at), "%s's place is in the studio" % name)
+		# Nothing on it but what stands there.
 		check(
-			_clear(space, at + Vector3(0.0, 0.85, 0.0), Studio.PLACE), "%s's floor is clear" % name
+			_clear(space, at + Vector3(0.0, 0.85, 0.0), Studio.PLACE, _gear_at(at)),
+			"%s's floor is clear" % name
 		)
 		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + Studio.STAND / 2.0)
 		var stand_room: Vector2 = Vector2(0.9, Studio.STAND)
@@ -183,6 +185,13 @@ func _walk_round(lane: float, places: Array[Vector3]) -> void:
 	for at: Vector3 in places:
 		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + 0.5)
 		var there: bool = await _walk_to(Vector3(at.x, 0.0, BEHIND_SOFA))
+		var built: Focusable = _gear_at(at)
+		if built != null:
+			# Where an instrument stands it is played from in front: E puts the
+			# player where they stand at it.
+			check(there, "to the front of what stands at %s" % at)
+			check(_main.nearest_in_reach() == built, "and it is in reach from there")
+			continue
 		there = there and await _walk_to(stand)
 		check(there, "to where the player at %s stands" % at)
 		check(_studio.contains(_player.global_position), "inside the studio")
@@ -224,8 +233,10 @@ func _notes(track: int) -> String:
 
 
 ## Whether nothing solid stands in a box this wide and deep, 1.5 m tall,
-## round `middle`.
-func _clear(space: PhysicsDirectSpaceState3D, middle: Vector3, floor_size: Vector2) -> bool:
+## round `middle`, but what is part of `but` (if given).
+func _clear(
+	space: PhysicsDirectSpaceState3D, middle: Vector3, floor_size: Vector2, but: Node = null
+) -> bool:
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = Vector3(floor_size.x, 1.5, floor_size.y)
 	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
@@ -233,9 +244,24 @@ func _clear(space: PhysicsDirectSpaceState3D, middle: Vector3, floor_size: Vecto
 	query.transform = Transform3D(Basis.IDENTITY, middle)
 	query.collision_mask = Layers.WORLD | Layers.THINGS
 	var hits: Array[Dictionary] = space.intersect_shape(query, 8)
+	var clear: bool = true
 	for hit: Dictionary in hits:
-		print("in the way at %s: %s" % [middle, hit["collider"]])
-	return hits.is_empty()
+		var collider: Node = hit["collider"]
+		if but != null and but.is_ancestor_of(collider):
+			continue
+		print("in the way at %s: %s" % [middle, collider])
+		clear = false
+	return clear
+
+
+## The piece of gear that stands at a place of the back row, if one is built
+## there yet.
+func _gear_at(at: Vector3) -> Focusable:
+	for gear: Focusable in _main.gear:
+		var off: Vector3 = gear.global_position - at
+		if Vector2(off.x, off.z).length() < 0.05:
+			return gear
+	return null
 
 
 func _physics(count: int) -> void:

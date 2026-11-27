@@ -143,10 +143,10 @@ Starts when B is merged. Territory: the laptop in the studio (in `src/gear/lapto
 
 Starts when B is merged. The design: "1. CHORD BAR". It plays the studio's keys. Territory: `src/gear/chord_bar/`, its tests.
 
-- [ ] Seven fat chord buttons in the chords' colours (each with its word for how it feels, its name small), COLOUR, RHYTHM, the STRUM strip, HIGH / LOW, PLAY, REC, the CHORD PROGRESSION part (B).
-- [ ] The user's note: show the notes of the chord playing on a small keyboard, "so even for someone with deep music theory knowledge... can say, oh yea that's the chord".
-- [ ] Pressing a button plays that chord. With REC on, on SONG, what is pressed in a bar becomes that bar's chord in the song's progression (so the Chord Bar is the friendly way to write it, and the laptop shows the same); on OWN, it becomes the Chord Bar's own.
-- [ ] Its rhythms written as notes against B's parts, so they follow the chords.
+- [x] Seven fat chord buttons in the chords' colours (each with its word for how it feels, its name small), COLOUR, RHYTHM, the STRUM strip, HIGH / LOW, PLAY, REC, the CHORD PROGRESSION part (B).
+- [x] The user's note: show the notes of the chord playing on a small keyboard, "so even for someone with deep music theory knowledge... can say, oh yea that's the chord".
+- [x] Pressing a button plays that chord. With REC on, on SONG, what is pressed in a bar becomes that bar's chord in the song's progression (so the Chord Bar is the friendly way to write it, and the laptop shows the same); on OWN, it becomes the Chord Bar's own.
+- [x] Its rhythms written as notes against B's parts, so they follow the chords.
 
 ### F. The Lug
 
@@ -361,3 +361,108 @@ Measured in the studio with `dev/chords.tscn` (hidden window, 1280 by 720, the c
 ### What nobody has verified
 
 Nobody has heard any of it: the bass lines, voicings and arpeggios were checked as notes, by reasoning and by a spectrogram. Whether the colours are the right ones for the user, whether stepping through seven chords by tapping is pleasant or tedious, whether a change heard at once in the middle of a bar sounds like a mistake, and whether the back row is a good place to compose in are the user's to say.
+
+## As built by package E
+
+The Chord Bar, in the studio's back row at `Studio.CHORD_BAR_AT`, playing the studio's keys (`Studio.chord_bar`, `src/gear/chord_bar/`, called `chord_bar` by the tools). Everything goes through the studio's song player.
+
+### How it works
+
+A long low bar on two legs at hip height. On it, from the far edge: B's CHORD PROGRESSION part (at the left), the screen standing up, the SOUND buttons; the COLOUR lever, the seven chord buttons and the HIGH / LOW knob; the STRUM strip under the buttons; the red button, the five RHYTHM buttons, PLAY and REC. On its back, facing the room, the name in the keys' colour and seven lights in the chords' colours: the chords of the progression lit, the one heard bright, the others dark.
+
+- **A chord button** is a fat soft cap the size of a palm in its chord's colour (`Chord.COLORS`), its number big on it, its word under the number (HOME, SOFT, DREAMY, HOPEFUL, TENSE, SAD, STRANGE in a major key; in a minor key HOME, STRANGE, BRIGHT, SAD, DREAMY, HOPEFUL, RISING; another mode takes the word of whichever of the two has the same kind of chord on that degree, `ChordBarStyle.moods`), and the chord's name small on the bar beyond it, in the colour chosen (Dm7, Bbmaj9). Struck, it plays its chord at once: the root low under the hands (in the octave under them) and over it the chord voiced by B's voice leading (`Chord.voiced`) from the chord in the hands before, or from what the loop plays if nothing was struck lately. It sounds while held and at least 0.35 s, rolled as the strum says. The button of the chord the loop is playing has a white rim pulsing with the beat; while stopped, the last one struck has.
+- **REC** (`recording`, the Chord Bar's own, not the studio keyboard's): while the loop plays, a chord struck in a bar becomes that bar's chord (struck in the last eighth of a bar, the next bar's: a press a little early still lands on the one), the chords first made as long as the loop if they are shorter; while stopped, the chords struck are bars 1, 2, 3, 4 in order (making the progression longer as they go, never shorter), and round again after four. On SONG that is `set_progression` (the laptop and every instrument following the song see it); on OWN, the part's own chords. The screen says what REC will do and which bar is next.
+- **The part.** What the loop plays on the keys is a `ChordPart`, written only through `set_part`, made from the Chord Bar's style (`ChordBarStyle`: rhythm, colour, height, strum) and keeping what the part there followed (SONG or OWN, and its own chords). It is written the first time anything but a chord button is worked (a rhythm, the colour, the height, the strum, PLAY, REC), so that chords struck alone over a loop are only heard. Every change is heard at once (B's rewrite); nothing waits for the bar line. If the keys hold notes by hand (from the studio keyboard), a change of style keeps the hand's notes and only keeps the part, the screen says NOTES BY HAND, and the CHORD PROGRESSION part's FOLLOW writes the Chord Bar's part over them.
+- **The rhythms**, a bar over each chord:
+
+| RHYTHM | Key | Hits | Root |
+|---|---|---|---|
+| HOLD | Z | on the one, the whole bar | yes |
+| PULSE | X | every beat, 3 steps long, the one and the three leaning | yes |
+| STABS | C | the four ands, a step long | no: house stabs leave the root to the bass |
+| LAZY TWO | V | the one (4 steps) and the and of two (6 steps) | yes |
+| ROLL | B | rolled a sixteenth a note from the root up (or down), all held to the bar's end | yes |
+
+  The top voice is played out: 2 under the hit's velocity, the inner voices 10 under, the root 8 under.
+- **COLOUR**: B's PLAIN, WARM (where it starts), LUSH, FLOATY. Pulled while a chord is held down (on a number key), the chord changes under the hand.
+- **HIGH / LOW**: five heights for the voices, LOW 45 to 67, LOWER 50 to 71, MIDDLE 55 to 76 (where it starts), HIGHER 60 to 81, HIGH 65 to 86 (MIDI pitches), the root in the octave under the lowest.
+- **The STRUM strip**: the chord in the hands sits on it as points of light where its notes' pitches are (low at the left), each flashing as it sounds, so a struck chord runs along it. Swiped (pressed and dragged along), every note passed sounds; the swipe's speed sets the part's strum: the time it would take to cross the chord's notes, 0.06 s or less no strum, 0.6 s or more the widest (half a step from the first note to the last), the way it went up or down. A tap plucks the notes under it and changes nothing. The strum is written as nudges (0 to 50 hundredths of a step across a hit's notes); a struck chord is rolled the same way live.
+- **SOUND**: FELT, DUSTY, VELVET, PAD, STAB, ORGAN: Felt keys, Dusty keys, Velvet keys, Warm pad, Deep stab, House organ (`ChordBar.SOUNDS`). While stopped the new sound is heard on the chord in the hands.
+- **The screen** (the user's note): the chord sounding, its name big in its colour, its number and word, its notes by name root first, the key, the rhythm and the strum; across it a keyboard of four octaves from the C under the lowest root, with the very notes sounding lit in the chord's colour, the root marked with a dot, each lit key's name under it and every C's octave on its key, so that the voicing reads at a glance (D3 under A3 C4 D4 F4). The chord sounding is the one struck by hand, for 0.9 s after it is struck and while stopped, otherwise the notes the keys play in the bar heard. A line under it says what REC does, NOTES BY HAND, or whose chords are playing; the red button's question shows when it is armed. It is drawn again only when what it shows changes.
+- **The hands**: a chord button is slapped with the whole hand. The instrument holds its middle and four more places on the cap down (`ChordBarPad.spots`), so five fingers fan out over it, and the hand comes down flat on it (`GearPart.palm`, below) and squashes as it lands. The button squashes and bulges under the slap, springs back past where it rests and wobbles, and the whole top gives a few millimetres and wobbles back. A finger rides the COLOUR lever's handle as it springs to its place, and slides along the strip. Two chords held on keys take two hands; three bring a foot up.
+- The red button (`0`, twice) takes the keys away, notes and part.
+
+### Ids and keys
+
+| Part | Id | Key |
+|---|---|---|
+| Chord buttons 1 to 7 | `chord:0` to `chord:6` | `1` to `7`, held while the key is |
+| COLOUR's places, PLAIN to FLOATY | `colour:0` to `colour:3` (drag along them) | `Q` `W` |
+| RHYTHM | `rhythm:0` to `rhythm:4` | `Z X C V B` |
+| HIGH / LOW | `height` (a knob) | `A` `S` |
+| STRUM strip, left to right | `strum:0` to `strum:15`: a swipe is `tap=chord_bar/strum:2+`, `move=chord_bar/strum:13`, `tap=chord_bar/strum:13-` | |
+| SOUND | `sound:0` to `sound:5` | `[` `]` |
+| PLAY, REC | `play`, `record` | `Space`, `R` |
+| The red button | `wipe` | `0`, twice |
+| CHORD PROGRESSION (B's) | `progression:0` to `progression:3`, `progression_source` | |
+
+`Tab` looks up over it at the room; `E` or `Esc` leaves. The player is put down on the room's side of it: behind the back row they would be shut in between the instruments and the wall (the player is 0.64 m across, the gaps between places 0.5 m).
+
+**Reaching it.** It is played from the walkway behind the sofa: `E` in front of it puts the player at it. In `res://dev/rave.tscn`, `--arg rave-place=-2.3,0,22.9,0 --input 20:interact` stands the player at it and focuses. From the door: `5:look=1122x0,10:move_forward+,95:move_forward-,97:move_right+,134:move_right-,136:move_forward+,196:move_forward-,215:interact` (in past the front row, round the sofa on the left, up to it). With `--realtime`, `--input 20:interact,40:tap=chord_bar/record,50:tap=chord_bar/chord:1,62:tap=chord_bar/chord:4,74:tap=chord_bar/chord:0,86:tap=chord_bar/chord:5,100:tap=chord_bar/record,104:tap=chord_bar/play` records ii V I vi and plays it. For tests: `strike(degree)`, `lift()`, `set_colour`, `set_rhythm`, `set_height`, `set_strum`, `choose_sound`, `shown_chord()`, `shown_pitches()`, `heard_degree()`, `style`, `recording`, `recorded_bar`; `screen.title()`, `notes()`, `status()`; `body.pads[i].depth()`, `glow()`, `rim()`.
+
+### Where it is
+
+| | |
+|---|---|
+| `src/gear/chord_bar/chord_bar.gd` | `ChordBar`: what the parts do, chords played by hand, REC, writing the part, the swipe |
+| `chord_bar_style.gd` | `ChordBarStyle`: rhythm, colour, height and strum, the `ChordPart` they make (`to_part`) and read back from a part (`read`); the words on the buttons (`moods`) |
+| `chord_bar_body.gd` | `ChordBarBody`: the object, its lights, the slap's thump |
+| `chord_bar_pad.gd`, `chord_bar_lever.gd`, `chord_bar_strip.gd` | the chord button, the COLOUR lever, the STRUM strip |
+| `chord_bar_screen.gd` | `ChordBarScreen`: the chord sounding, on a keyboard |
+| `tests/test_the_chord_bar.gd` | 14 tests through the real game, with real mouse and key events on parts found by id |
+
+### What it makes
+
+Rendered from songs it wrote with its own controls (REC and chords 2 5 1 6 in C at 78 on Felt keys, WARM, HOLD, strum 16, then LUSH on LAZY TWO and on ROLL; and 1 6 3 7 in A minor at 122 on Deep stab, WARM STABS, over four on the floor), read as notes and as spectrograms:
+
+- ii V I vi in C, WARM: D3 under A3 C4 D4 F4, G2 under G3 B3 D4 F4, C3 under G3 B3 C4 E4, A2 under G3 A3 C4 E4: two or three semitones of movement a change, the top voice F F E E.
+- LUSH, rootless ninths: A3 C4 E4 F4 (Dm9), A3 B3 D4 F4 (G9), G3 B3 D4 E4 (Cmaj9), G3 B3 C4 E4 (Am9), each over its root.
+- i VI III VII in A minor as STABS: C4 E4 G4 A4, C4 E4 F4 A4, C4 E4 G4 B4, D4 F4 G4 B4, on the four ands of each bar.
+- In the renders the held chords sustain the bar and change on every bar line, and the stabs sit between the kicks; the keys are -32 to -33 dBA to the ear beside a kick at -34 (each sound's own level).
+
+### What it costs
+
+Measured in the studio with `res://dev/chords.tscn` (`chords-view=row`, the back row from in front of the sofa, the studio's song playing, no bench, 600 frames, not in real time), with the Chord Bar and with it hidden (`--arg chords-without=chord_bar`, added for this), alternating:
+
+| | Draw calls | Frame |
+|---|---|---|
+| The studio, the Chord Bar hidden | 125 to 127 | 6.9 to 7.0 ms |
+| With it | 309 to 314 | 6.6 to 7.6 ms |
+
+The machine was busy with other agents (load 3 to 4; later rounds at load 23 gave 11 to 13 ms both ways), so the frame time is within the noise. The Chord Bar is 257 nodes: 83 meshes and 74 pieces of lettering, about 185 draw calls with B's part (16 of them). Its scripts, timed alone: about 0.03 ms a frame for its lights, 0.007 ms for B's part, a few microseconds for the buttons and the lever; the screen's 480 by 180 picture is drawn again only when it changes. It rests with the studio's other instruments while nobody looks (`Studio._rest_unless_seen`), its screen and part with it. If the back row comes to cost too much, the lettering that never changes could be printed into one sheet, which would take most of its draw calls away.
+
+### Decisions the user might overturn
+
+- **SOUND has six buttons**: the design's four (FELT, DUSTY, VELVET, PAD) and two for house (STAB, ORGAN).
+- **No LANDS ON, BAR or LENGTH.** A press lands on the bar it is in (or the next, struck in the last eighth); the progression gets longer by REC while stopped and by B's plus blocks; nothing on the Chord Bar shortens it (the laptop's job).
+- **REC while stopped writes bars 1, 2, 3, 4 in order** and keeps the bars after the last struck; REC while playing writes the bar heard, the chords made as long as the loop first.
+- **The part is written the first time anything but a chord button is worked** (or REC writes), not on focus, so that striking chords over a loop does not change the loop.
+- **The words**: the design's for a major key; for a minor key HOME, STRANGE, BRIGHT, SAD, DREAMY, HOPEFUL, RISING.
+- **The rhythms' steps and velocities**, ROLL as a sixteenth a note, STABS without the root, the root in the octave under the voices, the top voice played out, WARM and MIDDLE to start with.
+- **The strum's mapping**: 0.06 s to 0.6 s to cross the chord's notes is none to the widest; a flick turns it off.
+- **The player is put down on the room's side** and reaches it from there.
+- **The screen** is drawn at about the size it covers in the view (480 by 180 for 0.72 by 0.27 m), not sharper.
+- **The back's lights are mirrored** as seen from behind: chord 1's light is behind chord 1's button.
+- **Everything is heard at once**: no NOW / BAR switch (the user's lean, from the Bop Pot's report).
+
+### Edits outside package E's territory
+
+- `src/gear/gear_part.gd`: a variable `palm` (a hand comes down flat on the part).
+- `src/gear/gear_hands.gd`: two constants (`PALM_STANDOFF`, `PALM_HOVER`), a function `_flat` and a few lines in `_move` and `_put`: a hand whose fingers are all on such parts comes down flat on them and squashes as it lands. Nothing changes for parts without it.
+- `src/studio/studio.gd`: `chord_bar`, made in `_ready`, and in the resting list. `src/main.gd`: `studio.chord_bar` in `gear`.
+- `tests/test_chord_progression.gd` (B's): the places' test ignores the gear standing at a place, and the walk to the back row stops in front of an instrument standing at a place and checks it is in reach (it used to walk through the place to where its player stands). Every package that puts an instrument at a place needs this.
+- `dev/chords.gd`: `chords-without=NAME`, to measure a piece of the studio's gear.
+
+### What nobody has verified
+
+Nobody has heard it or played it by hand. The voicings were checked as notes and the loops as numbers and spectrograms. Whether the slap feels like one under a real mouse, whether the swipe's speed is a good way to set the strum (a mouse swipe is quick: most will give a narrow strum), whether the words fit the chords, whether 0.35 s is long enough for a clicked chord, and how a chord struck mid-bar with REC on sounds over the old one ringing on (B's rewrite) are the user's to say. The draw calls were measured on a busy machine only.

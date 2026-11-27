@@ -33,6 +33,9 @@ var touch: Vector3 = Vector3.ZERO
 ## Down right now, under the pointer or a finger. Set by the instrument;
 ## the part shows it.
 var held: bool = false
+## Whether a hand comes down on it flat, palm and all, instead of reaching
+## for it with a fingertip (`GearHands`): a part to be slapped.
+var palm: bool = false
 ## The pointer is over it. Set by the instrument; the part shows it, so the
 ## player can see what a click will hit.
 var hovered: bool = false:

@@ -26,6 +26,9 @@ extends Node
 ## - `chords-strips=N`: N more parts lying at the places in the back row, as
 ##   N instruments will have them, for measuring what they cost.
 ## - `chords-bench=none`: no bench (for measuring the studio without it).
+## - `chords-without=NAME`: the studio's gear of that name (`chord_bar`,
+##   `keyboard`...: a variable of `Studio`) is hidden, does not run and does
+##   not draw its screen, for measuring what it costs.
 ## - `chords-save=FRAME:PATH`: write the studio's song to PATH at that frame,
 ##   for `tools/render.sh --song PATH`.
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
@@ -76,6 +79,12 @@ func _ready() -> void:
 				view = value
 			"chords-strips":
 				strips = value.to_int()
+			"chords-without":
+				var gone: Node3D = _studio.get(value)
+				gone.visible = false
+				gone.process_mode = Node.PROCESS_MODE_DISABLED
+				for screen: Node in gone.find_children("*", "SubViewport", true, false):
+					(screen as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if with_bench:
 		_bench = BENCH.new(music)
 		_bench.position = Studio.LAPTOP_AT

@@ -111,6 +111,8 @@ const SEEN_FROM: float = 16.0
 var music: SongPlayer
 var keyboard: SynthKeyboard
 var drums: DrumMachine
+## The Chord Bar, at `CHORD_BAR_AT`: it plays the keys.
+var chord_bar: ChordBar
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -166,6 +168,12 @@ func _ready() -> void:
 	drums.gear_name = DRUMS_NAME
 	drums.position = DRUMS_AT
 	add_child(drums)
+	chord_bar = ChordBar.new(music)
+	chord_bar.name = "ChordBar"
+	chord_bar.gear_name = CHORD_BAR_NAME
+	chord_bar.position = CHORD_BAR_AT
+	chord_bar.rotation.y = BACK_ROW_TURN
+	add_child(chord_bar)
 	for at: Vector3 in MONITORS:
 		var monitor: StudioMonitor = StudioMonitor.new(music)
 		monitor.position = at
@@ -221,7 +229,7 @@ func _rest_unless_seen() -> void:
 		return
 	_awake = awake
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
-	for resting: Node in [keyboard, drums] + _monitors:
+	for resting: Node in [keyboard, drums, chord_bar] + _monitors:
 		resting.process_mode = mode
 	var drawing: SubViewport.UpdateMode = (
 		SubViewport.UPDATE_ALWAYS if awake else SubViewport.UPDATE_DISABLED
