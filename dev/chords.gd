@@ -44,6 +44,11 @@ extends Node
 ##   all through, playing.
 ## - `chords-save=FRAME:PATH`: write the studio's song to PATH at that frame,
 ##   for `tools/render.sh --song PATH`.
+## - `chords-go=FRAME:NAME,FRAME:NAME...`: at each frame the player walks up
+##   to the studio's gear of that name (a variable of `Studio`: `laptop`,
+##   `pot`, `lug`, `chord_bar`, `crank`, `keyboard`, `drums`) and focuses on
+##   it, leaving whatever they were at, as `E` in front of it would; the walk
+##   itself is skipped (package H's sessions, `auditions/2026-11-27-studio-loops/`).
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
 ##   write what one costs to `.shots/chords_measure.txt`. Run it without
 ##   `--realtime`.
@@ -150,6 +155,10 @@ func _ready() -> void:
 			"chords-save":
 				var cue: PackedStringArray = value.split(":", true, 1)
 				_cues.append([cue[0].to_int(), "save", cue[1] if cue.size() > 1 else ""])
+			"chords-go":
+				for each: String in value.split(","):
+					var cue: PackedStringArray = each.split(":", true, 1)
+					_cues.append([cue[0].to_int(), "go", cue[1] if cue.size() > 1 else ""])
 			"chords-time":
 				_cues.append([value.to_int(), "time", ""])
 			"chords-measure":
@@ -201,6 +210,9 @@ func _process(_delta: float) -> void:
 				music.put_note(music.song.track_index(&"bass"), 3, 40, 90, 1)
 			"save":
 				_studio.music.save_song(cue[2])
+			"go":
+				_main.call("focus", _studio.get(cue[2]))
+				(_main.get("rig") as CameraRig).snap()
 			"time":
 				_time_rewrites()
 	if _measure_from > 0:

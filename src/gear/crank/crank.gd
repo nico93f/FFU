@@ -88,6 +88,8 @@ const RECORD_EVERY: int = 4
 ## How long the card shows a knob's value after it is turned, in ms.
 const SHOW_MSEC: int = 1400
 const PREVIEW_STEPS: int = 3
+## How far over the drum's surface a press on it is looked for.
+const PIN_SHELL: float = 0.004
 
 var track: int = 0
 var arp: CrankArp = CrankArp.new()
@@ -236,9 +238,9 @@ func point_of(id: String) -> Vector2:
 	if pieces.size() != 3 or camera == null:
 		return Vector2.INF
 	var ahead: float = fposmod(pieces[2].to_int() - _pin_at(), CrankArp.PIN_STEPS)
-	var point: Vector3 = body.drum.to_global(
-		PinDrum.surface(pieces[1].to_int(), ahead, PinDrum.PIN_HEIGHT * 0.5)
-	)
+	# On the shell a press is tested against (`_pin_under`): aimed at a pin's
+	# tip, the ray met the shell beyond it, a step early near the comb.
+	var point: Vector3 = body.drum.to_global(PinDrum.surface(pieces[1].to_int(), ahead, PIN_SHELL))
 	return Vector2.INF if camera.is_position_behind(point) else camera.unproject_position(point)
 
 
@@ -554,7 +556,7 @@ func _pin_under(screen: Vector2) -> void:
 	# Where the ray first meets the drum's surface (a cylinder along x).
 	var a: float = toward.y * toward.y + toward.z * toward.z
 	var b: float = 2.0 * (from.y * toward.y + from.z * toward.z)
-	var c: float = from.y * from.y + from.z * from.z - pow(PinDrum.RADIUS + 0.004, 2.0)
+	var c: float = from.y * from.y + from.z * from.z - pow(PinDrum.RADIUS + PIN_SHELL, 2.0)
 	var under: float = b * b - 4.0 * a * c
 	if a < 0.000001 or under < 0.0:
 		return
