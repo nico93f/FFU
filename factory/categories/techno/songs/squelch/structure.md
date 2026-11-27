@@ -1,6 +1,6 @@
 # Squelch: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3 ("Acid").
+**The plan** (iteration 7, package F0, 2026-11-27), **made** by package F (2026-11-28): the full song is `song.json` beside this file, the loop it was made from `loop.json`, every press `presses.json`; what changed from the plan while pressing is under "As made" at the end. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, Part 3 ("Acid").
 
 | | |
 |---|---|
@@ -71,3 +71,12 @@ Acid is the hand on the filter: the arrangement is the cutoff and the resonance 
 - The sweeps are straight lines written in advance; a real acid track is a hand that never moves the same way twice (record a knob's movement into a section: still wall 1's wish).
 - The accent's extra snap of the filter envelope (wall 7).
 - In `../../walls.md`, under iteration 7.
+
+## As made (package F, 2026-11-28)
+
+Pressed in the studio from the loop loaded off the game's list (`auditions/2026-11-28-full-house-techno/sessions.py`, `squelch`; about 670 presses in 43 seconds). The shape, the lengths and the times are the plan's: 192 bars, 5:46, the break at 2:53, ACID 2 at 3:37. The hand on the line's filter is not: its CUTOFF, RESONANCE, ECHO and LFO FILTER have no press on the ARRANGE page (walls, package F, 1). What carries the acid instead:
+
+- **A second acid voice.** On the empty keys track, Acid in the wave (a wavetable acid: SOUND ten back from Dusty keys, LEVEL five clicks down to 0.2) plays the line an octave over the Acid line, in ACID (the loop's line) and ACID 2 (the new one): "the filter wide open" by section. Rendered first on eight bars to choose: at the same octave it thickened 60 to 250 Hz; an octave up it brings the 250 Hz to 4 kHz the filtered line lacks.
+- **ACID 2's line** on the lead, as planned, after LENGTH 2 (the empty keys track was one bar long) and the loop's line taken off note by note (28 notes); LENGTH also cut the Lug's one-bar sub to its first bar, so its E1 was written into bar 2 again in both sections.
+- **The whole-mix FILTER where it can stand for the line's**: the BREAK opens it over 12 bars with the line alone on the hats (then the ECHO held over 13 to 16: the line piling up); ACID closes it over its last 4 bars into the break; ACID 2 dips it over bars 13 to 16, let go with the crash on 17; the OUTRO closes it over 13 to 16 and the line is gone at 17. HIGHS thin LINE's last 4 bars into ACID and the BUILD's last 4 with the roll; ACID 2 throws its last beat.
+- Loudness per section (LUFS): INTRO -14.9, LINE -14.0, ACID -13.7, BREAK -22.1, BUILD -17.9, ACID 2 -13.8, OUTRO -14.3; the master peaks at 0.83.
