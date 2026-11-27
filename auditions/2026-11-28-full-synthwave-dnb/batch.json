@@ -1,0 +1,118 @@
+{
+  "title": "Full songs: synthwave and drum and bass",
+  "made_by": "the song factory, iteration 7's package F (a genre agent)",
+  "date": "2026-11-28",
+  "about": "The loops of synthwave and drum and bass made into whole songs with real structure, by pressing the studio's instruments and the laptop's ARRANGE page in the real game: new sections with their own chords, bass lines, drums and builds where the plan asked, mutes and laptop effects for the rest. Neon coast is the song the game boots into. Each says its structure in plain words and what was pressed. The plans are each song's structure.md in factory/categories/synthwave/ and factory/categories/drum-and-bass/, with what the game lacked in walls.md.",
+  "items": [
+    {
+      "id": "neon-coast",
+      "kind": "song",
+      "title": "Neon coast (synthwave), the full song, 4:37",
+      "about": "Outrun synthwave in A minor at 104, the factory's Neon coast loop (the gated clap, the octave-pumping bass, the supersaw pad and the Folded pluck arpeggio) made into a pop song without a singer, the song the game boots into. The verses hold back (the bass in half notes, the arpeggio and the gated clap coming in halfway), a pre-chorus climbs to two bars of the VII with the snare doubling up and a riser, the chorus is the loop whole, a bridge on new chords drops the drums and brings them back a layer at a time, and the last chorus goes four on the floor. Its structure: INTRO 8, VERSE 16, PRE 8, CHORUS 16, VERSE 2 8, PRE 8, CHORUS 16, BRIDGE 16, CHORUS 2 16, OUTRO 8 (4:37). What was pressed: 1. Sitting 1. The list of songs (the key left of 1): Neon coast, the loop. Laptop: THE SCREEN to ARRANGE, PLAY to stop it, FROM A LOOP (GENRE guessed: SYNTHWAVE): INTRO 8, VERSE 16, CHORUS 16, BREAK 8, CHORUS again, OUTRO 8, made of the loop by mutes and effects. 2. The verse's bass. Laptop: the VERSE block. Studio keyboard: BASS, CLEAR twice (the pump goes from the verse only), the note LENGTH up 7 (8 steps); by steps, the root on the one of each bar (A1, F1, C2, G1), VELOCITY down three notches, the same roots on three, VELOCITY back up. 3. The pre-chorus. Laptop: COPY the verse, TYPE the name PRE, the wheel over its length down two clicks (8 bars); on the chords page, bar 1 and the chords typed 4 6 7 7 (Dm, F, G, G: the pad and the arpeggio follow). Studio keyboard: CLEAR the bass twice, half notes on D2, F1, G1, G1. 4. The pre-chorus's snare climb. Drum machine: SNARE, BAR 4 on the pads; GHOST on, hits on the one and its and; GHOST off, hits on the and of two and on three; ACCENT on, hits on the and of three and of four; ACCENT off (with the snare already on two and four: eighths all through the bar, rising). 5. The order. Laptop: the VERSE block, COPY (VERSE 2), its length down to 8, LATER twice (after the first chorus); the PRE block, AGAIN, LATER twice; the first CHORUS block, AGAIN, LATER twice. Now: INTRO, VERSE, PRE, CHORUS, VERSE 2, PRE, CHORUS, BREAK, CHORUS, OUTRO. 6. The bridge. Laptop: the BREAK block, named BRIDGE (7), its length tapped to 16; chords typed 6 7 5 1 (F, G, Em, Am). Studio keyboard: CLEAR the bass twice, half notes on F1, G1, E2, A1. 7. The last chorus, bigger. Laptop: the last CHORUS block, COPY (CHORUS 2), then the old block chosen and REMOVE. Drum machine: KICK, on two and four of every bar (four on the floor, with the loop's push on the and of three). 8. Sitting 2. The list of songs: Neon coast, as sitting 1 left it. Laptop, ARRANGE, PLAY to stop it. The verse: the arpeggio and the gated clap muted in bars 1 to 8 (dragged along their rows), the crash all through, the toms but in bar 16. The pre-chorus: the arpeggio and the clap all through, the toms in bar 8 only, HIGHS dragged IN over bars 7 and 8 (the riser). Verse 2: the arpeggio and the clap from bar 5, the toms in bar 8. The bridge: bars 1 to 8 the pad and the arpeggio alone on the new chords, the echo thrown on bar 8's last beat; bars 9 to 12 the kick and the hats back; bars 13 to 16 everything, the toms in bar 16, HIGHS dragged IN over bars 15 and 16 into the last chorus.",
+      "audio": [
+        "neon-coast.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/synthwave/songs/neon-coast/song.json",
+      "replaces": null,
+      "tags": [
+        "synthwave",
+        "factory",
+        "full song",
+        "studio",
+        "sections"
+      ],
+      "group": "Synthwave",
+      "genre": "synthwave",
+      "length": "4:37"
+    },
+    {
+      "id": "synthwave-full",
+      "kind": "song",
+      "title": "Synthwave, full (synthwave), the full song, 4:04",
+      "about": "The shipped synthwave loop (D minor at 110: four on the floor, the octave pump, a warm pad, a plucked arpeggio) made into a verse-and-chorus song. The verses drop to the rock beat (the kick on one and three) with the arpeggio held back for eight bars, the choruses are the loop whole with a crash every eight bars and the toms into each half, and a break on new chords (Gm, Bb, F, C) takes the drums out and brings them back: its pad from the Chord Bar, its arpeggio turned on the Crank and its bass by hand, all on the break's chords. Its structure: INTRO 8, VERSE 16, CHORUS 16, VERSE 16, CHORUS 16, BREAK 16, CHORUS 16, OUTRO 8 (4:04). What was pressed: 1. Sitting 1. The list of songs (the key left of 1): Synthwave, the shipped loop. Laptop, chords page: bar 1 and the loop's own chords typed 1 6 3 7 (Dm, Bb, F, C: what its notes play; the shipped song has none written). THE SCREEN to ARRANGE, PLAY to stop, FROM A LOOP (GENRE guessed: SYNTHWAVE): INTRO 8, VERSE 16, CHORUS 16, BREAK 8, CHORUS again, OUTRO 8. 2. The verse: the rock beat and a bass that holds back. Laptop: the VERSE block. Drum machine: KICK, the hits on two and four taken off in each of the four bars (a tap on each): the kick on one and three under the same snare and clap. Studio keyboard: BASS, CLEAR twice (the pump goes from the verse only), the note LENGTH up 7 (8 steps), half notes by steps on the loop's roots, D2, Bb1, F2, C2 (the root on the one, three notches softer on three): the pump is the chorus's. 3. The order. Laptop: the VERSE block, AGAIN, LATER once; the first CHORUS block, AGAIN, LATER once. Now: INTRO, VERSE, CHORUS, VERSE, CHORUS, BREAK, CHORUS, OUTRO. 4. The break. Laptop: the BREAK block, its length tapped to 16; chords page, bar 1, chords typed 4 6 3 7 (Gm, Bb, F, C). Studio keyboard: KEYS, CLEAR twice (the loop's chords out of the break only); BASS, CLEAR twice, half notes by steps on G1, Bb1, F1, C2. Chord Bar: HOLD, COLOUR to PLAIN: its part goes on the empty keys and follows the break's chords, in the song's own Warm pad. 5. The break's arpeggio. Laptop: LOOP IT (the break goes round, playing). Crank: UP, 1/16, RANGE 1, REC, turned for five bars, REC off: the lead's notes in the break become the crank's part, the chords' notes in sixteenths, in the song's own Short pluck. Laptop: LOOP IT off, PLAY to stop. 6. Sitting 2. The list of songs: Synthwave, full, as sitting 1 left it. Laptop, ARRANGE, PLAY to stop. The intro: the open hat out all through. The break: bars 1 to 8 the pad and the arpeggio alone on the new chords, the echo thrown on bar 8's last beat; bars 9 to 12 the kick, the hats and the bass back; bars 13 to 16 everything, the toms in bar 16, HIGHS dragged IN over bars 15 and 16. The outro: the hats on until bar 4.",
+      "audio": [
+        "synthwave-full.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/synthwave/songs/synthwave-full/song.json",
+      "replaces": null,
+      "tags": [
+        "synthwave",
+        "factory",
+        "full song",
+        "studio",
+        "sections"
+      ],
+      "group": "Synthwave",
+      "genre": "synthwave",
+      "length": "4:04"
+    },
+    {
+      "id": "night-bus-174",
+      "kind": "song",
+      "title": "Night bus, 174 (drum and bass), the full song, 5:09",
+      "about": "The factory's liquid roller in G minor at 174 (the two-step with ghost snares, a rolling reese, a pad of minor ninths and a glass bell going up and down each chord) made into a DJ's track in 32-bar phrases: an intro with no bass that opens up and brings the drums in a layer at a time and holds its breath for a bar, the drop with the reese and a crash on the one, a switch-up on a busier reese line, a breakdown on new chords (Ebmaj7, Dm7, Cm7) with the drums gone, an eight-bar build with a snare roll and a riser, both drops again, and 32 bars out for the next record. Its structure: INTRO 32, DROP 32, SWITCH 32, BREAK 24, BUILD 8, DROP 32, SWITCH 32, OUTRO 32 (5:09). What was pressed: 1. Sitting 1. The list of songs (the key left of 1): Night bus, 174, the loop. Laptop: THE SCREEN to ARRANGE, PLAY to stop, FROM A LOOP (GENRE guessed: DRUM AND BASS): INTRO 16, DROP 32, BREAK 16, DROP again, OUTRO 16. 2. The crash. Laptop: the DROP block. Drum machine: CYMBAL (the Break kit's crash), one hit on the one of bar 1. 3. The switch-up. Laptop: COPY the drop, TYPE the name SWITCH. Studio keyboard: BASS, CLEAR twice, then by steps: the root on the one of each bar, 6 steps long (G1, C2, F1, Bb1); on the and of three, 4 steps (G2, Eb2, F2, D2); four notches softer and 2 steps long, the root again on the a of two (G1, C2, F1, Bb1) and a pickup on the and of four (F2, D2, Eb2, A1). 4. The breakdown. Laptop: the BREAK block, 8 bars longer (24); chords page, bar 1, chords typed 6 5 4 4 (Ebmaj7, Dm7, Cm7, Cm7: the pad and the bells follow). 5. The build. Laptop: the DROP block, COPY, named BUILD (4), the wheel over its length down to 8, LATER twice (after the breakdown). Drum machine: LENGTH, BAR 4 (the two-bar drums made four), SNARE, CLEAR twice, and the roll: GHOST quarters in bar 1 and eighths in bar 2, sixteenths in bar 3, ACCENT sixteenths in bar 4, the second half of bar 4 struck twice a step (REPEAT view, a tap on each). 6. The order and the DJ's ends. Laptop: the SWITCH block, AGAIN, LATER three times (after the second drop); the INTRO and the OUTRO blocks, each tapped to 32 bars. Now: INTRO 32, DROP 32, SWITCH 32, BREAK 24, BUILD 8, DROP, SWITCH, OUTRO 32. 7. Sitting 2. The list of songs: Night bus, 174, as sitting 1 left it. Laptop, ARRANGE, PLAY to stop. The intro: the bass out all through; bars 1 to 16 the pad and the bells alone, LOWS going OUT over them; bars 17 to 24 the hats; bars 25 to 31 the kick and the snare too, HIGHS coming IN; bar 32 the pad alone. The drop: the crash on bar 1 only, the bells out for the last eight. The switch: the crash on bar 1, the bells from bar 9. The breakdown: no kick, snare or reese, the hats back for the last eight, the echo thrown on its last beat. The build: no kick or reese, the loop's snare out and the roll in bars 5 to 8, HIGHS IN over them. The outro: drums and reese, then the drums alone, then the hats and the pad with LOWS coming IN, the pad alone at the end.",
+      "audio": [
+        "night-bus-174.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/drum-and-bass/songs/night-bus-174/song.json",
+      "replaces": null,
+      "tags": [
+        "drum-and-bass",
+        "factory",
+        "full song",
+        "studio",
+        "sections"
+      ],
+      "group": "Drum and bass",
+      "genre": "drum and bass",
+      "length": "5:09"
+    },
+    {
+      "id": "pot-jungle-170",
+      "kind": "song",
+      "title": "Pot jungle, 170 (drum and bass), the full song, 4:54",
+      "about": "The factory's jungle sketch in A minor at 170 (the Bop Pot's Amen, the Lug's sub on each chord, the Chord Bar's open pad, the Crank climbing each chord) made into an atmospheric jungle track: an intro of the pad, then the break through a small speaker, then full, a silent bar and the sub on the one; an edit on another break (the pot's Funky drummer) twice in the track; a breakdown on new chords (Fmaj7, G, Em7, Am) that the sub, the pad and the lead all follow; the Amen back in the build with a roll on the clap and a riser; a long second drop and 32 bars out. Its structure: INTRO 32, DROP 32, EDIT 16, BREAK 24, BUILD 8, DROP 2 48, EDIT 16, OUTRO 32 (4:54). What was pressed: 1. Sitting 1. The list of songs (the key left of 1): Pot jungle, 170, the loop. Laptop: THE SCREEN to ARRANGE, PLAY to stop, FROM A LOOP (GENRE guessed from the name: DRUM AND BASS): INTRO 16, DROP 32, BREAK 16, DROP again, OUTRO 16. 2. The edit. Laptop: the DROP block, COPY, TYPE the name EDIT, the wheel over its length down to 16. Bop Pot: STYLE BREAKS, FEEL STRAIGHT, BUSY 5 for every blob (Funky drummer: sixteenth hats, ghosts between, the kick stepping), written into the edit only. The style brings its kit again (the Break kit, as in the loop's own session), so on the drum machine the HAT's LEVEL goes up 9 again, as the loop had it. 3. The breakdown. Laptop: the BREAK block, 8 bars longer (24); chords page, bar 1, chords typed 6 7 5 1 (Fmaj7, G, Em7, Am: the sub, the pad and the lead follow). 4. The build. Laptop: the DROP block, COPY, named BUILD (4), the wheel over its length down to 8, LATER twice (after the breakdown). Drum machine: LENGTH, BAR 4 (the two-bar Amen made four), CLAP, CLEAR twice (its two ghosts), and the roll on it: GHOST quarters in bar 1 and eighths in bar 2, sixteenths in bar 3, ACCENT sixteenths in bar 4, the second half of bar 4 struck twice a step (REPEAT view, a tap on each). 5. The long second drop and the order. Laptop: the second DROP block, COPY (DROP 2), the old block chosen and REMOVE, the wheel over DROP 2's length up to 48; the EDIT block, AGAIN, LATER three times (after the second drop); the INTRO and the OUTRO blocks each tapped to 32 bars. Now: INTRO 32, DROP 32, EDIT 16, BREAK 24, BUILD 8, DROP 2 48, EDIT, OUTRO 32. 6. Sitting 2. The list of songs: Pot jungle, 170, as sitting 1 left it. Laptop, ARRANGE, PLAY to stop. The intro: the sub out all through; bars 1 to 8 the pad alone, LOWS going OUT; bars 9 to 16 the break under HIGHS held ON (a small speaker); bars 17 to 24 the break full; bars 25 to 31 the lead too; bar 32 the pad alone. The edit: the lead from bar 9. The breakdown: no drums or sub for 16 bars, then the hats and the sub back, the echo thrown on its last beat. The build: no sub, the clap's roll in bars 5 to 8, HIGHS IN over them. The second drop: the lead out for its last 16. The outro: the break and the sub, the break alone, then the pad alone under LOWS coming IN.",
+      "audio": [
+        "pot-jungle-170.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/drum-and-bass/songs/pot-jungle-170/song.json",
+      "replaces": null,
+      "tags": [
+        "drum-and-bass",
+        "factory",
+        "full song",
+        "studio",
+        "sections"
+      ],
+      "group": "Drum and bass",
+      "genre": "drum and bass",
+      "length": "4:54"
+    },
+    {
+      "id": "drum-and-bass-full",
+      "kind": "song",
+      "title": "Drum and bass, full (drum and bass), the full song, 5:09",
+      "about": "The shipped drum and bass loop (F minor at 174: the two-step with a drag into the loop's end, a reese under the kicks, Fm9 to Dbmaj7 and Eb on a warm pad, a short plucked motif) made into a DJ's track: 32 bars of intro with no bass, a layer every eight and a silent bar, a long first drop with a crash every sixteen, a breakdown on new chords (Bbm7, Db, Eb, Fm) with a held bass, a build with a snare roll and a riser, the drop, sixteen bars of half time (the snare on three only, the hats still racing), the drop again at full speed, and 32 bars out. Its structure: INTRO 32, DROP 48, BREAK 24, BUILD 8, DROP 2 32, HALF TIME 16, DROP 2 32, OUTRO 32 (5:09). What was pressed: 1. Sitting 1. The list of songs (the key left of 1): Drum and bass, the shipped loop. Laptop, chords page: bar 1 and the loop's own chords typed 1 1 6 7 (Fm, Fm, Db, Eb: what its notes play). THE SCREEN to ARRANGE, PLAY to stop, FROM A LOOP (GENRE guessed: DRUM AND BASS): INTRO 16, DROP 32, BREAK 16, DROP again, OUTRO 16. 2. Two drops. Laptop: the second DROP block, COPY (DROP 2), the old block chosen and REMOVE; the first DROP block, the wheel over its length up to 48. 3. The breakdown. Laptop: the BREAK block, 8 bars longer (24); chords page, bar 1, chords typed 4 6 7 1 (Bbm, Db, Eb, Fm). Studio keyboard: KEYS, CLEAR twice; BASS, CLEAR twice, the note LENGTH up 13 (14 steps), VELOCITY down a notch, a held root on the one of each bar by steps (Bb1, Db2, Eb2, F1), VELOCITY back up. Chord Bar: HOLD, COLOUR to LUSH: its part goes on the empty keys and follows the breakdown's chords, in the song's own Warm pad. 4. The build. Laptop: the first DROP block, COPY, named BUILD (4), the wheel over its length down to 8, LATER once (after the breakdown). Drum machine: SNARE, CLEAR twice, and the roll: GHOST quarters in bar 1 and eighths in bar 2, sixteenths in bar 3, ACCENT sixteenths in bar 4, the second half of bar 4 struck twice a step (REPEAT view, a tap on each). 5. The half time. Laptop: the DROP 2 block, COPY, TYPE the name HALF TIME, the wheel over its length down to 16. Drum machine: KICK, CLEAR twice, the kick on the one of each bar and on the and of two in bar 2; SNARE, CLEAR twice; ACCENT on, the snare on three of each bar; GHOST on, ghosts on the a of four (the e of four in bar 2); GHOST off, a last snare on the very end. 6. The order and the DJ's ends. Laptop: the DROP 2 block, AGAIN, LATER once (after the half time); the INTRO and the OUTRO blocks each tapped to 32 bars. Now: INTRO 32, DROP 48, BREAK 24, BUILD 8, DROP 2 32, HALF TIME 16, DROP 2, OUTRO 32. 7. Sitting 2. The list of songs: Drum and bass, full, as sitting 1 left it. Laptop, ARRANGE, PLAY to stop. The intro: the reese and the crash out all through; bars 1 to 8 the pad alone, LOWS going OUT; bars 9 to 16 the hats and the motif; bars 17 to 24 the snare too; bars 25 to 31 the kick too, HIGHS coming IN; bar 32 the pad alone. The first drop: the crash on bars 1, 17 and 33 only, the motif out in bars 17 to 24. The breakdown: no drums but the hats, no motif; the pad alone for 16 bars, then the held bass and the hats, the echo thrown on its last beat. The build: no kick, reese or crash, the roll in bars 5 to 8, HIGHS IN over them. Drop 2: the crash on bars 1 and 17. The half time: the crash on bar 1. The outro: drums and reese, the drums alone, the hats and the pad under LOWS coming IN, the pad alone at the end.",
+      "audio": [
+        "drum-and-bass-full.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/drum-and-bass/songs/drum-and-bass-full/song.json",
+      "replaces": null,
+      "tags": [
+        "drum-and-bass",
+        "factory",
+        "full song",
+        "studio",
+        "sections"
+      ],
+      "group": "Drum and bass",
+      "genre": "drum and bass",
+      "length": "5:09"
+    }
+  ]
+}

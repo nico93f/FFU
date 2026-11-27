@@ -1,0 +1,6 @@
+tools/shot.sh --realtime --frames 1714 \
+  --input 60:tap=pot/style:3,84:key=4,108:tap=pot/feel:0,132:key=Space,240:key=I,258:key=Z,270:key=Z,282:key=Z,300:key=Equal,312:key=Equal,330:tap=studio_laptop/bar:3,348:key=6,366:wheel=studio_laptop/pad*70,462:tap=lug/groove:0,486:wheel=lug/knob*-12,582:tap=chord_bar/sound:3,606:tap=chord_bar/rhythm:0,624:key=W,642:key=W,738:tap=crank/sound:3,756:tap=crank/shape:0,774:tap=crank/rate:0,792:key=2,810:key=R,828:key=C+,1308:key=C-,1338:key=R,1446:tap=studio_keyboard/track:1,1464:wheel=studio_keyboard/knob:0*-13,1482:tap=studio_keyboard/track:2,1500:wheel=studio_keyboard/knob:0*-2,1596:tap=studio_drums/voice:3,1614:wheel=studio_drums/knob:1*9 \
+  --arg chords-bench=none \
+  --arg chords-go=24:pot,210:laptop,432:lug,552:chord_bar,708:crank,1416:keyboard,1566:drums \
+  --arg chords-save=1704:res://.shots/factory/pot-jungle-170.json \
+  --arg alien-seed=3 res://dev/chords.tscn

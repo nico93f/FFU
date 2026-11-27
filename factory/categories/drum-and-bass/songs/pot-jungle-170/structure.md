@@ -1,6 +1,6 @@
 # Pot jungle, 170: the full song
 
-**A plan, not a song yet** (iteration 7, package F0, 2026-11-27): for package F to press. Nothing in it has been pressed or heard. The loop is `song.json` beside this file and stays as it is. How to read it: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure" (and its paragraph on jungle).
+**The plan F0 wrote** (iteration 7, package F0, 2026-11-27), **pressed by package F** (2026-11-28): the full song is `song.json` beside this file (the loop is `loop.json`), made by `full_session.py`; `notes.md` says how it was judged. Where the song differs from the plan: the first drop keeps FROM A LOOP's lead out in bars 17 to 24; LOWS go out from 0.8; the breakdown ends with the echo thrown on its last beat; the pot's STYLE put its kit on again, so the hat's level was raised again as the loop had it. How to read the plan: `factory/README.md`, "Reading a structure.md"; the genre: `../../knowledge.md`, "Song structure".
 
 | | |
 |---|---|

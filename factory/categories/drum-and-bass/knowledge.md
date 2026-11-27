@@ -1,6 +1,6 @@
 # Drum and bass: how to make it with this game
 
-**Maturity: 2 kept songs** (Night bus, 174, Pot jungle, 170, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 2 kept songs** (Night bus, 174, Pot jungle, 170, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-28, by iteration 7's package F (three full songs pressed from their loops, waiting for the user: "Pressing a full track" in the structure section); before that F0's section on song structure and the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Builds on nothing. Branches that may want folders of their own one day: jungle, liquid, neurofunk, rollers, jump-up, atmospheric (intelligent) drum and bass.
 
@@ -40,7 +40,7 @@ Two-step with ghost snares and eighth hats, a roll into bar 3 or bar 1; a bass o
 
 ## How to make it in this game
 
-Two first sessions, two ways in: `songs/night-bus-174/` (liquid, programmed on the drum machine and the keyboard: the better one) and `songs/pot-jungle-170/` (jungle, the easy instruments only: a sketch). `session.py` in each is every press, `notes.md` the rounds and numbers. Start from Night bus.
+Two first sessions, two ways in: `songs/night-bus-174/` (liquid, programmed on the drum machine and the keyboard: the better one) and `songs/pot-jungle-170/` (jungle, the easy instruments only: a sketch). `session.py` in each is every press of the loop (kept as `loop.json`; `song.json` is now the full song, pressed by `full_session.py`), `notes.md` the rounds and numbers. Start from Night bus.
 
 | Part | Where | What works |
 |---|---|---|
@@ -101,6 +101,20 @@ Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/s
 
 - **Can**: the bass in on the drop's one (a mute per bar), a silent bar before it (every track muted but the pad's), the intro's layers every 8, HIGHS rising as the riser, LOWS for a muffled intro, a switch-up as a section with a new bass pattern, half time as a section with new drums, another BUSY on the Bop Pot for a jungle edit, the breakdown's new chords (the Chord Bar's pad and the Crank follow at once), a roll as a new pattern on a track that carries no backbeat in that section.
 - **Cannot, or not yet**: a break sample, chopping it (wall 2); a roll building in velocity inside one step (REPEAT is flat, wall 3); a riser sound; a silent last beat only (mutes are per bar, unless a section's changes reach the tracks' levels at a beat); a bass written by hand following the breakdown's chords; the rewind as a written move: the laptop's spin-back starts the song from the top when let go (`Deck`), which in a song of sections would jump back to the intro. The plans leave it out.
+
+### Pressing a full track: what worked (package F, 2026-11-28)
+
+All three full songs (`songs/night-bus-174/`, `songs/pot-jungle-170/`, `songs/drum-and-bass-full/`) were pressed from their loops in two sittings each (`full_session.py`; the batch is `auditions/2026-11-28-full-synthwave-dnb/`). What it taught:
+
+- **FROM A LOOP first, then stretch it to the DJ's phrases.** Its drum and bass shape (intro 16, drop 32, break 16, drop, outro 16) becomes the 224-bar track by a tap on the intro's and the outro's length (16 to 32), the break 8 bars longer (24), and new sections made by COPY of the drop (the switch, the build, the half time, the edit), each renamed and given its length with the wheel.
+- **Two drops of different lengths are two sections**: COPY the second drop's block and REMOVE the old one (the section stays, it plays at the first drop), then each has its own length and mutes.
+- **The intro is mutes and two lanes**: the bass muted all 32 bars; the drums in layers every eight (hats, then the snare, then the kick, dragged along their rows); LOWS going OUT over the first eight or sixteen; HIGHS IN over bars 25 to 31; bar 32 everything muted but the pad (a tap on each row's cell). The drop then lands on the one with the reese.
+- **The crash** is one hit on the cymbal in the drop section (and its copies), muted in every bar but the ones that start a phrase (bars 1, 17, 33). With two-bar drums it plays every second bar before the mutes.
+- **The build**: a COPY of the drop, 8 bars, the drums made four bars (LENGTH, BAR 4) if they were two, the snare (or, where the snare carries a break, the clap) cleared and the four-bar roll written (GHOST quarters, GHOST eighths, sixteenths, ACCENT sixteenths with x2 in the last half bar); the kick and bass muted, the roll's track muted in bars 1 to 4 so it is heard in 5 to 8, HIGHS IN over 5 to 8.
+- **The breakdown's new chords** are four keys on the laptop where the parts follow (Night bus, Pot jungle: the pad, the bells, the sub and the lead all move); a by-hand loop needs its keys cleared and the Chord Bar's HOLD on them, and its bass written again.
+- **Half time** is a COPY of the drop with the kick and snare cleared and written again: the kick on the one, the snare on three with ghosts; the hats and the reese unchanged. Fourteen taps.
+- **A jungle edit** is the Bop Pot's BUSY 5 into a copy of the drop (it writes into the section chosen), but its STYLE press puts the kit on again for the whole song (wall 9).
+- **Numbers**, over the whole song: Night bus full 224 bars, 5:09, peak 0.84, -28.2 dBA; Pot jungle full 208 bars, 4:54, peak 0.86, -27.9 dBA; Drum and bass full 224 bars, 5:09, peak 0.81, -27.6 dBA. The breakdowns are quiet (the pad and the top alone for 16 bars); that is the form. Each sitting of pressing is under a minute of the game (a 32-bar grid's mutes are about 300 presses, mostly slides), so a song is two sittings.
 
 ### From a loop: the one-press version
 

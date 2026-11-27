@@ -5,13 +5,18 @@ put on the listening page.
 
     auditions/2026-11-27-factory-synthwave-dnb/make.py --play neon-coast --shots
                     play that song's session in a hidden game window (real
-                    time, about a minute), keep the song it left in its folder
-                    (factory/categories/<category>/songs/<song>/song.json);
+                    time, about a minute), keep the loop it left in its folder
+                    (factory/categories/<category>/songs/<song>/loop.json);
                     --shots keeps pictures in .shots/factory/<song>/
     auditions/2026-11-27-factory-synthwave-dnb/make.py
-                    the rest, from what is kept: each song's presses.json,
-                    presses.input.txt and about.json (from its session.py), and
-                    the batch's songs/<id>.json and batch.json
+                    the rest, from what is kept: each song's loop-presses.json,
+                    loop-presses.input.txt and about.json (from its session.py),
+                    and the batch's songs/<id>.json and batch.json
+
+Since iteration 7's package F these loops are kept as `loop.json` (with
+`loop-presses.json`): each folder's `song.json` is now the full song made from
+the loop (`auditions/2026-11-28-full-synthwave-dnb/make.py`), so this batch
+reads and writes the loop files only.
     tools/audition.sh --render 2026-11-27-factory-synthwave-dnb
 
 Each song lives in its category's folder (docs/song-factory.md, "a folder per
@@ -159,7 +164,7 @@ def command(name: str) -> str:
 def keep(name: str) -> None:
     """The song a session wrote, kept in its folder."""
     song = json.loads((OUT / f"{name}.json").read_text())
-    (folder(name) / "song.json").write_text(song_text(song))
+    (folder(name) / "loop.json").write_text(song_text(song))
 
 
 def write_presses(name: str) -> None:
@@ -168,7 +173,7 @@ def write_presses(name: str) -> None:
     module = load(name)
     here = folder(name)
     data = {
-        "song": "song.json",
+        "song": "loop.json",
         "about": (
             "Every press that made this song, in order, from the studio's empty song. `at` is seconds from the start "
             "of the session (`frame` at 60 a second); `gear` is the instrument the player is at, by the tools' name; "
@@ -181,8 +186,8 @@ def write_presses(name: str) -> None:
         "recipe": recipe(module.LINES),
         "presses": presses(name),
     }
-    (here / "presses.json").write_text(json.dumps(data, indent=1) + "\n")
-    (here / "presses.input.txt").write_text(command(name))
+    (here / "loop-presses.json").write_text(json.dumps(data, indent=1) + "\n")
+    (here / "loop-presses.input.txt").write_text(command(name))
     about_path = here / "about.json"
     about = json.loads(about_path.read_text()) if about_path.exists() else {}
     about.update({"title": module.TITLE, "category": module.CATEGORY, "made": "2026-11-27"})
@@ -281,7 +286,7 @@ def write() -> None:
     songs.mkdir(exist_ok=True)
     for name in SONGS:
         write_presses(name)
-        song = json.loads((folder(name) / "song.json").read_text())
+        song = json.loads((folder(name) / "loop.json").read_text())
         song["audition"] = AUDITION[name]
         (songs / f"{name}.json").write_text(song_text(song))
     master = json.loads((songs / "neon-coast.json").read_text())

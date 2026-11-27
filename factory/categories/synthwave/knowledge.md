@@ -1,6 +1,6 @@
 # Synthwave: how to make it with this game
 
-**Maturity: 1 kept song** (Neon coast, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (Neon coast, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-28, by iteration 7's package F (both full songs pressed from their loops, waiting for the user: "Pressing a full song" in the structure section); before that F0's section on song structure and the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Builds on nothing. Close relatives, if they ever get folders: outrun, dreamwave, darksynth, chillwave, italo disco.
 
@@ -42,7 +42,7 @@ Bar 1 to 4 one chord each (i VI III VII). Kick and gated snare, sixteenth hats; 
 
 ## How to make it in this game
 
-The whole first session is `songs/neon-coast/` (`session.py` is every press, `notes.md` the rounds and numbers). Start from it. What it learned, part by part:
+The whole first session is `songs/neon-coast/` (`session.py` is every press of the loop, kept as `loop.json`; `song.json` there is now the full song, pressed by `full_session.py`; `notes.md` has the rounds and numbers of both). Start from it. What it learned, part by part:
 
 | Part | Where | What works (pressed in Neon coast) |
 |---|---|---|
@@ -99,6 +99,19 @@ Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/s
 
 - **Can**: half and full drums as patterns of their own per section; the held bass and the pump per section; a pre-chorus or a bridge on its own chords, which the Chord Bar's pad and the Crank's arp follow at once; the tom fill on its own track, muted but in a section's last bar; a crash on a chorus's first bar only; LOWS or the master FILTER for the intro and the outro.
 - **Cannot, or not yet**: the toms falling in pitch (wall 6); a last chorus in a new key (a section's chords are the song's key's); the arp and a tune at once (three synth tracks, wall 4); a gated reverb (wall 1); a sax or a guitar; a bass written by hand following a section's new chords (it is written again for the section).
+
+### Pressing a full song: what worked (package F, 2026-11-28)
+
+Both full songs (`songs/neon-coast/`, `songs/synthwave-full/`) were pressed from their loops in two sittings each (`full_session.py`; the batch is `auditions/2026-11-28-full-synthwave-dnb/`). What it taught:
+
+- **Start with FROM A LOOP, then change it.** Its synthwave shape (intro, verse, chorus, break, chorus, outro) is already the right skeleton: the pre-chorus, a second verse, more choruses and a bigger bridge are COPY, AGAIN and LATER on its blocks, and the break becomes the bridge by a name, a length and new chords.
+- **The verse must hold the bass back.** With the loop's pump in the verse as in the chorus, the shipped song ran two and a half minutes at one density (seen in the waveform). Half notes on the roots in the verse (CLEAR the bass in that section, eight notes by steps) make the chorus's pump the lift. Muting the gated clap and the arp in the verse's first half helps too.
+- **Make the verse first, then COPY it** for the pre-chorus: the new section brings the verse's held bass to replace, and typing its chords re-voices the Chord Bar's pad and the Crank's arp at once. Bass by hand is written again per section (four roots, eight notes).
+- **The pre-chorus climbs**: iv VI VII VII (two bars of the VII hanging over the chorus's i), the snare in eighths in its last bar (GHOST, plain, ACCENT for the rise), HIGHS IN over its last two bars as the riser.
+- **A bridge on new chords should be heard clearly.** LOWS held over the pad and the arp alone is a near silence that hides the new harmony (wall 8): leave the first eight bars clear, bring the kick and the hats back on bar 9, everything on bar 13, HIGHS IN over the last two bars, the echo thrown on bar 8's last beat.
+- **The last chorus bigger**: a COPY of the chorus with the kick on two and four added (eight taps: four on the floor over the rock beat). The old block taken out with REMOVE (the section stays, it plays elsewhere).
+- **The shipped song's break on new chords** needs its keys cleared first (the Chord Bar writes only on empty keys), the lead left full (the Crank keeps the song's sound then), LOOP IT on the break while the Crank is turned with REC, and the bass written again (wall 9).
+- **Numbers**: Neon coast full is 120 bars, 4:37, peak 0.93, -27.4 dBA over the whole song (the loop alone -26.3); Synthwave full 112 bars, 4:04, peak 0.83, -28.2 dBA. The quiet sections (intro, bridge, outro) bring the whole song's level down a dB or two against the loop: that is the structure, not a mix change.
 
 ### From a loop: the one-press version
 
