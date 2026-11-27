@@ -23,7 +23,23 @@ The user asked for this on 2026-11-27: "I have a few ideas for future iterations
 - **Touches:** the creature kit (`src/creature/`); the far aliens' compute shader and its MultiMeshes (`src/crowd/shaders/`, `FarAlien`), which draw a second copy of every alien's look; maybe the alien lab (`src/lab/`) for choosing them.
 - **Needs first:** nothing.
 - **Clashes with:** any running package in the creature kit or the crowd.
-- **State:** idea.
+- **The user's answers** (2026-11-27), to how dressed a crowd is, whether items are things, and how rarity shows: "most aliens bare, items physical, rarity shown by finish".
+- **State:** spec written, `docs/specs/09-cosmetics.md` (P1 items on bodies, P2 items as things); not started.
+
+#### User proposal and ideas to kickoff
+
+Wacky randomly generated aliens are already funny and gives a lot of variety, but we need more, I want a game that's funny to even just look at it, so we need to implement "wearable cosmetics", also randomly generated, with increasingly rarity and colors, so for example, a 1% drop cosmetic would be shinny, an 80% cosmetic would be a solid regular color, for rares we can use all the kind of things people love: glowing, with lights, neon, whatever.
+
+Cosmetic items should be wearable by the player or aliens, so in a party we can spawn aliens with all kind of items, and maybe in the future the player can interact with them and get the items somehow so if you notice an alien with a glowing sunglasses and you say oh that's rare I want that, etc...
+
+We need some kind of system store player items, and something like a cupboard with a mirror to wear all your items.
+
+We might grow this feature in the future, for now we need some list of items, and how they change and rarity. We might start with a few and while i get more ideas i can say hey let's add this kind of object, etc.
+
+We probably can take a lot of ideas from things like Fortnite and games like that
+
+And we need a system to just use any item we want or spawn aliens with whenever item we want while we are in our DJ god mode sandbox
+
 
 ### Places that give a feeling of progression
 
