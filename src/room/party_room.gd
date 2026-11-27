@@ -15,6 +15,12 @@ const HALF_WIDTH: float = 14.0
 const HALF_DEPTH: float = 13.0
 const HEIGHT: float = 7.0
 const WALL: float = 0.4
+## How far down the floor is solid, its top at 0. Much deeper than a wall is
+## thick: a light thing that lands fast and spinning (a cone dropped from four
+## metres) can sink a third of a metre into it in one physics step, and the
+## physics engine pushes it out of the nearer side. Of a floor as thin as a
+## wall that was the bottom, and it fell out of the world.
+const GROUND_DEPTH: float = 3.0
 
 ## The DJ stand: against the -Z wall, `STAND_HALF_WIDTH` either side of the
 ## middle and `STAND_DEPTH` deep, its top `STAND_HEIGHT` over the floor.
@@ -213,7 +219,8 @@ func _build_shell() -> void:
 	var width: float = HALF_WIDTH * 2.0
 	var depth: float = HALF_DEPTH * 2.0
 	_place(
-		Shapes.solid_box(Vector3(width, WALL, depth), ground_paint), Vector3(0.0, -WALL / 2.0, 0.0)
+		Shapes.solid_box(Vector3(width, GROUND_DEPTH, depth), ground_paint),
+		Vector3(0.0, -GROUND_DEPTH / 2.0, 0.0)
 	)
 	ceiling = Shapes.solid_box(Vector3(width, WALL, depth), wall)
 	_place(ceiling, Vector3(0.0, HEIGHT + WALL / 2.0, 0.0))

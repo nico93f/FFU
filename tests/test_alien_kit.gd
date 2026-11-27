@@ -1,8 +1,7 @@
 extends TestCase
 ## The kit's description of its own parameters (`CreatureParams`,
 ## `DanceParams`), aliens as the lab holds them (`AlienDesign`), recipes for
-## aliens (`AlienBreed`) and their files (`AlienFiles`). No song is loaded
-## here: this file sorts before `test_music.gd`.
+## aliens (`AlienBreed`) and their files (`AlienFiles`).
 
 const SEEDS: int = 300
 const FINGERPRINTS: String = "res://tests/data/kit_seeds.txt"

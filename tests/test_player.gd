@@ -5,6 +5,9 @@ extends TestCase
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const TIMEOUT_FRAMES: int = 900
+## The same guests every time: with others, now and then one stood just off
+## the door where the first test walks, and held the player up.
+const CROWD_SEED: int = 3
 
 
 func test_the_body_turns_to_where_it_walks_and_steps() -> void:
@@ -16,7 +19,13 @@ func test_the_body_turns_to_where_it_walks_and_steps() -> void:
 		await get_tree().physics_frame
 		stepped = stepped or player.body.foot_lifted(0) or player.body.foot_lifted(1)
 	Input.action_release(Controls.MOVE_RIGHT)
-	check(player.velocity.x > Player.WALK_SPEED * 0.9, "up to speed in two thirds of a second")
+	check(
+		player.velocity.x > Player.WALK_SPEED * 0.9,
+		(
+			"up to speed in two thirds of a second (%s m/s at %s, on the floor %s)"
+			% [player.velocity, player.global_position, player.is_on_floor()]
+		)
+	)
 	near(angle_difference(player.body.rotation.y, -PI / 2.0), 0.0, 0.1, "the body faces +X")
 	check(stepped, "its feet stepped")
 	check(player.body.walk > 0.8, "the body knows it is walking")
@@ -110,6 +119,7 @@ func _start() -> Node3D:
 	Music.load_song(song)
 	Music.set_playing(true)
 	var main: Node3D = MAIN.instantiate()
+	main.alien_seed = CROWD_SEED
 	add_child(main)
 	await get_tree().process_frame
 	await get_tree().physics_frame

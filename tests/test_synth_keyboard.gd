@@ -273,7 +273,7 @@ func test_a_note_played_while_recording_is_written() -> void:
 	_click("record")
 	check(Music.recording, "REC arms recording")
 	_key(KEY_D, true)
-	await get_tree().create_timer(0.15).timeout
+	await wall_seconds(0.15)
 	_key(KEY_D, false)
 	var e3: int = C3 + 4
 	var written: Callable = func() -> bool: return _track.pitch_range() == Vector2i(e3, e3)

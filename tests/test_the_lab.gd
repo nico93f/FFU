@@ -1,8 +1,8 @@
 extends TestCase
 ## The alien lab: that it builds, and that its real controls (pressed with
 ## real mouse events and keys, found by id as `tools/shot.sh` finds them)
-## change the alien and the recipe. (The file's name sorts it after
-## `test_music.gd`: the lab stops the song, and this puts it back.)
+## change the alien and the recipe. (The lab stops the song, and this puts
+## it back.)
 
 const LAB: PackedScene = preload("res://src/lab/lab.tscn")
 const SCRATCH: String = "res://.shots/tests/lab"

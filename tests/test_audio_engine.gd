@@ -451,7 +451,7 @@ func _param(params: Array, name: String) -> Dictionary:
 
 ## Lets Godot mix for a while with nobody reading the engine's state.
 func _mix_for(seconds: float) -> void:
-	await get_tree().create_timer(seconds).timeout
+	await wall_seconds(seconds)
 
 
 func _until_voices(track: int, wanted: int) -> bool:

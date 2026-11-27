@@ -70,8 +70,11 @@ func _beat() -> Song:
 ## Load a song and start it from the top, once the last test's sound is gone.
 ## The sound has to be gone before the song is loaded, not only before it
 ## starts: `Music` measures each track against the loudest it has been since
-## the load, and the tail of the last test's song would count.
-func _start(song: Song) -> void:
+## the load, and the tail of the last test's song would count. `quietly`
+## also waits for the master bus to be quiet, for a test that finds hits
+## there: the reverb of whatever played before rings on after its notes,
+## for a second or more after the song the game starts with.
+func _start(song: Song, quietly: bool = false) -> void:
 	Music.recording = false
 	Music.set_playing(false)
 	Music.set_param("fx", 0.0)
@@ -79,17 +82,38 @@ func _start(song: Song) -> void:
 	Music.load_song(song)
 	Music.set_param("fx", 0.0)
 	await _silence()
+	if quietly:
+		await _quiet()
 	Music.set_playing(true)
 
 
-## Wait until nothing is sounding any more.
+## Wait until nothing is sounding any more, in what the engine has mixed
+## since this was called. Until `Music` has heard a mix begun after it,
+## what it says can be older than what was asked of it: right after the
+## game starts it says nothing is sounding, having heard nothing yet, though
+## the song it starts with is about to; right after a load, it reports the
+## last song's filter. (Tests that run first in their process met both.)
 func _silence() -> void:
+	await _heard_anew()
 	var silent: Callable = func() -> bool:
 		for track: Track in Music.song.tracks:
 			if Music.voices(track.id) > 0 or Music.level(track.id) > 0.0:
 				return false
 		return true
 	await _until(silent)
+
+
+## Wait until `Music` has heard two mixes of the engine since now: the second
+## was begun after this was called, and its blocks read every parameter set
+## before.
+func _heard_anew() -> void:
+	var seen: Array[int] = [Music.frames_heard, 0]
+	var anew: Callable = func() -> bool:
+		if Music.frames_heard != seen[0]:
+			seen[0] = Music.frames_heard
+			seen[1] += 1
+		return seen[1] >= 2
+	await _until(anew)
 
 
 ## The highest level each track shows over some seconds. Stops early once
@@ -148,7 +172,7 @@ func _quiet() -> void:
 	_listen()
 	var deadline: int = Time.get_ticks_msec() + int(TIMEOUT_SECONDS * 2000.0)
 	while Time.get_ticks_msec() < deadline:
-		await get_tree().create_timer(0.1).timeout
+		await wall_seconds(0.1)
 		if _loudest(_capture.get_buffer(_capture.get_frames_available())) < QUIET_LEVEL / 2.0:
 			break
 	_stop_listening()
@@ -158,7 +182,7 @@ func _quiet() -> void:
 ## in frames, each within `HIT_SLACK` frames.
 func _hits_heard(seconds: float) -> Array[int]:
 	_listen()
-	await get_tree().create_timer(seconds).timeout
+	await wall_seconds(seconds)
 	var heard: Array[int] = _onsets(_capture.get_buffer(_capture.get_frames_available()))
 	_stop_listening()
 	return heard
