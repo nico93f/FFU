@@ -209,15 +209,15 @@ func _build_lettering() -> void:
 		var x: float = RACK_X[rack]
 		var outward: float = -1.0 if rack == 0 else 1.0
 		var number: Label3D = _sign(str(rack + 1), 0.92)
-		number.position = Vector3(outward * 1.92, MARQUEE_Y, front)
+		number.position = Vector3(outward * 1.9, MARQUEE_Y, front)
 		add_child(number)
 		numbers.append(number)
-		var state: Label3D = _sign("", 0.24)
-		state.position = Vector3(outward * 0.96, MARQUEE_Y + 0.2, front)
+		var state: Label3D = _sign("", 0.185)
+		state.position = Vector3(outward * 0.93, MARQUEE_Y + 0.18, front)
 		add_child(state)
 		states.append(state)
 		var called: Label3D = _sign("", 0.15)
-		called.position = Vector3(outward * 0.96, MARQUEE_Y - 0.25, front)
+		called.position = Vector3(outward * 0.93, MARQUEE_Y - 0.22, front)
 		add_child(called)
 		names.append(called)
 		# For whoever works it: the rack's word on the deck at its edge.

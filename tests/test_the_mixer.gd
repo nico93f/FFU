@@ -162,8 +162,7 @@ func test_an_instrument_of_the_stage_shows_its_track_and_its_line_is_changed_liv
 	eq(_main.drums_2.tracks(), Music.song.drum_tracks(1), "the second plays the second drums")
 	# Its line changed on it, live: a note written on a step.
 	_gear = second
-	_main.focus(second)
-	await _frames(10)
+	await _focus(second)
 	var free: int = _free_step(second.track)
 	var before: int = Music.song.tracks[second.track].notes.size()
 	_click("step:%d" % (free % Song.STEPS_PER_BAR))
@@ -273,12 +272,15 @@ func _three(bars: int = 1) -> Song:
 	return song
 
 
-func _focus() -> void:
-	_main.focus(_mixer)
-	var view: Vector3 = _mixer.global_transform * _mixer.close_view.from
+## Focus on the mixer (or another instrument), and wait for the camera to
+## get to its view.
+func _focus(on: Instrument = null) -> void:
+	var gear: Instrument = on if on != null else _mixer
+	_main.focus(gear)
+	var view: Vector3 = gear.global_transform * gear.close_view.from
 	var arrived: Callable = func() -> bool:
 		return _main.rig.camera.global_position.distance_to(view) < 0.05
-	check(await _until(arrived), "the camera gets to the mixer's view")
+	check(await _until(arrived), "the camera gets to %s's view" % gear.gear_name)
 
 
 ## Stand in front of the mixer (on the crowd's side), across from `x` in its
