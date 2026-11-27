@@ -360,6 +360,16 @@ See "As built by package E" below.
 - [ ] Playing, it pours each section into the instruments on the bar line, and lights what is playing.
 - [ ] Enough to build a small simple song from cartridges, then play on top and fire the laptop's effects, and watch the party.
 
+### G. Focusing on the shelf (the user's first try of E, 2026-11-27; alongside F)
+
+"We need a focus on the shelf similar to instrument, otherwise is pretty much impossible to grab things from top or bottom, also, we should be able to preview the sounds without putting them in the instrument, maybe just hovering with the mouse or something."
+
+- [ ] Walk up to the shelf and focus on it as on an instrument: a close view of it and the pointer on the cartridges, every board in reach, the top and the bottom.
+- [ ] Hovering a cartridge plays it, without putting it in an instrument, and shows what it is.
+- [ ] Clicking one takes it into the hands; one in the hands can be put back on the shelf from there.
+
+Territory: G has `src/cartridges/` and the shelf's place in `src/studio/`; F has the rack. The user's remark is about the shelf; whether the rack needs the same is F's to judge.
+
 ## As built by package C
 
 The studio is `src/studio/` (`Studio`, `StudioDoor`, `StudioSound`, `StudioSofa`, `StudioMonitor`, `StudioLook`, and `shaders/planks.gdshader`), a second `SongPlayer`, and the instruments pointed at a song player instead of the autoload. Tests: `tests/test_the_studio.gd`. For looking at it: `dev/rave.tscn` gained `rave-view=studio` (out through the glass from behind the sofa) and `rave-view=window` (the studio's front from the party).
