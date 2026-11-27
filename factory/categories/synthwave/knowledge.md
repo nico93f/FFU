@@ -1,6 +1,6 @@
 # Synthwave: how to make it with this game
 
-**Maturity: 0 songs kept** (one tried, waiting for the user). Last changed 2026-11-27, by the first genre agent (validation run).
+**Maturity: 1 kept song** (Neon coast, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Builds on nothing. Close relatives, if they ever get folders: outrun, dreamwave, darksynth, chillwave, italo disco.
 

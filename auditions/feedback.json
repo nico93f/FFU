@@ -1,4 +1,40 @@
 {
+  "2026-11-27-factory-house-techno/back-room-piano": {
+    "at": "2026-11-27T14:33:46-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-factory-house-techno/squelch": {
+    "at": "2026-11-27T14:33:52-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-factory-house-techno/third-shift": {
+    "at": "2026-11-27T14:33:49-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-factory-lofi-boombap-dub/crate-dust": {
+    "at": "2026-11-27T14:33:39-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-factory-lofi-boombap-dub/late-train": {
+    "at": "2026-11-27T14:33:35-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-factory-lofi-boombap-dub/one-drop": {
+    "at": "2026-11-27T14:33:43-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-factory-synthwave-dnb/neon-coast": {
+    "at": "2026-11-27T14:33:18-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-factory-synthwave-dnb/night-bus-174": {
+    "at": "2026-11-27T14:33:25-03:00",
+    "verdict": "keep"
+  },
+  "2026-11-27-factory-synthwave-dnb/pot-jungle-170": {
+    "at": "2026-11-27T14:33:29-03:00",
+    "verdict": "keep"
+  },
   "2026-11-27-instruments/bop-pot": {
     "at": "2026-11-27T10:10:55-03:00",
     "verdict": "keep"

@@ -1,6 +1,6 @@
 # House
 
-**Maturity: 0 kept songs. Last changed 2026-11-27** (the factory's validation run: the first research, and the first song made in the studio).
+**Maturity: 1 kept song** (Back room piano, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 How house is made, in our own words, and how to make it with this game. Part 1 is the genre: tempos, grids, parts and the tricks that make a loop sound like house (patterns only, no melodies taken from records). Part 2 is the game: which instruments, sounds and settings get there, what worked and what did not, from the songs in `songs/`. Read `walls.md` for what the game cannot do yet, and `feedback.md` for what the user said.
 

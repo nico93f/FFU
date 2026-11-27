@@ -1,6 +1,6 @@
 # Techno
 
-**Maturity: 0 kept songs. Last changed 2026-11-27** (the factory's validation run: the first research, and the first song made in the studio).
+**Maturity: 2 kept songs** (Squelch, Third shift, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 How techno is made, in our own words, and how to make it with this game. Part 1 is the genre: tempos, grids, parts and tricks (patterns only, no riffs taken from records). Part 2 is the game: which instruments, sounds and settings get there, what worked and what did not, from the songs in `songs/`. Techno shares its skeleton with house (`../house/knowledge.md`: the grid notation, four on the floor, the pump); read that first if you have not. Read `walls.md` for what the game cannot do yet, and `feedback.md` for what the user said.
 

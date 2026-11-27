@@ -1,6 +1,6 @@
 # Lo-fi hip hop: how to make it with this game
 
-**Maturity: 0 kept songs.** Last changed 2026-11-27, by the genre agent of the factory's validation run (lo-fi, boom bap, dub). One song tried so far, `songs/late-train/`, waiting for the user. Builds on nothing; boom bap (`../boom-bap/`) is its harder, older cousin and shares most of its drums.
+**Maturity: 1 kept song** (Late train, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` (what the game cannot do yet, so you do not lose an hour on it) and the song folders (what was pressed, and what came of it).
 

@@ -1,6 +1,6 @@
 # Boom bap: how to make it with this game
 
-**Maturity: 0 kept songs.** Last changed 2026-11-27, by the genre agent of the factory's validation run (lo-fi, boom bap, dub). One song tried so far, `songs/crate-dust/`, waiting for the user. Lo-fi (`../lofi/`) is its softer, younger cousin: read that folder too, the drums and swing work the same way.
+**Maturity: 1 kept song** (Crate dust, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` and the song folders.
 

@@ -1,6 +1,6 @@
 # Dub: how to make it with this game
 
-**Maturity: 0 kept songs.** Last changed 2026-11-27, by the genre agent of the factory's validation run (lo-fi, boom bap, dub). One song tried so far, `songs/one-drop/`, waiting for the user. Builds on roots reggae (the riddim); there is no reggae folder yet, so the riddim is described here too.
+**Maturity: 1 kept song** (One drop, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` and the song folders.
 
