@@ -106,6 +106,11 @@ func test_a_fader_and_a_mute_through_the_pointer_and_the_keys() -> void:
 	check(Music.get_param(Mixer.strip_param(0, "filter")) < 0.0, "FILTER down: a low-pass")
 	_wheel("echo:2", 3)
 	check(Music.get_param(Mixer.strip_param(2, "echo")) > 0.0, "ECHO up on the first bass")
+	# The laptop's effects are held from the number row here too.
+	Input.action_press(Controls.DECK[4])
+	check(await _until(func() -> bool: return _main.deck.is_held(&"glitch")), "5: the glitch")
+	Input.action_release(Controls.DECK[4])
+	check(await _until(func() -> bool: return not _main.deck.is_held(&"glitch")), "let go")
 	# A new song leaves the mixer as it is.
 	Music.load_song(_song([0, 8]))
 	check(Music.get_param(Mixer.strip_param(0, "filter")) < 0.0, "the filter stays where it is")
@@ -131,6 +136,7 @@ func test_the_cued_rack_is_built_and_the_switch_lands_on_the_phrase_line_and_at_
 	eq(_started[-1].y, due, "on that phrase line")
 	eq(Music.song.section, cued, "its section plays")
 	eq(_track(&"bass").notes.size(), _part(BASS, &"bass"), "and the bass is heard")
+	eq(_track(&"bass").patch, bass.cartridge.parts[&"bass"].patch, "with its own sound")
 	# NOW: at once, without waiting for the line.
 	_click("lands")
 	check(_racks.lands_now, "NOW")
@@ -139,6 +145,7 @@ func test_the_cued_rack_is_built_and_the_switch_lands_on_the_phrase_line_and_at_
 	check(await _until_heard(func() -> bool: return _racks.playing() == 0), "back to rack 1")
 	check(_started[-1].y <= asked + 1, "at once, not on the phrase line")
 	eq(_track(&"bass").notes.size(), 0, "without the bass")
+	eq(_track(&"bass").patch, "", "and the song's own sound back on the bass")
 
 
 func test_an_instrument_of_the_stage_shows_its_track_and_its_line_is_changed_live() -> void:
@@ -183,7 +190,9 @@ func test_a_loaded_song_fills_both_racks_and_plays_through_by_itself_to_the_next
 	eq(_racks.playing(), 1, "in rack 2")
 	eq(_racks.name_of(0), "C", "and rack 1 takes the one after")
 	check(await _until_heard(func() -> bool: return not ended.is_empty()), "it ends")
-	eq(ended[0], "Three", "this one")
+	# (The mixer hears the end first and loads the next: the name heard here
+	# is already the next song's.)
+	eq(ended.size(), 1, "once")
 	check(
 		await _until(func() -> bool: return Music.song.name != "Three"),
 		"and the party goes on to the next song of the list"

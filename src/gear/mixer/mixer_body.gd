@@ -58,8 +58,8 @@ const SWITCH_TRAVEL: float = 0.34
 const METER_STEPS: int = 6
 ## The sign over the desk, for the runway: its middle, how big it is, and
 ## how far it stands out over the crowd's edge.
-const MARQUEE_Y: float = 3.05
-const MARQUEE: Vector2 = Vector2(4.3, 0.86)
+const MARQUEE_Y: float = 2.85
+const MARQUEE: Vector2 = Vector2(4.4, 1.3)
 const MARQUEE_Z: float = -DEPTH / 2.0 + 0.03
 ## The windows on the face, a track each under each rack.
 const WINDOW: Vector3 = Vector3(0.15, 0.32, 0.012)
@@ -100,6 +100,10 @@ var _frames: Array[PackedInt32Array] = []
 var _windows: Array[PackedInt32Array] = []
 var _cables: PackedInt32Array = PackedInt32Array()
 var _wall_heights: PackedFloat32Array = PackedFloat32Array()
+## When a cartridge last went into each mouth (`flash`), and when a rack
+## last came in: flashes, as `Time.get_ticks_msec`.
+var _went_in: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
+var _switched_at: int = -100000
 
 
 func _init(of: Mixer) -> void:
@@ -204,16 +208,16 @@ func _build_lettering() -> void:
 	for rack: int in 2:
 		var x: float = RACK_X[rack]
 		var outward: float = -1.0 if rack == 0 else 1.0
-		var number: Label3D = _sign(str(rack + 1), 0.56)
-		number.position = Vector3(outward * 1.78, MARQUEE_Y, front)
+		var number: Label3D = _sign(str(rack + 1), 0.92)
+		number.position = Vector3(outward * 1.92, MARQUEE_Y, front)
 		add_child(number)
 		numbers.append(number)
-		var state: Label3D = _sign("", 0.2)
-		state.position = Vector3(x - outward * 0.32, MARQUEE_Y + 0.13, front)
+		var state: Label3D = _sign("", 0.24)
+		state.position = Vector3(outward * 0.96, MARQUEE_Y + 0.2, front)
 		add_child(state)
 		states.append(state)
-		var called: Label3D = _sign("", 0.12)
-		called.position = Vector3(x - outward * 0.32, MARQUEE_Y - 0.19, front)
+		var called: Label3D = _sign("", 0.15)
+		called.position = Vector3(outward * 0.96, MARQUEE_Y - 0.25, front)
 		add_child(called)
 		names.append(called)
 		# For whoever works it: the rack's word on the deck at its edge.
@@ -307,9 +311,9 @@ func _build_lights() -> void:
 		var frame: PackedInt32Array = PackedInt32Array()
 		var middle: float = signf(RACK_X[rack]) * 1.3
 		for y: float in [MARQUEE_Y + MARQUEE.y / 2.0 - 0.03, MARQUEE_Y - MARQUEE.y / 2.0 + 0.03]:
-			frame.append(_add(Vector3(middle, y, MARQUEE_Z - 0.03), Vector3(1.66, 0.04, 0.014)))
+			frame.append(_add(Vector3(middle, y, MARQUEE_Z - 0.03), Vector3(1.66, 0.06, 0.014)))
 		for x: float in [middle - 0.83, middle + 0.83]:
-			var side: Vector3 = Vector3(0.04, MARQUEE.y - 0.06, 0.014)
+			var side: Vector3 = Vector3(0.06, MARQUEE.y - 0.06, 0.014)
 			frame.append(_add(Vector3(x, MARQUEE_Y, MARQUEE_Z - 0.03), side))
 		_frames.append(frame)
 		var windows: PackedInt32Array = PackedInt32Array()
@@ -377,13 +381,35 @@ func _glow(index: int, color: Color, glow: float) -> void:
 	_lights.set_instance_color(index, wanted)
 
 
+## A cartridge went into a mouth: its window, its cable to its instrument
+## and its rack's frame flash white.
+func flash(rack: int, strip: int) -> void:
+	_went_in[rack][strip] = Time.get_ticks_msec()
+
+
+## A rack came in: the sign flashes.
+func flash_switch() -> void:
+	_switched_at = Time.get_ticks_msec()
+
+
+## How much is left of a flash that began at `since`, 1 to 0 over `length`
+## milliseconds.
+static func _fade(now: int, since: int, length: float) -> float:
+	return clampf(1.0 - (now - since) / length, 0.0, 1.0)
+
+
 ## Light everything from the racks and the song: called by the mixer once a
 ## frame.
 func light_up(racks: MixerRacks, delta: float) -> void:
 	if _lights == null:
 		return
+	if _went_in[0].is_empty():
+		for rack: int in 2:
+			_went_in[rack].resize(8)
+			_went_in[rack].fill(-100000)
 	var music: SongPlayer = mixer.music
 	var now: int = Time.get_ticks_msec()
+	var switch_flash: float = _fade(now, _switched_at, 700.0)
 	var beat: float = 1.0 - music.beat_phase
 	var playing: int = racks.playing()
 	var blink: bool = racks.queued >= 0 and racks.bars_to_switch() == 0 and (now / 120) % 2 == 0
@@ -397,8 +423,14 @@ func light_up(racks: MixerRacks, delta: float) -> void:
 			glow = 3.0
 		_glow(_plates[rack], tint, glow * 0.3)
 		_glow(_edges[rack], tint, glow * 1.6)
+		# A rack the player has taken over is framed in their colour.
+		var frame_tint: Color = YOURS if racks.yours[rack] and racks.queued != rack else tint
+		var slammed: float = 0.0
+		for strip: int in 8:
+			slammed = maxf(slammed, _fade(now, _went_in[rack][strip], 500.0))
+		var hot: float = maxf(slammed, switch_flash if rack == playing else 0.0)
 		for bar: int in _frames[rack]:
-			_glow(bar, tint, glow * 1.4)
+			_glow(bar, frame_tint.lerp(Color.WHITE, hot), glow * 1.6 + hot * 4.0)
 		for strip: int in 8:
 			_light_brick(racks, rack, strip, lit)
 			_light_window(racks, rack, strip, lit)
@@ -406,7 +438,7 @@ func light_up(racks: MixerRacks, delta: float) -> void:
 	var bar: int = music.bar_count - racks.came_in
 	var phrase_bar: int = posmod(bar, racks.phrase) * MixerRacks.PHRASE / racks.phrase
 	for strip: int in 8:
-		var tracks: Array[int] = music.song.strip_tracks(strip)
+		var tracks: Array[int] = racks.tracks_of(strip)
 		var level: float = 0.0
 		for track: int in tracks:
 			level = maxf(level, music.track_level(track))
@@ -445,11 +477,15 @@ func light_up(racks: MixerRacks, delta: float) -> void:
 		_glow(_phrase_ledge[strip], phrase_tint, phrase_glow)
 	for index: int in _cables.size():
 		var strip: int = index
-		var tracks: Array[int] = music.song.strip_tracks(strip)
+		var tracks: Array[int] = racks.tracks_of(strip)
 		var level: float = 0.0
 		for track: int in tracks:
 			level = maxf(level, music.track_level(track))
-		_glow(_cables[index], music.song.tracks[tracks[0]].color, 0.5 + level * 2.5)
+		var slammed: float = 0.0
+		for rack: int in 2:
+			slammed = maxf(slammed, _fade(now, _went_in[rack][strip], 900.0))
+		var cable: Color = music.song.tracks[tracks[0]].color.lerp(Color.WHITE, slammed)
+		_glow(_cables[index], cable, 0.5 + level * 2.5 + slammed * 5.0)
 	switch_cap.light(racks, now)
 
 
@@ -468,19 +504,19 @@ func _light_brick(racks: MixerRacks, rack: int, strip: int, lit: bool) -> void:
 		_lights.set_instance_transform(index, wanted)
 	if not shows:
 		return
-	var tracks: Array[int] = mixer.music.song.strip_tracks(strip)
+	var tracks: Array[int] = racks.tracks_of(strip)
 	var color: Color = mixer.music.song.tracks[tracks[0]].color
 	var level: float = 0.0
 	if lit:
 		for track: int in tracks:
 			level = maxf(level, mixer.music.track_level(track))
-	_glow(index, color, (0.3 + level * 1.1) if lit else 0.12)
+	_glow(index, color, (0.16 + level * 0.8) if lit else 0.07)
 
 
 ## A window on the face: a track of a rack, in its colour, jumping with it
 ## while that rack plays; faint while it is cued; dark with nothing in it.
 func _light_window(racks: MixerRacks, rack: int, strip: int, lit: bool) -> void:
-	var tracks: Array[int] = mixer.music.song.strip_tracks(strip)
+	var tracks: Array[int] = racks.tracks_of(strip)
 	var color: Color = mixer.music.song.tracks[tracks[0]].color
 	var there: bool = racks.has_notes(rack, strip) or mixer.mouths[rack][strip].docked != null
 	if not there:
@@ -490,7 +526,9 @@ func _light_window(racks: MixerRacks, rack: int, strip: int, lit: bool) -> void:
 	if lit:
 		for track: int in tracks:
 			level = maxf(level, mixer.music.track_level(track))
-	_glow(_windows[rack][strip], color, (0.5 + level * 2.6) if lit else 0.22)
+	var slammed: float = _fade(Time.get_ticks_msec(), _went_in[rack][strip], 500.0)
+	var shown: Color = color.lerp(Color.WHITE, slammed)
+	_glow(_windows[rack][strip], shown, ((0.5 + level * 2.6) if lit else 0.22) + slammed * 4.0)
 
 
 func _letter(racks: MixerRacks, rack: int, playing: int) -> void:
@@ -509,8 +547,6 @@ func _letter(racks: MixerRacks, rack: int, playing: int) -> void:
 	else:
 		state = "NEXT"
 		tint = CUED
-	if racks.yours[rack]:
-		called = "%s  YOURS" % called
 	var glow: float = 2.2 if rack == playing else 1.3
 	var hot: Color = Color(tint.r * glow, tint.g * glow, tint.b * glow)
 	if states[rack].text != state:

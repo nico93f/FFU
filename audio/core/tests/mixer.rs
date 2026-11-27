@@ -51,7 +51,11 @@ fn groove(controls: &Controls, set_of: usize) {
             controls.set_step_notes(at + BASS, step, &[Note::new(33, 100, 2)]);
         }
     }
-    controls.set_step_notes(at + KEYS, 0, &[Note::new(60, 90, 12), Note::new(64, 90, 12)]);
+    controls.set_step_notes(
+        at + KEYS,
+        0,
+        &[Note::new(60, 90, 12), Note::new(64, 90, 12)],
+    );
     for track in at..at + SET {
         set_track(controls, track, "reverb", 0.0);
         set_track(controls, track, "echo", 0.0);

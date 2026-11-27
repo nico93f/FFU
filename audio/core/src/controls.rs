@@ -719,7 +719,10 @@ impl Controls {
         }
         // The stage mixer's strips are the mixer's, not the song's: a new
         // song leaves its faders where they are.
-        for param in GlobalParam::ALL.iter().filter(|param| param.spec().group != "strip") {
+        for param in GlobalParam::ALL
+            .iter()
+            .filter(|param| param.spec().group != "strip")
+        {
             self.set_global(*param, param.spec().default);
         }
         for (track, info) in TRACK_TABLE.iter().enumerate() {
@@ -1954,7 +1957,12 @@ mod tests {
         controls.set_playing(true);
         controls.reset();
         for param in GlobalParam::ALL {
-            assert_eq!(controls.global(*param), fresh.global(*param));
+            // The stage mixer's strips are the mixer's: a new song leaves them.
+            if param.spec().group == "strip" {
+                assert_eq!(controls.global(*param), param.spec().max);
+            } else {
+                assert_eq!(controls.global(*param), fresh.global(*param));
+            }
         }
         for (track, info) in TRACK_TABLE.iter().enumerate() {
             for param in 0..info.kind.specs().len() {

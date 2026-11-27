@@ -81,7 +81,7 @@ func _init(plays: SongPlayer = null) -> void:
 	stand_at = Vector3(0.0, 0.0, MixerBody.LEDGE.end.y + 0.42)
 	exit_at = Vector3(0.0, 0.0, MixerBody.LEDGE.end.y + 0.95)
 	# From behind the player: the whole desk, and the party beyond it.
-	close_view = View.new(Vector3(0.0, 2.15, 2.25), Vector3(0.0, 0.78, -0.35), 60.0, 0.7)
+	close_view = View.new(Vector3(0.0, 1.98, 1.72), Vector3(0.0, 0.86, -0.3), 58.0, 0.7)
 	room_view = View.new(Vector3(0.0, 2.2, 1.5), Vector3(0.0, 0.4, -12.0), 72.0, 0.0)
 	racks = MixerRacks.new(music)
 	add_child(racks)
@@ -119,6 +119,7 @@ func _ready() -> void:
 	music.song_ended.connect(_on_song_ended)
 	racks.refilled.connect(_on_refilled)
 	racks.emptied.connect(_on_emptied)
+	racks.switched.connect(func(_rack: int) -> void: body.flash_switch())
 	_lay_cables()
 
 
@@ -236,6 +237,27 @@ func sending(thing: CartridgeThing) -> MixerMouth:
 ## The mouth of a track in a rack.
 func mouth(rack: int, strip: int) -> MixerMouth:
 	return mouths[rack][strip]
+
+
+## Fill both racks with found cartridges off the shelf (for looking at it
+## and hearing it; the game starts with the song's racks): rack 1 a house
+## groove of drums, bass and keys, rack 2 other drums and bass, more keys on
+## the second keyboard and a lead.
+func fill_demo(things: Cartridges) -> void:
+	var demo: Array[Array] = [
+		[0, 0, "Four to the floor"],
+		[0, 2, "Organ donor"],
+		[0, 4, "Night drive Rhodes"],
+		[1, 0, "Garage skip"],
+		[1, 2, "Offbeat sub"],
+		[1, 5, "Chord memory stabs"],
+		[1, 6, "Marimba steps"],
+	]
+	for entry: Array in demo:
+		for thing: CartridgeThing in things.named(entry[2]):
+			if thing.slot == null and not thing.held:
+				mouths[entry[0]][entry[1]].insert(thing)
+				break
 
 
 ## The strip parameter of a track by its last word: `fader`, `mute`,
@@ -458,6 +480,7 @@ func _on_went_in(thing: CartridgeThing) -> void:
 	var into: MixerMouth = thing.slot as MixerMouth
 	if into == null or thing.cartridge == null:
 		return
+	body.flash(into.rack, into.strip)
 	racks.put_in(into.rack, into.strip, thing.cartridge)
 
 

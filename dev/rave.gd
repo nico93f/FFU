@@ -96,6 +96,8 @@ extends Node
 ##   `tools/render.sh`). `rave-cartridges=no-new-keyboards` takes the
 ##   party's bass and lead keyboards away, `rave-cartridges=no-slots` hides
 ##   every slot: for measuring what those cost.
+## - `rave-mixer=demo`: the stage's mixer holds found cartridges in both
+##   racks (`Mixer.fill_demo`); `rave-switch=FRAME` presses its SWITCH then.
 ## - `rave-rack=demo`: the rack holds a small song of found cartridges
 ##   (`Rack.fill_demo`); `rave-rack=play` holds it and plays it from the top;
 ##   `rave-rack=play:3` from section 4; `rave-rack=none` takes the rack away
@@ -146,7 +148,7 @@ const VIEWS: Dictionary[String, Array] = {
 	"run": [Vector3(0.0, 4.0, 12.2), Vector3(0.0, 1.0, -14.0)],
 	"rack": [Vector3(-8.6, 2.9, -19.2), Vector3(-9.9, 2.75, -23.5)],
 	"rackfloor": [Vector3(-3.0, 2.3, -9.0), Vector3(-9.9, 3.1, -23.5)],
-	"mixer": [Vector3(0.0, 3.0, -9.0), Vector3(0.0, 1.7, -17.6)],
+	"mixer": [Vector3(0.0, 2.6, -8.0), Vector3(0.0, 2.7, -17.6)],
 	"desk": [Vector3(0.0, 3.5, -20.6), Vector3(0.0, 1.9, -17.2)],
 	"eight": [Vector3(0.0, 7.5, -8.5), Vector3(0.0, 1.0, -19.0)],
 }
@@ -315,6 +317,10 @@ func _ready() -> void:
 				_cues.append([2, "rave-cartridges", value, 0.0])
 			"rave-rack":
 				_cues.append([3, "rave-rack", value, 0.0])
+			"rave-mixer":
+				_cues.append([3, "rave-mixer", value, 0.0])
+			"rave-switch":
+				_cues.append([int(value), "rave-switch", value, 0.0])
 			"rave-rack-song":
 				_cues.append([5, "rave-rack-song", value, 0.0])
 			"rave-pot":
@@ -382,6 +388,11 @@ func _process(_delta: float) -> void:
 				_cartridges_for_measuring(cue[2])
 			"rave-rack":
 				_rack(cue[2])
+			"rave-mixer":
+				var mixer: Mixer = _game.get("mixer") as Mixer
+				mixer.fill_demo(_game.get("cartridges") as Cartridges)
+			"rave-switch":
+				(_game.get("mixer") as Mixer).racks.switch()
 			"rave-pot":
 				(_game.get("studio") as Studio).pot.visible = cue[2] != "hidden"
 			"rave-rack-song":

@@ -87,6 +87,7 @@ var lands_at: int = -1
 ## count from here.
 var came_in: int = 0
 
+var _strip_tracks: Array[Array] = []
 ## The engine has been asked for the queued switch.
 var _asked: bool = false
 var _playing_entry: int = -1
@@ -184,10 +185,19 @@ func has_notes(rack: int, strip: int) -> bool:
 	if section < 0:
 		return false
 	var patterns: Array[TrackPattern] = music.song.sections[section].patterns
-	for track: int in music.song.strip_tracks(strip):
+	for track: int in tracks_of(strip):
 		if not patterns[track].is_empty():
 			return true
 	return false
+
+
+## The tracks a mixer track plays through (the same in every song: the
+## engine's), kept.
+func tracks_of(strip: int) -> Array[int]:
+	if _strip_tracks.is_empty():
+		for each: int in KINDS.size():
+			_strip_tracks.append(music.song.strip_tracks(each))
+	return _strip_tracks[strip]
 
 
 ## How many bars until the queued switch lands (0 in its last bar), or -1.
