@@ -20,15 +20,42 @@ Where it came from: `docs/parallel-work.md`, "Demo songs, always being made", an
 2. **Then it stops**, while the game grows (engine, instruments, samples, sounds), with that list among its inputs.
 3. **Later: hundreds of songs** in every kind of genre, with the full machinery below (recipes, the autopilot, tutorials, its own lead session).
 
-## How a song gets made: a genre agent
+## The factory grows its own knowledge: a folder per category
 
-> "i love the idea of specialized agents doing research on well stablished genres on demand, and look at our game and say, ok how i will build a song like this with this tool, and actually think about it, and the output is an infinite replayable song, if it's good nice we keep it, if not we discard it, tweak the agent or whatever or just try again and see if a different agent with a bit of different research and some feedback from me can make a better song, and so on iterate until we have something good or not, that's finme too"
+The user pushed back on a flat book of formulas (2026-11-27):
 
-1. **Research** the genre, as it is really made: structure, tempo, drums, bass, chords, leads, sounds, the tricks that make it that genre. Written down in our own words as a formula sheet (`factory/formulas/<genre>.md`).
-2. **Look at the game** and think: how would I build this with these instruments, these sounds, this engine? Write the plan before pressing anything.
-3. **Build it** by playing the instruments (presses, never notes set by hand), render, measure, iterate.
-4. **Output: a song that replays for ever**, its presses kept, on the listening page; and a report of the walls it hit (`factory/walls/<genre>.md`).
-5. **The user keeps or throws it.** A kept song joins the game's list of songs. One thrown or to improve goes to another try, with the user's feedback, the previous research and notes, and maybe a different agent or brief, until it is good, or not, which is fine too.
+> "Using the factory should grow it's own DB, so one folder per genre or any kind of category really, it could be: house, drum & bass, chill lofi or it could be something like the beatles, or something like this specific song, etc."
+
+> "So the agent working in a song, makes their own research, read research made by previous agents and update it if necessary, etc, makes a song and handed to me to hear it, i react by liking it or not, some feedback and the agent works, I either accept or reject the song and it's added or not to the library"
+
+> "So just me using the project will add folder and grow it own internal DB on how to make songs so other agents can have an easier time doing them, and I can infinitely make new songs and improve the project itself"
+
+> "Not every song should update the project base knowledge tho, once a genre is well made like house i assume once i have 10 good songs, we can make 100 good songs without new knowledge etc"
+
+And earlier, on the agents: "i love the idea of specialized agents doing research on well stablished genres on demand, and look at our game and say, ok how i will build a song like this with this tool, and actually think about it, and the output is an infinite replayable song, if it's good nice we keep it, if not we discard it, tweak the agent or whatever or just try again and see if a different agent with a bit of different research and some feedback from me can make a better song, and so on iterate until we have something good or not, that's finme too"
+
+**A category is anything a song can be asked to be like**: a genre (house, drum and bass), a mood or a scene (chill lo-fi for a rainy morning), a band's style ("something like the Beatles"), one specific song. Each is a folder, `factory/categories/<category>/`, made the first time a song is asked for in it:
+
+| In the folder | What it holds |
+|---|---|
+| `knowledge.md` | How to make songs in this category with this game: the research (in our own words, formulas and patterns, never copied melodies), what worked, what the user liked and did not, the sounds and settings that suit it. At its top: how mature it is (how many kept songs) and when it last changed. |
+| `feedback.md` | Every reaction of the user to a song in this category, word for word and dated, with the song it was about. |
+| `walls.md` | What the game lacked or made awkward for this category, most important first: for the game's lead. |
+| `songs/<song>/` | One folder per song tried: its plan, its presses, the song file, its notes, the user's verdict (kept, or thrown and why). Kept ones are the category's library. |
+
+A category may build on another (deep house on house): its `knowledge.md` says so, and an agent reads both.
+
+**How a song gets made:**
+
+1. **Read** the category's folder, if it exists: its knowledge, the user's feedback, the songs kept and thrown and why. And any category it builds on.
+2. **Research** only where the knowledge is thin or something new is asked; add to `knowledge.md` what was learned. A mature category (about ten songs the user kept) is read, not rewritten: new knowledge goes in only when a song teaches something new.
+3. **Look at the game and plan**: how would I build this with these instruments, these sounds, this engine? The plan is written before anything is pressed.
+4. **Build it** by playing the instruments (presses, never notes set by hand), render, measure, iterate. The output is a song that replays for ever.
+5. **Hand it to the user** on the listening page. Their reaction (keep, improve, throw, and a note) goes into `feedback.md` word for word.
+6. **Improve**: the agent works on it from the feedback, as many rounds as it takes; or another agent tries, with the folder as its memory, which is the point of the folder.
+7. **Kept**: the song joins the category's library and the game's list of songs. **Thrown**: its folder stays, with why, so the next agent does not repeat it.
+
+So using the factory grows it: every song asked for adds to a category, and every category makes the next song easier.
 
 ## How the two projects feed each other
 
@@ -61,7 +88,7 @@ So the game records what the player does in the studio as a recipe, the same for
 
 ## What the factory is made of
 
-1. **A book of formulas.** Researched and written down in our own words: song structures by genre (intro, build, drop, breakdown, outro), chord progressions, drum and bass patterns, how leads move, which sounds sit together, arrangement tricks, what makes a section feel like a lift. Formulas and patterns only, never copied melodies. Famous bands as references, under parody names in the game ("The Bugs").
+1. **Its own knowledge, a folder per category** (above): genres, moods, a band's style, one song. Formulas and patterns in our own words, never copied melodies. Famous bands as references, under parody names in the game ("The Bugs").
 2. **Recipes**, made in batches around a theme (a new instrument, a sound pack, a genre, a formula), about ten a batch.
 3. **Its own quality loop.** Agents cannot hear: each song is checked against its formula, its levels and its spectrogram, then lands on the listening page, where the user's keep, improve or throw teaches the factory which formulas work.
 4. **The wishlist** for the game.
