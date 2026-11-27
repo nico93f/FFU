@@ -84,8 +84,13 @@ func test_at_the_booth_the_body_sits_on_the_stool() -> void:
 	near(seated - standing, rise, 0.06, "its hips are on the stool")
 	check(player.body.hand_position(0).y > 0.9, "and its hands are up on the groovebox")
 	main.stand_up()
-	for frame: int in 60:
-		await get_tree().physics_frame
+	# The body stands up over its own drawn frames, and a busy machine draws
+	# fewer of them for each physics frame: wait for it to be up, by the
+	# wall's clock, not for a number of frames.
+	for wait: int in 60:
+		await wall_seconds(0.05)
+		if not player.body.seated and absf(player.body.crown().y - standing) < 0.04:
+			break
 	check(not player.body.seated, "standing again")
 	near(player.body.crown().y, standing, 0.04, "at its own height")
 

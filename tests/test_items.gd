@@ -16,10 +16,12 @@ const FRAME: float = 1.0 / 60.0
 var _main: Node3D
 
 
+## Each seed: what it wears by the plain odds, and at the party.
 func test_every_seed_wears_what_it_wore_when_items_came_in() -> void:
 	var lines: PackedStringArray = PackedStringArray()
+	var party: ItemRanges = ItemRanges.party()
 	for seed: int in range(SEEDS) + [4242, 99991, 123456, 777777, 1000003]:
-		lines.append("%d %s" % [seed, _fingerprint(seed)])
+		lines.append("%d %s %s" % [seed, _fingerprint(seed), _fingerprint(seed, party)])
 	if OS.get_environment(RECORD) == "1":
 		var file: FileAccess = FileAccess.open(FINGERPRINTS, FileAccess.WRITE)
 		file.store_string("\n".join(lines) + "\n")
@@ -99,6 +101,55 @@ func test_items_come_by_the_odds() -> void:
 	eq(finishes.size(), Item.Finish.size(), "and every finish")
 	eq(doubled, 0, "the maker never puts two things in one place")
 	check(items > wearing, "now and then more than one thing (%d on %d)" % [items, wearing])
+
+
+func test_at_the_party_nearly_everybody_is_dressed() -> void:
+	var party: ItemRanges = ItemRanges.party()
+	var wearing: int = 0
+	var items: int = 0
+	var rare: int = 0
+	var several: int = 0
+	var doubled: int = 0
+	for seed: int in ODDS_SEEDS:
+		var worn: Array[Item] = ItemMaker.random(seed, party)
+		if worn.is_empty():
+			continue
+		wearing += 1
+		items += worn.size()
+		several += 1 if worn.size() >= 2 else 0
+		var slots: Dictionary = {}
+		for item: Item in worn:
+			rare += 1 if item.finish >= Item.Finish.SHINY else 0
+			doubled += 1 if slots.has(item.slot()) else 0
+			slots[item.slot()] = true
+	var share: float = wearing / float(ODDS_SEEDS)
+	check(share > 0.88 and share < 0.92, "nine in ten are dressed (%.3f)" % share)
+	var each: float = items / float(wearing)
+	check(each > 1.9 and each < 2.4, "in two things or so each (%.2f)" % each)
+	check(several > wearing * 0.65, "most in two or more (%d of %d)" % [several, wearing])
+	eq(doubled, 0, "never two in one place")
+	var per_item: float = rare / float(items)
+	check(per_item > 0.03 and per_item < 0.05, "a rare finish as rare per thing (%.3f)" % per_item)
+	# And the room's crowd, and whoever drops in, are dressed so.
+	_main = MAIN.instantiate()
+	_main.alien_seed = 3
+	add_child(_main)
+	var crowd: Crowd = _main.room.crowd
+	var dressed: int = 0
+	for alien: Alien in crowd.aliens:
+		dressed += 0 if Item.worn_of(alien.recipe.worn).is_empty() else 1
+	check(
+		dressed >= crowd.aliens.size() * 0.75,
+		"most of the party's guests wear something (%d of %d)" % [dressed, crowd.aliens.size()]
+	)
+	var guest: Alien = crowd.invite(Vector3(0.0, 2.0, 4.0))
+	var expected: Array[Item] = ItemMaker.random(guest.recipe.seed, party)
+	eq(guest.recipe.worn.size(), expected.size(), "a guest dropped in is dressed for the party")
+	_main.free()
+	_main = null
+	var elsewhere: Alien = Alien.new(3)
+	eq(elsewhere.recipe.worn.size(), ItemMaker.random(3).size(), "elsewhere, the plain odds")
+	elsewhere.free()
 
 
 func test_every_item_fits_every_kind_of_body() -> void:
@@ -310,8 +361,8 @@ func _worn_parts(creature: Creature) -> Array[GeometryInstance3D]:
 	return found
 
 
-func _fingerprint(seed: int) -> String:
+func _fingerprint(seed: int, ranges: ItemRanges = null) -> String:
 	var worn: Array = []
-	for item: Item in Item.worn_of(ItemMaker.random(seed)):
+	for item: Item in Item.worn_of(ItemMaker.random(seed, ranges)):
 		worn.append(item.to_dict())
 	return var_to_str(worn).md5_text()

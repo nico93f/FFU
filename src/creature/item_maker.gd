@@ -7,20 +7,23 @@ extends RefCounted
 ## it always had, bare or dressed, and changing these odds never changes a
 ## body. The same seed and the same ranges give the same items.
 ##
-## For pictures and trying things, the command line can dress a whole crowd
-## (only where no ranges of its own are given):
+## Where an alien is decides the odds: whoever makes it hands them in
+## (`ranges`). With none, the plain odds (`ItemRanges.new()`, one in five);
+## the party's crowd hands in `ItemRanges.party()` (`Crowd.dress`).
+##
+## For pictures and trying things, the command line changes whatever odds a
+## place uses:
 ## - `--items=all` everybody wears something; `--items=none` nobody does;
-## - `--item-kind=CROWN` whatever is worn is that;
+## - `--item-kind=CROWN` whatever is worn is that (one thing each);
 ## - `--item-finish=GLOWING` whatever is worn is finished so.
 ## In a screenshot run: `tools/shot.sh --arg items=all --arg item-finish=neon`.
 
-static var _from_command_line: ItemRanges = null
+static var _command_line: Dictionary = {}
 static var _read_command_line: bool = false
 
 
 static func random(seed: int, ranges: ItemRanges = null) -> Array[Item]:
-	if ranges == null:
-		ranges = _default_ranges()
+	ranges = _as_the_command_line_says(ranges if ranges != null else ItemRanges.new())
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	# Its own stream: another multiplier and offset than the body's.
 	rng.seed = seed * 2246822519 + 3266489917
@@ -92,18 +95,24 @@ static func _dress(
 	return item
 
 
-## The kit's own ranges, or what the command line made of them.
-static func _default_ranges() -> ItemRanges:
+## These odds as they are, or a copy changed by `--items=`, `--item-kind=`
+## and `--item-finish=` if the command line gives any.
+static func _as_the_command_line_says(ranges: ItemRanges) -> ItemRanges:
 	if not _read_command_line:
 		_read_command_line = true
-		_from_command_line = _ranges_from(OS.get_cmdline_user_args())
-	return _from_command_line if _from_command_line != null else ItemRanges.new()
+		_command_line = _read_from(OS.get_cmdline_user_args())
+	if _command_line.is_empty():
+		return ranges
+	var changed: ItemRanges = ranges.copy()
+	for field: String in _command_line:
+		changed.set(field, _command_line[field])
+	return changed
 
 
-## `ItemRanges` changed by `--items=`, `--item-kind=` and `--item-finish=`,
-## or null if none of them is given.
-static func _ranges_from(args: PackedStringArray) -> ItemRanges:
-	var ranges: ItemRanges = null
+## What `--items=`, `--item-kind=` and `--item-finish=` change, by field of
+## `ItemRanges`.
+static func _read_from(args: PackedStringArray) -> Dictionary:
+	var fields: Dictionary = {}
 	for arg: String in args:
 		var pieces: PackedStringArray = arg.trim_prefix("--").split("=")
 		if pieces.size() < 2:
@@ -111,18 +120,18 @@ static func _ranges_from(args: PackedStringArray) -> ItemRanges:
 		var value: String = pieces[1].to_upper()
 		match pieces[0]:
 			"items":
-				ranges = ranges if ranges != null else ItemRanges.new()
-				ranges.wear_chance = 0.0 if value == "NONE" else 1.0
+				fields["wear_chance"] = 0.0 if value == "NONE" else 1.0
 			"item-kind":
-				ranges = ranges if ranges != null else ItemRanges.new()
 				if Item.Kind.has(value):
-					ranges.kinds = {Item.Kind[value]: 1.0}
-					ranges.how_many = [1]
+					var only: Dictionary[Item.Kind, float] = {Item.Kind[value]: 1.0}
+					fields["kinds"] = only
+					var one: Array[int] = [1]
+					fields["how_many"] = one
 			"item-finish":
-				ranges = ranges if ranges != null else ItemRanges.new()
 				if Item.Finish.has(value):
-					ranges.finishes = {Item.Finish[value]: 1.0}
-	return ranges
+					var only: Dictionary[Item.Finish, float] = {Item.Finish[value]: 1.0}
+					fields["finishes"] = only
+	return fields
 
 
 static func _weighted(rng: RandomNumberGenerator, odds: Dictionary) -> Variant:
