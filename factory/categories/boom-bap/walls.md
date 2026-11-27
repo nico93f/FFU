@@ -21,3 +21,13 @@ For the game's lead. Found making `songs/crate-dust/` (2026-11-27), most importa
 9. **The keys' register follows HIGH / LOW only.** One step lower put the keys' low root at D2 and E2, on the bass. A sampled loop has its low end filtered; the Chord Bar has no "no root" outside STABS.
 
 10. **Nothing to keep the song** in the studio (package H's first wall); kept here by a dev cue.
+
+## Iteration 7: what the full-song plans need
+
+From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/structure.md`), before packages A and B were built. Most important first; package F can strike out what A and B did give. Walls 1, 3 and 8 above still stand.
+
+1. **The bass written by hand does not follow the hook's chords.** Every section on new chords has its bass written again on the kicks: Crate dust's hook 18 notes, the shipped boom bap song's bridge 14. Wall 3's "ON THE KICK" groove on the Lug (the root on every kick hit, following the chords) would make each one a press.
+2. **Drop-outs of a beat.** The genre's move is everything but the record out for the last beat of a phrase; mutes per bar cut a whole bar (2.7 s), which is the plans' stand-in. Wanted: mutes at beat positions, or a section's changes reaching a track's level at a beat.
+3. **The filtered "sample" alone.** An intro or outro thins the record, not the drums: the keys' own CUTOFF swept in a section's changes. If the changes reach only the laptop's effects, HIGHS on the whole mix stands in (the plans use it).
+4. **The shipped boom bap song has no progression** (it was made in code): its loop's chords have to be typed on the laptop first.
+5. **No scratch and no vocal for a hook** (walls 1 and 8): the hooks are a phrase on the lead.

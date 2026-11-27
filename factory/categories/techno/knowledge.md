@@ -1,8 +1,8 @@
 # Techno
 
-**Maturity: 2 kept songs** (Squelch, Third shift, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 2 kept songs** (Squelch, Third shift, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (Part 3, song structure; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
-How techno is made, in our own words, and how to make it with this game. Part 1 is the genre: tempos, grids, parts and tricks (patterns only, no riffs taken from records). Part 2 is the game: which instruments, sounds and settings get there, what worked and what did not, from the songs in `songs/`. Techno shares its skeleton with house (`../house/knowledge.md`: the grid notation, four on the floor, the pump); read that first if you have not. Read `walls.md` for what the game cannot do yet, and `feedback.md` for what the user said.
+How techno is made, in our own words, and how to make it with this game. Part 1 is the genre: tempos, grids, parts and tricks (patterns only, no riffs taken from records). Part 2 is the game: which instruments, sounds and settings get there, what worked and what did not, from the songs in `songs/`. Part 3 is how a loop becomes a seven-minute track: blocks, sweeps, breaks, DJ intros. Techno shares its skeleton with house (`../house/knowledge.md`: the grid notation, four on the floor, the pump); read that first if you have not. Read `walls.md` for what the game cannot do yet, and `feedback.md` for what the user said.
 
 # Part 1: the genre
 
@@ -136,4 +136,59 @@ Kick about -34 dBA on top; clap -35 to -36; bass, stab or acid line -33 to -37; 
 - Driving techno: the Lug's OFFBEAT bass with PUMP under a hard kick, a ride, and one stab, at 135.
 - Detroit: real chords on the laptop (two bars each), the Chord Bar's LUSH chords held, a string pad.
 - Minimal: three sounds and space; percussion with chance only.
+
+# Part 3: song structure
+
+Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/specs/11-song-structure.md`). The genre's habits in our own words, then what the game can do of them. House's Part 3 (`../house/knowledge.md`) has the shared ground (blocks of 8, 16 and 32, the DJ's intro and outro); this is where techno differs. The plans are in `songs/*/structure.md`; nobody has heard one made.
+
+## How long, and how it moves
+
+- **6 to 8 minutes**; a track is a tool for a DJ's set, not a song with a story. At 128 to 135 BPM a bar is about 1.8 s: **32 bars is just under a minute**, seven minutes about 230 bars.
+- **Blocks of 16 and 32 bars.** Something changes every 8 or 16 (a part in or out, a sweep turning round), something big every 32.
+- **The movement is in the sounds, not in new parts**: a stab's filter opening over 32 bars, an acid line's cutoff and resonance never still, the echo's repeats piling up, a hat's decay growing. Over that the parts come and go. Wall 1 (nothing moves over time) was the genre's biggest; sections with changes over time are its answer.
+
+## The sections
+
+| Section | Bars | What it is |
+|---|---|---|
+| INTRO (the DJ's) | 32 | Kick and hats; percussion at 9 or 17; the clap and the ride by 25. Nothing tonal, so it mixes with anything. |
+| GROOVE | 32 | The bass or the rumble in, often with its filter low and opening; the clap; the toms. |
+| MAIN | 32 to 64 | The stab or the motif in, its filter opening across the whole section; the drone; the ride for lift. |
+| BREAK | 16 to 32 | Around the middle or two thirds in: the kick out (and the bass), the stab and the drone alone with the echo and the reverb turned up; or only a DIP of 4 to 8 bars with the kick out. Hypnotic techno often has none: the kick runs for seven minutes. |
+| BUILD | 8 | Peak-time techno only: a snare roll, the filter rising, the highs thinning; the kick back on the one. |
+| DROP / PEAK | 32 to 64 | Everything, with the sweeps at their widest; a crash for the drop; a harmonic shift (the drone moving up) for the peak. |
+| OUTRO (the DJ's) | 32 | The tonal parts out first, the sweeps closing, down to the kick and the hats. |
+
+## Shapes that work
+
+| Shape | Bars | Tempo, length |
+|---|---|---|
+| Hypnotic: INTRO 32, GROOVE 32, MAIN 32, BREAK 16, DROP 32, DIP 8, PEAK 32, OUTRO 32 | 216 | 6:39 at 130 |
+| Peak time: INTRO 32, GROOVE 32, MAIN 32, BREAK 16, BUILD 8, DROP 32, DIP 8, PEAK 32, OUTRO 32 | 224 | 6:47 at 132 |
+| Acid: INTRO 32, LINE 32, ACID 32, BREAK 16, BUILD 8, ACID 2 40, OUTRO 32 | 192 | 5:46 at 133 |
+
+## The moves
+
+- **The sweep**: one knob over 16 or 32 bars (a stab's or a line's cutoff, the resonance, the echo's feedback), turned round at the next block. Two sweeps at once in opposite directions (the cutoff opening, the echo closing) keep it moving without anything new.
+- **Acid**: the arrangement is the hand on the line's filter. The cutoff opens over a section and closes over the next; the resonance climbs in the break, where the line plays alone; the accents bite harder at the peak.
+- **The kick out**: for a beat (a hiccup), a bar (a breath), 8 bars (a dip) or 16 to 32 (a break). Its return is the drop.
+- **Fills every 16 or 32 bars, not every 4**: a loop's snare roll in its fourth bar is too often for a long track; it belongs to the last bar of a block.
+- **Percussion layers** every 16 bars; the ride for the peak only.
+- **The DJ's 32 bars** at each end, with nothing tonal.
+
+## In the game (iteration 7)
+
+- **Can**: a track's own knobs (cutoff, resonance, echo and reverb sends) and the master's echo feedback and reverb swept over 32 bars, if a section's changes reach them; the laptop's FILTER, LOWS and HIGHS for the whole mix; the kick out for a bar by a mute; a loop's fill moved to every 16th bar (the snare track in these songs carries only the roll, so it is muted in every bar of a section but the last); a new drone note for the peak.
+- **Cannot, or not yet**: a hand's drift (the sweeps are written as straight lines, not played; ask package A for curves); a riser; percussion of odd lengths running free across sections (a three-step clave written into four bars lines up again at every section's start, which is fine); an LFO longer than four bars (a sweep stands in); the kick out for a single beat if mutes are per bar.
+
+## From a loop: the one-press version
+
+For the laptop's FROM A LOOP (mutes and effects only), 80 bars (2:28 at 130):
+
+1. INTRO, 16: bars 1 to 8 the kick and the hats; 9 to 16 all the drums (the fill's track muted but in bar 16).
+2. GROOVE, 16: + the bass; the stab and the lead muted.
+3. MAIN, 16: everything; the master FILTER from 1 kHz up to its top over the sixteen bars.
+4. BREAK, 8: the kick and the bass muted; `echo_feedback` up by 0.2 over the eight bars, back on the next one.
+5. DROP, 16: everything.
+6. OUTRO, 8: the drums alone; bars 5 to 8 the kick and the hats.
 

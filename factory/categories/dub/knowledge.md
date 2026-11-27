@@ -1,6 +1,6 @@
 # Dub: how to make it with this game
 
-**Maturity: 1 kept song** (One drop, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (One drop, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
 Read this first, then `walls.md` and the song folders.
 
@@ -70,3 +70,58 @@ From the first song (`songs/one-drop/`: its `notes.md` has every round, its `ses
 **The balance that sounded right** (to the ear, dBA): bass -34 (the loudest of the rhythm, half of it under 60 Hz), skank -31, melodica -33, kick -38, rim -39, hats -43, conga -46.
 
 **What the studio cannot do**: echo throws, the echo's feedback and time, the reverb, drop-outs over time, filter sweeps; see `walls.md`. The A take borrows the shipped dub song's master (feedback 0.55, a 2.8 s reverb, tape).
+
+## Song structure: from a riddim to a version
+
+Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/specs/11-song-structure.md`). The genre's habits in our own words, then what the game can do of them. The plans are in `songs/*/structure.md`; nobody has heard one made. Of all the genres here, dub gains the most from sections: it was always made by changing the mix over time, which a loop could not do (walls 1 and 3).
+
+### How long, and what the unit is
+
+- **A dub "version" is 3:00 to 4:30** (the B-side of a vocal single); a **discomix**, the vocal song running straight into its dub, 6 to 8 minutes; a modern sound-system dub 5 to 7.
+- Counted the way this game counts dub (a 16-step bar is two riddim bars, at 65 to 78 BPM), a game bar is 3.1 to 3.7 s: **four minutes is about 70 game bars**.
+- The unit is the riddim's phrase of 4 or 8 riddim bars, which is **2 or 4 game bars**. The mix changes every 2 to 4 game bars; a section is 8 game bars (16 riddim bars) or 4.
+
+### The sections
+
+Dub has sections less than it has one riddim mixed many ways in a row:
+
+| Section | Game bars | What it is |
+|---|---|---|
+| INTRO | 2 to 4 | A drum roll or the drums alone, or the bass alone in the echo, or a horn phrase; the riddim crashes in on the one. |
+| RIDDIM | 4 to 8 | Drum and bass and the skank: the rhythm track as it is. |
+| MELODY (where the voice was) | 8 | The melodica, the horns or the lead playing the tune, each phrase's last note thrown into the echo. In a discomix, the song itself: a VOCAL (verse) and a CHORUS, often on a second progression. |
+| DUB | 8 | The desk takes over: parts out every 2 to 4 riddim bars (the bass alone; the drums alone; the skank alone in the echo), a throw on the last beat of a phrase, the echo's feedback turned up until it washes and pulled back, a reverb splash, a high-pass taking the bass away and **the bass dropping back in on the one**, which is the dub's "drop". |
+| STEPPERS (a switch) | 8 | In UK sound-system dub, the kick on every riddim beat for drive, the rest the same; the one drop comes back after. |
+| OUTRO | 4 to 8 | The riddim drops out a part at a time, and the last throw rings out in the echo with nothing under it; or a fade with the echo feeding back. |
+
+### Shapes that work
+
+| Shape | Game bars | At 72 BPM |
+|---|---|---|
+| A version (mutes and effects only): INTRO 4, RIDDIM 8, MELODY 8, DUB 8, MELODY 8, OUTRO 4 | 40 | 2:13 |
+| A version with a switch: INTRO 4, RIDDIM 8, MELODY 8, DUB 8, STEPPERS 8, STEPPERS DUB 8, MELODY 8, DUB 8, OUTRO 8 | 68 | 3:47 |
+| A discomix, shortened: INTRO 4, RIDDIM 8, VOCAL 8, CHORUS 8, VERSION 8, VERSION DEEP 8, VOCAL 8, CHORUS 8, DUB OUT 8 | 68 | 3:47 |
+
+### The moves
+
+- **The mute is the main instrument**, the echo throw the second, the bass drop the third: the bass out for 2 to 4 riddim bars and back on the one.
+- **Echo throws**: one hit (a rim, a skank chord, the melodica's last note) sent into the echo and the send pulled back, so its repeats ring on alone; or the whole mix thrown for a beat.
+- **The echo's feedback** pushed past 0.7 for a bar or two, into a wash that builds on itself, and pulled back before it runs away.
+- **The splash**: the reverb's level thrown up for a beat (the spring kicked), and back.
+- **Filters**: a high-pass sweeping the bass and the kick away over a few bars and let go on the one; the whole mix underwater (a low-pass) for a phrase.
+
+### In the game (iteration 7)
+
+- **Can**: mutes per bar (a game bar is two riddim bars: a drop-out is two riddim bars at least); the laptop's ECHO (`throw`) held over a beat, for a throw of the whole mix; a track's own echo send turned up for a beat and back, for a throw of one part, if a section's changes reach a track's knobs at beat positions; the master's `echo_feedback` and `reverb_level` swept; HIGHS swept up to take the bass away and let go on the one; LOWS for underwater; FREEZE held over two beats for a held cloud.
+- **Cannot, or not yet**: a drop-out of one riddim bar (half a game bar) unless the changes reach a track's level or mute at a beat; the spring's own boing; a tape echo's pitch smear; the echo's time per section (if the master's time is one for the song). A bass riff written by hand does not follow a section's new chords: a chorus on new chords has its riff written again.
+
+### From a loop: the one-press version
+
+For the laptop's FROM A LOOP (mutes and effects only), the version, 40 game bars (2:13 at 72):
+
+1. INTRO, 4: bars 1 and 2 the drums alone, bars 3 and 4 the drums and the skank; ECHO held over the last beat of bar 4.
+2. RIDDIM, 8: everything but the lead.
+3. MELODY, 8: everything; ECHO held over the last beat of bar 8.
+4. DUB, 8: bars 1 and 2 the drums and the bass; bars 3 and 4 the bass alone with the rim; bars 5 and 6 everything but the bass; bars 7 and 8 everything. `echo_feedback` from the song's own up to 0.75 over bars 3 to 6, back on bar 7's one; ECHO held over the last beat of bar 6.
+5. MELODY, 8: everything.
+6. OUTRO, 4: bars 1 and 2 the drums and the bass; bars 3 and 4 everything muted, ECHO held from the last beat of bar 2 to the end, `echo_feedback` at 0.75: the tails ring out alone.

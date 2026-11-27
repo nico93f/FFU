@@ -21,3 +21,15 @@ For the game's lead. Found making `songs/one-drop/` (2026-11-27), most important
 9. **The counting is a workaround.** At 72 BPM a 16-step bar is two reggae bars, which makes the engine's swing and the Chord Bar's STABS right; but then a chord lasts at least two reggae bars and the laptop's "bar 1" is two bars of the riddim. Nothing in the game says to count that way.
 
 10. **Nothing to keep the song** in the studio (package H's first wall); kept here by a dev cue.
+
+## Iteration 7: what the full-song plans need
+
+From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/structure.md`), before packages A and B were built. Most important first; package F can strike out what A and B did give. Sections answer wall 3 (drop-outs over time); walls 1 and 2 are the open ones.
+
+1. **A throw of one part.** Dub's first move after the mute is one hit (the rim's last shot, the melodica's last note) sent into the echo and the send pulled back. The laptop's ECHO (`throw`) throws the whole mix; the plans use it, and say where a track's own ECHO send set at a beat and back would be the real thing. Wanted: a section's changes reaching a track's knobs at beat positions (or wall 1's THROW per hit).
+2. **The master's echo and reverb per section.** The washes (`echo_feedback` up to 0.75 or 0.8 and back) and the splashes (`reverb_level` thrown up for a beat) are in every dub plan. If sections cannot reach the master, dub loses its desk; this matters more here than anywhere (wall 2).
+3. **A drop-out is two riddim bars at least.** A game bar is two riddim bars in this counting, so mutes per bar never take out one riddim bar; mutes at half-bar positions (or a level at beat 3) would.
+4. **The echo's time per section, and the spring.** One echo time for the song (3 steps); no spring reverb to kick.
+5. **The riff written by hand does not follow a section's chords**: the shipped dub song's chorus on new chords has its riff written again (24 notes), and its phrase (10).
+6. **The shipped dub song has no progression** (made in code): its loop's chords have to be typed on the laptop first.
+7. **FREEZE written into a section** holds the crowd still as well as the music (the party laptop's effect does): the plans use it for two beats; whether a written freeze should stop the dancers is the user's call.

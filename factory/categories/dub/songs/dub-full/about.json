@@ -1,0 +1,8 @@
+{
+  "title": "Dub, full",
+  "category": "dub",
+  "verdict": "waiting",
+  "made": "2026-11-27",
+  "extends": "songs/dub.json",
+  "note": "The full song of the shipped dub song: planned in structure.md by iteration 7's package F0, to be made by package F. No song.json yet, so the game's list skips this folder."
+}

@@ -13,3 +13,15 @@ For the game's lead. Found making Night bus, 174 and Pot jungle, 170 (`songs/`) 
 9. **Sounds come in at their own loudness, and nothing shows it** (package H's wall 3): the Glass bell 9 dB and Warm pad 7 dB over the rest in Night bus's first round. Mixing took the studio keyboard's and the drum machine's level knobs.
 10. **Getting to 174** is 74 FASTER presses or 74 notches of the wheel on the trackpad (or tapping it at 345 ms). The named progressions could carry a tempo of their style, or there could be tempo presets.
 11. **Small, a bug** (the same as in synthwave's walls): the studio laptop's seven chord keys keep the old key's names after KEY or SCALE (they read C, Dm, Em... in G minor). `StudioLaptopBody.rename_chords()` is not called on `chords_changed`.
+
+## Iteration 7: what the full-song plans need
+
+From planning the full songs (iteration 7's package F0, 2026-11-27: `songs/*/structure.md`), before packages A and B were built. Most important first; package F can strike out what A and B did give. Sections answer wall 1 (four bars at 174); walls 2 and 3 still stand.
+
+1. **The rewind cannot be written.** The DJ's reload (the record spun back and the drop played again) is the genre's own; the laptop's spin-back starts the song from the top when let go (`Deck`), which in a song of sections jumps back to the intro. The rack's spin-back replays the section from its top (iteration 5, package F): that is the behaviour a song of sections wants, at the party and as a written move before a second drop.
+2. **A silent last beat before the drop.** Every plan here silences the intro's last bar (all but the pad); the genre's real breath is a beat or two. Mutes or levels at beat positions would give it.
+3. **No riser, and no roll that builds inside a step** (wall 3): the builds are a four-bar roll in sixteenths and thirty-seconds, and HIGHS rising.
+4. **Whether the Bop Pot writes into one section only**: Pot jungle's EDIT is another of its grooves for sixteen bars.
+5. **Drums two bars long in four-bar sections.** Night bus's and Pot jungle's drum tracks have their own length of two bars; a crash or a roll added to a section must not inherit it (a crash every second bar). The plans mute the cymbal in every bar but the first.
+6. **The bass written by hand does not follow a breakdown's chords**: the shipped drum and bass song's break has its bass written again (held roots), Night bus's reese is muted there.
+7. **The shipped drum and bass song has no progression** (made in code): its loop's chords have to be typed on the laptop first.

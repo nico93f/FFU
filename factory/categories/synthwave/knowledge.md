@@ -1,6 +1,6 @@
 # Synthwave: how to make it with this game
 
-**Maturity: 1 kept song** (Neon coast, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by the factory's validation run. The user gave no notes yet: what they liked in particular is not known.
+**Maturity: 1 kept song** (Neon coast, kept by the user 2026-11-27: "All songs great love them"). Last changed 2026-11-27, by iteration 7's package F0 (a section on song structure, at the end; before that, the factory's validation run). The user gave no notes yet: what they liked in particular is not known.
 
 Builds on nothing. Close relatives, if they ever get folders: outrun, dreamwave, darksynth, chillwave, italo disco.
 
@@ -57,3 +57,56 @@ The whole first session is `songs/neon-coast/` (`session.py` is every press, `no
 - **Brightness.** The game's sounds are dark; the shipped synthwave song has 0.5 % of its energy from 1 to 4 kHz. Folded pluck, the supersaw and the gated clap brought Neon coast to 1.9 %. More would need brighter pads or a lead.
 - **What could not be done**: a real gated reverb, a long master reverb, a tom fill down the toms, a fourth synth part for a lead tune. See `walls.md`.
 - **Taste left to the user** (the tutorial's "try this" one day): the clap's spread (how long the gate holds), the pad's attack, FOLDED against SHORT pluck, the Crank's sevenths against pinned octaves.
+
+## Song structure: from a loop to a song
+
+Added by iteration 7's package F0 (2026-11-27), when songs got sections (`docs/specs/11-song-structure.md`). The genre's habits in our own words, then what the game can do of them. The plans are in `songs/*/structure.md`; nobody has heard one made.
+
+### How long, and what form
+
+- **3:30 to 5:00**, outrun around 4:00. At 100 to 118 BPM a bar is 2.0 to 2.4 s: four minutes is 100 to 120 bars.
+- Synthwave is **a pop song or a film cue with no singer** (or with one): verses and choruses in 8 and 16 bars, a bridge, the last chorus bigger. Not a DJ's form: intros and outros are 8 bars, not 32.
+
+### The sections
+
+| Section | Bars | What it is |
+|---|---|---|
+| INTRO | 8 | The pad and the arpeggio alone, a filter opening over them; or a drum fill and a crash straight into the groove. |
+| VERSE | 16 (8 the second time) | Half the energy: the kick on one and three (the rock beat) or half the drums, the bass held or pulsing on the root, the pad; the arp in its second half, or the lead's tune. |
+| PRE-CHORUS | 4 to 8 | The lift: chords climbing to the VII (iv VI VII), the snare on every beat at its end, toms into the chorus. |
+| CHORUS | 16 | Everything: four on the floor or the full beat, the octave pump, the big snare, a crash, the arp, the hook. |
+| BRIDGE (or SOLO) | 16 | Drums out and building back, a new progression (VI VII v i, iv VI III VII), the pad and the arp alone; or a sax or guitar solo over the chorus's chords. |
+| FINAL CHORUS | 16 to 32 | The chorus again, often twice, sometimes a semitone or a whole tone up. |
+| OUTRO | 8 to 16 | The arp and the pad alone, the filter closing, the pad ringing out; or the drums out and the chorus fading. |
+
+### Shapes that work
+
+| Shape | Bars | Length |
+|---|---|---|
+| Pop form: INTRO 8, VERSE 16, PRE 8, CHORUS 16, VERSE 8, PRE 8, CHORUS 16, BRIDGE 16, CHORUS 16, OUTRO 8 | 120 | 4:37 at 104 |
+| Without pre-choruses: INTRO 8, VERSE 16, CHORUS 16, VERSE 16, CHORUS 16, BREAK 16, CHORUS 16, OUTRO 8 | 112 | 4:04 at 110 |
+| Mutes and effects only: INTRO 8, VERSE 16, CHORUS 16, BREAK 8, CHORUS 16, OUTRO 8 | 72 | 2:46 at 104 |
+
+### The moves
+
+- **The drums from half to full**: the kick on one and three in a verse, four on the floor in a chorus; the snare on every beat in the last bar of a pre-chorus.
+- **The bass from held to pumping**: root notes in the verse, the octave pump in the chorus (the bass making the music run is the chorus's job).
+- **Toms into every section** (the last bar of an 8 or a 16), a crash on the first bar of every chorus.
+- **The filter opening** over the intro (on the arp or the whole mix), closing over the outro.
+- **The last chorus bigger**: twice, or up a key, or with the lead doubled an octave up.
+
+### In the game (iteration 7)
+
+- **Can**: half and full drums as patterns of their own per section; the held bass and the pump per section; a pre-chorus or a bridge on its own chords, which the Chord Bar's pad and the Crank's arp follow at once; the tom fill on its own track, muted but in a section's last bar; a crash on a chorus's first bar only; LOWS or the master FILTER for the intro and the outro.
+- **Cannot, or not yet**: the toms falling in pitch (wall 6); a last chorus in a new key (a section's chords are the song's key's); the arp and a tune at once (three synth tracks, wall 4); a gated reverb (wall 1); a sax or a guitar; a bass written by hand following a section's new chords (it is written again for the section).
+
+### From a loop: the one-press version
+
+For the laptop's FROM A LOOP (mutes and effects only), 72 bars (2:46 at 104):
+
+1. INTRO, 8: the pad and the arp; the hats in bars 5 to 8; LOWS from 0.8 to 0 over the eight bars; the toms only in bar 8, the crash muted.
+2. VERSE, 16: everything but the arp in bars 1 to 8, the arp in 9 to 16; the crash muted; the toms only in bar 16.
+3. CHORUS, 16: everything; the crash in bars 1 and 9 only, the toms in 8 and 16.
+4. BREAK, 8: the drums and the bass muted (the pad and the arp alone); LOWS from 0 to 0.5 and back over the eight bars.
+5. CHORUS, 16: as above.
+6. OUTRO, 8: the drums muted from bar 3, the bass from bar 5; LOWS from 0 to 0.9 over bars 3 to 8; the pad alone in bar 8.
