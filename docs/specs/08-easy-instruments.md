@@ -134,10 +134,10 @@ The design: `auditions/2026-11-27-instruments/designs.md`, "3. BOP POT". It play
 
 Starts when B is merged. Territory: the laptop in the studio (in `src/gear/laptop/` beside the party's, sharing its look), its tests.
 
-- [ ] A laptop in the studio that plays the studio's song (it is not the party's effects desk; whether it also has effects is your call, and not needed). On its screen, big: the song's progression in the chords' colours, the playing bar lit, the chord names, and the notes of each chord on a small keyboard.
-- [ ] Making and changing the progression there, by hand: tapping or typing a bar's chord, the progression's length (one to four bars, with the song's loop), and a handful of named starting progressions for lo-fi and for house, chosen by hand (the N5 phrases have some: "Two cups", "Top four").
-- [ ] Whatever the studio lacks today to start and shape a song from there: its key, its tempo, starting again empty, play and stop. Check what the studio's instruments already offer before adding.
-- [ ] Changing the progression on the laptop moves everything that follows it (B's parts), on the next bar line or at once, as sounds best; say which.
+- [x] A laptop in the studio that plays the studio's song (it is not the party's effects desk; whether it also has effects is your call, and not needed). On its screen, big: the song's progression in the chords' colours, the playing bar lit, the chord names, and the notes of each chord on a small keyboard.
+- [x] Making and changing the progression there, by hand: tapping or typing a bar's chord, the progression's length (one to four bars, with the song's loop), and a handful of named starting progressions for lo-fi and for house, chosen by hand (the N5 phrases have some: "Two cups", "Top four").
+- [x] Whatever the studio lacks today to start and shape a song from there: its key, its tempo, starting again empty, play and stop. Check what the studio's instruments already offer before adding.
+- [x] Changing the progression on the laptop moves everything that follows it (B's parts), on the next bar line or at once, as sounds best; say which.
 
 ### E. The Chord Bar
 
@@ -361,3 +361,123 @@ Measured in the studio with `dev/chords.tscn` (hidden window, 1280 by 720, the c
 ### What nobody has verified
 
 Nobody has heard any of it: the bass lines, voicings and arpeggios were checked as notes, by reasoning and by a spectrogram. Whether the colours are the right ones for the user, whether stepping through seven chords by tapping is pleasant or tedious, whether a change heard at once in the middle of a bar sounds like a mistake, and whether the back row is a good place to compose in are the user's to say.
+
+## As built by package D
+
+The studio's laptop: where the song's chords are made, and where a song is started and shaped. It stands at `Studio.LAPTOP_AT`, in the middle of the back row behind the sofa, facing the glass, and plays the studio's song (`main.studio.music`, through `instrument.music`). It is not the party's effects desk and has no effects; it shares the party laptop's look (shell, keys, the strip of light along its front, a table and a lamp).
+
+### Where it is, and how to get there
+
+| | |
+|---|---|
+| `src/gear/laptop/studio_laptop.gd` | `StudioLaptop` (`main.studio.laptop`): the instrument, what every part and key does |
+| `src/gear/laptop/studio_laptop_body.gd` | `StudioLaptopBody`: the table, the laptop, its parts and lights, the progression on the back of the lid |
+| `src/gear/laptop/studio_laptop_screen.gd` | `StudioLaptopScreen`: the screen |
+| `src/gear/laptop/chord_book.gd` | `ChordBook`: the ten named starting progressions, as data |
+| `tests/test_the_studio_laptop.gd` | nine tests through the game |
+
+- **On foot, from the door**: round the left of the sofa, along behind it, through the gap between the laptop's place and the Chord Bar's, and along behind the laptop: `tools/shot.sh --input 5:look=1122x0,10:move_forward+,95:move_forward-,97:move_right+,134:move_right-,136:move_forward+,198:move_forward-,200:move_left+,219:move_left-,221:move_forward+,249:move_forward-,251:move_left+,268:move_left-,285:interact` focuses on it (reach 2.3 m from its middle; the player stands 0.5 m behind its near edge). Placed: `res://dev/rave.tscn` with `--arg rave-place=0,0,22.8,0 --input 20:interact`.
+- **In the chords dev scene** (`res://dev/chords.tscn`): `--arg chords-laptop=FRAME` focuses on it at that frame (and puts no bench up: with the bench, the laptop is taken out, the bench standing in its place as before); `chords-laptop=none` takes it out, for measuring; `chords-parts` now works with no bench. `tools/shot.sh --realtime --frames 150 --arg chords-progression=1,4,0,5 --arg chords-parts --arg chords-play --arg chords-laptop=20 res://dev/chords.tscn` is the laptop with three parts following ii V I vi.
+- **Focused** the camera is over the player's head and looks down at the keys and the screen, held steady. **Tab** looks up over the lid and the sofa, out through the glass at the party.
+
+### The laptop
+
+On its keyboard, from the screen towards the player (ids for the tools, `tap=studio_laptop/chord:4`; the computer's key; what it does):
+
+| Part | Id | Key | Does |
+|---|---|---|---|
+| The song's CHORD PROGRESSION (B's part, no track, 1.3 times as big) | `bar:0` to `bar:3` | Left, Right | A click chooses the bar the next chord goes into (a white mark under it; a block with a plus is a new bar). The wheel steps its chord, as on every instrument. While stopped, its chord is heard. |
+| KEY -, KEY + | `root:-1`, `root:1` | Z, X | The song's root a semitone down or up (the scale stays; the chords, being degrees, move with it). The wheel too. |
+| SCALE | `scale` | C | The next of the game's nine scales; with Shift, the one before. |
+| BARS -, BARS + | `bars:-1`, `bars:1` | minus, equals | The progression a bar shorter or longer, one to four. |
+| The red button (WIPE SONG) | `wipe` | 0 | Twice: a new, empty song (`songs/empty.json`: no notes, one bar of chord 1, C major, 100 BPM, the empty song's sounds). Anything else in between stands it down; the screen asks START AGAIN, EMPTY? |
+| The seven chords | `chord:0` to `chord:6` | 1 to 7 | Blocks of the same kind as the part's, each in its chord's colour with its number and its name (in the keys' colour, below), the one heard framed in white. A press puts that chord into the chosen bar and moves the mark on. While stopped, it is heard. |
+| Ten named progressions | `preset:0` to `preset:9` | Q to P | Five lo-fi (Q to T, warm keys) and five house (Y to P, cool keys); the one the song has now is lit, one waiting for the bar line blinks. |
+| NOW / BAR (a rocker like the part's SONG / OWN, NAMED ONES LAND) | `land` | B | Whether a named progression chosen while the loop plays lands at once (NOW, as it starts) or on the next bar line (BAR). Flipped back to NOW, one that waits lands at once. |
+| SLOWER, FASTER | `tempo:-1`, `tempo:1` | comma, full stop | A beat a minute; the keys repeat while held. |
+| PLAY (the space bar) | `play` | Space | Starts and stops the studio's loop. |
+| The trackpad, TEMPO | `pad` | | Drag it (right or up is faster, 0.2 BPM a pixel, a quarter with Shift), turn the wheel over it (a beat a minute a notch), or tap it in time: three taps or more set the tempo to theirs (the last four counted; two seconds apart starts again). |
+
+Only Esc leaves (E is a named progression). The keys are held as long as they are down, each with a finger on its part (`Instrument.hold`); clicks are the pointer's, as on every instrument.
+
+**Typing a progression.** The mark starts on bar 1. A chord key puts its chord there and the mark moves to the next bar; past the last bar it goes on to a new one (a block with a plus), and after bar 4 back to bar 1. So, from an empty song, typing 2 5 1 6 writes ii V I vi as four bars, and 6 4 writes two; to change bar 3, click it and type. Choosing a bar never changes it. Picking colours: one click on a bar, one on a colour.
+
+**The length.** BARS - cuts the last bar; BARS + gives back what was cut, if the bars before it are unchanged (as a pattern's notes come back when it is made longer again), and otherwise carries on the progression's own repeat: two chords become ABAB, not ABAA; three become ABCA. A chord typed into a new bar past the end repeats from the top (`with_chord`), as B's part does.
+
+**The song's loop follows the chords.** The progression and the song's loop are separate (B), and the song is as long as its longest track, so a four-bar progression in an empty song would never get past bar 1. So whenever the chords change, from the laptop or anywhere (`chords_changed`), the laptop gives the synth tracks that have nothing on them (no notes, no part) the progression's length. Tracks with notes, parts and the drums are left alone: a one-bar beat loops under four chords, as designed in iteration 5. If every synth track has notes of its own and is shorter, the screen says so in amber (`4 BARS  LOOP 1`).
+
+**The named progressions** (`ChordBook`). Each is chords as degrees and the scale it is written for; choosing one gives the song both and leaves its root alone (a minor progression in the empty song is in C minor). Every chord is one of the key's seven.
+
+| Key | Name | Style | Scale | Degrees | Numerals | In C (A for minor and dorian) |
+|---|---|---|---|---|---|---|
+| Q | Sunday morning | lo-fi | major | 1 4 0 5 | ii V I vi | Dm G C Am (the N5 Chord Bar phrase) |
+| W | Two cups | lo-fi | major | 3 2 5 4 | IV iii vi V | F Em Am G |
+| E | Late train | lo-fi | major | 3 4 2 5 | IV V iii vi | F G Em Am |
+| R | Coffee rings | lo-fi | major | 0 5 1 4 | I vi ii V | C Am Dm G |
+| T | Night bus | lo-fi | minor | 0 3 6 2 | i iv VII III | Am Dm G C |
+| Y | Top four | house | minor | 0 5 3 6 | i VI iv VII | Am F Dm G (the N5 Crank phrase) |
+| U | Up all night | house | minor | 0 6 5 6 | i VII VI VII | Am G F G |
+| I | Deep end | house | minor | 0 3 | i iv | Am Dm (two bars) |
+| O | Hands up | house | major | 0 4 5 3 | I V vi IV | C G Am F |
+| P | Disco ball | house | dorian | 0 0 3 3 | i i IV IV | Am Am D D |
+
+**"Two cups" as the N5 phrase had it cannot be written**: Fmaj9, E7#9b13, Am9, then Gm9 and C13 sharing bar 4. The E7 is chord 3 made major (the dominant of chord 6, a secondary dominant), Gm9 and C13 are a ii V into chord 4 (chord 5 made minor, chord 1 made dominant), and two chords in a bar do not fit a chord a bar. What the progression can hold is Fmaj7 Em7 Am7 G7, which is the W entry. To write the original it would need chords outside the key (a chord's quality changed, or a borrowed root) and a bar split in two; nothing else on the list needed either.
+
+**Key, scale, tempo, play, a new song.** What the studio had before: PLAY on the keyboard and the drum machine, the tempo on the drum machine's knob, each instrument's red button for its own notes. Nothing set the key (only the booth's flat panel, in the party) or started a new song. The laptop has all of it, the tempo and PLAY again because they belong with the song, in reach of where its chords are made.
+
+**Hearing a chord.** While the loop is stopped, a chord put in or a bar chosen is heard for six steps on the keys track: its root an octave under the keys' part's low note, and the chord voiced over it as the keys would play it (`Chord.voiced`, within the keys' part's voicing, or B's default). While the loop plays nothing extra is played: what follows the chords is heard changing (as B decided for the part).
+
+### When a change is heard
+
+- **A chord typed, a bar's chord stepped, the length, the key: at once**, as B's parts are written again at once. Typing is editing, like a hit on the drum machine; the bar playing changes for the rest of it.
+- **A named progression: at once, or on the next bar line with the switch on BAR.** It started on the bar line only (a new set of changes at once is like launching a clip, and landing mid-bar an arpeggio moves under a held chord for the rest of the bar), but the user said of the Bop Pot's grooves, feel and style that they prefer pretty much everything to take effect immediately, "but i can see why people would prefer otherwise, maybe it's a switch in the instrument". So the laptop has the switch, NOW / BAR, starting on NOW, as the pot does. On BAR, while the loop plays, a named progression waits (`waiting`, its key blinking, the screen saying NEXT BAR: TOP FOUR) and is put in when the step two before a bar line (or the loop's end) is heard (`LAND_AHEAD`): the engine reads the pattern a step ahead of what is heard. Pressed again while it waits, it is called off; while stopped it is at once either way. Tested: it lands on step 14 or 15 of a bar. Chords typed, the length and the key are always at once.
+
+### The screen and the back of the lid
+
+**The screen** (1080 by 470, the lid opened a little past upright towards the player): along the top the key (C MAJOR), the tempo, how many bars (and the loop, in amber, if it is shorter), the named progression the song has (SUNDAY MORNING LO-FI) or the one waiting, and four beat lights. Under it the four bars as big blocks in the chords' colours, the number big and the name under it: the bar heard bright and framed in white, pulsing with the beat, the others a deeper shade, bars past the end an outline with a plus. Under the bar the next chord goes into, a white bar with NEXT CHORD (A NEW BAR past the end). Under each block a small keyboard, C3 to B5, with the chord's notes lit in its colour, and their names under it in the key's letters: voiced the way the keys play them (each chord led from the bar before, round the loop), so the notes shown are the notes heard: Dm7 as F A C D, G7 as F G B D. Along the bottom, what the pointer is on (TOP FOUR  i VI iv VII  MINOR; CHORD 3  Em7  INTO BAR 2), or the named progression's numerals and a line about it. The red button's question over it all when armed. It is drawn again only when something on it changes (the beat's pulse in quarter steps).
+
+**Names in the keys' colour.** The blocks, the chord keys and the screen name the chords as the keys' part plays them: Dm, or Dm7 when the keys' part plays sevenths (the Chord Bar's COLOUR, `ChordPart.colour`), and the notes on the small keyboards are those.
+
+**The back of the lid** shows the song's progression to the room: four lights in the chords' colours, the bar heard bright on the beat, read left to right from the sofa and the door (B left what reads from across the room to each instrument). A glow under the table and the strip along the front are in the colour of the chord heard.
+
+### What it costs
+
+Measured in the studio with `dev/chords.tscn` (hidden window, 1280 by 720, the studio's song playing three parts following ii V I vi and a beat), with and without the laptop (`chords-laptop=none`), alternating, on a machine with other agents' work going on (load 3.4 to 4.9), so whole frames vary by more than the laptop costs:
+
+| | Frame (three rounds) | Draw calls | Nodes |
+|---|---|---|---|
+| `chords-view=row` (the front of the room, the laptop 4.4 m away, its screen drawn), no laptop | 7.0, 8.1, 8.4 ms | 129 to 134 | about 4000 |
+| The same with the laptop | 7.5, 8.2, 8.5 ms | 314 to 346 | about 4180 |
+| Focused on the laptop (four rounds) | 8.7, 8.9, 9.3, 9.7 ms | 660 to 710 | |
+| Focused on B's bench at the same place, alternating with it | 8.3, 9.5 ms | 297 | |
+
+- **About half a millisecond a frame** from the row (best round against best round; three rounds before the screen was made to draw again only on a change gave 7.7 against 6.3 ms), within the machine's noise either way. Its script does little a frame: it lights parts only when what they show changed (`GearButton.light` and B's blocks skip a repeat; the back of the lid and the screen keep what they showed last).
+- **Draw calls**: about 200 more in the room, about 700 focused. Every key is a live part with a material of its own (it lights by itself), about 60 meshes and 70 pieces of lettering, each drawn alone in the depth pre-pass, the colour pass and the shadow maps of the lamps that reach it. The laptop's own lamp's shadow is 90 of the focused ones (34 from the row); the screen's picture none (the count is the same with it blank). Focused, the frames are those of B's bench, which has a fifth of the parts; if they matter later, the printed key letters and captions could become one mesh, as the party laptop's plain keys are.
+- **The screen** (1080 by 470) is drawn again only when something it shows changes: the song, the bar heard, the beat's pulse in quarter steps, the pointer, the red button. Voicing the four chords for its small keyboards is worked out only when the chords, the key or the keys' part change.
+- **Resting**: nothing of it is processed or drawn on its screen while nobody looks at the studio (`Studio._rest_unless_seen`, tested).
+
+### Decisions the user might overturn
+
+- **A click on a bar chooses it; the chords are put in from the seven keys.** On the instruments a tap on a block steps its chord (B); on the laptop that would change a bar while choosing it, so the laptop's blocks only choose, and the wheel steps them as everywhere. The laptop is where the progression is written; an instrument's part is where it is glanced at and nudged.
+- **The mark moves on after a chord, into new bars**: typing makes the progression as long as what was typed.
+- **Named progressions set the scale and keep the root**; they never set the tempo or anything else. They land at once unless the NOW / BAR switch says BAR; the switch is for them only (chords typed, the length and the key always land at once), and it is not saved with the song.
+- **Ten named progressions, their names and choice**, among them a dorian one, Two cups cut down to the key, and Top four as the N5 Crank phrase had it (i VI iv VII; the N5 Chord Bar house phrase used i VI III VII and is not on the list).
+- **The red button is a whole new song** (the empty song file), not only the chords.
+- **SCALE steps through all nine scales**, not only major and minor; Shift goes back.
+- **Tempo by keys, the wheel, dragging the trackpad and tapping it**: tap tempo is new in the game.
+- **Empty synth tracks follow the progression's length**, whoever changed it; tracks with notes and the drums never.
+- **The names follow the keys' part's colour**, not a colour of the laptop's own.
+- **The back of the lid** shows the progression to the room.
+- **The progression's part is B's, 1.3 times as big, leaning towards the player** so that its caption shows over its blocks.
+
+### Edits outside package D's territory
+
+- `src/studio/studio.gd`: `var laptop`, four lines in `_ready` that make it, the laptop in the list `_rest_unless_seen` rests (and an `is_instance_valid` there, so that a dev scene can take an instrument out).
+- `src/main.gd`: `studio.laptop` in the list of gear.
+- `dev/chords.gd`: `chords-laptop=FRAME|none`, the laptop taken out while the bench stands in its place, `chords-parts` with no bench. `dev/chord_bench.gd`: `write_parts` as a static `write_parts_on(music)` too.
+- `tests/test_chord_progression.gd`: the walk to the back row goes through the gap beside each place (straight in, it walked into the laptop's table), and a place's floor is clear but for the gear standing there. Both are written for every place, so the instruments of C, E, F and G pass them as long as they keep to their places and leave the gaps between them open (0.6 m between places; the laptop's table takes 1.44 m of its 1.7).
+- Nothing in `src/music/`, `Instrument` or `GearProgression`.
+
+### What nobody has verified
+
+Nobody has played or heard it. Whether typing chords into bars with the mark moving on feels like picking colours or like data entry; whether the keyboard is too full (seven chords, ten names, eight small keys, a pad); whether a named progression landing on the bar line feels right or slow; whether the ten progressions sound like lo-fi and house over the instruments to come (they are textbook changes, chosen by reasoning); whether the chord heard while stopped (six steps on the keys) is long enough; whether tap tempo on a trackpad is fun or fiddly. The lid's lights were seen from the sofa and the door in screenshots only.

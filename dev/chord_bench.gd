@@ -144,6 +144,11 @@ func _press(pressed: GearPart) -> void:
 ## one, the fifth on the and of two, an octave jump, a note into the next
 ## chord), held chords on the keys, an arpeggio up two octaves on the lead.
 func write_parts() -> void:
+	write_parts_on(music)
+
+
+## The same on any song player, for a dev scene with no bench.
+static func write_parts_on(music: SongPlayer) -> void:
 	var song: Song = music.song
 	for id: StringName in SOUNDS:
 		var patch: Patch = Patch.find(Track.SYNTH, SOUNDS[id])
