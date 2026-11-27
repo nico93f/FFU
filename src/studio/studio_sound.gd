@@ -4,12 +4,15 @@ extends Node
 ## audio bus of their own, and this sets how loud each bus is, and how
 ## muffled, for wherever the player is.
 ##
-## In the party only the party is heard; in the studio only the studio. The
-## walls and the glass let nothing through. The door lets the other room in
-## as far as it is open: from inside, the party muffled and quiet behind it,
-## coming in as it swings open and loud as you step through; from outside,
-## the studio as faintly. Nothing here touches the engines: it is Godot's
-## buses, their volume and a low-pass on each.
+## In the party only the party is heard: the studio's walls and glass let
+## nothing of it out, and its door as far as it is open. In the studio
+## (iteration 7, package H) the party is always there under the studio's own
+## song: walking about, through the glass, quiet and muffled
+## (`THROUGH_GLASS`, `GLASS_MUFFLED`, as the lobby hears it through its
+## wall), and louder and clearer as the door swings open; at one of the
+## studio's instruments, as on headphones, low and clear (`HEADPHONES`), with
+## the studio's own song loud over it. Nothing here touches the engines: it
+## is Godot's buses, their volume and a low-pass on each.
 ##
 ## Since iteration 8 the party has a lobby too, a room off the hall with no
 ## music of its own and a swing door like the studio's: there the party is
@@ -25,10 +28,9 @@ extends Node
 ## Only where somebody listens does an engine play (iteration 6, package I):
 ## a song player whose bus has been silent for `REST_AFTER` rests (its
 ## engine is not rendered; see `SongPlayer.resting`), and wakes the moment
-## its room can be heard again, the song where it would have been. While the
-## studio plays the party's song (`SongPlayer.share`) there is one song and
-## one engine, the party's, heard in both rooms as it is: full and clear in
-## the studio too, and the door changes nothing.
+## its room can be heard again, the song where it would have been. The
+## party's is heard everywhere now, the studio included, so only the
+## studio's rests: out in the party with its door shut.
 
 const PARTY_BUS: StringName = &"Party"
 const STUDIO_BUS: StringName = &"Studio"
@@ -48,6 +50,14 @@ const CLEAR: float = 20000.0
 ## shut, as a share of full, and how far down its low-pass is then.
 const THROUGH_WALL: float = 0.12
 const WALL_MUFFLED: float = 200.0
+## The same for the party heard in the studio through its glass, the door
+## shut.
+const THROUGH_GLASS: float = THROUGH_WALL
+const GLASS_MUFFLED: float = WALL_MUFFLED
+## How much of the party is heard at one of the studio's instruments, under
+## the studio's own song at full: as on headphones, low (about -14 dB) and
+## clear, so that what is played there is heard well over it.
+const HEADPHONES: float = 0.2
 ## Below this share of full a bus is muted.
 const SILENT: float = 0.0006
 ## How fast what is heard follows where the player is, per second: quick,
@@ -103,12 +113,18 @@ func _exit_tree() -> void:
 
 ## Where the player is: `inside` 0 out of the studio to 1 in it (between
 ## while they are in the doorway), how far open the door is (0 to 1), how far
-## from the doorway they are, in metres; and, for the lobby
+## from the doorway they are, in metres; for the lobby
 ## (`PartyRoom.lobby_at`), how far into it they are (`lobby.x`, 0 in the hall
 ## to 1 in the lobby) and how much of the party comes through its door to
-## them (`lobby.y`, as `through` here is for the studio's).
+## them (`lobby.y`, as `through` here is for the studio's); and whether they
+## are at one of the studio's instruments (`phones`: the headphones on).
 func hear(
-	inside: float, open: float, from_door: float, delta: float, lobby: Vector2 = Vector2.ZERO
+	inside: float,
+	open: float,
+	from_door: float,
+	delta: float,
+	lobby: Vector2 = Vector2.ZERO,
+	phones: bool = false
 ) -> void:
 	var through: float = open / (1.0 + pow(from_door / FALL_OFF, 2.0))
 	var leak: float = through * THROUGH_DOOR
@@ -120,26 +136,28 @@ func hear(
 	var lobby_muffled: float = WALL_MUFFLED * pow(CLEAR / WALL_MUFFLED, clampf(lobby.y, 0.0, 1.0))
 	var out_here: float = lerpf(1.0, lobby_leak, lobby.x)
 	var out_clear: float = _blend(CLEAR, lobby_muffled, lobby.x)
-	# The party's song, shared with the studio, is the studio's song too.
-	var one_song: bool = studio.shares == party
-	var party_wanted: float = lerpf(out_here, 1.0 if one_song else leak, inside)
+	# In the studio: the party through the glass, and through the door as
+	# far as that lets it in; at an instrument, the headphones.
+	var in_here: float = THROUGH_GLASS + (1.0 - THROUGH_GLASS) * leak
+	var in_clear: float = GLASS_MUFFLED * pow(CLEAR / GLASS_MUFFLED, clampf(through, 0.0, 1.0))
+	if phones:
+		in_here = HEADPHONES
+		in_clear = CLEAR
+	var party_wanted: float = lerpf(out_here, in_here, inside)
 	var studio_wanted: float = lerpf(leak, 1.0, inside)
 	party_share = lerpf(party_share, party_wanted, follow)
 	studio_share = lerpf(studio_share, studio_wanted, follow)
-	var party_clear: float = _blend(out_clear, CLEAR if one_song else muffled, inside)
-	party_cutoff = _towards(party_cutoff, party_clear, follow)
+	party_cutoff = _towards(party_cutoff, _blend(out_clear, in_clear, inside), follow)
 	studio_cutoff = _towards(studio_cutoff, _blend(muffled, CLEAR, inside), follow)
 	_apply()
-	_rest(party_wanted, studio_wanted, one_song, delta)
+	_rest(party_wanted, studio_wanted, delta)
 
 
 ## Only the song that can be heard plays: the other's engine rests once its
 ## room has been out of hearing a moment, and wakes the moment it is not.
-## The party's never rests while the studio plays it, and the studio's rests
-## all the while it does.
-func _rest(party_wanted: float, studio_wanted: float, one_song: bool, delta: float) -> void:
+func _rest(party_wanted: float, studio_wanted: float, delta: float) -> void:
 	var party_quiet: bool = party_wanted < SILENT and party_share < SILENT
-	_party_unheard = _party_unheard + delta if party_quiet and not one_song else 0.0
+	_party_unheard = _party_unheard + delta if party_quiet else 0.0
 	var studio_quiet: bool = studio_wanted < SILENT and studio_share < SILENT
 	_studio_unheard = _studio_unheard + delta if studio_quiet else 0.0
 	party.unheard = _party_unheard > REST_AFTER

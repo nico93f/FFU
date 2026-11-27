@@ -192,15 +192,17 @@ func test_held_up_a_cartridge_plays_with_the_party_and_then_the_studio() -> void
 		rhodes.cartridge.parts[&"keys"].notes.size(),
 		"what it holds"
 	)
-	# Through the door into the studio, whose song is stopped: alone there.
+	# Through the door into the studio, whose song is stopped: with the
+	# party's there too, heard through the glass (package H).
 	_place(Vector3(0.0, 0.0, 16.5), PI)
-	await _until(func() -> bool: return preview.leader == _main.studio.music)
-	eq(preview.leader, _main.studio.music, "in the studio it plays with the studio's song")
-	check(preview.alone, "which is stopped, so alone")
-	check(preview.player.playing, "but it plays")
+	await _physics(10)
+	eq(preview.leader, Music, "in the studio, its song stopped, it plays with the party's")
+	check(not preview.alone, "following it")
 	_main.studio.music.set_playing(true)
+	await _until(func() -> bool: return preview.leader == _main.studio.music)
+	eq(preview.leader, _main.studio.music, "the studio's song started, it plays with that")
 	await _until(func() -> bool: return not preview.alone)
-	check(preview.player.is_following(), "the studio's song started, it follows that")
+	check(preview.player.is_following(), "following it")
 	# Lowered to the chest, it stops.
 	await _tap(Controls.GRAB)
 	await _until(func() -> bool: return preview.player == null)
@@ -215,7 +217,7 @@ func test_held_up_a_cartridge_plays_with_the_party_and_then_the_studio() -> void
 	_finish()
 
 
-func test_an_empty_one_is_written_named_and_kept_for_ever() -> void:
+func test_an_empty_one_is_written_named_and_kept() -> void:
 	await _start()
 	var studio: Studio = _main.studio
 	var drums: DrumMachine = studio.drums
@@ -257,13 +259,15 @@ func test_an_empty_one_is_written_named_and_kept_for_ever() -> void:
 		eq(read.author, Cartridge.PLAYER, "the player's")
 		eq(read.parts[&"kick"].notes.size(), 3, "with the hits that were played")
 	eq(Cartridge.library(PackedStringArray([SAVES])).size(), 1, "and only that one file")
-	# Written once, for ever.
+	# WRITE again saves it onto itself (package H), with no name to type.
 	studio.music.put_note(kick, 4, Note.DRUM_PITCH, 110)
 	_click(drums, GearSlot.WRITE_ID)
 	await _frames(2)
-	check(not drums.slot.naming, "WRITE again does nothing")
+	check(not drums.slot.naming, "WRITE again saves it, and asks for nothing")
 	read = Cartridge.load_file(path)
-	eq(read.parts[&"kick"].notes.size(), 3, "the cartridge holds what it was written with")
+	eq(read.parts[&"kick"].notes.size(), 4, "the cartridge holds what is played now")
+	eq(read.name, "My sick dnb", "under its name")
+	eq(Cartridge.library(PackedStringArray([SAVES])).size(), 1, "still the one file")
 	_main.leave()
 	_finish()
 

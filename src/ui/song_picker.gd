@@ -3,7 +3,7 @@ extends Control
 ## The list of songs, drawn over the game: opened from anywhere with the key
 ## left of 1 (`Controls.SONG_LIST`, shown as `), on foot, seated, at any
 ## instrument. Up and down (or the wheel, or the pointer) choose, Enter or a
-## click loads the song into both rooms, Esc or the same key closes it. While
+## click loads the song into the party, Esc or the same key closes it. While
 ## it is open it takes every key and click, so nothing behind it plays or
 ## walks.
 ##
@@ -35,7 +35,7 @@ const NAME: String = "songs"
 const CAPTURE_GROUP: StringName = &"capture_targets"
 
 ## Where the songs come from, and what loads one: a function of its entry
-## that loads it into both rooms and returns whether it could.
+## that loads it into the party and returns whether it could.
 var list: SongList = SongList.new()
 var load_song: Callable = Callable()
 ## Whether the list is showing.
@@ -93,7 +93,7 @@ func close() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## Load the song chosen, into both rooms, and put the list away.
+## Load the song chosen, into the party, and put the list away.
 func choose(index: int = chosen) -> bool:
 	if index < 0 or index >= entries.size():
 		return false
@@ -107,7 +107,7 @@ func choose(index: int = chosen) -> bool:
 ## A line over the game for a moment: the song that was just loaded.
 func say(title: String) -> void:
 	_said = (
-		"NOW PLAYING   %s   IN THE PARTY AND THE STUDIO" % title.to_upper()
+		"NOW PLAYING   %s   IN THE PARTY" % title.to_upper()
 		if not title.is_empty()
 		else "THAT SONG COULD NOT BE LOADED"
 	)
@@ -292,9 +292,7 @@ func _draw_list() -> void:
 	Gear.outline(self, panel, Color(1.0, 1.0, 1.0, 0.1), 12, 1)
 	var head: Rect2 = Rect2(panel.position + Vector2(22.0, 8.0), Vector2(WIDTH - 44.0, 30.0))
 	Gear.text(self, head, "SONGS", 22, Gear.ACCENT, HORIZONTAL_ALIGNMENT_LEFT)
-	Gear.text(
-		self, head, "LOADS INTO THE PARTY AND THE STUDIO", 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT
-	)
+	Gear.text(self, head, "LOADS INTO THE PARTY", 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	var rows: Array = _rows_from(0)
 	for row: Array in _visible_rows():
 		var rect: Rect2 = _row_rect(row[0])

@@ -14,7 +14,7 @@ extends Node3D
 ##
 ## The songs are one list (`songs`): N goes round it, the key left of 1
 ## opens it over the game (`picker`) from anywhere, and a song loaded from
-## it plays in both rooms (`play_song`).
+## it plays in the party (`play_song`); the studio keeps its own.
 
 ## The room, and the guests in it (`room.crowd`).
 var room: PartyRoom
@@ -224,9 +224,10 @@ func music_at(point: Vector3) -> SongPlayer:
 	return studio.music_at(point)
 
 
-## Load a song of the list into both rooms: the party plays it from its
-## top (starting the loop if it was stopped), and the studio takes the
-## party's song (`Studio`). Returns whether the file was a song.
+## Load a song of the list into the party: it plays from its top
+## (starting the loop if it was stopped). The studio keeps the song being
+## built there (iteration 7, package H). Returns whether the file was a
+## song.
 func play_song(entry: SongList.Entry) -> bool:
 	var song: Song = SongList.song_of(entry)
 	if song == null:

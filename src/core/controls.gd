@@ -73,7 +73,7 @@ const PUT_BACK: StringName = &"put_back"
 const LIFT_OFF: StringName = &"lift_off"
 const NEXT_SONG: StringName = &"next_song"
 ## Anywhere (on foot, seated, at any instrument): the list of songs over the
-## game, to load one into both rooms (`SongPicker`).
+## game, to load one into the party (`SongPicker`).
 const SONG_LIST: StringName = &"song_list"
 ## On foot, the sandbox too: another random guest, and the held effect and
 ## the master filter closing, each for as long as its key is held, from

@@ -452,6 +452,12 @@ func test_the_books_of_grooves() -> void:
 ## `keys` false), playing or not, and (unless `focus` is false) the player
 ## focused on the pot.
 func _start(play: bool = true, focus: bool = true, keys: bool = true) -> void:
+	# The studio's song plays on the party's clock (package H): the party at
+	# the tempo these tests give the studio's, a plain loop.
+	var party: Song = Song.new()
+	party.tempo = FAST if keys else 100.0
+	Music.load_song(party)
+	Music.set_playing(true)
 	_main = MAIN.instantiate()
 	add_child(_main)
 	await get_tree().process_frame

@@ -1,9 +1,8 @@
 extends GearCase
-## Iteration 7, package A: a song of sections in the game. The studio plays
-## the party's song of sections as it is (package I), following its
-## sections without making it its own; going its own way, it carries on in
-## step from the same section, and keeps its place by the clock while
-## nobody hears it; and an instrument edits the section heard.
+## Iteration 7, package A: a song of sections in the game. The studio's own
+## song of sections plays through its sections on the party's clock
+## (package H: the studio no longer takes the party's song); and an
+## instrument edits the section heard.
 
 const CROWD_SEED: int = 3
 ## A section a second, at 240.
@@ -54,44 +53,22 @@ func _on(music: SongPlayer, index: int) -> bool:
 	return await _until(func() -> bool: return music.playing and music.song.section == index)
 
 
-func test_the_studio_follows_the_party_s_sections_without_owning_the_song() -> void:
+func test_the_studio_s_own_song_of_sections_plays_on_the_party_s_clock() -> void:
 	await _start()
-	Music.load_song(_three())
+	# The party plays a loop of its own; the studio, a song of sections.
+	var loop: Song = Song.new()
+	loop.tempo = TEMPO
+	for step: int in [0, 4, 8, 12]:
+		loop.tracks[KICK].put(Note.new(step))
+	Music.load_song(loop)
 	Music.set_playing(true)
-	check(_studio.plays_party_song(), "the studio takes the party's song")
-	# (Once the room has settled on the new song: the laptop's filter is
-	# said again a frame after a load.)
-	check(await _on(Music, 1), "the party in the verse")
-	var taken: int = Music.revision
-	# (At its end the party goes on to the next song: up to its last.)
-	for index: int in [2]:
-		check(await _on(Music, index), "the party moves on to section %d" % index)
-		check(await _on(_studio.music, index), "and so does the studio")
-		eq(_studio.music.section_name(), Music.section_name(), "the same section")
-		eq(_studio.music.entry, Music.entry, "the same entry")
-	check(_studio.plays_party_song(), "still the party's: a section heard is not an edit")
-	eq(Music.revision, taken, "nor a change to the song")
-
-
-func test_going_its_own_way_the_studio_carries_on_in_step_from_its_section() -> void:
-	await _start()
-	Music.load_song(_three())
-	Music.set_playing(true)
-	check(await _on(Music, 1), "the party in the verse")
-	check(await _on(_studio.music, 1), "the studio with it")
-	# A change made in the studio: the song is its own, where it is.
-	_studio.music.put_note(CLAP, 6)
-	check(not _studio.plays_party_song(), "the studio's own now")
-	eq(_studio.music.song.section, 1, "still in the verse")
-	check(_studio.music.song.sections[1].patterns[CLAP].has_note(6), "with the clap, in the verse")
-	check(not Music.song.sections[1].patterns[CLAP].has_note(6), "and not in the party's")
-	# It plays on in step with the party until either changes.
-	check(await _on(_studio.music, 2), "the studio's song moves on by itself")
-	check(await _on(Music, 2), "as the party's does")
-	var apart: int = absi(_studio.music.song_place - Music.song_place)
-	check(apart <= 2, "in step: %d steps apart" % apart)
-	check(await _on(_studio.music, 0), "round to its top, on its own")
-	eq(_studio.music.entry, 0, "its first entry")
+	_studio.music.load_song(_three())
+	_studio.music.set_playing(true)
+	check(await _until(_studio.music.is_following), "the studio's song follows the party's clock")
+	for index: int in [1, 2, 0]:
+		check(await _on(_studio.music, index), "and moves on through its sections: %d" % index)
+	eq(Music.song.sections.size(), 1, "the party's song is its own, as it was")
+	_studio.music.set_playing(false)
 
 
 func test_an_instrument_edits_the_section_heard() -> void:

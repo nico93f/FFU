@@ -291,9 +291,48 @@ Starts when C (the stage's mixer) is merged. Territory: what is heard in the stu
 
 The user's words: "We definetely need to rework what you hear in the studio, right now is not useful and it's annoying. I love the headphone idea, so basically when you take an instrument in the studio, you can hear the song in the party but pretty low, so when you play the instrument you hear what you are playing way over the song, which is great for coming with new parts, but also gives you this feeling that you are not really sure how it's going to land until you go to the stage".
 
-- [ ] At a studio instrument: the party's music (whatever the stage plays) low and clear, as on headphones, and the studio's own tracks loud over it, always on the party's bar. Walking about the studio: the party through the glass, muffled, as in the lobby. Only what is heard is rendered.
-- [ ] The studio is the player's workbench: its song is only what they are building, locked to the party's clock; loading a song from the list goes to the party only (a change to package I's "both rooms", proposed to the user with this package).
-- [ ] Saving a cartridge: a cartridge poured into a studio instrument, changed there, is saved with WRITE back onto that cartridge (the player's own) or as the player's own copy (a found one, named after it), without needing an empty from the crate each time; the crate still works.
+- [x] At a studio instrument: the party's music (whatever the stage plays) low and clear, as on headphones, and the studio's own tracks loud over it, always on the party's bar. Walking about the studio: the party through the glass, muffled, as in the lobby. Only what is heard is rendered.
+- [x] The studio is the player's workbench: its song is only what they are building, locked to the party's clock; loading a song from the list goes to the party only (a change to package I's "both rooms", proposed to the user with this package).
+- [x] Saving a cartridge: a cartridge poured into a studio instrument, changed there, is saved with WRITE back onto that cartridge (the player's own) or as the player's own copy (a found one, named after it), without needing an empty from the crate each time; the crate still works.
+
+#### As built by package H
+
+**What is heard where** (`StudioSound.hear`, its new `phones`):
+
+| Where | The party's bus | The studio's bus |
+|---|---|---|
+| In the hall | full, clear | silent (the door lets it out as far as it is open, as before) |
+| In the lobby | through its wall and door, as L1 built it | silent |
+| Walking about the studio, the door shut | through the glass: 0.12 of full (-18 dB), low-passed at 200 Hz (`THROUGH_GLASS`, `GLASS_MUFFLED`, the lobby's numbers) | full |
+| ... the door swinging open | louder and clearer as it opens and the nearer the door (the same rule as the lobby's door) | full |
+| At any of the studio's instruments (keyboard, drum machine, laptop, Lug, Chord Bar, Crank, Bop Pot: `Studio.at_gear()`) | the headphones: 0.2 of full (-14 dB), clear (`HEADPHONES`), the door changing nothing | full |
+
+The sofa and the shelf are not instruments: the party is behind the glass there. **Only what is heard is rendered**: the party is now heard everywhere, so its engine never rests while the game runs; the studio's rests out in the party with its door shut (`unheard`) and while its song is stopped and quiet (`rests_when_still`, now also counted while it rests, so a stopped studio does not wake to render silence as the player walks in). The party's `SongRest` path is still there for whatever rests it.
+
+**The studio's song on the party's bar** (`SongPlayer.locked_to`, set to `Music` by the studio): while the party plays and its engine runs, the studio's engine follows the party's clock (iteration 5's `follow`), at the party's tempo, on its steps and bar lines; it is joined again every time the studio's engine wakes (a paused engine has to be), and plays alone while the party is stopped. The studio's own tempo is not heard while it follows; recording there counts steps at the party's tempo. A song of sections in the studio plays through its sections on the party's clock (it takes the party's song top, as A's followers do).
+
+**The workbench.** The studio starts with the empty song, stopped, and never takes the party's song any more: N, the picker and the booth load into the party only (the line over the game says "NOW PLAYING ... IN THE PARTY", the list's header "LOADS INTO THE PARTY"). Package I's sharing (`SongPlayer.share`, `own`, `shares`) is still in `SongPlayer` but nothing in the game calls it; `Studio.plays_party_song` and the studio's retaking of the party's song are gone. The laptop's pill always says THE STUDIO'S OWN SONG. `main.music_at(point)` is the studio's song in the studio only while it plays, so a cartridge held up in a studio whose song is stopped plays with the party's (in its key, on its bar) instead of alone.
+
+**Saving a cartridge** (`GearSlot.write`, the WRITE button). With an empty one in the slot, as before: written, then named on the computer keyboard. With a written one in the slot, WRITE saves what the instrument plays now of that cartridge's kind (its track's notes, length and every knob, as a capture), at once, with no name to type and the screen saying SAVED for a moment:
+
+- **the player's own** (any author but `found`): onto itself, its file written again under its name;
+- **a found one**: as a new cartridge of the player's, `"<its name>, mine"` (`GearSlot.MINE`; `", mine 2"` if that name is taken), written to `Cartridge.save_dir` like any of the player's, looking the player's (the OWN look); the cartridge in the slot holds the copy from then on, so the copy is what comes out of the slot, and it has no place on the shelf until H puts everything back (the found one's file is untouched and comes back on the shelf with H).
+
+Not while what went in is still pouring (WRITE does nothing until it has landed). A pour into a studio whose engine rests because it is still now wakes it (`hand_over` stirs the player), so a cartridge slammed into a stopped studio lands at once, as A said it would. The crate of empties works as before; WRITE no longer writes only once.
+
+**Decisions the user might overturn.**
+
+- **How loud**: the headphones at -14 dB of the party, the glass at -18 dB and 200 Hz (the lobby's). Both are one constant in `StudioSound`.
+- **Headphones at every studio instrument, the laptop included**; the sofa and the shelf hear the glass.
+- **The studio follows the party's tempo** (its own tempo knob and tap tempo do nothing audible while the party plays); when the party is stopped it plays alone at its own.
+- **Saving a found cartridge needs no name**: it is "..., mine" and can be renamed only by writing an empty one. Saving one's own overwrites it, with no undo.
+- **WRITE saves whenever pressed**, changed or not.
+- **The found cartridge's copy leaves the shelf's places** (no home) until H.
+- **A cartridge held up in a stopped studio plays with the party**, not alone.
+
+**Edits outside the territory.** `src/gear/instrument.gd` (`_push_write`: no naming after saving a written one), `src/core/controls.gd` and `src/ui/song_picker.gd` (words), `src/main.gd` (words), `tests/test_slamming_cartridges.gd` (the preview in the studio plays with the party while the studio is stopped; WRITE again saves), `tests/test_the_studio.gd` (the glass, an empty studio song, N into the party only), `tests/test_sections_in_the_game.gd` (the two tests of the studio sharing the party's sections replaced by one of the studio's own song of sections on the party's clock), `tests/test_one_song.gd` (package I's tests rewritten for the workbench), `tests/test_the_shelf.gd` (a cartridge hovered at the shelf while the studio is stopped plays with the party's song, under it), `tests/test_the_bop_pot.gd` (the party plays at the tempo the tests give the studio's song, which follows it), a new `tests/test_headphones.gd`; small edits to `CLAUDE.md` and a Status line in `docs/roadmap.md`.
+
+**What nobody has verified.** Nobody has heard it: whether -14 dB under the headphones is "pretty low" and the studio's notes "way over" it, and whether the glass at -18 dB muffled is pleasant or annoying, are guesses checked only as bus levels. The studio following the party's clock is checked by counting steps (step for step for two seconds, at the party's tempo though the studio's song says 90) and on waking (within four steps); nobody has heard a part made in the studio land on the stage. The song factory's pressing sessions (package F's `play.py` and `make.py`), which loaded a song from the list into the studio, would now load it into the party: they are done, but would need the song loaded into the studio another way to be run again.
 
 ### F0. The factory plans the full songs
 

@@ -218,6 +218,13 @@ var bus: StringName = &"Master":
 ## song loaded, a handover) makes the song this one's own, where it is
 ## (`own`).
 var shares: SongPlayer = null
+## The song player whose clock this one always plays to, or null: the
+## studio's song is always on the party's bar (iteration 7, package H).
+## While that one plays and its engine runs, this one's engine follows its
+## clock (`follow`): its tempo, its steps and bar lines, joined again every
+## time this one's engine wakes; while that one is stopped this one plays
+## alone. Its notes, its sounds and whether it plays at all stay its own.
+var locked_to: SongPlayer = null
 ## Counts the changes to the song (every `song_changed`): a player that
 ## shares this one's song knows by it when its copy is old.
 var revision: int = 0
@@ -371,6 +378,10 @@ func _process(delta: float) -> void:
 		_publish_from(shares)
 	elif resting:
 		_publish_resting(now)
+		# Stopped and resting, it is silent: still, so that it does not wake
+		# to render silence when it can be heard again.
+		if not playing:
+			_still_for += delta
 	else:
 		var state: Dictionary = _stream.get_state()
 		if _waking and state["frames_rendered"] <= _woke_at:
@@ -388,6 +399,13 @@ func _process(delta: float) -> void:
 	var wanted: bool = shares != null or unheard or still
 	if wanted != resting:
 		resting = wanted
+	if (
+		locked_to != null
+		and shares == null
+		and not resting
+		and _locks_now() != _stream.is_following()
+	):
+		_lock(_locks_now())
 
 
 ## What the engine reports (`state`, read now), published once it is heard.
@@ -409,10 +427,11 @@ func _hear(state: Dictionary, now: float, delta: float) -> void:
 	_published_at = now
 	for flight: Handovers.Flight in _handovers.heard(_reports[0]["state"]["frames_rendered"]):
 		_take(flight)
-	# Joined the engine it took the song from: on its own from here.
+	# Joined the engine it took the song from: on its own from here (or on
+	# the clock it is locked to).
 	if _joining and _reports[-1]["state"]["following"]:
 		_joining = false
-		_stream.follow(null)
+		_lock(_locks_now())
 
 
 # --- reading the song as it plays ---
@@ -1676,6 +1695,21 @@ func _rest_engine(on: bool) -> void:
 	_player.stream_paused = true
 
 
+## Whether a player locked to another's clock (`locked_to`) follows it now:
+## while that one plays and its engine runs.
+func _locks_now() -> bool:
+	return locked_to != null and locked_to.playing and not locked_to.resting
+
+
+## Follow the clock this player is locked to, or play alone. (A paused
+## engine on either side has to be joined again: they are lined up by the
+## frames each has mixed.)
+func _lock(on: bool) -> void:
+	AudioServer.lock()
+	_stream.follow(locked_to._clock_stream() if on and locked_to != null else null)
+	AudioServer.unlock()
+
+
 ## The engine is mixed again. From `leader` (a player playing the same song,
 ## in step) it takes the song where that one is, by following its clock a
 ## moment; otherwise, if `skips`, it is moved on by the time it rested, so
@@ -1699,15 +1733,20 @@ func _wake(leader: SongPlayer, skips: bool) -> void:
 	_reports.clear()
 	AudioServer.lock()
 	_player.stream_paused = false
+	var locked: bool = leader == null and _locks_now()
 	if leader != null:
 		_stream.set_playing(playing)
 		if playing:
 			_joining = _stream.follow(leader._clock_stream())
 		at = leader._heard_place(now)
+	elif locked:
+		# On the clock it is locked to, wherever that is now (its engine
+		# joins it there; nothing to skip).
+		_stream.follow(locked_to._clock_stream())
 	elif skips and playing and _stream.is_playing():
 		_stream.skip(_rest.frames_missed(now, AudioServer.get_mix_rate(), frames))
 	AudioServer.unlock()
-	if skips:
+	if skips and not locked:
 		_chase(at)
 
 
@@ -1884,6 +1923,9 @@ func hand_over(
 ) -> int:
 	if shares != null and not _syncing:
 		own()
+	# A player resting because it is still wakes to take it: a handover is
+	# heard landing only by an engine that renders.
+	_stir()
 	var flight: Handovers.Flight = _handovers.begin()
 	if flight == null:
 		_warn("too many handovers on their way at once")
@@ -2185,7 +2227,9 @@ func _now() -> float:
 
 
 func _step_seconds() -> float:
-	return 60.0 / song.tempo / Song.STEPS_PER_BEAT
+	# Locked to another's clock, it plays at that one's tempo.
+	var tempo: float = locked_to.song.tempo if locked_to != null and _locks_now() else song.tempo
+	return 60.0 / tempo / Song.STEPS_PER_BEAT
 
 
 ## Start recording a note that was just played, if recording is on. `length`

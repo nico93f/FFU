@@ -44,8 +44,10 @@ func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
 	eq(_camera_astray, [] as Array[String], "the camera was never in a wall or past the glass")
 	check(await _until_frames(_shut, 360), "behind them the door swings shut by itself")
 	var quiet: Callable = func() -> bool:
-		return AudioServer.is_bus_mute(_bus(StudioSound.PARTY_BUS))
-	check(await _until_frames(quiet, 60), "with it shut the party is not heard in here at all")
+		return absf(_studio.sound.party_share - StudioSound.THROUGH_GLASS) < 0.005
+	check(await _until_frames(quiet, 60), "with it shut the party comes through the glass")
+	check(_studio.sound.party_cutoff < StudioSound.GLASS_MUFFLED * 1.1, "muffled")
+	check(not AudioServer.is_bus_mute(_bus(StudioSound.PARTY_BUS)), "but heard")
 	near(_studio.sound.studio_share, 1.0, 0.01, "and the studio is, all of it")
 	var kick: Callable = func() -> bool: return Music.level(&"kick") > 0.5
 	check(await _until(kick), "the party goes on meanwhile: the crowd still has its kick")
@@ -62,7 +64,7 @@ func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
 	check(sound.party_cutoff < StudioSound.CLEAR * 0.5, "muffled (%d Hz)" % sound.party_cutoff)
 	check(AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0), "by a low-pass")
 	check(await _until_frames(_shut, 360), "the door swings shut")
-	check(await _until_frames(quiet, 60), "and the party is gone again")
+	check(await _until_frames(quiet, 60), "and the party is behind the glass again")
 
 	check(await _walk_to(OUT), "and back out the way they came")
 	check(_swung.x < -0.9, "the door swung the other way, out (%.2f)" % _swung.x)
@@ -81,13 +83,13 @@ func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
 	)
 
 
-func test_the_studio_song_starts_as_the_party_s_stopped_and_goes_on_when_you_leave() -> void:
+func test_the_studio_song_starts_empty_stopped_and_goes_on_when_you_leave() -> void:
 	await _start()
 	var song: Song = _studio.music.song
 	check(not _studio.music.playing, "the studio's song is stopped to begin with")
-	eq(song.name, "Party", "the song the party had when the studio was made")
-	eq(song.tracks[0].notes.size(), 4, "with its notes")
-	check(not _studio.plays_party_song(), "as the studio's own")
+	check(song.name != "Party", "not the party's song: %s" % song.name)
+	check(song.tracks.all(func(t: Track) -> bool: return t.notes.is_empty()), "and empty")
+	eq(_studio.music.shares, null, "the studio's own")
 	check(Music.playing, "while the party's plays")
 	_studio.music.set_playing(true)
 	await _walk_to(OUT)
@@ -347,8 +349,7 @@ func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
 		if child is DeckFx:
 			deck_fx = child
 	_main.deck.hold(&"crush", self)
-	# (Out there, where nobody hears it now: the party's engine rests, and the
-	# effect is held all the same.)
+	# (Out there, behind the glass from here: held all the same.)
 	var crush: String = Deck.PARAMS[Deck.IDS.find(&"crush")]
 	var crushed: Callable = func() -> bool: return Music.get_param(crush) > 0.5
 	check(await _until(crushed), "the party's crusher is held from the laptop out there")
@@ -366,11 +367,12 @@ func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
 	Input.action_release(Controls.FX_ON_FOOT)
 	Input.action_release(Controls.DECK[0])
 	var party: String = Music.song.name
+	var studio_song: String = _studio.music.song.to_json()
 	var loaded: String = _sandbox.next_song()
 	check(not loaded.is_empty(), "N loads the next song")
 	check(Music.song.name != party, "into the party, from in here too")
-	eq(_studio.music.song.name, Music.song.name, "and into the studio")
-	check(_studio.plays_party_song(), "where it is the party's song")
+	eq(_studio.music.song.to_json(), studio_song, "and not into the studio")
+	eq(_studio.music.shares, null, "which keeps its own")
 
 
 func test_from_the_door_to_the_studio_gear_and_the_sofa() -> void:

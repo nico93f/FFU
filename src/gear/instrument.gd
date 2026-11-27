@@ -38,11 +38,13 @@ extends Focusable
 ##
 ## The slot. An instrument that has a `GearSlot` (`add_slot`) gets a WRITE
 ## button beside it: with an empty cartridge in the slot, WRITE captures what
-## the instrument plays into it (once and for ever), and then the computer
-## keyboard types its name, shown on the screen and on the cartridge as it
-## is typed, until Enter (or Esc, which then does not leave): every key goes
-## to the slot first while it is being named (`GearSlot.type_key`). What the
-## slot does with what is slammed into it, and the naming, are the slot's.
+## the instrument plays into it, and then the computer keyboard types its
+## name, shown on the screen and on the cartridge as it is typed, until Enter
+## (or Esc, which then does not leave): every key goes to the slot first
+## while it is being named (`GearSlot.type_key`). With a written one in it,
+## WRITE saves what the instrument plays now onto it (the player's own) or
+## as the player's copy (a found one). What the slot does with what is
+## slammed into it, and the naming, are the slot's.
 ##
 ## The chords. An instrument with a CHORD PROGRESSION part
 ## (`GearProgression.attach`) has it in `progressions`: a press or a turn of
@@ -459,11 +461,14 @@ func _cartridge_in(_thing: CartridgeThing) -> void:
 
 
 ## WRITE: write the empty cartridge in the slot, and start typing its name.
-## Again while naming: done.
+## Again while naming: done. With a written one in the slot, it is saved
+## with what the instrument holds now (`GearSlot.write`), and keeps its name.
 func _push_write() -> void:
 	if slot.naming:
 		slot.finish_naming()
-	elif slot.write() != null:
+		return
+	var blank: bool = slot.docked != null and slot.docked.is_blank()
+	if slot.write() != null and blank:
 		let_go_of_everything()
 		slot.start_naming()
 
