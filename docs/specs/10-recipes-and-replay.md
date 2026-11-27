@@ -25,6 +25,7 @@ A song can be kept as the presses that make it, replayed headless as a test, and
 - [ ] Replayed headless through the instruments' real parts (the same path as the player's presses, never by setting the song in code), into a song file; rendered with `tools/render.sh`.
 - [ ] Every recipe in the repository replayed by the test suite, with its result kept and compared, so an instrument that breaks or a sound that changes shows.
 - [ ] Package H's two loops of iteration 6 written as the first two recipes.
+- [ ] **Recording**: what the player does in the studio written down as a recipe, in the same format, so a session of the user's tweaking an agent's recipe is a new version of it, and what they changed is the taste layer a tutorial suggests (`docs/song-factory.md`, "The user's taste is the tutorial's suggestions").
 
 ### R2. The autopilot
 

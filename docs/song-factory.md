@@ -35,6 +35,12 @@ A fifth falls out of the first: a replay with a camera path is a trailer, made o
 
 What makes a tutorial gameplay rather than painting by numbers: each step of a recipe says whether it is **structure** (four bars of chords, a drop at bar 17, the kick coming back) or **taste** (which sound, where the knob sits, which fill). A tutorial checks structure loosely, by what the song now holds rather than by the exact press, and lets taste go wherever the player takes it, ideally noticing and enjoying it when they do. To be designed with the user.
 
+## The user's taste is the tutorial's suggestions
+
+> "also, the loop itself of ME reacting to a new or improved loop made by agents, and adding taste and juice, is that "taste and juice" part of the real gameplay of the game, where the tutorial suggest something (what the agent did for me), and then me (or the player) tweak the sound, move some knobs, get's a slightly different sound, use different presets, add revebrs, add delay, whatever, those are all suggestion for the real player: try playing with the knobs in this area, try moving this, etc... so the same loop that let me playtest the game, is the same loop that makes great mmusic, is the same loop that gives content and actual gameplay"
+
+So the game records what the player does in the studio as a recipe, the same format it replays. When the user takes an agent's recipe and adds taste and juice (moves knobs, swaps presets, adds reverb or delay), their session is a new version of the recipe, and what they changed from the agent's version is exactly the taste layer: it becomes the tutorial's suggestions to a player ("try the knob between PLUCK and RUBBER", "try more echo on the keys"). The human ear, which the agents lack, goes into the data. The user's playtest, the music, the content and the gameplay are one loop.
+
 ## What the factory is made of
 
 1. **A book of formulas.** Researched and written down in our own words: song structures by genre (intro, build, drop, breakdown, outro), chord progressions, drum and bass patterns, how leads move, which sounds sit together, arrangement tricks, what makes a section feel like a lift. Formulas and patterns only, never copied melodies. Famous bands as references, under parody names in the game ("The Bugs").
