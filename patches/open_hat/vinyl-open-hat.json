@@ -1,0 +1,16 @@
+{
+  "name": "Vinyl open hat",
+  "for": "open_hat",
+  "group": "open hat",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.55,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.45,
+    "tone": 4200,
+    "high_cut": 7000,
+    "metal": 0.2
+  }
+}

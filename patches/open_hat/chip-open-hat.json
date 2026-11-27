@@ -1,0 +1,16 @@
+{
+  "name": "Chip open hat",
+  "for": "open_hat",
+  "group": "open hat",
+  "rarity": "rare",
+  "params": {
+    "level": 0.25,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.2,
+    "tone": 8000,
+    "high_cut": 18000,
+    "metal": 0
+  }
+}

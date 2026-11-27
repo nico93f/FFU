@@ -1,0 +1,21 @@
+{
+  "name": "Brush swish",
+  "for": "snare",
+  "group": "brush",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.6,
+    "echo": 0,
+    "reverb": 0.25,
+    "vel_amp": 1.0,
+    "pitch": 220,
+    "sweep": 4,
+    "sweep_time": 0.06,
+    "body": 0.1,
+    "body_decay": 0.06,
+    "noise": 1,
+    "noise_decay": 0.6,
+    "noise_low": 1100,
+    "noise_high": 5000
+  }
+}

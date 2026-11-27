@@ -1,0 +1,22 @@
+{
+  "name": "House ride",
+  "for": "cymbal",
+  "group": "ride",
+  "rarity": "common",
+  "params": {
+    "level": 0.16,
+    "echo": 0,
+    "reverb": 0.1,
+    "vel_amp": 0.7,
+    "decay": 1.6,
+    "tone": 3000,
+    "high_cut": 13000,
+    "metal": 1.0,
+    "ping": 0,
+    "ping_pitch": 3000,
+    "ping_decay": 3.0,
+    "tick": 0,
+    "swell": 0,
+    "darken": 0
+  }
+}

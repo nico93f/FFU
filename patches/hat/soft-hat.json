@@ -1,6 +1,8 @@
 {
   "name": "Soft hat",
   "for": "hat",
+  "group": "hat",
+  "rarity": "common",
   "params": {
     "level": 0.85,
     "echo": 0,

@@ -1,0 +1,21 @@
+{
+  "name": "Dark shaker",
+  "for": "perc",
+  "group": "shaker",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.5,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.8,
+    "pitch": 400,
+    "sweep": 0,
+    "sweep_time": 0.02,
+    "body": 0,
+    "body_decay": 0.05,
+    "noise": 1,
+    "noise_decay": 0.09,
+    "noise_low": 3000,
+    "noise_high": 7000
+  }
+}

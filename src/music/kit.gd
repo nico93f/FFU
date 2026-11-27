@@ -8,6 +8,10 @@ extends RefCounted
 ## Kits that ship with the game, and kits the player saved.
 const SHIPPED_DIR: String = "res://kits"
 const USER_DIR: String = "user://kits"
+## The styles a shipped kit is filed under (`"group"` in its file), in the
+## order the list shows them; within one the common ones come first
+## (`"rarity"`, as for a patch: `Patch.RARITIES`).
+const GROUPS: PackedStringArray = ["lofi", "house", "beats", "chip"]
 
 var name: String = ""
 ## The patch for each drum track, by the track's id. A patch is looked up
@@ -15,6 +19,10 @@ var name: String = ""
 var patches: Dictionary[StringName, String] = {}
 ## Where it was read from, or empty.
 var path: String = ""
+## One of `GROUPS`, and one of `Patch.RARITIES`, or empty (a kit the player
+## saved).
+var group: String = ""
+var rarity: String = ""
 
 
 ## Reads a kit file. Returns null if it cannot be opened or is not a kit.
@@ -30,6 +38,8 @@ static func load_file(file_path: String) -> Kit:
 	var kit: Kit = Kit.new()
 	kit.name = data["name"]
 	kit.path = file_path
+	kit.group = str(data["group"]) if data.get("group") is String else ""
+	kit.rarity = str(data["rarity"]) if data.get("rarity") is String else ""
 	var listed: Dictionary = data["patches"]
 	for track: Variant in listed:
 		if track is String and listed[track] is String:
@@ -37,16 +47,30 @@ static func load_file(file_path: String) -> Kit:
 	return kit
 
 
-## Every kit, shipped ones first, each group in alphabetical order. It reads
-## the files each time it is called.
+## Every kit: the shipped ones by `GROUPS`, the common ones first within a
+## group, then by name; then the player's own, by name. It reads the files
+## each time it is called.
 static func library() -> Array[Kit]:
 	var found: Array[Kit] = []
 	for dir: String in [SHIPPED_DIR, USER_DIR]:
+		var here: Array[Kit] = []
 		for file_path: String in Song.list_files(dir):
 			var kit: Kit = load_file(file_path)
 			if kit != null:
-				found.append(kit)
+				here.append(kit)
+		here.sort_custom(_before)
+		found.append_array(here)
 	return found
+
+
+static func _before(a: Kit, b: Kit) -> bool:
+	var first: int = Patch.shelf_rank(GROUPS, a.group, a.rarity)
+	var second: int = Patch.shelf_rank(GROUPS, b.group, b.rarity)
+	if first != second:
+		return first < second
+	if a.group != b.group:
+		return a.group < b.group
+	return a.name.naturalnocasecmp_to(b.name) < 0
 
 
 ## The kit with that name, or null. A kit the player saved wins over a
@@ -65,6 +89,10 @@ func to_json() -> String:
 		parts.append("    %s: %s" % [JSON.stringify(String(track)), JSON.stringify(patches[track])])
 	var lines: PackedStringArray = PackedStringArray(["{"])
 	lines.append('  "name": %s,' % JSON.stringify(name))
+	if not group.is_empty():
+		lines.append('  "group": %s,' % JSON.stringify(group))
+	if not rarity.is_empty():
+		lines.append('  "rarity": %s,' % JSON.stringify(rarity))
 	lines.append('  "patches": {\n%s\n  }' % ",\n".join(parts))
 	lines.append("}")
 	return "\n".join(lines) + "\n"

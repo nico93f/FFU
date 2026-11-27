@@ -1,5 +1,7 @@
 {
   "name": "Break",
+  "group": "beats",
+  "rarity": "common",
   "patches": {
     "kick": "Break kick",
     "snare": "Break snare",

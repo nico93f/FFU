@@ -1,6 +1,8 @@
 {
   "name": "Open hat",
   "for": "open_hat",
+  "group": "open hat",
+  "rarity": "common",
   "params": {
     "level": 0.3,
     "echo": 0,

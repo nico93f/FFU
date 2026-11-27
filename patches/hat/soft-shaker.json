@@ -1,0 +1,16 @@
+{
+  "name": "Soft shaker",
+  "for": "hat",
+  "group": "shaker",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.45,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.9,
+    "decay": 0.07,
+    "tone": 6000,
+    "high_cut": 11000,
+    "metal": 0.0
+  }
+}

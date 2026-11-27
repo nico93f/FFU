@@ -1,0 +1,16 @@
+{
+  "name": "Vinyl hat",
+  "for": "hat",
+  "group": "hat",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.9,
+    "echo": 0,
+    "reverb": 0,
+    "vel_amp": 0.85,
+    "decay": 0.09,
+    "tone": 4200,
+    "high_cut": 6800,
+    "metal": 0.2
+  }
+}

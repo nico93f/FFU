@@ -1,6 +1,8 @@
 {
   "name": "Short pluck",
   "for": "synth",
+  "group": "pluck",
+  "rarity": "common",
   "params": {
     "level": 0.3,
     "echo": 0.3,

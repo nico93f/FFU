@@ -159,7 +159,7 @@ Times for anything that fades (`decay`, `release` and the like) are the time to 
 
 **Hat**: `decay`, `tone` (everything below is cut), `high_cut`, `metal` (0 noise, 1 a metallic cluster of square waves).
 
-Since iteration 3 the tom has the kick's parameters, the open hat and the cymbal the hat's, the percussion track the snare's, and the clap its own (`tone`, `sharp`, `bursts`, `spread`, `decay`).
+Since iteration 3 the tom has the kick's parameters, the open hat and the cymbal the hat's, the percussion track the snare's, and the clap its own (`tone`, `sharp`, `bursts`, `spread`, `decay`). Since iteration 6 the cymbal has six more, for a ride: `ping`, `ping_pitch`, `ping_decay`, `tick`, `swell`, `darken` (at 0, 3000, 3, 0, 0, 0 it is the hat's sound exactly; see "As built by package A" in `docs/specs/08-easy-instruments.md`).
 
 **Synth** (bass, keys, lead)
 

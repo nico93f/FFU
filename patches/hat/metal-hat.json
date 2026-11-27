@@ -1,6 +1,8 @@
 {
   "name": "Metal hat",
   "for": "hat",
+  "group": "hat",
+  "rarity": "common",
   "params": {
     "level": 0.5,
     "echo": 0,

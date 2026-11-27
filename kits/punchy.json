@@ -1,5 +1,7 @@
 {
   "name": "Punchy",
+  "group": "beats",
+  "rarity": "common",
   "patches": {
     "kick": "Punchy kick",
     "snare": "Snappy snare",

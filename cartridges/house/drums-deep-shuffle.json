@@ -9,7 +9,7 @@
   "params": {"tempo": 120, "swing": 0.25, "fill_length": 8, "roll_rate": 3},
   "tracks": {
     "kick": {
-      "patch": "Deep kick",
+      "patch": "Deep kick, lighter",
       "params": {
         "level": 0.85,
         "pan": 0,
@@ -20,14 +20,14 @@
         "mute": 0,
         "swing": 0,
         "offset": 0,
-        "pitch": 52,
-        "sweep": 24,
-        "sweep_time": 0.045,
+        "pitch": 58,
+        "sweep": 22,
+        "sweep_time": 0.035,
         "attack": 0,
-        "decay": 0.38,
-        "drive": 0.3,
-        "click": 0.25,
-        "tone": 7000
+        "decay": 0.26,
+        "drive": 0.35,
+        "click": 0.3,
+        "tone": 6000
       },
       "notes": [[0, 118], [4, 118], [8, 118], [12, 118], [16, 118], [20, 118], [24, 118], [28, 118]]
     },
@@ -161,9 +161,9 @@
       "notes": [[6, 82], [9, 70], [14, 58, 70], [19, 70, 60], [22, 82], [30, 82]]
     },
     "cymbal": {
-      "patch": "Ride",
+      "patch": "House ride",
       "params": {
-        "level": 0.3,
+        "level": 0.16,
         "pan": 0,
         "echo": 0,
         "reverb": 0.1,
@@ -172,10 +172,16 @@
         "mute": 0,
         "swing": 0,
         "offset": 0,
-        "decay": 1.2,
-        "tone": 5000,
-        "high_cut": 14000,
-        "metal": 0.85
+        "decay": 1.6,
+        "tone": 3000,
+        "high_cut": 13000,
+        "metal": 1,
+        "ping": 0,
+        "ping_pitch": 3000,
+        "ping_decay": 3,
+        "tick": 0,
+        "swell": 0,
+        "darken": 0
       },
       "notes": []
     }

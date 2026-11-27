@@ -1,0 +1,22 @@
+{
+  "name": "Jazz ride",
+  "for": "cymbal",
+  "group": "ride",
+  "rarity": "uncommon",
+  "params": {
+    "level": 0.18,
+    "echo": 0,
+    "reverb": 0.12,
+    "vel_amp": 0.85,
+    "decay": 3.2,
+    "tone": 2200,
+    "high_cut": 10500,
+    "metal": 0.1,
+    "ping": 0.25,
+    "ping_pitch": 2600,
+    "ping_decay": 3.0,
+    "tick": 0.2,
+    "swell": 0.02,
+    "darken": 0.5
+  }
+}

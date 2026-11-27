@@ -498,6 +498,67 @@ func test_patches_are_found_by_kind() -> void:
 	check(Patch.user_path(Track.HAT, "Test tone").ends_with("/hat/test-tone.json"), "by kind")
 
 
+## The sounds the user kept from the listening page are in the game, and the
+## lists are shelved: by sort of sound, the common ones first in each.
+func test_the_kept_sounds_are_shelved_by_sort_and_the_common_ones_first() -> void:
+	var kinds: Array[StringName] = []
+	for track: Track in Song.new().tracks:
+		if not track.kind in kinds:
+			kinds.append(track.kind)
+	var highest: int = -1
+	for kind: StringName in kinds:
+		var library: Array[Patch] = Patch.library(kind)
+		var last: int = -1
+		var groups: Array[String] = []
+		for patch: Patch in library:
+			check(patch.group in Patch.GROUPS, "%s is filed under a known sort" % patch.name)
+			check(patch.rarity in Patch.RARITIES, "%s says how rare it is" % patch.name)
+			var rank: int = Patch.shelf_rank(Patch.GROUPS, patch.group, patch.rarity)
+			check(rank >= last, "%s comes after the sounds before it" % patch.name)
+			last = rank
+			highest = maxi(highest, rank)
+			if groups.is_empty() or groups[-1] != patch.group:
+				check(not patch.group in groups, "the %ss of %s are together" % [patch.group, kind])
+				groups.append(patch.group)
+	var synths: Array[String] = _names(Patch.library(Track.SYNTH))
+	for name: String in ["Thumb upright", "Suitcase Rhodes", "Drift pad", "Hum pad", "Theremin"]:
+		check(name in synths, "%s, from the listening page, can be chosen" % name)
+	check(synths.find("Round bass") < synths.find("Wobble bass"), "a plain bass before a wild one")
+	check(synths.find("Wobble bass") < synths.find("Warm pad"), "and the basses before the pads")
+	var rides: Array[String] = _names(Patch.library(&"cymbal"))
+	check("Lo-fi ride" in rides and "Jazz ride" in rides, "the rides made again: %s" % [rides])
+
+	var kits: Array[Kit] = Kit.library()
+	var last_kit: int = -1
+	var kit_names: Array[String] = []
+	for kit: Kit in kits:
+		kit_names.append(kit.name)
+		check(kit.group in Kit.GROUPS and kit.rarity in Patch.RARITIES, "%s is shelved" % kit.name)
+		var rank: int = Patch.shelf_rank(Kit.GROUPS, kit.group, kit.rarity)
+		check(rank >= last_kit, "%s comes after the kits before it" % kit.name)
+		last_kit = rank
+	for name: String in ["Vinyl", "Brushes", "Warehouse", "Hand percussion", "Chip"]:
+		check(name in kit_names, "the %s kit can be chosen" % name)
+	var lofi: Kit = Kit.find("Dusty")
+	eq(lofi.patches[&"cymbal"], "Lo-fi ride", "the lo-fi kits ride the new ride")
+	eq(Kit.find("Brushes").patches[&"cymbal"], "Jazz ride", "and the brushes the jazz one")
+	var ride: Patch = Patch.find(&"cymbal", "Lo-fi ride")
+	check(ride.params.get("ping", 0.0) > 0.0, "which pings like metal")
+
+	# A patch or kit the player saves is listed after the shipped ones, as it
+	# was: it has no sort of its own.
+	var mine: Patch = Patch.new()
+	mine.params = {"level": 0.5}
+	check(Patch.shelf_rank(Patch.GROUPS, mine.group, mine.rarity) > highest, "and goes last")
+
+
+func _names(library: Array) -> Array[String]:
+	var names: Array[String] = []
+	for item: Object in library:
+		names.append(str(item.get("name")))
+	return names
+
+
 func _cells(track: Track) -> Array:
 	var cells: Array = []
 	for note: Note in track.notes:

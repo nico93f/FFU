@@ -1,0 +1,15 @@
+{
+  "name": "Hand percussion",
+  "group": "house",
+  "rarity": "uncommon",
+  "patches": {
+    "kick": "Deep kick",
+    "snare": "Rim, wooden",
+    "clap": "Deep clap",
+    "hat": "Soft shaker",
+    "open_hat": "Tight open hat",
+    "tom": "Bongo",
+    "perc": "Warm conga",
+    "cymbal": "Ride"
+  }
+}

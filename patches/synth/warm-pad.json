@@ -1,6 +1,8 @@
 {
   "name": "Warm pad",
   "for": "synth",
+  "group": "pad",
+  "rarity": "common",
   "params": {
     "level": 0.38,
     "echo": 0,

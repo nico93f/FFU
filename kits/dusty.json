@@ -1,5 +1,7 @@
 {
   "name": "Dusty",
+  "group": "lofi",
+  "rarity": "common",
   "patches": {
     "kick": "Dusty kick",
     "snare": "Dusty snare",
@@ -8,6 +10,6 @@
     "open_hat": "Dusty open hat",
     "tom": "Dusty tom",
     "perc": "Shaker",
-    "cymbal": "Dusty ride"
+    "cymbal": "Lo-fi ride"
   }
 }
