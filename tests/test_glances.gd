@@ -82,6 +82,9 @@ func test_the_eyes_go_to_the_stand_to_friends_and_to_the_lights() -> void:
 	var mutual: int = 0
 	var frames: int = 0
 	var too_far: int = 0
+	var outside: int = 0
+	var ringed: Dictionary[int, bool] = {}
+	var book: Neighbours = Neighbours.of(_crowd)
 	for frame: int in 6 * Engine.physics_ticks_per_second:
 		await get_tree().physics_frame
 		for alien: Alien in _crowd.split.running:
@@ -93,8 +96,14 @@ func test_the_eyes_go_to_the_stand_to_friends_and_to_the_lights() -> void:
 			if target != Gaze.Target.FRIEND:
 				continue
 			var friend: Alien = alien.gaze.get("_friend")
-			if alien.home.distance_to(friend.home) > Gaze.FRIENDS_WITHIN + 0.01:
+			var ring: Vector3 = book.ring_of(alien)
+			var reach: float = Gaze.RING_WITHIN if ring.is_finite() else Gaze.FRIENDS_WITHIN
+			if alien.home.distance_to(friend.home) > reach + 0.01:
 				too_far += 1
+			if ring.is_finite():
+				ringed[alien.get_instance_id()] = true
+				if book.ring_of(friend) != ring:
+					outside += 1
 			if friend.gaze.target == Gaze.Target.FRIEND and friend.gaze.get("_friend") == alien:
 				mutual += 1
 			friends[alien.get_instance_id()] = true
@@ -104,7 +113,8 @@ func test_the_eyes_go_to_the_stand_to_friends_and_to_the_lights() -> void:
 		(
 			(
 				"where the eyes go in the packed front: stand %.2f, friends %.2f, lights %.2f, "
-				+ "about %.2f, the player %.2f; %d looked at a friend, %d frames mutual"
+				+ "about %.2f, the player %.2f; %d looked at a friend (%d in a ring), "
+				+ "%d frames mutual"
 			)
 			% [
 				share.call(Gaze.Target.STAGE),
@@ -113,6 +123,7 @@ func test_the_eyes_go_to_the_stand_to_friends_and_to_the_lights() -> void:
 				share.call(Gaze.Target.ABOUT),
 				share.call(Gaze.Target.PLAYER),
 				friends.size(),
+				ringed.size(),
 				mutual,
 			]
 		)
@@ -123,6 +134,7 @@ func test_the_eyes_go_to_the_stand_to_friends_and_to_the_lights() -> void:
 	check(share.call(Gaze.Target.ABOUT) > 0.05, "and about as they please")
 	check(share.call(Gaze.Target.PLAYER) < 0.1, "the player hardly")
 	eq(too_far, 0, "a friend is somebody beside them")
+	eq(outside, 0, "in a ring of friends, one of the ring")
 	check(mutual > 0, "friends look at each other")
 
 

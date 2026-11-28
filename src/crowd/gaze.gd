@@ -83,6 +83,9 @@ const FACES_STAGE: float = 0.9
 const MIX_FACING: Vector4 = Vector4(0.45, 0.25, 0.08, 0.22)
 const MIX_TURNED: Vector4 = Vector4(0.08, 0.45, 0.12, 0.35)
 const MIX_RING: Vector4 = Vector4(0.08, 0.72, 0.0, 0.2)
+## For one dancing in a ring of friends in the hall (or a pair in the dance
+## floor's back rows), facing the ring's middle.
+const MIX_FRIENDS: Vector4 = Vector4(0.1, 0.55, 0.1, 0.25)
 ## How long each holds, seconds; and the first look about of one just come
 ## near.
 const STAGE_FOR: Vector2 = Vector2(2.5, 7.0)
@@ -93,8 +96,8 @@ const CALM_FOR: Vector2 = Vector2(0.5, 2.5)
 ## How likely a friend looked at looks back, and holds it as long.
 const LOOK_BACK: float = 0.5
 ## Who its friends are: the nearest so many within so many metres of its
-## spot (in a ring, within `RING_WITHIN`), and where on them a face is, of
-## their height.
+## spot, or of its ring (`RING_WITHIN`: a ring of friends in the hall, a
+## group in the lobby), and where on them a face is, of their height.
 const FRIENDS: int = 3
 const FRIENDS_WITHIN: float = 2.4
 const RING_WITHIN: float = 4.0
@@ -154,6 +157,7 @@ var _lights_phase: float = 0.0
 ## crowd's place in the world: found once after every `calm_down`.
 var _crowd: Crowd = null
 var _ring: bool = false
+var _friended: bool = false
 var _world: Transform3D = Transform3D.IDENTITY
 var _known: bool = false
 
@@ -390,7 +394,9 @@ func _look_away() -> void:
 func _choose(alien: Alien, crowd: Crowd) -> void:
 	var ringed: bool = _ring
 	var mix: Vector4 = MIX_RING
-	if not ringed:
+	if _friended:
+		mix = MIX_FRIENDS
+	elif not ringed:
 		mix = MIX_TURNED
 		if alien.stage.is_finite():
 			var to: Vector3 = alien.stage - alien.home
@@ -398,7 +404,7 @@ func _choose(alien: Alien, crowd: Crowd) -> void:
 				mix = MIX_FACING
 	if not alien.stage.is_finite():
 		mix.x = 0.0
-	var friends: Array = _friends_of(alien, crowd, ringed)
+	var friends: Array = _friends_of(alien, crowd, ringed or _friended)
 	if friends.is_empty():
 		mix.y = 0.0
 	var dice: float = _rng.randf() * (mix.x + mix.y + mix.z + mix.w)
@@ -424,6 +430,7 @@ func _in_ring(alien: Alien) -> bool:
 		_known = true
 		_crowd = alien.get_parent() as Crowd
 		_ring = _crowd != null and alien.stage != _crowd.stage
+		_friended = _crowd != null and Neighbours.of(_crowd).ring_of(alien).is_finite()
 		_world = _crowd.global_transform if _crowd != null else Transform3D.IDENTITY
 	return _ring
 
