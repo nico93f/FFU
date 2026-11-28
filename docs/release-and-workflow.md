@@ -24,7 +24,7 @@ Their note, "Full steam release", in full where it matters (the same quotes are 
 
 1. **The limit is how much the user can judge, not tokens or machines.** Agents cannot see motion or hear sound; every package ends with "nobody has seen it move", and iterations 2 and 3 still say "the user has not played it yet". Ten agents is ten times the unjudged work. *Size the operation by what the user can play and react to in a day, and grow it only while that queue stays empty.* The user: "LOVE IT".
 2. **There is no game loop yet, and it is the one part that cannot be delegated or run in parallel.** Progression, tutorials, story and the clubs all hang on it; building five venues or a tutorial now is building around a hole. (The user's answer, below, changed part of this.)
-3. **"Way less effort" is half true:** the effort moves to deciding, judging and saying no. Story, sidekick, tutorials, cutscenes, five clubs and maybe the roguelike half is several games: a few months needs a cut list and one small shippable target.
+3. **"Way less effort" is half true:** the effort moves to deciding, judging and saying no. Story, sidekick, tutorials, cutscenes, five clubs and maybe the roguelike half (discarded by the user later the same day) is several games: a few months needs a cut list and one small shippable target.
 4. **How the "made by agents" story is told is a decision.** Steam asks for AI use to be disclosed (to verify when the store page is made); part of the indie audience is hostile to it.
 5. **Nobody can promise viral.** What can be controlled: a hook readable in five seconds, moments worth clipping, a demo. (The lead does not know Slotbound.)
 
