@@ -77,10 +77,6 @@ const SPOT_TRIES: int = 40
 ## there are that many; how many more do, and how many stand about in the
 ## lobby, the plan says (`GuestFloor.counts`).
 const FLOOR_HOLDS: int = 28
-## How many of them face the stage (give or take `FACING_SPREAD`); the rest
-## face anywhere.
-const FACE_STAGE: float = 0.45
-const FACING_SPREAD: float = 0.6
 
 ## Nearer the camera than `NEAR`, an alien is run every frame, with
 ## everything. Up to `MIDDLE` every `MIDDLE_EVERY` seconds, beyond that every
@@ -314,11 +310,14 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 	for index: int in count:
 		var drawn: int = rng.randi_range(1, 999999)
 		seeds.append(cast[index] if index < cast.size() else drawn)
-	var spots: Array[Vector3] = plan.spots(count, rng)
+	# Where they stand, and which way they face (the plan's `yaws`).
+	var spots: Array[Vector3] = plan.spots(count, rng, stage)
 	var seen_from: Vector3 = (
 		to_local(player.global_position) if is_instance_valid(player) else stage
 	)
 	var near: Array[bool] = split.start_near(spots, seen_from)
+	# Friends dance to the time of the first of their ring.
+	var first_friends: Dictionary[Vector3, DanceStyle] = {}
 	for index: int in count:
 		# In a group in the lobby: dressed plainly, standing, facing the group.
 		var middle: Vector3 = plan.gathered[index]
@@ -327,17 +326,18 @@ func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Ar
 			if middle == Vector3.INF
 			else Alien.new(seeds[index], null, lobby_dress, lobby_moves)
 		)
+		var ring: Vector3 = plan.friends[index]
+		if first_friends.has(ring):
+			GuestFloor.keep_time(alien.style, first_friends[ring])
+		elif ring != Vector3.INF:
+			first_friends[ring] = alien.style
+		# The card reads its dance now: after the time is set.
 		if not near[index]:
 			split.put_away(alien)
 		alien.stage = stage if middle == Vector3.INF else middle + Vector3.UP * 1.2
 		alien.ground = plan.ground
 		add_child(alien)
-		var yaw: float = (
-			_facing(spots[index], rng)
-			if middle == Vector3.INF
-			else GuestFloor.facing(spots[index], middle)
-		)
-		alien.place(spots[index], yaw)
+		alien.place(spots[index], plan.yaws[index])
 		alien.elbow = plan.elbow(alien.home, alien.radius)
 		# Not everybody on the same frame.
 		alien.waited = rng.randf() * FAR_EVERY
@@ -399,7 +399,7 @@ func invite(at: Vector3) -> Alien:
 	)
 	var taken: Array[Vector3] = plan.taken(who, global_transform.affine_inverse())
 	var spot: Vector3 = plan.free_spot(at, aliens, _guest_dice, taken)
-	alien.place(spot, _facing(spot, _guest_dice))
+	alien.place(spot, plan.face(spot, stage, _guest_dice))
 	alien.elbow = plan.elbow(alien.home, alien.radius)
 	aliens.append(alien)
 	_invited.append(alien)
@@ -972,12 +972,3 @@ func _send_away(alien: Alien) -> void:
 	_first = 0
 	split.reset_keeping()
 	alien.free()
-
-
-## Which way the alien on a spot faces: most of them the stage, more or
-## less.
-func _facing(spot: Vector3, rng: RandomNumberGenerator) -> float:
-	if stage == Vector3.INF or rng.randf() > FACE_STAGE:
-		return rng.randf_range(-PI, PI)
-	var to: Vector3 = stage - spot
-	return atan2(-to.x, -to.z) + rng.randf_range(-FACING_SPREAD, FACING_SPREAD)
