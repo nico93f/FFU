@@ -246,12 +246,14 @@ Then, deciding the scope: "Change the level a bit to make cool spots for the dan
 
 What the user sees: four star spots, some on the stage and some on high platforms out in the party, each lit; an alien carried or thrown onto one stays there, faces its audience and shows off, with more moves than it had in the crowd (now and then one takes it easy up there instead); guests pack round the platforms and watch; and the floor, seen from the studio's door, is no longer a wall of backs: circles, people looking other ways, people round the platforms, and some facing the stage.
 
-- [ ] Star spots as data: a list of places (`PartyRoom`), four to start, a new one a line in that list. Some on the stand, some on new high platforms around the hall, built in code like the rest of the room, lit, clearly somewhere to put a dancer. How the player gets an alien up onto a platform (a throw, a step, a ramp) is the agent's call: physical first.
-- [ ] An alien that lands on a star spot from the player's hands (dropped, put down or thrown) becomes its star: stays there, turns to its audience, dances with more moves than it had (show-off figures on top of its own), big and tight; with a chance, the agent's first guess, that it dances calm up there instead. It stays built and run as itself (never far) while it is a star.
-- [ ] Taking one off: grabbed like any guest; thrown back, or knocked off its spot, it stops being a star and walks home. One put on a taken spot bumps the old one off. H leaves the stars where they are.
-- [ ] The crowd packs round the platforms, facing them, and near guests look at the stars now and then (`Gaze`).
-- [ ] The floor is not all backs (this changes package B's front rows): fewer facing the stage, more rings and pairs inside the packed floor, some turned to the platforms, some looking other ways. The run from the studio to the stand still pushes through people.
-- [ ] Layout tests and the scripted run retraced; the cost measured (the room and the crowd both change), with a quiet bench of A, B, C and D together.
+- [x] Star spots as data: a list of places (`PartyRoom`), four to start, a new one a line in that list. Some on the stand, some on new high platforms around the hall, built in code like the rest of the room, lit, clearly somewhere to put a dancer. How the player gets an alien up onto a platform (a throw, a step, a ramp) is the agent's call: physical first.
+- [x] An alien that lands on a star spot from the player's hands (dropped, put down or thrown) becomes its star: stays there, turns to its audience, dances with more moves than it had (show-off figures on top of its own), big and tight; with a chance, the agent's first guess, that it dances calm up there instead. It stays built and run as itself (never far) while it is a star.
+- [x] Taking one off: grabbed like any guest; thrown back, or knocked off its spot, it stops being a star and walks home. One put on a taken spot bumps the old one off. H leaves the stars where they are.
+- [x] The crowd packs round the platforms, facing them, and near guests look at the stars now and then (`Gaze`).
+- [x] The floor is not all backs (this changes package B's front rows): fewer facing the stage, more rings and pairs inside the packed floor, some turned to the platforms, some looking other ways. The run from the studio to the stand still pushes through people.
+- [x] Layout tests and the scripted run retraced; the cost measured (the room and the crowd both change), with a quiet bench of A, B, C and D together.
+
+See "As built by package D" below.
 
 ## Being talked through (not to be built unasked)
 

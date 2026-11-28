@@ -26,6 +26,18 @@ const NOT_PARAMETERS: Dictionary[String, String] = {
 	"late": "how late each ear's listeners move: it follows from the ear",
 	"good_common_chance": "how often a good dancer's move is a common one: it is in its moves",
 	"great_common_chance": "how often a great dancer's move is a common one: it is in its moves",
+	"star_grooves": "a star's show-off grooves: a guest on a star spot, not one of the crowd",
+	"star_arm_moves": "a star's show-off arm moves: a guest on a star spot",
+	"star_head_moves": "a star's show-off head moves: a guest on a star spot",
+	"star_accents": "a star's accents: a guest on a star spot",
+	"star_change": "how often a star changes figure: a guest on a star spot",
+	"star_accent_bars": "how often a star's accent comes: a guest on a star spot",
+	"star_least": "how small a star dances at the least: a guest on a star spot",
+	"star_lazy": "how much a star keeps going in the quiet: a guest on a star spot",
+	"calm_grooves": "a calm star's groove: a guest on a star spot",
+	"calm_arm_moves": "a calm star's arms: a guest on a star spot",
+	"calm_head_moves": "a calm star's head: a guest on a star spot",
+	"calm_size": "how small a calm star dances: a guest on a star spot",
 }
 
 static var _described: KitParams = null

@@ -8,8 +8,10 @@ extends TestCase
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const TIMEOUT_FRAMES: int = 1200
 const SONGS: String = "res://.shots/tests/next_songs"
-## A place beside the dance floor where no guest and no thing starts.
-const SPOT: Vector3 = Vector3(-6.5, 0.0, 1.5)
+## A place on the dance floor, towards its side, where no guest and no
+## thing starts (crowd seed 3; since iteration 9's package D, clear of the
+## stars' platforms and their crowds).
+const SPOT: Vector3 = Vector3(15.0, 0.0, 2.0)
 
 var _main: Node3D
 var _player: Player

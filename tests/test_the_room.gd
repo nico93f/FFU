@@ -178,7 +178,7 @@ func test_guests_stand_off_the_stand_the_ramps_and_the_ways_up() -> void:
 					wrong.append("on the runway at %s" % at)
 				if crowd.plan.clearance(at) < alien.elbow + alien.radius:
 					wrong.append("may step into the stand at %s" % at)
-				if index < Crowd.FLOOR_HOLDS and not crowd.plan.floor_area.has_point(at):
+				if index < Crowd.FLOOR_HOLDS and not crowd.plan.packed_in(Vector3(at.x, 0.0, at.y)):
 					wrong.append("one of the first is off the dance floor at %s" % at)
 			check(wrong.is_empty(), "%d guests from seed %d: %s" % [count, crowd_seed, wrong])
 	room.free()

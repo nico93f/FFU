@@ -63,9 +63,12 @@ const FADE_SPEED: float = 5.0
 const RETURN_SPEED: float = 2.3
 const RETURNED: float = 0.06
 ## Walking home over a floor that is not flat: how fast it falls off an edge
-## (it speeds up as it falls), and how fast it gets up onto a higher one.
+## (it speeds up as it falls), and how fast it gets up onto a higher one
+## (a hop: up onto a star's platform in its way, iteration 9's package D),
+## which it does as its edge gets there, this far ahead of it.
 const FALL: float = 9.8
-const CLIMB: float = 6.0
+const CLIMB: float = 12.0
+const CLIMB_AHEAD: float = 0.15
 ## What it weighs for its size (kilograms a cubic metre of the pill around
 ## it: a guest is mostly air), and the lightest and heaviest there are.
 const DENSITY: float = 35.0
@@ -236,9 +239,16 @@ var eyed: bool = false:
 	set = _set_eyed
 ## For the crowd: nothing is happening to it, so it may be danced by the
 ## graphics card instead of by its own nodes (`FarCrowd`): its own to move,
-## on its spot and on its feet, out of nobody's way, nothing to react to.
+## on its spot and on its feet, out of nobody's way, nothing to react to,
+## and no star.
 var calm: bool:
 	get = _is_calm
+## A star on a star spot (iteration 9, package D: `StarSpots`, which sets
+## this): the style it dances up there (`DanceStyle.showing_off`, or
+## `taking_it_easy`), or null for its own. A star is never calm, so it stays
+## built and run as itself whatever the camera does.
+var star: DanceStyle = null:
+	set = _set_star
 
 ## For the crowd: how long since it was last updated and how often it is to
 ## be, whether someone is near enough to be noticed, and the body it has
@@ -607,9 +617,15 @@ func _dress() -> void:
 		set_glow(recipe.glow + EYED_GLOW)
 
 
+func _set_star(how: DanceStyle) -> void:
+	star = how
+	dance.style = how if how != null else style
+
+
 func _is_calm() -> bool:
 	return (
 		mode == Mode.OWN
+		and star == null
 		and not (floating or landing or _returning or _reacting or eyed)
 		and _adrift <= 0.0
 		and flat_for <= 0.0
@@ -751,6 +767,11 @@ func _stand(delta: float) -> void:
 func _keep_to_the_floor(delta: float) -> void:
 	var at: Vector3 = home + _offset
 	var floor_y: float = (ground.call(at.x, at.z) if ground.is_valid() else home.y) - home.y
+	# Up onto what its leading edge has reached: no walking into a platform.
+	var way: Vector3 = Vector3(-_offset.x, 0.0, -_offset.z)
+	if ground.is_valid() and _returning and way.length() > 0.05:
+		var ahead: Vector3 = at + way.normalized() * (radius + CLIMB_AHEAD)
+		floor_y = maxf(floor_y, ground.call(ahead.x, ahead.z) - home.y)
 	if _offset.y > floor_y:
 		_falling += FALL * delta
 		_offset.y = maxf(_offset.y - _falling * delta, floor_y)
@@ -805,14 +826,21 @@ func _follow_body(delta: float) -> void:
 func _begin_getting_up() -> void:
 	var upright: float = absf(transform.basis.y.y)
 	var center: Vector3 = transform * Vector3(0.0, tall * 0.5, 0.0)
-	var ground: float = maxf(center.y - lerpf(radius, tall * 0.5, upright), home.y)
+	var lying: float = center.y - lerpf(radius, tall * 0.5, upright)
+	# Where it lies: over its middle, unless that is over something higher
+	# than it lies (leaning on a star's platform): then where its feet are.
+	var at: Vector3 = center
+	if ground.is_valid() and ground.call(center.x, center.z) > lying + 0.1:
+		at = transform.origin
+	var under: float = ground.call(at.x, at.z) if ground.is_valid() else home.y
+	var floor_y: float = maxf(lying, maxf(home.y, under))
 	# It faces the way its head pointed, or the way it faced if it stands.
 	var ahead: Vector3 = -transform.basis.z if upright > 0.6 else transform.basis.y
 	var yaw: float = _yaw
 	if Vector2(ahead.x, ahead.z).length() > 0.2:
 		yaw = atan2(-ahead.x, -ahead.z)
 	_rise_from = transform.orthonormalized()
-	_rise_to = Transform3D(Basis(Vector3.UP, yaw), Vector3(center.x, ground, center.z))
+	_rise_to = Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, floor_y, at.z))
 	_rise = 0.0
 	mode = Mode.RISING
 	landing = false
@@ -829,8 +857,15 @@ func _get_up(delta: float) -> void:
 	var part: float = minf(_rise, 1.0)
 	var eased: float = 1.0 - pow(1.0 - part, 3.0)
 	var hop: float = sin(part * PI) * RISE_HOP * tall * clampf(far / 1.2, 0.0, 1.0)
+	# Up the way it lies (its head rising over where it lay, not swinging out
+	# sideways into whatever lies beside it), turning to face its way as it
+	# comes.
+	var tipped: Basis = _rise_from.basis
+	var axis: Vector3 = _rise_from.basis.y.cross(Vector3.UP)
+	if axis.length() > 0.001:
+		tipped = Basis(axis.normalized(), far * eased) * _rise_from.basis
 	transform = Transform3D(
-		_rise_from.basis.slerp(_rise_to.basis, eased),
+		tipped.orthonormalized().slerp(_rise_to.basis, eased * eased),
 		_rise_from.origin.lerp(_rise_to.origin, eased) + Vector3(0.0, hop, 0.0)
 	)
 	airborne = part < 0.8

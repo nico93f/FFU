@@ -13,29 +13,53 @@ extends RefCounted
 ## each facing the middle of its group (`gathered`), not dancing.
 ##
 ## Since iteration 9 (package B) it also says which way each guest faces
-## (`yaws`), like people at a club: the dance floor in front of the stand is
-## a front row turned to it, its back rows loosening into pairs; the rest of
-## the hall dances in little rings of friends facing each other (`friends`),
+## (`yaws`), like people at a club. Since package D (the user: "in real
+## parties you never feel like everybody is giving you their back... people
+## is mostly dancing in circles or looking to other places and some are
+## looking at the stage"): the first rows of the dance floor face the stand,
+## a front row at its rail; behind them the packed floor dances in rings of
+## two to four friends facing each other (`friends`), and those on their own
+## there face the stage or anywhere; crowds pack round the stars' platforms
+## out in the hall (`podiums`), facing them, and whoever else stands near a
+## platform faces it too; the rest of the hall dances in rings of friends,
 ## and a few on their own.
 
 ## Of the guests not in the lobby, this share dances on the dance floor (and
 ## never fewer than `Crowd.FLOOR_HOLDS`, while there are that many), unless
 ## the room says otherwise (`floor_share`).
 const FLOOR_SHARE: float = 0.75
-## The dance floor's guests (`floor_area`) face the stand like a front row:
-## a point `FRONT_FOCUS` metres behind the stage they are given, away from
-## the floor, so that the ends of the rows turn in less than they would to
-## the stage itself; give or take `FRONT_SPREAD` radians in the front row,
-## widening to `BACK_SPREAD` in the back one.
+## The dance floor's front rows face the stand: a point `FRONT_FOCUS` metres
+## behind the stage they are given, away from the floor, so that the ends of
+## the rows turn in less than they would to the stage itself; give or take
+## `FRONT_SPREAD` radians in the front row, widening to `BACK_SPREAD` at the
+## back of the floor. They are the first `FRONT_ROWS` metres of it.
 const FRONT_FOCUS: float = 8.0
 const FRONT_SPREAD: float = 0.15
 const BACK_SPREAD: float = 0.4
-## The back rows (the last `BACK_ROWS` metres of the dance floor, away from
-## the stand) loosen: each guest there turns to its nearest neighbour with
-## this chance, if that one has not turned to somebody already, and the two
-## face each other, a pair of friends (about half of them end up paired).
-const BACK_ROWS: float = 4.0
-const BACK_PAIRS: float = 0.3
+const FRONT_ROWS: float = 2.8
+## Behind the front rows, the packed floor dances in rings of friends, made
+## of neighbours as they stand: how likely a ring of one (on its own), two,
+## three and four is, as weights; a ring's friends are found within
+## `FLOOR_RING_REACH` times the floor's spacing of each other.
+const FLOOR_RING_SIZES: PackedFloat32Array = [0.34, 0.33, 0.2, 0.13]
+const FLOOR_RING_REACH: float = 1.7
+## Of those on their own there, this share faces the stage, give or take
+## `ALONE_SPREAD`, and this share the nearest star's platform within
+## `ALONE_PODIUM_WITHIN` metres; the others any way at all.
+const ALONE_TO_STAGE: float = 0.3
+const ALONE_TO_PODIUM: float = 0.3
+const ALONE_PODIUM_WITHIN: float = 10.0
+## Nobody stands nearer a star's platform (`podiums`) than this from its
+## edge. Round one whose audience stands all round it (`StarSpot.round`) its
+## crowd packs in `AUDIENCE_RINGS` rings, as close as the dance floor's
+## dancers stand: the first ring faces it, give or take `AUDIENCE_SPREAD`,
+## and so does anybody else whose spot is within `AUDIENCE_REACH` of a
+## platform's edge; the rings behind dance as the packed floor does, in
+## rings of friends and on their own.
+const PODIUM_GAP: float = 0.4
+const AUDIENCE_RINGS: int = 2
+const AUDIENCE_SPREAD: float = 0.3
+const AUDIENCE_REACH: float = 1.3
 ## The rest of the hall's dancers stand in rings of friends, each facing the
 ## middle of its ring (`friends`), or on their own: how likely a ring of one
 ## (on its own), two, three and four is, as weights.
@@ -111,6 +135,9 @@ var keep_clear: Array[Vector3] = []
 ## height. Not valid: flat, at 0. An alien that gets up somewhere raised
 ## (knocked onto a stand) walks home over it and drops off its edge.
 var ground: Callable = Callable()
+## The stars' platforms (iteration 9, package D): what stands on the floor
+## where nobody may, which crowds pack round and which guests near them face.
+var podiums: Array[StarSpot] = []
 
 
 ## How far a point of the floor is from the nearest of what is not floor.
@@ -149,7 +176,7 @@ func height(at: Vector3) -> float:
 ## any of `others`.
 func fits(spot: Vector3, others: Array[Alien], gap: float) -> bool:
 	var flat: Vector2 = Vector2(spot.x, spot.z)
-	if clearance(flat) < keep_off or in_an_aisle(flat):
+	if clearance(flat) < keep_off or in_an_aisle(flat) or _off_podiums(flat) < PODIUM_GAP:
 		return false
 	for clear: Vector3 in keep_clear:
 		if Vector2(spot.x - clear.x, spot.z - clear.z).length() < clear.y:
@@ -171,12 +198,15 @@ func counts(count: int) -> Vector3i:
 	return Vector3i(on_the_floor, dancing - on_the_floor, standing)
 
 
-## A spot for each of `count` guests: first those on the dance floor, then
-## those in the rest of the hall, then those in the lobby (`counts`), in
-## groups there (`gathered`); and which way each faces (`yaws`), the music
-## coming from `stage` (anywhere, if it is not given): the dance floor a
-## front row turned to it, its back rows loosening into pairs, the rest of
-## the hall in rings of friends (`friends`) and a few on their own.
+## A spot for each of `count` guests: first those on the dance floor (the
+## crowds packed round the stars' platforms out in the hall, then the packed
+## floor before the stand), then those in the rest of the hall, then those
+## in the lobby (`counts`), in groups there (`gathered`); and which way each
+## faces (`yaws`), the music coming from `stage` (anywhere, if it is not
+## given): the floor's front rows turned to it, the packed floor behind them
+## in rings of friends (`friends`) and some on their own, the crowds round
+## the platforms facing them, the rest of the hall in rings of friends and a
+## few on their own.
 func spots(count: int, rng: RandomNumberGenerator, stage: Vector3 = Vector3.INF) -> Array[Vector3]:
 	var found: Array[Vector3] = []
 	var shares: Vector3i = counts(count)
@@ -184,10 +214,12 @@ func spots(count: int, rng: RandomNumberGenerator, stage: Vector3 = Vector3.INF)
 	gathered.clear()
 	friends.clear()
 	yaws.clear()
-	_scatter(found, shares.x, floor_area, shares.x, rng)
-	for spot: Vector3 in found:
-		_note(Vector3.INF, Vector3.INF, face(spot, stage, rng))
-	_pair_the_back(found, stage, rng)
+	var outer: Array[int] = _circle_podiums(found, shares.x, rng)
+	var scattered: int = found.size()
+	_scatter(found, shares.x - scattered, floor_area, shares.x, rng)
+	for index: int in range(scattered, found.size()):
+		_note(Vector3.INF, Vector3.INF, 0.0)
+	_face_the_floor(found, scattered, outer, stage, rng)
 	_ring_up(found, shares.y, stage, rng)
 	# The lobby has dice of its own, from the same seed: what changes in the
 	# hall does not move it.
@@ -224,11 +256,15 @@ static func keep_time(style: DanceStyle, friend: DanceStyle) -> void:
 
 
 ## Which way a guest dancing on its own on `spot` faces, the music coming
-## from `stage`: on the dance floor (`floor_area`) like a front row, at a
-## point `FRONT_FOCUS` behind the stage, give or take `FRONT_SPREAD` at the
+## from `stage`: near a star's platform at the platform, give or take
+## `AUDIENCE_SPREAD`; on the dance floor (`floor_area`) like a front row, at
+## a point `FRONT_FOCUS` behind the stage, give or take `FRONT_SPREAD` at the
 ## front to `BACK_SPREAD` at the back; elsewhere at the stage, give or take
 ## `ALONE_SPREAD`; anywhere if there is no stage.
 func face(spot: Vector3, stage: Vector3, rng: RandomNumberGenerator) -> float:
+	var podium: StarSpot = _podium_near(spot)
+	if podium != null:
+		return facing(spot, podium.at) + rng.randf_range(-AUDIENCE_SPREAD, AUDIENCE_SPREAD)
 	if stage == Vector3.INF:
 		return rng.randf_range(-PI, PI)
 	if not floor_area.has_point(Vector2(spot.x, spot.z)):
@@ -314,10 +350,22 @@ static func _in_one(spot: Vector3, circles: Array[Vector3]) -> bool:
 ## than `PACKED_ASIDE` of the way to its neighbours: a packed crowd shifts,
 ## it does not part, and whoever goes through it pushes and squeezes.
 func elbow(home: Vector3, radius: float) -> float:
-	var room: float = clearance(Vector2(home.x, home.z)) - radius - 0.05
-	if packed < Crowd.ELBOW_ROOM and floor_area.has_point(Vector2(home.x, home.z)):
+	var flat: Vector2 = Vector2(home.x, home.z)
+	var room: float = minf(clearance(flat), _off_podiums(flat)) - radius - 0.05
+	if packed < Crowd.ELBOW_ROOM and packed_in(home):
 		room = minf(room, packed * PACKED_ASIDE)
 	return clampf(room, 0.0, Alien.ASIDE_FURTHEST)
+
+
+## Whether a spot is where the dancers stand packed: the dance floor's front
+## (`floor_area`), or the crowd round a star's platform (its rings, out to
+## the floor's spacing past the last).
+func packed_in(spot: Vector3) -> bool:
+	var round_one: float = PODIUM_GAP + AUDIENCE_RINGS * packed + 0.3
+	return (
+		floor_area.has_point(Vector2(spot.x, spot.z))
+		or _off_podiums(Vector2(spot.x, spot.z)) < round_one
+	)
 
 
 ## Add `how_many` spots in `area` to `found`: anywhere in it that fits and is
@@ -428,37 +476,150 @@ func _alone(
 		_note(Vector3.INF, Vector3.INF, face(found[index], stage, rng))
 
 
-## The dance floor's back rows loosen into pairs: each guest in the last
-## `BACK_ROWS` metres of it (away from `stage`), with the chance
-## `BACK_PAIRS`, turns to its nearest neighbour there who has not turned to
-## anybody yet, and the two face each other, friends round the middle
-## between them. Only with a stage to have a front and a back.
-func _pair_the_back(found: Array[Vector3], stage: Vector3, rng: RandomNumberGenerator) -> void:
-	if stage == Vector3.INF:
-		return
-	var back: float = _rows(stage).y - BACK_ROWS
-	var rows: Array[int] = []
-	for index: int in found.size():
-		if _along(found[index], stage) > back:
-			rows.append(index)
-	for index: int in rows:
-		if friends[index] != Vector3.INF or rng.randf() > BACK_PAIRS:
+## The crowds round the stars' platforms: `AUDIENCE_RINGS` rings round each
+## whose audience stands all round it (`StarSpot.round`), one round each of
+## the others (as far round it as there is floor), the first `PODIUM_GAP`
+## and a guest's half width off its edge and the next as far apart as the
+## dance floor's dancers (`packed`). The first ring faces it; the others are
+## left to dance as the packed floor does: their indices are returned. They
+## are counted among the dance floor's (no more than `most`).
+func _circle_podiums(found: Array[Vector3], most: int, rng: RandomNumberGenerator) -> Array[int]:
+	var none: Array[Alien] = []
+	var outer: Array[int] = []
+	for podium: StarSpot in podiums:
+		var radius: float = podium.radius + PODIUM_GAP + 0.3
+		# One at the stand's front has the front rows behind its first ring.
+		for ring: int in AUDIENCE_RINGS if podium.round else 1:
+			var around: int = floori(TAU * radius / packed)
+			var turn: float = rng.randf() * TAU
+			for index: int in around:
+				if found.size() >= most:
+					return outer
+				var angle: float = turn + (index + rng.randf_range(-0.15, 0.15)) * TAU / around
+				var out: float = radius + rng.randf_range(-0.07, 0.07)
+				var at: Vector3 = Vector3(
+					podium.at.x + cos(angle) * out, 0.0, podium.at.z + sin(angle) * out
+				)
+				if not fits(at, none, 0.0) or _near_one(at, found, packed * 0.8, 0):
+					continue
+				if ring > 0:
+					outer.append(found.size())
+				found.append(at)
+				var yaw: float = facing(at, podium.at)
+				_note(
+					Vector3.INF,
+					Vector3.INF,
+					yaw + rng.randf_range(-AUDIENCE_SPREAD, AUDIENCE_SPREAD)
+				)
+			radius += packed
+	return outer
+
+
+## Which way the dance floor's guests from `first` on face: whoever stands
+## near a star's platform faces it, the front rows (`FRONT_ROWS`) the stage,
+## and the rest of the packed floor stands in rings of friends or on its own
+## (`_ring_the_floor`), and so do the outer rings round the platforms
+## (`outer`). Without a stage, anywhere.
+func _face_the_floor(
+	found: Array[Vector3], first: int, outer: Array[int], stage: Vector3, rng: RandomNumberGenerator
+) -> void:
+	var behind: Array[int] = outer.duplicate()
+	var front: float = _rows(stage).x + FRONT_ROWS if stage != Vector3.INF else -INF
+	for index: int in range(first, found.size()):
+		var spot: Vector3 = found[index]
+		if _podium_near(spot) != null or stage == Vector3.INF or _along(spot, stage) < front:
+			yaws[index] = face(spot, stage, rng)
+		else:
+			behind.append(index)
+	_ring_the_floor(found, behind, stage, rng)
+
+
+## The packed floor behind the front rows: each guest, in an order of the
+## dice's, gathers a ring of one to four (`FLOOR_RING_SIZES`) from its
+## nearest neighbours that are in none yet (within `FLOOR_RING_REACH` of the
+## floor's spacing), and the ring faces its middle (`friends`); one left on
+## its own faces the stage (`ALONE_TO_STAGE` of them) or anywhere.
+func _ring_the_floor(
+	found: Array[Vector3], among: Array[int], stage: Vector3, rng: RandomNumberGenerator
+) -> void:
+	var order: Array[int] = among.duplicate()
+	for index: int in range(order.size() - 1, 0, -1):
+		var other: int = rng.randi_range(0, index)
+		var swap: int = order[index]
+		order[index] = order[other]
+		order[other] = swap
+	var free: Dictionary[int, bool] = {}
+	for index: int in among:
+		free[index] = true
+	var reach: float = packed * FLOOR_RING_REACH
+	for index: int in order:
+		if not free.has(index):
 			continue
-		var nearest: int = -1
-		var closest: float = packed * 1.6
-		for other: int in rows:
-			if other == index or friends[other] != Vector3.INF:
-				continue
-			var apart: float = found[index].distance_to(found[other])
-			if apart < closest:
-				nearest = other
-				closest = apart
-		if nearest < 0:
+		free.erase(index)
+		var size: int = rng.rand_weighted(FLOOR_RING_SIZES) + 1
+		var ring: Array[int] = [index]
+		while ring.size() < size:
+			var nearest: int = -1
+			var closest: float = reach
+			for other: int in free:
+				var apart: float = found[index].distance_to(found[other])
+				if apart < closest:
+					nearest = other
+					closest = apart
+			if nearest < 0:
+				break
+			free.erase(nearest)
+			ring.append(nearest)
+		if ring.size() == 1:
+			yaws[index] = _alone_on_the_floor(found[index], stage, rng)
 			continue
-		var middle: Vector3 = (found[index] + found[nearest]) * 0.5
-		for one: int in [index, nearest]:
+		var middle: Vector3 = Vector3.ZERO
+		for one: int in ring:
+			middle += found[one]
+		middle /= ring.size()
+		for one: int in ring:
 			friends[one] = middle
 			yaws[one] = facing(found[one], middle) + rng.randf_range(-RING_TURN, RING_TURN)
+
+
+## Which way one dancing on its own in the packed floor faces: the stage
+## (`ALONE_TO_STAGE`), the nearest star's platform (`ALONE_TO_PODIUM`), or
+## anywhere.
+func _alone_on_the_floor(spot: Vector3, stage: Vector3, rng: RandomNumberGenerator) -> float:
+	var dice: float = rng.randf()
+	if stage != Vector3.INF and dice < ALONE_TO_STAGE:
+		return facing(spot, stage) + rng.randf_range(-ALONE_SPREAD, ALONE_SPREAD)
+	if dice < ALONE_TO_STAGE + ALONE_TO_PODIUM:
+		var nearest: StarSpot = null
+		for podium: StarSpot in podiums:
+			var off: float = podium.across(spot)
+			if off < ALONE_PODIUM_WITHIN and (nearest == null or off < nearest.across(spot)):
+				nearest = podium
+		if nearest != null:
+			return facing(spot, nearest.at) + rng.randf_range(-ALONE_SPREAD, ALONE_SPREAD)
+	return rng.randf_range(-PI, PI)
+
+
+## The star's platform whose edge `spot` is nearest, if that is within
+## `AUDIENCE_REACH`: its audience faces it.
+func _podium_near(spot: Vector3) -> StarSpot:
+	var best: StarSpot = null
+	var closest: float = AUDIENCE_REACH
+	for podium: StarSpot in podiums:
+		var off: float = podium.across(spot) - podium.radius
+		if off < closest:
+			closest = off
+			best = podium
+	return best
+
+
+## How far a point of the floor is from the edge of the nearest star's
+## platform (INF with none).
+func _off_podiums(at: Vector2) -> float:
+	var nearest: float = INF
+	for podium: StarSpot in podiums:
+		nearest = minf(nearest, at.distance_to(Vector2(podium.at.x, podium.at.z)) - podium.radius)
+	return nearest
 
 
 ## Add `how_many` dancers in the hall to `found`, in rings of friends: each a
@@ -496,7 +657,12 @@ func _ring_up(
 		var ring: Array[Vector3] = _ring(middle, size, rng)
 		var room: bool = true
 		for spot: Vector3 in ring:
-			var near_floor: bool = floor_area.grow(gap).has_point(Vector2(spot.x, spot.z))
+			# Near the dance floor, or near a crowd round a star's platform.
+			var flat: Vector2 = Vector2(spot.x, spot.z)
+			var near_floor: bool = (
+				floor_area.grow(gap).has_point(flat)
+				or _off_podiums(flat) < PODIUM_GAP + AUDIENCE_RINGS * packed + gap + 0.5
+			)
 			if (
 				not fits(spot, none, 0.0)
 				or _near_one(spot, found, gap, 0 if near_floor else on_the_floor)

@@ -178,6 +178,9 @@ var aliens: Array[Alien] = []
 ## Who is near and who is far, and the graphics card's far crowd.
 var split: NearAndFar
 var far: FarCrowd
+## The guests the player has put on the room's star spots (iteration 9,
+## package D), and catching them; the room gives it its spots.
+var stars: StarSpots
 ## The seed the crowd was made from. `seed` is a function in GDScript.
 var crowd_seed: int = 0
 ## Where they may stand: the dance floor, the hall, what is not floor, the
@@ -267,6 +270,8 @@ func _ready() -> void:
 func _init() -> void:
 	far = FarCrowd.new()
 	add_child(far)
+	stars = StarSpots.new(self)
+	add_child(stars)
 	split = NearAndFar.new(far)
 	Liftoff.began.connect(_on_liftoff)
 	Liftoff.pushed.connect(_on_push)
@@ -290,6 +295,7 @@ func _notification(what: int) -> void:
 func populate(count: int, from_seed: int, cast: PackedInt32Array = PackedInt32Array()) -> void:
 	var began: int = Time.get_ticks_usec()
 	_populated = true
+	stars.clear()
 	for alien: Alien in _bodied.duplicate():
 		_take_back(alien)
 	for alien: Alien in aliens:
@@ -373,11 +379,13 @@ func bodies_loose() -> int:
 
 
 ## Everybody back on their own spot, on their feet, at once, and the guests
-## that were asked in since gone again.
+## that were asked in since gone again. The stars stay stars, on their star
+## spots (their spots for now), even one that was asked in.
 func put_back() -> void:
-	for alien: Alien in _invited:
-		_send_away(alien)
-	_invited.clear()
+	for alien: Alien in _invited.duplicate():
+		if alien.star == null:
+			_invited.erase(alien)
+			_send_away(alien)
 	for alien: Alien in aliens:
 		alien.place(alien.home, alien.home_yaw)
 		_grid.file(alien, alien.home)

@@ -18,6 +18,12 @@ extends CreatureMotion
 ## mouth open: at the player if they are near, else where the blow came
 ## from. The lobby's guests never glance; a bump they still look round at.
 ##
+## Since package D a star on a star spot (`StarSpots`) is something to look
+## at too: the guests round it look up at it now and then, the nearer and
+## the more in front of them the likelier (`STAR_LOOKS`), and as it lands
+## those round it turn to it, mouths open (`cheer`). A star itself looks
+## out over its audience, at the lights and at the guests below it.
+##
 ## Only near aliens have eyes that go anywhere: `Alien` runs this from its
 ## update while it is its own to move (`update`), and tells it what happens
 ## (`saw`, `lost`, `bumped`, `jolted`, `got_up`). Far ones are danced on the
@@ -29,7 +35,7 @@ extends CreatureMotion
 ## of where it points: the cock or the nod, the open mouth, a blink as the
 ## eyes leave the player. Every number below is a first guess, to be tuned.
 
-enum Target { ABOUT, STAGE, FRIEND, LIGHTS, PLAYER, BLOW }
+enum Target { ABOUT, STAGE, FRIEND, LIGHTS, PLAYER, BLOW, STAR }
 enum Gesture { NONE, TILT, NOD, GASP }
 
 # --- the player ---
@@ -86,6 +92,19 @@ const MIX_RING: Vector4 = Vector4(0.08, 0.72, 0.0, 0.2)
 ## For one dancing in a ring of friends in the hall (or a pair in the dance
 ## floor's back rows), facing the ring's middle.
 const MIX_FRIENDS: Vector4 = Vector4(0.1, 0.55, 0.1, 0.25)
+## A star (package D): how likely a look goes to the nearest star within
+## `STAR_SEEN` metres, if it is in front of the guest (within `STAR_FRONT`
+## radians of where it faces): from `STAR_LOOKS.x` at that distance to
+## `STAR_LOOKS.y` right by its platform; and how long such a look holds, and
+## one as it lands (`cheer`).
+const STAR_SEEN: float = 11.0
+const STAR_FRONT: float = 1.4
+const STAR_LOOKS: Vector2 = Vector2(0.12, 0.55)
+const STAR_FOR: Vector2 = Vector2(1.5, 4.0)
+const CHEER_FOR: Vector2 = Vector2(1.2, 2.6)
+## What a star looks at up there: (out over its audience, the guests below
+## it, the lights), as shares.
+const MIX_STAR: Vector3 = Vector3(0.55, 0.25, 0.2)
 ## How long each holds, seconds; and the first look about of one just come
 ## near.
 const STAGE_FOR: Vector2 = Vector2(2.5, 7.0)
@@ -132,8 +151,9 @@ var _again: float = 0.0
 var _bump_again: float = 0.0
 var _settle: float = 0.0
 ## The friend looked at (an `Alien`, or what is left of one that was freed),
-## and its friends, found for its spot as it was then.
+## and its friends, found for its spot as it was then; the star looked at.
 var _friend: Variant = null
+var _star: Variant = null
 var _friends: Array = []
 var _friends_for: Vector3 = Vector3.INF
 ## Where the player was last seen and how fast they moved (in the space the
@@ -175,6 +195,7 @@ func calm_down() -> void:
 	_hold = _rng.randf_range(CALM_FOR.x, CALM_FOR.y)
 	_settle = GLANCE_SETTLE
 	_friend = null
+	_star = null
 	_friends_for = Vector3.INF
 	_gestured = 0.0
 	_blink = -1.0
@@ -263,6 +284,19 @@ func wonder(seconds: float) -> void:
 		_begin(Target.STAGE, seconds)
 
 
+## A star has just landed near it: it looks up at it, mouth open, unless its
+## eyes are on the player or on a blow.
+func cheer(star: Alien) -> void:
+	if target == Target.PLAYER or target == Target.BLOW:
+		return
+	_begin(Target.STAR, _rng.randf_range(CHEER_FOR.x, CHEER_FOR.y))
+	_star = star
+	_gesture = Gesture.GASP
+	_gestured = 0.0
+	_since = 0.0
+	_side = 1.0 if _rng.randf() < 0.5 else -1.0
+
+
 ## A friend looks at it: it may look back, as long.
 func look_back(at: Alien, seconds: float) -> void:
 	if target == Target.PLAYER or target == Target.BLOW or _rng.randf() >= LOOK_BACK:
@@ -321,6 +355,12 @@ func update(alien: Alien, delta: float) -> void:
 			at = _player + Vector3(0.0, Alien.EYE_LEVEL, 0.0)
 		Target.BLOW:
 			at = _blow
+		Target.STAR:
+			if is_instance_valid(_star) and (_star as Alien).star != null:
+				var star: Alien = _star
+				at = star.position + Vector3(0.0, star.tall * FACE, 0.0) + _drift * FACE_DRIFT
+			else:
+				_hold = 0.0
 	if at == Vector3.INF:
 		if alien.watching:
 			alien.look_around()
@@ -331,7 +371,11 @@ func update(alien: Alien, delta: float) -> void:
 ## What a look does to the head on top of where it points.
 func apply(pose: CreaturePose, _creature: Creature, delta: float) -> void:
 	_since += delta
-	var wanted: float = 1.0 if target == Target.PLAYER or target == Target.BLOW else 0.0
+	var wanted: float = 0.0
+	if target == Target.PLAYER or target == Target.BLOW:
+		wanted = 1.0
+	elif target == Target.STAR and _gesture == Gesture.GASP:
+		wanted = 1.0
 	if _gestured != wanted:
 		_gestured = move_toward(
 			_gestured, wanted, delta * (GESTURE_IN if wanted > _gestured else GESTURE_OUT)
@@ -390,8 +434,13 @@ func _look_away() -> void:
 
 
 ## Something new to look at, by the mix for where it stands and which way it
-## faces.
+## faces; a star up there, or the star in front of it, first.
 func _choose(alien: Alien, crowd: Crowd) -> void:
+	if alien.star != null:
+		_up_there(alien, crowd)
+		return
+	if _watch_a_star(alien, crowd):
+		return
 	var ringed: bool = _ring
 	var mix: Vector4 = MIX_RING
 	if _friended:
@@ -414,12 +463,52 @@ func _choose(alien: Alien, crowd: Crowd) -> void:
 		var friend: Alien = friends[_rng.randi() % friends.size()]
 		_begin(Target.FRIEND, _rng.randf_range(FRIEND_FOR.x, FRIEND_FOR.y))
 		_friend = friend
-		if friend.built and friend.on_its_feet():
+		# One in a ring of friends looks back only at one of its ring.
+		var book: Neighbours = Neighbours.of(crowd)
+		var theirs: Vector3 = book.ring_of(friend)
+		var same: bool = not theirs.is_finite() or theirs == book.ring_of(alien)
+		if friend.built and friend.on_its_feet() and same:
 			friend.gaze.look_back(alien, _hold)
 	elif dice < mix.x + mix.y + mix.z:
 		_begin(Target.LIGHTS, _rng.randf_range(LIGHTS_FOR.x, LIGHTS_FOR.y))
 	else:
 		_begin(Target.ABOUT, _rng.randf_range(ABOUT_FOR.x, ABOUT_FOR.y))
+
+
+## A star looks out over its audience, at the guests below it, at the
+## lights (`MIX_STAR`).
+func _up_there(alien: Alien, crowd: Crowd) -> void:
+	var dice: float = _rng.randf() * (MIX_STAR.x + MIX_STAR.y + MIX_STAR.z)
+	var below: Array = []
+	if dice >= MIX_STAR.x and dice < MIX_STAR.x + MIX_STAR.y:
+		below = Neighbours.of(crowd).nearest(alien, FRIENDS * 2, RING_WITHIN)
+	if not below.is_empty():
+		_begin(Target.FRIEND, _rng.randf_range(FRIEND_FOR.x, FRIEND_FOR.y) * 0.6)
+		_friend = below[_rng.randi() % below.size()]
+	elif dice >= MIX_STAR.x + MIX_STAR.y:
+		_begin(Target.LIGHTS, _rng.randf_range(LIGHTS_FOR.x, LIGHTS_FOR.y))
+	else:
+		_begin(Target.ABOUT, _rng.randf_range(ABOUT_FOR.x, ABOUT_FOR.y))
+
+
+## Perhaps a look at the nearest star, if one is in front of it: the likelier
+## the nearer. Whether it looks.
+func _watch_a_star(alien: Alien, crowd: Crowd) -> bool:
+	if crowd.stars == null or crowd.stars.shining() == 0 or _ring:
+		return false
+	var star: Alien = crowd.stars.nearest_star(alien.position, STAR_SEEN)
+	if star == null or star == alien:
+		return false
+	var to: Vector3 = star.position - alien.position
+	if absf(angle_difference(alien.home_yaw, atan2(-to.x, -to.z))) > STAR_FRONT:
+		return false
+	var near: float = 1.0 - clampf(Vector2(to.x, to.z).length() / STAR_SEEN, 0.0, 1.0)
+	if _rng.randf() >= lerpf(STAR_LOOKS.x, STAR_LOOKS.y, near * near):
+		return false
+	_begin(Target.STAR, _rng.randf_range(STAR_FOR.x, STAR_FOR.y))
+	_star = star
+	_gesture = Gesture.NONE
+	return true
 
 
 ## Whether it stands in a ring with a middle of its own (the lobby's

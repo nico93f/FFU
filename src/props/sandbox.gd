@@ -312,14 +312,24 @@ func _guests_kept_out() -> bool:
 
 
 func _lay_out() -> void:
+	# Where each thing on the floor was to stand, and how far it was moved.
+	var moved: Dictionary[Vector3, Vector3] = {}
 	for entry: Array in start:
 		var kind: ThingKind = ThingKinds.named(entry[0])
 		var floor_at: Vector3 = entry[1]
 		var turn: float = entry[2]
 		var wide: float = maxf(kind.bounds.size.x, kind.bounds.size.z) * 0.5
-		# Something that starts on top of another thing stays on it.
 		if floor_at.y <= _floor(floor_at) + 0.01:
-			floor_at = _clear_of_guests(floor_at, wide)
+			var cleared: Vector3 = _clear_of_guests(floor_at, wide)
+			moved[floor_at] = cleared - floor_at
+			floor_at = cleared
+		else:
+			# Something that starts on top of another thing stays on it, and
+			# goes where it went.
+			for under: Vector3 in moved:
+				if Vector2(under.x - floor_at.x, under.z - floor_at.z).length() < 0.3:
+					floor_at += moved[under]
+					break
 		var at: Vector3 = floor_at + Vector3(0.0, -kind.bounds.position.y + 0.01, 0.0)
 		pool.take(kind, Transform3D(Basis(Vector3.UP, turn), at))
 

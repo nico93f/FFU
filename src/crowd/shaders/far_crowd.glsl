@@ -167,19 +167,28 @@ const vec3 FLAIL[8] = vec3[8](
 const vec3 HIP = vec3(0.45, -0.2, 0.05);
 const vec3 HIGH = vec3(0.35, 1.1, -0.05);
 const vec3 CLAPS_APART = vec3(0.4, 1.0, -0.15);
+// A star's moves (iteration 9, package D).
+const vec3 HYPE_LOW = vec3(0.3, 0.75, -0.2);
+const vec3 HYPE_HIGH = vec3(0.22, 1.25, -0.2);
+const vec3 HYPE_OUT = vec3(0.3, 0.7, -1.0);
+const vec3 STRUM_UP = vec3(0.0, 0.1, -0.5);
+const vec3 STRUM_DOWN = vec3(0.12, -0.35, -0.4);
+const vec3 NECK = vec3(0.95, 0.4, -0.45);
+const vec3 YOU = vec3(0.15, 0.6, -1.1);
 
 // DanceStyle's enums, in their order.
 const int BOUNCE = 0, SWAY = 1, ROCK = 2, TWIST = 3, STOMP = 4, PUMP = 5, HULA = 6, HOP = 7,
 		STEP = 8, SHRUG = 9, JACK = 10, RUN = 11, SHUFFLE = 12, JELLY = 13, TICK = 14, MELT = 15,
-		WIND = 16;
+		WIND = 16, BODYROLL = 17;
 const int A_HANG = 0, A_PUMP = 1, A_SWITCH = 2, A_ROOF = 3, A_WAVE = 4, A_POINT = 5, A_ROBOT = 6,
 		A_CLAP = 7, A_ROLL = 8, A_FLAP = 9, A_FOLLOW = 10, A_LASSO = 11, A_SHAKE = 12, A_SWING = 13,
 		A_PUNCH = 14, A_FISH = 15, A_VOGUE = 16, A_SPRINKLER = 17, A_MOWER = 18, A_RIPPLE = 19,
-		A_WINDMILL = 20, A_FLAIL = 21, A_CONDUCT = 22;
+		A_WINDMILL = 20, A_FLAIL = 21, A_CONDUCT = 22, A_HYPE = 23, A_GUITAR = 24;
 const int H_STILL = 0, H_NOD = 1, H_BANG = 2, H_TILT = 3, H_LOOK = 4, H_UP = 5, H_WAG = 6,
 		H_CIRCLE = 7, H_OWL = 8, H_BOBBLE = 9;
 const int X_NONE = 0, X_JUMP = 1, X_SPIN = 2, X_DROP = 3, X_FREEZE = 4, X_TURN = 5, X_SHIMMY = 6,
-		X_STRETCH = 7, X_BOW = 8, X_PIROUETTE = 9, X_POSE = 10, X_CLAPS = 11, X_HELLO = 12;
+		X_STRETCH = 7, X_BOW = 8, X_PIROUETTE = 9, X_POSE = 10, X_CLAPS = 11, X_HELLO = 12,
+		X_CALLOUT = 13;
 const int EAR_BASS = 3;
 
 // A part's role (see `FarAlien`).
@@ -504,6 +513,14 @@ void main_alien(int a) {
 						over_amount = hold * go;
 						pose.tilt += 0.15 * way * hold * size;
 						back = hold * 0.3;
+					} else if (accent == X_CALLOUT) {
+						pose.nod -= 0.3 * hold * size;
+						pose.pitch -= 0.12 * hold * size;
+						pose.tilt += 0.12 * way * hold * size;
+						lead_to = YOU;
+						other_to = HIP;
+						over_amount = hold * go;
+						back = hold * 0.8;
 					}
 					if (over_amount > 0.0) {
 						for (int h = 0; h < hands; h++) {
@@ -655,6 +672,12 @@ void main_alien(int a) {
 				}
 				pose.twist += notches * NOTCH * way * size;
 				pose.hips.y -= pulse * room * 0.3 * size;
+			} else if (groove == BODYROLL) {
+				float wave = phase * TAU;
+				pose.hips.z -= sin(wave) * wide_ * 0.28 * size;
+				pose.pitch += sin(wave - 1.1) * 0.24 * size;
+				pose.nod += sin(wave - 2.2) * 0.3 * size;
+				pose.hips.y -= pulse * room * 0.35 * size;
 			}
 		}
 
@@ -783,6 +806,15 @@ void main_alien(int a) {
 					put = true;
 				} else if (arms_move == A_CONDUCT) {
 					to = leads ? BATON[posmod(count_, 4)] + vec3(0.0, -0.1 * pulse, 0.0) : CHEST;
+					put = true;
+				} else if (arms_move == A_HYPE) {
+					bool out_ = leads && posmod(count_, 2) == 1;
+					to = out_ ? HYPE_OUT * (1.0 + 0.1 * pulse) : mix(HYPE_LOW, HYPE_HIGH, pulse * hit_);
+					put = true;
+				} else if (arms_move == A_GUITAR) {
+					to = leads
+							? mix(STRUM_UP, STRUM_DOWN, pulse * hit_)
+							: NECK + vec3(-0.2 * abs(sin(at * PI * 0.5)), 0.0, 0.0);
 					put = true;
 				}
 				if (put) {

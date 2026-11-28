@@ -47,7 +47,7 @@ func test_the_same_seed_fills_the_room_the_same_way_twice() -> void:
 		seeds[alien.recipe.seed] = true
 		eq(alien.style.seed, alien.recipe.seed, "an alien's body and dance come from one seed")
 		if index < Crowd.FLOOR_HOLDS:
-			check(crowd.plan.floor_area.has_point(at), "the first of them on the dance floor")
+			check(crowd.plan.packed_in(alien.home), "the first of them on the dance floor")
 		check(
 			crowd.plan.clearance(at) >= crowd.plan.keep_off,
 			"off the stand, its ramps and the walls"
@@ -107,10 +107,18 @@ func test_every_seed_gives_a_dance_and_they_differ() -> void:
 		kinds.size() > SEEDS * 0.9,
 		"nearly every one of %d seeds dances differently (%d do)" % [SEEDS, kinds.size()]
 	)
-	eq(grooves.size(), DanceStyle.Groove.size(), "every groove comes up")
-	eq(arm_moves.size(), DanceStyle.Arms.size(), "every arm move comes up")
-	eq(heads.size(), DanceStyle.Head.size(), "every head move comes up")
-	eq(accents.size(), DanceStyle.Accent.size(), "every accent comes up")
+	# Every move of the crowd's bags comes up; the stars' own (package D:
+	# BODYROLL, HYPE, GUITAR, CALLOUT) only on a star spot.
+	var stars_only: Vector4i = Vector4i(1, 2, 0, 1)
+	eq(grooves.size(), DanceStyle.Groove.size() - stars_only.x, "every groove comes up")
+	eq(arm_moves.size(), DanceStyle.Arms.size() - stars_only.y, "every arm move comes up")
+	eq(heads.size(), DanceStyle.Head.size() - stars_only.z, "every head move comes up")
+	eq(accents.size(), DanceStyle.Accent.size() - stars_only.w, "every accent comes up")
+	for move: int in [DanceStyle.Groove.BODYROLL]:
+		check(not grooves.has(move), "a star's groove only on a star spot")
+	for move: int in [DanceStyle.Arms.HYPE, DanceStyle.Arms.GUITAR]:
+		check(not arm_moves.has(move), "a star's arm move only on a star spot")
+	check(not accents.has(DanceStyle.Accent.CALLOUT), "a star's accent only on a star spot")
 	eq(ears.size(), DanceClock.EARS, "every part of the song has its listeners")
 	var seven: Dictionary = DanceStyle.random(7).to_dict()
 	var again: Dictionary = DanceStyle.random(7).to_dict()

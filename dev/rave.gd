@@ -22,7 +22,9 @@ extends Node
 ##   from its far corner, looking at its door), `lobbydoor` (the lobby's door
 ##   from the hall), `run` (down the hall from the studio's door to the
 ##   stand), `rack`, `rackfloor`, `sides` (the whole stage from over the
-##   crowd), `right`, `left` (each side from the floor in front of it).
+##   crowd), `right`, `left` (each side from the floor in front of it),
+##   `stars` (the four star spots from over the dance floor), `star:N` (star
+##   spot N close up, from where its audience is).
 ## - `rave-camera=X,Y,Z,X,Y,Z`: a camera at the first point looking at the
 ##   second.
 ## - `rave-fov=DEGREES`: that camera's lens.
@@ -54,7 +56,14 @@ extends Node
 ##   looking out over the crowd), and where the player of each piece of gear
 ##   stands (`keys`, `drums`, `synth`, `lead`, `bass`, `drums_3` on the
 ##   stage's right side, `left_keys`, `left_drums` on its left, `booth`,
-##   `laptop`, `rack`): see `PLACES`.
+##   `laptop`, `rack`): see `PLACES`. `star:N` stands them by star spot N
+##   (`PartyRoom.star_spots`: 0 and 1 at the stand's front, left and right,
+##   up on the stand behind it; 2 and 3 out in the hall, on the floor beside
+##   it on the studio's side), facing it.
+## - `rave-star=FRAME:ALIEN:SPOT` (and `:calm` or `:show`): at that frame the
+##   crowd's alien with that number is made the star of that spot
+##   (`StarSpots.put`), standing on it, showing off (or taking it easy, as
+##   the dice say unless told).
 ## - `rave-list`: write every alien's number, seed, height, weight, spot and
 ##   dance to `.shots/rave_list.txt`.
 ## - `rave-lift=FRAME` (and `:BARS`): the low-gravity moment starts at that
@@ -166,6 +175,7 @@ const VIEWS: Dictionary[String, Array] = {
 	"sides": [Vector3(0.0, 6.0, -4.0), Vector3(0.0, 2.6, -19.5)],
 	"right": [Vector3(-1.5, 4.2, -9.0), Vector3(6.0, 1.6, -19.5)],
 	"left": [Vector3(1.5, 4.2, -9.0), Vector3(-6.0, 1.6, -19.5)],
+	"stars": [Vector3(0.0, 7.5, 9.0), Vector3(0.0, 0.8, -7.0)],
 }
 ## The places `rave-place` knows by name: where the player stands, facing
 ## which way (degrees: 0 faces the stand, 180 the studio, 90 faces -X). The
@@ -251,7 +261,11 @@ func _ready() -> void:
 		var value: String = pieces[1] if pieces.size() > 1 else ""
 		match pieces[0]:
 			"rave-view":
-				if VIEWS.has(value):
+				if value.begins_with("star:"):
+					var looks: Array[Vector3] = _star_view(value.trim_prefix("star:").to_int())
+					from = looks[0]
+					to = looks[1]
+				elif VIEWS.has(value):
 					from = VIEWS[value][0]
 					to = VIEWS[value][1]
 					if VIEWS[value].size() > 2:
@@ -355,6 +369,15 @@ func _ready() -> void:
 				(_game.get("hud") as Hud).visible = value != "hidden"
 			"rave-hand":
 				_cues.append([1, "rave-hand", value, 0.0])
+			"rave-star":
+				var cue: PackedStringArray = value.split(":")
+				if cue.size() >= 3:
+					var how: String = cue[3] if cue.size() > 3 else ""
+					_cues.append(
+						[cue[0].to_int(), "rave-star", how, cue[1].to_float(), cue[2].to_int()]
+					)
+				else:
+					push_error("rave-star wants FRAME:ALIEN:SPOT")
 			"rave-slot":
 				var cue: PackedStringArray = value.split(":", true, 2)
 				if cue.size() == 3:
@@ -430,6 +453,12 @@ func _process(_delta: float) -> void:
 				Music.jump_to(int(cue[3]), cue[2] == "now")
 			"rave-hand":
 				_hand(cue[2])
+			"rave-star":
+				var alien: Alien = _crowd.aliens[clampi(int(cue[3]), 0, _crowd.aliens.size() - 1)]
+				var calm: Variant = null
+				if cue[2] == "calm" or cue[2] == "show":
+					calm = cue[2] == "calm"
+				_crowd.stars.put(alien, cue[4], calm)
 			"rave-slot":
 				_slam(cue[2], cue[4])
 			"rave-finds":
@@ -490,7 +519,12 @@ func _trace_frame() -> void:
 
 ## The player somewhere else, facing a way, maybe with a thing in front.
 func _place_player(cue: PackedStringArray) -> void:
-	if PLACES.has(cue[0]):
+	if cue[0].begins_with("star:"):
+		var by: Vector4 = _by_the_star(cue[0].trim_prefix("star:").to_int())
+		var named: PackedStringArray = [str(by.x), str(by.y), str(by.z), str(by.w)]
+		named.append_array(cue.slice(1))
+		cue = named
+	elif PLACES.has(cue[0]):
 		var place: Vector4 = PLACES[cue[0]]
 		var named: PackedStringArray = [str(place.x), str(place.y), str(place.z), str(place.w)]
 		named.append_array(cue.slice(1))
@@ -509,6 +543,33 @@ func _place_player(cue: PackedStringArray) -> void:
 		var at: Vector3 = player.global_position + ahead
 		at.y += -kind.bounds.position.y + 0.01
 		_sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
+
+
+## Where the player stands by star spot `index`, facing it (degrees, as
+## `PLACES`): on the stand behind one at its front, on the floor on the
+## studio's side of one out in the hall.
+func _by_the_star(index: int) -> Vector4:
+	var spots: Array[StarSpot] = PartyRoom.star_spots()
+	var spot: StarSpot = spots[clampi(index, 0, spots.size() - 1)]
+	if not spot.round:
+		var behind: float = PartyRoom.STAND_FRONT - 0.45
+		return Vector4(spot.at.x, PartyRoom.STAND_HEIGHT, behind, 180.0)
+	var out: float = spot.radius + Player.RADIUS + 0.35
+	var at: Vector3 = spot.at + Vector3(0.0, 0.0, out)
+	return Vector4(at.x, 0.0, at.z, 0.0)
+
+
+## A camera on star spot `index` from where its audience stands: from the
+## floor in front of one at the stand, from the studio's side of one out in
+## the hall; looking at where its star's middle would be.
+func _star_view(index: int) -> Array[Vector3]:
+	var spots: Array[StarSpot] = PartyRoom.star_spots()
+	var spot: StarSpot = spots[clampi(index, 0, spots.size() - 1)]
+	var aim: Vector3 = spot.at + Vector3(0.0, 0.8, 0.0)
+	var ahead: Vector3 = Vector3(-sin(spot.facing), 0.0, -cos(spot.facing))
+	var eye: Vector3 = spot.at + ahead * 5.5
+	eye.y = spot.at.y + 1.4
+	return [eye, aim]
 
 
 ## The rack filled with the demo song, maybe playing; or taken away.
