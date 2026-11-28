@@ -75,6 +75,10 @@ extends Node
 ##   card and a thousand nobody: the same crowd both ways, side by side.
 ## - `rave-mark-far`: whatever the graphics card draws is tinted red, to see
 ##   where near ends and far begins.
+## - `rave-gaze`: a line from every near guest's head to what it looks at,
+##   coloured by what that is (`GazeLines`: red the player, yellow the stand,
+##   green a friend, blue the lights).
+## - `rave-hud=hidden`: no hints or boxes over the picture.
 ## - `rave-trace=N`: every N frames, write where the player is, whether they
 ##   stand on something, and what is in reach to `.shots/rave_trace.txt`:
 ##   for working out a walk for `--input`.
@@ -342,6 +346,13 @@ func _ready() -> void:
 				_crowd.split.near_most = value.to_int()
 			"rave-mark-far":
 				_crowd.far.mark = Color(1.0, 0.25, 0.2)
+			"rave-gaze":
+				var lines: GazeLines = GazeLines.new()
+				lines.crowd = _crowd
+				lines.player = _game.get("player")
+				add_child(lines)
+			"rave-hud":
+				(_game.get("hud") as Hud).visible = value != "hidden"
 			"rave-hand":
 				_cues.append([1, "rave-hand", value, 0.0])
 			"rave-slot":
