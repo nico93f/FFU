@@ -415,6 +415,23 @@ Nobody has played it or watched it move at play speed. Everything was judged fro
 
 `src/props/sandbox.gd` (a thing on top of another goes where the one under it is moved), `dev/rave.gd` and `dev/gaze_lines.gd`, the tests above, `CLAUDE.md` (the playground paragraph, the layout lines for `room/` and `crowd/`, the dev options, a gotcha for the star spots, the run retraced), `docs/specs/12-playground.md` (a note on the new split of the dance floor), `docs/specs/04-characters.md` ("How to add a move": the stars' bags), this section and the boxes above, one status line in `docs/roadmap.md`.
 
+### E. The peak of the party: club lighting
+
+Started 2026-11-28 on the user's word, after they played A to D. (This is the lights half of iteration 8's deferred L2, asked for now.)
+
+The user: "There something that really bothers me in the current playground. Lighting doesn't feel like a club at all. It looks like a club with it's cold lights turn ON like at the end of the party. It doesn't feel or look like the PEAK of the party. With everything darker, shinny lights dancing and people on the dark of a nice party, you knoiw what i mean?"
+
+What the user sees: the hall dark, as a club is at its peak; beams and spots of coloured light moving over the crowd with the music; guests as shapes in the dark, caught by a beam, lit from the edges, their glowing and neon things shining; the dance floor and the stand glowing instead of flooding the room with light; haze the beams show in. The house lights (today's look) are what a club turns on at the end of the night.
+
+- [ ] The hall is dark by default: ambient and fill light down, the floor's tiles and the neon dimmer and coloured, so that light comes from the show (beams, spots, strobes, the floor's pulse), not from everywhere.
+- [ ] Lights that dance: moving beams and spots over the crowd, following the song as the room already does (what follows what is in `CLAUDE.md`, "The music contract"), with haze they show in. More of them, more colour, more contrast.
+- [ ] Guests read in the dark: silhouettes with an edge of light, picked out as beams pass; what glows on them (finishes, the keys' glow) carries further. Near and far aliens lit alike (the far shaders are copies: change both).
+- [ ] The player, a cartridge overhead, the star spots and the instruments stay readable: nothing the player has to do gets harder to see. The steady picture at an instrument (`PostFx.steady`) still holds.
+- [ ] The silent start is dark too, and quieter (lights waiting), not the house lights.
+- [ ] The studio and the lobby keep their own light; the hall's dark does not leak in.
+- [ ] `--house-lights` on the command line (and a line for the launcher) brings back today's look, to compare.
+- [ ] The cost measured before and after (`tools/bench.sh`).
+
 ## Being talked through (not to be built unasked)
 
 - **The groove meter: parked for a session of its own** (2026-11-28). Everything said about it, the sketches, costs and open questions are in `docs/groove-meter.md`. The user: "this is VERY CORE and I prefer to think it deeply and play with the aliens, the wackines, the dancing, and have fun looking at them and working in the fun of just being there, the core meter and other core gameplay mechanics come later". Not part of this iteration.
