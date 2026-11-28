@@ -185,10 +185,12 @@ func _process(_delta: float) -> void:
 	else:
 		player.body.look_around()
 	# Where the party's song is, in the party (the studio has its own song).
+	# (The laptop's DAW fills the picture and says where the song is itself.)
 	hud.status.visible = (
 		not picker.showing
 		and not hud.panel.visible
 		and not studio.contains(rig.camera.global_position)
+		and not (focused == laptop and laptop.daw)
 	)
 	# The list of songs over the game says its own keys.
 	if picker.showing:

@@ -4,8 +4,10 @@ extends Node3D
 ## folded far back, so that whoever plays it sees the party over it. The
 ## number row of its keyboard is the effects, one key each, lit in the
 ## effect's colour with its name on it; the other keys are only keys. The
-## screen on the lid says what is held. It builds all of that and lights it;
-## what the keys do is `Laptop`.
+## screen on the lid, 16 by 9, is the DAW (`LaptopScreen`), and the spots of
+## its touchscreen (`ScreenSpot`s, laid out by `DawPage`) lie on `surface`,
+## over the glass. It builds all of that and lights it; what the keys do is
+## `Laptop`.
 ##
 ## Its origin is on the floor in the middle of the table, and the player
 ## stands on the +Z side. The keys lie on `deck`, the top of the laptop: its
@@ -44,10 +46,10 @@ const TRACKPAD_Z: float = 0.205
 
 ## The lid: hinged along the far edge, opened this far back (radians from
 ## lying flat behind the laptop), with the screen set into it.
-const LID: Vector3 = Vector3(1.04, 0.02, 0.42)
+const LID: Vector3 = Vector3(1.04, 0.02, 0.6)
 const LID_OPEN: float = 0.7
-const SCREEN_SIZE: Vector2 = Vector2(0.94, 0.355)
-const SCREEN_PIXELS: Vector2i = Vector2i(760, 287)
+const SCREEN_SIZE: Vector2 = Vector2(0.96, 0.54)
+const SCREEN_PIXELS: Vector2i = Vector2i(1280, 720)
 
 const SHELL: Color = Color(0.11, 0.11, 0.14)
 const PLAIN: Color = Color(0.06, 0.06, 0.075)
@@ -57,6 +59,8 @@ const WOOD: Color = Color(0.16, 0.1, 0.08)
 var keys: Array[GearButton] = []
 var deck: Node3D
 var lid: Node3D
+## Where the screen's spots lie: the picture's bottom edge, in its middle.
+var surface: Node3D
 
 var _laptop: Laptop
 var _glow: OmniLight3D
@@ -106,6 +110,17 @@ func _process(_delta: float) -> void:
 ## Where an effect key is, across the laptop.
 static func key_x(index: int) -> float:
 	return (index - (Deck.IDS.size() - 1) / 2.0) * EFFECT_PITCH
+
+
+## The middle of the screen's picture, in the laptop's space.
+static func screen_middle() -> Vector3:
+	var on_lid: Vector3 = Vector3(0.0, GearScreen.THICKNESS * 0.5, -LID.z / 2.0)
+	return Vector3(0.0, TOP, BASE_Z + FAR_Z) + Basis(Vector3.RIGHT, LID_OPEN) * on_lid
+
+
+## The way the screen faces, in the laptop's space.
+static func screen_facing() -> Vector3:
+	return Basis(Vector3.RIGHT, LID_OPEN) * Vector3.UP
 
 
 # --- building ---
@@ -216,6 +231,10 @@ func _build_lid(face: Control) -> void:
 	var screen: GearScreen = GearScreen.new(SCREEN_SIZE, SCREEN_PIXELS, face)
 	screen.position = Vector3(0.0, GearScreen.THICKNESS * 0.5, -(LID.z - SCREEN_SIZE.y) / 2.0)
 	lid.add_child(screen)
+	surface = Node3D.new()
+	surface.position = screen.position
+	lid.add_child(surface)
+	_laptop.page.surface = surface
 	_screen_light = OmniLight3D.new()
 	_screen_light.omni_range = 1.6
 	_screen_light.position = Vector3(0.0, 0.25, -LID.z * 0.5)
