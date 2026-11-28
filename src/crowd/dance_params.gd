@@ -10,8 +10,13 @@ extends RefCounted
 ## kept: the arms' speed against the body's (`arms_pace`), and whether the
 ## moves land on the "and" (`offbeat`) rather than how late they are. The
 ## rest follows from those, as in `DanceStyle.random`: the head keeps the
-## body's time, a clap is always on two and four. A robot's poses are not a
-## parameter: they come with the seed.
+## body's time (a clap is always on two and four, whatever the arms' pace:
+## `Dance` sees to that). A robot's poses are not a parameter: they come with
+## the seed.
+##
+## A good dancer's figures after the first are a group of their own ("Good
+## dancers"): how many it goes through, every how many bars it changes, and
+## each one's groove, arms and head.
 ##
 ## The maker (`DanceStyle.random`) is not built from this and gives what it
 ## always gave.
@@ -19,6 +24,8 @@ extends RefCounted
 ## Entries of `DanceRanges` that no parameter stands for, and why.
 const NOT_PARAMETERS: Dictionary[String, String] = {
 	"late": "how late each ear's listeners move: it follows from the ear",
+	"good_common_chance": "how often a good dancer's move is a common one: it is in its moves",
+	"great_common_chance": "how often a great dancer's move is a common one: it is in its moves",
 }
 
 static var _described: KitParams = null
@@ -71,7 +78,9 @@ static func _describe() -> KitParams:
 	)
 	dance.number(&"lazy", "lazy", 0.0, 1.0, "", "lazy", "How much is left while its part rests.")
 	dance.number(&"punch", "punch", 0.0, 1.5, "", "punch", "How much a loud hit adds.")
-	dance.pick(&"groove", "groove", DanceStyle.Groove, "grooves", "What the body does.")
+	dance.pick(
+		&"groove", "groove", DanceStyle.Groove, "plain_grooves, cool_grooves", "What the body does."
+	)
 	dance.choose(
 		&"groove_beats",
 		"every",
@@ -87,7 +96,11 @@ static func _describe() -> KitParams:
 	dance.number(&"crouch", "crouch", 0.0, 1.0, "", "crouch", "How low it carries itself.")
 
 	dance.group("Dance moves")
-	dance.pick(&"arm_move", "arms", DanceStyle.Arms, "arm_moves", "What the arms do, if any.").via(
+	var arm_move: KitParam = dance.pick(
+		&"arm_move", "arms", DanceStyle.Arms, "plain_arm_moves, cool_arm_moves"
+	)
+	arm_move.doc = "What the arms do, if any."
+	arm_move.via(
 		func(s: DanceStyle) -> int: return s.arms, func(s: DanceStyle, v: int) -> void: s.arms = v
 	)
 	(
@@ -104,14 +117,16 @@ static func _describe() -> KitParams:
 	)
 	dance.number(&"arms_size", "arm reach", 0.3, 1.8, "", "arm_size", "Against the arm's length.")
 	dance.pick(&"hand", "leading hand", {"LEFT": 0, "RIGHT": 1}, "", "For moves with one hand.")
-	dance.pick(&"head_move", "head", DanceStyle.Head, "head_moves").via(
+	dance.pick(&"head_move", "head", DanceStyle.Head, "plain_head_moves, cool_head_moves").via(
 		func(s: DanceStyle) -> int: return s.head, func(s: DanceStyle, v: int) -> void: s.head = v
 	)
 	dance.number(&"head_size", "head size", 0.2, 2.0, "", "head_size")
 	dance.number(&"sing", "sings", 0.0, 1.5, "", "sing, sing_chance", "How wide the mouth opens.")
 
 	dance.group("Accent")
-	var accent: KitParam = dance.pick(&"accent_move", "accent", DanceStyle.Accent, "accents")
+	var accent: KitParam = dance.pick(
+		&"accent_move", "accent", DanceStyle.Accent, "plain_accents, cool_accents"
+	)
 	accent.doc = "One big thing, now and then."
 	accent.via(
 		func(s: DanceStyle) -> int: return s.accent,
@@ -130,8 +145,67 @@ static func _describe() -> KitParams:
 		&"accent_size", "accent size", 0.2, 2.0, "", "accent_size", "For a jump, how high."
 	)
 	dance.choose(&"way", "turns", [1.0, -1.0], ["left", "right"], "", "Which way it goes round.")
+	_describe_good_dancers(dance)
 	dance.defaults_from(DanceStyle.new())
 	return dance
+
+
+## How good a dancer it is, and the figures it goes on to.
+static func _describe_good_dancers(dance: KitParams) -> void:
+	dance.group("Good dancers")
+	dance.pick(
+		&"skill",
+		"dancer",
+		DanceStyle.Skill,
+		"skills",
+		"Plain, good or great: how big and how crisp it dances."
+	)
+	dance.whole(
+		&"moves", "moves", 1, DanceStyle.FIGURES, "good_moves, great_moves", "How many figures."
+	)
+	dance.choose(
+		&"change_bars",
+		"changes every",
+		[1, 2, 4, 8],
+		["bar", "2 bars", "4 bars", "8 bars"],
+		"good_change, great_change",
+		"Every how many bars it goes on to its next figure."
+	)
+	# The figures after the first: `groove_2`, `arm_move_2`, `head_move_2`...
+	for number: int in range(2, DanceStyle.FIGURES + 1):
+		var groove: KitParam = dance.pick(
+			StringName("groove_%d" % number),
+			"groove %d" % number,
+			DanceStyle.Groove,
+			"plain_grooves, cool_grooves"
+		)
+		groove.doc = "Figure %d: what the body does." % number
+		var arms: KitParam = dance.pick(
+			StringName("arm_move_%d" % number),
+			"arms %d" % number,
+			DanceStyle.Arms,
+			"plain_arm_moves, cool_arm_moves"
+		)
+		arms.via(_read_more.bind(number, 1), _write_more.bind(number, 1))
+		var head: KitParam = dance.pick(
+			StringName("head_move_%d" % number),
+			"head %d" % number,
+			DanceStyle.Head,
+			"plain_head_moves, cool_head_moves"
+		)
+		head.via(_read_more.bind(number, 2), _write_more.bind(number, 2))
+
+
+## One move of a figure after the first: `part` 0 the groove, 1 the arms, 2
+## the head; `number` the figure, from 2.
+static func _read_more(style: DanceStyle, number: int, part: int) -> int:
+	return style.figure(number - 1)[part]
+
+
+static func _write_more(style: DanceStyle, value: int, number: int, part: int) -> void:
+	var moves_of: Vector3i = style.figure(number - 1)
+	moves_of[part] = value
+	style.set_figure(number - 1, moves_of)
 
 
 ## How late the listeners of an ear move: on the beat, or (the snare's) on
@@ -162,6 +236,3 @@ static func _read_arms_pace(style: DanceStyle) -> float:
 static func _write_arms_pace(style: DanceStyle, pace: float) -> void:
 	style.arms_beats = style.groove_beats * pace
 	style.arms_late = style.groove_late
-	if style.arms == DanceStyle.Arms.CLAP:
-		style.arms_beats = 2.0
-		style.arms_late = 1.0

@@ -65,34 +65,47 @@ func test_every_seed_gives_a_dance_and_they_differ() -> void:
 	var kinds: Dictionary[String, bool] = {}
 	var grooves: Dictionary[int, bool] = {}
 	var arm_moves: Dictionary[int, bool] = {}
+	var heads: Dictionary[int, bool] = {}
 	var accents: Dictionary[int, bool] = {}
 	var ears: Dictionary[int, bool] = {}
 	for seed: int in SEEDS:
 		var style: DanceStyle = DanceStyle.random(seed)
-		if not (
+		var inside: bool = (
 			ranges.ears.has(style.ear)
-			and ranges.grooves.has(style.groove)
-			and ranges.arm_moves.has(style.arms)
-			and ranges.head_moves.has(style.head)
-			and ranges.accents.has(style.accent)
+			and ranges.skills.has(style.skill)
+			and (ranges.plain_accents + ranges.cool_accents).has(style.accent)
 			and ranges.accent_bars.has(style.accent_bars)
 			and style.groove_size >= ranges.groove_size.x
 			and style.groove_size <= ranges.groove_size.y
 			and style.groove_beats > 0.0
 			and style.arms_beats > 0.0
-		):
+			and style.moves >= 1
+			and style.moves <= DanceStyle.FIGURES
+		)
+		for index: int in DanceStyle.FIGURES:
+			var moves: Vector3i = style.figure(index)
+			inside = (
+				inside
+				and (ranges.plain_grooves + ranges.cool_grooves).has(moves.x)
+				and (ranges.plain_arm_moves + ranges.cool_arm_moves).has(moves.y)
+				and (ranges.plain_head_moves + ranges.cool_head_moves).has(moves.z)
+			)
+			if index < style.moves:
+				grooves[moves.x] = true
+				arm_moves[moves.y] = true
+				heads[moves.z] = true
+		if not inside:
 			check(false, "seed %d dances outside the ranges: %s" % [seed, style.describe()])
 		kinds[style.describe()] = true
-		grooves[style.groove] = true
-		arm_moves[style.arms] = true
 		accents[style.accent] = true
 		ears[style.ear] = true
 	check(
-		kinds.size() > SEEDS / 2,
-		"most of %d seeds dance differently (%d do)" % [SEEDS, kinds.size()]
+		kinds.size() > SEEDS * 0.9,
+		"nearly every one of %d seeds dances differently (%d do)" % [SEEDS, kinds.size()]
 	)
 	eq(grooves.size(), DanceStyle.Groove.size(), "every groove comes up")
 	eq(arm_moves.size(), DanceStyle.Arms.size(), "every arm move comes up")
+	eq(heads.size(), DanceStyle.Head.size(), "every head move comes up")
 	eq(accents.size(), DanceStyle.Accent.size(), "every accent comes up")
 	eq(ears.size(), DanceClock.EARS, "every part of the song has its listeners")
 	var seven: Dictionary = DanceStyle.random(7).to_dict()
@@ -101,11 +114,14 @@ func test_every_seed_gives_a_dance_and_they_differ() -> void:
 	check(seven == again, "a seed dances the same twice")
 	check(seven != eight, "and its neighbour differently")
 
-	ranges.grooves = [DanceStyle.Groove.HOP]
-	ranges.accents = [DanceStyle.Accent.JUMP]
+	ranges.plain_grooves = [DanceStyle.Groove.HOP]
+	ranges.cool_grooves = [DanceStyle.Groove.HOP]
+	ranges.plain_accents = [DanceStyle.Accent.JUMP]
+	ranges.cool_accents = [DanceStyle.Accent.JUMP]
 	for seed: int in 20:
 		var narrowed: DanceStyle = DanceStyle.random(seed, ranges)
 		eq(narrowed.groove, DanceStyle.Groove.HOP, "narrowed ranges narrow the dances")
+		eq(narrowed.figure(narrowed.moves - 1).x, DanceStyle.Groove.HOP, "every figure of them")
 		eq(narrowed.accent, DanceStyle.Accent.JUMP, "and the accents")
 
 
@@ -116,10 +132,16 @@ func test_every_dance_poses_every_body() -> void:
 		var alien: Alien = Alien.new(seed)
 		add_child(alien)
 		alien.place(Vector3(0.5, 0.0, 0.0), 0.3)
-		# Every kind of move on every kind of body, a few frames each.
-		alien.style.groove = (seed % DanceStyle.Groove.size()) as DanceStyle.Groove
-		alien.style.arms = (seed % DanceStyle.Arms.size()) as DanceStyle.Arms
-		alien.style.head = (seed % DanceStyle.Head.size()) as DanceStyle.Head
+		# Every kind of move on every kind of body, a few frames each, as
+		# every skill.
+		var moves: Vector3i = Vector3i(
+			seed % DanceStyle.Groove.size(),
+			seed % DanceStyle.Arms.size(),
+			seed % DanceStyle.Head.size()
+		)
+		for index: int in DanceStyle.FIGURES:
+			alien.style.set_figure(index, moves)
+		alien.style.skill = (seed % DanceStyle.Skill.size()) as DanceStyle.Skill
 		alien.style.accent = (seed % DanceStyle.Accent.size()) as DanceStyle.Accent
 		alien.style.accent_bars = 1
 		# By hand, so that the clock does not read the song in between.
@@ -448,10 +470,13 @@ func test_an_alien_between_the_camera_and_the_player_turns_see_through() -> void
 
 
 ## An alien with a dance set by hand: it listens to the kick and bounces on
-## every beat, nothing else.
+## every beat, nothing else, as a good dancer of one move (whose sizes are
+## the style's own).
 func _bouncer() -> Alien:
 	var alien: Alien = Alien.new(11)
 	var style: DanceStyle = alien.style
+	style.skill = DanceStyle.Skill.GOOD
+	style.moves = 1
 	style.ear = DanceClock.Ear.KICK
 	style.lazy = 0.6
 	style.punch = 0.0

@@ -342,6 +342,8 @@ A `DanceStyle` is plain data, one of each of these, drawn from the bags and rang
 
 `style.describe()` says it in words ("kick: stomp, wave, nod, drop every 2 bars"), and the line-up writes that under each alien.
 
+Since iteration 9's package C there are nine more grooves, ten more arm moves, five more head moves and five more accents, the arms go out to their own sides, and an alien is a plain, good or great dancer: a good one goes through two to four figures (a groove, arms and a head each), the next one on a bar line every so many bars. See "As built by package C" in `docs/specs/13-a-living-party.md`.
+
 A `Dance` is the `CreatureMotion` that dances a style. Everything in it is a function of the beat, never of frames: a move is a shape over one go, read at the song's place in it. Most shapes are a hit (1 on the beat, then fading: `Dance._hit`) or a side that flips every go, and the creature's own springs turn those into a snap with overshoot. The dance asks 0.07 s early (`Dance.AHEAD`), about what the springs take, so that a move lands on the beat and not after it. A go is never shorter than 0.3 s (`Dance.QUICKEST`): in a fast song the quick dancers go at half speed instead of blurring. Jumps and turns move the alien itself, which a motion cannot: the dance sets `leap` and `turn` and `Alien.update` acts on them (a jump is the node going up with `airborne` set, so the kit's tucked legs and landing squash come for free).
 
 On top of its own style, for everybody: they sink and dance smaller as the master filter closes, throw their hands up and shake while the effect is held, and wind down over half a second when the loop stops. Stopped, an alien looks at the booth for a moment, then stands about, looks around, shifts to another foot's width of floor every few seconds and turns a little; when the music starts it goes back to its spot and picks its dance up again.
@@ -352,11 +354,15 @@ All of it reads `DanceClock.now()`, which reads `Music` once a frame for the who
 
 ### How to add a move
 
-1. A name in the enum in `src/crowd/dance_style.gd` (`Groove`, `Arms`, `Head` or `Accent`), with a line saying what it is.
-2. A branch in `Dance._groove`, `_arms`, `_head` or `_accent` in `src/crowd/dance.gd`. It has the song's place in the go (`phase`, 0 to 1; `count`, which go this is; `pulse`, the hit) and adds to the `CreaturePose`: `pose.hips`, `pitch`, `roll`, `twist`, `squash`, `nod`, `turn`, `tilt`, `feet[leg]`, and for a hand `_put(pose, creature, hand, where, pull)`, with `where` given against the arm's length from the shoulder as for a right arm (`Vector3(0.3, 1.1, -0.1)` is up, a little out and forward). Sizes come from the body (`_room`, how far the hips can drop; `_wide`; `_lift`), so that a move fits a thing 30 cm tall and one of 2 m.
-3. The name in its bag in `src/crowd/dance_ranges.gd`, as often as it should come up.
+(Brought up to date by iteration 9's package C, `docs/specs/13-a-living-party.md`: there are two copies of every move now, and two bags.)
 
-Then look at it (`tools/shot.sh --realtime --arg lineup-dance --arg lineup-count=8 res://dev/lineup.tscn`); `test_every_dance_poses_every_body` runs every move on 120 bodies.
+1. A name at the end of the enum in `src/crowd/dance_style.gd` (`Groove`, `Arms`, `Head` or `Accent`), with a line saying what it is.
+2. A branch in `src/crowd/dance.gd`: `_more_grooves`, `_more_arms` or `_head` (or `_accent`). It has the song's place in the go (`phase`, 0 to 1; `count`, which go this is; `pulse`, the hit, as crisp as the dancer's skill) and adds to the `CreaturePose`: `pose.hips`, `pitch`, `roll`, `twist` (not sprung: it snaps), `squash`, `nod`, `turn`, `tilt`, `feet[leg].y` (only up: the card's feet have nothing else), and for a hand `_put(pose, creature, hand, where, pull)`, with `where` given against the arm's length from the shoulder as for a right arm (`Vector3(0.3, 1.1, -0.1)` is up, a little out to its own side and forward); an accent's hands go through `_over`. Sizes come from the body (`_room`, how far the hips can drop; `_wide`; `_lift`; `_hop`), so that a move fits a thing 30 cm tall and one of 2 m. Work everything out from the beat (`phase`, `count`, `at`), never by adding up frames.
+3. The same branch in `src/crowd/shaders/far_crowd.glsl`, the card's copy (a constant for its number with the others, `A_` for arms, `H_` for heads, `X_` for accents; a place a hand goes as a `const vec3` of the same numbers). `tests/test_the_dances_vary.gd` checks that the card knows every move by its number and every place a hand goes.
+4. The name in its bag in `src/crowd/dance_ranges.gd`, as often as it should come up: `plain_` (the common moves plain dancers dance) or `cool_` (what good and great dancers mostly dance), or both.
+5. `RECORD_DANCES=1 tools/test.sh --only alien_kit --test makes_from_every_seed` records what every seed dances again, on purpose.
+
+Then look at it: `tools/shot.sh --arg lineup-dance --arg dance-clock=fixed --arg lineup-seeds=23,23,23,23 --arg lineup-columns=4 --arg lineup-close --arg "lineup-move=arms:NEWMOVE" --frames 240,248,256,264 res://dev/lineup.tscn` puts it on four of one body, a quarter of a beat apart (`lineup-move` in `dev/lineup.gd`); `test_every_dance_poses_every_body` runs every move on 120 bodies.
 
 ### How they notice the player
 

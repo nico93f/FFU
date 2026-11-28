@@ -114,8 +114,13 @@ const float QUICKEST = 0.3;
 const float CALM_QUICKEST = 0.9;
 const float HIT_FADE = 3.5;
 const float HOLD = 1.0;
+const float LONG_HOLD = 2.0;
 const float WIND_UP = 0.4;
 const float QUARTER = PI / 2.0;
+const float JELLY_RATE = 3.2;
+const float JELLY_SETTLE = 4.0;
+const float BOBBLE_RATE = 2.6;
+const float NOTCH = 0.42;
 const float BEATS_A_BAR = 4.0;
 // Alien
 const float TURN_SPEED = 9.0;
@@ -139,14 +144,42 @@ const vec3 SKY = vec3(0.3, 1.2, -0.05);
 const vec3 ROBOT[4] = vec3[4](
 	vec3(0.15, 1.0, -0.1), vec3(1.0, 0.1, 0.0), vec3(0.1, 0.05, -1.0), vec3(0.5, -0.25, -0.45)
 );
+const vec3 GUARD = vec3(0.22, 0.4, -0.35);
+const vec3 JAB = vec3(0.05, 0.45, -1.05);
+const vec3 FISH[4] = vec3[4](
+	vec3(0.95, 0.35, -0.4), vec3(0.08, 0.35, -0.6), vec3(0.3, 0.75, -0.5), vec3(0.3, 0.0, -0.5)
+);
+const vec3 VOGUE[4] = vec3[4](
+	vec3(-0.15, 0.85, -0.35), vec3(0.25, 1.1, -0.15), vec3(0.5, 0.7, -0.25), vec3(0.05, 0.5, -0.5)
+);
+const vec3 BEHIND_HEAD = vec3(-0.1, 1.0, 0.2);
+const vec3 CORD_LOW = vec3(-0.25, -0.45, -0.5);
+const vec3 CORD_HIGH = vec3(0.75, 0.8, 0.15);
+const vec3 HANDLE = vec3(0.15, 0.0, -0.6);
+const vec3 BATON[4] = vec3[4](
+	vec3(0.25, 0.1, -0.55), vec3(-0.15, 0.35, -0.5), vec3(0.65, 0.35, -0.45), vec3(0.3, 0.85, -0.4)
+);
+const vec3 CHEST = vec3(0.12, 0.35, -0.35);
+const vec3 FLAIL[8] = vec3[8](
+	vec3(0.9, 0.9, -0.2), vec3(1.0, -0.2, -0.3), vec3(-0.3, 0.8, -0.4), vec3(0.2, 1.25, 0.2),
+	vec3(0.6, 0.2, -0.9), vec3(0.7, 0.5, 0.5), vec3(-0.4, -0.2, -0.5), vec3(1.1, 0.5, 0.0)
+);
+const vec3 HIP = vec3(0.45, -0.2, 0.05);
+const vec3 HIGH = vec3(0.35, 1.1, -0.05);
+const vec3 CLAPS_APART = vec3(0.4, 1.0, -0.15);
 
 // DanceStyle's enums, in their order.
-const int BOUNCE = 0, SWAY = 1, ROCK = 2, TWIST = 3, STOMP = 4, PUMP = 5, HULA = 6, HOP = 7;
+const int BOUNCE = 0, SWAY = 1, ROCK = 2, TWIST = 3, STOMP = 4, PUMP = 5, HULA = 6, HOP = 7,
+		STEP = 8, SHRUG = 9, JACK = 10, RUN = 11, SHUFFLE = 12, JELLY = 13, TICK = 14, MELT = 15,
+		WIND = 16;
 const int A_HANG = 0, A_PUMP = 1, A_SWITCH = 2, A_ROOF = 3, A_WAVE = 4, A_POINT = 5, A_ROBOT = 6,
-		A_CLAP = 7, A_ROLL = 8, A_FLAP = 9, A_FOLLOW = 10, A_LASSO = 11, A_SHAKE = 12;
-const int H_STILL = 0, H_NOD = 1, H_BANG = 2, H_TILT = 3, H_LOOK = 4;
+		A_CLAP = 7, A_ROLL = 8, A_FLAP = 9, A_FOLLOW = 10, A_LASSO = 11, A_SHAKE = 12, A_SWING = 13,
+		A_PUNCH = 14, A_FISH = 15, A_VOGUE = 16, A_SPRINKLER = 17, A_MOWER = 18, A_RIPPLE = 19,
+		A_WINDMILL = 20, A_FLAIL = 21, A_CONDUCT = 22;
+const int H_STILL = 0, H_NOD = 1, H_BANG = 2, H_TILT = 3, H_LOOK = 4, H_UP = 5, H_WAG = 6,
+		H_CIRCLE = 7, H_OWL = 8, H_BOBBLE = 9;
 const int X_NONE = 0, X_JUMP = 1, X_SPIN = 2, X_DROP = 3, X_FREEZE = 4, X_TURN = 5, X_SHIMMY = 6,
-		X_STRETCH = 7;
+		X_STRETCH = 7, X_BOW = 8, X_PIROUETTE = 9, X_POSE = 10, X_CLAPS = 11, X_HELLO = 12;
 const int EAR_BASS = 3;
 
 // A part's role (see `FarAlien`).
@@ -211,8 +244,12 @@ struct Pose {
 	float feet[6];
 };
 
+// How crisp the dancer being worked out is (`Dance._crisp`, by its skill):
+// set at the top of its dance, for `hit`.
+float crisp = 1.0;
+
 float hit(float phase, float every) {
-	return exp(-phase * every * HIT_FADE);
+	return exp(-phase * every * HIT_FADE * crisp);
 }
 
 float every_of(float beats, float quickest) {
@@ -252,6 +289,10 @@ void main_alien(int a) {
 	vec4 dims = A(a, 23);
 	vec4 dims2 = A(a, 24);
 	vec4 dims3 = A(a, 25);
+	// How many figures, every how many bars it changes, which it starts
+	// on, how crisp; the second to fourth figures, and how far its hands get.
+	vec4 d_more = A(a, 26);
+	vec4 d_figures = A(a, 27);
 	float room = dims.x, hop = dims.y, lift_ = dims.z, wide_ = dims.w;
 	float deep = dims2.x, reach = dims2.y, leap_time = dims2.z, leap_height = dims2.w;
 	float way = d_style.y;
@@ -329,6 +370,8 @@ void main_alien(int a) {
 	float leap = -1.0;
 	float dance_turn = 0.0;
 	float follow = st_blink.z;
+	crisp = d_more.w;
+	float reaches = d_figures.w;
 
 	float go = ENERGY;
 	if (go > 0.0) {
@@ -338,8 +381,29 @@ void main_alien(int a) {
 		float drive = go * mix(d_ear.y, 1.0, ALIVE(ear)) * (0.5 + 0.5 * OPEN);
 		float beat = BEAT + AHEAD * BPS;
 		float quickest = mix(CALM_QUICKEST, QUICKEST, ENERGY) * BPS;
-		vec3 over = vec3(0.0);
-		float over_pull = 0.0;
+		vec3 over_goals[4];
+		float over_pulls[4];
+		for (int i = 0; i < 4; i++) {
+			over_goals[i] = vec3(0.0);
+			over_pulls[i] = 0.0;
+		}
+
+		// Which of its figures it dances (`DanceStyle.figure_at`), and that
+		// figure's moves.
+		int groove = int(d_groove.x);
+		int arms_move = int(d_arms.x);
+		int head_move = int(d_head.x);
+		int moves = int(d_more.x);
+		if (moves > 1) {
+			float span = max(d_more.y, 1.0) * BEATS_A_BAR;
+			int figure = posmod(int(floor(beat / span)) + int(d_more.z), moves);
+			if (figure > 0) {
+				int packed = int(d_figures[figure - 1]);
+				groove = packed % 32;
+				arms_move = (packed / 32) % 32;
+				head_move = packed / 1024;
+			}
+		}
 
 		// The accent.
 		int accent = int(d_accent.x);
@@ -369,10 +433,18 @@ void main_alien(int a) {
 					dance_turn = QUARTER * way;
 				}
 			} else {
+				float lasts = (accent == X_CLAPS || accent == X_HELLO) ? LONG_HOLD : HOLD;
 				float since = fposmod(beat - accent_beat, span);
-				if (since < HOLD) {
-					float hold = min((HOLD - since) * 4.0, 1.0);
+				if (since < lasts) {
+					float hold = min((lasts - since) * 4.0, 1.0);
 					float size = d_accent.w * go;
+					// What it does with its hands (`Dance._over`): the leading
+					// hand to one place, the others to another (none: left to
+					// the arms' own move), or a clap over the head.
+					vec3 lead_to = vec3(0.0);
+					vec3 other_to = vec3(0.0);
+					float over_amount = 0.0;
+					float clap = -1.0;
 					if (accent == X_DROP) {
 						pose.hips.y -= room * 1.5 * hold * size;
 						pose.squash -= 0.22 * hold * size;
@@ -381,23 +453,78 @@ void main_alien(int a) {
 					} else if (accent == X_FREEZE) {
 						pose.roll += 0.14 * way * hold * size;
 						pose.nod -= 0.25 * hold * size;
-						over = STAR;
-						over_pull = hold * go;
+						lead_to = STAR;
+						other_to = STAR;
+						over_amount = hold * go;
 						back = hold;
 					} else if (accent == X_SHIMMY) {
 						float shake = beat * TAU * (BPS < 2.4 ? 2.0 : 1.0);
 						pose.roll += sin(shake) * 0.17 * hold * size;
 						pose.twist += cos(shake) * 0.3 * hold * size;
-						over = FLAP_OUT;
-						over_pull = hold * go * 0.8;
+						lead_to = FLAP_OUT;
+						other_to = FLAP_OUT;
+						over_amount = hold * go * 0.8;
 						back = hold * 0.6;
 					} else if (accent == X_STRETCH) {
 						float up = exp(-since * 3.0);
 						pose.squash += 0.28 * up * size;
 						pose.nod -= 0.35 * up * size;
-						over = SKY;
-						over_pull = min(up * 1.6, 1.0) * go;
+						lead_to = SKY;
+						other_to = SKY;
+						over_amount = min(up * 1.6, 1.0) * go;
 						back = up * 0.7;
+					} else if (accent == X_BOW) {
+						pose.pitch += 0.8 * hold * size;
+						pose.nod += 0.35 * hold * size;
+						pose.hips.z += wide_ * 0.25 * hold * size;
+						pose.hips.y -= room * 0.4 * hold * size;
+						back = hold * 0.9;
+					} else if (accent == X_PIROUETTE) {
+						pose.twist += TAU * way * smoothstep(0.0, 1.0, since / lasts);
+						lead_to = SKY;
+						other_to = SKY;
+						over_amount = hold * go * 0.6;
+						back = hold * 0.5;
+					} else if (accent == X_POSE) {
+						pose.tilt += 0.28 * way * hold * size;
+						pose.nod -= 0.2 * hold * size;
+						pose.roll += 0.1 * way * hold * size;
+						pose.hips.x += wide_ * 0.12 * way * hold * size;
+						lead_to = HIGH;
+						other_to = HIP;
+						over_amount = hold * go;
+						back = hold;
+					} else if (accent == X_CLAPS) {
+						clap = hit(fposmod(since, 1.0), 1.0);
+						over_amount = hold * go;
+						pose.nod -= 0.2 * hold * size;
+						back = hold * 0.5;
+					} else if (accent == X_HELLO) {
+						lead_to = HIGH + vec3(0.3 * sin(since * TAU), 0.0, 0.0);
+						over_amount = hold * go;
+						pose.tilt += 0.15 * way * hold * size;
+						back = hold * 0.3;
+					}
+					if (over_amount > 0.0) {
+						for (int h = 0; h < hands; h++) {
+							vec3 shoulder = last[arm_segment] * vec4(shoulders[h], 1.0);
+							if (clap >= 0.0) {
+								vec3 apart = shoulder
+										+ vec3(sides[h] * CLAPS_APART.x, CLAPS_APART.y, CLAPS_APART.z) * reach;
+								vec3 together = vec3(sides[h] * 0.03, shoulder.y + reach, -0.2 * reach);
+								over_goals[h] = mix(apart, together, clap);
+								over_pulls[h] = over_amount;
+								continue;
+							}
+							bool leads = h % 2 == lead_hand;
+							if (!leads && other_to == vec3(0.0)) {
+								continue;
+							}
+							vec3 to = leads ? lead_to : other_to;
+							to.x *= sides[h];
+							over_goals[h] = shoulder + to * reach;
+							over_pulls[h] = over_amount;
+						}
 					}
 				}
 			}
@@ -413,7 +540,6 @@ void main_alien(int a) {
 			float side = posmod(count_, 2) == 0 ? 1.0 : -1.0;
 			float pulse = hit(phase, every) * hit_;
 			float size = drive * d_groove.w;
-			int groove = int(d_groove.x);
 			if (groove == BOUNCE) {
 				pose.hips.y -= pulse * room * 0.8 * size;
 				pose.squash -= pulse * 0.12 * size;
@@ -464,25 +590,93 @@ void main_alien(int a) {
 				for (int l = 0; l < legs; l++) {
 					pose.feet[l] += up * 0.9;
 				}
+			} else if (groove == STEP) {
+				float x = mix(-side, side, smoothstep(0.0, 0.3, phase));
+				pose.hips.x += x * wide_ * 0.22 * size;
+				pose.hips.y -= pulse * room * 0.55 * size;
+				pose.roll += x * 0.07 * size;
+				pose.twist += x * 0.1 * size;
+				float trail = sin(clamp((phase - 0.05) / 0.55, 0.0, 1.0) * PI);
+				for (int l = 0; l < legs; l++) {
+					float leg_side = A(a, 15 + l / 4)[l % 4];
+					if (leg_side * side < 0.0) {
+						pose.feet[l] += trail * lift_ * 0.6 * size;
+					}
+				}
+			} else if (groove == SHRUG) {
+				pose.squash += pulse * 0.1 * size;
+				pose.roll -= side * pulse * 0.09 * size;
+				for (int h = 0; h < hands; h++) {
+					float raised = sides[h] * side > 0.0 ? 1.4 : 0.5;
+					pose.hands[h].y += pulse * 0.16 * reach * raised * size;
+				}
+			} else if (groove == JACK) {
+				float push = pulse - 0.3;
+				pose.pitch += push * 0.32 * size;
+				pose.hips.z += push * wide_ * 0.3 * size;
+				pose.hips.y -= pulse * room * 0.45 * size;
+			} else if (groove == RUN) {
+				if (legs > 0) {
+					pose.feet[posmod(count_, legs)] += sin(phase * PI) * lift_ * 1.2 * size;
+				}
+				pose.hips.y -= pulse * room * 0.55 * size;
+				pose.pitch += (pulse * 0.12 - 0.08) * size;
+			} else if (groove == SHUFFLE) {
+				pose.twist += side * 0.32 * size;
+				float half_ = at * 2.0;
+				int flick = int(floor(half_));
+				float flicked = half_ - float(flick);
+				if (legs > 0) {
+					pose.feet[posmod(flick, legs)] += sin(flicked * PI) * lift_ * 0.55 * size;
+				}
+				pose.hips.y -= hit(flicked, every * 0.5) * hit_ * room * 0.35 * size;
+			} else if (groove == JELLY) {
+				float since = phase * every / max(BPS, 0.1);
+				float ring = exp(-since * JELLY_SETTLE) * hit_;
+				pose.squash += sin(since * TAU * JELLY_RATE) * ring * 0.17 * size;
+				pose.roll += sin(since * TAU * JELLY_RATE * 0.66) * ring * 0.14 * side * size;
+				pose.pitch += cos(since * TAU * JELLY_RATE * 0.66) * ring * 0.08 * size;
+				pose.hips.y -= pulse * room * 0.3 * size;
+			} else if (groove == TICK) {
+				pose.roll += side * (0.26 + 0.06 * pulse) * size;
+				pose.hips.x -= side * wide_ * 0.1 * size;
+				pose.squash -= pulse * 0.05 * size;
+			} else if (groove == MELT) {
+				float bar = fposmod(beat - d_groove.z, BEATS_A_BAR) / BEATS_A_BAR;
+				float melt = smoothstep(0.0, 1.0, bar);
+				float pop = hit(bar, BEATS_A_BAR) * hit_;
+				pose.hips.y += (pop * hop * 0.5 - melt * room * 1.3) * size;
+				pose.squash += (pop * 0.2 - melt * 0.24) * size;
+			} else if (groove == WIND) {
+				float into = fposmod(beat - d_groove.z, BEATS_A_BAR);
+				float notches = 3.0 * (1.0 - smoothstep(0.0, 0.2, into));
+				if (into >= 1.0) {
+					notches = floor(into) - 1.0 + smoothstep(0.0, 0.12, into - floor(into));
+				}
+				pose.twist += notches * NOTCH * way * size;
+				pose.hips.y -= pulse * room * 0.3 * size;
 			}
 		}
 
-		// The arms. A dance learns which side each arm is on, and in `Dance`
-		// that comes out as 0 for every arm: so it is here.
-		int arms_move = int(d_arms.x);
+		// The arms, each out to its own side (`Dance._put`).
 		if (hands > 0 && arms_move != A_HANG) {
 			float every = every_of(d_arms.y, quickest);
 			float at = (beat - d_arms.z) / every;
+			if (arms_move == A_CLAP) {
+				every = every_of(2.0, quickest);
+				at = (beat - 1.0) / every;
+			}
 			int count_ = int(floor(at));
 			float phase = at - float(count_);
 			float pulse = hit(phase, every);
-			float pull = clamp(drive * 1.6, 0.0, 1.0);
+			float pull = clamp(drive * 1.6, 0.0, 1.0) * reaches;
 			for (int h = 0; h < hands; h++) {
 				vec3 shoulder = last[arm_segment] * vec4(shoulders[h], 1.0);
+				bool leads = h % 2 == lead_hand;
 				bool put = false;
 				vec3 to = vec3(0.0);
 				if (arms_move == A_PUMP) {
-					if (h % 2 == lead_hand) {
+					if (leads) {
 						float up = h < 2 ? pulse : hit(fposmod(phase + 0.5, 1.0), every);
 						to = mix(FIST_LOW, FIST_HIGH, up * hit_);
 						put = true;
@@ -496,10 +690,11 @@ void main_alien(int a) {
 					put = true;
 				} else if (arms_move == A_WAVE) {
 					float over_ = sin(at * PI);
-					to = vec3(0.3, 1.0 - abs(over_) * 0.12, -0.05);
+					float lean = (h < 2 ? over_ : -over_) * sides[h];
+					to = vec3(0.3 + lean * 0.45, 1.0 - abs(over_) * 0.12, -0.05);
 					put = true;
 				} else if (arms_move == A_POINT) {
-					if (h % 2 == lead_hand) {
+					if (leads) {
 						bool high = posmod(count_ + h / 2, 2) == 0;
 						to = (high ? POINT_UP : POINT_DOWN) * (1.0 + 0.1 * pulse);
 						put = true;
@@ -511,14 +706,14 @@ void main_alien(int a) {
 					put = true;
 				} else if (arms_move == A_CLAP) {
 					float low = h < 2 ? 0.0 : -0.3 * reach;
-					vec3 apart = shoulder + vec3(0.0, 0.05, -0.4) * reach;
-					vec3 together = vec3(0.0, shoulder.y + 0.05 * reach, -(deep * 0.5 + 0.3 * reach));
+					vec3 apart = shoulder + vec3(sides[h] * 0.5, 0.05, -0.4) * reach;
+					vec3 together = vec3(sides[h] * 0.04, shoulder.y + 0.05 * reach, -(deep * 0.5 + 0.3 * reach));
 					pose.goals[h] = mix(apart, together, pulse) + vec3(0.0, low, 0.0);
 					pose.pulls[h] = pull;
 				} else if (arms_move == A_ROLL) {
 					float round_ = (phase + float(h) * 0.5) * TAU * way;
 					pose.goals[h] = vec3(
-						0.0,
+						sides[h] * 0.1 * reach,
 						shoulder.y - 0.05 * reach + sin(round_) * 0.17 * reach,
 						-(deep * 0.5 + 0.32 * reach) + cos(round_) * 0.17 * reach
 					);
@@ -527,12 +722,12 @@ void main_alien(int a) {
 					to = mix(FLAP_IN, FLAP_OUT, pulse * hit_);
 					put = true;
 				} else if (arms_move == A_FOLLOW) {
-					float high = h % 2 == lead_hand ? follow : 0.8 - follow * 0.8;
+					float high = leads ? follow : 0.8 - follow * 0.8;
 					float out_ = 0.55 + 0.25 * punch;
 					to = vec3(out_, mix(-0.25, 1.1, high), -0.3);
 					put = true;
 				} else if (arms_move == A_LASSO) {
-					if (h % 2 == lead_hand) {
+					if (leads) {
 						float round_ = (phase + float(h) * 0.25) * TAU * way;
 						to = vec3(0.15 + cos(round_) * 0.42, 1.0, sin(round_) * 0.42);
 						put = true;
@@ -542,9 +737,56 @@ void main_alien(int a) {
 					float shake = sin((SECONDS + dims3.x) * 40.0 + float(h) * 2.1);
 					to = vec3(0.85, 0.45 + shake * 0.14 * loud, -0.1);
 					put = true;
+				} else if (arms_move == A_SWING) {
+					float swing = sin(at * PI);
+					to = vec3(0.28 + swing * 0.28 * sides[h], -0.2 + pulse * 0.1, -0.45);
+					put = true;
+				} else if (arms_move == A_PUNCH) {
+					bool punching = posmod(count_ + h + h / 2, 2) == 0;
+					to = punching ? mix(GUARD, JAB, pulse * hit_) : GUARD;
+					put = true;
+				} else if (arms_move == A_FISH) {
+					to = FISH[posmod(count_, 4)] * (1.0 + 0.06 * pulse);
+					if (h >= 2) {
+						to.y -= 0.35;
+					}
+					put = true;
+				} else if (arms_move == A_VOGUE) {
+					to = VOGUE[posmod(count_ + (h % 2) * 2 + h / 2, 4)];
+					put = true;
+				} else if (arms_move == A_SPRINKLER) {
+					float cycle = fposmod(at, 4.0);
+					float angle = mix(-0.5, 1.0, floor(cycle * 2.0) / 5.0);
+					if (cycle >= 3.0) {
+						angle = mix(1.0, -0.5, smoothstep(3.0, 3.5, cycle));
+					}
+					to = leads ? vec3(sin(angle), 0.3, -cos(angle)) * 0.95 : BEHIND_HEAD;
+					put = true;
+				} else if (arms_move == A_MOWER) {
+					to = leads ? mix(CORD_LOW, CORD_HIGH, pulse * hit_) : HANDLE;
+					put = true;
+				} else if (arms_move == A_RIPPLE) {
+					float late = (0.5 + 0.5 * sides[h] * way) * 0.25 + float(h >> 1) * 0.1;
+					float wave = sin((at * 0.5 - late) * TAU);
+					to = vec3(0.95, 0.3 + wave * 0.35, -0.1);
+					put = true;
+				} else if (arms_move == A_WINDMILL) {
+					float turns = (float(count_) + smoothstep(0.0, 0.7, phase)) * 0.5;
+					float round_ = (turns + float(h % 2) * 0.5 + float(h >> 1) * 0.25) * TAU * way;
+					to = vec3(0.6, cos(round_) * 0.8, sin(round_) * 0.8);
+					put = true;
+				} else if (arms_move == A_FLAIL) {
+					int step_ = posmod(int(floor(at * 2.0)) + h * 3, 8);
+					int first = int((poses_packed >> uint(step_ * 2)) & 3u);
+					int second = int((poses_packed >> uint(((step_ + 5) % 8) * 2)) & 1u);
+					to = FLAIL[first + 4 * second];
+					put = true;
+				} else if (arms_move == A_CONDUCT) {
+					to = leads ? BATON[posmod(count_, 4)] + vec3(0.0, -0.1 * pulse, 0.0) : CHEST;
+					put = true;
 				}
 				if (put) {
-					to.x *= 0.0;
+					to.x *= sides[h];
 					pose.goals[h] = shoulder + to * reach;
 					pose.pulls[h] = pull;
 				}
@@ -556,41 +798,58 @@ void main_alien(int a) {
 		}
 
 		// The head.
-		int head_move = int(d_head.x);
 		if (head_move != H_STILL) {
 			float every = every_of(d_head.y, quickest);
 			float at = (beat - d_head.z) / every;
 			int count_ = int(floor(at));
+			float phase = at - float(count_);
+			float side = posmod(count_, 2) == 0 ? 1.0 : -1.0;
 			float size = drive * d_head.w;
 			if (head_move == H_NOD) {
-				pose.nod += hit(at - float(count_), every) * hit_ * 0.4 * size;
+				pose.nod += hit(phase, every) * hit_ * 0.4 * size;
 			} else if (head_move == H_BANG) {
-				float down = hit(at - float(count_), every) * hit_;
+				float down = hit(phase, every) * hit_;
 				pose.nod += down * 0.8 * size;
 				pose.pitch += down * 0.14 * size;
 			} else if (head_move == H_TILT) {
-				pose.tilt += (posmod(count_, 2) == 0 ? 0.32 : -0.32) * size;
+				pose.tilt += 0.32 * side * size;
 			} else if (head_move == H_LOOK) {
-				pose.turn += (posmod(count_, 2) == 0 ? 0.65 : -0.65) * size;
+				pose.turn += 0.65 * side * size;
+			} else if (head_move == H_UP) {
+				pose.nod -= hit(phase, every) * hit_ * 0.35 * size;
+			} else if (head_move == H_WAG) {
+				pose.turn += sin(phase * TAU) * 0.3 * size;
+			} else if (head_move == H_CIRCLE) {
+				float round_ = at * PI * way;
+				pose.nod += cos(round_) * 0.22 * size;
+				pose.tilt += sin(round_) * 0.22 * size;
+			} else if (head_move == H_OWL) {
+				int looks = posmod(count_, 4);
+				float round_ = looks % 2 == 0 ? 0.0 : (looks == 1 ? 1.0 : -1.0);
+				pose.turn += round_ * 1.5 * way * size;
+			} else if (head_move == H_BOBBLE) {
+				float since = phase * every / max(BPS, 0.1);
+				float ring = exp(-since * 3.5) * hit_;
+				pose.tilt += sin(since * TAU * BOBBLE_RATE) * ring * 0.35 * side * size;
+				pose.nod += sin(since * TAU * BOBBLE_RATE * 1.2 + 1.0) * ring * 0.2 * size;
 			}
 		}
 
 		pose.mouth += punch * d_style.x * go;
 		pose.hips.y -= (d_ear.w * drive + (1.0 - OPEN) * 0.7 * go) * room;
 
-		if (over_pull > 0.0) {
-			for (int h = 0; h < hands; h++) {
-				vec3 to = over;
-				to.x *= 0.0;
-				vec3 shoulder = last[arm_segment] * vec4(shoulders[h], 1.0);
-				to = shoulder + to * reach;
-				float pull = pose.pulls[h];
-				if (pull > 0.0) {
-					to = mix(pose.goals[h], to, over_pull);
-				}
-				pose.goals[h] = to;
-				pose.pulls[h] = mix(pull, 1.0, over_pull);
+		for (int h = 0; h < hands; h++) {
+			float over_ = over_pulls[h];
+			if (over_ <= 0.0) {
+				continue;
 			}
+			vec3 to = over_goals[h];
+			float pull = pose.pulls[h];
+			if (pull > 0.0) {
+				to = mix(pose.goals[h], to, over_);
+			}
+			pose.goals[h] = to;
+			pose.pulls[h] = mix(pull, 1.0, over_);
 		}
 
 		float fx = FX * go;
@@ -602,7 +861,7 @@ void main_alien(int a) {
 			for (int h = 0; h < hands; h++) {
 				pose.pulls[h] *= 1.0 - fx;
 				float up = 1.25 + 0.12 * sin(now * 53.0 + float(h) * 2.0);
-				pose.hands[h] += vec3(0.0, up, 0.0) * (reach * fx);
+				pose.hands[h] += vec3(sides[h] * 0.35, up, 0.0) * (reach * fx);
 			}
 		}
 	}

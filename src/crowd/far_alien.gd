@@ -19,7 +19,9 @@ extends RefCounted
 enum Kind { BALL, PILL, BOX, DRUM, NOODLE, EYE, RING }
 
 ## Numbers an alien takes in the card's buffer of aliens (vec4 each), and a
-## part in its buffer of parts.
+## part in its buffer of parts. Of an alien's: 0 its spot (not read), 1 to
+## 16 its body, 17 to 22 its dance, 23 to 25 what its dance is worked out
+## with, 26 and 27 its figures (see `_read_numbers`).
 const ALIEN_VEC4: int = 28
 const PART_VEC4: int = 6
 const KINDS: int = 7
@@ -68,6 +70,12 @@ static func read(alien: Alien) -> FarAlien:
 	return made
 
 
+## A figure's moves (a groove, arms and a head) as the one number
+## `far_crowd.glsl` unpacks.
+static func packed_figure(moves: Vector3i) -> float:
+	return float(moves.x + 32 * moves.y + 1024 * moves.z)
+
+
 ## A colour as one number: eight bits a channel, as it is written down
 ## (sRGB). The far shaders unpack it.
 static func pack(color: Color) -> float:
@@ -107,11 +115,17 @@ func _read_numbers(alien: Alien) -> void:
 	for index: int in alien._legs.size():
 		var at: int = 15 + index / 4
 		values[at][index % 4] = alien._legs[index].side
+	# The sizes as its skill makes them (`Dance._big`).
+	var big: float = dance._big
 	values[17] = Vector4(style.ear, style.lazy, style.punch, style.crouch)
-	values[18] = Vector4(style.groove, style.groove_beats, style.groove_late, style.groove_size)
+	values[18] = Vector4(
+		style.groove, style.groove_beats, style.groove_late, style.groove_size * big
+	)
 	values[19] = Vector4(style.arms, style.arms_beats, style.arms_late, style.arms_size)
-	values[20] = Vector4(style.head, style.head_beats, style.head_late, style.head_size)
-	values[21] = Vector4(style.accent, style.accent_bars, style.accent_beat, style.accent_size)
+	values[20] = Vector4(style.head, style.head_beats, style.head_late, style.head_size * big)
+	values[21] = Vector4(
+		style.accent, style.accent_bars, style.accent_beat, style.accent_size * big
+	)
 	var poses: int = 0
 	for step: int in mini(style.poses.size(), 8):
 		poses |= (style.poses[step] & 3) << (step * 2)
@@ -121,6 +135,15 @@ func _read_numbers(alien: Alien) -> void:
 	values[25] = Vector4(
 		dance._shiver, recipe.seed % 100000, rng.randf_range(0.0, 20.0), rng.randf_range(0.3, 2.5)
 	)
+	# A good dancer's figures (`DanceStyle.figure_at`): how many, every how
+	# many bars, which it starts on; the second to the fourth, each packed
+	# as groove + 32 x arms + 1024 x head; and how crisp it is and how far
+	# its hands get.
+	values[26] = Vector4(style.moves, style.change_bars, style.start(), dance._crisp)
+	var figures: Vector4 = Vector4(0.0, 0.0, 0.0, dance._reaches)
+	for index: int in range(1, DanceStyle.FIGURES):
+		figures[index - 1] = packed_figure(style.figure(index))
+	values[27] = figures
 	numbers.resize(ALIEN_VEC4 * 4)
 	for index: int in ALIEN_VEC4:
 		for channel: int in 4:

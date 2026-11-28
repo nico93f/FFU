@@ -10,6 +10,12 @@ extends CreatureMotion
 ## springs turn those into a snap that lands on the beat, because the dance
 ## asks a moment early (`AHEAD`).
 ##
+## A good dancer goes through several figures (a groove, arms and a head),
+## the next one on a bar line every so many bars (`DanceStyle.figure_at`),
+## worked out from the song's place like everything else. How good it is
+## also makes it bigger and crisper (`DanceStyle.SKILL_SIZE`, `SKILL_CRISP`,
+## `SKILL_REACH`).
+##
 ## How much of it there is goes with how much music there is: everything is
 ## scaled by `DanceClock.energy`, near 0 for an empty song playing, low for
 ## a few chords, 1 for a full groove.
@@ -18,9 +24,13 @@ extends CreatureMotion
 ## What it cannot do itself, because a motion only poses, it leaves for
 ## whoever owns the creature to act on: `leap`, `turn` (see `Alien`).
 ##
+## `shaders/far_crowd.glsl` is a second copy of all of this, for the aliens
+## the graphics card dances: a change here is made there too.
+##
 ## To add a move: a new name in the enum in `DanceStyle`, a branch in
-## `_groove`, `_arms` or `_head` here (or `_accent`), and the name in its bag
-## in `DanceRanges`. See "As built by package C" in the iteration 4 spec.
+## `_groove`, `_arms` or `_head` here (or `_accent`), the same in
+## `far_crowd.glsl`, and the name in its bag in `DanceRanges`. See "How to
+## add a move" in the iteration 4 spec.
 
 ## How long before the beat a move is asked for, in seconds: about what the
 ## creature's springs take to get there.
@@ -34,10 +44,12 @@ const QUICKEST: float = 0.3
 const CALM_QUICKEST: float = 0.9
 ## How much of the dance is left while the creature is walking.
 const WALKING: float = 0.35
-## How fast a hit fades, per beat.
+## How fast a hit fades, per beat (times the dancer's crispness).
 const HIT_FADE: float = 3.5
-## How long an accent that is held (a drop, a freeze) lasts, in beats.
+## How long an accent that is held (a drop, a freeze) lasts, in beats, and
+## the claps and the wave, which take longer.
 const HOLD: float = 1.0
+const LONG_HOLD: float = 2.0
 ## How long it crouches before a jump, in beats.
 const WIND_UP: float = 0.4
 ## What a jump is worked out with: this much gravity, and this long in the
@@ -46,6 +58,13 @@ const LEAP_GRAVITY: float = 20.0
 const LEAP_TIME: Vector2 = Vector2(0.3, 0.52)
 ## How far a TURN turns.
 const QUARTER: float = PI / 2.0
+## How fast a jelly wobbles and a bobblehead nods, in times a second, and
+## how fast it settles.
+const JELLY_RATE: float = 3.2
+const JELLY_SETTLE: float = 4.0
+const BOBBLE_RATE: float = 2.6
+## How far a WIND winds the body round each beat, in radians.
+const NOTCH: float = 0.42
 
 ## Where the hands go, against the length of the arm and from the shoulder,
 ## for a right arm (a left arm is mirrored): x out to the side, y up, z
@@ -67,6 +86,48 @@ const ROBOT: Array[Vector3] = [
 	Vector3(0.1, 0.05, -1.0),
 	Vector3(0.5, -0.25, -0.45),
 ]
+const GUARD: Vector3 = Vector3(0.22, 0.4, -0.35)
+const JAB: Vector3 = Vector3(0.05, 0.45, -1.05)
+## Big fish, little fish, the top of the box, the bottom of the box.
+const FISH: Array[Vector3] = [
+	Vector3(0.95, 0.35, -0.4),
+	Vector3(0.08, 0.35, -0.6),
+	Vector3(0.3, 0.75, -0.5),
+	Vector3(0.3, 0.0, -0.5),
+]
+## Across the face, over the head, beside the face, under the chin.
+const VOGUE: Array[Vector3] = [
+	Vector3(-0.15, 0.85, -0.35),
+	Vector3(0.25, 1.1, -0.15),
+	Vector3(0.5, 0.7, -0.25),
+	Vector3(0.05, 0.5, -0.5),
+]
+const BEHIND_HEAD: Vector3 = Vector3(-0.1, 1.0, 0.2)
+const CORD_LOW: Vector3 = Vector3(-0.25, -0.45, -0.5)
+const CORD_HIGH: Vector3 = Vector3(0.75, 0.8, 0.15)
+const HANDLE: Vector3 = Vector3(0.15, 0.0, -0.6)
+## A conductor's bar: down, in, out, up.
+const BATON: Array[Vector3] = [
+	Vector3(0.25, 0.1, -0.55),
+	Vector3(-0.15, 0.35, -0.5),
+	Vector3(0.65, 0.35, -0.45),
+	Vector3(0.3, 0.85, -0.4),
+]
+const CHEST: Vector3 = Vector3(0.12, 0.35, -0.35)
+## Where a flail throws a hand.
+const FLAIL: Array[Vector3] = [
+	Vector3(0.9, 0.9, -0.2),
+	Vector3(1.0, -0.2, -0.3),
+	Vector3(-0.3, 0.8, -0.4),
+	Vector3(0.2, 1.25, 0.2),
+	Vector3(0.6, 0.2, -0.9),
+	Vector3(0.7, 0.5, 0.5),
+	Vector3(-0.4, -0.2, -0.5),
+	Vector3(1.1, 0.5, 0.0),
+]
+const HIP: Vector3 = Vector3(0.45, -0.2, 0.05)
+const HIGH: Vector3 = Vector3(0.35, 1.1, -0.05)
+const CLAPS_APART: Vector3 = Vector3(0.4, 1.0, -0.15)
 
 var style: DanceStyle
 ## For whoever owns the creature. `leap`: how far through a jump it is, 0
@@ -76,6 +137,9 @@ var style: DanceStyle
 var leap: float = -1.0
 var leap_height: float = 0.0
 var turn: float = 0.0
+## Which of its figures it danced last (0 is the first): for whoever wants
+## to know, the tests.
+var figure: int = 0
 
 ## How far the hips can drop, how far a hop and a stomp lift, how wide the
 ## hips are, how deep the body is at the arms, how long an arm is with the
@@ -88,18 +152,25 @@ var _deep: float
 var _reach: float
 var _leap_time: float
 var _shiver: float
+## What its skill makes of it: how much bigger, how much quicker a hit
+## fades, and how far its hands get.
+var _big: float = 1.0
+var _crisp: float = 1.0
+var _reaches: float = 1.0
 var _follow: float = 0.5
 var _clock: DanceClock = DanceClock.now()
 ## Which side each arm and each leg is on, asked of the creature once.
 var _arm_sides: PackedFloat32Array = PackedFloat32Array()
 var _leg_sides: PackedFloat32Array = PackedFloat32Array()
-## What an accent asks of the hands on top of the arms' own move.
-var _over: Vector3
-var _over_pull: float = 0.0
+## Where an accent asks each hand to go instead of where the arms' own move
+## puts it, and how much.
+var _over_goals: Array[Vector3] = []
+var _over_pulls: PackedFloat32Array = PackedFloat32Array()
 
 
 func _init(how: DanceStyle, recipe: CreatureRecipe) -> void:
 	style = how
+	_skilled()
 	var hip: float = recipe.hip_height()
 	_room = minf(hip * 0.55, 0.26) + 0.02
 	_hop = clampf(hip * 0.6, 0.08, 0.28)
@@ -108,7 +179,8 @@ func _init(how: DanceStyle, recipe: CreatureRecipe) -> void:
 	var chest: int = clampi(recipe.arm_segment, 0, recipe.segments.size() - 1)
 	_deep = recipe.segments[chest].size.z
 	_reach = recipe.arm_length * how.arms_size
-	_leap_time = lerpf(LEAP_TIME.x, LEAP_TIME.y, clampf(how.accent_size - 0.3, 0.0, 1.0))
+	var accent: float = how.accent_size * _big
+	_leap_time = lerpf(LEAP_TIME.x, LEAP_TIME.y, clampf(accent - 0.3, 0.0, 1.0))
 	leap_height = LEAP_GRAVITY * _leap_time * _leap_time / 8.0
 	_shiver = (how.seed % 100) * 0.37
 
@@ -118,6 +190,7 @@ func apply(pose: CreaturePose, creature: Creature, delta: float) -> void:
 	if clock.frame != Engine.get_process_frames():
 		clock.tick(delta)
 	leap = -1.0
+	_skilled()
 	var go: float = clock.energy * amount
 	if go <= 0.0:
 		turn = 0.0
@@ -136,32 +209,34 @@ func apply(pose: CreaturePose, creature: Creature, delta: float) -> void:
 	)
 	var beat: float = clock.beat + AHEAD * clock.beats_a_second
 	var quickest: float = lerpf(CALM_QUICKEST, QUICKEST, clock.energy) * clock.beats_a_second
+	figure = style.figure_at(beat)
+	var moves: Vector3i = style.figure(figure)
 
-	_over_pull = 0.0
+	_over_pulls.fill(0.0)
 	if style.accent != DanceStyle.Accent.NONE:
 		drive *= 1.0 - _accent(pose, creature, beat, go)
 	else:
 		turn = 0.0
-	_groove(pose, beat, quickest, drive, hit)
-	if hands > 0 and style.arms != DanceStyle.Arms.HANG:
-		_arms(pose, creature, beat, quickest, drive, hit, delta)
-	if style.head != DanceStyle.Head.STILL:
-		_head(pose, beat, quickest, drive, hit)
+	_groove(pose, moves.x, beat, quickest, drive, hit)
+	if hands > 0 and moves.y != DanceStyle.Arms.HANG:
+		_arms(pose, creature, moves.y, beat, quickest, drive, hit, delta)
+	if moves.z != DanceStyle.Head.STILL:
+		_head(pose, moves.z, beat, quickest, drive, hit)
 
 	# It sings along, sinks as the filter closes, and carries itself low.
 	pose.mouth += punch * style.sing * go
 	pose.hips.y -= (style.crouch * drive + (1.0 - clock.open) * 0.7 * go) * _room
 
-	if _over_pull > 0.0:
-		for hand: int in hands:
-			var to: Vector3 = _over
-			to.x *= _arm_sides[hand]
-			to = creature.shoulder(hand) + to * _reach
-			var pull: float = pose.hand_pulls[hand]
-			if pull > 0.0:
-				to = pose.hand_goals[hand].lerp(to, _over_pull)
-			pose.hand_goals[hand] = to
-			pose.hand_pulls[hand] = lerpf(pull, 1.0, _over_pull)
+	for hand: int in hands:
+		var over: float = _over_pulls[hand]
+		if over <= 0.0:
+			continue
+		var to: Vector3 = _over_goals[hand]
+		var pull: float = pose.hand_pulls[hand]
+		if pull > 0.0:
+			to = pose.hand_goals[hand].lerp(to, over)
+		pose.hand_goals[hand] = to
+		pose.hand_pulls[hand] = lerpf(pull, 1.0, over)
 
 	# The held effect takes everybody over: hands up, shaking.
 	var fx: float = clock.fx * go
@@ -176,19 +251,31 @@ func apply(pose: CreaturePose, creature: Creature, delta: float) -> void:
 			pose.hands[hand] += Vector3(_arm_sides[hand] * 0.35, up, 0.0) * (_reach * fx)
 
 
+## What its skill makes of it (read again every frame: the style may be
+## changed after it was made, by the lab or a test).
+func _skilled() -> void:
+	var skill: int = clampi(style.skill, 0, DanceStyle.Skill.size() - 1)
+	_big = DanceStyle.SKILL_SIZE[skill]
+	_crisp = DanceStyle.SKILL_CRISP[skill]
+	_reaches = DanceStyle.SKILL_REACH[skill]
+
+
 func _learn_sides(creature: Creature) -> void:
 	_arm_sides.resize(creature.arm_count())
 	for hand: int in _arm_sides.size():
-		_arm_sides[hand] = _arm_sides[hand]
+		_arm_sides[hand] = creature.arm_side(hand)
 	_leg_sides.resize(creature.leg_count())
 	for leg: int in _leg_sides.size():
 		_leg_sides[leg] = creature.leg_side(leg)
+	_over_goals.resize(_arm_sides.size())
+	_over_pulls.resize(_arm_sides.size())
+	_over_pulls.fill(0.0)
 
 
-## 1 on the beat, fading after it. `phase` is how far through the go it is
-## and `every` how many beats the go takes.
-static func _hit(phase: float, every: float) -> float:
-	return exp(-phase * every * HIT_FADE)
+## 1 on the beat, fading after it, as fast as the dancer is crisp. `phase` is
+## how far through the go it is and `every` how many beats the go takes.
+func _hit(phase: float, every: float) -> float:
+	return exp(-phase * every * HIT_FADE * _crisp)
 
 
 ## How many beats a go takes right now: the style's own, but never a blur.
@@ -211,12 +298,16 @@ func _accent(pose: CreaturePose, creature: Creature, beat: float, go: float) -> 
 			if posmod(floori((beat - style.accent_beat) / span), 2) == 1:
 				turn = QUARTER * style.way
 			return 0.0
+	var lasts: float = HOLD
+	if style.accent == DanceStyle.Accent.CLAPS or style.accent == DanceStyle.Accent.HELLO:
+		lasts = LONG_HOLD
 	var since: float = fposmod(beat - style.accent_beat, span)
-	if since >= HOLD:
+	if since >= lasts:
 		return 0.0
-	# Held for most of a beat, then let go.
-	var hold: float = minf((HOLD - since) * 4.0, 1.0)
-	var size: float = style.accent_size * go
+	# Held for most of its time, then let go.
+	var hold: float = minf((lasts - since) * 4.0, 1.0)
+	var size: float = style.accent_size * _big * go
+	var way: float = style.way
 	var back: float = 0.0
 	match style.accent:
 		DanceStyle.Accent.DROP:
@@ -225,27 +316,78 @@ func _accent(pose: CreaturePose, creature: Creature, beat: float, go: float) -> 
 			pose.nod += 0.3 * hold * size
 			back = hold * 0.8
 		DanceStyle.Accent.FREEZE:
-			pose.roll += 0.14 * style.way * hold * size
+			pose.roll += 0.14 * way * hold * size
 			pose.nod -= 0.25 * hold * size
-			_over = STAR
-			_over_pull = hold * go
+			_over(creature, STAR, STAR, hold * go)
 			back = hold
 		DanceStyle.Accent.SHIMMY:
 			# Twice a beat is near where the body's own springs ring.
 			var shake: float = beat * TAU * (2.0 if _clock.beats_a_second < 2.4 else 1.0)
 			pose.roll += sin(shake) * 0.17 * hold * size
 			pose.twist += cos(shake) * 0.3 * hold * size
-			_over = FLAP_OUT
-			_over_pull = hold * go * 0.8
+			_over(creature, FLAP_OUT, FLAP_OUT, hold * go * 0.8)
 			back = hold * 0.6
 		DanceStyle.Accent.STRETCH:
 			var up: float = exp(-since * 3.0)
 			pose.squash += 0.28 * up * size
 			pose.nod -= 0.35 * up * size
-			_over = SKY
-			_over_pull = minf(up * 1.6, 1.0) * go
+			_over(creature, SKY, SKY, minf(up * 1.6, 1.0) * go)
 			back = up * 0.7
+		DanceStyle.Accent.BOW:
+			pose.pitch += 0.8 * hold * size
+			pose.nod += 0.35 * hold * size
+			pose.hips.z += _wide * 0.25 * hold * size
+			pose.hips.y -= _room * 0.4 * hold * size
+			back = hold * 0.9
+		DanceStyle.Accent.PIROUETTE:
+			# Round once on its feet: a whole turn is where it started.
+			pose.twist += TAU * way * smoothstep(0.0, 1.0, since / lasts)
+			_over(creature, SKY, SKY, hold * go * 0.6)
+			back = hold * 0.5
+		DanceStyle.Accent.POSE:
+			pose.tilt += 0.28 * way * hold * size
+			pose.nod -= 0.2 * hold * size
+			pose.roll += 0.1 * way * hold * size
+			pose.hips.x += _wide * 0.12 * way * hold * size
+			_over(creature, HIGH, HIP, hold * go)
+			back = hold
+		DanceStyle.Accent.CLAPS:
+			_claps(creature, _hit(fposmod(since, 1.0), 1.0), hold * go)
+			pose.nod -= 0.2 * hold * size
+			back = hold * 0.5
+		DanceStyle.Accent.HELLO:
+			var wave: Vector3 = HIGH + Vector3(0.3 * sin(since * TAU), 0.0, 0.0)
+			_over(creature, wave, Vector3.ZERO, hold * go)
+			pose.tilt += 0.15 * way * hold * size
+			back = hold * 0.3
 	return back
+
+
+## An accent's hands: the leading hand (or hands) to `lead` and the others
+## to `other`, given against the arm as `_put` takes them, this much. An
+## `other` of zero leaves those hands to the arms' own move.
+func _over(creature: Creature, lead: Vector3, other: Vector3, pull: float) -> void:
+	for hand: int in _over_pulls.size():
+		var leads: bool = hand % 2 == style.hand
+		if not leads and other == Vector3.ZERO:
+			continue
+		var to: Vector3 = lead if leads else other
+		to.x *= _arm_sides[hand]
+		_over_goals[hand] = creature.shoulder(hand) + to * _reach
+		_over_pulls[hand] = pull
+
+
+## Claps over the head: the hands meet over the middle of it on each beat.
+func _claps(creature: Creature, clap: float, pull: float) -> void:
+	for hand: int in _over_pulls.size():
+		var side: float = _arm_sides[hand]
+		var from: Vector3 = creature.shoulder(hand)
+		var apart: Vector3 = (
+			from + Vector3(side * CLAPS_APART.x, CLAPS_APART.y, CLAPS_APART.z) * _reach
+		)
+		var together: Vector3 = Vector3(side * 0.03, from.y + _reach, -0.2 * _reach)
+		_over_goals[hand] = apart.lerp(together, clap)
+		_over_pulls[hand] = pull
 
 
 ## A jump that lands on the accent's beat: a crouch, then `leap` for
@@ -267,15 +409,18 @@ func _jump(pose: CreaturePose, creature: Creature, span: float, go: float) -> fl
 	return 1.0
 
 
-func _groove(pose: CreaturePose, beat: float, quickest: float, drive: float, hit: float) -> void:
+func _groove(
+	pose: CreaturePose, groove: int, beat: float, quickest: float, drive: float, hit: float
+) -> void:
 	var every: float = _every(style.groove_beats, quickest)
 	var at: float = (beat - style.groove_late) / every
 	var count: int = floori(at)
 	var phase: float = at - count
 	var side: float = 1.0 if posmod(count, 2) == 0 else -1.0
 	var pulse: float = _hit(phase, every) * hit
-	var size: float = drive * style.groove_size
-	match style.groove:
+	var size: float = drive * style.groove_size * _big
+	var legs: int = pose.feet.size()
+	match groove:
 		DanceStyle.Groove.BOUNCE:
 			pose.hips.y -= pulse * _room * 0.8 * size
 			pose.squash -= pulse * 0.12 * size
@@ -285,7 +430,7 @@ func _groove(pose: CreaturePose, beat: float, quickest: float, drive: float, hit
 			pose.hips.y -= pulse * _room * 0.3 * size
 			# The foot it has just stepped off taps.
 			var tap: float = sin(minf(phase * every * 2.0, 1.0) * PI) * _lift * 0.5 * size
-			for leg: int in pose.feet.size():
+			for leg: int in legs:
 				if _leg_sides[leg] * side < 0.0:
 					pose.feet[leg].y += tap
 		DanceStyle.Groove.ROCK:
@@ -296,7 +441,6 @@ func _groove(pose: CreaturePose, beat: float, quickest: float, drive: float, hit
 			pose.roll += side * 0.05 * size
 			pose.hips.y -= pulse * _room * 0.3 * size
 		DanceStyle.Groove.STOMP:
-			var legs: int = pose.feet.size()
 			if legs > 0:
 				# The next foot comes up slowly and goes down fast.
 				var landed: int = posmod(count, legs)
@@ -323,13 +467,95 @@ func _groove(pose: CreaturePose, beat: float, quickest: float, drive: float, hit
 			pose.hips.y += up - pulse * _room * 0.5 * size
 			pose.squash -= pulse * 0.14 * size
 			pose.twist += side * 0.25 * size
-			for leg: int in pose.feet.size():
+			for leg: int in legs:
 				pose.feet[leg].y += up * 0.9
+		_:
+			_more_grooves(pose, groove, beat, every, at, drive, hit)
+
+
+## The grooves that came with package C of iteration 9.
+func _more_grooves(
+	pose: CreaturePose, groove: int, beat: float, every: float, at: float, drive: float, hit: float
+) -> void:
+	var count: int = floori(at)
+	var phase: float = at - count
+	var side: float = 1.0 if posmod(count, 2) == 0 else -1.0
+	var pulse: float = _hit(phase, every) * hit
+	var size: float = drive * style.groove_size * _big
+	var legs: int = pose.feet.size()
+	match groove:
+		DanceStyle.Groove.STEP:
+			# Over to the new side early in the go, the other foot following.
+			var x: float = lerpf(-side, side, smoothstep(0.0, 0.3, phase))
+			pose.hips.x += x * _wide * 0.22 * size
+			pose.hips.y -= pulse * _room * 0.55 * size
+			pose.roll += x * 0.07 * size
+			pose.twist += x * 0.1 * size
+			var trail: float = sin(clampf((phase - 0.05) / 0.55, 0.0, 1.0) * PI)
+			for leg: int in legs:
+				if _leg_sides[leg] * side < 0.0:
+					pose.feet[leg].y += trail * _lift * 0.6 * size
+		DanceStyle.Groove.SHRUG:
+			# A shoulder up on the beat: the body leans away from it.
+			pose.squash += pulse * 0.1 * size
+			pose.roll -= side * pulse * 0.09 * size
+			for hand: int in pose.hands.size():
+				var raised: float = 1.4 if _arm_sides[hand] * side > 0.0 else 0.5
+				pose.hands[hand].y += pulse * 0.16 * _reach * raised * size
+		DanceStyle.Groove.JACK:
+			# The chest forward and the hips back on the beat.
+			var push: float = pulse - 0.3
+			pose.pitch += push * 0.32 * size
+			pose.hips.z += push * _wide * 0.3 * size
+			pose.hips.y -= pulse * _room * 0.45 * size
+		DanceStyle.Groove.RUN:
+			if legs > 0:
+				pose.feet[posmod(count, legs)].y += sin(phase * PI) * _lift * 1.2 * size
+			pose.hips.y -= pulse * _room * 0.55 * size
+			pose.pitch += (pulse * 0.12 - 0.08) * size
+		DanceStyle.Groove.SHUFFLE:
+			pose.twist += side * 0.32 * size
+			var half: float = at * 2.0
+			var flick: int = floori(half)
+			var flicked: float = half - flick
+			if legs > 0:
+				pose.feet[posmod(flick, legs)].y += sin(flicked * PI) * _lift * 0.55 * size
+			pose.hips.y -= _hit(flicked, every * 0.5) * hit * _room * 0.35 * size
+		DanceStyle.Groove.JELLY:
+			# Seconds since the hit, so that it wobbles as jelly does.
+			var since: float = phase * every / maxf(_clock.beats_a_second, 0.1)
+			var ring: float = exp(-since * JELLY_SETTLE) * hit
+			pose.squash += sin(since * TAU * JELLY_RATE) * ring * 0.17 * size
+			pose.roll += sin(since * TAU * JELLY_RATE * 0.66) * ring * 0.14 * side * size
+			pose.pitch += cos(since * TAU * JELLY_RATE * 0.66) * ring * 0.08 * size
+			pose.hips.y -= pulse * _room * 0.3 * size
+		DanceStyle.Groove.TICK:
+			pose.roll += side * (0.26 + 0.06 * pulse) * size
+			pose.hips.x -= side * _wide * 0.1 * size
+			pose.squash -= pulse * 0.05 * size
+		DanceStyle.Groove.MELT:
+			# Down all through the bar, and up again on its line.
+			var bar: float = (
+				fposmod(beat - style.groove_late, DanceClock.BEATS_A_BAR) / DanceClock.BEATS_A_BAR
+			)
+			var melt: float = smoothstep(0.0, 1.0, bar)
+			var pop: float = _hit(bar, DanceClock.BEATS_A_BAR) * hit
+			pose.hips.y += (pop * _hop * 0.5 - melt * _room * 1.3) * size
+			pose.squash += (pop * 0.2 - melt * 0.24) * size
+		DanceStyle.Groove.WIND:
+			# A notch round on beats two, three and four; let go on one.
+			var into: float = fposmod(beat - style.groove_late, DanceClock.BEATS_A_BAR)
+			var notches: float = 3.0 * (1.0 - smoothstep(0.0, 0.2, into))
+			if into >= 1.0:
+				notches = floorf(into) - 1.0 + smoothstep(0.0, 0.12, into - floorf(into))
+			pose.twist += notches * NOTCH * style.way * size
+			pose.hips.y -= pulse * _room * 0.3 * size
 
 
 func _arms(
 	pose: CreaturePose,
 	creature: Creature,
+	arms: int,
 	beat: float,
 	quickest: float,
 	drive: float,
@@ -338,13 +564,17 @@ func _arms(
 ) -> void:
 	var every: float = _every(style.arms_beats, quickest)
 	var at: float = (beat - style.arms_late) / every
+	if arms == DanceStyle.Arms.CLAP:
+		# A clap is on the second and fourth beats, whatever else it does.
+		every = _every(2.0, quickest)
+		at = (beat - 1.0) / every
 	var count: int = floori(at)
 	var phase: float = at - count
 	var pulse: float = _hit(phase, every)
 	# A half-hearted dancer does not get its hands all the way there.
-	var pull: float = clampf(drive * 1.6, 0.0, 1.0)
+	var pull: float = clampf(drive * 1.6, 0.0, 1.0) * _reaches
 	var hands: int = pose.hands.size()
-	match style.arms:
+	match arms:
 		DanceStyle.Arms.PUMP:
 			for hand: int in hands:
 				if hand % 2 == style.hand:
@@ -421,24 +651,124 @@ func _arms(
 			for hand: int in hands:
 				var shake: float = sin((_clock.seconds + _shiver) * 40.0 + hand * 2.1)
 				_put(pose, creature, hand, Vector3(0.85, 0.45 + shake * 0.14 * loud, -0.1), pull)
+		_:
+			_more_arms(pose, creature, arms, at, every, pull, hit)
 
 
-func _head(pose: CreaturePose, beat: float, quickest: float, drive: float, hit: float) -> void:
+## The arm moves that came with package C of iteration 9.
+func _more_arms(
+	pose: CreaturePose,
+	creature: Creature,
+	arms: int,
+	at: float,
+	every: float,
+	pull: float,
+	hit: float
+) -> void:
+	var count: int = floori(at)
+	var phase: float = at - count
+	var pulse: float = _hit(phase, every)
+	var hands: int = pose.hands.size()
+	var lead: int = style.hand
+	match arms:
+		DanceStyle.Arms.SWING:
+			# Both fists to one side and then the other, over two goes.
+			var swing: float = sin(at * PI)
+			for hand: int in hands:
+				var x: float = 0.28 + swing * 0.28 * _arm_sides[hand]
+				_put(pose, creature, hand, Vector3(x, -0.2 + pulse * 0.1, -0.45), pull)
+		DanceStyle.Arms.PUNCH:
+			for hand: int in hands:
+				var punching: bool = posmod(count + hand + hand / 2, 2) == 0
+				var to: Vector3 = GUARD.lerp(JAB, pulse * hit) if punching else GUARD
+				_put(pose, creature, hand, to, pull)
+		DanceStyle.Arms.FISH:
+			var fish: Vector3 = FISH[posmod(count, 4)] * (1.0 + 0.06 * pulse)
+			for hand: int in hands:
+				var lower: Vector3 = Vector3(0.0, -0.35, 0.0) if hand >= 2 else Vector3.ZERO
+				_put(pose, creature, hand, fish + lower, pull)
+		DanceStyle.Arms.VOGUE:
+			for hand: int in hands:
+				var frame: int = posmod(count + (hand % 2) * 2 + hand / 2, 4)
+				_put(pose, creature, hand, VOGUE[frame], pull)
+		DanceStyle.Arms.SPRINKLER:
+			# Six ticks across over three goes, then a sweep back.
+			var cycle: float = fposmod(at, 4.0)
+			var angle: float = lerpf(-0.5, 1.0, floorf(cycle * 2.0) / 5.0)
+			if cycle >= 3.0:
+				angle = lerpf(1.0, -0.5, smoothstep(3.0, 3.5, cycle))
+			var aim: Vector3 = Vector3(sin(angle), 0.3, -cos(angle)) * 0.95
+			for hand: int in hands:
+				_put(pose, creature, hand, aim if hand % 2 == lead else BEHIND_HEAD, pull)
+		DanceStyle.Arms.MOWER:
+			var cord: Vector3 = CORD_LOW.lerp(CORD_HIGH, pulse * hit)
+			for hand: int in hands:
+				_put(pose, creature, hand, cord if hand % 2 == lead else HANDLE, pull)
+		DanceStyle.Arms.RIPPLE:
+			# A wave along the arms every two goes, from one side to the other.
+			for hand: int in hands:
+				var late: float = (
+					(0.5 + 0.5 * _arm_sides[hand] * style.way) * 0.25 + (hand >> 1) * 0.1
+				)
+				var wave: float = sin((at * 0.5 - late) * TAU)
+				_put(pose, creature, hand, Vector3(0.95, 0.3 + wave * 0.35, -0.1), pull)
+		DanceStyle.Arms.WINDMILL:
+			# Half a turn a go, most of it just after the beat.
+			var turns: float = (count + smoothstep(0.0, 0.7, phase)) * 0.5
+			for hand: int in hands:
+				var round: float = (turns + (hand % 2) * 0.5 + (hand >> 1) * 0.25) * TAU * style.way
+				_put(pose, creature, hand, Vector3(0.6, cos(round) * 0.8, sin(round) * 0.8), pull)
+		DanceStyle.Arms.FLAIL:
+			var thrown: int = floori(at * 2.0)
+			var steps: int = style.poses.size()
+			for hand: int in hands:
+				var step: int = posmod(thrown + hand * 3, steps)
+				var where: int = style.poses[step] + 4 * (style.poses[(step + 5) % steps] & 1)
+				_put(pose, creature, hand, FLAIL[where], pull)
+		DanceStyle.Arms.CONDUCT:
+			var beating: Vector3 = BATON[posmod(count, 4)] + Vector3(0.0, -0.1 * pulse, 0.0)
+			for hand: int in hands:
+				_put(pose, creature, hand, beating if hand % 2 == lead else CHEST, pull)
+
+
+func _head(
+	pose: CreaturePose, head: int, beat: float, quickest: float, drive: float, hit: float
+) -> void:
 	var every: float = _every(style.head_beats, quickest)
 	var at: float = (beat - style.head_late) / every
 	var count: int = floori(at)
-	var size: float = drive * style.head_size
-	match style.head:
+	var phase: float = at - count
+	var side: float = 1.0 if posmod(count, 2) == 0 else -1.0
+	var size: float = drive * style.head_size * _big
+	match head:
 		DanceStyle.Head.NOD:
-			pose.nod += _hit(at - count, every) * hit * 0.4 * size
+			pose.nod += _hit(phase, every) * hit * 0.4 * size
 		DanceStyle.Head.BANG:
-			var down: float = _hit(at - count, every) * hit
+			var down: float = _hit(phase, every) * hit
 			pose.nod += down * 0.8 * size
 			pose.pitch += down * 0.14 * size
 		DanceStyle.Head.TILT:
-			pose.tilt += (0.32 if posmod(count, 2) == 0 else -0.32) * size
+			pose.tilt += 0.32 * side * size
 		DanceStyle.Head.LOOK:
-			pose.turn += (0.65 if posmod(count, 2) == 0 else -0.65) * size
+			pose.turn += 0.65 * side * size
+		DanceStyle.Head.UP:
+			pose.nod -= _hit(phase, every) * hit * 0.35 * size
+		DanceStyle.Head.WAG:
+			pose.turn += sin(phase * TAU) * 0.3 * size
+		DanceStyle.Head.CIRCLE:
+			var round: float = at * PI * style.way
+			pose.nod += cos(round) * 0.22 * size
+			pose.tilt += sin(round) * 0.22 * size
+		DanceStyle.Head.OWL:
+			# Round to one side for a go, ahead for a go, round to the other.
+			var looks: int = posmod(count, 4)
+			var round: float = 0.0 if looks % 2 == 0 else (1.0 if looks == 1 else -1.0)
+			pose.turn += round * 1.5 * style.way * size
+		DanceStyle.Head.BOBBLE:
+			var since: float = phase * every / maxf(_clock.beats_a_second, 0.1)
+			var ring: float = exp(-since * 3.5) * hit
+			pose.tilt += sin(since * TAU * BOBBLE_RATE) * ring * 0.35 * side * size
+			pose.nod += sin(since * TAU * BOBBLE_RATE * 1.2 + 1.0) * ring * 0.2 * size
 
 
 ## Send a hand to a place given against its arm, from its shoulder, as for

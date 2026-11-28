@@ -23,6 +23,12 @@ extends Node3D
 ## - `lineup-dance`: they are `Alien`s and dance to the song that is playing,
 ##   each with what its dance is made of written under it. Nobody walks.
 ##   Needs `--realtime`, as everything that follows the music does.
+## - `lineup-move=arms:FISH,VOGUE,FLAIL` (with `lineup-dance`): every alien
+##   dances one figure of these moves, the first alien the first, the second
+##   the second and round again (`groove:`, `arms:`, `head:` or `accent:`,
+##   names as in `DanceStyle`; several parts with `|`:
+##   `groove:JELLY|arms:SWING`), the rest of its dance its own: for looking
+##   at one move on many bodies, or many moves side by side.
 ## - `lineup-stop=FRAME`, `lineup-play=FRAME`: stop the music at that frame,
 ##   and start it again: how they stand about, and how they pick it up.
 ## - `lineup-stage=side|front|back`: no line-up, but the real `Player` on a
@@ -86,6 +92,8 @@ var _close: bool = false
 var _sit: bool = false
 var _dance: bool = false
 var _dancers: Array[Alien] = []
+## `lineup-move`: by part, the names of the moves the aliens take turns at.
+var _moves: Dictionary[String, PackedStringArray] = {}
 var _stop_at: int = -1
 var _play_at: int = -1
 var _frame: int = 0
@@ -129,6 +137,11 @@ func _ready() -> void:
 			"lineup-dance":
 				_dance = true
 				_walk = "none"
+			"lineup-move":
+				for part: String in value.split("|"):
+					var named: PackedStringArray = part.split(":")
+					if named.size() == 2:
+						_moves[named[0]] = named[1].to_upper().split(",")
 			"lineup-stop":
 				_stop_at = value.to_int()
 			"lineup-play":
@@ -183,6 +196,7 @@ func _add(index: int) -> void:
 	elif _dance:
 		var alien: Alien = Alien.new(_seed_of(index))
 		_dancers.append(alien)
+		_give_moves(alien.style, index)
 		creature = alien
 		label = "%d\n%s" % [_seed_of(index), alien.style.describe().replace(", ", "\n")]
 	elif not _dressed.is_empty():
@@ -216,6 +230,26 @@ func _add(index: int) -> void:
 	text.no_depth_test = true
 	text.position = creature.position + Vector3(0.0, 0.12, 0.95)
 	add_child(text)
+
+
+## `lineup-move`: the moves this alien is to dance, as its one figure.
+func _give_moves(style: DanceStyle, index: int) -> void:
+	if _moves.is_empty():
+		return
+	var moves: Vector3i = style.figure(0)
+	var enums: Dictionary = {
+		"groove": DanceStyle.Groove, "arms": DanceStyle.Arms, "head": DanceStyle.Head
+	}
+	for part: String in _moves:
+		var names: PackedStringArray = _moves[part]
+		var name: String = names[index % names.size()]
+		if part == "accent":
+			style.accent = DanceStyle.Accent.get(name, style.accent)
+			style.accent_bars = 1
+		elif enums.has(part):
+			moves[["groove", "arms", "head"].find(part)] = (enums[part] as Dictionary).get(name, 0)
+	style.moves = 1
+	style.set_figure(0, moves)
 
 
 ## How far apart side by side.

@@ -5,6 +5,11 @@ extends TestCase
 
 const SEEDS: int = 300
 const FINGERPRINTS: String = "res://tests/data/kit_seeds.txt"
+## `RECORD_DANCES=1 tools/test.sh --only alien_kit --test makes_from_every_seed`
+## writes the dances' fingerprints again, the bodies' kept as they are (and
+## still checked): only when what seeds dance is meant to change, as it was
+## by iteration 9's package C (more moves, and good dancers).
+const RECORD: String = "RECORD_DANCES"
 const SCRATCH: String = "res://.shots/tests/aliens"
 const FRAME: float = 1.0 / 60.0
 
@@ -14,6 +19,8 @@ func test_the_kit_makes_from_every_seed_what_it_made_before_the_lab() -> void:
 	check(file != null, "the fingerprints are there")
 	if file == null:
 		return
+	var recording: bool = OS.get_environment(RECORD) == "1"
+	var lines: PackedStringArray = PackedStringArray()
 	var compared: int = 0
 	while not file.eof_reached():
 		var line: PackedStringArray = file.get_line().split(" ", false)
@@ -28,10 +35,16 @@ func test_the_kit_makes_from_every_seed_what_it_made_before_the_lab() -> void:
 		var dance: String = var_to_str(DanceStyle.random(seed).to_dict()).md5_text()
 		if body != line[1]:
 			check(false, "seed %d has a different body" % seed)
-		if dance != line[2]:
+		if dance != line[2] and not recording:
 			check(false, "seed %d has a different dance" % seed)
+		lines.append("%s %s %s" % [line[0], line[1], dance])
 		compared += 1
+	file.close()
 	check(compared >= 400, "a few hundred seeds compared (%d)" % compared)
+	if recording:
+		var out: FileAccess = FileAccess.open(FINGERPRINTS, FileAccess.WRITE)
+		out.store_string("\n".join(lines) + "\n")
+		out.close()
 
 
 func test_the_description_and_the_maker_agree_on_names_and_limits() -> void:
