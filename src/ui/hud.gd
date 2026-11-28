@@ -10,11 +10,24 @@ const PLATE_COLOR: Color = Color(0.04, 0.03, 0.08, 0.72)
 ## Above the room's full-screen effects, so the HUD is never distorted.
 const LAYER: int = 10
 const FONT_SIZE: int = 18
+## How often the frame rate is written, in seconds.
+const FPS_EVERY: float = 0.25
 
 var panel: GrooveboxPanel
 var status: SongStatus
 
 var _prompt: Label
+## Frames a second, in the bottom right corner, written a few times a second.
+var _fps: Label
+var _fps_wait: float = 0.0
+
+
+func _process(delta: float) -> void:
+	_fps_wait -= delta
+	if _fps_wait > 0.0:
+		return
+	_fps_wait = FPS_EVERY
+	_fps.text = "%d FPS" % roundi(Engine.get_frames_per_second())
 
 
 func _init() -> void:
@@ -37,6 +50,19 @@ func _init() -> void:
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt)
 	set_prompt("")
+
+	_fps = Label.new()
+	_fps.text = "0 FPS"
+	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_fps.add_theme_font_size_override("font_size", FONT_SIZE)
+	_fps.add_theme_color_override("font_color", TEXT_COLOR)
+	_fps.add_theme_stylebox_override("normal", plate)
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_fps.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_fps.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_fps.position -= Vector2(16.0, 16.0)
+	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fps)
 
 	status = SongStatus.new()
 	add_child(status)
