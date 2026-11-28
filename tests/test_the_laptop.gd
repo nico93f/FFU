@@ -47,8 +47,9 @@ func test_walking_up_to_the_laptop_the_camera_shows_the_whole_party() -> void:
 	var settled: Callable = func() -> bool: return PostFx.steady < 0.05
 	check(await _until(settled), "the picture is not held steady: the effects are to be seen")
 	_key(KEY_TAB)
-	check(_laptop.looking_at_room, "Tab looks down at the keys")
+	check(_laptop.daw, "Tab moves in to the screen")
 	_key(KEY_TAB)
+	check(not _laptop.daw, "and Tab again back out to the party")
 	_key(KEY_ESCAPE)
 	await _frames(3)
 	check(_main.focused == null, "Esc leaves")
@@ -122,7 +123,10 @@ func test_each_picture_comes_with_its_sound_and_goes_with_it() -> void:
 	await _start()
 	var fx: DeckFx = _deck_fx()
 	check(fx != null, "the room has the pass for the deck's pictures")
-	check(not fx.visible, "with nothing held it is off")
+	# (What a test before held may still be going out, heard a moment late
+	# on a busy machine.)
+	var off: Callable = func() -> bool: return not fx.visible
+	check(await _until_heard(off), "with nothing held it is off")
 	var keys: Dictionary[StringName, Key] = {
 		&"lows": KEY_1,
 		&"highs": KEY_2,

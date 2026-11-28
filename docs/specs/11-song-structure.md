@@ -479,8 +479,38 @@ Mute and solo are kept in `Stage` and given to the strips' `_mute` (a strip is s
 
 The user: "In the center you have the the laptop. Where you can mix, use real time effects, mute or solo tracks, we can have an ableton kind of UI with different tabs or whatever ... and you can either focus and almost the full screen becomes this laptop screen with ableton vibe, and you use it like a DAW playing live but with a super simple UX ... and when you are for the section change you can do it right from the laptop. So you have 2 view modes, similar to now where the screen is small and the focus is in the party and you can apply fx and see the people go crazy in real time, or you can foxus in the screen and see the DAW good and use it for real."
 
-- [ ] The party's laptop at the stand's centre, two views: the glance (the party in view, the effects under the hands, as today) and the focus (the camera fills the view with the laptop's screen: a DAW, Ableton-like, simple), an in-world screen, not an overlay.
-- [ ] Per track (every instrument of both sides): level, mute, solo, filter, sends; the real-time effects; the side SWITCH with an effect into it; which side plays and what each track holds.
+- [x] The party's laptop at the stand's centre, two views: the glance (the party in view, the effects under the hands, as today) and the focus (the camera fills the view with the laptop's screen: a DAW, Ableton-like, simple), an in-world screen, not an overlay. *(The views are built; where the laptop stands is J's.)*
+- [x] Per track (every instrument of both sides): level, mute, solo, filter, sends; the real-time effects; the side SWITCH with an effect into it; which side plays and what each track holds.
+
+#### As built by package K
+
+Built at the same time as J, against the interface J puts on `Music` (`stage_tracks`, `set_stage_level` ... `switch_side`, `side_switched`, `stage_changed`). Everything the laptop does to the stage goes through **`StageDesk`** (`laptop.desk`, `src/gear/laptop/stage_desk.gd`), which calls `Music` wherever it has the call (`Music.has_method`) and otherwise stands in: twelve tracks of its own (LEFT and RIGHT, each DRUMS, BASS, KEYS, LEAD, DRUMS 2, KEYS 2; the right heard), meters following the party's song, SWITCH landing on the bar line, and every call written down in `desk.calls`. The interface has no getters for a track's filter and sends: the desk shows what it last set (or `Music.stage_filter` / `stage_send`, if J adds them). Until J is merged the laptop's DAW works the stand-in; once J is in it works the stage with no change here.
+
+**The two views** (`Laptop.daw`, `show_daw`). The glance is as before: over the player's head at the party, the effects under the hands, the screen small at the bottom. Tab, or a click anywhere on the screen (`screen`), moves the camera in, square on to the screen, until it fills 86 % of the picture (a little low, under the hints), the picture held steady; the hands wait either side of the screen and reach in to what is pressed. Tab, Esc or THE PARTY on the screen (`back`) goes back out; Esc at the glance leaves. The screen is now 16 by 9 (0.96 by 0.54 m, 1280 by 720 pixels), the lid longer to hold it; it is the in-world screen, a touchscreen of `ScreenSpot`s (`DawPage`), drawn by `LaptopScreen`. The song's box at the bottom left (`SongStatus`) hides while the DAW is shown; the DAW's header says the section and the bars left of it instead.
+
+**On the screen** (`DawPage`):
+
+| Where | What | Pointer | Keys (both views) |
+|---|---|---|---|
+| Top | tabs MIX and FX, the tempo heard and the beat, the effects held (or the section and bars left), THE PARTY | click | F the other tab, Tab |
+| MIX | a strip for every track, the left side's six on the left, the side heard framed gold (HEARD), the other faint (NEXT, COMING IN blinking while a switch waits): the kind's colour, the name, the cartridge it holds (or EMPTY), a fader with a meter, M, S, FILTER (left a low-pass, right a high-pass), ECHO, SPACE | the fader: drag (up is louder) or the wheel (4 % a click); M and S: click; the knobs: drag or the wheel (8 % a click), Shift fine, a double click puts one back; a click anywhere on a strip chooses it (outlined) | left and right choose a strip, M mute it, S solo it, up and down its fader by 5 % |
+| FX | the eleven effects as big pads in their colours, with their keys and how far each has taken over | held while pressed, the pointer slides from pad to pad | 1 to 9, 0, minus, as on the keys (a finger goes to the pad) |
+| Right, always | the side HEARD, big; NEXT (or "LEFT ON THE NEXT BAR", blinking); SWITCH; AT ONCE; INTO THE SWITCH: NONE, GLITCH, ECHO, FILTER, GATE, LOWS, HIGHS, CRUSH | SWITCH to the other side on the next bar line (again: called off, in the stand-in), AT ONCE at once; a chip chooses the effect fired into the switch: held from the press until the side lands (at once: a beat of it) | Space SWITCH, Shift Space at once; holding an effect's number key and pressing Space works too |
+
+Ids for tests and `tools/shot.sh`: `laptop/screen` (the glance), `tab:mix`, `tab:fx`, `back`, `strip:I`, `fader:I`, `mute:I`, `solo:I`, `filter:I`, `echo:I`, `space:I` (I from 0, in `stage_tracks()` order), `fx:EFFECT` (`fx:glitch`), `switch`, `switch_now`, `into:EFFECT` (`into:none`). The physical keys keep their ids (`glitch`...). Tests: `tests/test_the_laptop_daw.gd` (in and out, a fader dragged and wheeled, M and S, the filter through the middle and back, the sends, the keys, an effect held on the FX tab, SWITCH with GLITCH fired into it, Space), through the real game, reading the stage back through the desk and the stand-in's calls.
+
+**Decisions the user might overturn.**
+
+- **One picture on the screen in both views**: the glance shows the DAW small, not the old FX DECK picture; the effects held are in its header in their colours.
+- **The keys work in both views** (Space, M, S, arrows, F), so a mute or a switch can be done while watching the party.
+- **INTO THE SWITCH is a chip chosen beforehand, NONE by default**, holding the effect from the press to the landing; hold-an-effect-then-SWITCH by hand works as well.
+- **Tab is the DAW**: the old Tab view down at the keys is gone.
+- **The side's strips are drawn faint while not heard**, still worked as the heard ones.
+- **Strips are numbered 0 to 11 for ids**, not by side and instrument.
+
+**Not verified.** Nobody has played it; the real stage (J) has not been met: the DAW was tested on the stand-in only, so the first run with J may show a different order or naming of tracks, a different side for "left", or a SWITCH that does not call off on a second press. The screen is tinted by the party's light and grading in the focused view (readable, see the screenshots); whether a 16 by 9 lid still leaves enough of the crowd in view over the laptop at the stand's centre is J's placement to check.
+
+**Edits outside the territory.** `src/main.gd` (the song's box hides while the DAW is shown: one line), `tests/test_the_laptop.gd` (Tab goes in to the screen), small edits to `CLAUDE.md` and a Status line in `docs/roadmap.md`.
 
 ### F0. The factory plans the full songs
 
