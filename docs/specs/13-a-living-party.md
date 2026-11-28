@@ -60,7 +60,25 @@ What the user sees: the packed front turned to the stand, like a real front row;
 - [ ] The lobby is untouched.
 - [ ] Every seed's room changes: the scripted run with `alien-seed=3` in CLAUDE.md and `test_the_playground.gd`'s walks are retraced, the layout tests updated.
 
+### C. More dances, and wackier
+
+Started 2026-11-28 on the user's word, beside A and B. The user: "Yes i like add more wacky dances, not necessarily a rarity chance to low, objects with low span look great and it makes finding thing fun, but aliens dancing is just a funny thing to watch all the time, but its also funnny that in real life most people dance very normal and common and most do the same stuff, and some are great dancers and have some cool moves, so we need to reflect that in some way, but also we need to embrace the wackines of the aliens and make them all move in a lot of ways so any crowded place feels different and variant." And before: "i like how they dance, but i would love more wacky dances or more variation on the dance moves, i never said i want it like it is forever, i just said it was funny as is for a first iteration."
+
+What the user sees: a crowd where most guests dance the plain, common stuff everyone does (bob, sway, step, shoulders), each still odd in its own alien body; a fair share (not a rare few) of good dancers with cool moves, who mix them up every few bars; and so many moves between them that any patch of the crowd looks different from the next.
+
+- [ ] Many more moves for the body, the arms, the head and the accents, from real club dancing (researched) and from what an alien body can do that a person's cannot. Each written in both `Dance` and `far_crowd.glsl`.
+- [ ] How good a dancer is, as data in the style: plain dancers repeat one simple move; good dancers have more moves, bigger and tighter on the beat, and switch between them every few bars. The share of each is the agent's first guess, in `DanceRanges`, for the user to tune.
+- [ ] The arms go out to their own sides (`Dance._learn_sides`, the slip found in N2), in both copies.
+- [ ] Near and far dance the same: checked at the line between them.
+- [ ] The fingerprints in `tests/data/kit_seeds.txt` recorded again on purpose (every seed dances differently now), and the lab's `DanceParams` taught every new parameter.
+- [ ] The cost of the bigger dance on the card and on the processor, measured.
+
 ## Being talked through (not to be built unasked)
+
+- **The groove meter, what the user has said about it so far** (2026-11-28):
+  - It goes down when nothing changes: "Definetely yes, the groove meter should decrease when nothing changes for a while, that's what makes the friction of always having to change what's being played so people is not bored, and you having to do stuff around the party (not in this scope)".
+  - What they want to see while playtesting: "a basic UI for me would be enough basically to debug while playtesting plkus a full detailed debug panel i can use to actually debug what's going on besides a few numbers in the UI always visibgle you know?"
+  - The lead's first sketch (ears that read the song once a bar, tastes, a mood per taste) was not clear to the user: "i don't even understand the full idea or the core of it or what we would build". Being explained again.
 
 - **A basic groove meter** (the user, 2026-11-28, deferring the crowd's reactions to the music): "later I want to focus on things like the party groove meter or whatever we call it, where aliens in the party like certain things, and if you do them the meter goes up, so some aliens love 4 on the floor, some just love kick drums so if you make a 16th bar of all kicks they would go crazy, some like syncopated bass lines, whatever, and other things is liked by everybody, like small variation on a lead, fx, section changes, etc. Maybe it's a good idea to build a VERY basic approach to this that we can expand later with a lot of things and right now is good enough to handle basic things, and maybe that would help to this point to make more realistic reaction to the music too, and help with all this points." This is "Reading the room" in `docs/vision.md` (2026-11-26) coming back.
 - **More wacky dances** (the user, 2026-11-28): "i like how they dance, but i would love more wacky dances or more variation on the dance moves, i never said i want it like it is forever, i just said it was funny as is for a first iteration." Related: the arms that never go out to the sides (`Dance._learn_sides`, `docs/specs/07-night-work.md`, N2).
