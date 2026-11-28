@@ -71,6 +71,9 @@ const STAR_ELBOW: float = 0.2
 const BUMP: Vector2 = Vector2(3.4, 4.4)
 const BUMP_SPIN: float = 8.0
 const BUMP_DAZE: float = 0.8
+## How far (radians, either way) the way it is flung strays from straight
+## out into its audience.
+const BUMP_WIDE: float = 0.6
 ## A star out in the hall turns to the next side of its crowd, a quarter
 ## turn, every this many bars.
 const TURN_BARS: int = 2
@@ -96,9 +99,10 @@ var _elbows: Dictionary[int, float] = {}
 ## song's (`TURN_BARS`) had gone by then.
 var _faced: PackedFloat32Array = PackedFloat32Array()
 var _turns_from: PackedInt32Array = PackedInt32Array()
-## Guests just let go of by the player, and for how much longer each is
+## Guests just let go of by the player (each an `Alien`, or what is left of
+## one that was sent away meanwhile), and for how much longer each is
 ## watched.
-var _flying: Array[Alien] = []
+var _flying: Array = []
 var _flying_for: PackedFloat32Array = PackedFloat32Array()
 var _hands: Grabber = null
 var _dice: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -237,7 +241,22 @@ func _on_released(thing: Thing, _way: Grabber.Way) -> void:
 		_flying_for.append(WATCH_FOR)
 	else:
 		_flying_for[_flying.find(alien)] = WATCH_FOR
+	_onto_the_edge(alien, body)
 	_aim(alien, body)
+
+
+## Let go of against the side of a platform whose top is higher than its
+## feet (one out in the hall is higher than the hands hold a guest), it
+## would start inside it: it is put up on the edge of the top instead, as if
+## the hands had tossed it up there, and goes on from there.
+func _onto_the_edge(alien: Alien, body: AlienBody) -> void:
+	var feet: Vector3 = crowd.to_local(body.global_position)
+	for spot: StarSpot in spots:
+		var low: bool = feet.y < spot.at.y and feet.y + alien.tall > spot.foot
+		if not low or spot.across(feet) >= spot.radius + alien.radius:
+			continue
+		body.global_position = crowd.to_global(Vector3(feet.x, spot.at.y + 0.02, feet.z))
+		return
 
 
 ## As it leaves the hands: if its path would come down near a spot, it is
@@ -293,11 +312,14 @@ func _aim(alien: Alien, body: AlienBody) -> void:
 ## come down onto it.
 func _watch_the_flying(delta: float) -> void:
 	for at: int in range(_flying.size() - 1, -1, -1):
-		var alien: Alien = _flying[at]
 		_flying_for[at] -= delta
+		if not is_instance_valid(_flying[at]):
+			_flying.remove_at(at)
+			_flying_for.remove_at(at)
+			continue
+		var alien: Alien = _flying[at]
 		if (
-			not is_instance_valid(alien)
-			or alien.mode != Alien.Mode.LOOSE
+			alien.mode != Alien.Mode.LOOSE
 			or alien.floating
 			or alien.body == null
 			or _flying_for[at] <= 0.0
@@ -426,18 +448,21 @@ func _dethrone(alien: Alien, index: int) -> void:
 	dethroned.emit(alien, index)
 
 
-## A new star has come to spot `index`: the one there is flung off it, away
-## from the middle (away from the newcomer, if it stands on it), and walks
-## home from wherever it lands.
+## A new star has come to spot `index`: the one there is flung off it into
+## its audience (out over the dance floor from a spot at the stand, away
+## from the newcomer from one in the hall), and walks home from wherever it
+## lands.
 func _bump(old: Alien, index: int, newcomer: Alien) -> void:
 	var spot: StarSpot = spots[index]
 	var standing: Vector3 = old.position
-	var away: Vector3 = Vector3(standing.x - spot.at.x, 0.0, standing.z - spot.at.z)
-	if away.length() < 0.1:
-		away = Vector3(newcomer.position.x - spot.at.x, 0.0, newcomer.position.z - spot.at.z) * -1.0
-	if away.length() < 0.1:
-		away = Vector3(-sin(spot.facing), 0.0, -cos(spot.facing))
-	away = away.normalized()
+	# Into its audience: out over the dance floor from a spot at the stand
+	# (a stage dive); from one in the hall, away from the newcomer.
+	var away: Vector3 = Vector3(-sin(spot.facing), 0.0, -cos(spot.facing))
+	var from: Vector3 = newcomer.position - spot.at
+	from.y = 0.0
+	if spot.round and from.length() > 0.1:
+		away = -from
+	away = away.normalized().rotated(Vector3.UP, _dice.randf_range(-BUMP_WIDE, BUMP_WIDE))
 	_dethrone(old, index)
 	var flung: Vector3 = away * BUMP.x + Vector3.UP * BUMP.y
 	var spin: Vector3 = Vector3.UP.cross(away) * BUMP_SPIN

@@ -56,7 +56,7 @@ const ALONE_PODIUM_WITHIN: float = 10.0
 ## and so does anybody else whose spot is within `AUDIENCE_REACH` of a
 ## platform's edge; the rings behind dance as the packed floor does, in
 ## rings of friends and on their own.
-const PODIUM_GAP: float = 0.4
+const PODIUM_GAP: float = 0.8
 const AUDIENCE_RINGS: int = 2
 const AUDIENCE_SPREAD: float = 0.3
 const AUDIENCE_REACH: float = 1.3

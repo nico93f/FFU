@@ -210,18 +210,19 @@ const FLOOR_SHARE: float = 0.85
 ## around the party"): the platforms at the stand's front stand
 ## `FRONT_STAR_GAP` in front of its edge, `FRONT_STAR_RISE` higher than it,
 ## `FRONT_STAR_X` either side of the middle, `FRONT_STAR_RADIUS` across;
-## those out in the hall are `HALL_STAR_HEIGHT` high, `HALL_STAR_RADIUS`
-## across, at `HALL_STAR_AT` and its mirror, with their crowds packed round
-## them. Both tops are a little lower than the feet of a guest held over the
-## player's head (about 1.65 m up), so that one carried up to a platform
-## hangs over it and drops onto it. The list itself is `star_spots`: a new
-## spot is a line there.
+## those out in the hall are `HALL_STAR_HEIGHT` high, over the heads of
+## most of the crowd packed round them, `HALL_STAR_RADIUS` across, at
+## `HALL_STAR_AT` and its mirror. A guest carried over the head (its feet
+## about 1.65 m up) hangs over the edge of one at the stand's front and drops
+## onto it; onto one in the hall it is thrown, or dropped beside it and
+## tossed up (`StarSpots`). The list itself is `star_spots`: a new spot is a
+## line there.
 const FRONT_STAR_X: float = 3.3
 const FRONT_STAR_RADIUS: float = 0.75
 const FRONT_STAR_RISE: float = 0.3
 const FRONT_STAR_GAP: float = 0.1
 const HALL_STAR_AT: Vector2 = Vector2(7.0, 0.5)
-const HALL_STAR_HEIGHT: float = 1.5
+const HALL_STAR_HEIGHT: float = 2.0
 const HALL_STAR_RADIUS: float = 1.0
 
 static var _star_spots: Array[StarSpot] = []

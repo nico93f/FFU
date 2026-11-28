@@ -567,8 +567,8 @@ func _star_view(index: int) -> Array[Vector3]:
 	var spot: StarSpot = spots[clampi(index, 0, spots.size() - 1)]
 	var aim: Vector3 = spot.at + Vector3(0.0, 0.8, 0.0)
 	var ahead: Vector3 = Vector3(-sin(spot.facing), 0.0, -cos(spot.facing))
-	var eye: Vector3 = spot.at + ahead * 5.5
-	eye.y = spot.at.y + 1.4
+	var eye: Vector3 = spot.at + ahead * 6.5
+	eye.y = spot.at.y + 2.4
 	return [eye, aim]
 
 

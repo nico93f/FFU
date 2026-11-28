@@ -34,13 +34,12 @@ func test_a_guest_dropped_on_a_platform_is_its_star_and_shows_off() -> void:
 	var own_home: Vector3 = alien.home
 	await _grab(alien)
 	check(alien.mode == Alien.Mode.HELD, "the player has a guest over their head")
-	# Up to the platform from the studio's side, and let go over it.
+	# Up to the platform from the studio's side, and let go beside it: it is
+	# tossed up onto it.
 	var by: Vector3 = Vector3(spot.at.x, 0.0, spot.at.z + spot.radius + Player.RADIUS + 0.12)
 	_player.stand(by)
 	_aim(0.0)
 	await _physics(20)
-	var bottom: float = alien.global_position.y
-	check(bottom > spot.at.y, "held over the head it clears the top (%.2f m)" % bottom)
 	await _tap(Controls.LET_GO)
 	var caught: Callable = func() -> bool: return _stars.star_on(HALL) == alien
 	check(await _until(caught), "dropped by the platform, it lands on it: its star")
@@ -140,7 +139,16 @@ func test_a_star_grabbed_and_thrown_into_the_crowd_walks_home() -> void:
 	_aim(0.0)
 	_stars.put(alien, HALL, false)
 	check(await _until(func() -> bool: return alien.body != null), "the star near the player")
-	_player.grabber.reach_for(alien.body)
+	check(await _until(func() -> bool: return alien.at_home()), "dancing up there")
+	await _physics(10)
+	# Up on its platform, over the player's head: a jump, and a grab at the
+	# top of it.
+	_press(Controls.JUMP)
+	await _physics(12)
+	_press(Controls.GRAB)
+	await _physics(2)
+	_release(Controls.GRAB)
+	_release(Controls.JUMP)
 	check(
 		await _until(func() -> bool: return alien.mode == Alien.Mode.HELD), "grabbed off its spot"
 	)
