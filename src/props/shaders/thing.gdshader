@@ -7,6 +7,8 @@ shader_type spatial;
 // same recipe as the creatures: lit from above, with a soft edge.
 uniform float glow = 0.42;
 
+#include "res://src/room/shaders/club.gdshaderinc"
+
 void fragment() {
 	vec3 colour = COLOR.rgb;
 	float shine = COLOR.a;
@@ -36,5 +38,10 @@ void fragment() {
 	ROUGHNESS = mix(0.75, 0.28, shine);
 	float up = (INV_VIEW_MATRIX * vec4(normal, 0.0)).y;
 	float rim = pow(1.0 - clamp(dot(normal, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = colour * glow * (0.62 + 0.38 * up + rim * 0.5) + flash * 1.6;
+	// In the hall its glow is held back by the dimmer, less than a body's (it
+	// has to be found), and it takes the show's edge of light (`club`).
+	float hall = club_in_hall(VERTEX, INV_VIEW_MATRIX);
+	AO = club_ambient(hall);
+	EMISSION = colour * glow * club_thing(hall) * (0.62 + 0.38 * up + rim * 0.5) + flash * 1.6
+			+ club_edge(colour, rim, up, hall);
 }

@@ -423,14 +423,100 @@ The user: "There something that really bothers me in the current playground. Lig
 
 What the user sees: the hall dark, as a club is at its peak; beams and spots of coloured light moving over the crowd with the music; guests as shapes in the dark, caught by a beam, lit from the edges, their glowing and neon things shining; the dance floor and the stand glowing instead of flooding the room with light; haze the beams show in. The house lights (today's look) are what a club turns on at the end of the night.
 
-- [ ] The hall is dark by default: ambient and fill light down, the floor's tiles and the neon dimmer and coloured, so that light comes from the show (beams, spots, strobes, the floor's pulse), not from everywhere.
-- [ ] Lights that dance: moving beams and spots over the crowd, following the song as the room already does (what follows what is in `CLAUDE.md`, "The music contract"), with haze they show in. More of them, more colour, more contrast.
-- [ ] Guests read in the dark: silhouettes with an edge of light, picked out as beams pass; what glows on them (finishes, the keys' glow) carries further. Near and far aliens lit alike (the far shaders are copies: change both).
-- [ ] The player, a cartridge overhead, the star spots and the instruments stay readable: nothing the player has to do gets harder to see. The steady picture at an instrument (`PostFx.steady`) still holds.
-- [ ] The silent start is dark too, and quieter (lights waiting), not the house lights.
-- [ ] The studio and the lobby keep their own light; the hall's dark does not leak in.
-- [ ] `--house-lights` on the command line (and a line for the launcher) brings back today's look, to compare.
-- [ ] The cost measured before and after (`tools/bench.sh`).
+- [x] The hall is dark by default: ambient and fill light down, the floor's tiles and the neon dimmer and coloured, so that light comes from the show (beams, spots, strobes, the floor's pulse), not from everywhere.
+- [x] Lights that dance: moving beams and spots over the crowd, following the song as the room already does (what follows what is in `CLAUDE.md`, "The music contract"), with haze they show in. More of them, more colour, more contrast.
+- [x] Guests read in the dark: silhouettes with an edge of light, picked out as beams pass; what glows on them (finishes, the keys' glow) carries further. Near and far aliens lit alike (the far shaders are copies: change both).
+- [x] The player, a cartridge overhead, the star spots and the instruments stay readable: nothing the player has to do gets harder to see. The steady picture at an instrument (`PostFx.steady`) still holds.
+- [x] The silent start is dark too, and quieter (lights waiting), not the house lights.
+- [x] The studio and the lobby keep their own light; the hall's dark does not leak in.
+- [x] `--house-lights` on the command line (and a line for the launcher) brings back today's look, to compare.
+- [x] The cost measured before and after (`tools/bench.sh`).
+
+Added by the user while it was being built (2026-11-28): "we might need to tweak that lighting, I don't want to be so dark I can barely see etc, maybe we can even control the "global light" like a dimmer for the lights of the entire place, that will give different vibes depending how dark or light you put it".
+
+- [x] A dimmer for the hall, one number from the darkest club (still playable) to the house lights (the look before); everything made dark scales by it, the show fades out towards the house lights instead of stacking on a bright room; `--lights=0..1` beside `--house-lights`; two keys on foot step it. The studio and the lobby keep their light.
+
+And, thinking ahead (not to be built now): "putting new lights should feel like putting more things in the current loop, a light that fires every 4 bars a big red line, dancing colorful lights with the hats, whatever, if has to feel like you are making the song and the party better at the same time". So the show is built as a list of lights, each an entry of data.
+
+### As built by package E
+
+Built 2026-11-28. Judged from stills and tests: nobody has seen it move (see "What nobody has verified").
+
+#### What the user sees
+
+The hall is a dark club. The guests are shapes in saturated colour with an edge of light that swells on every kick; their eyes show; what glows on them (glowing, neon and lights finishes) is as bright as ever and is now what stands out. Beams of two colours cut through haze: eight from the ceiling swinging over the floor and landing as pools of light on whoever is under them, eight from the stand's truss fanning out over the heads. The floor's tiles glow low and pulse with the kick. Every fourth bar the row of warm lamps on the truss flashes down the hall. The stand's floors, frames, walls of light and equalizer are as they were, so the stand is the brightest place. The player has a soft light of their own from above. With no music the beams hang nearly still, dim and blue, and the floor does not sweep. `[` and `]` step the hall's light from that dark up to the look before this package.
+
+#### How it is built
+
+**The dimmer** (`src/room/club_look.gd`, `ClubLook`, static): `dimmer` is 0 (the darkest club) to 1 (the house lights), `DEFAULT` 0.3; `level` is what is shown, eased after it (`EASE`, by `ClubShow`); `lit()` is `level` to the power `CURVE` (1.6: small steps at the dark end) and `blend(house, club)` a number between the two ends by it; `show()` is how much of the show is on (1 up to `SHOW_FADES_FROM`, 0.45, then down to 0 at the house lights). `--lights=0.4` and `--house-lights` set it at the start (`ClubLook.start()`), `Controls.LIGHTS_DOWN` and `LIGHTS_UP` (`[`, `]`, in `Sandbox`, a step of 0.1, repeating while held) while playing, and the hints say `[ ]  lights: 30%`. `tools/launch.py` has "The hall's lights" (the party's own, darkest, 10 to 70 %, house lights) and two presets.
+
+**What goes dark, and how.** Nothing was lit by lamps in the house look: every body shone by itself (its `glow`, about 0.3 of its colour, three times that on a chord of the keys) and took the room's violet ambient, and the tiles were bright. So:
+
+- Bodies, eyes and things: in their shaders, by where they stand (`src/room/shaders/club.gdshaderinc`, included by `creature_blob`, `creature_noodle`, `creature_eye`, their far copies and `thing.gdshader`: the same lines in each, so near and far are lit alike). `club_in_hall` is 1 inside `PartyRoom.HALL` and 0 from 0.4 m outside it (the doorways). In the hall a body keeps `BODY_GLOW` of its own glow and `BODY_AMBIENT` of the ambient (the shader's `AO`), its eyes `EYE_GLOW`, the keys' glow `KEYS_GLOW`, metal and shiny finishes `WEAR_SHINE` of their make-believe reflections, a thing `THING_GLOW`; glowing, neon and lights finishes keep everything. The environment itself is not touched, so the lobby, the studio, the gear and the hall's own walls are lit as before.
+- The floor's tiles (`DanceFloor`: `FLOOR_IDLE`, `FLOOR_KICK`, `FLOOR_SWEEP`, the sweep only with music), the neon strips (`NEON_REST`, `NEON_SNARE`), the ceiling strips (`BARS_REST`, `BARS_LEAD`): each `blend`s its old constant with the dark club's.
+- The house lights' own four moving lights and two washes (`StageLights`) are untouched and fade out as the show comes in.
+
+**The show** (`ClubShow`, `room.club`) lights the hall from a list of lights as data (`ShowLight`: `name`, `kind`, `on`, where it hangs and how its lamps spread, `count`, its colour (one of the show's two of the moment, or fixed), what it `follows` (a part's level) or `every_bars` (it fires on the first kick of every so many bars, and `on_sections`), `rest` and `hit` (how bright at rest and at the top of what it follows), and a beam's swing, length, width and angle). `ClubLook.rig()` is the game's list:
+
+| name | kind | what | follows |
+|---|---|---|---|
+| `movers` | `BEAMS` | 8 spots under the ceiling in two rows of four (real lamps, no shadows, 9 degrees), each with a cone of light drawn round it; they circle under their lamps once in two bars and lean out and back over four, the hall's two halves mirrored | the lead (brightness); the bars (where they point) |
+| `fan` | `FAN` | 8 cones from the stand's truss out over the crowd's heads, opening and closing over two bars, tipping over four; they light nothing | the hat |
+| `washes` | `WASH` | 2 soft lamps over the floor | the kick |
+| `edge` | `EDGE` | the edge of light on every body and thing in the hall | the kick |
+| `blinders` | `BLINDER` | the truss's row of warm lamps flashing, and one lamp throwing the flash down the hall | the first kick of every 4th bar, and a section starting |
+| `follow` | `FOLLOW` | a soft warm light from 6 m over the player, a pool 1.7 m in radius on the floor; out in the studio and the lobby | nothing: always there |
+
+Every one is scaled by the dimmer (`show()`), by a steady picture over an instrument (`STEADY_SHARE`, a fifth, as `StageLights`), and, but for the blinders and the player's light, by the music (`ClubLook.alive()`: `WAITING_SHARE` of it, breathing over `BREATH_SECONDS`, in the silence, all of it at full `heat`). `heat` is `ClubShow`'s own reading of `Music`: each of six parts (kick, snare, hat, bass, keys, lead) counts as sounding for `HEAT_HOLD` seconds after a hit, and `HEAT_FULL` (2.4) of them sounding is 1. The show's two colours are a pair from `ClubLook.PALETTES`, the next pair every `PALETTE_BARS` (8) bars, and `WAITING` blue in the silence. `club.shown[name]` is how bright each light is now, `club.find(name)` the entry, `club.fire(name)` fires one. A light switched `on` off, or taken out of `club.lights`, is gone; a new entry is a new light (its lamps are built when the list is given). The cones are one MultiMesh for all (`ClubBeams`, `shaders/beam.gdshader`: added onto the picture, soft at the edges, thinning along the beam) and are cut off at the hall's walls. There is also a little more haze in the hall's air in the dark (`HAZE`, a `FogVolume`).
+
+**The stars' spotlights** (`StarStages`) are as package D made them: in the dark a star's white spot and its beam through the fog are the brightest thing on the floor without a change.
+
+#### Decisions the user might overturn
+
+- **How dark.** The default is 0.3 on the dimmer (a body keeps about a fifth of its own glow and a quarter of the ambient); at 0 (a twentieth and a tenth) guests are silhouettes with eyes and edges, and whoever a beam lands on is lit whole. Erring light, as asked.
+- **A beam's pool is bright**: whoever a moving spot lands on is lit about as much as at the house lights, for as long as it is on them. That is what picks guests out of the dark; it also means a still can catch three or four guests looking like the house lights.
+- **The keys' glow is held back to an eighth in the dark** (`KEYS_GLOW`; about a quarter at the default). At the house lights a chord lights every guest up to four times their own glow; in the dark that turned the whole hall back into the house lights on every chord. It still breathes with the keys, low.
+- **No strobe.** A flicker over the whole picture several times a second is the kind of thing a game sold on Steam is warned about; the blinders are one flash that fades, every fourth bar. A strobe would be one more `ShowLight` kind.
+- **The blinders fire every four bars** whatever the song does there (and on a section's start, in a song of sections). A drop or a fill would be a better cue; the engine does not say where those are.
+- **Which part drives what:** the lead keeps the moving lights (as before), the hat gets the fan (it drove only the booth's trim), the kick gets the edge, the washes and the blinders.
+- **A light on the player** always, so they and what they carry are found. It also lights the guests within two metres, the ones that might be grabbed.
+- **The stand's instruments, the hall's walls and the gear keep the room's ambient light:** only bodies and things go dark. The walls were nearly black already.
+- **Eyes shine in the dark** (half of what they did). It reads as a crowd of characters; it may read as creepy.
+- **The dimmer's keys are `[` and `]`**, a tenth a press.
+- **A dimmer as a thing in the room** was not built. The physical-first place for one would be a big lever on the wall beside the studio's door on the hall's side (the first thing in front of the player), or on the stand's rail beside the laptop.
+
+#### Every number to tune
+
+All in `src/room/club_look.gd`, with a line each on what it does: the dimmer (`DEFAULT`, `STEP`, `EASE`, `CURVE`, `SHOW_FADES_FROM`), the darkest club (`BODY_GLOW`, `KEYS_GLOW`, `BODY_AMBIENT`, `EYE_GLOW`, `THING_GLOW`, `WEAR_SHINE`, `FLOOR_*`, `NEON_*`, `BARS_*`), the show (`RIM_REST`, `RIM_KICK`, `PALETTES`, `PALETTE_BARS`, `WAITING`, `WAITING_SHARE`, `BREATH_SECONDS`, `HEAT_*`, `MOVERS`, `MOVERS_ACROSS`, `MOVERS_SPREAD`, `MOVER_*`, `WASH*`, `CONE_*`, `TRUSS_*`, `BLINDER_*`, `FOLLOW_*`, `HAZE`, `STEADY_SHARE`), and the list itself in `rig()`. Two are elsewhere: how much of the edge is the light's own colour (`CLUB_RIM_OWN` in `shaders/club.gdshaderinc`) and how a cone thins along its length (`shaders/beam.gdshader`). The house lights' numbers stayed where they were (`DanceFloor.IDLE_GLOW`, `KICK_GLOW`, `SWEEP_GLOW`, `PartyRoom.NEON_GLOW`, `NEON_SNARE`, `BLINDER_GLOW`, `LightBars.REST_GLOW`, `LEAD_GLOW`, `StageLights`).
+
+#### The cost
+
+What was added: eight spot lamps and two omni lamps without shadows in place of the house lights' four and two (those are hidden while the show is on), one lamp over the player, one for the blinders (lit a fraction of a second every four bars), one MultiMesh of sixteen cones (one draw), one `FogVolume`, a few lines in seven shaders, and four shader globals set a frame. One draw call, 13 objects and 15 nodes more than before.
+
+`tools/bench.sh --counts 400,1000 --views door,floor,stand --rounds 2 --against` main, twice; the machine was never quiet (other agents were building; load 1.4 to 9), so the rounds that ran side by side under the same load are what to read. Milliseconds a frame, this branch against main:
+
+| view, guests | first run, its quiet round | second run, the middle of two rounds | the card (`render_gpu`), second run |
+|---|---|---|---|
+| door, 400 | 12.78 / 11.87 | 17.15 / 16.83 | 3.45 / 3.42 |
+| door, 1000 | 12.50 / 12.65 | 17.77 / 17.30 | 6.33 / 6.25 |
+| floor, 400 | 14.22 / 13.80 | 19.67 / 18.96 | 3.48 / 3.36 |
+| floor, 1000 | 13.86 / 13.44 | 17.08 / 19.31 | 5.25 / 5.14 |
+| stand, 400 | 20.05 / 19.42 | 26.41 / 23.20 | 3.86 / 5.04 |
+| stand, 1000 | 20.79 / 19.92 | 25.08 / 25.08 | 6.47 / 6.41 |
+
+So: about 0.3 to 0.9 ms a frame more, most of it on the processor's side of the renderer (`render_cpu` 0.2 to 0.45 ms more in every pair), about 0.1 ms on the card; the pairs that differ by more (the stand with 400, the floor with 1000, in both directions) are the machine's noise. It does not grow with the crowd: 1000 guests cost the same extra as 400. The second run is in `docs/bench/crowd.tsv` ("E: club lighting"); a quiet run should be taken again before anything is concluded from tenths. If the half millisecond matters, the moving spots are where it is: fewer of them with real lamps (the cones cost nothing to speak of) is the first thing to try.
+
+#### Tests
+
+`tests/test_club_lights.gd` (five, through the game, headless, by the numbers the shaders and the lamps are given): the hall is dark at the default, the dimmer's top gives the old numbers (bodies whole, no edge, no haze, every show lamp out, the house lights' movers on at their old rest, the truss's lamps and the tiles as they were) and its bottom the darkest; the studio and the lobby keep theirs (the environment's ambient, the lobby's four lamps and the studio's at any level of the dimmer, the dark's box is the hall's, no show lamp outside the hall, the player's light out in the lobby); the keys step it, it eases, it stops at both ends and the hints follow; the lights follow the song (no heat in the silence, the edge swells on a kick, the heat comes up, the blinders fire on a fourth bar and fade, a steady picture holds the show to a fifth); the show is a list (a light switched off is out and its beams gone, one taken out loses its lamps, a new entry fires). Nothing pinned the old light levels. `tools/launch.py --self-test` checks its new line.
+
+#### What nobody has verified
+
+How any of it moves. The beams' swing, the fan opening and closing, the edge pulsing on the kick, the floor's pulse, the blinders' flash and fade, the palette changing every eight bars, the dimmer easing, and the lights coming up as a song starts were all judged from stills and from frames a tenth of a second apart. In particular: whether the beams' motion reads as dancing with the song or as wandering (they are locked to the bars, not to hits); whether the edge on four hundred bodies pulsing together on every kick is exciting or tiring; whether the blinders every four bars are too much; whether the player's light reads as a follow spot or as a bug; and whether the default is the right darkness on the user's screen (a still on a dark desktop reads brighter than a game played in a lit room). Not checked pixel for pixel either: that the dimmer's top is the old picture is tested by the numbers the shaders and lamps are given and was compared by eye (the same view before the package and at `--house-lights`), not by a difference of two pictures.
+
+#### Edits outside the room
+
+`src/creature/shaders/` (the three creature shaders) and `src/crowd/shaders/far_blob`, `far_noodle`, `far_eye` (the same lines in each), `src/props/shaders/thing.gdshader`, `project.godot` (four shader globals), `src/core/controls.gd` and `src/props/sandbox.gd` (the dimmer's two keys and the hint), `src/main.gd` (who the player's light follows), `tools/launch.py` (a line and two presets), `tools/shot.sh` (`SHOT_LOG=file` keeps the engine's whole output: a shader that does not compile says why only there), `dev/rave.gd` (`rave-fire=FRAME:NAME`), `tests/test_club_lights.gd`, `CLAUDE.md`, `docs/specs/12-playground.md` (L2 points here for its lights), this section, one status line in `docs/roadmap.md`, `docs/bench/crowd.tsv`.
 
 ## Being talked through (not to be built unasked)
 

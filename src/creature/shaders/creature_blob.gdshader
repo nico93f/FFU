@@ -33,6 +33,7 @@ instance uniform float spin = 0.0;
 global uniform float crowd_glow;
 
 #include "res://src/creature/shaders/item_finish.gdshaderinc"
+#include "res://src/room/shaders/club.gdshaderinc"
 
 varying float height;
 varying vec3 place;
@@ -74,17 +75,23 @@ void fragment() {
 		float to_edge = in_from.x + in_from.y + in_from.z - least - most;
 		lit *= 1.0 + facets * (1.0 - smoothstep(0.0, 0.07, to_edge)) - facets * (0.5 - height) * 0.6;
 	}
-	EMISSION = colour * (glow + crowd_glow * shine) * lit;
+	// In the hall its own glow and the light from everywhere are held back
+	// by the dimmer, and the show puts an edge of light on it (`club`).
+	float hall = club_in_hall(VERTEX, INV_VIEW_MATRIX);
+	float own = glow * club_glow(hall) + crowd_glow * shine * club_keys(hall);
+	vec3 edge = club_edge(colour, rim, up, hall);
+	AO = club_ambient(hall);
+	EMISSION = colour * own * lit + edge;
 	if (finish > 0.5) {
 		vec3 albedo;
 		float metal;
 		float rough;
 		vec3 emission;
 		wear_look(finish, tint, tint_low, place, part_size, NORMAL, VIEW, INV_VIEW_MATRIX, lit,
-				glow + crowd_glow * shine, albedo, metal, rough, emission);
+				own, albedo, metal, rough, emission);
 		ALBEDO = albedo;
 		METALLIC = metal;
 		ROUGHNESS = rough;
-		EMISSION = emission;
+		EMISSION = emission * club_wear(finish, hall) + edge;
 	}
 }

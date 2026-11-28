@@ -10,6 +10,10 @@ const SPACING: float = 1.6
 ## How long a pulse takes over `BAR_COUNT` strips: the speed it travels at,
 ## however many there are.
 const TRAVEL_SECONDS: float = 0.5
+## How bright a strip is at rest and on a note of the lead, at the house
+## lights (`ClubLook` has the dark club's).
+const REST_GLOW: float = 0.25
+const LEAD_GLOW: float = 6.0
 
 var _count: int
 var _materials: Array[StandardMaterial3D] = []
@@ -49,4 +53,7 @@ func _process(delta: float) -> void:
 		var color: Color = Color.from_hsv(fposmod(_hues[i], 1.0), 0.8, 1.0)
 		_materials[i].albedo_color = color * 0.2
 		_materials[i].emission = color
-		_materials[i].emission_energy_multiplier = 0.25 + _history[i] * 6.0
+		_materials[i].emission_energy_multiplier = (
+			ClubLook.blend(REST_GLOW, ClubLook.BARS_REST)
+			+ _history[i] * ClubLook.blend(LEAD_GLOW, ClubLook.BARS_LEAD)
+		)

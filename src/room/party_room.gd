@@ -185,6 +185,10 @@ const LOBBY_FLOOR: Color = Color(0.17, 0.11, 0.08)
 const LOBBY_LAMP: Color = Color(1.0, 0.78, 0.55)
 const NEON: Array[Color] = [Color(1.0, 0.2, 0.7), Color(0.15, 0.85, 1.0)]
 const NEON_GLOW: float = 2.2
+## How much brighter the neon is on a snare, and how bright the truss's row
+## of warm lamps is, at the house lights (`ClubLook` has the dark club's).
+const NEON_SNARE: float = 7.0
+const BLINDER_GLOW: float = 3.0
 ## How thick the strips round the stand are (the walls' are 5 cm).
 const STAND_STRIP: float = 0.09
 
@@ -231,6 +235,9 @@ static var _star_spots: Array[StarSpot] = []
 var crowd: Crowd
 ## The lights of the stage's two sides, following the side heard.
 var sides: StageSides
+## The hall's show: its lights as a list, the dimmer, the dark (iteration 9,
+## package E; `ClubLook` has every number).
+var club: ClubShow
 ## The stars' platforms and their spotlights (`star_spots`).
 var stars: StarStages
 ## The lobby's swing door. Whoever makes the room tells it who pushes it
@@ -247,6 +254,10 @@ var _weight: float = Gravity.NORMAL
 
 
 func _init() -> void:
+	# The show first: what the rest reads of the hall's light this frame
+	# (`ClubLook.level`, `heat`) is this frame's.
+	club = ClubShow.new(ClubLook.rig())
+	add_child(club)
 	add_child(Atmosphere.new())
 	add_child(PostFx.new())
 	add_child(DeckFx.new())
@@ -703,7 +714,10 @@ func _build_truss() -> void:
 	var under: MeshInstance3D = Shapes.box(Vector3(reach * 2.0, 0.06, 0.08), strip)
 	under.position = Vector3(0.0, TRUSS_HEIGHT - 0.03, z + 0.1)
 	add_child(under)
-	var warm: StandardMaterial3D = Shapes.paint(Color(1.0, 0.85, 0.6), 3.0, 0.3)
+	var warm: StandardMaterial3D = Shapes.paint(Color(1.0, 0.85, 0.6), BLINDER_GLOW, 0.3)
+	# The row of warm lamps is the show's blinders.
+	club.blinder_lamps = warm
+	club.blinder_house = BLINDER_GLOW
 	var lamps: int = 11
 	for index: int in lamps:
 		var x: float = lerpf(-reach + 1.0, reach - 1.0, index / float(lamps - 1))
@@ -778,7 +792,10 @@ func _process(_delta: float) -> void:
 	for i: int in _neon.size():
 		var color: Color = _neon[i].albedo_color
 		_neon[i].emission = color.lerp(Color.WHITE, snare * 0.8)
-		_neon[i].emission_energy_multiplier = NEON_GLOW + snare * 7.0
+		_neon[i].emission_energy_multiplier = (
+			ClubLook.blend(NEON_GLOW, ClubLook.NEON_REST)
+			+ snare * ClubLook.blend(NEON_SNARE, ClubLook.NEON_SNARE)
+		)
 
 
 ## The two sides of the stage, lit by which is heard (`StageSides`): the

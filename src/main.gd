@@ -137,6 +137,7 @@ func _ready() -> void:
 	add_child(player)
 	studio.listener = player
 	room.lobby_door.player = player
+	room.club.follow = player
 	studio.lobby = room.lobby_at
 	deck.player = player
 	deck.out_of_reach = studio.contains

@@ -14,6 +14,7 @@ shader_type spatial;
 global uniform float crowd_glow;
 
 #include "res://src/creature/shaders/item_finish.gdshaderinc"
+#include "res://src/room/shaders/club.gdshaderinc"
 // A tint for seeing which aliens the card draws (`FarCrowd.mark`); white
 // leaves them as they are.
 uniform vec3 mark : source_color = vec3(1.0);
@@ -80,17 +81,21 @@ void fragment() {
 		float to_edge = in_from.x + in_from.y + in_from.z - least - most;
 		lit *= 1.0 + facets * (1.0 - smoothstep(0.0, 0.07, to_edge)) - facets * (0.5 - height) * 0.6;
 	}
-	EMISSION = colour * (tint_glow.a + crowd_glow) * lit;
+	float hall = club_in_hall(VERTEX, INV_VIEW_MATRIX);
+	float own = tint_glow.a * club_glow(hall) + crowd_glow * club_keys(hall);
+	vec3 edge = club_edge(colour, rim, up, hall);
+	AO = club_ambient(hall);
+	EMISSION = colour * own * lit + edge;
 	if (worn > 0.5) {
 		vec3 albedo;
 		float metal;
 		float rough;
 		vec3 emission;
 		wear_look(worn, tint, tint_low, place, part_size, NORMAL, VIEW, INV_VIEW_MATRIX, lit,
-				tint_glow.a + crowd_glow, albedo, metal, rough, emission);
+				own, albedo, metal, rough, emission);
 		ALBEDO = albedo * mark;
 		METALLIC = metal;
 		ROUGHNESS = rough;
-		EMISSION = emission * mark;
+		EMISSION = (emission * club_wear(worn, hall) + edge) * mark;
 	}
 }

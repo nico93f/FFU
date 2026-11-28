@@ -8,12 +8,18 @@ const GLOW_SHADER: Shader = preload("res://src/room/shaders/glow_instance.gdshad
 const GRID: int = 8
 const TILE_SIZE: float = 1.0
 const TILE_GAP: float = 0.1
+## How bright a tile is at rest, on a kick and under the sweep, at the
+## house lights (`ClubLook` has the dark club's).
 const IDLE_GLOW: float = 0.14
+const KICK_GLOW: float = 0.6
+const SWEEP_GLOW: float = 0.5
 ## The sweep crosses the floor once in this many steps.
 const SWEEP_STEPS: int = 16
 
 ## How many tiles across (x) and along (z).
 var tiles: Vector2i
+## How bright a tile at rest is now (the dimmer's doing).
+var resting: float = IDLE_GLOW
 
 var _hue: float = 0.0
 
@@ -54,16 +60,23 @@ func _process(delta: float) -> void:
 	_hue = lerp_angle(_hue * TAU, wanted * TAU, 1.0 - exp(-6.0 * delta)) / TAU
 	var sweep: int = Music.step % SWEEP_STEPS
 	var spread: float = float(tiles.x + tiles.y)
+	# In the dark club the tiles glow low and pulse; at the house lights
+	# they flood the room as they always did.
+	var idle: float = ClubLook.blend(IDLE_GLOW, ClubLook.FLOOR_IDLE)
+	resting = idle
+	var on_kick: float = ClubLook.blend(KICK_GLOW, ClubLook.FLOOR_KICK)
+	# (In the silence the dark club has no sweep: the floor waits.)
+	var swept: float = ClubLook.blend(SWEEP_GLOW, ClubLook.FLOOR_SWEEP * ClubLook.heat)
 	for i: int in tiles.x * tiles.y:
 		var column: int = i % tiles.x
 		var row: int = i / tiles.x
 		var hue: float = fposmod((column + row) / spread + _hue, 1.0)
-		var glow: float = IDLE_GLOW
+		var glow: float = idle
 		if Music.playing:
 			var checker: float = 1.0 if (column + row) % 2 == Music.step / 4 % 2 else 0.35
-			glow += kick * 0.6 * checker
+			glow += kick * on_kick * checker
 			if column * SWEEP_STEPS / tiles.x == sweep:
-				glow += 0.5
+				glow += swept
 		var color: Color = Color.from_hsv(hue, 0.9, 1.0)
 		color.a = glow
 		multimesh.set_instance_color(i, color)

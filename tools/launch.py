@@ -92,6 +92,18 @@ LISTS = read_lists()
 ANY = "any"
 NOTHING = "nothing"
 SILENCE = "silence"
+# The hall's dimmer (`ClubLook` in the game): what the menu calls each level,
+# and the option that gives it. The first is the game's own default.
+LIGHTS = {
+    "the party's own": "",
+    "darkest": "--lights=0",
+    "10%": "--lights=0.1",
+    "20%": "--lights=0.2",
+    "40%": "--lights=0.4",
+    "50%": "--lights=0.5",
+    "70%": "--lights=0.7",
+    "house lights": "--house-lights",
+}
 
 
 # --- the lines of the menu --------------------------------------------------
@@ -110,6 +122,8 @@ def lines() -> list[tuple]:
          "how many guests; past 48 the far ones are drawn by the graphics card"),
         ("seed", "Alien seed", "number", None,
          "empty: new aliens each time; a number brings the same crowd back"),
+        ("lights", "The hall's lights", "choice", list(LIGHTS),
+         "the dimmer: the dark club up to the house lights ([ and ] change it while playing)"),
         ("items", "Cosmetics", "choice", ["normal", "everybody", "nobody"],
          "normal: the party's own odds (most are dressed)"),
         ("item_kind", "Only this item", "choice", [ANY] + items,
@@ -132,6 +146,8 @@ PRESETS = [
     ("Show it off: Neon coast", {"song": "Neon coast"}),
     ("Disco: everyone in lights", {"items": "everybody", "item_finish": "lights"}),
     ("Neon crowns", {"items": "everybody", "item_kind": "crown", "item_finish": "neon"}),
+    ("House lights: the end of the night", {"lights": "house lights"}),
+    ("Darkest club", {"lights": "darkest"}),
     ("Big rave (300)", {"aliens": 300}),
     ("Huge rave (1000)", {"aliens": 1000}),
     ("Crown me", {"wear1": "crown:glowing", "wear2": "shades:neon"}),
@@ -190,6 +206,9 @@ def command(settings: dict) -> list[str]:
             run.append(f"--aliens={settings['aliens']}")
         if settings.get("seed") not in (None, ""):
             run.append(f"--alien-seed={settings['seed']}")
+        lights = LIGHTS.get(settings.get("lights") or "")
+        if lights:
+            run.append(lights)
         worn = [w for w in (settings.get(k) for k in ("wear1", "wear2", "wear3")) if w]
         if worn:
             run.append("--player-wear=" + ",".join(worn))
@@ -390,6 +409,15 @@ def self_test() -> int:
         chosen = command({**defaults(), "song": title})
         if f"--song={LISTS['songs'][title]}" not in chosen:
             problems.append(f"a song chosen: {chosen}")
+    # The hall's dimmer: the game's own unless chosen, the house lights by name.
+    if any(part.startswith(("--lights", "--house-lights")) for part in silent):
+        problems.append(f"the party's own lights by default: {silent}")
+    house = command({**defaults(), "lights": "house lights"})
+    if "--house-lights" not in house:
+        problems.append(f"the house lights chosen: {house}")
+    dark = command({**defaults(), "lights": "darkest"})
+    if "--lights=0" not in dark:
+        problems.append(f"the darkest chosen: {dark}")
     for problem in problems:
         print("launch:", problem)
     print(f"launch: {len(LISTS['items'])} items, {len(LISTS['finishes'])} finishes, "

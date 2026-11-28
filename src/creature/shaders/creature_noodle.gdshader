@@ -19,6 +19,7 @@ instance uniform float finish = 0.0;
 global uniform float crowd_glow;
 
 #include "res://src/creature/shaders/item_finish.gdshaderinc"
+#include "res://src/room/shaders/club.gdshaderinc"
 
 varying vec3 place;
 varying flat vec3 part_size;
@@ -50,17 +51,21 @@ void fragment() {
 	ROUGHNESS = 0.6;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = tint * (glow + crowd_glow * shine) * (0.62 + 0.38 * up + rim * 0.5);
+	float hall = club_in_hall(VERTEX, INV_VIEW_MATRIX);
+	float own = glow * club_glow(hall) + crowd_glow * shine * club_keys(hall);
+	vec3 edge = club_edge(tint, rim, up, hall);
+	AO = club_ambient(hall);
+	EMISSION = tint * own * (0.62 + 0.38 * up + rim * 0.5) + edge;
 	if (finish > 0.5) {
 		vec3 albedo;
 		float metal;
 		float rough;
 		vec3 emission;
 		wear_look(finish, tint, tint, place, part_size, NORMAL, VIEW, INV_VIEW_MATRIX,
-				0.62 + 0.38 * up + rim * 0.5, glow + crowd_glow * shine, albedo, metal, rough, emission);
+				0.62 + 0.38 * up + rim * 0.5, own, albedo, metal, rough, emission);
 		ALBEDO = albedo;
 		METALLIC = metal;
 		ROUGHNESS = rough;
-		EMISSION = emission;
+		EMISSION = emission * club_wear(finish, hall) + edge;
 	}
 }

@@ -64,6 +64,8 @@ extends Node
 ##   crowd's alien with that number is made the star of that spot
 ##   (`StarSpots.put`), standing on it, showing off (or taking it easy, as
 ##   the dice say unless told).
+## - `rave-fire=FRAME:NAME`: at that frame the show's light of that name
+##   fires (`ClubShow.fire`: `blinders`), without waiting for its bar.
 ## - `rave-list`: write every alien's number, seed, height, weight, spot and
 ##   dance to `.shots/rave_list.txt`.
 ## - `rave-lift=FRAME` (and `:BARS`): the low-gravity moment starts at that
@@ -378,6 +380,10 @@ func _ready() -> void:
 					)
 				else:
 					push_error("rave-star wants FRAME:ALIEN:SPOT")
+			"rave-fire":
+				var cue: PackedStringArray = value.split(":")
+				if cue.size() == 2:
+					_cues.append([cue[0].to_int(), "rave-fire", cue[1], 0.0])
 			"rave-slot":
 				var cue: PackedStringArray = value.split(":", true, 2)
 				if cue.size() == 3:
@@ -459,6 +465,8 @@ func _process(_delta: float) -> void:
 				if cue[2] == "calm" or cue[2] == "show":
 					calm = cue[2] == "calm"
 				_crowd.stars.put(alien, cue[4], calm)
+			"rave-fire":
+				(_game.get("room") as PartyRoom).club.fire(StringName(cue[2]))
 			"rave-slot":
 				_slam(cue[2], cue[4])
 			"rave-finds":

@@ -141,6 +141,9 @@ fi
 
 # A capture run quits while the music is still playing.
 log="$(without_exit_leak_warning <<<"$log")"
+# SHOT_LOG=file keeps everything the engine printed (a shader that does not
+# compile says why only there).
+[[ -n "${SHOT_LOG:-}" ]] && printf '%s\n' "$log" >"$SHOT_LOG"
 
 grep -E '^shot: ' <<<"$log"
 if grep -qE "$ERROR_PATTERN" <<<"$log"; then

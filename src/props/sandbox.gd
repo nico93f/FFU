@@ -169,6 +169,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		new_alien()
 	elif event.is_action_pressed(Controls.NEW_CARTRIDGES):
 		new_cartridges()
+	elif event.is_action_pressed(Controls.LIGHTS_DOWN, true):
+		ClubLook.step(-1)
+	elif event.is_action_pressed(Controls.LIGHTS_UP, true):
+		ClubLook.step(1)
 
 
 ## Another thing, of a random kind or of the one named, falling in front of
@@ -294,12 +298,13 @@ func hint() -> String:
 		held = ""
 		sides = ""
 	var finds: String = "      C  cartridges" if cartridges != null else ""
+	var lights: String = "[ ]  lights: %d%%" % roundi(ClubLook.dimmer * 100.0)
 	return (
 		(
-			"T  new thing      %s%s      G  gravity: %s      %s\n"
+			"T  new thing      %s%s      G  gravity: %s      %s      %s\n"
 			+ "%s%sN  next song      `  pick a song      H  put everything back"
 		)
-		% [guests, finds, pull, weight, held, sides]
+		% [guests, finds, pull, weight, lights, held, sides]
 	)
 
 

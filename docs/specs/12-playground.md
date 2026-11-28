@@ -48,6 +48,8 @@ Territory: `src/room/` (`PartyRoom` and what it builds), where the studio and th
 
 Deferred by the user on 2026-11-27: "the lights and detail can wait for a next iteration". Not started.
 
+**Its lights were built on 2026-11-28 as iteration 9's package E** (`docs/specs/13-a-living-party.md`, "E. The peak of the party: club lighting" and "As built by package E"): the hall dark on a dimmer, a show of moving beams, washes and blinders that follows the song, the cost measured. What is left of L2 is its details (the bar, posters, plants, things to grab) and the lobby's dressing.
+
 Starts when L1 is merged. Territory: what the spaces look like (`src/room/` and its shaders, the lobby's and the dance floor's dressing), lights that follow the music on the dance floor.
 
 - [ ] A real party place: more lights (more of them, moving, following the music as today's do), more details (a bar in the lobby, posters, plants, cables, speakers, a coat rack...), things you might grab. All in code.

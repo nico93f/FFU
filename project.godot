@@ -63,3 +63,19 @@ wear_clock={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+club_hall={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+club_body={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+club_rim={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+club_more={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}

@@ -86,6 +86,10 @@ const NEW_ALIEN: StringName = &"new_alien"
 ## On foot, the sandbox too: a few random found cartridges drop in front of
 ## the player (see `Cartridges`).
 const NEW_CARTRIDGES: StringName = &"new_cartridges"
+## On foot, the sandbox too: the hall's dimmer a step down and a step up
+## (`ClubLook`).
+const LIGHTS_DOWN: StringName = &"lights_down"
+const LIGHTS_UP: StringName = &"lights_up"
 const FX_ON_FOOT: StringName = &"fx_on_foot"
 const FILTER_ON_FOOT: StringName = &"filter_on_foot"
 ## The laptop's whole-song effects, held: the number keys, then 0 and minus,
@@ -198,6 +202,10 @@ func _enter_tree() -> void:
 	# keyboard's chords and octave, the drum machine's roll), and on foot
 	# nothing.
 	_bind(NEW_ALIEN, [KEY_Y])
+	# The square brackets: at an instrument they are the sound before and
+	# the next (and the instrument sees keys first), on foot nothing else.
+	_bind(LIGHTS_DOWN, [KEY_BRACKETLEFT])
+	_bind(LIGHTS_UP, [KEY_BRACKETRIGHT])
 	# C for cartridges: on foot nothing else has it (at an instrument it is
 	# velocity, and the instrument sees keys first).
 	_bind(NEW_CARTRIDGES, [KEY_C])
