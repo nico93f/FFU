@@ -57,6 +57,6 @@ The lead agreed and withdrew "no loop means nothing to show": finding the game b
 - Does "the AI has never seen or heard it" feel like theirs? Which is the hero, the game or the method?
 - What "a few months" means: a date, or a feeling?
 - The ten-second clip that explains the game today.
-- The remote; a name; when to open a Steam page.
+- When to open a Steam page. (Done since: the remote, `origin` on GitHub, made by the user on 2026-11-28; and a working title, FFU, "Fiesta del fin del universo", in English EUP, "End of the universe party".)
 - Which tracks to start, and how many, once the review clips work.
 - The cut list: what the first release is not.
