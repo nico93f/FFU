@@ -49,7 +49,6 @@ set -uo pipefail
 source "$(dirname "$0")/_lib.sh"
 
 TIMEOUT_SECONDS=120
-workspace="special:${SHOT_WORKSPACE:-agent}"
 
 frames="30"
 out=".shots"
@@ -87,51 +86,9 @@ cmd+=(-- "--shot-dir=$out" "--shot-frames=$frames")
 [[ -n "$input" ]] && cmd+=("--shot-input=$input")
 cmd+=("${extra[@]}")
 
-# Hyprland starts the hidden run, so it is not a child of this script. A small
-# generated script writes the log and exit code to files this one waits for.
-run_dir=""
-trap '[[ -n "$run_dir" ]] && rm -rf "$run_dir"' EXIT
-
-run_hidden() {
-	local lua_path waited=0
-	run_dir="$(mktemp -d "$PWD/.shots/.run.XXXXXX")" || return 2
-	{
-		echo '#!/usr/bin/env bash'
-		printf '%q ' "${cmd[@]}"
-		printf '> %q 2>&1\n' "$run_dir/log"
-		printf 'echo $? > %q && mv %q %q\n' "$run_dir/code.tmp" "$run_dir/code.tmp" "$run_dir/code"
-	} >"$run_dir/run.sh"
-	chmod +x "$run_dir/run.sh"
-
-	lua_path="${run_dir//\\/\\\\}/run.sh"
-	lua_path="${lua_path//\"/\\\"}"
-	local reply
-	reply="$(hyprctl eval "hl.exec_cmd(\"$lua_path\", { workspace = \"$workspace silent\", float = true })" 2>&1)"
-	if [[ "$reply" != "ok" ]]; then
-		echo "could not start on $workspace ($reply)" >&2
-		return 2
-	fi
-
-	# The generated script enforces the real timeout; this is a backstop.
-	until [[ -f "$run_dir/code" ]]; do
-		sleep 0.1
-		waited=$((waited + 1))
-		if ((waited > (TIMEOUT_SECONDS + 10) * 10)); then
-			echo "gave up waiting for the hidden run" >&2
-			log="$(cat "$run_dir/log" 2>/dev/null)"
-			return 1
-		fi
-	done
-	log="$(cat "$run_dir/log")"
-	return "$(cat "$run_dir/code")"
-}
-
 log=""
 code=2
-if [[ $visible -eq 0 && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null; then
-	run_hidden
-	code=$?
-fi
+[[ $visible -eq 0 ]] && { run_hidden "$TIMEOUT_SECONDS"; code=$?; }
 if [[ $code -eq 2 && -z "$log" ]]; then
 	# Not under Hyprland, --visible, or the hidden start failed.
 	[[ $visible -eq 0 ]] && echo "note: opening a visible window" >&2

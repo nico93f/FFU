@@ -24,7 +24,7 @@ Their note, "Full steam release", in full where it matters (the same quotes are 
 
 1. **The limit is how much the user can judge, not tokens or machines.** Agents cannot see motion or hear sound; every package ends with "nobody has seen it move", and iterations 2 and 3 still say "the user has not played it yet". Ten agents is ten times the unjudged work. *Size the operation by what the user can play and react to in a day, and grow it only while that queue stays empty.* The user: "LOVE IT".
 2. **There is no game loop yet, and it is the one part that cannot be delegated or run in parallel.** Progression, tutorials, story and the clubs all hang on it; building five venues or a tutorial now is building around a hole. (The user's answer, below, changed part of this.)
-3. **"Way less effort" is half true:** the effort moves to deciding, judging and saying no. Story, sidekick, tutorials, cutscenes, five clubs and maybe the roguelike half is several games: a few months needs a cut list and one small shippable target.
+3. **"Way less effort" is half true:** the effort moves to deciding, judging and saying no. Story, sidekick, tutorials, cutscenes, five clubs and maybe the roguelike half (discarded by the user later the same day) is several games: a few months needs a cut list and one small shippable target.
 4. **How the "made by agents" story is told is a decision.** Steam asks for AI use to be disclosed (to verify when the store page is made); part of the indie audience is hostile to it.
 5. **Nobody can promise viral.** What can be controlled: a hook readable in five seconds, moments worth clipping, a demo. (The lead does not know Slotbound.)
 
@@ -57,6 +57,6 @@ The lead agreed and withdrew "no loop means nothing to show": finding the game b
 - Does "the AI has never seen or heard it" feel like theirs? Which is the hero, the game or the method?
 - What "a few months" means: a date, or a feeling?
 - The ten-second clip that explains the game today.
-- The remote; a name; when to open a Steam page.
+- When to open a Steam page. (Done since: the remote, `origin` on GitHub, made by the user on 2026-11-28; and a working title, FFU, "Fiesta del fin del universo", in English EUP, "End of the universe party".)
 - Which tracks to start, and how many, once the review clips work.
 - The cut list: what the first release is not.
