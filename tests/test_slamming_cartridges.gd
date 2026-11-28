@@ -80,8 +80,8 @@ func test_the_shelf_is_stocked_at_the_start_and_asleep() -> void:
 	_finish()
 
 
-# (The stage's instruments have no slots since iteration 7's package C:
-# cartridges go into its mixer. The studio's keep theirs.)
+# (The stage's instruments have slots again since iteration 7's package J:
+# see `test_the_stage.gd`. These are the studio's.)
 func test_a_cartridge_slammed_into_its_keyboard_drops_in_on_the_bar_line() -> void:
 	await _start()
 	var studio: SongPlayer = _main.studio.music
@@ -278,7 +278,7 @@ func test_the_party_has_a_keyboard_for_each_part() -> void:
 		eq(keyboard.playable_tracks(), [song.track_index(part)] as Array[int], "and only that")
 		eq(keyboard.wipes(), [song.track_index(part)] as Array[int], "its red button wipes that")
 		check(keyboard in _main.gear, "it can be walked up to")
-		eq(keyboard.slot, null, "no slot: cartridges go into the mixer (iteration 7, C)")
+		check(keyboard.slot != null, "a slot for its own part (iteration 7, J)")
 		check(keyboard.global_position.y > 1.0, "it stands on the stand")
 	# A number key does not turn the bass keyboard to another part.
 	_main.focus(_main.bass_keyboard)

@@ -11,8 +11,10 @@ game (or the alien lab) with any of its options, then playing it.
 It starts this checkout's `tools/play.sh` or `tools/lab.sh` (run the copy in
 `.claude/worktrees/play` to play the safe copy). The settings are kept in
 `.shots/launch.json` here. The item and finish lists are read from
-`src/creature/item.gd`, the recipes and aliens from `aliens/`, the songs'
-count is not needed: the game has its own picker (the ` key).
+`src/creature/item.gd`, the recipes and aliens from `aliens/`, and the
+songs the party can start with from `songs/` and `factory/` (the same list
+the game's picker, the ` key, shows). The party starts silent unless a song
+is chosen (`--song=res://...`, which the game reads).
 
 Keys: Up and Down choose a line, Left and Right change it, Enter types a
 number or text (or starts, on PLAY), R resets the line, P plays from
@@ -48,6 +50,31 @@ def enum_names(source: str, name: str) -> list[str]:
     return names
 
 
+def read_songs() -> dict[str, str]:
+    """The songs of the list by title, each its path for the game: the
+    shipped ones, then the song factory's (but thrown ones)."""
+    found: dict[str, str] = {}
+    for path in sorted((ROOT / "songs").glob("*.json")):
+        try:
+            title = json.loads(path.read_text()).get("name", path.stem)
+        except (OSError, ValueError):
+            continue
+        found[str(title)] = "res://" + str(path.relative_to(ROOT))
+    for about in sorted((ROOT / "factory" / "categories").glob("*/songs/*/about.json")):
+        song = about.parent / "song.json"
+        try:
+            info = json.loads(about.read_text())
+        except (OSError, ValueError):
+            continue
+        if not song.exists() or info.get("verdict") == "thrown":
+            continue
+        title = str(info.get("title", about.parent.name))
+        if title in found:
+            title = f"{title} ({info.get('category', 'factory')})"
+        found[title] = "res://" + str(song.relative_to(ROOT))
+    return found
+
+
 def read_lists() -> dict:
     source = ITEM_FILE.read_text() if ITEM_FILE.exists() else ""
     def stems(folder: str) -> list[str]:
@@ -57,12 +84,14 @@ def read_lists() -> dict:
         "finishes": enum_names(source, "Finish"),
         "recipes": stems("recipes"),
         "singles": stems("singles"),
+        "songs": read_songs(),
     }
 
 
 LISTS = read_lists()
 ANY = "any"
 NOTHING = "nothing"
+SILENCE = "silence"
 
 
 # --- the lines of the menu --------------------------------------------------
@@ -75,6 +104,8 @@ def lines() -> list[tuple]:
     return [
         ("scene", "Start", "choice", ["the game", "the alien lab"],
          "the party and the studio, or the workshop for making aliens"),
+        ("song", "The party starts", "choice", [SILENCE] + list(LISTS["songs"]),
+         "silence: it waits for the first cartridge; or a song of the list, for showing people"),
         ("aliens", "Aliens", "number", 40,
          "how many guests; past 48 the far ones are drawn by the graphics card"),
         ("seed", "Alien seed", "number", None,
@@ -98,6 +129,7 @@ def lines() -> list[tuple]:
 
 PRESETS = [
     ("Plain party", {}),
+    ("Show it off: Neon coast", {"song": "Neon coast"}),
     ("Disco: everyone in lights", {"items": "everybody", "item_finish": "lights"}),
     ("Neon crowns", {"items": "everybody", "item_kind": "crown", "item_finish": "neon"}),
     ("Big rave (300)", {"aliens": 300}),
@@ -151,6 +183,9 @@ def command(settings: dict) -> list[str]:
         if settings.get("lab_alien") not in (None, NOTHING):
             run.append(f"--lab-alien={settings['lab_alien']}")
     else:
+        song = LISTS["songs"].get(settings.get("song") or "")
+        if song:
+            run.append(f"--song={song}")
         if settings.get("aliens") not in (None, "", 40):
             run.append(f"--aliens={settings['aliens']}")
         if settings.get("seed") not in (None, ""):
@@ -260,6 +295,8 @@ def menu(screen) -> None:
                 continue
             lab_line = key.startswith("lab_")
             dim = curses.A_DIM if (lab_line != (settings["scene"] == "the alien lab")) and key not in ("scene", "items", "item_kind", "item_finish", "extra") else 0
+            if key == "song" and settings["scene"] == "the alien lab":
+                dim = curses.A_DIM
             screen.addstr(row, 2, mark + label.ljust(20), (curses.A_BOLD if chosen else 0) | dim)
             value = shown(settings, key, kind)
             arrows = "<  " + value + "  >" if kind in ("choice", "wear") else value
@@ -339,10 +376,25 @@ def self_test() -> int:
     lab = command({**defaults(), "scene": "the alien lab", "lab_seed": 7})
     if not (lab[0].endswith("lab.sh") and "--lab-seed=7" in lab):
         problems.append(f"the lab's command: {lab}")
+    # The party starts silent unless a song is chosen; every song is a file.
+    silent = command(defaults())
+    if any(part.startswith("--song=") for part in silent):
+        problems.append(f"silence by default: {silent}")
+    if not LISTS["songs"]:
+        problems.append("no songs read from songs/ and factory/")
+    for title, path in LISTS["songs"].items():
+        if not (ROOT / path.removeprefix("res://")).exists():
+            problems.append(f"song {title}: no file {path}")
+    if LISTS["songs"]:
+        title = next(iter(LISTS["songs"]))
+        chosen = command({**defaults(), "song": title})
+        if f"--song={LISTS['songs'][title]}" not in chosen:
+            problems.append(f"a song chosen: {chosen}")
     for problem in problems:
         print("launch:", problem)
     print(f"launch: {len(LISTS['items'])} items, {len(LISTS['finishes'])} finishes, "
-          f"{len(LISTS['recipes'])} recipes, {len(LISTS['singles'])} aliens; "
+          f"{len(LISTS['recipes'])} recipes, {len(LISTS['singles'])} aliens, "
+          f"{len(LISTS['songs'])} songs; "
           + ("ok" if not problems else f"{len(problems)} problems"))
     return 1 if problems else 0
 

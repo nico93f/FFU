@@ -22,7 +22,7 @@ use groovebox_core::{
     CHANGES, CLOCKS, Change, Controls, DECK_VALUES, ENTRIES, Engine, FIXED_GLOBALS, GlobalParam,
     HANDOVERS, HandoverId, HandoverState, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note,
     ParamSpec, SECTION_BARS, SECTIONS, SET, STEPS_PER_BAR, STEPS_PER_BEAT, STRIPS, TRACK_TABLE,
-    TRACKS, Target, VOICES, set_of, strip_of, track_param_index, twin,
+    TRACKS, Target, VOICES, set_of, side_of, strip_of, track_param_index, twin,
 };
 
 struct GrooveboxExtension;
@@ -129,6 +129,7 @@ impl GrooveboxStream {
                     "set" => set_of(track) as i64,
                     "twin" => twin(track) as i64,
                     "strip" => strip_of(track) as i64,
+                    "side" => side_of(track) as i64,
                     "params" => &params,
                 }
                 .to_variant()
@@ -875,6 +876,7 @@ impl GrooveboxStream {
             "cutoff" => state.cutoff,
             "fx" => state.fx,
             "fill" => state.fill,
+            "side" => state.side as i64,
             "peak" => state.peak,
             "frames_rendered" => state.frames_rendered as i64,
             "block_frames" => state.block_frames,

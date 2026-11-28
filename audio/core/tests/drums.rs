@@ -8,8 +8,8 @@ use groovebox_core::params::{
     BASS, CLAP, CYMBAL, HAT, KEYS, KICK, LEAD, OPEN_HAT, PERC, ROLL_RATES, SNARE, TOM,
 };
 use groovebox_core::{
-    Controls, DRUM_TRACKS, Engine, GlobalParam, Kind, MAX_NUDGE, MAX_REPEAT, Note, SET,
-    TRACK_TABLE, TRACKS, strip_of, twin,
+    Controls, DRUM_TRACKS, Engine, GlobalParam, Kind, MAX_NUDGE, MAX_REPEAT, Note, SET, SETS,
+    STRIPS, TRACK_TABLE, TRACKS, side_of, strip_of, twin,
 };
 
 const RATE: f32 = 48_000.0;
@@ -112,7 +112,7 @@ fn there_are_eight_drums_and_then_the_three_synths() {
             "lead"
         ]
     );
-    assert_eq!((SET, TRACKS, DRUM_TRACKS), (11, 22, 8));
+    assert_eq!((SET, SETS, TRACKS, DRUM_TRACKS), (11, 4, 44, 8));
     assert_eq!([KICK, SNARE, CLAP, HAT], [0, 1, 2, 3]);
     assert_eq!([OPEN_HAT, TOM, PERC, CYMBAL], [4, 5, 6, 7]);
     assert_eq!([BASS, KEYS, LEAD], [8, 9, 10]);
@@ -127,22 +127,36 @@ fn there_are_eight_drums_and_then_the_three_synths() {
     assert_eq!(TRACK_TABLE[HAT].chokes, Some("open_hat"));
     assert!(TRACK_TABLE[KICK].ducks);
     assert!(!TRACK_TABLE[TOM].ducks, "a tom is not a kick to the mix");
-    // The second set: the stage's second instrument of each kind, twins of
-    // the first.
-    for (index, track) in TRACK_TABLE[SET..].iter().enumerate() {
-        assert_eq!(track.id, format!("{}_2", TRACK_TABLE[index].id));
-        assert_eq!(track.kind, TRACK_TABLE[index].kind);
-        assert_eq!(twin(index), SET + index);
+    // The other sets: the stage's other instruments of each kind, twins of
+    // the first, named after it with the set's number.
+    for (index, track) in TRACK_TABLE.iter().enumerate().skip(SET) {
+        let first = &TRACK_TABLE[index % SET];
+        assert_eq!(track.id, format!("{}_{}", first.id, index / SET + 1));
+        assert_eq!(track.kind, first.kind);
+        assert_eq!(twin(index - SET), index);
+        assert_eq!(track.ducks, first.ducks);
     }
-    assert_eq!(TRACK_TABLE[SET + HAT].chokes, Some("open_hat_2"));
-    assert!(TRACK_TABLE[SET + KICK].ducks);
-    // Two of each on the mixer: the drums of a set share a strip.
-    assert_eq!(
-        (0..TRACKS).map(strip_of).collect::<Vec<usize>>(),
-        [
-            0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 1, 1, 1, 1, 1, 1, 1, 1, 3, 5, 7
-        ]
-    );
+    for set in 1..SETS {
+        let choked = format!("open_hat_{}", set + 1);
+        assert_eq!(TRACK_TABLE[set * SET + HAT].chokes, Some(choked.as_str()));
+    }
+    // A strip for each part of each set: the drums of a set share one.
+    for track in 0..TRACKS {
+        let part = match track % SET {
+            at if at < DRUM_TRACKS => "drums",
+            BASS => "bass",
+            KEYS => "keys",
+            _ => "lead",
+        };
+        assert_eq!(
+            STRIPS[strip_of(track)],
+            format!("{part}{}", track / SET + 1)
+        );
+    }
+    // The first and third sets are the stage's right side, the others its
+    // left.
+    let sides: Vec<usize> = (0..SETS).map(|set| side_of(set * SET)).collect();
+    assert_eq!(sides, [1, 0, 1, 0]);
 }
 
 #[test]
@@ -560,6 +574,8 @@ fn a_muted_track_is_silent_and_does_nothing_to_the_others() {
     let busy = |of_set: usize, change: &dyn Fn(&Controls)| {
         let controls = Arc::new(Controls::new());
         controls.set_global(GlobalParam::Swing, 0.3);
+        // The set's side of the stage is the one heard.
+        controls.set_global(GlobalParam::Side, side_of(of_set * SET) as f32);
         for track in of_set * SET..(of_set + 1) * SET {
             for step in (track % 3..16).step_by(2 + track % 3) {
                 let chance = if track % SET == HAT { 100 } else { 60 };
@@ -571,7 +587,7 @@ fn a_muted_track_is_silent_and_does_nothing_to_the_others() {
         controls.set_playing(true);
         render(&controls, RATE, 2 * BAR)
     };
-    let everything = [busy(0, &|_| {}), busy(1, &|_| {})];
+    let everything: Vec<Vec<f32>> = (0..SETS).map(|of_set| busy(of_set, &|_| {})).collect();
     for (track, info) in TRACK_TABLE.iter().enumerate() {
         let id = info.id;
         let of_set = track / SET;

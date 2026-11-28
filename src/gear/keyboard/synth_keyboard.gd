@@ -98,14 +98,19 @@ var _actions: Dictionary[StringName, Callable] = {}
 
 
 ## `plays` is the song player it plays: `Music` if none is given. `plays_part`
-## is the one part it plays (a synth track's id: `bass`, or the stage's
-## second one, `bass_2`), or empty for all of the song's own. One for the
-## stage (`slotted` false) has no slot for cartridges (they go into the
-## mixer) and is played live only: REC does nothing on it.
-func _init(plays: SongPlayer = null, plays_part: StringName = &"", slotted: bool = true) -> void:
+## is the one part it plays (a synth track's id: `bass`, or one of the
+## stage's others, `bass_2`, `keys_3`), or empty for all of the song's own.
+## Its slot takes cartridges of its part's kind, or of every kind in
+## `slot_takes` if that is given (the stage's second keyboard takes any
+## synth part); `slotted` false is no slot at all.
+func _init(
+	plays: SongPlayer = null,
+	plays_part: StringName = &"",
+	slotted: bool = true,
+	slot_takes: Array[StringName] = []
+) -> void:
 	super(plays)
 	fixed_part = plays_part
-	live_only = not slotted
 	writer = StepWriter.new(music)
 	writer.pager.tracks = playable_tracks
 	pages = KnobPages.new(music)
@@ -169,11 +174,13 @@ func _init(plays: SongPlayer = null, plays_part: StringName = &"", slotted: bool
 	if not slotted:
 		return
 	var parts: Array[StringName] = [Cartridge.BASS, Cartridge.KEYS, Cartridge.LEAD]
-	if not fixed_part.is_empty():
-		parts = [fixed_part]
+	if not slot_takes.is_empty():
+		parts = slot_takes
+	elif not fixed_part.is_empty():
+		parts = [music.song.tracks[track].part_id]
 	var made: GearSlot = GearSlot.new(parts)
 	made.into = func() -> int: return track
-	made.writes_as = func() -> StringName: return music.song.tracks[track].id
+	made.writes_as = func() -> StringName: return music.song.tracks[track].part_id
 	add_slot(made, self, KeyboardBody.SLOT_AT, body, KeyboardBody.SLOT_LEAN)
 
 

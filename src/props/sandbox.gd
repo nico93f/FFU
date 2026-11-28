@@ -160,6 +160,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		lift_off()
 	elif event.is_action_pressed(Controls.NEXT_SONG):
 		next_song()
+	elif event.is_action_pressed(Controls.SWITCH_SIDES):
+		# The stage's side heard, on the next bar line (again: called off).
+		# The party's: not from the studio.
+		if not _effects_kept_out():
+			Music.switch_side()
 	elif event.is_action_pressed(Controls.NEW_ALIEN):
 		new_alien()
 	elif event.is_action_pressed(Controls.NEW_CARTRIDGES):
@@ -284,16 +289,22 @@ func hint() -> String:
 		guests = "Y  no more aliens"
 	elif _guests_kept_out():
 		guests = "Y  no aliens in here"
-	if effects_kept_out.is_valid() and effects_kept_out.call(player.global_position):
+	var sides: String = "X  switch sides      "
+	if _effects_kept_out():
 		held = ""
+		sides = ""
 	var finds: String = "      C  cartridges" if cartridges != null else ""
 	return (
 		(
 			"T  new thing      %s%s      G  gravity: %s      %s\n"
-			+ "%sN  next song      `  pick a song      H  put everything back"
+			+ "%s%sN  next song      `  pick a song      H  put everything back"
 		)
-		% [guests, finds, pull, weight, held]
+		% [guests, finds, pull, weight, held, sides]
 	)
+
+
+func _effects_kept_out() -> bool:
+	return effects_kept_out.is_valid() and effects_kept_out.call(player.global_position)
 
 
 func _guests_kept_out() -> bool:

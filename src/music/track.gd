@@ -21,20 +21,26 @@ const SNARE: StringName = &"snare"
 const HAT: StringName = &"hat"
 ## Semitones from `home_pitch` to the top of the track's home register.
 const HOME_SPAN: int = 24
+## The sides of the stage, as the engine numbers them.
+const LEFT: int = 0
+const RIGHT: int = 1
 
 ## The engine's name for the track: `kick`, `snare`, `clap`, `hat`,
 ## `open_hat`, `tom`, `perc`, `cymbal`, `bass`, `keys`, `lead`, and for the
-## second set (the stage's second instrument of each kind) the same with
-## `_2`: `kick_2`, `bass_2`.
+## other sets (the stage's other instruments, iteration 7's packages C and
+## J) the same with the set's number: `kick_2`, `bass_3`, `keys_4`.
 var id: StringName
-## Which set of tracks it is in (0 the first, which every song plays; 1 the
-## stage's second instrument of each kind), the index of the same track in
-## the other set, and the stage mixer's strip it plays through (see
-## `Song.STRIPS`). What it is in a set, whichever, is `part_id`: the id of
-## its twin in the first set (`kick` for `kick_2`).
+## Which set of tracks it is in (0 the first, which every song plays and the
+## stage's right side; 1 the left side's; 2 and 3 the right's and the left's
+## second drum machine and second keyboard), the index of the same track in
+## the next set, the stage's strip it plays through (see `Song.strips()`),
+## and the side of the stage it is on (`LEFT`, `RIGHT`). What it is in a
+## set, whichever, is `part_id`: the id of its twin in the first set (`kick`
+## for `kick_2`).
 var set_index: int = 0
 var twin: int = -1
 var strip: int = -1
+var side: int = 1
 var part_id: StringName
 ## What to call it on a display: "KEYS", "OPEN HAT".
 var title: String
@@ -113,8 +119,11 @@ static func described(entry: Dictionary) -> Track:
 	track.set_index = entry.get("set", 0)
 	track.twin = entry.get("twin", -1)
 	track.strip = entry.get("strip", -1)
+	track.side = entry.get("side", RIGHT)
 	track.part_id = (
-		StringName(String(track.id).trim_suffix("_2")) if track.set_index > 0 else track.id
+		StringName(String(track.id).trim_suffix("_%d" % (track.set_index + 1)))
+		if track.set_index > 0
+		else track.id
 	)
 	return track
 
@@ -224,6 +233,7 @@ func copy() -> Track:
 	var made: Track = Track.new(id, title, kind, color, home_pitch)
 	made.chokes = chokes
 	made.set_index = set_index
+	made.side = side
 	made.twin = twin
 	made.strip = strip
 	made.part_id = part_id

@@ -200,8 +200,9 @@ pub(crate) enum LiveEvent {
     },
 }
 
-// A live event keeps its track in five bits.
-const _: () = assert!(TRACKS <= 32);
+// A live event keeps its track in eight bits, and a handover, the tracks
+// busy and the lanes held name tracks by the bits of one 64-bit word.
+const _: () = assert!(TRACKS <= 64);
 
 /// A handover names the song's parameters it brings in one word, so only
 /// the first this many of them can be handed over: every one that is a
@@ -212,9 +213,9 @@ const _: () = assert!(GlobalParam::Drums1Fader.index() < HANDED_GLOBALS);
 
 impl LiveEvent {
     /// Never zero, so zero can mean "nothing written here yet".
-    const VALID: u32 = 1 << 31;
+    const VALID: u64 = 1 << 63;
 
-    fn pack(self) -> u32 {
+    fn pack(self) -> u64 {
         let (kind, track, pitch, velocity, steps) = match self {
             LiveEvent::NoteOn {
                 track,
@@ -236,22 +237,21 @@ impl LiveEvent {
             } => (4, track, pitch, velocity, 0),
             LiveEvent::RollOff { track } => (5, track, 0, 0, 0),
         };
-        // Pitches are MIDI's, 0 to 127: seven bits, which leaves five for
-        // the track.
+        // Pitches are MIDI's, 0 to 127: seven bits; the track has eight.
         Self::VALID
-            | kind << 28
-            | (track as u32 & 0x1F) << 23
-            | (u32::from(pitch) & 0x7F) << 16
-            | u32::from(velocity) << 8
-            | u32::from(steps)
+            | (kind as u64) << 40
+            | (track as u64 & 0xFF) << 24
+            | (u64::from(pitch) & 0x7F) << 16
+            | u64::from(velocity) << 8
+            | u64::from(steps)
     }
 
-    fn unpack(packed: u32) -> LiveEvent {
-        let track = (packed >> 23 & 0x1F) as usize;
+    fn unpack(packed: u64) -> LiveEvent {
+        let track = (packed >> 24 & 0xFF) as usize;
         let pitch = (packed >> 16 & 0x7F) as u8;
         let velocity = (packed >> 8 & 0xFF) as u8;
         let steps = (packed & 0xFF) as u8;
-        match packed >> 28 & 0x7 {
+        match packed >> 40 & 0x7 {
             0 => LiveEvent::NoteOn {
                 track,
                 pitch,
@@ -326,6 +326,9 @@ pub struct Snapshot {
     pub fx: f32,
     /// Whether the step that is sounding is being played as a fill.
     pub fill: bool,
+    /// The side of the stage heard (`params::SIDES`: 0 the left, 1 the
+    /// right): a change of `side` is heard from the bar line it lands on.
+    pub side: usize,
     /// The loudest output sample since the previous snapshot, 0 to 1, held
     /// the same way.
     pub peak: f32,
@@ -442,7 +445,7 @@ pub struct Controls {
     handovers: [Slot; HANDOVERS],
     /// Tracks and song parameters that a handover on its way has claimed:
     /// their spare half is taken.
-    busy_tracks: AtomicU32,
+    busy_tracks: AtomicU64,
     busy_globals: AtomicU64,
 
     /// The clock this engine publishes for others to follow, claimed the
@@ -453,7 +456,7 @@ pub struct Controls {
     lead_offset: AtomicI64,
 
     // The live queue. Any thread may push; only the engine pops.
-    live: [AtomicU32; LIVE_QUEUE],
+    live: [AtomicU64; LIVE_QUEUE],
     live_head: AtomicU32,
     live_tail: AtomicU32,
 
@@ -476,6 +479,7 @@ pub struct Controls {
     cutoff: AtomicF32,
     fx: AtomicF32,
     fill: AtomicBool,
+    side: AtomicU8,
     peak: HeldPeak,
     frames_rendered: AtomicU64,
     block_frames: AtomicU32,
@@ -492,7 +496,7 @@ pub struct Controls {
     /// theirs held, a bit each. Played, never handed over: kept once.
     lanes: [[[AtomicU64; NOTES_PER_STEP]; MAX_STEPS]; TRACKS],
     lane_lengths: [AtomicU8; TRACKS],
-    lanes_held: AtomicU32,
+    lanes_held: AtomicU64,
 }
 
 impl Drop for Controls {
@@ -549,12 +553,12 @@ impl Controls {
             seed: AtomicU32::new(DEFAULT_SEED),
             sections: Shared::new(),
             handovers: std::array::from_fn(|_| Slot::new()),
-            busy_tracks: AtomicU32::new(0),
+            busy_tracks: AtomicU64::new(0),
             busy_globals: AtomicU64::new(0),
             clock: AtomicU64::new(0),
             leader: AtomicU64::new(0),
             lead_offset: AtomicI64::new(0),
-            live: std::array::from_fn(|_| AtomicU32::new(0)),
+            live: std::array::from_fn(|_| AtomicU64::new(0)),
             live_head: AtomicU32::new(0),
             live_tail: AtomicU32::new(0),
             step: AtomicI32::new(NO_STEP),
@@ -572,6 +576,7 @@ impl Controls {
             cutoff: AtomicF32::new(GlobalParam::Cutoff.spec().default),
             fx: AtomicF32::new(0.0),
             fill: AtomicBool::new(false),
+            side: AtomicU8::new(crate::params::RIGHT as u8),
             peak: HeldPeak::new(),
             frames_rendered: AtomicU64::new(0),
             block_frames: AtomicU32::new(0),
@@ -583,7 +588,7 @@ impl Controls {
                 std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(EMPTY_SLOT)))
             }),
             lane_lengths: std::array::from_fn(|_| AtomicU8::new(SONG_LENGTH as u8)),
-            lanes_held: AtomicU32::new(0),
+            lanes_held: AtomicU64::new(0),
         }
     }
 
@@ -968,7 +973,7 @@ impl Controls {
     /// to their end either way. Unknown tracks are ignored.
     pub fn hold_lane(&self, track: usize, held: bool) {
         if track < TRACKS {
-            let bit = 1 << track;
+            let bit = 1_u64 << track;
             if held {
                 self.lanes_held.fetch_or(bit, ORDER);
             } else {
@@ -978,7 +983,7 @@ impl Controls {
     }
 
     pub fn is_lane_held(&self, track: usize) -> bool {
-        track < TRACKS && self.lanes_held.load(ORDER) & (1 << track) != 0
+        track < TRACKS && self.lanes_held.load(ORDER) & (1_u64 << track) != 0
     }
 
     /// The length of a track's lane if it is held: [`SONG_LENGTH`] for the
@@ -1207,7 +1212,7 @@ impl Controls {
         if track >= TRACKS {
             return false;
         }
-        let bit = 1 << track;
+        let bit = 1_u64 << track;
         let mine = slot.tracks.load(ORDER) & bit != 0;
         if !mine && self.busy_tracks.fetch_or(bit, Ordering::AcqRel) & bit != 0 {
             return false;
@@ -1254,7 +1259,7 @@ impl Controls {
         track < TRACKS
             && self
                 .filling(id)
-                .is_some_and(|slot| slot.tracks.load(ORDER) & 1 << track != 0)
+                .is_some_and(|slot| slot.tracks.load(ORDER) & 1_u64 << track != 0)
     }
 
     /// Sets one of the song's parameters on the bar line too: `tempo` and
@@ -1360,7 +1365,7 @@ impl Controls {
         }
         let tracks = slot.tracks.load(ORDER);
         let globals = slot.globals.load(ORDER);
-        for track in bits(u64::from(tracks), TRACKS) {
+        for track in bits(tracks, TRACKS) {
             // What it brought becomes the section's own pattern; the engine
             // plays the spare until it is all there.
             let section = usize::from(self.spare_section[track].load(Ordering::Acquire));
@@ -1412,7 +1417,7 @@ impl Controls {
         true
     }
 
-    fn free(&self, tracks: u32, globals: u64) {
+    fn free(&self, tracks: u64, globals: u64) {
         self.busy_tracks.fetch_and(!tracks, Ordering::AcqRel);
         self.busy_globals.fetch_and(!globals, Ordering::AcqRel);
     }
@@ -1454,7 +1459,7 @@ impl Controls {
             }
             None => handover.section.load(ORDER),
         };
-        for track in bits(u64::from(handover.tracks.load(ORDER)), TRACKS) {
+        for track in bits(handover.tracks.load(ORDER), TRACKS) {
             self.spare_section[track].store(section, Ordering::Release);
         }
         true
@@ -1470,7 +1475,7 @@ impl Controls {
         let tracks = handover.tracks.load(ORDER);
         let globals = handover.globals.load(ORDER);
         if handover.is(taken, Stage::Read) {
-            for track in bits(u64::from(tracks), TRACKS) {
+            for track in bits(tracks, TRACKS) {
                 self.play_params[track].store(1 - self.write[track].load(ORDER), ORDER);
             }
             for param in bits(globals, HANDED_GLOBALS) {
@@ -1482,7 +1487,7 @@ impl Controls {
             }
         }
         // Called off: back to what played before it.
-        for track in bits(u64::from(tracks), TRACKS) {
+        for track in bits(tracks, TRACKS) {
             self.spare_section[track].store(NO_SECTION, Ordering::Release);
             self.play_params[track].store(self.write[track].load(ORDER), ORDER);
         }
@@ -1496,7 +1501,7 @@ impl Controls {
     }
 
     /// The tracks and song parameters a handover brings.
-    pub(crate) fn handover_tracks(&self, slot: usize) -> u32 {
+    pub(crate) fn handover_tracks(&self, slot: usize) -> u64 {
         self.handovers[slot].tracks.load(ORDER)
     }
 
@@ -1670,6 +1675,7 @@ impl Controls {
             cutoff: self.cutoff.get(),
             fx: self.fx.get(),
             fill: self.fill.load(ORDER),
+            side: usize::from(self.side.load(ORDER)),
             peak: self.peak.take(),
             frames_rendered: self.frames_rendered.load(ORDER),
             block_frames: self.block_frames.load(ORDER),
@@ -1729,6 +1735,7 @@ impl Controls {
         self.cutoff.set(state.cutoff);
         self.fx.set(state.fx);
         self.fill.store(state.fill, ORDER);
+        self.side.store(state.side as u8, ORDER);
         self.peak.write(state.peak);
         self.frames_rendered.fetch_add(state.frames, ORDER);
         self.block_frames
@@ -1784,6 +1791,7 @@ pub(crate) struct Published {
     pub cutoff: f32,
     pub fx: f32,
     pub fill: bool,
+    pub side: usize,
     pub peak: f32,
     pub frames: u64,
     /// Which wavetable each track plays and where in it, if any, and where

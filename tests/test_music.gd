@@ -7,20 +7,17 @@ extends MusicCase
 ## Keep this the first test here: it looks at the song the game started with,
 ## before any other test loads its own. (Each test file runs in a process of
 ## its own, so no other file comes before it: see `tools/test.sh`.)
-func test_the_game_boots_into_neon_coast() -> void:
-	eq(
-		Music.DEFAULT_SONG,
-		"res://factory/categories/synthwave/songs/neon-coast/song.json",
-		"the song the game starts with: Neon coast, read where the factory keeps it"
-	)
-	var made: Song = SongList.song_at(Music.DEFAULT_SONG)
-	check(made != null, "it exists")
+func test_the_game_boots_silent() -> void:
+	eq(Music.first_song, SongPlayer.SILENT_SONG, "the party starts silent (iteration 7, J)")
+	var made: Song = SongList.song_at(SongPlayer.SILENT_SONG)
+	check(made != null, "the silent song exists")
 	if made == null:
 		return
-	eq(made.name, "Neon coast", "called by its title")
 	eq(Music.song.to_json(), made.to_json(), "it is the song that is loaded")
-	check(Music.playing, "and it is playing")
+	check(Music.song.tracks.all(func(track: Track) -> bool: return track.is_empty()), "no notes")
+	check(Music.playing, "and it is playing, waiting for the first cartridge")
 	check(await _until(func() -> bool: return Music.step > 0), "the playhead moves")
+	check(SongList.song_at(Music.DEFAULT_SONG) != null, "Neon coast is still there to load")
 
 
 func test_without_neon_coast_the_game_boots_into_the_techno_song() -> void:

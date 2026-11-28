@@ -72,6 +72,10 @@ const PUT_BACK: StringName = &"put_back"
 ## and the next song in the folder of songs.
 const LIFT_OFF: StringName = &"lift_off"
 const NEXT_SONG: StringName = &"next_song"
+## On foot: switch the stage's side heard, on the next bar line (iteration
+## 7, package J; for now, until the party's laptop has it as package K's
+## DAW).
+const SWITCH_SIDES: StringName = &"switch_sides"
 ## Anywhere (on foot, seated, at any instrument): the list of songs over the
 ## game, to load one into the party (`SongPicker`).
 const SONG_LIST: StringName = &"song_list"
@@ -183,6 +187,9 @@ func _enter_tree() -> void:
 	# L and N are an instrument's keys only at that instrument.
 	_bind(LIFT_OFF, [KEY_L])
 	_bind(NEXT_SONG, [KEY_N])
+	# X: on foot nothing else has it (at an instrument it is an octave up,
+	# and the instrument sees keys first).
+	_bind(SWITCH_SIDES, [KEY_X])
 	# The key left of 1 (backquote on most keyboards): no instrument, the
 	# booth, the sandbox nor the laptop's number row uses it.
 	_bind(SONG_LIST, [KEY_QUOTELEFT])

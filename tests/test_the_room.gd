@@ -1,6 +1,6 @@
 extends GearCase
 ## The hall (iteration 8's layout): the DJ stand and its three ramps, the
-## gear on the stand round the mixer's place, and the guests and things
+## gear on the stand either side of the laptop, and the guests and things
 ## around it. In the game itself, with the crowd it starts with (from a
 ## fixed seed), and the keys a person would press. The player is steered by
 ## turning the camera and holding forward, as a person does.
@@ -11,9 +11,10 @@ const WALK_FRAMES: int = 900
 ## Walking speed that counts as not held up by anything.
 const FULL_PACE: float = Player.WALK_SPEED * 0.85
 const SETTLE_FRAMES: int = 1500
-## How far out from the middle the gap between the inner and the outer
-## instruments of a row is, where the walks go through.
-const GAP_X: float = 6.0
+## How far out from the middle the gap between the inner and the middle
+## instruments of a side is (the drum machine and the keys, the bass and the
+## lead: iteration 7, package J), where the walks go through.
+const GAP_X: float = 4.45
 
 var _player: Player
 var _crowd: Crowd

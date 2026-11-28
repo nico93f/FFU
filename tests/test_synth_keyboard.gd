@@ -26,7 +26,7 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 
 	# Walk up to it from behind, where its player stands, from out of reach
 	# on the stand: the camera turned to it, as a person turns it. (From the
-	# side away from the booth, which is in reach behind the mixer.)
+	# side away from the booth.)
 	_main.player.global_position = _keyboard.global_transform * Vector3(1.3, 0.0, 2.7)
 	_main.rig.yaw = _keyboard.global_rotation.y
 	await get_tree().process_frame
@@ -266,7 +266,7 @@ func test_the_chord_button_gives_a_seventh_chord_from_the_key() -> void:
 
 func test_a_note_played_while_recording_is_written() -> void:
 	await _start()
-	# On the stage it is played live only (`test_the_mixer.gd`); the same
+	# On the stage it is played live only (`test_the_stage.gd`); the same
 	# keyboard records in the studio.
 	_keyboard.live_only = false
 	Music.set_param("tempo", 240.0)

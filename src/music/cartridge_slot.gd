@@ -26,9 +26,9 @@ class Staging:
 
 ## The music this slot pours into and captures from.
 var music: MusicPlayer
-## The set of tracks it pours into (`Track.set_index`): the first, which every
-## song plays, or the stage's second instrument of each kind (`kick_2`...,
-## `bass_2`...).
+## The set of tracks it pours into and captures from (`Track.set_index`):
+## the first, which every song plays, or another set of the stage's
+## instruments (`kick_2`..., `bass_3`...).
 var into_set: int = 0
 ## Whether a drum cartridge brings its tempo, swing, fill length and roll
 ## rate with it (and the kit's label). On the stage's mixer it does not: the
@@ -220,7 +220,7 @@ func capture(
 	cartridge.genre = genre
 	var tracks: Array[int] = []
 	if kind == Cartridge.DRUMS:
-		tracks = song.drum_tracks()
+		tracks = song.drum_tracks(into_set)
 		cartridge.kit = song.kit
 		for param: String in Cartridge.DRUM_SONG_PARAMS:
 			cartridge.song_params[param] = music.get_param(param)
@@ -234,7 +234,7 @@ func capture(
 		cartridge.key = SongKey.new(song.key.root, song.key.scale)
 	cartridge.bars = _loop_bars(tracks)
 	for track: int in tracks:
-		var id: StringName = song.tracks[track].id if kind == Cartridge.DRUMS else kind
+		var id: StringName = song.tracks[track].part_id if kind == Cartridge.DRUMS else kind
 		cartridge.parts[id] = _capture_part(track, cartridge.steps())
 	return cartridge
 
@@ -252,7 +252,9 @@ func _targets(cartridge: Cartridge, into: int) -> Dictionary[int, StringName]:
 		for track: int in song.drum_tracks(into_set):
 			found[track] = song.tracks[track].part_id
 		return found
-	var own: StringName = cartridge.kind if into_set == 0 else StringName("%s_2" % cartridge.kind)
+	var own: StringName = cartridge.kind
+	if into_set > 0:
+		own = StringName("%s_%d" % [cartridge.kind, into_set + 1])
 	var track: int = into if into >= 0 else song.track_index(own)
 	if track >= 0 and track < song.tracks.size() and not song.tracks[track].is_drum():
 		found[track] = cartridge.kind

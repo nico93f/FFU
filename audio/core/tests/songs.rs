@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use groovebox_core::params::{mix, track_default};
 use groovebox_core::song::{Kit, Patch, Song};
-use groovebox_core::{Controls, DRUM_TRACKS, Engine, GlobalParam, Kind, Note, TRACK_TABLE, TRACKS};
+use groovebox_core::{
+    Controls, DRUM_TRACKS, Engine, GlobalParam, Kind, Note, SETS, TRACK_TABLE, TRACKS,
+};
 
 const RATE: f32 = 48_000.0;
 
@@ -221,8 +223,8 @@ fn each_track_starts_with_the_sound_of_a_patch() {
         "synth/dusty-keys.json",
         "synth/bright-pluck.json",
     ];
-    assert_eq!(starting.len() * 2, TRACKS);
-    // Both sets: the second set's tracks start as their twins in the first.
+    assert_eq!(starting.len() * SETS, TRACKS);
+    // Every set: the other sets' tracks start as their twins in the first.
     for (track, file) in starting.iter().cycle().take(TRACKS).enumerate() {
         let patch = Patch::parse(&read(&project().join("patches").join(file))).unwrap();
         assert_eq!(patch.kind, TRACK_TABLE[track].kind, "{file}");

@@ -401,11 +401,79 @@ Not while what went in is still pouring (WRITE does nothing until it has landed)
 
 Added 2026-11-27 from the user's playtest of C: "I find the 2 tracks per instrument in the mixer very confusing ... let's get rid of that, 1 cartridge slot per track. But I found the live instrument super useful and I found the instrument being a reference to the cartridge that you can live edit is also super cool." "The rack as is is basically an inconvinience, and extra step making the fun less fun. Cartridges should always go to an instrument. In the stage we have 2 sets of instruments, so on the left side we have one of each, in the right side we have one of each. In the center you have the the laptop." The loop: "1) start with a silent room 2) go to studio pick a cartridge and go to the stage 3) go to the right side and put in an instrument it start playing, because by default right side is playing and all tracks are unmuted and ready to play 4) you go back and forth from the studio and fill all instrument your section now have 4 tracks and you can use the laptop at any point to control tracks, S, M, F, track volume etc all from the DAW 5) use same or other cartridges to build the left side of the instruments, and at any point use the daw to switch sections with a manual fx in the middle". And: "some basic level changes to show very clearly what side is playing at that moment ... for now just higfhlighting with lighting or whategver"; "keep some extra instruments in each side tho, an extra drum machine and an extra keyboard, that's it for now"; the game starts silent, with the launcher able to start silent or with a song for showing people; full songs from the list play as demos.
 
-- [ ] The mixer device and the racks are gone from the stage. Each stage instrument has its cartridge slot again (one slot, one track); a cartridge slammed in plays from the next bar on that instrument's track, and the instrument shows it and can change its line live.
-- [ ] Two sides: left and right, each with a drum machine, a bass, keys and lead keyboard, an extra drum machine and an extra keyboard, each instrument its own track(s). Both sides play in time all along; one side is heard. The right side is heard by default.
-- [ ] SWITCH changes the side heard on the next bar line (from the laptop: package K gives it its DAW; until then a key at the laptop). The side heard is unmistakable: lit up (lights, floor, glow), the other dimmed.
-- [ ] Every track's level, mute, solo, filter and sends reachable for package K's DAW (the strips C built may be reused per instrument).
-- [ ] The game starts silent; `tools/launch.py` offers starting silent or with any song of the list. A song loaded from the list plays as a demo on one side.
+- [x] The mixer device and the racks are gone from the stage. Each stage instrument has its cartridge slot again (one slot, one track); a cartridge slammed in plays from the next bar on that instrument's track, and the instrument shows it and can change its line live.
+- [x] Two sides: left and right, each with a drum machine, a bass, keys and lead keyboard, an extra drum machine and an extra keyboard, each instrument its own track(s). Both sides play in time all along; one side is heard. The right side is heard by default.
+- [x] SWITCH changes the side heard on the next bar line (from the laptop: package K gives it its DAW; until then a key at the laptop). The side heard is unmistakable: lit up (lights, floor, glow), the other dimmed.
+- [x] Every track's level, mute, solo, filter and sends reachable for package K's DAW (the strips C built may be reused per instrument).
+- [x] The game starts silent; `tools/launch.py` offers starting silent or with any song of the list. A song loaded from the list plays as a demo on one side.
+
+#### As built by package J
+
+The mixer (`src/gear/mixer/`, `MixerRacks`, the corner box's rack lines, `tests/test_the_mixer.gd`) is gone. The stand has two sides of six instruments with the laptop between them; every instrument has its slot again and its own track(s); both sides play in time all along and one is heard, switched on the next bar line, the side heard lit up and the other dimmed. The game starts silent. Checked through the real game (`tests/test_the_stage.gd`, six tests), four Rust tests of the sides (`audio/core/tests/sides.rs`), 22 renders compared byte for byte with the renderer from before, and screenshots; nobody has played or heard it.
+
+**The layout** (`PartyRoom.RIGHT_PLACES`, `place(part, side)`; the right side is +X, on the right of whoever comes up from the studio, and the left is its mirror). Each side, out from the middle, in three columns at x 3.0, 5.8 and 8.6: in the front row (z -17.5) the drum machine, the keys keyboard and the second keyboard (SYNTH); in the back row (z -21) the bass keyboard, the lead keyboard and the second drum machine (DRUMS 2). The laptop stands at the top of the middle ramp where the mixer was (`LAPTOP_POSITION`, turned to the crowd like the instruments), the booth in the middle of the back row, the rack where it was at the back left. A metre or more between neighbours (gaps at x ±4.45 and ±7.2), the walkway between the rows and the side ramps as they were.
+
+| Side | Instrument (the tools' name) | Tracks | Its strip (the DAW's id) |
+|---|---|---|---|
+| right | drum machine (`drums`) | `kick` ... `cymbal` (the first set: every song's) | `drums1` |
+| | bass keyboard (`bass_keyboard`) | `bass` | `bass1` |
+| | keys keyboard (`keyboard`) | `keys` | `keys1` |
+| | lead keyboard (`lead_keyboard`) | `lead` | `lead1` |
+| | second drum machine (`drums_3`) | `kick_3` ... `cymbal_3` | `drums3` |
+| | second keyboard (`synth`) | `keys_3` | `keys3` |
+| left | the same: `drums_2`, `bass_keyboard_2`, `keyboard_2`, `lead_keyboard_2`, `drums_4`, `synth_2` | the second set, and the fourth's drums and `keys_4` | `drums2`, `bass2`, `keys2`, `lead2`, `drums4`, `keys4` |
+
+**The second keyboard** plays a track of its own (the third or fourth set's keys track, the electric piano to begin with) and takes **any synth cartridge**, bass, keys or lead: its sound comes with the cartridge. The other keyboards take their own part's.
+
+**The tracks.** The engine has four sets of eleven tracks (44: `SETS` 4 in `params.rs`, a line a track; `kick_3`, `keys_4`...; `twin` is the same track in the next set, `side_of` the side: the first and third sets the right, the second and fourth the left). A track that never plays a note is not worked out (C's `Channel.pristine`), so every song plays and sounds as before: 22 renders (every song in `songs/`, `tests/data/`, a third of the factory's, a fill, a kit, the held effect, the laptop's slowdown, gate, crush, freeze and spin-back) are byte for byte the renderer's before this package. The bass and lead of the third and fourth sets have no instrument; they cost nothing. The masks that named tracks in 32 bits (a handover's tracks, the tracks busy, the lanes held, a live event's track) are 64 bits now.
+
+**Both sides play, one is heard** (`side`, a played global, `["left", "right"]`, the right by default; `side_lands`, `["bar", "now"]`). The engine multiplies each track by its side's gain: 1 for the side heard, 0 for the other, crossing in 2 ms (96 samples) on the bar line, so a held chord does not click; at rest the side heard is multiplied by exactly 1. A change of `side` lands on the first bar line whose step the engine has not read (as a handover does), at once with `side_lands` "now" or while stopped; asked back before it lands it is called off. The side not heard keeps playing and is reported (its levels before the side), and its kick does not duck. The engine publishes the side heard (`get_state()["side"]`). `Music` zeroes the side not heard in `level`, `track_level` and `voices`' choice of loudest, so the room, the crowd's energy and the instruments' lights follow the side heard; `track_loudness(index)` is how loud any track plays, heard or not.
+
+**Slots.** Each stage instrument's slot (`GearSlot`) pours into its own tracks on the next bar line (A's handover): a drum machine's into its set (`into_set`, new), a keyboard's into its track. The instrument shows it (its pads, keys and lights follow its track) and its line is changed live on it (REC does nothing: `live_only`; not written into the cartridge). On the stage (`Main._set_up_stage`): H leaves what is in the slots (`keeps`); taken out by hand a track goes quiet at once (`quiets`, new); a drum cartridge brings its tempo and swing only while no stage drum machine has a note or one on its way (`brings_time`, new; `Stage.drums_silent`), so the first drums set the party's time and later ones play at it. WRITE works as in the studio (it saves what the instrument plays now: a found cartridge as "..., mine").
+
+**The switch and the lights.** For now SWITCH is **X on foot** (`Controls.SWITCH_SIDES`, in the sandbox's hints: "X  switch sides"; not in the studio), and `Music.switch_side()` for package K's laptop: the next bar line, again before it lands calls it off, `switch_side(true)` at once. `StageSides` (`room.sides`) lights each side: a warm spot over each of its instruments (6.5 heard, 0.6 dimmed), a frame and a glowing floor round its six places on the stand, and a wall of light high on the back wall behind it with its name, LEFT or RIGHT, in its colour (the right pink, the left cyan); the side heard is lit up, the other dimmed to a glow; a switch on its way makes the coming side blink on the beat, and landing it flashes up. The corner box (`SongStatus`) says "RIGHT SIDE PLAYING   bar 2 of 4", "left side: 3 instruments      X  switch sides" (or "LEFT SIDE COMES IN ON THE NEXT BAR") and "right side: 4 instruments"; before anything plays, "RIGHT SIDE PLAYING   silent" and "the party waits for the first cartridge". A song of sections from the list shows its sections as before.
+
+**What K can drive** (`Music`, the party's; `Stage` behind it, `Music.stage`):
+
+```
+Music.stage_tracks()          # 12 dictionaries, left side first: id ("drums1"), side (0 left, 1 right),
+                              # kind (drums, bass, keys, lead, synth), name ("DRUMS", "DRUMS 2", "BASS",
+                              # "KEYS", "LEAD", "SYNTH"), gear ("drums_3"), has_cartridge, cartridge
+Music.set_stage_level(id, 0.8);  Music.stage_level(id)          # the fader, 0..1 (the gain is its square)
+Music.set_stage_mute(id, true);  Music.stage_muted(id)
+Music.set_stage_solo(id, true);  Music.stage_soloed(id)         # within its side
+Music.set_stage_filter(id, -0.5)                                # -1 low-pass closed, 0 open, 1 high-pass
+Music.set_stage_send(id, &"echo", 0.3)                          # &"echo" or &"space" (the reverb)
+Music.stage_meter(id)                                           # 0..1 on -48 dB..0, heard or not
+Music.side_heard()                                              # 0 left, 1 right, as heard
+Music.switch_side(at_once = false);  Music.switch_waiting()
+Music.hear_side(side)                                           # at once (a demo song: the right)
+signal side_switched(side);  signal stage_changed()             # a cartridge in, out or poured; a strip
+```
+
+Mute and solo are kept in `Stage` and given to the strips' `_mute` (a strip is silent while muted or while another of its side is soloed). The strips are C's, now one for each part of each set: 16 of five parameters (`drums1_fader` ... `lead4_space`, `Song.strips()`), played, not saved, kept through a new song; `Main` puts them back to rest and the right side heard when it sets the stage up and when it leaves the tree. The track's own `level`, `mute` and sends are still there too (`Music.set_param(name, value, track)`).
+
+**Silent start, and the launcher.** The party's first song is `SongPlayer.SILENT_SONG` (`songs/empty.json`, playing: the party waits for the first cartridge); `--song=res://...` on the command line starts it with that song instead. `tools/launch.py` has a line "The party starts": silence, or any song of the list (the shipped ones and the factory's but thrown ones, 28 today), and a preset "Show it off: Neon coast". `tools/launch.py --print` with the defaults prints `tools/play.sh`; with Neon coast chosen, `tools/play.sh --song=res://factory/categories/synthwave/songs/neon-coast/song.json`. A song loaded from the list (the picker, N, the booth) plays as a demo on the right side's tracks (the first set, as songs always did), which is heard at once; every stage cartridge is knocked out of its instrument (the song replaced what they played).
+
+**The tools.** In `res://dev/rave.tscn`: `--arg rave-stage=demo` fills four instruments on the right and three on the left with found cartridges (`right`: the right's only), `--arg rave-switch=FRAME` switches the side heard, `--arg rave-view=sides|right|left`, and places `keys`, `drums`, `synth`, `lead`, `bass`, `drums_3`, `left_keys`, `left_drums`, `laptop` (behind it, at the top of the middle ramp). `--input 60:switch_sides` is X.
+
+**Decisions the user might overturn.**
+
+- **The right side is +X**, the right of someone coming from the studio; standing at the instruments facing the crowd it is on the player's left.
+- **The layout**: drum machines nearest the laptop, keys and the second keyboard out along the front, bass, lead and the second drum machine behind.
+- **The second keyboard takes any synth cartridge** and plays it on a keys track of its own.
+- **Four sets of tracks in one engine** (44), not two engines: the laptop's effects, the sections and the master stay one engine's (C's reasons); the two unused synth tracks of the third and fourth sets cost nothing.
+- **A 2 ms crossfade on the bar line** between the sides; the side not heard is silent, not quieter.
+- **The side not heard does not light the room or its instruments** (they still show their steps); its meters (`stage_meter`) move.
+- **X on foot is SWITCH until K**: no key at the laptop, which is K's.
+- **Taken out, a stage track goes quiet at once**; a cartridge knocked out by another keeps playing until the new one lands.
+- **The first drums set the time**: a drum cartridge brings its tempo and swing only while no stage drums play.
+- **A song from the list knocks the stage's cartridges out** and is heard on the right at once.
+- **The silent start plays the empty song** (the transport runs), so the first cartridge lands on a bar line, at the empty song's 100 BPM until drums bring theirs.
+
+**Edits outside the territory.** `src/props/sandbox.gd` and `src/core/controls.gd` (the X key, as the lead asked); `src/music/track.gd` and `cartridge_slot.gd` (sides, the part of any set); `src/gear/keyboard/synth_keyboard.gd` and `drums/drum_machine.gd` (the slot's kinds and set; `slotted` no longer means live only); `dev/rave.gd`; tests changed for the layout and the four sets: `test_the_playground.gd` (twelve places, the run to the right side's keys), `test_the_room.gd` (the gap the walks go through), `test_the_laptop.gd` (the laptop at the centre), `test_slamming_cartridges.gd` (the stage's keyboards have slots), `test_music.gd` (the game boots silent), `test_song.gd`, `test_audio_engine.gd`; the engine's own tests for four sets and sides (`drums.rs`, `mixer.rs`, `offline.rs`, `songs.rs`, `params.rs`).
+
+**What nobody has verified.** Nobody has played or heard it: whether the crossfade is clean by ear (2 ms; checked as the largest jump between samples), whether the two sides read from the floor through the fog and the crowd (from stills: the walls of light and the floors read; the dimmed side's instruments are dark), whether the dimmed spots are too dark to play the other side by, whether the corner box's lines are enough. Building on the left while a song of sections from the list plays fills only the section playing (A's handover lands into the section playing): a song of sections is a demo; building starts from silence or the Empty song. The walks in `CLAUDE.md` traced from `apron` before this package need retracing.
 
 ### K. The laptop as a DAW (after J)
 

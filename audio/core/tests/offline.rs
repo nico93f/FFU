@@ -6,7 +6,7 @@ use std::sync::Arc;
 use groovebox_core::params::{BASS, HAT, KEYS, KICK, LEAD, SNARE, track_default};
 use groovebox_core::{
     Controls, Curve, Engine, GlobalParam, MAX_STEPS, NOTES_PER_STEP, Note, STEPS_PER_BEAT, STRIPS,
-    TRACK_TABLE, TRACKS, VOICES, strip_param,
+    TRACK_TABLE, TRACKS, VOICES, side_of, strip_param,
 };
 
 const STEPS: usize = 16;
@@ -606,6 +606,8 @@ fn velocity_sets_how_loud_a_hit_is() {
     const RATE: f32 = 48_000.0;
     let loudness = |track: usize, velocity: u8, vel_amp: f32| {
         let controls = Arc::new(Controls::new());
+        // The track's side of the stage is heard.
+        controls.set_global(GlobalParam::Side, side_of(track) as f32);
         set(&controls, track, "vel_amp", vel_amp);
         controls.set_step_notes(track, 0, &[Note::new(45, velocity, 2)]);
         controls.set_playing(true);
@@ -805,6 +807,7 @@ fn every_track_sounds_with_its_default_parameters() {
     const RATE: f32 = 48_000.0;
     for (track, info) in TRACK_TABLE.iter().enumerate() {
         let controls = Arc::new(Controls::new());
+        controls.set_global(GlobalParam::Side, side_of(track) as f32);
         controls.set_step_notes(track, 0, &[Note::new(48, 100, 4)]);
         controls.set_playing(true);
         let samples = render(&controls, RATE, 12_000);
@@ -1783,6 +1786,9 @@ fn output_stays_finite_and_in_range_with_everything_turned_up() {
             controls.set_global(GlobalParam::ALL[strip_param(strip, 0)], 1.0);
             controls.set_global(GlobalParam::ALL[strip_param(strip, 1)], 0.0);
         }
+        // And the right side of the stage is heard, which the full pattern
+        // plays.
+        controls.set_global(GlobalParam::Side, 1.0);
         if extreme == "min" {
             // Everything at its minimum is silence; bring the faders up to
             // hear the rest of the minimums.

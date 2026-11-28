@@ -11,7 +11,7 @@ extends Node
 ## - `rave-view=NAME`: a camera of its own instead of the player's: `top`
 ##   (down the hall from over the studio's door), `corner` (the hall from a
 ##   corner),
-##   `booth` (what the mixer's place sees: the crowd's faces), `floor` (low,
+##   `booth` (what the laptop's place sees: the crowd's faces), `floor` (low,
 ##   among them), `side` (across the floor from beside it), `stand` (the DJ
 ##   stand from the dance floor), `plan` (straight down from far above, the
 ##   whole building, the stand at the top and the studio at the bottom, the ceilings
@@ -19,7 +19,8 @@ extends Node
 ##   sofa), `window` (the studio's front from the hall), `lobby` (the lobby
 ##   from its far corner, looking at its door), `lobbydoor` (the lobby's door
 ##   from the hall), `run` (down the hall from the studio's door to the
-##   stand), `rack`, `rackfloor`.
+##   stand), `rack`, `rackfloor`, `sides` (the whole stage from over the
+##   crowd), `right`, `left` (each side from the floor in front of it).
 ## - `rave-camera=X,Y,Z,X,Y,Z`: a camera at the first point looking at the
 ##   second.
 ## - `rave-fov=DEGREES`: that camera's lens.
@@ -48,9 +49,10 @@ extends Node
 ##   the shelf of cartridges), `lobby`, `lobbydoor` (in the hall facing the
 ##   lobby's door), `floor` (in the thick of the dance floor), `foot` (by the
 ##   middle ramp's foot), `apron` (at its top), `stand` (on the stand's front,
-##   looking out over the crowd), `mixer`, and where the player of each piece
-##   of gear stands (`keys`, `drums`, `lead`, `bass`, `booth`, `laptop`,
-##   `rack`): see `PLACES`.
+##   looking out over the crowd), and where the player of each piece of gear
+##   stands (`keys`, `drums`, `synth`, `lead`, `bass`, `drums_3` on the
+##   stage's right side, `left_keys`, `left_drums` on its left, `booth`,
+##   `laptop`, `rack`): see `PLACES`.
 ## - `rave-list`: write every alien's number, seed, height, weight, spot and
 ##   dance to `.shots/rave_list.txt`.
 ## - `rave-lift=FRAME` (and `:BARS`): the low-gravity moment starts at that
@@ -100,8 +102,10 @@ extends Node
 ##   `tools/render.sh`). `rave-cartridges=no-new-keyboards` takes the
 ##   party's bass and lead keyboards away, `rave-cartridges=no-slots` hides
 ##   every slot: for measuring what those cost.
-## - `rave-mixer=demo`: the stage's mixer holds found cartridges in both
-##   racks (`Mixer.fill_demo`); `rave-switch=FRAME` presses its SWITCH then.
+## - `rave-stage=demo`: the stage's instruments hold found cartridges, four
+##   on the right side and three on the left (`rave-stage=right` the right
+##   side's only); `rave-switch=FRAME` switches the side heard then
+##   (`Music.switch_side`, landing on the next bar line: `--realtime`).
 ## - `rave-rack=demo`: the rack holds a small song of found cartridges
 ##   (`Rack.fill_demo`); `rave-rack=play` holds it and plays it from the top;
 ##   `rave-rack=play:3` from section 4; `rave-rack=none` takes the rack away
@@ -152,9 +156,9 @@ const VIEWS: Dictionary[String, Array] = {
 	"run": [Vector3(0.0, 3.0, 12.2), Vector3(0.0, 1.2, -14.0)],
 	"rack": [Vector3(-8.6, 2.9, -19.2), Vector3(-9.9, 2.75, -23.5)],
 	"rackfloor": [Vector3(-3.0, 2.3, -9.0), Vector3(-9.9, 3.1, -23.5)],
-	"mixer": [Vector3(0.0, 2.6, -8.0), Vector3(0.0, 2.7, -17.6)],
-	"desk": [Vector3(0.0, 3.5, -20.6), Vector3(0.0, 1.9, -17.2)],
-	"eight": [Vector3(0.0, 7.5, -8.5), Vector3(0.0, 1.0, -19.0)],
+	"sides": [Vector3(0.0, 6.0, -4.0), Vector3(0.0, 2.6, -19.5)],
+	"right": [Vector3(-1.5, 4.2, -9.0), Vector3(6.0, 1.6, -19.5)],
+	"left": [Vector3(1.5, 4.2, -9.0), Vector3(-6.0, 1.6, -19.5)],
 }
 ## The places `rave-place` knows by name: where the player stands, facing
 ## which way (degrees: 0 faces the stand, 180 the studio, 90 faces -X). The
@@ -169,17 +173,30 @@ const PLACES: Dictionary[String, Vector4] = {
 	"foot": Vector4(0.0, 0.0, -9.0, 0.0),
 	"apron": Vector4(0.0, 1.3, -15.6, 0.0),
 	"stand": Vector4(2.6, 1.3, -16.0, 180.0),
-	"mixer": Vector4(0.0, 1.3, -19.1, 180.0),
-	"mixer_front": Vector4(0.0, 1.3, -16.2, 0.0),
-	"keys": Vector4(-4.0, 1.3, -18.4, 180.0),
-	"drums": Vector4(4.0, 1.3, -18.4, 180.0),
-	"lead": Vector4(-4.0, 1.3, -21.9, 180.0),
-	"bass": Vector4(4.0, 1.3, -21.9, 180.0),
+	"keys": Vector4(5.8, 1.3, -18.4, 180.0),
+	"drums": Vector4(3.0, 1.3, -18.4, 180.0),
+	"synth": Vector4(8.6, 1.3, -18.4, 180.0),
+	"lead": Vector4(5.8, 1.3, -21.9, 180.0),
+	"bass": Vector4(3.0, 1.3, -21.9, 180.0),
+	"drums_3": Vector4(8.6, 1.3, -21.9, 180.0),
+	"left_keys": Vector4(-5.8, 1.3, -18.4, 180.0),
+	"left_drums": Vector4(-3.0, 1.3, -18.4, 180.0),
 	"booth": Vector4(0.0, 1.3, -22.4, 180.0),
-	"laptop": Vector4(10.5, 1.3, -16.9, 135.0),
+	"laptop": Vector4(0.0, 1.3, -18.4, 180.0),
 	"rack": Vector4(-9.9, 1.3, -22.4, 0.0),
 }
 const OUT: String = "res://.shots/rave_measure.txt"
+## What `rave-stage=demo` puts into the stage's instruments: by the tools'
+## names, the right side first.
+const STAGE_DEMO: Array[Array] = [
+	["drums", "Four to the floor"],
+	["bass_keyboard", "Offbeat sub"],
+	["keyboard", "Night drive Rhodes"],
+	["lead_keyboard", "Marimba steps"],
+	["drums_2", "Garage skip"],
+	["bass_keyboard_2", "Organ donor"],
+	["keyboard_2", "Chord memory stabs"],
+]
 
 var _game: Node3D
 var _crowd: Crowd
@@ -332,8 +349,8 @@ func _ready() -> void:
 				_cues.append([2, "rave-cartridges", value, 0.0])
 			"rave-rack":
 				_cues.append([3, "rave-rack", value, 0.0])
-			"rave-mixer":
-				_cues.append([3, "rave-mixer", value, 0.0])
+			"rave-stage":
+				_cues.append([3, "rave-stage", value, 0.0])
 			"rave-switch":
 				_cues.append([int(value), "rave-switch", value, 0.0])
 			"rave-rack-song":
@@ -403,11 +420,10 @@ func _process(_delta: float) -> void:
 				_cartridges_for_measuring(cue[2])
 			"rave-rack":
 				_rack(cue[2])
-			"rave-mixer":
-				var mixer: Mixer = _game.get("mixer") as Mixer
-				mixer.fill_demo(_game.get("cartridges") as Cartridges)
+			"rave-stage":
+				_fill_stage(cue[2])
 			"rave-switch":
-				(_game.get("mixer") as Mixer).racks.switch()
+				Music.switch_side()
 			"rave-pot":
 				(_game.get("studio") as Studio).pot.visible = cue[2] != "hidden"
 			"rave-rack-song":
@@ -842,3 +858,19 @@ func _awake() -> int:
 		if not thing.sleeping:
 			count += 1
 	return count
+
+
+## Found cartridges into the stage's instruments (`STAGE_DEMO`): `demo` both
+## sides, `right` the right side's only.
+func _fill_stage(which: String) -> void:
+	var things: Cartridges = _game.get("cartridges") as Cartridges
+	for entry: Array in STAGE_DEMO:
+		var instrument: Instrument = _game.get(entry[0]) as Instrument
+		if instrument == null or instrument.slot == null:
+			continue
+		if which == "right" and int(instrument.get_meta(&"stage_side", 1)) != 1:
+			continue
+		for thing: CartridgeThing in things.named(entry[1]):
+			if thing.slot == null and not thing.held:
+				instrument.slot.insert(thing)
+				break

@@ -121,11 +121,12 @@ func test_describe_lists_every_parameter_with_its_range() -> void:
 				"chorus"
 			]:
 				check(wanted in names, "%s has %s" % [track["id"], wanted])
-	var second: Array[String] = []
-	for id: String in DRUMS + SYNTHS:
-		second.append(id + "_2")
-	eq(ids, DRUMS + SYNTHS + second, "eight drums and then the three synths, and again")
-	eq(description["strips"].size(), 8, "the stage's mixer has a strip for each of eight")
+	var others: Array[String] = []
+	for number: int in [2, 3, 4]:
+		for id: String in DRUMS + SYNTHS:
+			others.append("%s_%d" % [id, number])
+	eq(ids, DRUMS + SYNTHS + others, "eight drums and then the three synths, and three more sets")
+	eq(description["strips"].size(), 16, "the stage has a strip for each part of each set")
 	eq(tracks[HAT]["chokes"], "open_hat", "the closed hat cuts off the open hat")
 	eq(tracks[KICK]["chokes"], "", "and the kick cuts off nothing")
 	eq(description["max_nudge"], 50, "how far a note can be nudged")

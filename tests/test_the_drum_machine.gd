@@ -21,7 +21,7 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 	Music.set_playing(true)
 	# Walk up to it from behind, where its player stands, from out of reach
 	# on the stand: the camera turned to it, as a person turns it. (From the
-	# side away from the booth, which is in reach behind the mixer.)
+	# side away from the booth.)
 	_main.player.global_position = _drums.global_transform * Vector3(-1.3, 0.0, 2.7)
 	_main.rig.yaw = _drums.global_rotation.y
 	await get_tree().process_frame
@@ -403,7 +403,7 @@ func test_playing_live_rolling_recording_and_the_fill() -> void:
 	check(not Music.is_rolling(_t(&"hat")), "until it comes up")
 
 	# Recording both. (On the stage it is played live only, see
-	# `test_the_mixer.gd`; the same drum machine records in the studio.)
+	# `test_the_stage.gd`; the same drum machine records in the studio.)
 	_drums.live_only = false
 	Music.set_param("tempo", 240.0)
 	_click("play")

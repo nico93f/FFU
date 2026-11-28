@@ -21,8 +21,8 @@ extends Node3D
 ##
 ## The run the game is about goes from the studio's shelf out of its door and
 ## through the crowd that fills the dance floor, pushing guests aside, to the
-## middle ramp and the place on the stand kept for the mixer cartridges will
-## be plugged into (`MIXER_AT`). Nobody keeps a way free: the crowd only keeps
+## middle ramp and the stage's instruments, either side of the laptop at
+## its top (`LAPTOP_POSITION`). Nobody keeps a way free: the crowd only keeps
 ## off the ramps' feet and the doors.
 ##
 ## Everything here is measured in metres from the middle of the hall's
@@ -105,60 +105,68 @@ const SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 10.5)
 ## studio's front, built by the studio with its windows and its door.
 const STUDIO_FRONT: Rect2 = Rect2(-6.4, 0.0, 12.8, 3.8)
 
-## The place kept for the mixer (iteration 8, the user's word: cartridges
-## carried from the studio will be plugged into one device on the stand, a
-## mixer with a channel each and two racks, one playing and one being built
-## for the next section, and the instruments will be for playing live on
-## top, one for each of its channels). In the middle of the stand's front,
-## at the top of the middle ramp, where the run with a cartridge overhead
-## ends: its middle on the stand's floor, and the floor kept clear for it,
-## its racks and whoever works it (`MIXER_ROOM`, across and deep), its player
-## behind it facing the crowd. Nothing stands there yet but a lit outline on
-## the floor.
-const MIXER_AT: Vector3 = Vector3(0.0, STAND_HEIGHT, STAND_FRONT - 2.6)
-const MIXER_ROOM: Vector2 = Vector2(4.2, 2.8)
-## The eight places for instruments round the mixer, one for each of its
-## channels, every instrument turned round (`INSTRUMENT_TURN`) so that its
-## player faces the crowd: in the front row either side of the mixer the two
-## keys keyboards (towards -X) and the two drum machines (towards +X); in
-## the row behind, the two lead keyboards behind the keys and the two bass
-## keyboards behind the drums; the first of each pair nearer the middle. A
-## place is where the instrument's origin goes, on the stand's floor; it has
-## `PLACE_ROOM` round it (across, and from its front edge to behind where
-## its player's camera is), and its player stands about 0.9 m behind it.
-## The instruments that exist (one of each) stand at the first places; the
-## second ones are kept for the package that builds them (dim outlines).
+## The stage in two sides (iteration 7, package J, the user's word after
+## playing the mixer: "on the left side we have one of each, in the right
+## side we have one of each. In the center you have the laptop"). Each side
+## has six instruments, mirrored about the middle, the drum machines nearest
+## it: in the front row a drum machine, the keys and a second keyboard (any
+## synth part), in the back row the bass, the lead and a second drum
+## machine. The right side is +X (on the right of whoever comes up from the
+## studio and faces the stand), heard by default; the left is -X. Every
+## instrument is turned round (`INSTRUMENT_TURN`) so that its player faces
+## the crowd; a place is where its origin goes, on the stand's floor, with
+## `PLACE_ROOM` round it (across, and from its front edge to behind its
+## player's camera), its player standing about 0.9 m behind it. Between the
+## rows is the walkway (z about -19.4) that the side ramps arrive on, and
+## between the columns gaps of a metre to go through.
 const INSTRUMENT_TURN: float = PI
 const FRONT_ROW: float = STAND_FRONT - 2.5
 const BACK_ROW: float = STAND_FRONT - 6.0
+## The sides, as the engine numbers them (`Track.LEFT`, `Track.RIGHT`).
+const LEFT_SIDE: int = 0
+const RIGHT_SIDE: int = 1
+## Where each instrument of the right side stands, by its part on the stage
+## (`Stage`'s kinds, with `drums_2` for the second drum machine); the left
+## side's are the same with x the other way (`place`).
+const RIGHT_PLACES: Dictionary[StringName, Vector3] = {
+	&"drums": Vector3(3.0, STAND_HEIGHT, FRONT_ROW),
+	&"keys": Vector3(5.8, STAND_HEIGHT, FRONT_ROW),
+	&"synth": Vector3(8.6, STAND_HEIGHT, FRONT_ROW),
+	&"bass": Vector3(3.0, STAND_HEIGHT, BACK_ROW),
+	&"lead": Vector3(5.8, STAND_HEIGHT, BACK_ROW),
+	&"drums_2": Vector3(8.6, STAND_HEIGHT, BACK_ROW),
+}
+const PLACE_ROOM: Vector2 = Vector2(2.2, 3.2)
+## The first place of each kind is the right side's, the second the left's.
 const KEYS_AT: Array[Vector3] = [
-	Vector3(-4.0, STAND_HEIGHT, FRONT_ROW), Vector3(-8.0, STAND_HEIGHT, FRONT_ROW)
+	Vector3(5.8, STAND_HEIGHT, FRONT_ROW), Vector3(-5.8, STAND_HEIGHT, FRONT_ROW)
 ]
 const DRUMS_AT: Array[Vector3] = [
-	Vector3(4.0, STAND_HEIGHT, FRONT_ROW), Vector3(8.0, STAND_HEIGHT, FRONT_ROW)
+	Vector3(3.0, STAND_HEIGHT, FRONT_ROW), Vector3(-3.0, STAND_HEIGHT, FRONT_ROW)
 ]
 const LEAD_AT: Array[Vector3] = [
-	Vector3(-4.0, STAND_HEIGHT, BACK_ROW), Vector3(-8.0, STAND_HEIGHT, BACK_ROW)
+	Vector3(5.8, STAND_HEIGHT, BACK_ROW), Vector3(-5.8, STAND_HEIGHT, BACK_ROW)
 ]
 const BASS_AT: Array[Vector3] = [
-	Vector3(4.0, STAND_HEIGHT, BACK_ROW), Vector3(8.0, STAND_HEIGHT, BACK_ROW)
+	Vector3(3.0, STAND_HEIGHT, BACK_ROW), Vector3(-3.0, STAND_HEIGHT, BACK_ROW)
 ]
-const PLACE_ROOM: Vector2 = Vector2(2.2, 3.2)
-## The instruments there today, at the first place of their kind.
-const KEYBOARD_POSITION: Vector3 = Vector3(-4.0, STAND_HEIGHT, FRONT_ROW)
-const DRUM_MACHINE_POSITION: Vector3 = Vector3(4.0, STAND_HEIGHT, FRONT_ROW)
-const LEAD_KEYBOARD_POSITION: Vector3 = Vector3(-4.0, STAND_HEIGHT, BACK_ROW)
-const BASS_KEYBOARD_POSITION: Vector3 = Vector3(4.0, STAND_HEIGHT, BACK_ROW)
+## The right side's, by the names the tools knew them by.
+const KEYBOARD_POSITION: Vector3 = Vector3(5.8, STAND_HEIGHT, FRONT_ROW)
+const DRUM_MACHINE_POSITION: Vector3 = Vector3(3.0, STAND_HEIGHT, FRONT_ROW)
+const LEAD_KEYBOARD_POSITION: Vector3 = Vector3(5.8, STAND_HEIGHT, BACK_ROW)
+const BASS_KEYBOARD_POSITION: Vector3 = Vector3(3.0, STAND_HEIGHT, BACK_ROW)
 const KEYBOARD_TURN: float = INSTRUMENT_TURN
 const DRUM_MACHINE_TURN: float = INSTRUMENT_TURN
-## The booth (the flat groovebox, the mother groovebox) behind the mixer in
-## the back row, between the lead and the bass keyboards.
+## The booth (the flat groovebox, the mother groovebox) in the middle of
+## the back row, between the two sides' basses.
 const BOOTH_POSITION: Vector3 = Vector3(0.0, STAND_HEIGHT, BACK_ROW)
-## The laptop, the effects desk: at the front corner of the stand beyond the
-## drum machines, behind the rail, turned to look across the hall at the
-## middle of the dance floor (atan2 of the way there).
-const LAPTOP_POSITION: Vector3 = Vector3(9.9, STAND_HEIGHT, STAND_FRONT - 1.3)
-const LAPTOP_TURN: float = 2.325
+## The laptop at the centre of the stand's front, at the top of the middle
+## ramp where the mixer stood (the run's end), turned to the crowd like the
+## instruments: where the sides are switched from (package K makes it the
+## DAW). `LAPTOP_ROOM` is kept clear round it.
+const LAPTOP_POSITION: Vector3 = Vector3(0.0, STAND_HEIGHT, STAND_FRONT - 2.4)
+const LAPTOP_TURN: float = INSTRUMENT_TURN
+const LAPTOP_ROOM: Vector2 = Vector2(3.0, 3.0)
 ## The rack, where the song is built from cartridges (iteration 5, package
 ## F), set aside: against the back wall in the corner beyond the lead
 ## keyboards, facing the hall. Its player stands in front of it.
@@ -177,8 +185,6 @@ const LOBBY_FLOOR: Color = Color(0.17, 0.11, 0.08)
 const LOBBY_LAMP: Color = Color(1.0, 0.78, 0.55)
 const NEON: Array[Color] = [Color(1.0, 0.2, 0.7), Color(0.15, 0.85, 1.0)]
 const NEON_GLOW: float = 2.2
-const MIXER_GLOW: Color = Color(1.0, 0.8, 0.3)
-const PLACE_GLOW: Color = Color(0.7, 0.75, 0.9)
 ## How thick the strips round the stand are (the walls' are 5 cm).
 const STAND_STRIP: float = 0.09
 
@@ -201,6 +207,8 @@ const FLOOR_SHARE: float = 0.85
 
 ## The guests.
 var crowd: Crowd
+## The lights of the stage's two sides, following the side heard.
+var sides: StageSides
 ## The lobby's swing door. Whoever makes the room tells it who pushes it
 ## (`lobby_door.player`).
 var lobby_door: StudioDoor
@@ -573,7 +581,6 @@ func _build_stand() -> void:
 			rail.run(Vector3(side * edge, top, z), Vector3(side * (edge + RAMP_LENGTH), 0.0, z))
 	rail.finish()
 	add_child(rail)
-	_mark_the_places()
 
 
 ## One ramp, `width` wide: a wedge from the stand's front edge (its origin,
@@ -641,27 +648,6 @@ func _build_truss() -> void:
 		var lamp: MeshInstance3D = Shapes.cylinder(0.14, 0.22, warm)
 		lamp.position = Vector3(x, TRUSS_HEIGHT - 0.15, z + 0.22)
 		add_child(lamp)
-
-
-## The place of the mixer: a lit outline on the stand's floor round it, so
-## that the end of the run reads from the hall. (Every instrument place has
-## its instrument since iteration 7's package C.)
-func _mark_the_places() -> void:
-	_outline(MIXER_AT, MIXER_ROOM - Vector2(0.2, 0.2), Shapes.paint(MIXER_GLOW, 1.8, 0.4))
-
-
-## A thin rectangle on the stand's floor, `size` across and deep, round `at`.
-func _outline(at: Vector3, size: Vector2, paint: StandardMaterial3D) -> void:
-	var y: float = STAND_HEIGHT + 0.006
-	for side: float in [-1.0, 1.0]:
-		_place(
-			Shapes.box(Vector3(size.x, 0.012, 0.06), paint),
-			Vector3(at.x, y, at.z + side * size.y * 0.5)
-		)
-		_place(
-			Shapes.box(Vector3(0.06, 0.012, size.y), paint),
-			Vector3(at.x + side * size.x * 0.5, y, at.z)
-		)
 
 
 ## Thin glowing strips along the hall's walls and round the stand, so the
@@ -733,23 +719,30 @@ func _process(_delta: float) -> void:
 		_neon[i].emission_energy_multiplier = NEON_GLOW + snare * 7.0
 
 
-## The warm light that has always been on the booth, and one like it on
-## each instrument and on the mixer's place, so the stand reads from across
-## the hall: hung from over the stand, as high above it as they always were.
+## The two sides of the stage, lit by which is heard (`StageSides`): the
+## warm spots over their instruments, their floors, a wall of light behind
+## each; and the warm light that has always been on the booth, and one on
+## the laptop.
 func _build_gear_lights() -> void:
 	var hung: float = STAND_HEIGHT + 5.3
-	var places: Array[Vector3] = [MIXER_AT, BOOTH_POSITION]
-	for row: Array[Vector3] in [KEYS_AT, DRUMS_AT, LEAD_AT, BASS_AT]:
-		places.append_array(row)
-	for at: Vector3 in places:
+	for at: Vector3 in [BOOTH_POSITION, LAPTOP_POSITION]:
 		var light: SpotLight3D = SpotLight3D.new()
 		light.light_color = Color(1.0, 0.82, 0.62)
-		light.light_energy = 6.5 if at == MIXER_AT else 5.0
+		light.light_energy = 5.0
 		light.spot_range = 12.0
-		light.spot_angle = 38.0 if at == MIXER_AT else 30.0
+		light.spot_angle = 30.0
 		light.position = Vector3(at.x, hung, at.z + 2.2)
 		light.rotation.x = deg_to_rad(-68.0)
 		add_child(light)
+	sides = StageSides.new()
+	add_child(sides)
+
+
+## Where an instrument of a side stands: its place on the right side
+## (`RIGHT_PLACES`), mirrored for the left.
+static func place(part: StringName, side: int) -> Vector3:
+	var at: Vector3 = RIGHT_PLACES[part]
+	return Vector3(at.x if side == RIGHT_SIDE else -at.x, at.y, at.z)
 
 
 ## The guests: most of them dancing on the dance floor between the studio's
@@ -793,7 +786,7 @@ func _invite_guests() -> void:
 	# Either side of the lobby's door.
 	for side: float in [-1.0, 1.0]:
 		crowd.plan.keep_clear.append(Vector3(LOBBY_WALL_X + side * 1.6, DOOR_CLEAR, LOBBY_DOOR_Z))
-	crowd.stage = MIXER_AT + Vector3(0.0, 1.4, 0.0)
+	crowd.stage = LAPTOP_POSITION + Vector3(0.0, 1.4, 0.0)
 	crowd.plan.ground = PartyRoom.ground
 	add_child(crowd)
 

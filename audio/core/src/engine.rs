@@ -49,8 +49,8 @@ use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
 use crate::handover::{HANDOVERS, NOT_ON_A_BAR, Stage, bits};
 use crate::params::{
-    GlobalParam, Kind, MAX_TRACK_PARAMS, ROLL_RATE_STEPS, STRIPS, SynthParam, TRACK_TABLE, TRACKS,
-    mix, set_of, strip, strip_of, strip_param, track_index,
+    GlobalParam, Kind, MAX_TRACK_PARAMS, RIGHT, ROLL_RATE_STEPS, SIDES, STRIPS, SynthParam,
+    TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param, track_index,
 };
 use crate::reverb::Reverb;
 use crate::speed::{self, Speed};
@@ -98,6 +98,10 @@ const STRIP_LOW_BOTTOM: f32 = 110.0;
 const STRIP_HIGH_BOTTOM: f32 = 20.0;
 const STRIP_HIGH_TOP: f32 = 6_000.0;
 const STRIP_RESONANCE: f32 = 0.35;
+/// How many samples a side of the stage takes to fade in or out when the
+/// side heard changes (iteration 7, package J): enough not to click on a
+/// held note, short enough that the bar line's kick still hits.
+const SIDE_FADE: f32 = 96.0;
 
 fn samples_per_step(sample_rate: f32, tempo: f32) -> f64 {
     f64::from(sample_rate) * 60.0 / f64::from(tempo) / STEPS_PER_BEAT as f64
@@ -481,6 +485,14 @@ pub struct Engine {
     filter_set: (f32, f32),
     /// The stage mixer's strips, this sample.
     strips: [StripNow; STRIPS.len()],
+    /// The side of the stage heard (`params::SIDES`), a change of it waiting
+    /// for its bar line (the side, and the step it lands on), the sample
+    /// that is, and what each side's tracks are multiplied by this sample:
+    /// 1 for the side heard, 0 for the other, fading between the two.
+    side: usize,
+    side_landing: Option<(usize, u64)>,
+    side_due: f64,
+    side_gains: [f32; SIDES.len()],
     /// The whole-song effects held from the laptop, and how fast the whole
     /// song runs (see `deck.rs` and `speed.rs`).
     deck: Deck,
@@ -633,6 +645,10 @@ impl Engine {
             filter_coefs: SvfCoefs::default(),
             filter_set: (0.0, 0.0),
             strips: [StripNow::REST; STRIPS.len()],
+            side: RIGHT,
+            side_landing: None,
+            side_due: f64::INFINITY,
+            side_gains: [0.0, 1.0],
             deck: Deck::new(sample_rate),
             speed: Speed::new(sample_rate),
             duck_peak: 0.0,
@@ -765,6 +781,7 @@ impl Engine {
         self.lead = lead;
         self.read_globals();
         self.keep_the_plan(playing);
+        self.plan_side(playing && !starting);
         if starting {
             match lead {
                 Some(now) => self.join(&now),
@@ -805,6 +822,12 @@ impl Engine {
 
         let mut peak = 0.0_f32;
         for frame in out.iter_mut() {
+            if self.position as f64 >= self.side_due {
+                self.land_side();
+            }
+            if self.side_gains[self.side] < 1.0 || self.side_gains[1 - self.side] > 0.0 {
+                self.fade_sides();
+            }
             if playing {
                 if self.position as f64 >= self.due {
                     self.run_due();
@@ -835,6 +858,7 @@ impl Engine {
                 }
                 let strip_index = strip_of(track);
                 let strip_now = self.strips[strip_index];
+                let side_gain = self.side_gains[side_of(track)];
                 // Drums are mono. A synth is already in stereo: its voices
                 // can sit apart and its chorus differs from side to side.
                 let (sample, level) = match &mut channel.sound {
@@ -871,6 +895,9 @@ impl Engine {
                     (params[mix::REVERB] + sends[1]).min(1.0),
                     self.smoothing,
                 );
+                // What is reported is before the side: the side not heard
+                // still shows what it plays (`SongPlayer` keeps it out of
+                // what the room follows).
                 channel.heard = channel.heard.max(level * channel.level * strip_now.gain);
 
                 // The kick pushes other tracks down for a moment, which is
@@ -893,7 +920,8 @@ impl Engine {
                     channel.strip_used = false;
                     channel.strip_filter = [Svf::default(); 2];
                 }
-                let sample = [sample[0] * strip_now.gain, sample[1] * strip_now.gain];
+                let gain = strip_now.gain * side_gain;
+                let sample = [sample[0] * gain, sample[1] * gain];
                 mix[0] += sample[0] * channel.pan[0];
                 mix[1] += sample[1] * channel.pan[1];
                 // The echo and the reverb take the middle of the track.
@@ -954,6 +982,7 @@ impl Engine {
             following: self.lead.is_some(),
             beat_phase: self.beat_phase(),
             levels: std::array::from_fn(|track| self.channels[track].heard),
+            side: self.side,
             notes: std::array::from_fn(|track| self.channels[track].last_note),
             voices: std::array::from_fn(|track| self.channels[track].voices()),
             cutoff: self.global(GlobalParam::Cutoff),
@@ -1026,6 +1055,57 @@ impl Engine {
 
     fn target_index(&self, param: usize) -> f32 {
         self.targets[param]
+    }
+
+    /// The side of the stage asked for (`side`), once a block: while the
+    /// transport runs a change waits for the first bar line whose step has
+    /// not been read (as a handover does), unless `side_lands` says now;
+    /// stopped or starting, it is heard at once (stopped, without a fade).
+    /// Asked back before it
+    /// lands, it is called off.
+    fn plan_side(&mut self, running: bool) {
+        let asked = (self.target(GlobalParam::Side) as usize).min(SIDES.len() - 1);
+        let now = self.target(GlobalParam::SideLands) >= 0.5;
+        if asked == self.side {
+            self.side_landing = None;
+        } else if !running {
+            // Nothing plays from the pattern: no need to fade.
+            self.side = asked;
+            self.side_landing = None;
+            self.side_gains = std::array::from_fn(|side| if side == asked { 1.0 } else { 0.0 });
+        } else if now {
+            self.side_landing = Some((asked, 0));
+            self.side_due = f64::NEG_INFINITY;
+            return;
+        } else if self.side_landing.is_none_or(|(side, _)| side != asked) {
+            let bar = STEPS_PER_BAR as u64;
+            self.side_landing = Some((asked, self.read_count.next_multiple_of(bar)));
+        }
+        self.side_due = match self.side_landing {
+            Some((_, count)) => self.sample_of(count as f64),
+            None => f64::INFINITY,
+        };
+    }
+
+    /// The side asked for is heard from this sample.
+    fn land_side(&mut self) {
+        if let Some((side, _)) = self.side_landing.take() {
+            self.side = side;
+        }
+        self.side_due = f64::INFINITY;
+    }
+
+    /// The side heard fades in and the other out, `SIDE_FADE` samples from
+    /// one to the other, exactly to 1 and 0.
+    fn fade_sides(&mut self) {
+        let step = 1.0 / SIDE_FADE;
+        for (side, gain) in self.side_gains.iter_mut().enumerate() {
+            *gain = if side == self.side {
+                (*gain + step).min(1.0)
+            } else {
+                (*gain - step).max(0.0)
+            };
+        }
     }
 
     /// The stage mixer's strips for this sample, from their parameters as
@@ -1278,7 +1358,7 @@ impl Engine {
             });
             landed = true;
             let tracks = self.controls.handover_tracks(slot);
-            for track in bits(u64::from(tracks), TRACKS) {
+            for track in bits(tracks, TRACKS) {
                 self.end_notes_by(track, count);
                 self.incoming[track] = Some((
                     self.controls.incoming_param(track, mix::SWING),
@@ -2372,9 +2452,10 @@ impl Engine {
         if channel.muted() {
             return;
         }
-        // Nor does a kick the mixer has muted push the others down.
+        // Nor does a kick the stage has muted, or a kick of the side not
+        // heard, push the others down.
         let strip_muted = self.target_index(strip_param(strip_of(track), strip::MUTE)) >= 0.5;
-        if TRACK_TABLE[track].ducks && !strip_muted {
+        if TRACK_TABLE[track].ducks && !strip_muted && side_of(track) == self.side {
             self.duck_peak = self.duck_peak.max(gain);
         }
         if let Some(choked) = self.chokes[track]
