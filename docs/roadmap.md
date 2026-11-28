@@ -26,7 +26,7 @@ How the user likes to work:
 
 **Deferred on the user's word, not to be started unasked:** the playground's lights and details (iteration 8's L2), the lobby's chatting (L3), what happens along the run and the party meter (a design session of its own), arranging a set from the stage's sides into a song, the rack (set aside), the song factory's next batches (it stops until the game has grown), cosmetics P2 (items as things).
 
-**Known loose ends:** the chair-off-the-stand test is skipped (a thing can rest on a packed dancer's head for ever: a real gap); the scripted walks in `CLAUDE.md` that start from `apron` need retracing for the stage's new layout; while a song of sections from the list plays, a cartridge on the left side only fills the section playing (build from silence); many old agent worktrees under `.claude/worktrees/` can be pruned.
+**Known loose ends:** the chair-off-the-stand test is skipped (a thing can rest on a packed dancer's head for ever: a real gap); the scripted walks in `CLAUDE.md` that start from `apron` need retracing for the stage's new layout; while a song of sections from the list plays, a cartridge on the left side only fills the section playing (build from silence); the old agent worktrees were pruned on 2026-11-28 (only `main` and the play copy remain).
 
 **Everything below is the history of how we got here.**
 
