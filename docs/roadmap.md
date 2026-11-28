@@ -18,7 +18,18 @@ How the user likes to work:
 - Never play sound and never open a visible window: the user works on this machine.
 - Commit each time a work package passes `tools/check.sh` (the user asked for this on 2026-11-25). Never push; there is no remote.
 
-## Where the work is now (2026-11-27, night)
+## Where the work is now (2026-11-28, end of a long session)
+
+**Start here.** Everything is merged on `main` and in the safe play copy (`.claude/worktrees/play`, launched with its `tools/launch.py`), full check green (403 tests). Nothing is running. Since the last playtest the user has not played: the stage in two sides and the laptop's DAW (iteration 7's J and K), and the LEFT/RIGHT walls turned into bars of light. **The first thing in a new session is the user's playtest of that loop:** silent start, cartridges from the studio's library (203, genre bays) carried through the packed crowd to the stage's instruments (six a side, the right side heard), the studio's headphones and WRITE to save a changed cartridge, the laptop's DAW (MIX, FX, the side SWITCH with an effect into it). After it, a polish round, then a **demo checkpoint** (a git tag and a launcher preset) for showing friends and family.
+
+**What the user wants next** (2026-11-28, their words): "more music making loops and making aliens smarter. React better to the music. Move a bit more. Don't stare all the time. Feel more alive and feel more like a party. Both things will require brainstorming and definitions. But i feel both would work great in parallel." Two brainstorms with the user before any building: (1) the music-making loop (how loops, cartridges, sides and the DAW grow; see `docs/vision.md`, "The simple core loop for now" and the entries above it), (2) aliens that feel alive at a party (reacting to the music beyond today's density, moving more, not staring at the player all the time). They touch different code (`src/music/`, `src/gear/`, `src/studio/` against `src/crowd/`, `src/creature/`), so their packages can run side by side once defined.
+
+**Deferred on the user's word, not to be started unasked:** the playground's lights and details (iteration 8's L2), the lobby's chatting (L3), what happens along the run and the party meter (a design session of its own), arranging a set from the stage's sides into a song, the rack (set aside), the song factory's next batches (it stops until the game has grown), cosmetics P2 (items as things).
+
+**Known loose ends:** the chair-off-the-stand test is skipped (a thing can rest on a packed dancer's head for ever: a real gap); the scripted walks in `CLAUDE.md` that start from `apron` need retracing for the stage's new layout; while a song of sections from the list plays, a cartridge on the left side only fills the section playing (build from silence); many old agent worktrees under `.claude/worktrees/` can be pruned.
+
+**Everything below is the history of how we got here.**
+
 
 **Iteration 4: characters, and how it feels to move** (`docs/specs/04-characters.md`) is complete: packages A to F are on `main` (`30e4135`) and in the safe play copy. The creature kit and the player, fingers at the instruments, alien guests that dance, grabbing with physics things and gravity, aliens that are knocked about and can be carried, lift-off, a bigger room with a DJ stand, sandbox keys (things, aliens, gravity, lift-off, next song, the effect and the filter on foot), and nine song templates. It is waiting for the user's hour of playtesting; their feedback comes first.
 
