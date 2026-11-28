@@ -62,11 +62,12 @@ func _process(delta: float) -> void:
 	var spread: float = float(tiles.x + tiles.y)
 	# In the dark club the tiles glow low and pulse; at the house lights
 	# they flood the room as they always did.
-	var idle: float = ClubLook.blend(IDLE_GLOW, ClubLook.FLOOR_IDLE)
+	var steep: float = ClubLook.FLOOR_STEEP
+	var idle: float = ClubLook.blend(IDLE_GLOW, ClubLook.FLOOR_IDLE, steep)
 	resting = idle
-	var on_kick: float = ClubLook.blend(KICK_GLOW, ClubLook.FLOOR_KICK)
+	var on_kick: float = ClubLook.blend(KICK_GLOW, ClubLook.FLOOR_KICK, steep)
 	# (In the silence the dark club has no sweep: the floor waits.)
-	var swept: float = ClubLook.blend(SWEEP_GLOW, ClubLook.FLOOR_SWEEP * ClubLook.heat)
+	var swept: float = ClubLook.blend(SWEEP_GLOW, ClubLook.FLOOR_SWEEP * ClubLook.heat, steep)
 	for i: int in tiles.x * tiles.y:
 		var column: int = i % tiles.x
 		var row: int = i / tiles.x
