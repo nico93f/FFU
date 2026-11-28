@@ -6,7 +6,7 @@ extends TestCase
 ## to hear it and moving off to stop it, clicking one on the bottom board
 ## and one of the player's own to take it, bringing one back and putting it
 ## where it belongs, leaving with one, and every bay giving up a cartridge
-## that plays held up over the head. Parts of the
+## that is quiet held up over the head: only the one pointed at plays. Parts of the
 ## shelf are found by id (`ShelfFocus.point_of`) and real mouse events are
 ## sent there. Waiting for things to happen, never counting on when.
 ##
@@ -155,12 +155,11 @@ func test_a_click_takes_one_from_the_bottom_board_and_it_goes_back() -> void:
 	await _until(func() -> bool: return _player.grabber.held == drums)
 	eq(_player.grabber.held, drums, "it is in the hands")
 	check(drums.held, "held")
-	await _until(func() -> bool: return _preview.held_up() == drums.cartridge)
-	eq(_preview.held_up(), drums.cartridge, "up over the head")
-	check(_preview.plays(drums.cartridge), "where it goes on playing")
-	await _until(func() -> bool: return _preview.pointed == null)
-	eq(_preview.pointed, null, "as the one held up, not the one pointed at")
-	check(_preview.plays(drums.cartridge), "without a break")
+	await _until(func() -> bool: return _overhead(drums))
+	check(_overhead(drums), "up over the head")
+	eq(_preview.pointed, null, "no longer the one pointed at")
+	await _until(func() -> bool: return _preview.player == null)
+	eq(_preview.player, null, "and quiet: a cartridge in the hands does not play")
 	check(_player.body.visible, "the player is seen again")
 	# Back at the shelf with it: it stays in the hands, and goes home.
 	await _physics(10)
@@ -173,6 +172,8 @@ func test_a_click_takes_one_from_the_bottom_board_and_it_goes_back() -> void:
 	check(_browser.place.origin.distance_to(home.origin) < 0.01, "it goes where it was")
 	check(_browser.point_of("home") != Vector2.INF, "and that place can be pointed at")
 	check(_browser.hint().contains("put"), "the hint says a click puts it back")
+	await wall_seconds(0.4)
+	check(not _preview.plays(drums.cartridge), "in the hands at the shelf, it is quiet too")
 	_click("home")
 	await _until(func() -> bool: return not drums.held and drums.sleeping)
 	check(not drums.held, "a click puts it back")
@@ -199,8 +200,10 @@ func test_a_click_takes_one_of_the_players_own_and_leaving_keeps_it() -> void:
 	_click("cart:0:0")
 	await _until(func() -> bool: return _player.grabber.held == mine)
 	eq(_player.grabber.held, mine, "taken out of its bay")
-	await _until(func() -> bool: return _preview.held_up() == mine.cartridge)
-	eq(_preview.held_up(), mine.cartridge, "and held up, playing")
+	await _until(func() -> bool: return _overhead(mine))
+	check(_overhead(mine), "and held up")
+	await _until(func() -> bool: return _preview.player == null)
+	eq(_preview.player, null, "quiet")
 	# Brought back and taken away again: E leaves with it over the head.
 	await _physics(10)
 	await _tap(Controls.INTERACT)
@@ -209,13 +212,14 @@ func test_a_click_takes_one_of_the_players_own_and_leaving_keeps_it() -> void:
 	await _frames(2)
 	eq(_main.focused, null, "left")
 	eq(_browser.in_hand, null, "with it")
-	await _until(func() -> bool: return _preview.held_up() == mine.cartridge)
+	await _until(func() -> bool: return _overhead(mine))
 	eq(_player.grabber.held, mine, "back in the grabber's hands")
-	eq(_preview.held_up(), mine.cartridge, "over the head")
+	check(_overhead(mine), "over the head")
+	check(not _preview.plays(mine.cartridge), "and quiet")
 	_finish()
 
 
-func test_every_bay_gives_up_a_cartridge_that_plays_overhead() -> void:
+func test_every_bay_gives_up_a_cartridge_that_is_quiet_overhead() -> void:
 	await _start()
 	var library: CartridgeLibrary = _carts.library
 	check(library.bays.size() >= 8, "a bay for each of seven genres and the player's own")
@@ -233,9 +237,9 @@ func test_every_bay_gives_up_a_cartridge_that_plays_overhead() -> void:
 		if thing == null:
 			continue
 		_player.grabber.reach_for(thing)
-		await _until(func() -> bool: return _preview.held_up() == thing.cartridge)
-		eq(_preview.held_up(), thing.cartridge, "%s: %s held up" % [bay.title, thing.title()])
-		check(_preview.plays(thing.cartridge), "%s: and it plays" % bay.title)
+		await _until(func() -> bool: return _overhead(thing))
+		check(_overhead(thing), "%s: %s held up" % [bay.title, thing.title()])
+		check(not _preview.plays(thing.cartridge), "%s: and quiet" % bay.title)
 		_player.grabber.forget()
 		_carts.put_back()
 		await _until(func() -> bool: return not thing.held and _player.grabber.held == null)
@@ -260,13 +264,25 @@ func test_a_new_bay_looked_through_plays_and_gives_one_up() -> void:
 	check(_preview.plays(lead.cartridge), "pointed at, it plays")
 	check(_browser.hint().contains("DNB"), "the hint says its genre")
 	_click(lead_id)
-	await _until(func() -> bool: return _preview.held_up() == lead.cartridge)
+	await _until(func() -> bool: return _overhead(lead))
 	eq(_player.grabber.held, lead, "a click takes it")
-	eq(_preview.held_up(), lead.cartridge, "held up, playing")
+	await _until(func() -> bool: return _preview.player == null)
+	eq(_preview.player, null, "and, held up, it is quiet")
 	_finish()
 
 
 # --- the game ---
+
+
+## Held up over the head by the player.
+func _overhead(thing: CartridgeThing) -> bool:
+	var grabber: Grabber = _player.grabber
+	return (
+		is_instance_valid(grabber.held)
+		and grabber.held == thing
+		and grabber.stance == Grabber.Stance.OVERHEAD
+		and grabber.doing == Grabber.Doing.CARRYING
+	)
 
 
 func _start() -> void:

@@ -9,13 +9,12 @@ extends Focusable
 ## (`CartridgePreview.pointed`) and dances to itself; moving off it stops
 ## it. A click takes it: the player is back on their feet in front of it,
 ## their arms shoot out and whip it up over their head (`Grabber.reach_for`),
-## where it goes on playing, as one grabbed does.
+## and it is quiet: a cartridge in the hands never plays.
 ##
 ## Brought to the shelf, a cartridge stays in the hands, at the bottom of the
 ## picture, and where it goes is outlined on the shelf (its own place, or the
 ## first free one in the player's own bay); a click anywhere puts it there, and the
 ## player can go on looking. Leaving with it, it goes back up over the head.
-## With nothing pointed at, the one in the hands plays.
 ##
 ## The node stands at the point of the front of the bay nearest the player
 ## and follows them along the library while they walk: that is how near
@@ -59,9 +58,6 @@ const HAND_RADIUS: float = 0.045
 const TO_FRONT_TIME: float = 0.2
 const IN_TIME: float = 0.08
 const FRONT_OF_PLACE: float = 0.3
-## How long a cartridge being taken keeps playing as the one pointed at,
-## until it is in the hands.
-const TAKE_TIME: float = 1.0
 
 ## What tests and screenshot runs call it.
 var gear_name: String = "shelf"
@@ -80,7 +76,6 @@ var _player: Player = null
 var _rig: CameraRig = null
 ## The one being taken, while the arms reach for it.
 var _taking: CartridgeThing = null
-var _taking_for: float = 0.0
 ## The one going back to its place, how far it is, and from where.
 var _going: CartridgeThing = null
 var _going_for: float = 0.0
@@ -135,16 +130,12 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if not focused:
 		_follow_the_player()
-		_finish_taking(delta)
 		return
 	if _going != null:
 		_put_on(delta)
 	if in_hand != null:
 		_hold(in_hand)
-	var hear: Cartridge = pointer.heard()
-	if hear == null and in_hand != null and pointer.pointed == null:
-		hear = in_hand.cartridge
-	cartridges.preview.pointed = hear
+	cartridges.preview.pointed = pointer.heard()
 	if _ghost.visible:
 		_ghost_paint.set_shader_parameter("brightness", 1.6 + 0.8 * sin(_clock * 7.0))
 
@@ -268,20 +259,15 @@ func leave(player: Player, rig: CameraRig) -> void:
 	player.body.visible = true
 	rig.enter_follow(facing)
 	cartridges.preview.keep = false
+	cartridges.preview.pointed = null
 	if _taking != null:
-		# It goes on playing while the arms reach for it, and then over the
-		# head.
-		cartridges.preview.pointed = _taking.cartridge
-		_taking_for = 0.0
 		player.grabber.reach_for(_taking)
+		_taking = null
 	elif in_hand != null:
 		var thing: CartridgeThing = in_hand
 		in_hand = null
 		thing.held = false
 		player.grabber.reach_for(thing, true)
-		cartridges.preview.pointed = null
-	else:
-		cartridges.preview.pointed = null
 	for hand: MeshInstance3D in _hands:
 		hand.visible = false
 	_ghost.visible = false
@@ -407,16 +393,11 @@ func _land(thing: CartridgeThing) -> void:
 	cartridges.labels.refresh()
 
 
-## The one in the hands at the bottom of the picture, held by two hands,
-## bobbing with the beat while it plays.
+## The one in the hands at the bottom of the picture, held by two hands.
 func _hold(thing: CartridgeThing) -> void:
 	var eye: Transform3D = _rig.camera.global_transform if _rig != null else Transform3D()
 	var turn: Basis = eye.basis.orthonormalized() * Basis(Vector3.RIGHT, -HELD_LEAN)
 	var middle: Vector3 = eye * HELD_AT
-	var preview: CartridgePreview = cartridges.preview
-	if preview.plays(thing.cartridge) and preview.player != null:
-		var phase: float = preview.player.beat_phase
-		middle += eye.basis.y * 0.02 * 4.0 * phase * (1.0 - phase)
 	var center: Vector3 = thing.kind.bounds.get_center()
 	thing.global_transform = Transform3D(turn, middle - turn * center)
 	var box: AABB = thing.kind.bounds
@@ -484,20 +465,6 @@ func _follow_the_player() -> void:
 	var spot: Vector3 = shelf.to_room(Vector3(CartridgeShelf.DEEP, 0.0, along))
 	if not spot.is_equal_approx(global_position):
 		global_position = spot
-
-
-## A cartridge being taken plays until it is in the hands, or until the
-## hands have given up on it.
-func _finish_taking(delta: float) -> void:
-	if _taking == null:
-		return
-	_taking_for += delta
-	var grabber: Grabber = _player.grabber
-	var holding: bool = is_instance_valid(grabber.held) and grabber.held == _taking
-	if holding or _taking_for > TAKE_TIME or grabber.doing == Grabber.Doing.NOTHING:
-		if cartridges.preview.pointed == _taking.cartridge:
-			cartridges.preview.pointed = null
-		_taking = null
 
 
 ## A point along the bay (in its own space), kept off its ends.

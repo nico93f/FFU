@@ -50,7 +50,7 @@ var hud: Hud
 ## The things lying about, and the keys for playing with them.
 var sandbox: Sandbox
 ## Every cartridge as a thing: the shelf in the studio, the crate of
-## empties, the one held up playing, the random finds.
+## empties, the one pointed at on the shelf playing, the random finds.
 var cartridges: Cartridges
 ## Everything in the room that can be walked up to and focused on.
 var gear: Array[Focusable] = []
@@ -219,7 +219,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The song that is heard at a point of the world: the studio's in the
 ## studio, the party's (`Music`) anywhere else. Whatever plays something
-## where the player is (a cartridge held up, one day) asks this.
+## where the player is (the shelf's cartridge pointed at) asks this.
 func music_at(point: Vector3) -> SongPlayer:
 	return studio.music_at(point)
 

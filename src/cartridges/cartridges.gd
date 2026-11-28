@@ -3,7 +3,7 @@ extends Node3D
 ## Every cartridge in the game as a thing (`main.cartridges`): the library
 ## in the studio (`CartridgeLibrary`, a bay for each genre and one for the
 ## player's own) and what stands on it, the crate of empties, the
-## labels lent to the ones near the player, the one held up over the head
+## labels lent to the ones near the player, the one pointed at on the shelf
 ## playing (`CartridgePreview`), the random finds the sandbox drops in, and
 ## the slamming into slots.
 ##

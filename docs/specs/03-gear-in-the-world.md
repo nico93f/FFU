@@ -416,7 +416,7 @@ The pads show one bar. Each pad is a step of its voice.
 
 | Do this | And this happens |
 |---|---|
-| Press an empty pad | A hit is put there, and heard at once. |
+| Press an empty pad | A hit is put there. With the loop stopped it is heard at once; playing, it is heard when the playhead gets to it (since the polish round after iteration 7, the user after playing: "it play the notes when you add them, that should be silent, the note should play on it's next tick"), and so is a hit changed with a press or the wheel. |
 | Press a pad that has a hit | The hit is taken away. |
 | Drag up or down on a pad, or turn the wheel over it | Its hit gets louder or softer. Dragging up from an empty pad puts a hit and sets how hard it is in one go. |
 | Hold `Shift` and press | An accent (velocity 127). On a hit that is not one, the press makes it one. |

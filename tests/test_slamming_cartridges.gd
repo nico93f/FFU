@@ -3,7 +3,7 @@ extends TestCase
 ## the keys a person presses: the shelf stocked at the start and asleep,
 ## grabbing one, slamming it into the right instrument and hearing the song
 ## change on the bar line, a wrong one bouncing off, taking one out, the one
-## held up over the head playing with the party and then the studio,
+## held up over the head staying quiet at the party and in the studio,
 ## writing and naming an empty one and finding it on disk, the party's three
 ## keyboards each with their own part, each instrument's own length, and the
 ## sandbox's key. With a fixed crowd, waiting for things to happen and never
@@ -165,51 +165,43 @@ func test_a_cartridge_for_another_instrument_bounces_off() -> void:
 	_finish()
 
 
-func test_held_up_a_cartridge_plays_with_the_party_and_then_the_studio() -> void:
+## The user, after playing: "holding a cartridge doesn't affect the song
+## playing". Held up over the head, it plays nothing, at the party or in the
+## studio; only the shelf's pointer is heard (`tests/test_the_shelf.gd`).
+func test_held_up_a_cartridge_is_quiet_at_the_party_and_in_the_studio() -> void:
 	await _start()
 	var preview: CartridgePreview = _carts.preview
 	var rhodes: CartridgeThing = _carts.named(RHODES)[0]
+	var grabber: Grabber = _player.grabber
+	var overhead: Callable = func() -> bool:
+		return (
+			grabber.held == rhodes
+			and grabber.stance == Grabber.Stance.OVERHEAD
+			and grabber.doing == Grabber.Doing.CARRYING
+		)
 	_place(Vector3(-2.0, 0.0, 9.5), PI)
 	await _physics(5)
 	_hand(rhodes)
 	await _grab(rhodes)
-	await _until(func() -> bool: return preview.player != null)
-	check(preview.player != null, "held up, it plays")
-	eq(preview.cartridge, rhodes.cartridge, "itself")
-	eq(preview.leader, Music, "in time with the party")
-	check(preview.player.is_following(), "following its clock")
-	check(preview.player.playing, "and playing")
-	eq(preview.player.bus, CartridgePreview.BUS, "on a bus of its own")
-	check(
-		AudioServer.get_bus_volume_db(AudioServer.get_bus_index(CartridgePreview.BUS)) < -3.0,
-		"quietly"
-	)
-	eq(
-		preview.player.song.tracks[preview.player.song.track_index(&"keys")].notes.size(),
-		rhodes.cartridge.parts[&"keys"].notes.size(),
-		"what it holds"
-	)
-	# Through the door into the studio, whose song is stopped: with the
-	# party's there too, heard through the glass (package H).
+	await _until(overhead)
+	check(overhead.call(), "held up over the head")
+	await wall_seconds(0.5)
+	eq(preview.player, null, "it plays nothing")
+	eq(preview.cartridge, null, "and nothing of it is heard")
+	eq(preview.get_child_count(), 0, "no song player was made for it")
+	# Through the door into the studio, its song stopped and then playing.
 	_place(Vector3(0.0, 0.0, 16.5), PI)
 	await _physics(10)
-	eq(preview.leader, Music, "in the studio, its song stopped, it plays with the party's")
-	check(not preview.alone, "following it")
 	_main.studio.music.set_playing(true)
-	await _until(func() -> bool: return preview.leader == _main.studio.music)
-	eq(preview.leader, _main.studio.music, "the studio's song started, it plays with that")
-	await _until(func() -> bool: return not preview.alone)
-	check(preview.player.is_following(), "following it")
-	# Lowered to the chest, it stops.
+	await wall_seconds(0.4)
+	check(overhead.call(), "still over the head in the studio")
+	eq(preview.player, null, "quiet there too, with the studio's song playing")
+	# Lowered to the chest and up again: still nothing.
 	await _tap(Controls.GRAB)
-	await _until(func() -> bool: return preview.player == null)
-	eq(preview.player, null, "lowered, it stops")
 	await _tap(Controls.GRAB)
-	await _until(func() -> bool: return preview.player != null)
-	check(preview.player != null, "up again, it plays again")
-	await _tap(Controls.LET_GO)
-	await _until(func() -> bool: return preview.player == null)
-	eq(preview.player, null, "let go of, it stops")
+	await _until(overhead)
+	await wall_seconds(0.3)
+	eq(preview.player, null, "up again, still quiet")
 	_main.studio.music.set_playing(false)
 	_finish()
 

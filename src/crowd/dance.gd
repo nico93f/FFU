@@ -10,6 +10,10 @@ extends CreatureMotion
 ## springs turn those into a snap that lands on the beat, because the dance
 ## asks a moment early (`AHEAD`).
 ##
+## How much of it there is goes with how much music there is: everything is
+## scaled by `DanceClock.energy`, near 0 for an empty song playing, low for
+## a few chords, 1 for a full groove.
+##
 ## Reads `DanceClock` (which reads `Music`) and its creature, nothing else.
 ## What it cannot do itself, because a motion only poses, it leaves for
 ## whoever owns the creature to act on: `leap`, `turn` (see `Alien`).
@@ -22,8 +26,12 @@ extends CreatureMotion
 ## creature's springs take to get there.
 const AHEAD: float = 0.07
 ## A go shorter than this many seconds is done at half speed, however fast
-## the song is: quicker than that is a blur.
+## the song is: quicker than that is a blur. With little music
+## (`DanceClock.energy` low) the shortest is longer, up to `CALM_QUICKEST`:
+## a few chords far apart are swayed to, not bounced to, however fast the
+## tempo. (`far_crowd.glsl` has both.)
 const QUICKEST: float = 0.3
+const CALM_QUICKEST: float = 0.9
 ## How much of the dance is left while the creature is walking.
 const WALKING: float = 0.35
 ## How fast a hit fades, per beat.
@@ -127,7 +135,7 @@ func apply(pose: CreaturePose, creature: Creature, delta: float) -> void:
 		* (0.5 + 0.5 * clock.open)
 	)
 	var beat: float = clock.beat + AHEAD * clock.beats_a_second
-	var quickest: float = QUICKEST * clock.beats_a_second
+	var quickest: float = lerpf(CALM_QUICKEST, QUICKEST, clock.energy) * clock.beats_a_second
 
 	_over_pull = 0.0
 	if style.accent != DanceStyle.Accent.NONE:

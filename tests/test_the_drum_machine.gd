@@ -65,7 +65,7 @@ func test_a_press_puts_a_hit_and_another_takes_it_away() -> void:
 	var dark: float = pad.glow()
 	_click(_step(&"kick", 4))
 	eq(kick.note_at(4).to_array(), [4, 60, 100, 1], "a press puts a plain hit on the step")
-	check(await _heard(&"kick"), "and it is heard at once")
+	check(await _heard(&"kick"), "and, the loop stopped, it is heard at once")
 	await _frames(2)
 	check(pad.glow() > dark * 3.0, "the pad lights up: %f from %f" % [pad.glow(), dark])
 	eq(_drums.voice, _v(&"kick"), "its voice is the chosen one")
@@ -105,6 +105,43 @@ func test_a_press_puts_a_hit_and_another_takes_it_away() -> void:
 	check(await _until(playing), "and the light over the playing step is lit")
 	_key(KEY_SPACE)
 	check(not Music.playing, "Space stops it")
+
+
+## The user, after playing: "it play the notes when you add them, that
+## should be silent, the note should play on it's next tick". With the loop
+## playing, a hit put on a step is heard when the playhead gets there, and
+## not as it is put.
+func test_a_hit_put_while_the_loop_plays_is_heard_when_the_playhead_gets_to_it() -> void:
+	await _start()
+	Music.set_param("tempo", 60.0)
+	Music.set_playing(true)
+	var early: Callable = func() -> bool: return Music.step >= 1 and Music.step <= 3
+	check(await _until(early), "the loop goes round, nothing in it")
+	var put_on: int = 11
+	_click(_step(&"kick", put_on))
+	check(Music.song.track(&"kick").has_note(put_on), "a press puts the hit")
+	var loud: Array[float] = [0.0]
+	var until: int = Time.get_ticks_msec() + 700
+	while Time.get_ticks_msec() < until:
+		loud[0] = maxf(loud[0], Music.level(&"kick"))
+		await get_tree().process_frame
+	eq(loud[0], 0.0, "it is not heard as it is put")
+	check(Music.step < put_on - 1, "(the playhead is still short of it: step %d)" % Music.step)
+	check(await _heard(&"kick"), "it is heard when the playhead gets to it")
+	check(absi(Music.step - put_on) <= 1, "on its step (heard on %d)" % Music.step)
+	# Turned up with the wheel while the loop plays: quiet too.
+	_wheel(_step(&"kick", put_on), 2)
+	var quiet: Callable = func() -> bool: return Music.level(&"kick") == 0.0
+	check(await _until(quiet), "the hit has rung out")
+	_wheel(_step(&"kick", put_on), 2)
+	loud[0] = 0.0
+	until = Time.get_ticks_msec() + 300
+	while Time.get_ticks_msec() < until:
+		loud[0] = maxf(loud[0], Music.level(&"kick"))
+		await get_tree().process_frame
+	check(absi(Music.step - put_on) > 2, "(away from its step: %d)" % Music.step)
+	eq(loud[0], 0.0, "changing it is not heard either")
+	Music.set_playing(false)
 
 
 func test_loud_and_soft_accents_and_ghost_notes() -> void:

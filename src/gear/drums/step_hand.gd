@@ -4,11 +4,16 @@ extends RefCounted
 ## that puts a hit or takes it away, a hold that chooses it, a drag that
 ## turns one of its values, a slide along the row that paints, and the wheel.
 ##
-## A press is decided when it ends. An empty pad gets its hit at once, so
-## that the hand gets a sound; a pad that has a hit waits to see whether the
-## press was short and still (the hit goes), long (it is chosen), or moved
-## (a drag). While the pads show one value of every hit (`DrumMachine.mode`)
-## a press steps that value instead and takes nothing away.
+## A press is decided when it ends. An empty pad gets its hit at once; a
+## pad that has a hit waits to see whether the press was short and still
+## (the hit goes), long (it is chosen), or moved (a drag). While the pads
+## show one value of every hit (`DrumMachine.mode`) a press steps that value
+## instead and takes nothing away.
+##
+## A hit put or changed is heard when the playhead gets to it, not as it is
+## written (the user, after playing: "it play the notes when you add them,
+## that should be silent, the note should play on it's next tick"). Only
+## while the loop is stopped does the hand get a sound of it at once.
 ##
 ## It writes through the machine's `BeatWriter`, and so through its song
 ## player.
@@ -70,7 +75,7 @@ func press(pad: GearPart) -> void:
 		touch.kind = Touch.Kind.PAINT
 		if _painting > 0 and note == null:
 			writer.put(at.x, at.y, _machine.stamp())
-			hear(at, true)
+			hear(at)
 		elif _painting < 0 and note != null:
 			writer.take(at.x, at.y)
 		return
@@ -78,13 +83,13 @@ func press(pad: GearPart) -> void:
 	if note == null:
 		writer.put(at.x, at.y, hard)
 		touch.fresh = true
-		hear(at, true)
+		hear(at)
 	elif _machine.mode == DrumMachine.HITS and hard != BeatWriter.PLAIN and note.velocity != hard:
 		# With ACCENT or GHOST on, a press makes a hit one before it takes it
 		# away.
 		writer.change(at.x, at.y, BeatWriter.Field.VELOCITY, hard)
 		touch.fresh = true
-		hear(at, true)
+		hear(at)
 	_machine.selected = at
 
 
@@ -112,7 +117,7 @@ func release() -> void:
 	if _machine.mode != DrumMachine.HITS:
 		if quick:
 			writer.next_usual(at.x, at.y, _machine.mode as BeatWriter.Field)
-			hear(at, true)
+			hear(at)
 	elif quick or touch.kind == Touch.Kind.PAINT:
 		writer.take(at.x, at.y)
 		_machine.selected = DrumMachine.NO_HIT
@@ -176,11 +181,11 @@ func let_go() -> void:
 	_sliding = false
 
 
-## Sound the hit on a step as it is written. Unless `always`, only while the
-## loop is not there to play it.
-func hear(at: Vector2i, always: bool = false) -> void:
+## Sound the hit on a step as it is written, only while the loop is not
+## there to play it: playing, the loop sounds it when it gets there.
+func hear(at: Vector2i) -> void:
 	var note: Note = _machine.writer.hit(at.x, at.y)
-	if note != null and (always or not _machine.music.playing):
+	if note != null and not _machine.music.playing:
 		_machine.music.preview_note(at.x, note.pitch, note.velocity)
 
 
