@@ -31,6 +31,9 @@ const POSE_VEC4: int = 24
 ## Floats an instance takes in a MultiMesh: a transform, a colour, custom.
 const INSTANCE_FLOATS: int = 20
 const GROUP: int = 64
+## Where in what the shader is told each frame (`_clock`) how hard
+## everybody dances is: `ENERGY` in `far_crowd.glsl`.
+const ENERGY_AT: int = 6
 ## Room enough for the parts wherever they go, in the crowd's space: the
 ## MultiMeshes are drawn as a whole, never culled part by part.
 const BOUNDS: AABB = AABB(Vector3(-60.0, -2.0, -60.0), Vector3(120.0, 16.0, 120.0))
@@ -277,7 +280,7 @@ func _tick(delta: float) -> void:
 	_clock[3] = clock.beat
 	_clock[4] = clock.beats_a_second
 	_clock[5] = clock.seconds
-	_clock[6] = clock.energy
+	_clock[ENERGY_AT] = clock.energy
 	_clock[7] = clock.open
 	_clock[8] = clock.fx
 	_clock[9] = _push

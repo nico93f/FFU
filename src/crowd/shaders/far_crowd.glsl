@@ -111,6 +111,7 @@ const float BLINK_TIME = 0.16;
 // Dance
 const float AHEAD = 0.07;
 const float QUICKEST = 0.3;
+const float CALM_QUICKEST = 0.9;
 const float HIT_FADE = 3.5;
 const float HOLD = 1.0;
 const float WIND_UP = 0.4;
@@ -336,7 +337,7 @@ void main_alien(int a) {
 		float hit_ = 1.0 + d_ear.z * punch;
 		float drive = go * mix(d_ear.y, 1.0, ALIVE(ear)) * (0.5 + 0.5 * OPEN);
 		float beat = BEAT + AHEAD * BPS;
-		float quickest = QUICKEST * BPS;
+		float quickest = mix(CALM_QUICKEST, QUICKEST, ENERGY) * BPS;
 		vec3 over = vec3(0.0);
 		float over_pull = 0.0;
 

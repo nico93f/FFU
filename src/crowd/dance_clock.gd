@@ -15,6 +15,14 @@ extends RefCounted
 ## frame, before and after a change: the song itself is heard in real time
 ## and never lands on the same frames twice.
 ##
+## How hard they dance is how much music there is (`density`), not only
+## whether the transport runs: an empty song playing moves nobody, a few
+## chords far apart a sway, a full groove with drums and bass the whole
+## dance. Every part is listened to for how often it hits (`busy`), and the
+## drums and the bass count for more than the keys and the lead. `energy`
+## is that, eased, and 0 while stopped; near aliens (`Dance`) and far ones
+## (`far_crowd.glsl`, through `FarCrowd`) both scale by it.
+##
 ## Reads `Music` only.
 
 ## What an alien listens to. Each is one or more of the engine's tracks.
@@ -34,6 +42,23 @@ const BEATS_A_BAR: float = 4.0
 ## it stops, per second.
 const WAKE: float = 2.2
 const WIND_DOWN: float = 1.6
+## How much music there is (`density`): every part, by `Ear`, counts for
+## this much at its fullest (the drums and the bass most), and is at its
+## fullest hitting this many times a beat. A part that sounds at all counts
+## for at least `SOUNDING` of its share, however seldom it hits (a chord
+## held for bars).
+const SHARE: Array[float] = [0.35, 0.2, 0.2, 0.25, 0.1, 0.1]
+const FULL: Array[float] = [1.0, 0.5, 1.0, 0.5, 0.5, 1.0]
+const SOUNDING: float = 0.3
+## A hit: a part's level rising this much from the lowest it fell to since
+## its last hit, and this much at least (`HEARD`); and falling this much off
+## its top before the next can come. How often a part hits is counted over
+## about this many beats, and how much music there is settles over this
+## many seconds, so that the dancing does not twitch from beat to beat.
+const RISE: float = 0.25
+const FALL: float = 0.1
+const BUSY_BEATS: float = 4.0
+const SETTLE: float = 0.8
 ## A track counts as playing while it has been this loud within this many
 ## beats, and how fast those who listen to it warm to it and cool off.
 const HEARD: float = 0.2
@@ -67,8 +92,14 @@ var fixed: bool = false
 ## The frame this was last brought up to date in.
 var frame: int = -1
 var playing: bool = false
-## 0 with the music stopped to 1 with it going, eased.
+## How hard everybody dances: `density`, eased, and 0 with the music
+## stopped. Every dance scales by it.
 var energy: float = 0.0
+## How much music there is, 0 (nothing sounds) to 1 (a full groove), from
+## how many parts sound and how busy each is, settled; and how many hits a
+## beat each `Ear` has had lately.
+var density: float = 0.0
+var busy: PackedFloat32Array = _filled(0.0)
 ## Beats since the music started, and how many go by in a second.
 var beat: float = 0.0
 var beats_a_second: float = 2.0
@@ -92,6 +123,10 @@ var _bars: int = 0
 var _last_phase: float = 0.0
 ## Beats since each was last heard. They start as not heard for a long time.
 var _quiet: PackedFloat32Array = _filled(1000.0)
+## Each part's top since its last hit while it is still rising (-1 once it
+## has fallen off it), and the lowest it has fallen to since.
+var _top: PackedFloat32Array = _filled(-1.0)
+var _low: PackedFloat32Array = _filled(0.0)
 
 
 ## The one clock everybody reads.
@@ -139,10 +174,11 @@ func _tick_song(delta: float) -> void:
 		beat -= Music.deck(&"spin") * SPUN_BACK * beats_a_second * delta
 	else:
 		beat = (_bars + phase) * BEATS_A_BAR
-	energy = move_toward(energy, 1.0 if playing else 0.0, delta * (WAKE if playing else WIND_DOWN))
 	open = Music.filter_open
 	fx = Music.fx
 	var fade: float = exp(-PUNCH_FADE * delta)
+	var forget: float = exp(-delta * beats_a_second / BUSY_BEATS)
+	var music: float = 0.0
 	for ear: int in EARS:
 		var loud: float = 0.0
 		for track: StringName in TRACKS[ear]:
@@ -154,6 +190,17 @@ func _tick_song(delta: float) -> void:
 			alive[ear] = minf(alive[ear] + delta * WARM, 1.0)
 		else:
 			alive[ear] = maxf(alive[ear] - delta * COOL, 0.0)
+		busy[ear] *= forget
+		if _hit(ear, loud) and playing:
+			busy[ear] += 1.0 / BUSY_BEATS
+		var full: float = clampf(busy[ear] / FULL[ear], 0.0, 1.0)
+		music += SHARE[ear] * alive[ear] * lerpf(SOUNDING, 1.0, full)
+	# Its square root: a little music already moves them a little.
+	var target: float = sqrt(clampf(music, 0.0, 1.0))
+	density = lerpf(target, density, exp(-delta / SETTLE))
+	if absf(density - target) < 0.001:
+		density = target
+	_ease(density if playing else 0.0, delta)
 	pitch[Ear.BASS] = Music.pitch(&"bass")
 	pitch[Ear.KEYS] = Music.pitch(&"keys")
 	pitch[Ear.LEAD] = Music.pitch(&"lead")
@@ -165,7 +212,8 @@ func _tick_fixed(delta: float) -> void:
 	playing = true
 	beats_a_second = FIXED_TEMPO
 	beat += delta * FIXED_TEMPO
-	energy = move_toward(energy, 1.0, delta * WAKE)
+	density = 1.0
+	_ease(1.0, delta)
 	open = 1.0
 	fx = 0.0
 	var fade: float = exp(-PUNCH_FADE * delta)
@@ -179,6 +227,29 @@ func _tick_fixed(delta: float) -> void:
 		alive[ear] = minf(alive[ear] + delta * WARM, 1.0)
 	for ear: int in [Ear.BASS, Ear.KEYS, Ear.LEAD]:
 		pitch[ear] = 0.5 + 0.35 * sin(beat * 0.9 + ear)
+
+
+## Whether a part has just hit: risen far enough from the lowest it fell to
+## since its last hit. A chord held, or a pad that wobbles a little, is one
+## hit, however long it lasts.
+func _hit(ear: int, loud: float) -> bool:
+	if _top[ear] >= 0.0:
+		_top[ear] = maxf(_top[ear], loud)
+		if loud < _top[ear] - FALL:
+			_top[ear] = -1.0
+			_low[ear] = loud
+		return false
+	_low[ear] = minf(_low[ear], loud)
+	if loud > HEARD and loud > _low[ear] + RISE:
+		_top[ear] = loud
+		return true
+	return false
+
+
+## Everybody's energy towards where it is going: quick to get going, slower
+## to wind down.
+func _ease(goal: float, delta: float) -> void:
+	energy = move_toward(energy, goal, delta * (WAKE if goal > energy else WIND_DOWN))
 
 
 static func _filled(value: float) -> PackedFloat32Array:
