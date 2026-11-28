@@ -33,6 +33,10 @@ window/stretch/aspect="expand"
 
 gdscript/warnings/untyped_declaration=2
 
+[editor]
+
+movie_writer/video_quality=0.95
+
 [layer_names]
 
 3d_physics/layer_1="world"

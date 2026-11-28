@@ -61,6 +61,54 @@ import_project() {
 	fi
 }
 
+# Run the command in the array `cmd` on Hyprland's hidden special workspace
+# (special:agent, or $SHOT_WORKSPACE), so that its window never touches the
+# user's layout or focus. Hyprland starts it, so it is not a child of this
+# script: a small generated script writes its output and exit code to files
+# that this one waits for. Sets `log` to its output and returns its exit code;
+# 2 with an empty `log` if it could not be started there (not under Hyprland).
+# `$1` is how long it may take, in seconds: the command itself should be
+# under `timeout`, and this is a backstop.
+run_hidden() {
+	local seconds="$1" workspace="special:${SHOT_WORKSPACE:-agent}" waited=0 dir lua_path reply
+	log=""
+	[[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null || return 2
+	mkdir -p .shots
+	dir="$(mktemp -d "$PWD/.shots/.run.XXXXXX")" || return 2
+	{
+		echo '#!/usr/bin/env bash'
+		printf '%q ' "${cmd[@]}"
+		printf '> %q 2>&1\n' "$dir/log"
+		printf 'echo $? > %q && mv %q %q\n' "$dir/code.tmp" "$dir/code.tmp" "$dir/code"
+	} >"$dir/run.sh"
+	chmod +x "$dir/run.sh"
+
+	lua_path="${dir//\\/\\\\}/run.sh"
+	lua_path="${lua_path//\"/\\\"}"
+	reply="$(hyprctl eval "hl.exec_cmd(\"$lua_path\", { workspace = \"$workspace silent\", float = true })" 2>&1)"
+	if [[ "$reply" != "ok" ]]; then
+		echo "could not start on $workspace ($reply)" >&2
+		rm -rf "$dir"
+		return 2
+	fi
+
+	until [[ -f "$dir/code" ]]; do
+		sleep 0.1
+		waited=$((waited + 1))
+		if ((waited > (seconds + 10) * 10)); then
+			echo "gave up waiting for the hidden run" >&2
+			log="$(cat "$dir/log" 2>/dev/null)"
+			rm -rf "$dir"
+			return 1
+		fi
+	done
+	log="$(cat "$dir/log")"
+	local code
+	code="$(cat "$dir/code")"
+	rm -rf "$dir"
+	return "$code"
+}
+
 # Load every script and scene, so a parse error fails the run even in a file
 # nothing references yet.
 load_all() {

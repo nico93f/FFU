@@ -320,6 +320,12 @@ var _reports: Array[Dictionary] = []
 var _loaded_at_frame: int = -1
 ## When the values above were last published, on the clock `_now` reads.
 var _published_at: float = 0.0
+## Whether the game is being recorded by Godot's Movie Maker
+## (`tools/clip.sh`): then the audio is mixed a frame's worth after each frame
+## is drawn, in game time, however long the frame took to make, and nothing
+## plays it. `_now` is the game's clock then, and nothing is held back for an
+## output device, so the picture keeps step with the sound written beside it.
+var _in_movie: bool = not Engine.get_write_movie_path().is_empty()
 ## Notes being recorded that are not in the pattern yet.
 var _takes: Array[Take] = []
 ## The rolls being held, by track.
@@ -2355,6 +2361,9 @@ func _push_step(track: int, at_step: int) -> void:
 
 
 func _now() -> float:
+	if _in_movie:
+		# A fixed time a frame (`--fixed-fps`), with the audio mixed in step.
+		return Engine.get_process_frames() * get_process_delta_time()
 	return Time.get_ticks_usec() / 1000000.0
 
 
@@ -2519,6 +2528,11 @@ func _write_rolls(now: float, ahead: float) -> void:
 ## Seconds between the engine reporting a sound and that sound being heard:
 ## on average half a mix block, plus the output device's own delay.
 func _output_delay() -> float:
+	# Recording a movie: the sound of the frame being drawn starts where the
+	# engine had got to when its newest report was read (give or take the
+	# part of a mix block it is ahead), and no device delays it.
+	if _in_movie:
+		return 0.0
 	if _reports.is_empty():
 		return AudioServer.get_output_latency()
 	var block_frames: int = _reports[0]["state"]["block_frames"]

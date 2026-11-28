@@ -29,7 +29,21 @@ extends Node
 ## its parts: `tap=keyboard/step:3`, `wheel=keyboard/knob:0*2` (see
 ## `Instrument`, and `KeyboardBody` for the keyboard's parts).
 ##
-## Use through `tools/shot.sh`.
+## For a clip (`tools/clip.sh`, Godot's Movie Maker mode) three more:
+##
+## - `--shot-end=N` quits after frame N without saving it (`--shot-frames`
+##   may then be left out: nothing is saved).
+## - `--shot-log=PATH` writes a line a frame to PATH: the frame, then what
+##   `Music` publishes that frame (step, beat phase, the kick's level, the
+##   frames the engine had rendered when its report was read). What the world
+##   showed against what was heard, for checking a clip's sync by numbers.
+## - `--shot-size=WxH` renders at that size instead of the project's, so a
+##   clip can be upright (720x1280) without a crop of a wide picture. Movie
+##   Maker takes the movie's size from the project's settings as it starts,
+##   after the autoloads are made and before they are ready: `_init` sets
+##   them.
+##
+## Use through `tools/shot.sh` and `tools/clip.sh`.
 
 const DEFAULT_FRAME: int = 30
 const TARGET_GROUP: StringName = &"capture_targets"
@@ -52,6 +66,23 @@ var _inputs: Dictionary[int, Array] = {}
 ## Entries pressed last frame that are to be let go this frame.
 var _taps: Array[String] = []
 var _done: bool = false
+## The last frame, for a run that saves no picture of it (`--shot-end`).
+var _end: int = 0
+var _size: Vector2i = Vector2i.ZERO
+var _log: FileAccess = null
+
+
+func _init() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot-size="):
+			var size: PackedStringArray = arg.trim_prefix("--shot-size=").split("x")
+			if size.size() == 2:
+				_size = Vector2i(size[0].to_int(), size[1].to_int())
+	if _size != Vector2i.ZERO:
+		# Read by Movie Maker for the movie's size (the stretch mode is not
+		# `viewport`, so the overrides count), and by nothing else by now.
+		ProjectSettings.set_setting("display/window/size/window_width_override", _size.x)
+		ProjectSettings.set_setting("display/window/size/window_height_override", _size.y)
 
 
 func _ready() -> void:
@@ -63,11 +94,16 @@ func _ready() -> void:
 				_frames.append(part.to_int())
 		elif arg.begins_with("--shot-input="):
 			_parse_inputs(arg.trim_prefix("--shot-input="))
+		elif arg.begins_with("--shot-end="):
+			_end = arg.trim_prefix("--shot-end=").to_int()
+		elif arg.begins_with("--shot-log="):
+			_log = FileAccess.open(arg.trim_prefix("--shot-log="), FileAccess.WRITE)
+			_log.store_line("frame step beat_phase kick frames_heard")
 	if _dir.is_empty():
 		set_process(false)
 		return
 	active = true
-	if _frames.is_empty():
+	if _frames.is_empty() and _end == 0:
 		_frames.append(DEFAULT_FRAME)
 	_frames.sort()
 	_pin_render_size()
@@ -75,6 +111,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _log != null:
+		_log_frame()
 	for entry: String in _taps:
 		_send(entry, false)
 	_taps.clear()
@@ -94,6 +132,14 @@ func _process(_delta: float) -> void:
 		else:
 			_send(entry, true)
 			_taps.append(entry)
+
+
+## A line of `--shot-log`. `Music` runs before this autoload, so these are
+## what the world reads this frame, the one about to be drawn.
+func _log_frame() -> void:
+	var values: Array = [_frame + 1, Music.step, Music.beat_phase, Music.level(&"kick")]
+	values.append(Music.frames_heard)
+	_log.store_line("%d %d %.4f %.4f %d" % values)
 
 
 func _parse_inputs(spec: String) -> void:
@@ -204,7 +250,7 @@ func _pin_render_size() -> void:
 	var window: Window = get_window()
 	var width: int = ProjectSettings.get_setting("display/window/size/viewport_width")
 	var height: int = ProjectSettings.get_setting("display/window/size/viewport_height")
-	window.content_scale_size = Vector2i(width, height)
+	window.content_scale_size = _size if _size != Vector2i.ZERO else Vector2i(width, height)
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 
@@ -219,11 +265,15 @@ func _on_frame_post_draw() -> void:
 			print("shot: ", path)
 		else:
 			push_error("shot failed (%s): %s" % [error_string(err), path])
-	if _frame >= _frames[-1] and not _done:
+	var last: int = maxi(_end, _frames[-1] if not _frames.is_empty() else 0)
+	if _frame >= last and not _done:
 		_done = true
 		_finish()
 
 
 func _finish() -> void:
+	if _log != null:
+		_log.close()
+		_log = null
 	await Music.shut_down()
 	get_tree().quit()
