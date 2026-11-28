@@ -128,6 +128,8 @@ The user's words after a long chat: "I think I got it. I have the full vision fo
   - Gear that limits what you can do, so someone with no music theory can press buttons, feel it and not sound awful, and so the game can steer how a song builds. The mother groovebox is the far, unlocked end for experienced players.
   - Using the sounds bundled with Ableton Live in the game looks not allowed (they may not be passed on as playable sounds); sounds would come from our own engine.
 
+- **Someday, maybe: songs that leave the game** (2026-11-27, the user, thinking aloud). Whether, "after hundreds of iteration", people could "produce actual real world commercial songs they can upload to Spotify and get streams": plausible for instrumental genres (lo-fi, house, techno, synthwave) once there is export (the whole song and stems, to finish in a DAW), mix and master quality, a sampler, and the rights settled (what players make is theirs; found cartridges royalty-free). And further: "We can have an internal in game spotify where you can publish your song and browser other actual people songs, that's a way out of scope and crazy idea to put on the someday when the game is actually pretty advanced and still a maybe". Not planned; a cheap first step whenever wanted is exporting the playing song as a WAV.
+
 ## Open
 
 - What pushes back. The user has an idea for the game loop (above); nothing of it is to be built until the groovebox and the reactive world feel good and they ask for it.
