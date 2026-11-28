@@ -239,6 +239,107 @@ func test_four_hundred_guests_dance_in_the_hall_and_stand_about_in_the_lobby() -
 	check(plain > 0.0 and plain < 0.45, "a few in the lobby do (%.0f %%)" % (plain * 100.0))
 
 
+## Iteration 9, package B: the packed front turned to the stand like a front
+## row, its back rows loosening into pairs; the rest of the hall in rings of
+## two to four friends facing each other, a few on their own; friends dancing
+## to one time, near or far; the lobby as it was.
+func test_a_front_row_at_the_stand_and_rings_of_friends_behind_it() -> void:
+	await _start()
+	var plan: GuestFloor = _crowd.plan
+	var stage: Vector3 = _crowd.stage
+	var front: Vector2i = Vector2i.ZERO
+	var rings: Dictionary[Vector3, Array] = {}
+	var alone: int = 0
+	var in_the_hall: int = 0
+	for index: int in _crowd.aliens.size():
+		var alien: Alien = _crowd.aliens[index]
+		var ring: Vector3 = plan.friends[index]
+		if plan.gathered[index] != Vector3.INF:
+			eq(ring, Vector3.INF, "the lobby's groups stand about, not dancing together")
+			continue
+		if ring != Vector3.INF:
+			var friends: Array = rings.get(ring, [])
+			friends.append(alien)
+			rings[ring] = friends
+		var on_the_floor: bool = plan.floor_area.has_point(_flat(alien.home))
+		if on_the_floor and ring == Vector3.INF:
+			# A front row: turned to the stand, give or take a little.
+			var off: float = angle_difference(alien.home_yaw, GuestFloor.facing(alien.home, stage))
+			front.x += 1
+			front.y += 1 if absf(off) < 0.6 else 0
+			check(absf(off) < PI / 2.0, "nobody in the front rows turns their back on the stand")
+		elif not on_the_floor:
+			in_the_hall += 1
+			alone += 1 if ring == Vector3.INF else 0
+	check(front.x > Crowd.COUNT / 2, "most stand in the front rows (%d)" % front.x)
+	check(
+		front.y > front.x * 0.9, "facing the stand within 0.6 rad (%d of %d)" % [front.y, front.x]
+	)
+
+	var pairs: int = 0
+	var sizes: Dictionary[int, int] = {}
+	var own_moves: int = 0
+	var far_ones: int = 0
+	var nobody: Array[Alien] = []
+	for middle: Vector3 in rings:
+		var friends: Array = rings[middle]
+		var size: int = friends.size()
+		var first: Alien = friends[0]
+		if plan.floor_area.has_point(_flat(middle)):
+			eq(size, 2, "in the front's back rows friends stand in pairs")
+			pairs += 1
+		else:
+			check(size >= 2 and size <= 4, "a ring of two to four friends (%d)" % size)
+			sizes[size] = sizes.get(size, 0) + 1
+		var moves: Dictionary[int, bool] = {}
+		for alien: Alien in friends:
+			var facing: float = GuestFloor.facing(alien.home, middle)
+			check(
+				absf(angle_difference(alien.home_yaw, facing)) < GuestFloor.RING_TURN + 0.001,
+				"each friend faces the middle of its ring"
+			)
+			check(plan.fits(alien.home, nobody, 0.0), "off what the plan keeps clear")
+			for other: Alien in friends:
+				if other != alien:
+					check(alien.home.distance_to(other.home) > 0.6, "with room between friends")
+			# One time for the ring: the groove's, the head's and (unless
+			# they clap) the arms'.
+			var style: DanceStyle = alien.style
+			eq(style.groove_beats, first.style.groove_beats, "friends bob on the same beats")
+			eq(style.groove_late, first.style.groove_late, "as late after it")
+			eq(style.head_beats, style.groove_beats, "the head on the groove's beats")
+			eq(style.head_late, style.groove_late, "and its lateness")
+			if style.arms != DanceStyle.Arms.CLAP:
+				eq(style.arms_late, style.groove_late, "the arms with it")
+			# Everything else is its own: the dice of its seed.
+			var own: Dictionary = DanceStyle.random(alien.recipe.seed).to_dict()
+			var now: Dictionary = style.to_dict()
+			for field: String in [
+				"groove_beats", "groove_late", "head_beats", "head_late", "arms_beats", "arms_late"
+			]:
+				own.erase(field)
+				now.erase(field)
+			check(now == own, "its own moves, ear, sizes and accent")
+			moves[style.arms] = true
+			# The card dances what it read: the same time.
+			if not alien.built:
+				var card: FarAlien = _crowd.split._far_alien(alien)
+				near(card.numbers[18 * 4 + 1], style.groove_beats, 0.0001, "far, the same beats")
+				near(card.numbers[18 * 4 + 2], style.groove_late, 0.0001, "far, as late")
+				far_ones += 1
+		own_moves += 1 if moves.size() > 1 else 0
+	check(pairs >= 10, "the back rows loosen into pairs (%d)" % pairs)
+	var in_rings: int = in_the_hall - alone
+	check(
+		in_rings > in_the_hall * 0.6,
+		"the hall's dancers stand mostly in rings (%d of %d)" % [in_rings, in_the_hall]
+	)
+	check(alone > 0, "and a few on their own (%d)" % alone)
+	check(sizes.size() >= 2, "rings of different sizes (%s)" % sizes)
+	check(own_moves > rings.size() / 2, "friends moving their arms each their own way")
+	check(far_ones > 0, "some of them danced by the graphics card (%d)" % far_ones)
+
+
 func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	await _start()
 	var keyboard: SynthKeyboard = _main.keyboard

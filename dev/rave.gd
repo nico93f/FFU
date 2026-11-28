@@ -15,8 +15,10 @@ extends Node
 ##   among them), `side` (across the floor from beside it), `stand` (the DJ
 ##   stand from the dance floor), `plan` (straight down from far above, the
 ##   whole building, the stand at the top and the studio at the bottom, the ceilings
-##   taken away), `studio` (out through the studio's glass from behind its
-##   sofa), `window` (the studio's front from the hall), `lobby` (the lobby
+##   taken away), `above` (the hall's floor from high over the studio's
+##   door, the ceilings taken away: the front row and the rings of friends),
+##   `studio` (out through the studio's glass from behind its sofa),
+##   `window` (the studio's front from the hall), `lobby` (the lobby
 ##   from its far corner, looking at its door), `lobbydoor` (the lobby's door
 ##   from the hall), `run` (down the hall from the studio's door to the
 ##   stand), `rack`, `rackfloor`, `sides` (the whole stage from over the
@@ -149,6 +151,7 @@ const VIEWS: Dictionary[String, Array] = {
 	"side": [Vector3(-18.8, 1.8, -5.0), Vector3(0.0, 0.8, -5.0)],
 	"stand": [Vector3(7.0, 5.6, -1.0), Vector3(0.0, 1.8, -19.0)],
 	"plan": [Vector3(7.2, 88.0, -5.99), Vector3(7.2, 0.0, -6.0)],
+	"above": [Vector3(0.0, 21.0, 11.0), Vector3(0.0, 0.0, -5.0)],
 	"studio": [Vector3(1.0, 2.2, 20.0), Vector3(0.0, 1.3, 2.0)],
 	"window": [Vector3(-3.0, 2.0, 7.4), Vector3(0.0, 1.5, 15.0)],
 	"lobby": [Vector3(33.4, 3.2, -23.0), Vector3(21.0, 1.0, -11.5)],
@@ -251,11 +254,15 @@ func _ready() -> void:
 						up = VIEWS[value][2]
 				else:
 					push_error("rave-view: no view called %s" % value)
-				if value == "plan":
-					fov = 38.0
+				if value == "plan" or value == "above":
+					fov = 38.0 if value == "plan" else 60.0
 					_room().ceiling.visible = false
 					_room().lobby_ceiling.visible = false
 					(_game.get("studio") as Studio).roof.visible = false
+					# The bars of light under the ceiling, in front of the lens.
+					for child: Node in _room().get_children():
+						if child is LightBars and value == "above":
+							(child as Node3D).visible = false
 			"rave-camera":
 				var numbers: PackedFloat64Array = value.split_floats(",")
 				if numbers.size() == 6:
