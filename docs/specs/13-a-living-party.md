@@ -518,6 +518,22 @@ How any of it moves. The beams' swing, the fan opening and closing, the edge pul
 
 `src/creature/shaders/` (the three creature shaders) and `src/crowd/shaders/far_blob`, `far_noodle`, `far_eye` (the same lines in each), `src/props/shaders/thing.gdshader`, `project.godot` (four shader globals), `src/core/controls.gd` and `src/props/sandbox.gd` (the dimmer's two keys and the hint), `src/main.gd` (who the player's light follows), `tools/launch.py` (a line and two presets), `tools/shot.sh` (`SHOT_LOG=file` keeps the engine's whole output: a shader that does not compile says why only there), `dev/rave.gd` (`rave-fire=FRAME:NAME`), `tests/test_club_lights.gd`, `CLAUDE.md`, `docs/specs/12-playground.md` (L2 points here for its lights), this section, one status line in `docs/roadmap.md`, `docs/bench/crowd.tsv`.
 
+### F. Performance: a frame budget, and using the dark
+
+Started 2026-11-28 on the user's word, after playing A to E.
+
+The user: "We need better performance. FPS can drop up to 20 I believe with a big party. The new lights. The song. Fx. Etc. But I noticed something. With the darker lights and general chaos of the party. You don't really see much details about the dancing and the creatures the cosmetics etc. I feel we can pull a few optimization tricks with this. This is actually helpful. At the dance floor where the big density is with dark lights and all and crazy things happening around you . You almost dont see short aliens at the floor, you mostly see medium and big ones, and the details are less visible we need to use all that on our favor. Specially since we will add more things. More lights. Lights that dance with the music. Fx that do crazy things. Etc."
+
+(The user played while agents ran checks and benches on the same machine, which drops frames by itself; how many guests they had and where they stood is not known. The FPS counter in the HUD's corner is new the same day.)
+
+What the user sees: the same party, smoother. Nothing they love near them looks worse.
+
+- [ ] Where the time goes, measured: by view (the door, the floor, the stand, a hall star spot, the laptop), by count (400, 1000), with a song playing, with the laptop's effects held, at the default dimmer and at the house lights. The worst cases named.
+- [ ] A budget proposed for the user to decide, and a line in the bench that says whether a run is inside it.
+- [ ] What the dark allows, each trick measured alone: fewer aliens built near; simpler far aliens (shapes, eyes, what they wear) by distance and by how lit they are; guests nobody can see left out (short ones behind tall ones in the packed floor); the show's lamps; anything else the measuring finds. How hard each goes follows the dimmer: at the house lights the detail is back.
+- [ ] Never at the cost of: the guests next to the player, whoever a beam is on, the stars on their spots, anyone something is happening to.
+- [ ] Before and after clips from the same views, for the user to see nothing was lost.
+
 ## Being talked through (not to be built unasked)
 
 - **The groove meter: parked for a session of its own** (2026-11-28). Everything said about it, the sketches, costs and open questions are in `docs/groove-meter.md`. The user: "this is VERY CORE and I prefer to think it deeply and play with the aliens, the wackines, the dancing, and have fun looking at them and working in the fun of just being there, the core meter and other core gameplay mechanics come later". Not part of this iteration.
