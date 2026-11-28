@@ -402,7 +402,10 @@ func _tell_shaders() -> void:
 			tint = _colour(entry, 0)
 	rim = Vector4(tint.r * edge, tint.g * edge, tint.b * edge, 0.0)
 	more = Vector4(
-		ClubLook.blend(1.0, ClubLook.KEYS_GLOW), ClubLook.blend(1.0, ClubLook.WEAR_SHINE), 1.0, 1.0
+		ClubLook.blend(1.0, ClubLook.KEYS_GLOW, ClubLook.KEYS_STEEP),
+		ClubLook.blend(1.0, ClubLook.WEAR_SHINE),
+		1.0,
+		1.0
 	)
 	RenderingServer.global_shader_parameter_set(HALL_GLOBAL, hall)
 	RenderingServer.global_shader_parameter_set(BODY_GLOBAL, body)

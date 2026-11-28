@@ -45,8 +45,11 @@ const SHOW_FADES_FROM: float = 0.45
 ## lying about and the cartridges keep (more than a body: to be found).
 const BODY_GLOW: float = 0.05
 ## How much of the glow the crowd takes from the keys is left (at the house
-## lights a chord lights everybody up more than three times over).
-const KEYS_GLOW: float = 0.12
+## lights a chord lights everybody up more than three times over, so a
+## little of it is the house lights again: it comes up later on the
+## dimmer's travel than the rest, its share `lit()` to `KEYS_STEEP`).
+const KEYS_GLOW: float = 0.05
+const KEYS_STEEP: float = 2.0
 const BODY_AMBIENT: float = 0.1
 const EYE_GLOW: float = 0.45
 const THING_GLOW: float = 0.3
@@ -56,8 +59,12 @@ const THING_GLOW: float = 0.3
 const WEAR_SHINE: float = 0.55
 ## The dance floor's tiles: at rest, on a kick, and under the sweep.
 const FLOOR_IDLE: float = 0.012
-const FLOOR_KICK: float = 0.14
-const FLOOR_SWEEP: float = 0.07
+const FLOOR_KICK: float = 0.09
+const FLOOR_SWEEP: float = 0.05
+## The tiles are so bright at the house lights that a little of that is a
+## lot: they come up later on the dimmer's travel than the rest (their
+## share of the house lights is `lit()` to this power).
+const FLOOR_STEEP: float = 2.0
 ## The neon strips on the walls and round the stand: at rest and on a snare.
 const NEON_REST: float = 0.9
 const NEON_SNARE: float = 4.0
@@ -212,9 +219,10 @@ static func alive() -> float:
 	return lerpf(WAITING_SHARE * (0.7 + 0.3 * breath), 1.0, heat)
 
 
-## A number between the darkest club's and the house lights', by the dimmer.
-static func blend(house: float, club: float) -> float:
-	return lerpf(club, house, lit())
+## A number between the darkest club's and the house lights', by the dimmer
+## (`steep` over 1: it comes up later on the dimmer's travel).
+static func blend(house: float, club: float, steep: float = 1.0) -> float:
+	return lerpf(club, house, pow(lit(), steep))
 
 
 ## The show's two colours now (`which` 0 or 1): the palette of these bars,
