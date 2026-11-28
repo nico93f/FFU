@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use groovebox_core::params::{BASS, KEYS, KICK, SNARE};
 use groovebox_core::{
-    Controls, Engine, GlobalParam, Note, SET, STRIPS, TRACKS, strip_of, strip_param, twin,
+    Controls, Engine, GlobalParam, LEFT, Note, SET, SETS, STRIPS, TRACKS, strip_of, strip_param,
+    twin,
 };
 
 const RATE: f32 = 48_000.0;
@@ -69,6 +70,8 @@ fn the_second_set_plays_like_the_first() {
     first.set_playing(true);
     let second = Arc::new(Controls::new());
     groove(&second, 1);
+    // The second set is the stage's left side: heard when it is chosen.
+    set(&second, "side", LEFT as f32);
     second.set_playing(true);
     let heard = [render(&first, BAR * 2), render(&second, BAR * 2)];
     assert!(energy(&heard[0]) > 1.0);
@@ -76,16 +79,17 @@ fn the_second_set_plays_like_the_first() {
     let ratio = energy(&heard[1]) / energy(&heard[0]);
     assert!((0.7..1.4).contains(&ratio), "{ratio}");
     for track in 0..TRACKS {
-        assert_eq!(strip_of(twin(track)) / 2, strip_of(track) / 2);
+        assert_eq!(strip_of(twin(track)) / SETS, strip_of(track) / SETS);
     }
 }
 
 #[test]
 fn a_strip_at_rest_changes_nothing_and_its_mute_takes_its_tracks_away() {
+    // Two sets of the side heard: the first and the third.
     let both = |change: &dyn Fn(&Controls)| {
         let controls = Arc::new(Controls::new());
         groove(&controls, 0);
-        groove(&controls, 1);
+        groove(&controls, 2);
         change(&controls);
         controls.set_playing(true);
         render(&controls, BAR * 2)
@@ -100,11 +104,11 @@ fn a_strip_at_rest_changes_nothing_and_its_mute_takes_its_tracks_away() {
         }
     });
     assert!(plain == rest);
-    // The second drum machine's strip muted is the second set's drums gone,
+    // The second drum machine's strip muted is the third set's drums gone,
     // and its kick no longer pushing anything down.
-    let muted = both(&|controls| set(controls, "drums2_mute", 1.0));
+    let muted = both(&|controls| set(controls, "drums3_mute", 1.0));
     let without = both(&|controls| {
-        for track in SET..SET + 8 {
+        for track in 2 * SET..2 * SET + 8 {
             controls.clear_track(track);
         }
     });

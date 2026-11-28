@@ -102,6 +102,16 @@ var into: Callable = Callable()
 ## What an empty cartridge is written as: a function returning a kind
 ## (`Cartridge.DRUMS`, `BASS`...), or not valid for the one kind it takes.
 var writes_as: Callable = Callable()
+## The set of tracks a drum cartridge pours into and is written from
+## (`Track.set_index`): a drum machine of the stage plays its own.
+var into_set: int = 0
+## Whether a drum cartridge brings its tempo, swing, fill length and roll
+## rate: a function of the cartridge returning a bool, or not valid for
+## always (the studio's). The stage's say only while no drums play.
+var brings_time: Callable = Callable()
+## Taken out by hand, what it poured goes quiet at once (the stage's,
+## iteration 7's package J); otherwise the song stays as it is.
+var quiets: bool = false
 ## How far from the mouth a cartridge is caught, in metres.
 var reach: float = REACH
 ## What is printed on its front: what it takes.
@@ -340,6 +350,15 @@ func let_out(thing: CartridgeThing) -> void:
 	finish_naming()
 	docked = null
 	thing.slot = null
+	if quiets and music != null and thing.cartridge != null:
+		if pending >= 0:
+			music.cancel_hand_over(pending)
+		pending = -1
+		_queued = null
+		_pouring = null
+		var tracks: Array[int] = _pourer().tracks_for(thing.cartridge, _into_track())
+		if not tracks.any(music.is_handing_over):
+			music.clear_tracks(tracks)
 	came_out.emit(thing)
 
 
@@ -368,7 +387,7 @@ func write() -> Cartridge:
 	if kind == &"":
 		return null
 	var title: String = first_name(kind)
-	var made: Cartridge = CartridgeSlot.new(music).capture(kind, title, Cartridge.PLAYER)
+	var made: Cartridge = _pourer().capture(kind, title, Cartridge.PLAYER, "", _into_track(kind))
 	if made == null:
 		return null
 	if made.save_file(Cartridge.free_path(title, Cartridge.save_dir)) != OK:
@@ -392,7 +411,9 @@ func _save(old: Cartridge) -> Cartridge:
 	var mine: bool = old.author != Cartridge.FOUND
 	var title: String = old.name if mine else mine_name(old.name)
 	var author: String = old.author if mine else Cartridge.PLAYER
-	var made: Cartridge = CartridgeSlot.new(music).capture(old.kind, title, author, old.genre)
+	var made: Cartridge = _pourer().capture(
+		old.kind, title, author, old.genre, _into_track(old.kind)
+	)
 	if made == null:
 		return null
 	made.changes = old.changes
@@ -661,14 +682,21 @@ func _pour(cartridge: Cartridge) -> void:
 		_queued = cartridge
 		return
 	pending = -1
-	var pourer: CartridgeSlot = CartridgeSlot.new(music)
-	var into_track: int = into.call() if into.is_valid() else -1
+	var pourer: CartridgeSlot = _pourer()
+	if brings_time.is_valid():
+		pourer.brings_song_params = brings_time.call(cartridge)
+	var into_track: int = _into_track()
 	# Its tracks are on their way in another handover (the rack's next
 	# section): it goes in once that has landed.
 	if pourer.tracks_for(cartridge, into_track).any(music.is_handing_over):
 		_queued = cartridge
 		return
 	pending = pourer.pour_on_bar(cartridge, into_track)
+	# The song's values it would bring are on their way in another handover
+	# (two drum cartridges at once into a silent stage): its notes go in.
+	if pending < 0 and pourer.brings_song_params:
+		pourer.brings_song_params = false
+		pending = pourer.pour_on_bar(cartridge, into_track)
 	_pouring = cartridge if pending >= 0 else null
 
 
@@ -687,6 +715,19 @@ func _on_handed_over(id: int, bar: int) -> void:
 		return
 	if cartridge != null:
 		poured.emit(cartridge, bar)
+
+
+## What pours into and captures from the slot's song player, for its set.
+func _pourer() -> CartridgeSlot:
+	return CartridgeSlot.new(music, into_set)
+
+
+## The synth track a synth cartridge goes into or is written from (-1 for
+## the track of its own kind); a drum cartridge goes into the drums.
+func _into_track(kind: StringName = &"") -> int:
+	if kind == Cartridge.DRUMS or not into.is_valid():
+		return -1
+	return into.call()
 
 
 ## Spat out: back the way it came, up, turning.

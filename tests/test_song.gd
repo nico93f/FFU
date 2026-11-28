@@ -177,20 +177,35 @@ func test_a_song_has_the_tracks_the_engine_describes() -> void:
 		check(not track.color in colors, "%s has a colour of its own" % track.id)
 		colors.append(track.color)
 		eq(track.set_index, entry["set"], "%s is in the engine's set" % track.id)
-		eq(song.tracks[track.twin].twin, index, "%s and its twin" % track.id)
+		eq(
+			track.twin,
+			(index + 11) % described.size(),
+			"%s and its twin in the next set" % track.id
+		)
 		eq(song.tracks[track.twin].part_id, track.part_id, "%s is the same part" % track.id)
+		eq(track.side, entry["side"], "%s is on the engine's side of the stage" % track.id)
 	var drums: Array[String] = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
 	var synths: Array[String] = ["bass", "keys", "lead"]
 	var first: Array[String] = drums + synths
-	var second: Array[String] = []
-	for id: String in first:
-		second.append(id + "_2")
-	eq(ids, first + second, "eight drums, then the bass, the keys and the lead; and again")
+	var others: Array[String] = []
+	for number: int in [2, 3, 4]:
+		for id: String in first:
+			others.append("%s_%d" % [id, number])
+	eq(
+		ids,
+		first + others,
+		"eight drums, then the bass, the keys and the lead; and three more sets"
+	)
 	eq(song.drum_tracks(), [0, 1, 2, 3, 4, 5, 6, 7] as Array[int], "the drums come first")
 	eq(song.drum_tracks(1), [11, 12, 13, 14, 15, 16, 17, 18] as Array[int], "in each set")
-	eq(Song.strips().size(), 8, "the stage's mixer has eight strips")
+	eq(Song.strips().size(), 16, "a strip for each part of each set")
 	eq(song.strip_tracks(0), song.drum_tracks(), "the first drum machine's strip")
-	eq(song.strip_tracks(3), [song.track_index(&"bass_2")] as Array[int], "the second bass's")
+	eq(song.strip_tracks(5), [song.track_index(&"bass_2")] as Array[int], "the second bass's")
+	eq(song.track(&"keys_3").part_id, &"keys", "a part of the third set is its part")
+	eq(song.track(&"kick").side, Track.RIGHT, "the first set is the stage's right side")
+	eq(song.track(&"kick_2").side, Track.LEFT, "the second its left")
+	eq(song.track(&"keys_3").side, Track.RIGHT, "the third the right's again")
+	eq(song.track(&"keys_4").side, Track.LEFT, "and the fourth the left's")
 	eq(song.track(&"hat").chokes, &"open_hat", "the closed hat cuts off the open hat")
 	eq(song.track(&"kick").chokes, &"", "and the kick cuts off nothing")
 	eq(song.track(&"open_hat").title, "OPEN HAT", "a title is the label in capitals")

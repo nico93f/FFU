@@ -87,13 +87,25 @@ signal section_started(entry: int, section: int)
 ## entry, as heard. Unless something loads another song meanwhile (the
 ## party goes on to the next), the loop is stopped after this.
 signal song_ended
+## The side of the stage heard changed, as heard (`side_heard`): on the bar
+## line a switch landed on (iteration 7, package J).
+signal side_switched(side: int)
+## Something about the stage's instruments changed: a cartridge in or out,
+## a mute, a solo, a level, a filter, a send (`stage_tracks`).
+signal stage_changed
 
-## The song the game starts with: Neon coast, a song of the song factory's,
-## read where it is (`SongList`). If it is not there, the shipped techno
-## song: the game boots into hard party music, not chill (the user, who
-## moved the boot song off the lo-fi one for exactly that).
+## The party starts silent (iteration 7, package J: the party waits for the
+## first cartridge): the empty song, playing. `--song=PATH` on the command
+## line (`tools/launch.py`'s choice, for showing people) starts it with that
+## song of the list instead. A first song that is missing gives the shipped
+## techno song.
+const SILENT_SONG: String = "res://songs/empty.json"
+## Neon coast, a song of the song factory's, read where it is (`SongList`):
+## what the game booted into before it started silent.
 const DEFAULT_SONG: String = "res://factory/categories/synthwave/songs/neon-coast/song.json"
 const FALLBACK_SONG: String = "res://songs/techno.json"
+## The command line's option for the party's first song.
+const SONG_OPTION: String = "--song="
 ## A player that rests when still (`rests_when_still`) does so once its
 ## transport has been stopped and its sound under this (about -80 dB) for
 ## `STILL_AFTER` seconds.
@@ -205,7 +217,7 @@ var filling: bool = false
 var frames_heard: int = 0
 ## The song file it starts with, and the audio bus it plays on. Set before
 ## it enters the tree; the bus can be changed at any time.
-var first_song: String = DEFAULT_SONG
+var first_song: String = SILENT_SONG
 var bus: StringName = &"Master":
 	set(to):
 		bus = to
@@ -275,6 +287,9 @@ var holds_section: bool = false:
 		holds_section = on
 		if _stream != null:
 			_stream.set_holds(on)
+## The stage's instruments (iteration 7, package J), for the DAW: see
+## `stage_tracks`. Only the party's has any.
+var stage: Stage
 ## What the laptop's whole-song effects are doing, as heard, by name: see
 ## `deck()`.
 var _deck: Dictionary[StringName, float] = {}
@@ -290,6 +305,10 @@ var _description: Dictionary = {}
 var _globals: Dictionary[String, Dictionary] = {}
 var _track_params: Array[Dictionary] = []
 var _levels: PackedFloat32Array = PackedFloat32Array()
+## How loud each track is as the engine says, whichever side is heard.
+var _loudness: PackedFloat32Array = PackedFloat32Array()
+## The side of the stage heard (`Track.LEFT`, `Track.RIGHT`), as heard.
+var _side: int = Track.RIGHT
 var _ceilings: PackedFloat32Array = PackedFloat32Array()
 var _notes: PackedInt32Array = PackedInt32Array()
 var _voices: PackedInt32Array = PackedInt32Array()
@@ -341,6 +360,10 @@ var _switching: bool = false
 var _start_entry: int = -1
 
 
+func _init() -> void:
+	stage = Stage.new(self)
+
+
 func _ready() -> void:
 	_stream = GrooveboxStream.new()
 	_live = _stream
@@ -349,6 +372,7 @@ func _ready() -> void:
 	_read_description()
 	var count: int = _stream.get_track_count()
 	_levels.resize(count)
+	_loudness.resize(count)
 	_ceilings.resize(count)
 	_voices.resize(count)
 	_notes.resize(count)
@@ -362,6 +386,11 @@ func _ready() -> void:
 	_player.play()
 	add_to_group(PLAYERS)
 	get_tree().auto_accept_quit = false
+	# The party's first song may be given on the command line.
+	if get_parent() == get_tree().root:
+		for arg: String in OS.get_cmdline_user_args():
+			if arg.begins_with(SONG_OPTION):
+				first_song = arg.trim_prefix(SONG_OPTION)
 	var first: String = first_song if FileAccess.file_exists(first_song) else FALLBACK_SONG
 	var starting: Song = SongList.song_at(first)
 	load_song(starting if starting != null else Song.new())
@@ -444,31 +473,43 @@ func _hear(state: Dictionary, now: float, delta: float) -> void:
 ## How loud a part is right now, 0 to 1, measured against the loudest it has
 ## been lately. So a quiet track, or one that only plays soft notes, moves
 ## the world as much as a loud one, and its own accents still stand out.
-## A part of the first set (`kick`, `bass`) is the louder of its track and
-## that track's twin in the second set, the stage's second instrument of the
-## kind (`kick_2`, `bass_2`): what the room follows. One of the second set's
-## by its id is that track alone. One track exactly is `track_level`.
-## Unknown tracks read as silent.
+## A part of the first set (`kick`, `bass`) is the loudest of its track and
+## its twins in the other sets, the stage's other instruments of the kind
+## (`kick_2`, `bass_2`, `keys_3`): what the room follows. One of another
+## set's by its id is that track alone. One track exactly is `track_level`.
+## The side of the stage not heard reads as silent (iteration 7, package
+## J; `track_loudness` is how loud it plays). Unknown tracks read as silent.
 func level(track: StringName) -> float:
 	var index: int = _loudest(song.track_index(track))
 	return _levels[index] if index >= 0 else 0.0
 
 
 ## How loud one track is right now, by its index, as `level` measures it:
-## an instrument lights itself by this.
+## an instrument lights itself by this. 0 on the side not heard.
 func track_level(index: int) -> float:
 	return _levels[index] if index >= 0 and index < _levels.size() else 0.0
 
 
-## For a track of the first set, whichever of it and its twin is louder
-## now; any other is itself.
+## How loud one track plays right now as the engine says (its notes, its
+## level and its strip's fader), whether its side is heard or not: for a
+## meter. 0 to about 1.
+func track_loudness(index: int) -> float:
+	return _loudness[index] if index >= 0 and index < _loudness.size() else 0.0
+
+
+## For a track of the first set, whichever of it and its twins in the
+## other sets is loudest now (only the side heard has a level); any other is
+## itself.
 func _loudest(index: int) -> int:
 	if index < 0 or song.tracks[index].set_index > 0:
 		return index
+	var loudest: int = index
 	var twin: int = song.tracks[index].twin
-	if twin >= 0 and twin < _levels.size() and _levels[twin] > _levels[index]:
-		return twin
-	return index
+	while twin > index and twin < _levels.size():
+		if _levels[twin] > _levels[loudest]:
+			loudest = twin
+		twin = song.tracks[twin].twin
+	return loudest
 
 
 ## Where the note a part last played sits in the track's home register:
@@ -499,6 +540,92 @@ func deck(effect: StringName) -> float:
 func voices(track: StringName) -> int:
 	var index: int = _loudest(song.track_index(track))
 	return _voices[index] if index >= 0 else 0
+
+
+# --- the stage: two sides, and every instrument's strip (package J) ---
+
+
+## Every instrument of the stage, left side first, then right: a
+## dictionary each with `id` (its strip's name, `drums1`), `side`
+## (`Track.LEFT` 0, `Track.RIGHT` 1), `kind` (`drums`, `bass`, `keys`,
+## `lead`, or `synth` for the second keyboard, which takes any synth part),
+## `name` ("DRUMS", "DRUMS 2", "BASS", "KEYS", "LEAD", "SYNTH"), `gear` (the
+## instrument's name for the tools), `has_cartridge` and `cartridge` (its
+## name, or ""). Empty where there is no stage (the studio).
+func stage_tracks() -> Array[Dictionary]:
+	return stage.describe()
+
+
+## A stage track's fader, 0 to 1 (1 is as the song has it; the gain is its
+## square).
+func set_stage_level(id: StringName, level: float) -> void:
+	stage.set_level(id, level)
+
+
+func stage_level(id: StringName) -> float:
+	return stage.level(id)
+
+
+func set_stage_mute(id: StringName, on: bool) -> void:
+	stage.set_mute(id, on)
+
+
+func stage_muted(id: StringName) -> bool:
+	return stage.is_muted(id)
+
+
+## Solo within its side: the side's other tracks go silent while any of its
+## tracks is soloed.
+func set_stage_solo(id: StringName, on: bool) -> void:
+	stage.set_solo(id, on)
+
+
+func stage_soloed(id: StringName) -> bool:
+	return stage.is_soloed(id)
+
+
+## -1 a low-pass closed, 0 open (nothing), 1 a high-pass open.
+func set_stage_filter(id: StringName, amount: float) -> void:
+	stage.set_filter(id, amount)
+
+
+## `send` is `&"echo"` or `&"space"` (the reverb), 0 to 1.
+func set_stage_send(id: StringName, send: StringName, amount: float) -> void:
+	stage.set_send(id, send, amount)
+
+
+## How loud a stage track plays now, 0 to 1 (decibels, -48 to full),
+## whether its side is heard or not.
+func stage_meter(id: StringName) -> float:
+	return stage.meter(id)
+
+
+## The side of the stage heard, as heard: `Track.LEFT` (0) or `Track.RIGHT`
+## (1). Both sides play in time all along.
+func side_heard() -> int:
+	return _side
+
+
+## Switch the side heard: on the next bar line the engine has not reached,
+## or at once with `at_once`. Again before it lands calls it off.
+func switch_side(at_once: bool = false) -> void:
+	if switch_waiting():
+		set_param("side_lands", 0.0)
+		set_param("side", _side)
+		return
+	set_param("side_lands", 1.0 if at_once else 0.0)
+	set_param("side", Track.LEFT if _side == Track.RIGHT else Track.RIGHT)
+
+
+## Make a side heard at once (a song from the list plays on the right).
+func hear_side(side: int) -> void:
+	set_param("side_lands", 1.0)
+	set_param("side", side)
+
+
+## Whether a switch has been asked for and not heard landing yet.
+func switch_waiting() -> bool:
+	return int(get_param("side")) != _side
 
 
 # --- transport ---
@@ -2418,9 +2545,14 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	# it tops out somewhere below 1 that depends on both. Measuring it against
 	# the loudest the track has been lately gives every track the whole range.
 	var fade: float = pow(0.5, delta / CEILING_HALF_LIFE)
+	# The side of the stage not heard plays on, silent: what the room and
+	# the instruments follow is the side heard's.
+	var heard_side: int = state.get("side", Track.RIGHT)
 	for index: int in _levels.size():
-		_ceilings[index] = maxf(maxf(loudest[index], _ceilings[index] * fade), CEILING_FLOOR)
-		_levels[index] = clampf(loudest[index] / _ceilings[index], 0.0, 1.0)
+		_loudness[index] = loudest[index]
+		var heard: float = loudest[index] if song.tracks[index].side == heard_side else 0.0
+		_ceilings[index] = maxf(maxf(heard, _ceilings[index] * fade), CEILING_FLOOR)
+		_levels[index] = clampf(heard / _ceilings[index], 0.0, 1.0)
 	_notes = state["notes"]
 	_voices = state["voices"]
 	_publish_sections(state, engine_step >= 0)
@@ -2430,6 +2562,9 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 			step_started.emit(step)
 	if state.get("ended", false) and not ended:
 		_end()
+	if heard_side != _side:
+		_side = heard_side
+		side_switched.emit(_side)
 
 
 ## Where a song of sections is, as the engine reports it (`playing`: a step

@@ -101,13 +101,11 @@ var _actions: Dictionary[StringName, Callable] = {}
 
 ## `plays` is the song player it plays: `Music` if none is given. `of_set`
 ## is the set of drum tracks it plays (`Track.set_index`: 0 the song's own,
-## 1 the stage's second drum machine's). One for the stage (`slotted` false)
-## has no slot for cartridges (they go into the mixer) and is played live
-## only: REC does nothing on it.
+## the others the stage's other drum machines'), and its slot pours into
+## them; `slotted` false is no slot at all.
 func _init(plays: SongPlayer = null, of_set: int = 0, slotted: bool = true) -> void:
 	super(plays)
 	drum_set = of_set
-	live_only = not slotted
 	pager = BarPager.new(music)
 	pager.tracks = tracks
 	writer = BeatWriter.new(music)
@@ -144,6 +142,7 @@ func _init(plays: SongPlayer = null, of_set: int = 0, slotted: bool = true) -> v
 	_build_actions()
 	if slotted:
 		var made: GearSlot = GearSlot.new([Cartridge.DRUMS])
+		made.into_set = drum_set
 		add_slot(made, self, DrumBody.SLOT_AT, body, DrumBody.SLOT_LEAN)
 
 

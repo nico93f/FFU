@@ -60,7 +60,7 @@ pub use engine::Engine;
 pub use handover::{HANDOVERS, HandoverId, HandoverState};
 pub use params::{
     ClapParam, Curve, CymbalParam, DRUM_TRACKS, FIRST_SET, GlobalParam, HatParam, KickParam, Kind,
-    ParamSpec, SET, SETS, STRIPS, SnareParam, SynthParam, TRACK_TABLE, TRACKS, TrackInfo, set_of,
-    strip_of, strip_param, twin,
+    LEFT, ParamSpec, RIGHT, SET, SETS, SIDES, STRIPS, SnareParam, SynthParam, TRACK_TABLE, TRACKS,
+    TrackInfo, set_of, side_of, strip_of, strip_param, twin,
 };
 pub use synth::VOICES;

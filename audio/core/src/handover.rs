@@ -14,7 +14,7 @@
 //! whole word, so a handover that was cancelled, or whose slot has since
 //! been reused, can never be moved on by someone holding an old id.
 
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU64, Ordering};
 
 /// How many handovers can be on their way at once.
 pub const HANDOVERS: usize = 8;
@@ -138,7 +138,7 @@ pub enum HandoverState {
 pub(crate) struct Slot {
     pub word: AtomicU64,
     /// The tracks it hands over, one bit each.
-    pub tracks: AtomicU32,
+    pub tracks: AtomicU64,
     /// The song's parameters it sets, one bit each, by `GlobalParam::index`.
     pub globals: AtomicU64,
     /// The bar it is to land on, counted from the transport's start, or
@@ -158,7 +158,7 @@ impl Slot {
     pub fn new() -> Self {
         Self {
             word: AtomicU64::new(0),
-            tracks: AtomicU32::new(0),
+            tracks: AtomicU64::new(0),
             globals: AtomicU64::new(0),
             bar: AtomicI64::new(NEXT_BAR),
             restart: AtomicBool::new(false),

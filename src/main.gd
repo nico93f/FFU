@@ -1,11 +1,12 @@
 extends Node3D
 ## The playground (iteration 8): the party's hall you can walk around, with
 ## gear in it that you walk up to and focus on, all on the DJ stand at the
-## far end: the mixer (`mixer`, iteration 7's package C) where cartridges
-## carried from the studio go in, two racks of them, one playing and one
-## cued; round it eight instruments, two of each kind, each playing and
-## showing the mixer's track of its kind and played live on top; the booth
-## with the flat groovebox, the laptop of whole-song effects, and the rack
+## far end: the stage in two sides (iteration 7's package J), each with a
+## drum machine, a bass, a keys and a lead keyboard, a second drum machine
+## and a second keyboard, every one its own track, a slot on each for the
+## cartridges carried from the studio, played live on top; one side heard
+## and the other playing along unheard, switched on a bar line from the
+## laptop at the centre; the booth with the flat groovebox, and the rack
 ## (set aside).
 ## The loop keeps playing when you leave. The player comes in at the door of
 ## the studio (`studio`), behind them: a quiet room with a song of its own and
@@ -23,20 +24,27 @@ var room: PartyRoom
 ## chooses, which is a different one every time (see `Crowd`).
 var alien_seed: int = -1
 var station: GrooveboxStation
-## The stage's mixer: cartridges go in here, two racks of them.
-var mixer: Mixer
-## The instruments of the stage, two of each, each playing its track of the
-## mixer: `keyboard` plays the keys, `bass_keyboard` the bass and
-## `lead_keyboard` the lead, `drums` the drums, and the second of each
-## (`keyboard_2`...) the second track of its kind.
+## The instruments of the stage. The right side's play the first set of
+## tracks, which every song plays: `keyboard` the keys, `bass_keyboard` the
+## bass, `lead_keyboard` the lead, `drums` the drums; and the third set's:
+## `drums_3` its second drum machine, `synth` its second keyboard (the
+## third set's keys track, taking any synth part). The left side's play the
+## second set (`keyboard_2`, `bass_keyboard_2`, `lead_keyboard_2`,
+## `drums_2`) and the fourth's (`drums_4`, `synth_2`).
 var keyboard: SynthKeyboard
 var bass_keyboard: SynthKeyboard
 var lead_keyboard: SynthKeyboard
 var drums: DrumMachine
+var drums_3: DrumMachine
+var synth: SynthKeyboard
 var keyboard_2: SynthKeyboard
 var bass_keyboard_2: SynthKeyboard
 var lead_keyboard_2: SynthKeyboard
 var drums_2: DrumMachine
+var drums_4: DrumMachine
+var synth_2: SynthKeyboard
+## Every instrument of the stage, as `Music.stage` knows them.
+var stage_gear: Array[Instrument] = []
 var laptop: Laptop
 ## The laptop's whole-song effects, held from the laptop or on foot.
 var deck: Deck
@@ -77,21 +85,21 @@ func _ready() -> void:
 	station.panel = hud.panel
 	add_child(station)
 
-	# The stage's mixer: its racks also say where the song is on the screen.
-	mixer = Mixer.new()
-	mixer.position = PartyRoom.MIXER_AT
-	mixer.rotation.y = PartyRoom.INSTRUMENT_TURN
-	add_child(mixer)
-	hud.status.racks = mixer.racks
-
-	keyboard = _keyboard(&"keys", "keyboard", PartyRoom.KEYS_AT[0])
-	bass_keyboard = _keyboard(&"bass", "bass_keyboard", PartyRoom.BASS_AT[0])
-	lead_keyboard = _keyboard(&"lead", "lead_keyboard", PartyRoom.LEAD_AT[0])
-	keyboard_2 = _keyboard(&"keys_2", "keyboard_2", PartyRoom.KEYS_AT[1])
-	bass_keyboard_2 = _keyboard(&"bass_2", "bass_keyboard_2", PartyRoom.BASS_AT[1])
-	lead_keyboard_2 = _keyboard(&"lead_2", "lead_keyboard_2", PartyRoom.LEAD_AT[1])
-	drums = _drums(0, "drums", PartyRoom.DRUMS_AT[0])
-	drums_2 = _drums(1, "drums_2", PartyRoom.DRUMS_AT[1])
+	# The stage: the right side, then the left (see `PartyRoom.place`).
+	var right: int = PartyRoom.RIGHT_SIDE
+	var left: int = PartyRoom.LEFT_SIDE
+	drums = _drums(0, "drums", right, &"drums")
+	keyboard = _keyboard(&"keys", "keyboard", right, &"keys")
+	synth = _keyboard(&"keys_3", "synth", right, &"synth")
+	bass_keyboard = _keyboard(&"bass", "bass_keyboard", right, &"bass")
+	lead_keyboard = _keyboard(&"lead", "lead_keyboard", right, &"lead")
+	drums_3 = _drums(2, "drums_3", right, &"drums_2")
+	drums_2 = _drums(1, "drums_2", left, &"drums")
+	keyboard_2 = _keyboard(&"keys_2", "keyboard_2", left, &"keys")
+	synth_2 = _keyboard(&"keys_4", "synth_2", left, &"synth")
+	bass_keyboard_2 = _keyboard(&"bass_2", "bass_keyboard_2", left, &"bass")
+	lead_keyboard_2 = _keyboard(&"lead_2", "lead_keyboard_2", left, &"lead")
+	drums_4 = _drums(3, "drums_4", left, &"drums_2")
 
 	deck = Deck.new()
 	laptop = Laptop.new()
@@ -107,28 +115,22 @@ func _ready() -> void:
 
 	studio = Studio.new()
 	add_child(studio)
-	gear = [
-		station,
-		mixer,
-		keyboard,
-		bass_keyboard,
-		lead_keyboard,
-		drums,
-		keyboard_2,
-		bass_keyboard_2,
-		lead_keyboard_2,
-		drums_2,
-		laptop,
-		rack,
-		studio.keyboard,
-		studio.drums,
-		studio.pot,
-		studio.laptop,
-		studio.lug,
-		studio.chord_bar,
-		studio.crank,
-		studio.sofa
-	]
+	gear = [station]
+	gear.append_array(stage_gear)
+	gear.append_array(
+		[
+			laptop,
+			rack,
+			studio.keyboard,
+			studio.drums,
+			studio.pot,
+			studio.laptop,
+			studio.lug,
+			studio.chord_bar,
+			studio.crank,
+			studio.sofa
+		]
+	)
 
 	player = Player.new()
 	player.position = PartyRoom.SPAWN_POSITION
@@ -157,9 +159,7 @@ func _ready() -> void:
 	add_child(cartridges)
 	sandbox.cartridges = cartridges
 	rack.join(player, cartridges, deck)
-	mixer.join(player, deck)
-	# Working the mixer the number row is still the laptop's effects.
-	deck.reads_keys = func() -> bool: return focused == mixer
+	_set_up_stage()
 	# The shelf is looked through as gear is played; it lets go of the player
 	# itself once they have taken a cartridge.
 	gear.append(cartridges.browser)
@@ -171,6 +171,10 @@ func _ready() -> void:
 	studio.camera = rig.camera
 
 	add_child(hud)
+
+
+func _exit_tree() -> void:
+	Music.stage.take_down(self)
 
 
 func _process(_delta: float) -> void:
@@ -231,15 +235,21 @@ func music_at(point: Vector3) -> SongPlayer:
 
 
 ## Load a song of the list into the party: it plays from its top
-## (starting the loop if it was stopped). The studio keeps the song being
-## built there (iteration 7, package H). Returns whether the file was a
-## song.
+## (starting the loop if it was stopped) as a demo, on the right side's
+## tracks, which is heard at once; whatever was built on the stage is gone
+## and its cartridges fly out of the instruments. The studio keeps the song
+## being built there (iteration 7, package H). Returns whether the file was
+## a song.
 func play_song(entry: SongList.Entry) -> bool:
 	var song: Song = SongList.song_of(entry)
 	if song == null:
 		return false
+	for instrument: Instrument in stage_gear:
+		if instrument.slot != null:
+			instrument.slot.eject()
 	Music.set_playing(true)
 	Music.load_song(song)
+	Music.hear_side(PartyRoom.RIGHT_SIDE)
 	songs.current = entry.path
 	return true
 
@@ -287,26 +297,76 @@ func stand_up() -> void:
 	leave()
 
 
-## A keyboard of the stage that plays one part (its track of the mixer),
-## called `called` by the tools: no slot, live only.
-func _keyboard(part: StringName, called: String, at: Vector3) -> SynthKeyboard:
-	var made: SynthKeyboard = SynthKeyboard.new(null, part, false)
+## A keyboard of the stage that plays one part (`part`, its track), called
+## `called` by the tools, at its place on its side (`place`, a part of
+## `PartyRoom.RIGHT_PLACES`): its slot takes its part's cartridges, or any
+## synth part's for a second keyboard (`synth`). Played live: REC does
+## nothing on it.
+func _keyboard(part: StringName, called: String, side: int, place: StringName) -> SynthKeyboard:
+	var takes: Array[StringName] = []
+	if place == &"synth":
+		takes = [Cartridge.BASS, Cartridge.KEYS, Cartridge.LEAD]
+	var made: SynthKeyboard = SynthKeyboard.new(null, part, true, takes)
+	return _on_stage(made, called, side, place)
+
+
+## A drum machine of the stage, playing a set of drum tracks (`of_set`), at
+## its place on its side; its slot pours into that set.
+func _drums(of_set: int, called: String, side: int, place: StringName) -> DrumMachine:
+	return _on_stage(DrumMachine.new(null, of_set, true), called, side, place)
+
+
+func _on_stage(made: Instrument, called: String, side: int, place: StringName) -> Instrument:
 	made.gear_name = called
-	made.position = at
+	made.position = PartyRoom.place(place, side)
 	made.rotation.y = PartyRoom.INSTRUMENT_TURN
+	made.set(&"live_only", true)
 	add_child(made)
+	made.set_meta(&"stage_side", side)
+	made.set_meta(&"stage_place", place)
+	stage_gear.append(made)
 	return made
 
 
-## A drum machine of the stage, playing a set of drum tracks (its track of
-## the mixer): no slot, live only.
-func _drums(of_set: int, called: String, at: Vector3) -> DrumMachine:
-	var made: DrumMachine = DrumMachine.new(null, of_set, false)
-	made.gear_name = called
-	made.position = at
-	made.rotation.y = PartyRoom.INSTRUMENT_TURN
-	add_child(made)
-	return made
+## Tell the party's song player which instruments the stage has, each with
+## its strip, and make their slots the stage's: H leaves what is in them,
+## taken out by hand a track goes quiet, and a drum cartridge sets the time
+## only while no drums play.
+func _set_up_stage() -> void:
+	var names: Dictionary[StringName, String] = {
+		&"drums": "DRUMS",
+		&"keys": "KEYS",
+		&"synth": "SYNTH",
+		&"bass": "BASS",
+		&"lead": "LEAD",
+		&"drums_2": "DRUMS 2",
+	}
+	var made: Array[Stage.Entry] = []
+	for instrument: Instrument in stage_gear:
+		var entry: Stage.Entry = Stage.Entry.new()
+		var place: StringName = instrument.get_meta(&"stage_place")
+		entry.side = instrument.get_meta(&"stage_side")
+		entry.name = names[place]
+		entry.gear = instrument
+		entry.gear_name = instrument.gear_name
+		entry.slot = instrument.slot
+		var drum_machine: DrumMachine = instrument as DrumMachine
+		if drum_machine != null:
+			entry.kind = Cartridge.DRUMS
+			entry.tracks = Music.song.drum_tracks(drum_machine.drum_set)
+		else:
+			var keys: SynthKeyboard = instrument as SynthKeyboard
+			entry.kind = &"synth" if place == &"synth" else Music.song.tracks[keys.track].part_id
+			entry.tracks = [keys.track]
+		entry.strip = Music.song.tracks[entry.tracks[0]].strip
+		entry.id = StringName(Song.strips()[entry.strip])
+		if entry.slot != null:
+			entry.slot.keeps = true
+			entry.slot.quiets = true
+			entry.slot.brings_time = func(cartridge: Cartridge) -> bool:
+				return cartridge.is_drums() and Music.stage.drums_silent()
+		made.append(entry)
+	Music.stage.set_up(made, self)
 
 
 func _distance(thing: Focusable) -> float:

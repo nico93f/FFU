@@ -4,18 +4,19 @@ extends PanelContainer
 ## (polish round 1, after the user's "i prefer some basic UI elements to know
 ## what's being played ... for full is better to see what section it is and
 ## how much is left and what's next"). In the game's font, out of the way at
-## the bottom left, readable on foot and at the mixer.
+## the bottom left, readable on foot and at the stage's instruments.
 ##
 ## - A song from the list (it plays through by itself): the section playing
 ##   and how many bars are left of it, what comes next, and how long is left
 ##   of the song.
-## - Building in the mixer's racks: which rack plays and where in its bars,
-##   which is next, and a switch on its way and when it lands.
-## - A song of one loop: its name and the bar of the loop.
+## - The stage built from cartridges (iteration 7, package J): which side
+##   plays and where in its bars, a switch on its way ("LEFT SIDE COMES IN
+##   ON THE NEXT BAR"), and how many instruments each side has going; before
+##   anything plays, that the party waits for the first cartridge.
 ##
-## It reads the song player (`Music`) and the mixer's racks every frame and
-## changes its words only when they change. `Main` shows it in the party and
-## hides it in the studio, at the booth and over the list of songs.
+## It reads the song player (`Music`) and its stage every frame and changes
+## its words only when they change. `Main` shows it in the party and hides
+## it in the studio, at the booth and over the list of songs.
 
 const MARGIN: float = 16.0
 const HEAD_SIZE: int = 19
@@ -23,10 +24,10 @@ const LINE_SIZE: int = 15
 const HEAD_COLOR: Color = Color(1.0, 1.0, 1.0, 0.95)
 const LINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.7)
 const PLATE_COLOR: Color = Color(0.04, 0.03, 0.08, 0.66)
+## The sides of the stage by `Track.LEFT` and `Track.RIGHT`.
+const SIDES: Array[String] = ["LEFT", "RIGHT"]
 
 var music: SongPlayer
-## The mixer's racks, or null (a scene without the stage).
-var racks: MixerRacks = null
 
 var _head: Label
 var _lines: Label
@@ -79,11 +80,11 @@ func words() -> PackedStringArray:
 	var song: Song = music.song
 	if not music.playing:
 		return PackedStringArray([song.name, "stopped"])
-	if racks != null and not racks.auto:
-		return _rack_words()
-	if song.is_plain():
-		return PackedStringArray(["%s   %s" % [song.name, _bar_of()], "a loop: it goes round"])
-	return _song_words()
+	if not song.is_plain():
+		return _song_words()
+	if not music.stage.entries.is_empty():
+		return _side_words()
+	return PackedStringArray(["%s   %s" % [song.name, _bar_of()], "a loop: it goes round"])
 
 
 ## What it says, as one string (for tests).
@@ -109,23 +110,46 @@ func _song_words() -> PackedStringArray:
 	return PackedStringArray([head, next, foot])
 
 
-## Building in the racks: which plays, which is next, a switch on its way.
-func _rack_words() -> PackedStringArray:
-	var playing: int = racks.playing()
-	var cued: int = racks.cued()
-	var head: String = "RACK %d PLAYING   %s" % [playing + 1, _bar_of()]
-	var next: String = "rack %d next: SWITCH at the mixer brings it in" % (cued + 1)
-	if racks.queued >= 0:
-		var when: String = "on the next bar"
-		if racks.lands_at < 0:
-			when = "now"
-		elif racks.bars_to_switch() > 0:
-			when = "in %d bars" % (racks.bars_to_switch() + 1)
-		next = "RACK %d COMES IN %s" % [racks.queued + 1, when.to_upper()]
-	elif racks.entry_of(cued) < 0:
-		next = "rack %d is empty" % (cued + 1)
-	var foot: String = "your racks: rack %d goes round until you switch" % (playing + 1)
+## The stage: which side plays, a switch on its way, what each side has.
+func _side_words() -> PackedStringArray:
+	var heard: int = music.side_heard()
+	var other: int = 1 - heard
+	var going: Array[int] = [_going(Track.LEFT), _going(Track.RIGHT)]
+	if going[Track.LEFT] + going[Track.RIGHT] == 0:
+		return PackedStringArray(
+			[
+				"%s SIDE PLAYING   silent" % SIDES[heard],
+				"the party waits for the first cartridge",
+				"bring one from the studio to the %s side" % SIDES[heard].to_lower()
+			]
+		)
+	var head: String = "%s SIDE PLAYING   %s" % [SIDES[heard], _bar_of()]
+	var next: String = (
+		"%s side: %s      X  switch sides" % [SIDES[other].to_lower(), _count(going[other])]
+	)
+	if music.switch_waiting():
+		next = "%s SIDE COMES IN ON THE NEXT BAR" % SIDES[other]
+	var foot: String = "%s side: %s" % [SIDES[heard].to_lower(), _count(going[heard])]
 	return PackedStringArray([head, next, foot])
+
+
+## How many of a side's instruments have something to play.
+func _going(side: int) -> int:
+	var found: int = 0
+	for entry: Stage.Entry in music.stage.entries:
+		if entry.side != side:
+			continue
+		for track: int in entry.tracks:
+			if not music.song.tracks[track].is_empty():
+				found += 1
+				break
+	return found
+
+
+static func _count(instruments: int) -> String:
+	if instruments == 0:
+		return "nothing yet"
+	return "1 instrument" if instruments == 1 else "%d instruments" % instruments
 
 
 ## "bar 3 of 4": where the section (or the loop) playing is.

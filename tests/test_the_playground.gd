@@ -60,13 +60,16 @@ func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 	# Neither room stands between the other two.
 	var through_lobby: int = 0
 	for step: int in 41:
-		var at: Vector3 = PartyRoom.SPAWN_POSITION.lerp(PartyRoom.MIXER_AT, step / 40.0)
+		var at: Vector3 = PartyRoom.SPAWN_POSITION.lerp(PartyRoom.LAPTOP_POSITION, step / 40.0)
 		if PartyRoom.in_lobby(at):
 			through_lobby += 1
 	eq(through_lobby, 0, "the way from the studio to the stand does not pass the lobby")
 	check(
-		PartyRoom.ground(PartyRoom.MIXER_AT.x, PartyRoom.MIXER_AT.z) == PartyRoom.STAND_HEIGHT,
-		"the mixer's place is up on the stand"
+		(
+			PartyRoom.ground(PartyRoom.LAPTOP_POSITION.x, PartyRoom.LAPTOP_POSITION.z)
+			== PartyRoom.STAND_HEIGHT
+		),
+		"the laptop's place is up on the stand"
 	)
 
 	# No free way: the guests stand across the dance floor between the
@@ -88,50 +91,46 @@ func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 		)
 	check(in_the_way > 8, "on the straight way across stand %d guests" % in_the_way)
 
-	# Eight places round the mixer, each with room for its player and its
-	# camera, the first of each kind holding today's instrument.
+	# Twelve places, six a side either side of the laptop (iteration 7,
+	# package J), each with room for its player and its camera, each with
+	# its instrument.
 	var places: Array[Vector3] = []
-	for kind: Array in [
-		PartyRoom.KEYS_AT, PartyRoom.DRUMS_AT, PartyRoom.LEAD_AT, PartyRoom.BASS_AT
-	]:
-		places.append_array(kind)
-	eq(places.size(), 8, "eight places for instruments")
-	var mixer: Rect2 = Rect2(
-		Vector2(PartyRoom.MIXER_AT.x, PartyRoom.MIXER_AT.z) - PartyRoom.MIXER_ROOM * 0.5,
-		PartyRoom.MIXER_ROOM
+	for side: int in [PartyRoom.LEFT_SIDE, PartyRoom.RIGHT_SIDE]:
+		for part: StringName in PartyRoom.RIGHT_PLACES:
+			places.append(PartyRoom.place(part, side))
+	eq(places.size(), 12, "twelve places for instruments")
+	var laptop: Rect2 = Rect2(
+		(
+			Vector2(PartyRoom.LAPTOP_POSITION.x, PartyRoom.LAPTOP_POSITION.z)
+			- PartyRoom.LAPTOP_ROOM * 0.5
+		),
+		PartyRoom.LAPTOP_ROOM
 	)
 	var rooms: Array[Rect2] = []
 	for at: Vector3 in places:
 		var kept: Rect2 = _room_of(at)
 		var stand: Rect2 = PartyRoom.raised()[0]
 		check(stand.encloses(kept), "a place's room is on the stand (%s)" % at)
-		check(not kept.intersects(mixer), "and off the mixer's (%s)" % at)
+		check(not kept.intersects(laptop), "and off the laptop's (%s)" % at)
 		for other: Rect2 in rooms:
 			check(not kept.intersects(other), "and off its neighbours' (%s)" % at)
 		rooms.append(kept)
-	eq(
-		_main.keyboard.global_position,
-		PartyRoom.KEYS_AT[0],
-		"the keys keyboard at the first keys place"
-	)
-	eq(
-		_main.drums.global_position,
-		PartyRoom.DRUMS_AT[0],
-		"the drum machine at the first drums place"
-	)
-	eq(_main.lead_keyboard.global_position, PartyRoom.LEAD_AT[0], "the lead keyboard at its place")
-	eq(_main.bass_keyboard.global_position, PartyRoom.BASS_AT[0], "the bass keyboard at its place")
-	# Since iteration 7's package C the second places have their instruments,
-	# and the mixer stands on its place.
-	eq(_main.keyboard_2.global_position, PartyRoom.KEYS_AT[1], "the second keys keyboard")
-	eq(_main.drums_2.global_position, PartyRoom.DRUMS_AT[1], "the second drum machine")
-	eq(_main.lead_keyboard_2.global_position, PartyRoom.LEAD_AT[1], "the second lead keyboard")
-	eq(_main.bass_keyboard_2.global_position, PartyRoom.BASS_AT[1], "the second bass keyboard")
-	eq(_main.mixer.global_position, PartyRoom.MIXER_AT, "the mixer on its place")
-	for thing: Focusable in [_main.station, _main.laptop] as Array[Focusable]:
+	eq(_main.stage_gear.size(), 12, "twelve instruments on the stage")
+	var found: Array[Vector3] = []
+	for instrument: Instrument in _main.stage_gear:
+		found.append(instrument.global_position)
+		check(instrument.slot != null, "%s has a slot for cartridges" % instrument.gear_name)
+	for at: Vector3 in places:
 		check(
-			not mixer.has_point(_flat(thing.global_position)), "nothing stands on the mixer's place"
+			found.any(func(there: Vector3) -> bool: return there.is_equal_approx(at)),
+			"one at %s" % at
 		)
+	eq(_main.keyboard.global_position, PartyRoom.KEYS_AT[0], "the keys keyboard on the right")
+	eq(_main.drums.global_position, PartyRoom.DRUMS_AT[0], "the drum machine on the right")
+	eq(_main.keyboard_2.global_position, PartyRoom.KEYS_AT[1], "the left's keys keyboard")
+	eq(_main.drums_2.global_position, PartyRoom.DRUMS_AT[1], "the left's drum machine")
+	check(_main.keyboard.global_position.x > 0.0, "the right side is +X")
+	eq(_main.laptop.global_position, PartyRoom.LAPTOP_POSITION, "the laptop at the centre")
 
 
 func test_the_lobby_hears_the_party_through_its_wall_and_its_door() -> void:
@@ -242,7 +241,7 @@ func test_four_hundred_guests_dance_in_the_hall_and_stand_about_in_the_lobby() -
 
 func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	await _start()
-	var mouth: MixerMouth = _main.mixer.mouth(0, 4)
+	var keyboard: SynthKeyboard = _main.keyboard
 	var keys: int = Music.song.track_index(&"keys")
 	var before: int = Music.song.tracks[keys].notes.size()
 	# In the studio, at the shelf, a keys cartridge taken off it and held up.
@@ -258,18 +257,24 @@ func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	await _physics(20)
 
 	# Out of the studio's door, across the dance floor through the crowd to
-	# the foot of the middle ramp, and up it to the mixer (package C), in
-	# front of rack 1's keys.
+	# the foot of the middle ramp, up it, right along the stand's front and
+	# through the gap beyond the drum machine to behind the right side's keys
+	# keyboard.
 	var high: float = PartyRoom.STAND_HEIGHT
+	var top: Vector3 = PartyRoom.ramp_end(0.0, true)
 	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
-	var front: Vector3 = mouth.global_position
+	var behind: Vector3 = keyboard.global_position + Vector3(0.0, 0.0, -1.0)
+	var gap: float = (PartyRoom.DRUMS_AT[0].x + PartyRoom.KEYS_AT[0].x) / 2.0 + 0.05
 	var out: Array[Vector3] = [
 		Vector3(-1.2, 0.0, Studio.FRONT + 3.0),
 		Vector3(0.0, 0.0, Studio.FRONT + 1.0),
 		Vector3(0.0, 0.0, Studio.WALL_MIDDLE - 1.5),
 	]
 	var onto: Array[Vector3] = [
-		Vector3(front.x, high, PartyRoom.MIXER_AT.z + MixerBody.DEPTH / 2.0 + 0.75),
+		Vector3(top.x, high, PartyRoom.STAND_FRONT - 0.6),
+		Vector3(gap, high, PartyRoom.STAND_FRONT - 0.6),
+		Vector3(gap, high, behind.z),
+		behind,
 	]
 	var arrived: bool = true
 	var walked: int = 0
@@ -300,16 +305,17 @@ func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	eq(lowered, 0, "and was over the head all the way")
 	near(_player.global_position.y, high, 0.05, "up on the stand")
 
-	# Facing the mixer, let go over it: into rack 1's keys it goes, and the
-	# keys play it from the next bar line.
-	_player.body.rotation.y = 0.0
-	_aim(0.0)
+	# Turned to the crowd, let go over the keyboard: in it goes, and it pours
+	# on the bar line. (Turned at once, as a person would turn on the spot.)
+	_player.body.rotation.y = PI
+	_aim(PI)
 	await _physics(10)
-	check(mouth.beckoning, "the mixer's KEYS 1 beckons")
+	check(keyboard.slot.beckoning, "the keys keyboard's slot beckons")
 	await _tap(Controls.LET_GO)
-	var in_slot: Callable = func() -> bool: return rhodes.slot == mouth
-	check(await _until(in_slot), "dropped over it, it is slammed in")
-	var poured: Callable = func() -> bool: return Music.song.tracks[keys].notes.size() != before
+	var in_slot: Callable = func() -> bool: return rhodes.slot == keyboard.slot
+	check(await _until(in_slot), "dropped by its slot, it is slammed in")
+	var poured: Callable = func() -> bool:
+		return not keyboard.slot.is_pouring() and Music.song.tracks[keys].notes.size() != before
 	check(await _until(poured), "and the keys play it")
 
 
