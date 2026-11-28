@@ -28,6 +28,8 @@ How the user likes to work:
 
 **Known loose ends:** the chair-off-the-stand test is skipped (a thing can rest on a packed dancer's head for ever: a real gap); the scripted walks in `CLAUDE.md` that start from `apron` need retracing for the stage's new layout; while a song of sections from the list plays, a cartridge on the left side only fills the section playing (build from silence); the old agent worktrees were pruned on 2026-11-28 (only `main` and the play copy remain).
 
+**2026-11-28, the session on the aliens** (iteration 9, `docs/specs/13-a-living-party.md`): the user chose two easy wins, A (glances, not stares) and B (a front row facing the stand, friends in rings behind it), each built by an agent in a worktree of its own. The crowd's reactions to the music (a wave from the stage, a surge when something comes in, the silent start) wait for a very basic groove meter, being talked through with the user; drifters are deferred; more wacky dances are wanted (talked through). The user is playtesting the music making meanwhile: agents keep the load modest (`TEST_JOBS=3`).
+
 **Everything below is the history of how we got here.**
 
 
@@ -77,6 +79,7 @@ The **core groovebox** grows with the engine: an engine feature is not done unti
 | 6 | Easy instruments (Chord Bar, Lug, Bop Pot, Crank) and the song's chord progression on a laptop, all in the studio | `docs/specs/08-easy-instruments.md` | built; waits for the user's playtest |
 | 7 | Song structure: sections, arranging on the laptop, full songs at the party, every song made full by the factory | `docs/specs/11-song-structure.md` | building |
 | 8 | The playground: lobby, dance floor and studio laid out around the run with cartridges; everything more | `docs/specs/12-playground.md` | building |
+| 9 | A party that feels alive: glances instead of stares, a front row and friends in rings; next, a basic groove meter the crowd reacts by | `docs/specs/13-a-living-party.md` | building |
 | later | Sound design: shaping sounds as a player, modulation, more engines | not written | later |
 | later | Song sections: build, drop, half time; arranging | not written | later |
 

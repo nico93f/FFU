@@ -147,7 +147,7 @@ Nobody has watched it move. Everything was judged from still frames a few frames
 
 #### Found on the way
 
-`Dance._learn_sides` never learns which side each arm is on (it copies the array onto itself), so in every dance the hands go to the middle in front of the shoulder instead of out to their own side (`to.x *= 0`). Left as it is, because the aliens are loved as they are; the far shader copies it. One line to fix if the user wants arms that go out to the sides.
+`Dance._learn_sides` never learns which side each arm is on (it copies the array onto itself), so in every dance the hands go to the middle in front of the shoulder instead of out to their own side (`to.x *= 0`). Left as it is, because the aliens are loved as they are; the far shader copies it. (The user, 2026-11-28: "i never said i want it like it is forever, i just said it was funny as is for a first iteration": they want more wacky dances and more variety, `docs/specs/13-a-living-party.md`.) One line to fix if the user wants arms that go out to the sides.
 
 ## N3. A wavetable synth in the engine
 
