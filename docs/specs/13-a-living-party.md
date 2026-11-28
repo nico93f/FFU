@@ -236,6 +236,23 @@ Nobody has watched any of this move, and nobody has heard it against the music. 
 - `src/crowd/guest_floor.gd` (package B's `keep_time`): the arms take the ring's time whatever the first figure's arms are (the exception for a clap is gone: a clap's timing is `Dance`'s own now), so that every figure of a good dancer in a ring dances to the ring's time; `tests/test_the_playground.gd`'s rings test checks the arms always, and `test_a_good_dancer_among_friends_keeps_the_ring_s_time_in_every_figure` (new) that a good dancer keeps its figures and when it changes them.
 - `CLAUDE.md`: the crowd's line, `lineup-move`, and three gotchas (figures and skill, recording the fingerprints, the card's layout and the test of it). `docs/specs/04-characters.md`: "How to add a move" brought up to date, and a pointer here from its dance table. `docs/roadmap.md`: one status line.
 
+### D. Star spots: the player's favourite dancers, and a floor that is not all backs
+
+Started 2026-11-28 on the user's word, after they played A, B and C ("Super fun").
+
+The user: "I want a dance floor section in the stage. If i take an alien from the party, grab him and put it in that specific part of the stage, then it will dance harder, so if you find some funny looking guy or some great dancer you put it there and make your own favorite characters and dancer stars and you can look at them".
+
+Then, deciding the scope: "Change the level a bit to make cool spots for the dancers. It doesn't have to be in the stage at all actually maybe some in the as stage and some in some high platforms around the party and people can also circle those places and pack there. Right now the stage is the only place that the pack together and it feels weird looking from behind because it's all backs, in real parties you never feel like everybody is giving you their back, that's true on concerts but in parties people is mostly dancing in circles or looking to other places and some are looking at the stage". "I think it should get more dances moves so it's always funny to put a funny looking guy even if he doesn't dance too good. But they always have the chance to dance pretty calm in the star spot too that could also be fun sometimes but less fun". "4 is good for now. It should be easy to add more around tho".
+
+What the user sees: four star spots, some on the stage and some on high platforms out in the party, each lit; an alien carried or thrown onto one stays there, faces its audience and shows off, with more moves than it had in the crowd (now and then one takes it easy up there instead); guests pack round the platforms and watch; and the floor, seen from the studio's door, is no longer a wall of backs: circles, people looking other ways, people round the platforms, and some facing the stage.
+
+- [ ] Star spots as data: a list of places (`PartyRoom`), four to start, a new one a line in that list. Some on the stand, some on new high platforms around the hall, built in code like the rest of the room, lit, clearly somewhere to put a dancer. How the player gets an alien up onto a platform (a throw, a step, a ramp) is the agent's call: physical first.
+- [ ] An alien that lands on a star spot from the player's hands (dropped, put down or thrown) becomes its star: stays there, turns to its audience, dances with more moves than it had (show-off figures on top of its own), big and tight; with a chance, the agent's first guess, that it dances calm up there instead. It stays built and run as itself (never far) while it is a star.
+- [ ] Taking one off: grabbed like any guest; thrown back, or knocked off its spot, it stops being a star and walks home. One put on a taken spot bumps the old one off. H leaves the stars where they are.
+- [ ] The crowd packs round the platforms, facing them, and near guests look at the stars now and then (`Gaze`).
+- [ ] The floor is not all backs (this changes package B's front rows): fewer facing the stage, more rings and pairs inside the packed floor, some turned to the platforms, some looking other ways. The run from the studio to the stand still pushes through people.
+- [ ] Layout tests and the scripted run retraced; the cost measured (the room and the crowd both change), with a quiet bench of A, B, C and D together.
+
 ## Being talked through (not to be built unasked)
 
 - **The groove meter: parked for a session of its own** (2026-11-28). Everything said about it, the sketches, costs and open questions are in `docs/groove-meter.md`. The user: "this is VERY CORE and I prefer to think it deeply and play with the aliens, the wackines, the dancing, and have fun looking at them and working in the fun of just being there, the core meter and other core gameplay mechanics come later". Not part of this iteration.
