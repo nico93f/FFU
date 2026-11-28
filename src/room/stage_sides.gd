@@ -14,7 +14,9 @@ extends Node3D
 
 ## Each side's colour: the right warm pink, the left cyan (the room's neon).
 const COLORS: Array[Color] = [Color(0.15, 0.85, 1.0), Color(1.0, 0.3, 0.65)]
-const NAMES: Array[String] = ["LEFT", "RIGHT"]
+## How many upright bars of light fill the wall of light behind a side (no
+## words: the user wants "less text, more lights").
+const WALL_BARS: int = 9
 ## How bright, heard and not.
 const SPOT_HEARD: float = 6.5
 const SPOT_DIMMED: float = 0.6
@@ -40,7 +42,6 @@ var _spots: Array[Array] = [[], []]
 var _frames: Array[StandardMaterial3D] = []
 var _floors: Array[StandardMaterial3D] = []
 var _walls: Array[StandardMaterial3D] = []
-var _names: Array[Label3D] = []
 var _flash: Array[float] = [0.0, 0.0]
 var _heard: int = PartyRoom.RIGHT_SIDE
 
@@ -87,7 +88,6 @@ func _show() -> void:
 		_walls[side].emission_energy_multiplier = (
 			lerpf(WALL_DIMMED, WALL_HEARD, amount) + flash * 4.0
 		)
-		_names[side].modulate = Color(1.0, 1.0, 1.0, lerpf(0.2, 1.0, amount))
 
 
 func _build_side(side: int) -> void:
@@ -130,7 +130,9 @@ func _build_side(side: int) -> void:
 	_floors.append(floor_paint)
 	_box(Vector3(size.x, 0.004, size.y), Vector3(middle.x, y - 0.004, middle.y), floor_paint)
 
-	# The wall of light behind it, high on the back wall, with its name.
+	# The wall of light behind it, high on the back wall: a frame filled with
+	# upright bars of its colour, lit up with the side heard. No words (the
+	# user, of a sign that said LEFT and RIGHT: "less text, more lights").
 	var wall: StandardMaterial3D = _glow(color)
 	_walls.append(wall)
 	var high: float = PartyRoom.STAND_HEIGHT + 2.6
@@ -139,20 +141,9 @@ func _build_side(side: int) -> void:
 	_box(Vector3(size.x, 0.16, 0.04), wall_at - Vector3(0.0, 1.0, 0.0), wall)
 	for end: float in [-1.0, 1.0]:
 		_box(Vector3(0.16, 2.16, 0.04), wall_at + Vector3(end * size.x * 0.5, 0.0, 0.0), wall)
-	var name: Label3D = Label3D.new()
-	name.text = NAMES[side]
-	name.font_size = 220
-	name.pixel_size = 0.006
-	name.outline_size = 0
-	name.modulate = Color.WHITE
-	name.no_depth_test = false
-	name.shaded = false
-	name.double_sided = false
-	name.position = wall_at + Vector3(0.0, 0.0, 0.05)
-	var label_color: Color = color.lightened(0.55)
-	name.modulate = label_color
-	add_child(name)
-	_names.append(name)
+	for bar: int in WALL_BARS:
+		var across: float = (float(bar) + 1.0) / float(WALL_BARS + 1) - 0.5
+		_box(Vector3(0.1, 1.7, 0.03), wall_at + Vector3(across * size.x, 0.0, 0.02), wall)
 
 
 static func _glow(color: Color) -> StandardMaterial3D:
