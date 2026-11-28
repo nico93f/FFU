@@ -239,15 +239,20 @@ func test_four_hundred_guests_dance_in_the_hall_and_stand_about_in_the_lobby() -
 	check(plain > 0.0 and plain < 0.45, "a few in the lobby do (%.0f %%)" % (plain * 100.0))
 
 
-## Iteration 9, package B: the packed front turned to the stand like a front
-## row, its back rows loosening into pairs; the rest of the hall in rings of
-## two to four friends facing each other, a few on their own; friends dancing
-## to one time, near or far; the lobby as it was.
+## Iteration 9, packages B and D: a front row at the stand's rail turned to
+## it; behind it the packed floor in rings of two to four friends facing
+## each other, and some on their own, turned any way (fewer than half the
+## dance floor faces the stage); crowds packed round the stars' platforms,
+## their first ring facing it; the rest of the hall in rings of friends, a
+## few on their own; friends dancing to one time, near or far; the lobby as
+## it was.
 func test_a_front_row_at_the_stand_and_rings_of_friends_behind_it() -> void:
 	await _start()
 	var plan: GuestFloor = _crowd.plan
 	var stage: Vector3 = _crowd.stage
+	var rows: float = plan.floor_area.position.y + GuestFloor.FRONT_ROWS
 	var front: Vector2i = Vector2i.ZERO
+	var dancing: Vector2i = Vector2i.ZERO
 	var rings: Dictionary[Vector3, Array] = {}
 	var alone: int = 0
 	var in_the_hall: int = 0
@@ -261,22 +266,30 @@ func test_a_front_row_at_the_stand_and_rings_of_friends_behind_it() -> void:
 			var friends: Array = rings.get(ring, [])
 			friends.append(alien)
 			rings[ring] = friends
+		var off: float = angle_difference(alien.home_yaw, GuestFloor.facing(alien.home, stage))
+		var by_a_platform: bool = _by_a_platform(alien.home)
 		var on_the_floor: bool = plan.floor_area.has_point(_flat(alien.home))
-		if on_the_floor and ring == Vector3.INF:
+		if on_the_floor:
+			dancing.x += 1
+			dancing.y += 1 if absf(off) < 0.6 else 0
+		if on_the_floor and ring == Vector3.INF and not by_a_platform and alien.home.z < rows:
 			# A front row: turned to the stand, give or take a little.
-			var off: float = angle_difference(alien.home_yaw, GuestFloor.facing(alien.home, stage))
 			front.x += 1
 			front.y += 1 if absf(off) < 0.6 else 0
 			check(absf(off) < PI / 2.0, "nobody in the front rows turns their back on the stand")
-		elif not on_the_floor:
+		elif not on_the_floor and not by_a_platform:
 			in_the_hall += 1
 			alone += 1 if ring == Vector3.INF else 0
-	check(front.x > Crowd.COUNT / 2, "most stand in the front rows (%d)" % front.x)
+	check(front.x > 40, "a front row at the stand's rail (%d)" % front.x)
 	check(
-		front.y > front.x * 0.9, "facing the stand within 0.6 rad (%d of %d)" % [front.y, front.x]
+		front.y > front.x * 0.85, "facing the stand within 0.6 rad (%d of %d)" % [front.y, front.x]
+	)
+	check(
+		dancing.y < dancing.x * 0.5,
+		"fewer than half the dance floor faces the stage (%d of %d)" % [dancing.y, dancing.x]
 	)
 
-	var pairs: int = 0
+	var on_the_floor: int = 0
 	var sizes: Dictionary[int, int] = {}
 	var own_moves: int = 0
 	var far_ones: int = 0
@@ -285,12 +298,9 @@ func test_a_front_row_at_the_stand_and_rings_of_friends_behind_it() -> void:
 		var friends: Array = rings[middle]
 		var size: int = friends.size()
 		var first: Alien = friends[0]
-		if plan.floor_area.has_point(_flat(middle)):
-			eq(size, 2, "in the front's back rows friends stand in pairs")
-			pairs += 1
-		else:
-			check(size >= 2 and size <= 4, "a ring of two to four friends (%d)" % size)
-			sizes[size] = sizes.get(size, 0) + 1
+		check(size >= 2 and size <= 4, "a ring of two to four friends (%d)" % size)
+		sizes[size] = sizes.get(size, 0) + 1
+		on_the_floor += 1 if plan.floor_area.has_point(_flat(middle)) else 0
 		var moves: Dictionary[int, bool] = {}
 		for alien: Alien in friends:
 			var facing: float = GuestFloor.facing(alien.home, middle)
@@ -328,16 +338,34 @@ func test_a_front_row_at_the_stand_and_rings_of_friends_behind_it() -> void:
 				near(card.numbers[18 * 4 + 2], style.groove_late, 0.0001, "far, as late")
 				far_ones += 1
 		own_moves += 1 if moves.size() > 1 else 0
-	check(pairs >= 10, "the back rows loosen into pairs (%d)" % pairs)
+	check(on_the_floor >= 15, "the packed floor dances in rings of friends (%d)" % on_the_floor)
 	var in_rings: int = in_the_hall - alone
 	check(
 		in_rings > in_the_hall * 0.6,
 		"the hall's dancers stand mostly in rings (%d of %d)" % [in_rings, in_the_hall]
 	)
 	check(alone > 0, "and a few on their own (%d)" % alone)
-	check(sizes.size() >= 2, "rings of different sizes (%s)" % sizes)
+	check(sizes.size() >= 3, "rings of different sizes (%s)" % sizes)
 	check(own_moves > rings.size() / 2, "friends moving their arms each their own way")
 	check(far_ones > 0, "some of them danced by the graphics card (%d)" % far_ones)
+
+
+## Iteration 9, package D: "in real parties you never feel like everybody is
+## giving you their back". From the studio's door, down the hall, over the
+## guests within twenty metres in the picture (those further off are hidden
+## behind them): those turned away (within 60 degrees of straight away)
+## were about two in three on package B's floor (0.64 to 0.72 for crowd
+## seeds 3, 5 and 7); now about a third, and as many show their faces.
+func test_from_the_studio_s_door_most_guests_are_not_backs() -> void:
+	for crowd_seed: int in [3, 7]:
+		await _start(crowd_seed)
+		var seen: Vector3 = _seen_from_the_door(20.0)
+		check(seen.x > 80, "the floor from the door: %d guests in the picture" % seen.x)
+		check(seen.y < 0.45, "a few turned away (%.2f, seed %d)" % [seen.y, crowd_seed])
+		check(seen.z > 0.2, "and plenty of faces (%.2f, seed %d)" % [seen.z, crowd_seed])
+		_main.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 
 func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
@@ -423,7 +451,7 @@ func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 # --- helpers ---
 
 
-func _start() -> void:
+func _start(crowd_seed: int = CROWD_SEED) -> void:
 	# A process of its own: the setting goes with it.
 	Cartridge.save_dir = SAVES
 	var song: Song = Song.new()
@@ -433,7 +461,7 @@ func _start() -> void:
 	Music.load_song(song)
 	Music.set_playing(true)
 	_main = MAIN.instantiate()
-	_main.alien_seed = CROWD_SEED
+	_main.alien_seed = crowd_seed
 	add_child(_main)
 	_player = _main.player
 	_crowd = _main.room.crowd
@@ -503,6 +531,40 @@ func _walk_to(point: Vector3, carrying: Thing = null, most: int = WALK_FRAMES) -
 	_walked = frames
 	await _physics(10)
 	return _flat(point - _player.global_position).length() < 0.5
+
+
+## Whether a spot is by a star's platform: its crowd, facing it.
+func _by_a_platform(at: Vector3) -> bool:
+	for spot: StarSpot in PartyRoom.star_spots():
+		if spot.across(at) - spot.radius < GuestFloor.AUDIENCE_REACH + 0.01:
+			return true
+	return false
+
+
+## The guests dancing in the hall that the camera over the studio's door
+## (`rave-view=run`, 60 degrees high, 16:9) has in its picture within
+## `reach` metres: how many, the share turned away (within 60 degrees of
+## straight away from the camera) and the share facing it as much.
+func _seen_from_the_door(reach: float) -> Vector3:
+	var eye: Vector3 = Vector3(0.0, 3.0, 12.2)
+	var ahead: Vector2 = Vector2(0.0, -1.0)
+	var across: float = atan(tan(deg_to_rad(30.0)) * 16.0 / 9.0)
+	var counted: Vector3i = Vector3i.ZERO
+	for index: int in _crowd.aliens.size():
+		var alien: Alien = _crowd.aliens[index]
+		if _crowd.plan.gathered[index] != Vector3.INF:
+			continue
+		var to: Vector3 = alien.home + Vector3(0.0, alien.tall * 0.5, 0.0) - eye
+		var flat: Vector2 = Vector2(to.x, to.z)
+		if to.length() > reach or absf(flat.angle_to(ahead)) > across:
+			continue
+		counted.x += 1
+		var forward: Vector2 = Vector2(-sin(alien.home_yaw), -cos(alien.home_yaw))
+		var towards: float = forward.dot(-flat.normalized())
+		counted.y += 1 if towards < -0.5 else 0
+		counted.z += 1 if towards > 0.5 else 0
+	var many: float = maxf(counted.x, 1.0)
+	return Vector3(counted.x, counted.y / many, counted.z / many)
 
 
 ## The floor a place on the stand keeps, on x and z: across and deep, from

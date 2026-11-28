@@ -205,10 +205,34 @@ const LOBBY_SHARE: float = 0.1
 const LOBBY_MOST: int = 60
 const FLOOR_SHARE: float = 0.85
 
+## The star spots (iteration 9, package D: the user's "dance floor section"
+## for favourite aliens, "some in the stage and some in some high platforms
+## around the party"): the platforms at the stand's front stand
+## `FRONT_STAR_GAP` in front of its edge, `FRONT_STAR_RISE` higher than it,
+## `FRONT_STAR_X` either side of the middle, `FRONT_STAR_RADIUS` across;
+## those out in the hall are `HALL_STAR_HEIGHT` high, over the heads of
+## most of the crowd packed round them, `HALL_STAR_RADIUS` across, at
+## `HALL_STAR_AT` and its mirror. A guest carried over the head (its feet
+## about 1.65 m up) hangs over the edge of one at the stand's front and drops
+## onto it; onto one in the hall it is thrown, or dropped beside it and
+## tossed up (`StarSpots`). The list itself is `star_spots`: a new spot is a
+## line there.
+const FRONT_STAR_X: float = 3.3
+const FRONT_STAR_RADIUS: float = 0.75
+const FRONT_STAR_RISE: float = 0.3
+const FRONT_STAR_GAP: float = 0.1
+const HALL_STAR_AT: Vector2 = Vector2(7.0, 0.5)
+const HALL_STAR_HEIGHT: float = 2.0
+const HALL_STAR_RADIUS: float = 1.0
+
+static var _star_spots: Array[StarSpot] = []
+
 ## The guests.
 var crowd: Crowd
 ## The lights of the stage's two sides, following the side heard.
 var sides: StageSides
+## The stars' platforms and their spotlights (`star_spots`).
+var stars: StarStages
 ## The lobby's swing door. Whoever makes the room tells it who pushes it
 ## (`lobby_door.player`).
 var lobby_door: StudioDoor
@@ -288,9 +312,47 @@ func _exit_tree() -> void:
 	Liftoff.ground = Callable()
 
 
-## How high the floor is at (x, z): the top of the stand, somewhere up a
-## ramp, or the floor's 0.
+## How high the floor is at (x, z): the top of a star's platform, the top of
+## the stand, somewhere up a ramp, or the floor's 0.
 static func ground(x: float, z: float) -> float:
+	for spot: StarSpot in star_spots():
+		if spot.holds(x, z):
+			return spot.at.y
+	return _floor_at(x, z)
+
+
+## The places for star dancers (iteration 9, package D), each the top of a
+## platform of its own with a spotlight on it: two at the stand's front
+## either side of the middle ramp, their audience the dance floor; two out
+## in the hall, their crowds packed round them. A new spot is a line here:
+## its platform and light (`StarStages`), the crowd round it (`GuestFloor`)
+## and the catching (`StarSpots`) follow from the list.
+static func star_spots() -> Array[StarSpot]:
+	if not _star_spots.is_empty():
+		return _star_spots
+	var front: Vector2 = Vector2(FRONT_STAR_X, STAND_FRONT + FRONT_STAR_GAP + FRONT_STAR_RADIUS)
+	var high: float = STAND_HEIGHT + FRONT_STAR_RISE
+	var hall: Vector3 = Vector3(HALL_STAR_AT.x, HALL_STAR_HEIGHT, HALL_STAR_AT.y)
+	var mirror: Vector3 = Vector3(-1.0, 1.0, 1.0)
+	# Where, how far across its top, which way its star faces at first (PI:
+	# out over the dance floor; a platform in the hall at the studio's door),
+	# and whether its audience stands all round it.
+	_star_spots = [
+		StarSpot.new(Vector3(-front.x, high, front.y), FRONT_STAR_RADIUS, PI, false),
+		StarSpot.new(Vector3(front.x, high, front.y), FRONT_STAR_RADIUS, PI, false),
+		StarSpot.new(hall * mirror, HALL_STAR_RADIUS, _to_the_door(hall * mirror), true),
+		StarSpot.new(hall, HALL_STAR_RADIUS, _to_the_door(hall), true),
+	]
+	return _star_spots
+
+
+## Which way something at `at` faces to face where the player comes in.
+static func _to_the_door(at: Vector3) -> float:
+	return GuestFloor.facing(at, SPAWN_POSITION)
+
+
+## How high the floor is at (x, z) without the stars' platforms.
+static func _floor_at(x: float, z: float) -> float:
 	var out: float = absf(x) - STAND_HALF_WIDTH
 	if z <= STAND_FRONT and z >= HALL_BACK - WALL:
 		if out <= 0.0:
@@ -788,7 +850,13 @@ func _invite_guests() -> void:
 		crowd.plan.keep_clear.append(Vector3(LOBBY_WALL_X + side * 1.6, DOOR_CLEAR, LOBBY_DOOR_Z))
 	crowd.stage = LAPTOP_POSITION + Vector3(0.0, 1.4, 0.0)
 	crowd.plan.ground = PartyRoom.ground
+	# The stars' platforms: nobody stands on them, crowds pack round those
+	# out in the hall, and the stars dance on them.
+	crowd.plan.podiums = star_spots()
+	crowd.stars.spots = star_spots()
 	add_child(crowd)
+	stars = StarStages.new(crowd)
+	add_child(stars)
 
 
 func _place(node: Node3D, at: Vector3) -> void:

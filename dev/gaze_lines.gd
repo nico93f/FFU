@@ -4,8 +4,8 @@ extends MeshInstance3D
 ## what it looks at, drawn over everything, for judging where the eyes go
 ## (`rave-gaze` in `dev/rave.gd`). Red: the player. Yellow: the stand (in the
 ## lobby, the middle of the ring). Green: a friend. Blue: the lights.
-## Orange: where a blow came from. A guest looking about as it pleases has
-## no line.
+## Orange: where a blow came from. Magenta: a star on a star spot. A guest
+## looking about as it pleases has no line.
 
 const COLORS: Dictionary[int, Color] = {
 	Gaze.Target.STAGE: Color(1.0, 0.85, 0.1),
@@ -13,6 +13,7 @@ const COLORS: Dictionary[int, Color] = {
 	Gaze.Target.LIGHTS: Color(0.3, 0.6, 1.0),
 	Gaze.Target.PLAYER: Color(1.0, 0.1, 0.1),
 	Gaze.Target.BLOW: Color(1.0, 0.5, 0.0),
+	Gaze.Target.STAR: Color(1.0, 0.3, 1.0),
 }
 
 ## How wide a line is at the head, metres.

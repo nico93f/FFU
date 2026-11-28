@@ -246,12 +246,174 @@ Then, deciding the scope: "Change the level a bit to make cool spots for the dan
 
 What the user sees: four star spots, some on the stage and some on high platforms out in the party, each lit; an alien carried or thrown onto one stays there, faces its audience and shows off, with more moves than it had in the crowd (now and then one takes it easy up there instead); guests pack round the platforms and watch; and the floor, seen from the studio's door, is no longer a wall of backs: circles, people looking other ways, people round the platforms, and some facing the stage.
 
-- [ ] Star spots as data: a list of places (`PartyRoom`), four to start, a new one a line in that list. Some on the stand, some on new high platforms around the hall, built in code like the rest of the room, lit, clearly somewhere to put a dancer. How the player gets an alien up onto a platform (a throw, a step, a ramp) is the agent's call: physical first.
-- [ ] An alien that lands on a star spot from the player's hands (dropped, put down or thrown) becomes its star: stays there, turns to its audience, dances with more moves than it had (show-off figures on top of its own), big and tight; with a chance, the agent's first guess, that it dances calm up there instead. It stays built and run as itself (never far) while it is a star.
-- [ ] Taking one off: grabbed like any guest; thrown back, or knocked off its spot, it stops being a star and walks home. One put on a taken spot bumps the old one off. H leaves the stars where they are.
-- [ ] The crowd packs round the platforms, facing them, and near guests look at the stars now and then (`Gaze`).
-- [ ] The floor is not all backs (this changes package B's front rows): fewer facing the stage, more rings and pairs inside the packed floor, some turned to the platforms, some looking other ways. The run from the studio to the stand still pushes through people.
-- [ ] Layout tests and the scripted run retraced; the cost measured (the room and the crowd both change), with a quiet bench of A, B, C and D together.
+- [x] Star spots as data: a list of places (`PartyRoom`), four to start, a new one a line in that list. Some on the stand, some on new high platforms around the hall, built in code like the rest of the room, lit, clearly somewhere to put a dancer. How the player gets an alien up onto a platform (a throw, a step, a ramp) is the agent's call: physical first.
+- [x] An alien that lands on a star spot from the player's hands (dropped, put down or thrown) becomes its star: stays there, turns to its audience, dances with more moves than it had (show-off figures on top of its own), big and tight; with a chance, the agent's first guess, that it dances calm up there instead. It stays built and run as itself (never far) while it is a star.
+- [x] Taking one off: grabbed like any guest; thrown back, or knocked off its spot, it stops being a star and walks home. One put on a taken spot bumps the old one off. H leaves the stars where they are.
+- [x] The crowd packs round the platforms, facing them, and near guests look at the stars now and then (`Gaze`).
+- [x] The floor is not all backs (this changes package B's front rows): fewer facing the stage, more rings and pairs inside the packed floor, some turned to the platforms, some looking other ways. The run from the studio to the stand still pushes through people.
+- [x] Layout tests and the scripted run retraced; the cost measured (the room and the crowd both change), with a quiet bench of A, B, C and D together.
+
+See "As built by package D" below.
+
+### As built by package D
+
+Built 2026-11-28 on the branch `worktree-agent-a32a95fadbc7c006a`, on main with A, B and C.
+
+#### What you see
+
+Four round platforms, each with a star drawn in light on its top, a ring of light round its top edge, thin upright lines of light round its side with a band of light climbing them on every beat, and a spotlight over it: dim and in its colour while it waits, "somebody could dance here". Two are go-go podiums at the front of the stand, either side of the middle ramp, just off its edge over the dance floor and 0.3 m higher than the stand: right in front of you at the laptop. Two stand out in the hall either side of the way from the studio's door to the stand, 2 m high and 2 m across, each with a crowd packed round it in two rings, leaving it a little room.
+
+Carry a guest to a platform and let go of it there (R), or throw it from a few metres off (hold R): it comes down on the platform, the platform flashes, its spotlight comes up white and warm with a beam through the fog, the guests round it turn to look, mouths open, and the guest gets up in the middle of the top and dances as a star: its own first figure and three show-off ones, bigger and crisper than anybody in the crowd, a new figure every bar or two, an accent every bar or two. Out in the hall it faces whoever put it there and then works the room, a quarter turn every two bars. One time in five it takes it easy up there instead: one small slow figure, swaying under the spotlight. Put another guest on a taken spot and the old star is flung off into its audience (from the stand's front, a stage dive into the dance floor), gets up and walks back to its own spot. Jump and grab a star off its platform, throw it into the crowd, and it walks home. H leaves the stars where they are; the low-gravity moment floats them off and brings them back down on their spots.
+
+The floor round them is no longer a wall of backs: a front row at the rail faces the stand; behind it the packed floor dances in rings of two to four, and those on their own there face the stage, the nearest platform or anywhere; the platforms' first rings face them.
+
+#### The spots, and how to add one
+
+Plain data: `PartyRoom.star_spots()` returns the list of `StarSpot`s (`src/room/star_spot.gd`: `at`, the middle of the top a star dances on, its height in y; `radius`; `facing`, which way its star faces at first; `round`, whether its audience stands all round it). A new spot is a line in that list. Its platform and light (`StarStages`), the crowd round it (`GuestFloor.podiums`), the catching (`StarSpots`), `PartyRoom.ground`, the dev tools' places and views (`rave-place=star:N`, `rave-view=star:N`) and the tests follow from the list. Mind only that a spot keeps clear of the ramps, the instruments and the run, and that a round one takes two rings of the dance floor's guests (about 35).
+
+| Spot | Middle (x, z) | Top | Across | Its star faces | Its audience |
+|---|---|---|---|---|---|
+| 0 | (-3.3, -14.15) | 1.6 m (0.3 over the stand) | 1.5 m | out over the dance floor | in front: a ring of the front rows facing it |
+| 1 | (3.3, -14.15) | 1.6 m | 1.5 m | the same | the same |
+| 2 | (-7.0, 0.5) | 2.0 m | 2.0 m | whoever put it there, then round its crowd | two rings round it, about 35 guests, the first facing it |
+| 3 | (7.0, 0.5) | 2.0 m | 2.0 m | the same | the same |
+
+The numbers are constants at the top of `PartyRoom` (`FRONT_STAR_X`, `FRONT_STAR_RADIUS`, `FRONT_STAR_RISE`, `FRONT_STAR_GAP`, `HALL_STAR_AT`, `HALL_STAR_HEIGHT`, `HALL_STAR_RADIUS`). The stand's two stand 0.1 m in front of its edge, behind its rail (left as it was), 0.65 m from the middle ramp's rail and in front of the drum machines: nothing on the stand moved and every way across it is as it was. The hall's two are 7 m either side of the straight way from the studio's door to the middle ramp, so that way is no freer than it was.
+
+How high: a guest carried over the head has its feet about 1.65 m up, so one carried to a spot at the stand's front (1.6 m, 0.3 m over the stand the player stands on) hangs over it and drops onto it. The hall's are higher than that, so that a star dances over the heads of its crowd (at 1.5 m, tried first, the stars were hidden behind the crowd's tall guests from anywhere on the floor): a guest is thrown onto one, or let go of beside it and tossed up onto its edge (below).
+
+#### Getting one up there: catching
+
+`StarSpots` (`crowd.stars`, a node of the crowd's) hears the player's hands (`Grabber.released`). A guest just let go of (dropped, put down, thrown, kicked) is watched for `WATCH_FOR` (3 s); nothing else is ever caught (a guest knocked onto a platform by a chair, or flung off another, gets up there and walks home off its edge, as off the stand). As it leaves the hands:
+
+- **Tossed up**: let go of against the side of a platform whose top is higher than its feet (it would start inside it: the hands' last push carries it forward), it is put on the edge of the top instead (`_onto_the_edge`), as if tossed up there.
+- **Aimed**: its path is worked out under the world's gravity; if it would come down within `ASSIST_REACH` (1.6 m) of a spot's edge (and goes towards it, or is over it already: a star thrown off its own spot is not sent back), it is sent on a path that lands on the middle of that spot, over its edge with `ASSIST_CLEARS` (0.3 m) to spare, as long as that asks no more than `ASSIST_SPEED` (4 m/s) of change of the throw. A near miss lands; a heavy guest thrown weakly from far off falls short.
+- **Pulled**: in the air over a spot (within `PULL_REACH`, 0.6 m, of its top's edge) it is drawn to the middle (`PULL` 14 per second squared a metre off, damped by `PULL_DAMP` 3, at most `PULL_MOST` 16 m/s²). A star tumbling on its top is drawn the same way, so it does not roll off.
+- **Caught**: coming down over the top, its middle no more than `CATCH_ABOVE` (2.6 m) over it, it is that spot's star (`_crown`): its own spot, way and elbow room are kept, its home is the spot's top facing its audience, it steps aside no further than `STAR_ELBOW` (0.2 m), it dances as a star, and it is made near if it was not. It lies there as any thrown guest does, gets up and walks to the middle of the top. Three in four of the guests within `CHEER_WITHIN` (7 m) look at it, mouths open (`Gaze.cheer`), and the platform flashes (`StarStages`).
+
+#### Being a star
+
+`Alien.star` is a variable with a setter (`Alien` keeps its 20 public functions): the style it dances up there, or null. Setting it sets `alien.dance.style` (`Dance.style` has a setter now that works its reach and its jump out again), while `alien.style` stays its own, which is what the graphics card read. A star is never `calm`, so `NearAndFar` never sends it far, whatever the camera does.
+
+- **Showing off** (`DanceStyle.showing_off`, from the guest's own dice: the same guest shows off the same way every time): its own first figure, so that it is still itself up there, and three show-off figures from the stars' bags in `DanceRanges` (`star_grooves`, `star_arm_moves`, `star_head_moves`: the cool and the wacky moves, and three new ones only stars do); a new figure every bar or two (`star_change`); an accent from `star_accents` every bar or two (`star_accent_bars`; never none, the new CALLOUT the likeliest); `Skill.STAR`, a fourth skill, 1.45 times as big and 1.5 times as crisp as the usual (`DanceStyle.SKILL_SIZE`, `SKILL_CRISP`), never smaller than `star_least` (1) in its groove, arms, head and accent, keeping at least `star_lazy` (0.75) of its dance when its part goes quiet. A plain dancer or an odd body shows off all the same.
+- **Taking it easy** (`DanceStyle.taking_it_easy`), one time in five (`StarSpots.CALM_CHANCE`, 0.2, drawn again every time a guest goes up): one figure from `calm_grooves`, `calm_arm_moves`, `calm_head_moves` (a sway, a bounce or a two-step; arms hanging or swinging; a nod, a tilt or nothing), plain, at half the pace, `calm_size` (0.55) of its size, no accent.
+- **The new moves**, each in `Dance` and in `far_crowd.glsl` as "How to add a move" says (the card never dances them, since nobody in the crowd draws them: `test_the_aliens.gd` checks that): BODYROLL (a wave up the body every go: the hips forward, then the chest, then the head), HYPE (both fists pumping over the head on the beat, and every other go the leading hand pointing out at the crowd), GUITAR (air guitar: the leading hand strums down at the hip on the beat, the other holds the neck out to its side, sliding along it), and the accent CALLOUT (points straight out at whoever it faces, chin up, leaning back, the other hand on its hip: "you!").
+- **Facing**: a star at the stand's front faces the dance floor. Out in the hall it faces whoever put it there, then every `TURN_BARS` (2) bars of the song turns a quarter further round, its own way, on the bar line.
+- **Its eyes** (`Gaze._up_there`): out over its audience (0.55), at the guests below it (0.25), at the lights (0.2).
+
+#### Coming off
+
+A star whose body is more than `FALLEN_OFF` (0.35 m) off its top (past its edge, or below it) while it is a loose body is a star no more (`_dethrone`): its own spot, way and elbow room come back (and the graphics card is told its spot again), it dances its own dance, and, being loose, it lands, gets up and walks home as any thrown guest does. That covers a star grabbed off its platform (from the floor of the hall, a jump and a grab at its top) and thrown or dropped somewhere else, one knocked off by a thing, and one bumped. A star in the player's hands is still a star; put back on its spot it stays one. A new star on a taken spot bumps the old one (`_bump`): it is flung into its audience at `BUMP` (3.4 m/s out, 4.4 up), up to `BUMP_WIDE` (0.6 rad) either side of straight out, spinning at `BUMP_SPIN` (8 rad/s), dazed `BUMP_DAZE` (0.8), as `Crowd.knock` does it, and can bowl a guest over where it lands. H (`Crowd.put_back`) puts every guest on its home, which for a star is its spot, and keeps a star that was asked in (Y) where it sends the other guests asked in away. The low-gravity moment lifts a star as anybody in the hall and steers it back over its home, its spot, before it comes down.
+
+#### The crowd round the platforms, and a floor that is not all backs
+
+This replaces package B's front. Everything is still data `GuestFloor` works out once (`spots`); every seed's floor changes (the lobby's dice are its own: it did not move).
+
+1. **The platforms' crowds** first (`GuestFloor.podiums`, the room's star spots; `_circle_podiums`): round each platform out in the hall `AUDIENCE_RINGS` (2) rings, the first `PODIUM_GAP` (0.8 m: a little room round it) and a guest's half width off its edge, the next as far again as the dance floor's dancers stand apart (0.9 m), each guest a little off its even share of the ring; round each spot at the stand one ring, as far round as there is floor. The first ring faces the platform, give or take `AUDIENCE_SPREAD` (0.3 rad); the outer ring dances as the packed floor does (3). They count among the dance floor's guests (306 of 400, the room's `FLOOR_SHARE` 0.85, as before).
+2. **The packed floor** (`PartyRoom.PACKED`, the 13 m before the stand), scattered as before round them. Its first `FRONT_ROWS` (2.8 m) are a front row at the rail facing the stand as B's did (a point `FRONT_FOCUS`, 8 m, behind it, give or take 0.15 to 0.4 rad); whoever stands within `AUDIENCE_REACH` (1.3 m) of a platform's edge faces the platform.
+3. **Behind the front rows** the packed floor dances in rings (`_ring_the_floor`): each guest in turn, in an order of the dice's, draws a ring size (`FLOOR_RING_SIZES`, as weights: on its own 0.34, two 0.33, three 0.2, four 0.13) and gathers that many of its nearest neighbours that are in no ring yet, within `FLOOR_RING_REACH` (1.7) times the floor's spacing; the ring faces its middle (`friends`, give or take `RING_TURN`) and dances to one time (`keep_time`). One left on its own faces the stage (`ALONE_TO_STAGE`, 0.3), the nearest platform within 10 m (`ALONE_TO_PODIUM`, 0.3), or anywhere.
+4. **The rest of the hall**: B's rings of friends, kept off the platforms' crowds.
+
+Packed guests step aside no further than `PACKED_ASIDE` of the spacing, those round a platform too (`GuestFloor.packed_in`), and nobody steps into a platform (`elbow`). A guest asked in (Y) near a platform faces it (`face`).
+
+Crowd seed 3, as it stands: of the 360 who dance, 117 face the stage within 0.6 rad (272 on package B's floor; seeds 5 and 7: 131 and 137, were 291 and 282); 210 dance in rings of friends (100 on B's), 56 pairs, 26 threes and 5 fours; 42 stand in the front row facing the stand, 28 in the first rings round the hall's platforms and 7 in front of the stand's two, facing them; 73 dance on their own in the packed floor or the hall, 30 of them facing the stage. About 70 stand in the two crowds round the hall's platforms and about 230 are scattered over the packed front (306 were).
+
+**Backs from the studio's door** (the camera of `rave-view=run`, over the door, 60 degrees high at 16:9; the guests dancing in its picture; a back is a guest turned away from the camera within 60 degrees, a face one turned to it as much; within 20 m is what is seen, since those further off are hidden behind them):
+
+| | Within 20 m, turned away | faces | Within 40 m (everybody in the picture), turned away | faces |
+|---|---|---|---|---|
+| Package B's floor (main), seeds 3, 5, 7 | 0.64, 0.72, 0.70 | 0.19, 0.13, 0.11 | 0.55, 0.57, 0.58 | 0.08, 0.06, 0.05 |
+| Now | 0.34, 0.39, 0.40 | 0.33, 0.34, 0.28 | 0.35, 0.36, 0.40 | 0.29, 0.30, 0.26 |
+
+About 150 guests are in the picture within 20 m (120 before: the platforms' crowds stand nearer the door). Weighted by how big each looks from there the shares are the same within 0.03. The nearest 25 or so (within 12 m) are the exception: about half of them turn away (0.52 to 0.56, B's 0.29 to 0.50), since they are the near sides of the two platforms' crowds, watching their platform.
+
+**Looking at the stars** (`Gaze`): before its timer's usual mix, a near guest looks at the nearest star within `STAR_SEEN` (11 m) if that star is within `STAR_FRONT` (1.4 rad) of where it faces, with a chance from `STAR_LOOKS.x` (0.12) at that distance to `STAR_LOOKS.y` (0.55) right by the platform (squared in between), for 1.5 to 4 s (`STAR_FOR`); and as a star lands (`cheer`) for 1.2 to 2.6 s, mouth open. With the platform empty there is no star to look at: its crowd looks at each other, the lights and about, as any guest turned away from the stand does (package A's `MIX_TURNED`), and those in rings at their ring. A guest in a ring now looks back only at one of its ring: with rings all over the packed floor, a guest not in a ring looking at one in it was looked back at, which package A's test of rings caught.
+
+#### The run
+
+Crowd seed 3, `test_the_playground.gd`'s walk from the shelf to behind the keys keyboard, the same code before (main, with A, B and C) and after:
+
+| | Before | Now |
+|---|---|---|
+| Guests within a metre of the straight line from where the player comes in to the middle ramp's foot | 14 | 16 |
+| Guests shoved on the way across the dance floor | 9 | 15 |
+| Across the dance floor | 6.2 s | 7.1 s |
+| In all, shelf to keyboard | 12.0 s | 12.8 s |
+
+The run goes between the two platforms' crowds and through the packed floor's rings: no free lane, and a little more of a push than before.
+
+The scripted run in `CLAUDE.md` (the `alien-seed=3` line) is retraced: its walk from the ramp's top to the gap beyond the drum machine is 8 frames longer, since the crowd now lets the player off the ramp 0.6 m further left; the cartridge goes into the right side's keys keyboard's slot as before, at about 14 s.
+
+#### Every number to tune, and where
+
+- Where the spots are and how big: the top of `PartyRoom` (`FRONT_STAR_*`, `HALL_STAR_*`), and the list in `PartyRoom.star_spots()`.
+- Catching, the toss, the aim, the pull, bumping, how often a star takes it easy, a hall star's turns, the cheer: the top of `StarSpots` (`WATCH_FOR`, `ASSIST_REACH`, `ASSIST_SPEED`, `ASSIST_CLEARS`, `PULL_REACH`, `PULL`, `PULL_DAMP`, `PULL_MOST`, `CATCH_ABOVE`, `FALLEN_OFF`, `CALM_CHANCE`, `STAR_ELBOW`, `BUMP`, `BUMP_SPIN`, `BUMP_DAZE`, `BUMP_WIDE`, `TURN_BARS`, `CHEER_WITHIN`, `CHEERS`).
+- What a star dances: the stars' and the calm star's bags and sizes in `DanceRanges` (`star_*`, `calm_*`); how big and crisp `Skill.STAR` is: `DanceStyle.SKILL_SIZE`, `SKILL_CRISP`, `SKILL_REACH`.
+- Where the guests look: the top of `Gaze` (`STAR_SEEN`, `STAR_FRONT`, `STAR_LOOKS`, `STAR_FOR`, `CHEER_FOR`, `MIX_STAR`).
+- The floor: the top of `GuestFloor` (`FRONT_ROWS`, `FLOOR_RING_SIZES`, `FLOOR_RING_REACH`, `ALONE_TO_STAGE`, `ALONE_TO_PODIUM`, `ALONE_PODIUM_WITHIN`, `PODIUM_GAP`, `AUDIENCE_RINGS`, `AUDIENCE_SPREAD`, `AUDIENCE_REACH`).
+- The look: the top of `StarStages` (the light and its beam, empty and with a star; the glow at rest and on a kick; the flash; the colours) and `src/room/shaders/star_stage.gdshader` (how many lines, the star's shape).
+
+#### Tests
+
+New, `tests/test_star_spots.gd`, all through the game with crowd seed 3: a guest carried to a platform in the hall and let go of beside it is tossed up onto it and is its star, turned to whoever put it there, gets up in the middle of it, dances as a star (or easy), and stays built and run while the player is at the far end of the hall and a guest beside the platform has gone to the card; one thrown from 3.4 m off, over the platform's crowd, lands on it; two hundred times put up there it takes it easy about as often as `CALM_CHANCE` says, and told to or not it does; a second star bumps the first, which is flung off, its own spot its home again, and walks home; a star grabbed off its platform with a jump and thrown into the crowd is a star no more and walks home; H leaves all four stars, one asked in among them; the low-gravity moment floats a star and brings it down on its spot; nobody stands on or against a platform, a crowd packs round each, facing it, and its guests look at its star when there is one and never when there is none. `test_the_playground.gd`: package B's front-row test rewritten for this floor (a front row at the rail facing the stand, fewer than half the dance floor facing the stage, rings of two to four everywhere, the packed floor in rings, friends to one time, near and far) and a new test of the backs from the studio's door, crowd seeds 3 and 7 (under 0.45 turned away, over 0.2 faces). Changed for the new layout: `test_the_room.gd` and `test_the_aliens.gd` (the first guests stand where the dancers are packed, `GuestFloor.packed_in`, the platforms' crowds among them; every move of the crowd's bags comes up, and the stars' own never in the crowd), `test_the_dances_vary.gd` (a fourth skill), `test_alien_kit.gd` (the stars' bags are said not to be the lab's parameters: `DanceParams.NOT_PARAMETERS`), `test_together.gd` (its place for a guest to be hit, `SPOT`, was by where a platform now stands: moved to (15, 2)).
+
+Fixed on the way, found by those tests: a thing laid out on top of another at the start (the pizza box on the bass bin) stayed put when the one under it was moved clear of a guest, and fell (`Sandbox._lay_out`); a guest that came to rest leaning on a platform got up inside it, and getting up swung its head out sideways through whatever lay beside it (`Alien._begin_getting_up` now gets up where its feet are when its middle is over something higher than it lies, and `_get_up` tips it up the way it lies); walking home it hops up onto a platform in its way as its leading edge reaches it (`CLIMB_AHEAD`; `CLIMB` 12 m/s, was 6) instead of walking into its side; and `Crowd.put_back` erased a freed guest from its list.
+
+#### Dev tools
+
+`dev/rave.gd`: `rave-place=star:N` (by star spot N, facing it: up on the stand behind the two at its front, on the floor on the studio's side of the two in the hall), `rave-view=stars` (the four from over the dance floor) and `rave-view=star:N` (one from where its audience is, over their heads), `rave-star=FRAME:ALIEN:SPOT` (and `:calm` or `:show`: that alien is the star of that spot from that frame, standing on it). `rave-gaze` draws a look at a star in magenta. Two stars either side of the laptop: `tools/shot.sh --realtime --frames 240 --arg alien-seed=3 --arg song=res://songs/house.json --arg rave-star=5:10:0 --arg rave-star=5:60:1 --arg rave-place=laptop --input 20:interact res://dev/rave.tscn`; a throw onto a platform: `tools/shot.sh --frames 98,110,122,136,240 --arg alien-seed=3 --arg rave-place=7,0,4.6,0 --arg rave-bring=10:1.0 --arg rave-camera=11.0,4.0,3.2,6.5,1.9,2.2 --input 30:grab,70:let_go+,100:let_go- res://dev/rave.tscn`.
+
+#### What it costs
+
+Two benches of `tools/bench.sh --counts 400,1000 --views door,floor,stand --rounds 2`, alternating with the other checkout round after round, with the machine quiet (nothing else running; load 0.8 to 1.8). No stars on the spots in either: what is measured is the room and the floor as everybody gets them.
+
+**A, B, C and D together against the code from before today** (`2362f7b`), recorded in `docs/bench/crowd.tsv` as "D: star spots (A, B, C and D against before today)":
+
+| View | Guests | Frame, before / now | p95, before / now | The crowd's script | Drawing | The card | Draw calls | Run every frame / built |
+|---|---|---|---|---|---|---|---|---|
+| The door | 400 | 11.32 / 11.84 ms | 12.61 / 13.21 | 0.92 / 1.26 ms | 4.51 / 4.63 ms | 4.13 / 4.27 ms | 2800 / 2812 | 2 / 4, 48 / 48 |
+| The door | 1000 | 11.54 / 12.00 ms | 12.80 / 13.52 | 1.30 / 1.48 ms | 4.41 / 4.52 ms | 4.81 / 4.81 ms | 2800 / 2812 | 7 / 12, 48 / 48 |
+| The floor | 400 | 13.82 / 13.94 ms | 15.27 / 15.62 | 2.10 / 2.20 ms | 5.43 / 5.59 ms | 4.85 / 4.95 ms | 2758 / 3031 | 48 / 38, 50 / 57 |
+| The floor | 1000 | 13.65 / 13.57 ms | 15.37 / 15.19 | 2.08 / 2.30 ms | 5.39 / 5.15 ms | 5.00 / 5.00 ms | 2758 / 2764 | 48 / 49, 48 / 49 |
+| The stand | 400 | 19.35 / 19.15 ms | 20.99 / 20.54 | 1.43 / 1.51 ms | 11.69 / 11.35 ms | 6.15 / 6.13 ms | 2731 / 2742 | 8 / 3, 58 / 58 |
+| The stand | 1000 | 20.14 / 20.25 ms | 21.32 / 21.48 | 1.80 / 1.81 ms | 11.89 / 11.95 ms | 7.23 / 7.28 ms | 2732 / 2743 | 15 / 10, 56 / 58 |
+
+**D alone, against main** (`/home/n/n/games/f-project`, with A, B and C; load 1.5 to 2.5, a little busier), not recorded:
+
+| View | Guests | Frame, main / D | p95, main / D | The crowd's script | Draw calls |
+|---|---|---|---|---|---|
+| The door | 400 | 11.80 / 12.15 ms | 13.60 / 13.46 | 1.06 / 1.28 ms | 2800 / 2812 |
+| The door | 1000 | 12.27 / 12.16 ms | 13.74 / 13.72 | 1.45 / 1.50 ms | 2800 / 2812 |
+| The floor | 400 | 14.12 / 14.07 ms | 15.70 / 15.30 | 2.34 / 2.22 ms | 2758 / 3031 |
+| The floor | 1000 | 14.37 / 14.28 ms | 16.58 / 16.13 | 2.36 / 2.38 ms | 2758 / 2764 |
+| The stand | 400 | 19.42 / 20.99 ms | 20.98 / 27.91 | 1.60 / 1.59 ms | 2731 / 2742 |
+| The stand | 1000 | 21.38 / 20.70 ms | 23.66 / 22.76 | 2.04 / 1.83 ms | 2731 / 2743 |
+
+The stand with 400 is one round of D's that went bad (20.05 and 21.94 ms, its p95 27.9: a hitch the other round did not have) while everything it is made of is as main's; everywhere else D is within a few tenths of main either way.
+
+What the frame is made of shows where it goes: about 12 more draw calls everywhere (the four platforms, their tops and rings: 16 meshes, most of them seen from somewhere), four more spot lights with beams through the fog (inside the card's time, which moved by a tenth of a millisecond at most), and the crowd's script a tenth to a third of a millisecond more, of which A's glances and B's and D's rings are most (D adds a look for a star to `Gaze._choose`, a few microseconds a choice, and `StarSpots` runs over four spots and its few watched guests a frame: nothing measurable with no stars). The floor view with 400 has 273 more draw calls and 7 more aliens built: its camera, low among the guests, has more of them near it on the new floor (the platforms' crowds), and a near alien is a dozen or more draw calls; the frame is the same within the rounds' spread. A star costs what a near alien costs, since it is one, and can keep a fifty-third alien near when the camera is far from it: four stars at most.
+
+#### Decisions the user might overturn
+
+- **Where the four are**: two go-go podiums at the stand's front flanking the laptop, and two platforms out in the hall either side of the run, at the back of the packed floor, each with its crowd. "Around the party" could as well be against the side walls; the stand's could be on the stand itself (there is little room between the instruments).
+- **How high**: the stand's 0.3 m over the stand (a carried guest drops onto it), the hall's 2 m (over their crowds' heads; at 1.5 m the stars were hidden). "High platforms" might want them higher still.
+- **Getting one up there is a drop or a throw, with help**: a guest let go of against a high platform's side is tossed up onto its edge; a throw or a drop that would come down within 1.6 m of a spot is sent onto its middle (if it asks no more than 4 m/s more of the throw); over a spot it is pulled to the middle. No steps or ramps: the player stays on the floor, and jumps to grab a star off a platform in the hall.
+- **One in five takes it easy** (`CALM_CHANCE`), drawn again every time a guest goes up.
+- **A star keeps its own first figure** and gets three show-off ones, mostly cool and wacky moves, a new one every bar or two; four new moves only stars do.
+- **A star in the hall faces whoever put it there**, then turns a quarter every two bars; one at the stand always faces the floor.
+- **The guests round a star look at it as it lands** (three in four within 7 m) and now and then after; a platform's first ring faces it, star or not, with 0.8 m of room round it.
+- **A new star bumps the old one off with a fling into the audience**, rather than the old one stepping down.
+- **H keeps the stars**, even one that was asked in with Y.
+- **The floor**: a front row of 2.8 m at the rail facing the stand; the packed floor behind it in rings (a third of those drawn there on their own, three in ten of them facing the stage and three in ten the nearest platform); two rings round each platform in the hall, the first facing it.
+- **The front is a little less packed**: about 230 scattered over `PACKED` where 306 were, since the platforms' crowds take the rest of the dance floor's share.
+
+#### What nobody has verified
+
+Nobody has played it or watched it move at play speed. Everything was judged from stills, frame sheets a few frames apart, tests and numbers. In particular: whether a throw onto a platform feels like the player's own throw or like the game taking over (the aim changes the path the moment the guest leaves the hands; a big correction might look like a guest flying off at an odd angle), and whether the toss up onto a high platform from beside it reads as a toss or as a jump cut (the guest is put up on the edge in one frame); whether a star's dance reads as "dancing harder" in motion (bigger and crisper, a new figure every bar or two: from stills it is plainly bigger, with arms up and new moves, but the rhythm and whether BODYROLL, HYPE, GUITAR and CALLOUT read as what they are can only be seen moving); whether the calm star is funny or just dull; whether the hall star's quarter turns every two bars look like working the room or like a turntable; whether the stage dive of a bumped star reads; whether the platforms read as "somewhere to put a dancer" before anybody is on them; and how it feels to push through the rings of the packed floor compared with B's front. From the floor at eye level the hall's stars are often hidden by the crowd's tall guests even at 2 m, unless the player is near; from the stand, from the laptop and from over the crowd they are plain to see.
+
+#### Edits outside the crowd and the room
+
+`src/props/sandbox.gd` (a thing on top of another goes where the one under it is moved), `dev/rave.gd` and `dev/gaze_lines.gd`, the tests above, `CLAUDE.md` (the playground paragraph, the layout lines for `room/` and `crowd/`, the dev options, a gotcha for the star spots, the run retraced), `docs/specs/12-playground.md` (a note on the new split of the dance floor), `docs/specs/04-characters.md` ("How to add a move": the stars' bags), this section and the boxes above, one status line in `docs/roadmap.md`.
 
 ## Being talked through (not to be built unasked)
 

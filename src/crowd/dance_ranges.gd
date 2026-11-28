@@ -291,6 +291,95 @@ var accent_beats: Array[int] = [0, 0, 0, 0, 2, 3]
 ## How big: for a jump, how high.
 var accent_size: Vector2 = Vector2(0.5, 1.2)
 
+# --- a star on a star spot (iteration 9, package D) ---
+## A guest put on a star spot keeps its own first figure and shows off with
+## three more (`DanceStyle.showing_off`), from these bags: the cool and the
+## wacky moves, and three only stars do (BODYROLL, HYPE, GUITAR; CALLOUT
+## among the accents). Every how many bars it goes on to the next figure,
+## and how often its accent comes (every bar or every other).
+var star_grooves: Array[DanceStyle.Groove] = [
+	DanceStyle.Groove.BODYROLL,
+	DanceStyle.Groove.BODYROLL,
+	DanceStyle.Groove.JACK,
+	DanceStyle.Groove.RUN,
+	DanceStyle.Groove.SHUFFLE,
+	DanceStyle.Groove.HOP,
+	DanceStyle.Groove.HULA,
+	DanceStyle.Groove.STOMP,
+	DanceStyle.Groove.JELLY,
+	DanceStyle.Groove.TICK,
+	DanceStyle.Groove.MELT,
+	DanceStyle.Groove.WIND,
+]
+var star_arm_moves: Array[DanceStyle.Arms] = [
+	DanceStyle.Arms.HYPE,
+	DanceStyle.Arms.HYPE,
+	DanceStyle.Arms.GUITAR,
+	DanceStyle.Arms.GUITAR,
+	DanceStyle.Arms.ROOF,
+	DanceStyle.Arms.WAVE,
+	DanceStyle.Arms.POINT,
+	DanceStyle.Arms.ROBOT,
+	DanceStyle.Arms.LASSO,
+	DanceStyle.Arms.PUNCH,
+	DanceStyle.Arms.FISH,
+	DanceStyle.Arms.VOGUE,
+	DanceStyle.Arms.SPRINKLER,
+	DanceStyle.Arms.MOWER,
+	DanceStyle.Arms.RIPPLE,
+	DanceStyle.Arms.WINDMILL,
+	DanceStyle.Arms.FLAIL,
+]
+var star_head_moves: Array[DanceStyle.Head] = [
+	DanceStyle.Head.BANG,
+	DanceStyle.Head.BANG,
+	DanceStyle.Head.UP,
+	DanceStyle.Head.NOD,
+	DanceStyle.Head.CIRCLE,
+	DanceStyle.Head.OWL,
+	DanceStyle.Head.BOBBLE,
+]
+var star_accents: Array[DanceStyle.Accent] = [
+	DanceStyle.Accent.CALLOUT,
+	DanceStyle.Accent.CALLOUT,
+	DanceStyle.Accent.SPIN,
+	DanceStyle.Accent.SPIN,
+	DanceStyle.Accent.JUMP,
+	DanceStyle.Accent.POSE,
+	DanceStyle.Accent.POSE,
+	DanceStyle.Accent.PIROUETTE,
+	DanceStyle.Accent.FREEZE,
+	DanceStyle.Accent.SHIMMY,
+	DanceStyle.Accent.DROP,
+	DanceStyle.Accent.STRETCH,
+	DanceStyle.Accent.CLAPS,
+]
+var star_change: Array[int] = [1, 1, 2]
+var star_accent_bars: Array[int] = [1, 2, 2]
+## A star dances its groove, arms, head and accent no smaller than this,
+## and keeps at least this much of its dance while its part is quiet.
+var star_least: float = 1.0
+var star_lazy: float = 0.75
+## A star that takes it easy (`DanceStyle.taking_it_easy`): one figure of
+## these, at half the pace and this much of its size.
+var calm_grooves: Array[DanceStyle.Groove] = [
+	DanceStyle.Groove.SWAY,
+	DanceStyle.Groove.SWAY,
+	DanceStyle.Groove.BOUNCE,
+	DanceStyle.Groove.STEP,
+]
+var calm_arm_moves: Array[DanceStyle.Arms] = [
+	DanceStyle.Arms.HANG,
+	DanceStyle.Arms.SWING,
+	DanceStyle.Arms.SWING,
+]
+var calm_head_moves: Array[DanceStyle.Head] = [
+	DanceStyle.Head.NOD,
+	DanceStyle.Head.STILL,
+	DanceStyle.Head.TILT,
+]
+var calm_size: float = 0.55
+
 
 ## Limits for guests who do not dance (the lobby's, iteration 8): plain,
 ## one figure, no groove, no crouch, arms hanging, head still, no accent,

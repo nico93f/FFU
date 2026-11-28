@@ -41,6 +41,8 @@ extends RefCounted
 ##   back up on the bar line.
 ## - WIND: the body winds round on its feet a notch every beat, the legs
 ##   twisting under it, and lets go on the bar line.
+## - BODYROLL: a wave up the body every go: the hips push forward, then the
+##   chest, then the head (a star's move, iteration 9, package D).
 enum Groove {
 	BOUNCE,
 	SWAY,
@@ -59,6 +61,7 @@ enum Groove {
 	TICK,
 	MELT,
 	WIND,
+	BODYROLL,
 }
 ## What the arms do.
 ## - HANG: nothing; they swing with the body.
@@ -91,6 +94,12 @@ enum Groove {
 ## - FLAIL: each hand thrown somewhere new every half a go.
 ## - CONDUCT: the leading hand beats time in the shape of the bar (down,
 ##   in, out, up), the other held at the chest.
+## - HYPE: both fists pump the air over the head on the beat, and every
+##   other go the leading hand points out at the crowd: the hype man (a
+##   star's move, iteration 9, package D).
+## - GUITAR: air guitar: the leading hand strums down at the hip on the
+##   beat, the other holds the neck out to its side, sliding along it (a
+##   star's move).
 enum Arms {
 	HANG,
 	PUMP,
@@ -115,6 +124,8 @@ enum Arms {
 	WINDMILL,
 	FLAIL,
 	CONDUCT,
+	HYPE,
+	GUITAR,
 }
 ## What the head does: nothing, a nod, a hard nod with the body behind it, a
 ## tilt from side to side, a look left and right; the chin up on the beat
@@ -135,6 +146,9 @@ enum Head { STILL, NOD, BANG, TILT, LOOK, UP, WAG, CIRCLE, OWL, BOBBLE }
 ## - POSE: strikes a pose: a hand on the hip, the other up, chin up.
 ## - CLAPS: three quick claps over its head.
 ## - HELLO: waves at the stage, a hand up high.
+## - CALLOUT: points straight out at whoever it faces, chin up, leaning
+##   back, the other hand on its hip: "you!" (a star's move, iteration 9,
+##   package D).
 enum Accent {
 	NONE,
 	JUMP,
@@ -149,12 +163,15 @@ enum Accent {
 	POSE,
 	CLAPS,
 	HELLO,
+	CALLOUT,
 }
 ## How good a dancer it is. PLAIN dances one figure of the common moves,
 ## smaller and softer; GOOD has two or three figures, many of them cool,
 ## and changes every few bars; GREAT has three or four, more of them cool or
-## wacky, bigger and crisper, and changes more often.
-enum Skill { PLAIN, GOOD, GREAT }
+## wacky, bigger and crisper, and changes more often. STAR is a guest on a
+## star spot showing off (`showing_off`, iteration 9, package D): bigger and
+## crisper still. Nobody in the crowd is drawn a star (`DanceRanges.skills`).
+enum Skill { PLAIN, GOOD, GREAT, STAR }
 
 ## How many poses a robot's arms (or a flail's hands) go through before
 ## they start again.
@@ -166,9 +183,9 @@ const FIGURES: int = 4
 ## the style's own sizes), how crisp its hits are (how fast a hit fades,
 ## against `Dance.HIT_FADE`), and how far its hands get to the pose its arms
 ## are after (1 is all the way). The shares of each are in `DanceRanges`.
-const SKILL_SIZE: Array[float] = [0.75, 1.0, 1.25]
-const SKILL_CRISP: Array[float] = [0.7, 1.0, 1.3]
-const SKILL_REACH: Array[float] = [0.75, 0.95, 1.0]
+const SKILL_SIZE: Array[float] = [0.75, 1.0, 1.25, 1.45]
+const SKILL_CRISP: Array[float] = [0.7, 1.0, 1.3, 1.5]
+const SKILL_REACH: Array[float] = [0.75, 0.95, 1.0, 1.0]
 
 ## The seed it was made from.
 var seed: int = 0
@@ -281,6 +298,93 @@ static func random(from_seed: int, ranges: DanceRanges = null) -> DanceStyle:
 	style.accent_size = _in(rng, ranges.accent_size)
 	style.way = 1.0 if rng.randf() < 0.5 else -1.0
 	return style
+
+
+## How a guest dances as a star on a star spot (iteration 9, package D: "it
+## will dance harder"): its own first figure, so that it is still itself up
+## there, and `FIGURES - 1` show-off figures from the star's bags
+## (`DanceRanges.star_grooves`...), going round them every bar or two;
+## `Skill.STAR`, so bigger and crisper than anybody in the crowd; never
+## smaller than `DanceRanges.star_least`; an accent from the star's bag
+## every bar or two; and it keeps going when its part of the song goes
+## quiet. A plain dancer or an odd body gets it all the same: the funny
+## looking guy shows off too. The same guest shows off the same way every
+## time (its own dice, from its seed).
+static func showing_off(style: DanceStyle, ranges: DanceRanges = null) -> DanceStyle:
+	if ranges == null:
+		ranges = DanceRanges.new()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = style.seed * 7919 + 4211
+	var star: DanceStyle = style.copied()
+	star.skill = Skill.STAR
+	star.moves = FIGURES
+	star.change_bars = _pick(rng, ranges.star_change)
+	var least: float = ranges.star_least
+	star.groove_size = maxf(style.groove_size, least)
+	star.arms_size = maxf(style.arms_size, least)
+	star.head_size = maxf(style.head_size, least)
+	star.accent_size = maxf(style.accent_size, least)
+	star.lazy = maxf(style.lazy, ranges.star_lazy)
+	star.punch = maxf(style.punch, 0.4)
+	var grooves: Array[int] = [star.groove]
+	var arm_moves: Array[int] = [star.arms]
+	for index: int in range(1, FIGURES):
+		var made: Vector3i = Vector3i.ZERO
+		for attempt: int in 6:
+			made.x = _pick(rng, ranges.star_grooves)
+			if not grooves.has(made.x):
+				break
+		for attempt: int in 6:
+			made.y = _pick(rng, ranges.star_arm_moves)
+			if not arm_moves.has(made.y):
+				break
+		made.z = _pick(rng, ranges.star_head_moves)
+		grooves.append(made.x)
+		arm_moves.append(made.y)
+		star.set_figure(index, made)
+	star.accent = _pick(rng, ranges.star_accents)
+	star.accent_bars = _pick(rng, ranges.star_accent_bars)
+	return star
+
+
+## How a guest dances as a star that takes it easy up there (the user: "they
+## always have the chance to dance pretty calm in the star spot too"): one
+## figure of the calm moves (`DanceRanges.calm_grooves`...), plain, at half
+## the pace, `DanceRanges.calm_size` of its size, no accent. Under the
+## spotlight all the same.
+static func taking_it_easy(style: DanceStyle, ranges: DanceRanges = null) -> DanceStyle:
+	if ranges == null:
+		ranges = DanceRanges.new()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = style.seed * 6271 + 83
+	var calm: DanceStyle = style.copied()
+	calm.skill = Skill.PLAIN
+	calm.moves = 1
+	calm.set_figure(
+		0,
+		Vector3i(
+			_pick(rng, ranges.calm_grooves),
+			_pick(rng, ranges.calm_arm_moves),
+			_pick(rng, ranges.calm_head_moves)
+		)
+	)
+	calm.groove_beats = maxf(style.groove_beats, 1.0) * 2.0
+	calm.head_beats = calm.groove_beats
+	calm.arms_beats = calm.groove_beats
+	calm.groove_size = style.groove_size * ranges.calm_size
+	calm.head_size = style.head_size * ranges.calm_size
+	calm.accent = Accent.NONE
+	return calm
+
+
+## A style of its own with everything this one has.
+func copied() -> DanceStyle:
+	var made: DanceStyle = DanceStyle.new()
+	for property: Dictionary in get_property_list():
+		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var value: Variant = get(property["name"])
+			made.set(property["name"], value.duplicate() if value is PackedInt32Array else value)
+	return made
 
 
 ## The moves of one figure, from 0 (the first) to `FIGURES - 1`: a groove,

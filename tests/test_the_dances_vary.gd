@@ -19,7 +19,8 @@ const FRAME: float = 1.0 / 60.0
 
 func test_most_dance_plainly_and_a_fair_share_are_good() -> void:
 	var ranges: DanceRanges = DanceRanges.new()
-	var counts: Array[int] = [0, 0, 0]
+	# (A star is only ever a guest on a star spot: nobody is drawn one.)
+	var counts: Array[int] = [0, 0, 0, 0]
 	for seed: int in SEEDS:
 		var style: DanceStyle = DanceStyle.random(seed)
 		counts[style.skill] += 1

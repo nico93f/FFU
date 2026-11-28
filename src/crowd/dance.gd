@@ -128,8 +128,23 @@ const FLAIL: Array[Vector3] = [
 const HIP: Vector3 = Vector3(0.45, -0.2, 0.05)
 const HIGH: Vector3 = Vector3(0.35, 1.1, -0.05)
 const CLAPS_APART: Vector3 = Vector3(0.4, 1.0, -0.15)
+## A star's moves (iteration 9, package D): the hype man's fists low and
+## high over the head, and the hand pointing out at the crowd; the air
+## guitar's strumming hand up and down at the hip and the hand on its neck;
+## the callout's finger.
+const HYPE_LOW: Vector3 = Vector3(0.3, 0.75, -0.2)
+const HYPE_HIGH: Vector3 = Vector3(0.22, 1.25, -0.2)
+const HYPE_OUT: Vector3 = Vector3(0.3, 0.7, -1.0)
+const STRUM_UP: Vector3 = Vector3(0.0, 0.1, -0.5)
+const STRUM_DOWN: Vector3 = Vector3(0.12, -0.35, -0.4)
+const NECK: Vector3 = Vector3(0.95, 0.4, -0.45)
+const YOU: Vector3 = Vector3(0.15, 0.6, -1.1)
 
-var style: DanceStyle
+## Which `DanceStyle` it dances. Set again on a dancing creature (a guest
+## put on a star spot dances another, `Alien.star`), what is worked out of
+## it is worked out again.
+var style: DanceStyle:
+	set = _set_style
 ## For whoever owns the creature. `leap`: how far through a jump it is, 0
 ## taking off to 1 landing, or -1 on the floor; the jump is `leap_height`
 ## high. `turn`: how far it wants to be turned from where it faces, to its
@@ -157,6 +172,7 @@ var _shiver: float
 var _big: float = 1.0
 var _crisp: float = 1.0
 var _reaches: float = 1.0
+var _arm_length: float = 1.0
 var _follow: float = 0.5
 var _clock: DanceClock = DanceClock.now()
 ## Which side each arm and each leg is on, asked of the creature once.
@@ -169,8 +185,6 @@ var _over_pulls: PackedFloat32Array = PackedFloat32Array()
 
 
 func _init(how: DanceStyle, recipe: CreatureRecipe) -> void:
-	style = how
-	_skilled()
 	var hip: float = recipe.hip_height()
 	_room = minf(hip * 0.55, 0.26) + 0.02
 	_hop = clampf(hip * 0.6, 0.08, 0.28)
@@ -178,7 +192,16 @@ func _init(how: DanceStyle, recipe: CreatureRecipe) -> void:
 	_wide = recipe.segments[0].size.x
 	var chest: int = clampi(recipe.arm_segment, 0, recipe.segments.size() - 1)
 	_deep = recipe.segments[chest].size.z
-	_reach = recipe.arm_length * how.arms_size
+	_arm_length = recipe.arm_length
+	style = how
+
+
+## A style to dance, and what follows from it: its skill's sizes, how far
+## its hands reach, how long a jump of its takes and how high it goes.
+func _set_style(how: DanceStyle) -> void:
+	style = how
+	_skilled()
+	_reach = _arm_length * how.arms_size
 	var accent: float = how.accent_size * _big
 	_leap_time = lerpf(LEAP_TIME.x, LEAP_TIME.y, clampf(accent - 0.3, 0.0, 1.0))
 	leap_height = LEAP_GRAVITY * _leap_time * _leap_time / 8.0
@@ -360,6 +383,12 @@ func _accent(pose: CreaturePose, creature: Creature, beat: float, go: float) -> 
 			_over(creature, wave, Vector3.ZERO, hold * go)
 			pose.tilt += 0.15 * way * hold * size
 			back = hold * 0.3
+		DanceStyle.Accent.CALLOUT:
+			pose.nod -= 0.3 * hold * size
+			pose.pitch -= 0.12 * hold * size
+			pose.tilt += 0.12 * way * hold * size
+			_over(creature, YOU, HIP, hold * go)
+			back = hold * 0.8
 	return back
 
 
@@ -550,6 +579,14 @@ func _more_grooves(
 				notches = floorf(into) - 1.0 + smoothstep(0.0, 0.12, into - floorf(into))
 			pose.twist += notches * NOTCH * style.way * size
 			pose.hips.y -= pulse * _room * 0.3 * size
+		DanceStyle.Groove.BODYROLL:
+			# The hips forward on the beat, the chest a moment later, the head
+			# after it: a wave going up the body, once a go.
+			var wave: float = phase * TAU
+			pose.hips.z -= sin(wave) * _wide * 0.28 * size
+			pose.pitch += sin(wave - 1.1) * 0.24 * size
+			pose.nod += sin(wave - 2.2) * 0.3 * size
+			pose.hips.y -= pulse * _room * 0.35 * size
 
 
 func _arms(
@@ -729,6 +766,19 @@ func _more_arms(
 			var beating: Vector3 = BATON[posmod(count, 4)] + Vector3(0.0, -0.1 * pulse, 0.0)
 			for hand: int in hands:
 				_put(pose, creature, hand, beating if hand % 2 == lead else CHEST, pull)
+		DanceStyle.Arms.HYPE:
+			# Fists up on the beat; every other go the leading hand points out.
+			var pumped: Vector3 = HYPE_LOW.lerp(HYPE_HIGH, pulse * hit)
+			for hand: int in hands:
+				var out: bool = hand % 2 == lead and posmod(count, 2) == 1
+				_put(pose, creature, hand, HYPE_OUT * (1.0 + 0.1 * pulse) if out else pumped, pull)
+		DanceStyle.Arms.GUITAR:
+			# Down across the strings on the beat; up the neck and back over
+			# two goes.
+			var strum: Vector3 = STRUM_UP.lerp(STRUM_DOWN, pulse * hit)
+			var neck: Vector3 = NECK + Vector3(-0.2 * absf(sin(at * PI * 0.5)), 0.0, 0.0)
+			for hand: int in hands:
+				_put(pose, creature, hand, strum if hand % 2 == lead else neck, pull)
 
 
 func _head(
