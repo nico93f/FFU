@@ -54,6 +54,7 @@ Where it stands on 2026-11-28 (details in `docs/roadmap.md`, "Where the work is 
   - Not now: the crowd reacting to it ("the whole crow go crazy with your new bass ... that's not part of the scope now of course"), the events along the run and the party meter (a design session of their own).
 
 - **The stage is two sides, and the party's laptop is a DAW** (2026-11-27, after the user played the mixer; their words are under "What changed, and when"): cartridges go straight into the stage's instruments, six a side; one side is heard, SWITCH on the laptop changes it on the next bar; the laptop at the stand's centre has a glance and a focused DAW view. Playing the stage's instruments live is not recorded ("live only for sure"). See `docs/specs/11-song-structure.md`, packages J and K.
+
 ### The playground
 
 - **The current party room is a test room** (2026-11-25). Nothing about how it looks is the game's style, and nothing in the first prototype is locked in. Do not polish or restyle it; change it only when a core feature needs something to react. *(The "do not polish or restyle" was lifted for the playground on 2026-11-27: see "The playground gets a real layout", below.)*
