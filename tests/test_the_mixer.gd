@@ -2,11 +2,12 @@ extends GearCase
 ## The stage's mixer (iteration 7, package C), in the game itself: a
 ## cartridge taken off the studio's shelf and dropped into a mouth playing
 ## from the next bar line, pulled out and the track going quiet, a fader
-## and a mute, the cued rack built and the switch landing on the phrase line
-## and at once, an instrument of the stage showing its track and its line
-## changed on it live, a loaded song filling both racks and playing through
-## its sections by itself, taking a rack over, and the song's end going on
-## to the next of the list.
+## and a mute, the cued rack built and the switch landing on the next bar
+## line, an instrument of the stage showing its track and its line changed
+## on it live, a loaded song filling both racks and playing through its
+## sections by itself, taking a rack over and a song loaded giving it back,
+## and (polish round 1) a song loaded after building in the racks playing
+## from its top, and the box in the corner saying where the song is.
 ##
 ## The engine says when things land: the tests wait for `handed_over`,
 ## `section_started` and conditions, never for frames or times. The song is
@@ -135,7 +136,7 @@ func test_a_fader_and_a_mute_through_the_pointer_and_the_keys() -> void:
 	check(Music.get_param(Mixer.strip_param(0, "filter")) < 0.0, "the filter stays where it is")
 
 
-func test_the_cued_rack_is_built_and_the_switch_lands_on_the_bar_the_phrase_and_at_once() -> void:
+func test_the_cued_rack_is_built_and_the_switch_lands_on_the_next_bar() -> void:
 	await _start()
 	var bass: CartridgeThing = _carts.named(BASS)[0]
 	eq(_racks.playing(), 0, "rack 1 plays")
@@ -145,33 +146,42 @@ func test_the_cued_rack_is_built_and_the_switch_lands_on_the_bar_the_phrase_and_
 	check(cued >= 0 and cued != _racks.section_of(0), "rack 2 is a section of its own")
 	check(not Music.song.sections[cued].patterns[_index(&"bass")].is_empty(), "with the bass in it")
 	eq(_track(&"bass").notes.size(), 0, "the section playing has none")
-	# On the next bar line (the default, BAR).
 	await _focus()
-	eq(_racks.lands, MixerRacks.BAR, "SWITCH lands on the next bar line")
+	# Polish round 1: one SWITCH, always on the next bar line; no AUTO.
+	eq(_mixer.part("lands"), null, "no BAR / PHRASE / NOW on the mixer")
+	eq(_mixer.part("auto"), null, "no AUTO")
+	eq(_mixer.body.player_states[0].text, "PLAYING", "rack 1 says it plays")
+	eq(_mixer.body.player_states[1].text, "NEXT", "rack 2 that it is next")
+	eq(_mixer.body.states[1].text, "NEXT", "on its face too, for the crowd")
+	_key(KEY_B)
+	_key(KEY_ENTER)
+	eq(_racks.lands, MixerRacks.BAR, "B and Enter change nothing")
 	var asked: int = Music.bar_count
 	_click("switch")
 	check(_racks.queued == 1, "the switch is on its way")
+	var says: Callable = func(word: String) -> bool:
+		return _mixer.body.player_states[1].text == word
+	check(await _until(says.bind("COMING IN")), "rack 2 says it is coming in")
 	check(await _until_heard(func() -> bool: return _racks.playing() == 1), "rack 2 comes in")
 	check(_started[-1].y <= asked + 2, "on the next bar line (asked in %d)" % asked)
+	check(await _until(says.bind("PLAYING")), "and that it plays")
 	eq(Music.song.section, cued, "its section plays")
 	eq(_track(&"bass").notes.size(), _part(BASS, &"bass"), "and the bass is heard")
 	eq(_track(&"bass").patch, bass.cartridge.parts[&"bass"].patch, "with its own sound")
-	# PHRASE: on the next phrase line, two bars from where rack 2 came in.
-	_click("lands")
-	eq(_racks.lands, MixerRacks.PHRASE, "PHRASE")
+	# The racks can still land a switch on the phrase line or at once, with
+	# nothing on the mixer to choose it.
+	_racks.lands = MixerRacks.PHRASE
 	_key(KEY_SPACE)
 	var due: int = _racks.lands_at
-	eq(posmod(due - _racks.came_in, _racks.phrase), 0, "to a phrase line")
+	eq(posmod(due - _racks.came_in, _racks.phrase), 0, "PHRASE: to a phrase line")
 	check(await _until_heard(func() -> bool: return _racks.playing() == 0), "back to rack 1")
 	eq(_started[-1].y, due, "on that phrase line")
 	eq(_track(&"bass").notes.size(), 0, "without the bass")
 	eq(_track(&"bass").patch, "", "and the song's own sound back on the bass")
-	# NOW: at once, without waiting for the line.
-	_key(KEY_B)
-	eq(_racks.lands, MixerRacks.NOW, "NOW")
+	_racks.lands = MixerRacks.NOW
 	asked = Music.bar_count
 	_key(KEY_SPACE)
-	check(await _until_heard(func() -> bool: return _racks.playing() == 1), "rack 2 again")
+	check(await _until_heard(func() -> bool: return _racks.playing() == 1), "NOW: rack 2 again")
 	check(_started[-1].y <= asked + 1, "at once")
 
 
@@ -220,7 +230,7 @@ func test_a_loaded_song_plays_through_its_sections_and_goes_round() -> void:
 	eq(Music.song.name, "Three", "the same song")
 
 
-func test_a_cartridge_into_the_playing_rack_takes_it_over_and_auto_gives_it_back() -> void:
+func test_a_cartridge_into_the_playing_rack_takes_it_over_and_loading_gives_it_back() -> void:
 	await _start()
 	Music.load_song(_three(4))
 	var drums: CartridgeThing = _carts.named(DRUMS)[0]
@@ -232,13 +242,116 @@ func test_a_cartridge_into_the_playing_rack_takes_it_over_and_auto_gives_it_back
 	await _until_heard(func() -> bool: return Music.section_bar == 0)
 	eq(Music.entry, held, "still in it")
 	eq(Music.song.tempo, TEMPO, "the drums did not bring their tempo")
-	_racks.resume()
-	check(_racks.auto, "AUTO")
-	check(await _until_heard(func() -> bool: return Music.entry == held + 1), "the song carries on")
+	# There is no AUTO: the song loaded again plays through by itself.
+	Music.load_song(_three(1))
+	check(_racks.auto and not Music.holds_section, "a song loaded plays by itself")
 	check(
 		await _until(func() -> bool: return _mixer.mouth(0, 1).docked == null),
-		"and the rack it left puts its cartridge out"
+		"and the mixer puts its cartridges out"
 	)
+	check(await _until_heard(func() -> bool: return Music.entry == 1), "the song carries on")
+
+
+## (The user, polish round 1: "i feel the full songs were buggy when i
+## loaded a song after messing with a blank song and playtesting writing a
+## song from 0 with cartridges".) Built from an empty song in both racks,
+## switched, a switch on its way: a song loaded from the list plays from its
+## top and through its sections by itself.
+func test_a_song_loaded_after_building_in_the_racks_plays_through_from_its_top() -> void:
+	await _start()
+	var dir: String = "res://.shots/tests/mixer_list"
+	DirAccess.make_dir_recursive_absolute(dir)
+	_three(2).save_file(dir.path_join("three.json"))
+	_main.songs.shipped_dir = dir
+	_main.songs.factory_dir = dir.path_join("none")
+	_main.songs.own_dir = dir.path_join("none")
+	# A song from scratch: both racks built, and switched.
+	var empty: Song = Song.new()
+	empty.tempo = TEMPO
+	Music.load_song(empty)
+	check(_mixer.mouth(0, 0).insert(_carts.named(DRUMS)[0]), "drums into rack 1")
+	check(_mixer.mouth(1, 2).insert(_carts.named(BASS)[0]), "a bass into rack 2")
+	check(not _racks.auto, "the player has the racks")
+	await _focus()
+	_key(KEY_SPACE)
+	check(await _until_heard(func() -> bool: return _racks.playing() == 1), "rack 2 comes in")
+	_key(KEY_SPACE)
+	check(await _until_heard(func() -> bool: return _racks.playing() == 0), "and back to rack 1")
+	# Straight after a bar line, SWITCH again: the engine has the jump to rack
+	# 2 (the song's second entry) waiting for the next bar line when the song
+	# is loaded.
+	_key(KEY_SPACE)
+	eq(_racks.queued, 1, "a switch on its way")
+	await wall_seconds(0.25)
+	_main.picker.open()
+	check(_main.picker.choose(0), "loaded from the list")
+	eq(Music.song.name, "Three", "the song")
+	check(_racks.auto and not Music.holds_section, "it plays by itself")
+	_started.clear()
+	await wall_seconds(0.4)
+	eq(Music.entry, 0, "from its first section")
+	check(await _until_heard(func() -> bool: return Music.entry == 1), "B comes in")
+	eq(_started[0], Vector2i(1, 2), "after A's two bars, the first thing that started")
+	check(await _until_heard(func() -> bool: return Music.entry == 2), "then C")
+	check(await _until_heard(func() -> bool: return Music.entry == 0), "and round to A")
+	check(_racks.auto and not Music.holds_section, "still by itself")
+
+
+## (The user, polish round 1: "I don't like the big sign with Section 1 and
+## Section 2 ... i prefer some basic UI elements to know what's being
+## played".) The sign over the desk is gone; a box in the corner of the
+## screen says where the song is: a full song's section, what is left of it,
+## what is next and what is left of the song; the racks while building.
+func test_a_box_in_the_corner_says_where_the_song_is() -> void:
+	await _start()
+	for label: Label3D in _mixer.find_children("*", "Label3D", true, false):
+		check(
+			_mixer.to_local(label.global_position).y < 1.5, "no sign over the desk: %s" % label.text
+		)
+	var status: SongStatus = _main.hud.status
+	Music.load_song(_three(2))
+	await _physics(2)
+	check(status.visible, "it shows in the party")
+	var says: PackedStringArray = status.words()
+	eq(says[0], "A   2 bars left", "the section playing, and what is left of it")
+	eq(says[1], "next  B", "what comes next")
+	check(says[2].begins_with("Three   0:"), "the song and how long is left of it: %s" % says[2])
+	check(says[2].ends_with("left of 0:08"), "of its six bars: %s" % says[2])
+	check(
+		await _until_heard(func() -> bool: return status.says().begins_with("A   last bar")),
+		"A's last bar"
+	)
+	check(
+		await _until_heard(func() -> bool: return status.says().begins_with("B   2 bars")), "then B"
+	)
+	check(
+		await _until_heard(func() -> bool: return status.words()[1] == "next  A, from the top"),
+		"C, then A"
+	)
+	# Building: which rack plays, which is next, a switch on its way.
+	check(_mixer.mouth(1, 2).insert(_carts.named(BASS)[0]), "a bass into rack 2")
+	await _until(func() -> bool: return status.says().begins_with("RACK"))
+	says = status.words()
+	check(says[0].begins_with("RACK 1 PLAYING   bar "), "the rack playing: %s" % says[0])
+	check(says[1].begins_with("rack 2 next"), "the one next: %s" % says[1])
+	await _focus()
+	_key(KEY_SPACE)
+	await _physics(2)
+	eq(status.words()[1], "RACK 2 COMES IN ON THE NEXT BAR", "a switch on its way")
+	check(
+		await _until_heard(func() -> bool: return status.says().begins_with("RACK 2 PLAYING")),
+		"it lands"
+	)
+	# In the studio the box is not shown: the studio has a song of its own.
+	_main.leave()
+	_player.stand(Vector3(0.0, 0.0, 17.0))
+	check(
+		await _until(
+			func() -> bool: return _main.studio.contains(_main.rig.camera.global_position)
+		),
+		"the camera in the studio"
+	)
+	check(await _until(func() -> bool: return not status.visible), "not shown in the studio")
 
 
 # --- setting up ---

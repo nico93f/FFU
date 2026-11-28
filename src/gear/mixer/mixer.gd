@@ -23,11 +23,12 @@ extends Instrument
 ## mouth (a click on a cartridge takes it into the hands, a click on a rack
 ## puts the one in the hands into its own track there), the faders, MUTE,
 ## FILTER, ECHO and SPACE of every strip, and on the ledge the SWITCH (to
-## the other rack, on the next phrase line or at once), NOW / PHRASE and
-## AUTO. Keys: Space SWITCH, B NOW / PHRASE, Enter AUTO, A to K the eight
-## MUTEs; the number row, Q and Z are the laptop's effects as on foot
-## (`Deck`), for a glitch or a sweep before the switch. Tab looks at the
-## party.
+## the other rack, on the next bar line) and six of the laptop's effects.
+## Keys: Space SWITCH, A to K the eight MUTEs; the number row, Q and Z are
+## the laptop's effects as on foot (`Deck`), for a glitch or a sweep before
+## the switch. Tab looks at the party. Each rack says on itself, in big
+## words, whether it is PLAYING, NEXT or COMING IN (`MixerBody`); the song's
+## place is on the screen (`SongStatus`).
 ##
 ## Docs: "As built by package C" in docs/specs/11-song-structure.md.
 
@@ -185,12 +186,12 @@ func hint() -> String:
 	var hands_do: String = "click a cartridge  take it"
 	if in_hands.thing != null:
 		hands_do = "click a rack  put it in"
-	var lands: String = "B  on the %s" % MixerRacks.LANDS[racks.lands].to_lower()
-	var going: String = "Space  switch" if racks.queued < 0 else "Space  call it off"
-	var auto: String = "      Enter  auto" if not racks.auto else ""
+	var going: String = (
+		"Space  switch on the next bar" if racks.queued < 0 else "Space  call it off"
+	)
 	return (
-		"%s      %s      %s%s      A-K  mute (Shift: the next rack)      1-0  effects      %s"
-		% [hands_do, going, lands, auto, view]
+		"%s      %s      A-K  mute (Shift: the next rack)      1-0  effects      %s"
+		% [hands_do, going, view]
 	)
 
 
@@ -306,13 +307,6 @@ func _build_ledge() -> void:
 	var switch: MixerSwitch = MixerSwitch.new("switch", MixerBody.SWITCH_TRAVEL)
 	add_part(switch, self, Vector3(0.0, MixerBody.LEDGE_Y, MixerBody.SWITCH_Z))
 	body.switch_cap = switch
-	var size: Vector3 = Vector3(0.11, 0.02, 0.07)
-	add_part(
-		GearButton.new("lands", size, "BAR", 0.016), self, Vector3(-0.56, MixerBody.LEDGE_Y, 0.66)
-	)
-	add_part(
-		GearButton.new("auto", size, "AUTO", 0.016), self, Vector3(0.56, MixerBody.LEDGE_Y, 0.66)
-	)
 	for index: int in FX.size():
 		var pad: GearButton = GearButton.new(
 			"fx:%d" % index, FX_PAD, Deck.label_of(FX[index]).to_upper(), 0.02
@@ -325,13 +319,9 @@ func _press(pressed: GearPart) -> void:
 	match pressed.kind:
 		&"switch":
 			racks.switch()
-		&"lands":
-			_next_lands()
 		&"fx":
 			if _deck != null:
 				_deck.hold(FX[pressed.index], self)
-		&"auto":
-			racks.resume()
 		&"mute":
 			racks.toggle_mute(pressed.index, pressed.second)
 		&"mouth":
@@ -361,12 +351,6 @@ func _release(released: GearPart) -> void:
 		_deck.let_go(FX[released.index], self)
 
 
-## BAR, PHRASE, NOW, and round.
-func _next_lands() -> void:
-	racks.lands = (racks.lands + 1) % MixerRacks.LANDS.size()
-	(part("lands") as GearButton).relabel(MixerRacks.LANDS[racks.lands])
-
-
 func _drag(held: GearPart, by: Vector2, fine: bool) -> bool:
 	var fader: MixerFader = held as MixerFader
 	if fader == null or fader.dial == null:
@@ -391,14 +375,6 @@ func _key(event: InputEvent) -> bool:
 		KEY_SPACE:
 			racks.switch()
 			poke(part("switch"))
-			return true
-		KEY_B:
-			_next_lands()
-			poke(part("lands"))
-			return true
-		KEY_ENTER, KEY_KP_ENTER:
-			racks.resume()
-			poke(part("auto"))
 			return true
 	var strip: int = MUTE_KEYS.find(key.physical_keycode)
 	if strip >= 0:
@@ -553,12 +529,6 @@ func _on_starting_again() -> void:
 
 
 func _light_buttons() -> void:
-	var lands: GearButton = part("lands") as GearButton
-	var tints: Array[Color] = [MixerBody.GOLD, MixerBody.CUED, Gear.WARN]
-	lands.light(tints[racks.lands], 1.3)
-	var auto: GearButton = part("auto") as GearButton
-	var breath: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
-	auto.light(Gear.GO, (1.2 + breath) if racks.auto else 0.15)
 	for rack: int in MixerRacks.RACKS:
 		for strip: int in MixerRacks.KINDS.size():
 			var muted: bool = racks.is_muted(rack, strip)

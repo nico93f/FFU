@@ -295,6 +295,10 @@ var _notes: PackedInt32Array = PackedInt32Array()
 var _voices: PackedInt32Array = PackedInt32Array()
 ## Engine reports waiting to be published, oldest first.
 var _reports: Array[Dictionary] = []
+## How many frames the engine had made when the song was last loaded: a
+## report of a block made before then is of the song before, and says
+## nothing of where this one is.
+var _loaded_at_frame: int = -1
 ## When the values above were last published, on the clock `_now` reads.
 var _published_at: float = 0.0
 ## Notes being recorded that are not in the pattern yet.
@@ -1514,6 +1518,7 @@ func load_song(new_song: Song) -> void:
 		set_playing(true)
 	if resting:
 		_rest.restart(_now(), _frames_rendered())
+	_loaded_at_frame = _frames_rendered()
 	song_loaded.emit()
 	chords_changed.emit()
 	song_changed.emit()
@@ -2430,6 +2435,9 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 ## Where a song of sections is, as the engine reports it (`playing`: a step
 ## is sounding); the section heard is shown.
 func _publish_sections(state: Dictionary, sounding: bool) -> void:
+	# Still the song before this one was loaded: this one is at its top.
+	if state["frames_rendered"] <= _loaded_at_frame:
+		return
 	var heard_entry: int = state.get("entry", -1)
 	var heard_section: int = state.get("section", -1)
 	if heard_entry >= 0 and heard_section >= 0 and heard_section < song.sections.size():

@@ -9,12 +9,14 @@ extends Node3D
 ## stand). Between the racks the eight strips, one for each of the mixer's
 ## tracks: a meter, FILTER, ECHO and SPACE, MUTE and a fader. In front of the
 ## strips, on a ledge on the player's side, the SWITCH (a big crossfader
-## that slides over to the rack that is coming), NOW / PHRASE and AUTO.
+## that slides over to the rack that is coming) and the effects' pads.
 ##
-## Its face, towards the crowd, is a sign for the runway: each rack's
-## number, what it is doing (PLAYING, NEXT, IN 3) and its section's name,
-## lit gold while it plays; and between them a wall of meters, one bar a
-## track in its colour, and over them the bars of the phrase.
+## Each rack says what it is doing in big words on itself, at its player's
+## edge and on its face towards the crowd: PLAYING (gold), NEXT (blue),
+## COMING IN (white, a switch on its way) or EMPTY. Between the racks, on
+## the face, a wall of meters, one bar a track in its colour. (Polish round
+## 1 took away the sign that stood over the desk: the song's place is on the
+## screen, `SongStatus`.)
 ##
 ## Its origin is on the stand's floor in the middle of the desk; the player
 ## stands on its +Z side and faces -Z, as at every instrument (on the stand
@@ -49,8 +51,7 @@ const SPACE_Z: float = -0.07
 const MUTE_Z: float = 0.03
 const FADER_Z: Vector2 = Vector2(0.1, 0.42)
 const KNOB_RADIUS: float = 0.026
-## The ledge on the player's side of the strips: the SWITCH, NOW / PHRASE
-## and AUTO.
+## The ledge on the player's side of the strips: the SWITCH and the pads.
 const LEDGE: Rect2 = Rect2(-0.66, 0.5, 1.32, 0.48)
 const LEDGE_Y: float = TOP - 0.04
 const SWITCH_Z: float = 0.6
@@ -58,11 +59,11 @@ const SWITCH_Z: float = 0.6
 const FX_Z: float = 0.86
 const SWITCH_TRAVEL: float = 0.34
 const METER_STEPS: int = 6
-## The sign over the desk, for the runway: its middle, how big it is, and
-## how far it stands out over the crowd's edge.
-const MARQUEE_Y: float = 2.85
-const MARQUEE: Vector2 = Vector2(4.4, 1.3)
-const MARQUEE_Z: float = -DEPTH / 2.0 + 0.03
+## How tall each rack's word is: on its face for the crowd, and on the deck
+## at its player's edge.
+const FACE_WORD: float = 0.15
+const FACE_WORD_Y: float = 0.775
+const DECK_WORD: float = 0.085
 ## The windows on the face, a track each under each rack.
 const WINDOW: Vector3 = Vector3(0.15, 0.32, 0.012)
 const WINDOW_PITCH: float = 0.19
@@ -76,11 +77,9 @@ const RED: Color = Color(1.0, 0.12, 0.1)
 const OFF: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 var mixer: Mixer
-## The lettering on the face for the crowd, each rack's: its number, what it
-## is doing, its section; and the same, smaller, at its player's edge.
-var numbers: Array[Label3D] = []
+## Each rack's word (PLAYING, NEXT, COMING IN, EMPTY): on its face for the
+## crowd, and on its deck at the player's edge.
 var states: Array[Label3D] = []
-var names: Array[Label3D] = []
 var player_states: Array[Label3D] = []
 ## The cap of the SWITCH, which slides to the rack that plays.
 var switch_cap: MixerSwitch
@@ -96,9 +95,6 @@ var _bricks: Array[PackedInt32Array] = []
 var _brick_at: Array[Array] = []
 var _meters: Array[PackedInt32Array] = []
 var _walls: PackedInt32Array = PackedInt32Array()
-var _phrase_face: PackedInt32Array = PackedInt32Array()
-var _phrase_ledge: PackedInt32Array = PackedInt32Array()
-var _frames: Array[PackedInt32Array] = []
 var _windows: Array[PackedInt32Array] = []
 var _cables: PackedInt32Array = PackedInt32Array()
 var _wall_heights: PackedFloat32Array = PackedFloat32Array()
@@ -193,38 +189,21 @@ func _build_desk() -> void:
 	var lamp: SpotLight3D = GearLook.lamp(30.0, 2.2)
 	lamp.position = Vector3(0.0, 5.0, 0.4)
 	add_child(lamp)
-	# The sign over the desk, on a post at each end.
-	var board: MeshInstance3D = Shapes.box(Vector3(MARQUEE.x, MARQUEE.y, 0.05), chassis)
-	board.position = Vector3(0.0, MARQUEE_Y, MARQUEE_Z)
-	add_child(board)
-	var metal: StandardMaterial3D = Shapes.paint(GearLook.METAL, 0.0, 0.4)
-	for side: float in [-1.0, 1.0]:
-		var post_tall: float = MARQUEE_Y + MARQUEE.y / 2.0 - TOP
-		var post: MeshInstance3D = Shapes.box(Vector3(0.06, post_tall, 0.06), metal)
-		post.position = Vector3(side * (MARQUEE.x / 2.0 - 0.03), TOP + post_tall / 2.0, MARQUEE_Z)
-		add_child(post)
 
 
 func _build_lettering() -> void:
-	var front: float = MARQUEE_Z - 0.035
 	for rack: int in 2:
 		var x: float = RACK_X[rack]
-		var outward: float = -1.0 if rack == 0 else 1.0
-		var number: Label3D = _sign(str(rack + 1), 0.92)
-		number.position = Vector3(outward * 1.9, MARQUEE_Y, front)
-		add_child(number)
-		numbers.append(number)
-		var state: Label3D = _sign("", 0.185)
-		state.position = Vector3(outward * 0.93, MARQUEE_Y + 0.18, front)
+		# For the crowd: the rack's word on its face, over its windows.
+		var state: Label3D = _sign("", FACE_WORD)
+		state.position = Vector3(x, FACE_WORD_Y, -DEPTH / 2.0 - 0.012)
 		add_child(state)
 		states.append(state)
-		var called: Label3D = _sign("", 0.15)
-		called.position = Vector3(outward * 0.93, MARQUEE_Y - 0.22, front)
-		add_child(called)
-		names.append(called)
-		# For whoever works it: the rack's word on the deck at its edge.
-		var mine: Label3D = GearLook.print_on("", 0.04, GearLook.INK)
-		mine.position = Vector3(x, TOP + 0.014, DEPTH / 2.0 - 0.06)
+		# For whoever works it: the same word on the deck at its edge.
+		var mine: Label3D = GearLook.print_on("", DECK_WORD, Color.WHITE)
+		mine.position = Vector3(x, TOP + 0.014, DEPTH / 2.0 - 0.065)
+		mine.outline_size = 10
+		mine.outline_modulate = Color(0.0, 0.0, 0.0, 0.85)
 		add_child(mine)
 		player_states.append(mine)
 		var label: Label3D = GearLook.print_on("RACK %d" % (rack + 1), 0.05, GearLook.INK)
@@ -242,13 +221,14 @@ func _build_lettering() -> void:
 			var under: Label3D = GearLook.print_on(knob[0], 0.009, GearLook.INK)
 			under.position = Vector3(strip_x(strip), STRIPS_TOP + 0.002, knob[1] + 0.04)
 			add_child(under)
-	for word: Array in [["SWITCH ON", -0.56], ["AUTO", 0.56]]:
-		var label: Label3D = GearLook.print_on(word[0], 0.022, GearLook.INK)
-		label.position = Vector3(word[1], LEDGE_Y + 0.002, SWITCH_Z + 0.135)
-		add_child(label)
-	var switch_word: Label3D = GearLook.print_on("1        SWITCH        2", 0.024, GearLook.INK)
-	switch_word.position = Vector3(0.0, LEDGE_Y + 0.002, SWITCH_Z + 0.07)
+	var switch_word: Label3D = GearLook.print_on(
+		"RACK 1      SWITCH      RACK 2", 0.034, GearLook.INK
+	)
+	switch_word.position = Vector3(0.0, LEDGE_Y + 0.002, SWITCH_Z + 0.075)
 	add_child(switch_word)
+	var when: Label3D = GearLook.print_on("ON THE NEXT BAR    SPACE", 0.018, GearLook.INK)
+	when.position = Vector3(0.0, LEDGE_Y + 0.002, SWITCH_Z + 0.12)
+	add_child(when)
 
 
 ## Upright lettering on the face, read from the crowd's side.
@@ -297,27 +277,7 @@ func _build_lights() -> void:
 			)
 		_meters.append(steps)
 		_walls.append(_add(Vector3(strip_x(strip), 0.1, -DEPTH / 2.0 - 0.008), Vector3.ZERO))
-		_phrase_face.append(
-			_add(
-				Vector3(strip_x(strip), MARQUEE_Y, MARQUEE_Z - 0.03),
-				Vector3(0.07, MARQUEE.y - 0.2, 0.012)
-			)
-		)
-		_phrase_ledge.append(
-			_add(
-				Vector3((strip - 3.5) * 0.09, LEDGE_Y + 0.004, SWITCH_Z + 0.11),
-				Vector3(0.06, 0.008, 0.03)
-			)
-		)
 	for rack: int in 2:
-		var frame: PackedInt32Array = PackedInt32Array()
-		var middle: float = signf(RACK_X[rack]) * 1.3
-		for y: float in [MARQUEE_Y + MARQUEE.y / 2.0 - 0.03, MARQUEE_Y - MARQUEE.y / 2.0 + 0.03]:
-			frame.append(_add(Vector3(middle, y, MARQUEE_Z - 0.03), Vector3(1.66, 0.06, 0.014)))
-		for x: float in [middle - 0.83, middle + 0.83]:
-			var side: Vector3 = Vector3(0.06, MARQUEE.y - 0.06, 0.014)
-			frame.append(_add(Vector3(x, MARQUEE_Y, MARQUEE_Z - 0.03), side))
-		_frames.append(frame)
 		var windows: PackedInt32Array = PackedInt32Array()
 		for strip: int in 8:
 			var x: float = RACK_X[rack] + (strip - 3.5) * WINDOW_PITCH
@@ -398,7 +358,7 @@ func _size_flashes() -> void:
 		_went_in[rack].fill(-100000)
 
 
-## A rack came in: the sign flashes.
+## A rack came in: its edge flashes.
 func flash_switch() -> void:
 	_switched_at = Time.get_ticks_msec()
 
@@ -429,22 +389,16 @@ func light_up(racks: MixerRacks, delta: float) -> void:
 		var glow: float = (0.5 + 0.9 * beat) if lit else 0.25
 		if racks.queued == rack and blink:
 			glow = 3.0
-		_glow(_plates[rack], tint, glow * 0.3)
-		_glow(_edges[rack], tint, glow * 1.6)
-		# A rack the player has taken over is framed in their colour.
-		var frame_tint: Color = YOURS if racks.yours[rack] and racks.queued != rack else tint
 		var slammed: float = 0.0
 		for strip: int in 8:
 			slammed = maxf(slammed, _fade(now, _went_in[rack][strip], 500.0))
 		var hot: float = maxf(slammed, switch_flash if rack == playing else 0.0)
-		for bar: int in _frames[rack]:
-			_glow(bar, frame_tint.lerp(Color.WHITE, hot), glow * 1.6 + hot * 4.0)
+		_glow(_plates[rack], tint.lerp(Color.WHITE, hot), glow * 0.2 + hot)
+		_glow(_edges[rack], tint.lerp(Color.WHITE, hot), glow * 1.6 + hot * 4.0)
 		for strip: int in 8:
 			_light_brick(racks, rack, strip, lit)
 			_light_window(racks, rack, strip, lit)
-		_letter(racks, rack, playing)
-	var bar: int = music.bar_count - racks.came_in
-	var phrase_bar: int = posmod(bar, racks.phrase) * MixerRacks.PHRASE_BARS / racks.phrase
+		_letter(racks, rack, playing, blink)
 	for strip: int in 8:
 		var tracks: Array[int] = racks.tracks_of(strip)
 		var level: float = 0.0
@@ -470,19 +424,6 @@ func light_up(racks: MixerRacks, delta: float) -> void:
 			color if not muted else RED,
 			(0.6 + 2.6 * _wall_heights[strip]) if not muted else 0.5
 		)
-		# The bars of the phrase: the one playing lit, the switch's last
-		# blinking.
-		var phrase_lit: bool = strip <= phrase_bar
-		var phrase_tint: Color = GOLD
-		var phrase_glow: float = (1.8 if strip == phrase_bar else 0.7) if phrase_lit else 0.08
-		if racks.queued >= 0:
-			var left: int = racks.bars_to_switch()
-			phrase_tint = CUED
-			phrase_glow = (2.6 if strip >= 8 - left - 1 else 0.3)
-			if blink:
-				phrase_glow = 3.5
-		_glow(_phrase_face[strip], phrase_tint, phrase_glow * (0.6 + 0.4 * beat))
-		_glow(_phrase_ledge[strip], phrase_tint, phrase_glow)
 	for index: int in _cables.size():
 		var strip: int = index
 		var tracks: Array[int] = racks.tracks_of(strip)
@@ -542,30 +483,29 @@ func _light_window(racks: MixerRacks, rack: int, strip: int, lit: bool) -> void:
 	_glow(_windows[rack][strip], shown, ((0.5 + level * 2.6) if lit else 0.22) + slammed * 4.0)
 
 
-func _letter(racks: MixerRacks, rack: int, playing: int) -> void:
-	var called: String = racks.name_of(rack)
-	var state: String = ""
-	var tint: Color = GOLD
-	if called.is_empty():
+## A rack's word: PLAYING, NEXT, COMING IN (a switch on its way, blinking in
+## its last bar) or EMPTY.
+func _letter(racks: MixerRacks, rack: int, playing: int, blink: bool) -> void:
+	var state: String = "NEXT"
+	var tint: Color = CUED
+	var glow: float = 1.4
+	if racks.name_of(rack).is_empty():
 		state = "EMPTY"
 		tint = Color(0.5, 0.5, 0.6)
+		glow = 0.8
 	elif rack == playing:
 		state = "PLAYING"
+		tint = GOLD
+		glow = 2.2
 	elif racks.queued == rack:
-		var left: int = racks.bars_to_switch()
-		state = "NOW" if racks.lands_at < 0 else ("IN %d" % (left + 1))
+		state = "COMING IN"
 		tint = Color.WHITE
-	else:
-		state = "NEXT"
-		tint = CUED
-	var glow: float = 2.2 if rack == playing else 1.3
-	var hot: Color = Color(tint.r * glow, tint.g * glow, tint.b * glow)
+		glow = 2.6 if blink else 1.6
 	if states[rack].text != state:
 		states[rack].text = state
 		player_states[rack].text = state
-	if names[rack].text != called:
-		names[rack].text = called
+	var hot: Color = Color(tint.r * glow, tint.g * glow, tint.b * glow)
 	states[rack].modulate = hot
-	numbers[rack].modulate = hot if rack == playing else Color(tint.r, tint.g, tint.b) * 0.8
-	names[rack].modulate = Color(tint.r, tint.g, tint.b) * 1.2
-	player_states[rack].modulate = tint
+	# On the deck, over its own lit plate: pale letters edged in its colour.
+	player_states[rack].modulate = Color.WHITE.lerp(tint, 0.3) * minf(glow, 1.4)
+	player_states[rack].outline_modulate = Color(tint.r * 0.2, tint.g * 0.2, tint.b * 0.2, 0.95)

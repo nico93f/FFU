@@ -77,12 +77,12 @@ func _ready() -> void:
 	station.panel = hud.panel
 	add_child(station)
 
-	# The party's song goes on to the next of the list at its end (the
-	# mixer loads it), rather than round from its top.
+	# The stage's mixer: its racks also say where the song is on the screen.
 	mixer = Mixer.new()
 	mixer.position = PartyRoom.MIXER_AT
 	mixer.rotation.y = PartyRoom.INSTRUMENT_TURN
 	add_child(mixer)
+	hud.status.racks = mixer.racks
 
 	keyboard = _keyboard(&"keys", "keyboard", PartyRoom.KEYS_AT[0])
 	bass_keyboard = _keyboard(&"bass", "bass_keyboard", PartyRoom.BASS_AT[0])
@@ -184,6 +184,12 @@ func _process(_delta: float) -> void:
 		player.body.watch(sight)
 	else:
 		player.body.look_around()
+	# Where the party's song is, in the party (the studio has its own song).
+	hud.status.visible = (
+		not picker.showing
+		and not hud.panel.visible
+		and not studio.contains(rig.camera.global_position)
+	)
 	# The list of songs over the game says its own keys.
 	if picker.showing:
 		hud.set_prompt("")

@@ -1,8 +1,9 @@
 class_name Hud
 extends CanvasLayer
 ## Everything drawn over the 3D view: the one-line prompt telling the player
-## what the keys do, and the flat groovebox's faceplate, shown while seated
-## at the booth.
+## what the keys do, the box in the corner saying where the party's song is
+## (`status`), and the flat groovebox's faceplate, shown while seated at the
+## booth.
 
 const TEXT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.92)
 const PLATE_COLOR: Color = Color(0.04, 0.03, 0.08, 0.72)
@@ -11,6 +12,7 @@ const LAYER: int = 10
 const FONT_SIZE: int = 18
 
 var panel: GrooveboxPanel
+var status: SongStatus
 
 var _prompt: Label
 
@@ -35,6 +37,9 @@ func _init() -> void:
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt)
 	set_prompt("")
+
+	status = SongStatus.new()
+	add_child(status)
 
 	panel = GrooveboxPanel.new()
 	panel.visible = false

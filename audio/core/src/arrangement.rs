@@ -252,6 +252,9 @@ pub(crate) struct Shared {
     /// A jump asked for and not taken yet: `1 + entry`, and a bit for "at
     /// once", or [`NO_JUMP`].
     jump: AtomicU64,
+    /// How many times it has been reset: the engine drops a jump it took
+    /// before, which was for the song before.
+    resets: AtomicU32,
 }
 
 impl Shared {
@@ -268,6 +271,7 @@ impl Shared {
             ends: AtomicBool::new(false),
             holds: AtomicBool::new(false),
             jump: AtomicU64::new(NO_JUMP),
+            resets: AtomicU32::new(0),
         }
     }
 
@@ -283,6 +287,12 @@ impl Shared {
         }
         self.holds.store(false, ORDER);
         self.jump.store(NO_JUMP, ORDER);
+        self.resets.fetch_add(1, ORDER);
+    }
+
+    /// How many times [`Self::reset`] has been called.
+    pub fn resets(&self) -> u32 {
+        self.resets.load(ORDER)
     }
 
     /// The sections in the order they play. Entries past [`ENTRIES`] and

@@ -585,6 +585,8 @@ pub struct Engine {
     /// controls that has not landed yet.
     last_entry: Option<usize>,
     jump: Option<(usize, bool)>,
+    /// The arrangement's resets seen: a jump taken before one is dropped.
+    resets_seen: u32,
     /// When the changes over time are worked out next: a sample of the
     /// transport's clock, and the step count it stands for. And whether
     /// the song's targets go straight to what is held there (the transport
@@ -616,6 +618,7 @@ impl Engine {
         let channels =
             std::array::from_fn(|track| Channel::new(track, sample_rate, &controls, per_step));
         let starts_seen = controls.starts();
+        let resets_seen = controls.sections().resets();
         controls.recover_handovers(controls.frames_rendered());
         let mut engine = Self {
             controls,
@@ -690,6 +693,7 @@ impl Engine {
             old_top: None,
             last_entry: None,
             jump: None,
+            resets_seen,
             automation_due: f64::INFINITY,
             automation_count: 0.0,
             snap: false,
@@ -1892,6 +1896,13 @@ impl Engine {
         let was = self.plan.arranged();
         self.update_plan();
         let arranged = self.plan.arranged();
+        // A new song (`Controls::reset`): a jump taken for the one before
+        // does not move this one.
+        let resets = self.controls.sections().resets();
+        if resets != self.resets_seen {
+            self.resets_seen = resets;
+            self.jump = None;
+        }
         if let Some(jump) = self.controls.sections().take_jump()
             && arranged
         {
