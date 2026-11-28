@@ -197,7 +197,18 @@ Every new move is in the card's copy (`far_crowd.glsl`) as well, with the same n
 
 #### What it costs
 
-COST_TABLE
+`tools/bench.sh --counts 400,1000 --views floor,stand --rounds 2 --against` main (`98c7165`, with A and B; this branch merged with it, `10e66fa`), alternating, recorded in `docs/bench/crowd.tsv` as "C: more dances". The machine was busy (load 10 to 17 on 12 threads in the first round, about 2 by the end of the second), so the second round is the fairer one:
+
+| Aliens | View | Frame, main / C (2nd round) | Middle of both rounds, main / C | The crowd's script, main / C | The card, main / C |
+|---|---|---|---|---|---|
+| 400 | floor | 19.7 / 19.7 ms | 21.9 / 20.6 ms | 3.15 / 3.08 ms | 3.25 / 3.34 ms |
+| 1000 | floor | 18.6 / 19.4 ms | 19.6 / 21.9 ms | 2.89 / 3.16 ms | 5.60 / 5.54 ms |
+| 400 | stand | 24.8 / 24.6 ms | 25.6 / 27.6 ms | 1.89 / 2.03 ms | 3.62 / 3.60 ms |
+| 1000 | stand | 25.0 / 26.0 ms | 25.6 / 29.1 ms | 2.29 / 2.55 ms | 6.22 / 6.28 ms |
+
+- **On the card nothing shows**: the renderer's own time on the card is the same to a tenth of a millisecond with a thousand (the far crowd's compute shader is inside it). What the card does more for each far alien: two more rows read (a few dozen bytes), the figure worked out (a floor and a modulo), the crispness in each hit, and per hand a loop over an accent's hands; each alien still takes one branch of each kind of move. What it can cost is divergence: the 64 aliens a work group dances now take many more different branches than before (17 grooves, 23 arm moves), and a group pays for every branch any of its aliens takes. With a thousand that did not show; a rave of many thousands would want the aliens on the card sorted by move, or the moves turned into data (a table of poses) rather than branches.
+- **On the processor**, the crowd's script is within the noise (0.1 to 0.3 ms more, or less, with 48 near). What a near alien does more each frame: three numbers looked up for its skill, which figure it dances (a floor and a modulo), and the accents' hands per hand instead of once: a few microseconds against the 55 its body costs. The far ones cost the processor nothing more.
+- The frames, a millisecond or so either way in the fair round, are the room and the renderer as before. An earlier pair of runs against main with B and without A came out 9 ms worse from the floor with 400 here, and was the comparison's fault: main then had B's new layout of the floor and this branch did not yet; merged, it is gone.
 
 #### Decisions the user might overturn
 
@@ -213,11 +224,16 @@ COST_TABLE
 
 Nobody has watched any of this move, and nobody has heard it against the music. Everything was judged from still frames a sixth to a quarter of a beat apart (frame sheets of every kind of new move on one body and on several, with the fixed clock), from real-time frames of the house song from the floor, and from numbers. Whether each move lands on the beat to the eye (they are built like the old ones: a hit on the beat asked for a moment early, or a side that flips each go; the twisting moves snap because the body's twist is not sprung), whether a change of figure reads as "a new move" rather than a glitch, whether the crowd as a whole is too busy or not plain enough, whether RUN and SHUFFLE read on short legs (a foot lifts at most about half the hip's height, so on a short body they are small), and whether the twisting legs read as funny or as broken: all for the user to judge in the game.
 
+#### The test of cooling off that failed now and then
+
+`tests/test_the_aliens.gd`'s `test_those_who_listen_to_a_track_cool_off_when_it_goes_quiet` failed about one run in ten ("but much less than before (0.0182, was 0.0258)"), from before today. Found by printing what it saw: it read how deep the alien was asked to drop over 200 frames (1.4 s) starting as soon as the kick's listeners were warm, 0.4 s into the song. But the room's energy (how much music there is) was still climbing all through those frames, from 0.19 to 0.83 (it settles over seconds), so a go was four beats long at first and two later; and in a test the beat moves in jumps of a whole mix (93 ms, a third of a beat at its 240 a minute), so each of the one or two bounces in the window was seen anywhere from on the hit to a third of a beat after it (a pulse of 1 down to 0.27). Which bounce fell inside the window, and where the jumps fell on it, gave the two values. Now it waits until the energy has stopped changing, with the kick and again without it, and reads the drop with the beat put exactly on a bar line before the alien dances (the clock still reads the song for everything else): 0.0728 lively and 0.0191 quiet, the same to four figures in every run, against the same limits as before (more than 0.005, less than 0.6 of lively). 24 runs side by side: no failure.
+
 #### Edits outside package C's files
 
 - `dev/lineup.gd`: `lineup-move` (every alien of the line-up dances chosen moves), for frame sheets of one move.
 - `tests/test_alien_kit.gd`: a way to record the dances' fingerprints again (`RECORD_DANCES=1`), the bodies' still checked.
-- `tests/test_the_aliens.gd`: the dance tests know the two bags and the figures; `_bouncer` is a good dancer of one move.
+- `tests/test_the_aliens.gd`: the dance tests know the two bags and the figures; `_bouncer` is a good dancer of one move. And `test_those_who_listen_to_a_track_cool_off_when_it_goes_quiet`, which failed about one run in ten from before today (the lead's finding), now measures something steady (see below).
+- `src/crowd/guest_floor.gd` (package B's `keep_time`): the arms take the ring's time whatever the first figure's arms are (the exception for a clap is gone: a clap's timing is `Dance`'s own now), so that every figure of a good dancer in a ring dances to the ring's time; `tests/test_the_playground.gd`'s rings test checks the arms always, and `test_a_good_dancer_among_friends_keeps_the_ring_s_time_in_every_figure` (new) that a good dancer keeps its figures and when it changes them.
 - `CLAUDE.md`: the crowd's line, `lineup-move`, and three gotchas (figures and skill, recording the fingerprints, the card's layout and the test of it). `docs/specs/04-characters.md`: "How to add a move" brought up to date, and a pointer here from its dance table. `docs/roadmap.md`: one status line.
 
 ## Being talked through (not to be built unasked)

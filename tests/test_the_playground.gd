@@ -302,15 +302,15 @@ func test_a_front_row_at_the_stand_and_rings_of_friends_behind_it() -> void:
 			for other: Alien in friends:
 				if other != alien:
 					check(alien.home.distance_to(other.home) > 0.6, "with room between friends")
-			# One time for the ring: the groove's, the head's and (unless
-			# they clap) the arms'.
+			# One time for the ring: the groove's, the head's and the arms',
+			# for every figure a good dancer goes through (they all dance
+			# to the style's time; a clap is on two and four whatever).
 			var style: DanceStyle = alien.style
 			eq(style.groove_beats, first.style.groove_beats, "friends bob on the same beats")
 			eq(style.groove_late, first.style.groove_late, "as late after it")
 			eq(style.head_beats, style.groove_beats, "the head on the groove's beats")
 			eq(style.head_late, style.groove_late, "and its lateness")
-			if style.arms != DanceStyle.Arms.CLAP:
-				eq(style.arms_late, style.groove_late, "the arms with it")
+			eq(style.arms_late, style.groove_late, "the arms with it")
 			# Everything else is its own: the dice of its seed.
 			var own: Dictionary = DanceStyle.random(alien.recipe.seed).to_dict()
 			var now: Dictionary = style.to_dict()

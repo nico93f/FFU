@@ -297,6 +297,42 @@ func test_the_card_is_told_the_figures_and_the_skill() -> void:
 		alien.free()
 
 
+## Friends in a ring bob together (package B's `GuestFloor.keep_time`): a good
+## dancer among them keeps its figures and when it changes them, and every
+## figure dances to the ring's time.
+func test_a_good_dancer_among_friends_keeps_the_ring_s_time_in_every_figure() -> void:
+	var looked: int = 0
+	for seed: int in 200:
+		var style: DanceStyle = DanceStyle.random(seed)
+		if style.moves < 2:
+			continue
+		var friend: DanceStyle = DanceStyle.random(seed + 1000)
+		var figures: Array[Vector3i] = []
+		var order: Array[int] = []
+		for index: int in DanceStyle.FIGURES:
+			figures.append(style.figure(index))
+		for bar: int in 16:
+			order.append(style.figure_at(bar * DanceClock.BEATS_A_BAR + 0.5))
+		var pace: float = style.arms_beats / style.groove_beats
+		GuestFloor.keep_time(style, friend)
+		var same: bool = (
+			style.groove_beats == friend.groove_beats
+			and style.groove_late == friend.groove_late
+			and style.head_beats == friend.groove_beats
+			and style.head_late == friend.groove_late
+			and is_equal_approx(style.arms_beats, friend.groove_beats * pace)
+			and style.arms_late == friend.groove_late
+		)
+		for index: int in DanceStyle.FIGURES:
+			same = same and style.figure(index) == figures[index]
+		for bar: int in 16:
+			same = same and style.figure_at(bar * DanceClock.BEATS_A_BAR + 0.5) == order[bar]
+		if not same:
+			check(false, "seed %d does not keep its friend's time and its own figures" % seed)
+		looked += 1
+	check(looked > 50, "with many good dancers (%d)" % looked)
+
+
 func test_the_lobby_stands_still() -> void:
 	for seed: int in 200:
 		var style: DanceStyle = DanceStyle.random(seed, DanceRanges.still())

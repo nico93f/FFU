@@ -207,19 +207,20 @@ static func facing(spot: Vector3, middle: Vector3) -> float:
 ## Friends in a ring (`friends`) dance to one time: `style` takes its
 ## friend's groove's beats and lateness (`groove_beats`, `groove_late`), its
 ## head and arms keeping the pace they had against the groove (`head_beats`,
-## `head_late`; `arms_beats`, `arms_late`, unless the arms clap, which is on
-## two and four). Its own moves, ear, sizes and accent stay its own. After
-## `DanceStyle.random`, so that the style's own dice are as they were, and
-## before the graphics card reads the dance (`NearAndFar.put_away`).
+## `head_late`; `arms_beats`, `arms_late`). Every figure a good dancer goes
+## through dances to that time (iteration 9, package C), and a clap is on two
+## and four whatever it is (`Dance` sees to that). Its own moves, ear, sizes,
+## skill and accent stay its own. After `DanceStyle.random`, so that the
+## style's own dice are as they were, and before the graphics card reads the
+## dance (`NearAndFar.put_away`).
 static func keep_time(style: DanceStyle, friend: DanceStyle) -> void:
 	var arms_pace: float = style.arms_beats / style.groove_beats
 	style.groove_beats = friend.groove_beats
 	style.groove_late = friend.groove_late
 	style.head_beats = style.groove_beats
 	style.head_late = style.groove_late
-	if style.arms != DanceStyle.Arms.CLAP:
-		style.arms_beats = style.groove_beats * arms_pace
-		style.arms_late = style.groove_late
+	style.arms_beats = style.groove_beats * arms_pace
+	style.arms_late = style.groove_late
 
 
 ## Which way a guest dancing on its own on `spot` faces, the music coming

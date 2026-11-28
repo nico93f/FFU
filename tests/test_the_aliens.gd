@@ -263,25 +263,18 @@ func test_those_who_listen_to_a_track_cool_off_when_it_goes_quiet() -> void:
 	var alien: Alien = _bouncer()
 	alien.style.ear = DanceClock.Ear.KICK
 	alien.style.lazy = 0.3
-	var deepest: Array[float] = [0.0]
-	var seen: Array[int] = [0]
-	var watched: Callable = func() -> bool:
-		deepest[0] = maxf(deepest[0], -alien.pose.hips.y)
-		seen[0] += 1
-		return seen[0] > 200
-	await _dancing(alien, watched)
-	var lively: float = deepest[0]
+	# How hard it dances, read when the room has settled into the song and
+	# on the beat: see `_drop_on_the_beat`.
+	check(await _settled(), "the room settles into the song")
+	var lively: float = await _drop_on_the_beat(alien)
 
 	Music.set_mute(KICK, true)
 	var cool: Callable = func() -> bool: return DanceClock.now().alive[kick] < 0.02
 	check(await _dancing(alien, cool), "with the kick muted they cool off")
-	deepest[0] = 0.0
-	seen[0] = 0
-	await _dancing(alien, watched)
-	check(deepest[0] > 0.005, "it still moves a little (%s)" % deepest[0])
-	check(
-		deepest[0] < lively * 0.6, "but much less than before (%s, was %s)" % [deepest[0], lively]
-	)
+	check(await _settled(), "and the room settles without it")
+	var quiet: float = await _drop_on_the_beat(alien)
+	check(quiet > 0.005, "it still moves a little (%s)" % quiet)
+	check(quiet < lively * 0.6, "but much less than before (%s, was %s)" % [quiet, lively])
 	Music.set_mute(KICK, false)
 	Music.set_playing(false)
 	alien.free()
@@ -519,6 +512,45 @@ func _dancing(alien: Alien, condition: Callable) -> bool:
 		if await condition.call():
 			return true
 	return false
+
+
+## Until how hard the room dances (`DanceClock.energy`) has stopped
+## changing: it follows how much music there is, which takes seconds to
+## settle after the music starts or a part goes quiet.
+func _settled() -> bool:
+	var clock: DanceClock = DanceClock.now()
+	var deadline: int = Time.get_ticks_msec() + PATIENCE_MSEC
+	var was: float = -1.0
+	while Time.get_ticks_msec() < deadline:
+		var now: float = clock.energy
+		if absf(now - was) < 0.01:
+			return true
+		was = now
+		var until: int = Time.get_ticks_msec() + 400
+		while Time.get_ticks_msec() < until:
+			await get_tree().process_frame
+			clock.tick(get_process_delta_time())
+	return false
+
+
+## How far it is asked to drop its hips on the beat, at the most over a few
+## frames. The clock reads the song as ever (how alive each ear is, how hard
+## the room dances), but before the alien dances its beat is put just before
+## a bar line, so that the dance is exactly on it: in a test the beat moves in
+## jumps of a whole mix (about 93 ms, a third of a beat at 240 a minute), so a
+## bounce read as it comes is seen anywhere from on the hit to a third of a
+## beat after it, and how deep it looked depended on where the jumps fell.
+func _drop_on_the_beat(alien: Alien) -> float:
+	var clock: DanceClock = DanceClock.now()
+	var deepest: float = 0.0
+	for frame: int in 30:
+		await get_tree().process_frame
+		var delta: float = get_process_delta_time()
+		clock.tick(delta)
+		clock.beat = DanceClock.BEATS_A_BAR * 16.0 - Dance.AHEAD * clock.beats_a_second
+		alien.update(delta)
+		deepest = maxf(deepest, -alien.pose.hips.y)
+	return deepest
 
 
 ## Whether something becomes so within `seconds` by the clock on the wall.
