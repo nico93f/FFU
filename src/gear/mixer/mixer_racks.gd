@@ -8,27 +8,29 @@ extends Node
 ## one synth part, and the sound each holds. Rack 1 and rack 2 take turns:
 ## one plays, the other is cued.
 ##
-## A loaded song fills them (AUTO): rack 1 holds its even entries and rack 2
-## its odd ones, so the section playing is in one rack and the next in the
-## other, and the song plays through its arrangement by itself, exactly as
-## the engine plays it (mutes and changes over time and all), each section
-## coming in on its own bar line and the rack it leaves taking the one after
-## (`refilled`). At its end the party goes on to the next song of the list
-## (`Mixer`).
+## A loaded song fills them (`auto`): rack 1 holds its even entries and
+## rack 2 its odd ones, so the section playing is in one rack and the next in
+## the other, and the song plays through its arrangement by itself from its
+## top, exactly as the engine plays it (mutes and changes over time and all),
+## each section coming in on its own bar line and the rack it leaves taking
+## the one after (`refilled`), and round from its top at its end. Every song
+## loaded (N, the list, the booth) starts so, whatever the racks did before.
 ##
 ## The player takes the racks over by changing what one holds (a cartridge
 ## slammed into a mouth or pulled out of one, `put_in`, `pull_out`; a track
-## muted or let back in, `set_muted`) or by switching (`switch`): AUTO goes
+## muted or let back in, `set_muted`) or by switching (`switch`): `auto` goes
 ## off, the section playing goes round by itself
 ## (`SongPlayer.holds_section`), the cued rack keeps the section that was
 ## coming (or, past the song's last, a copy of the one playing), and the
-## racks stay those two sections until the player switches again. SWITCH
-## changes to the other rack on the next bar line (`lands`: `BAR`, the
-## user's word), on the next phrase line (`PHRASE`, `phrase` bars from when
-## the rack playing came in) or at once (`NOW`: the next step, the same place
-## in the bar). A track muted in a rack is muted in that section, every bar
-## of it: heard from the next bar line, and only while that rack plays. AUTO
-## again (`resume`) lets the song carry on from there.
+## racks stay those two sections until the player switches again: building
+## in the racks is by hand, and loading a song is how a song plays by itself
+## again. SWITCH changes to the other rack on the next bar line (`lands`:
+## `BAR`, the user's word, and all the mixer does since polish round 1). The
+## racks can still land a switch on the next phrase line (`PHRASE`, `phrase`
+## bars from when the rack playing came in) or at once (`NOW`: the next step,
+## the same place in the bar), with nothing on the mixer to choose them. A
+## track muted in a rack is muted in that section, every bar of it: heard
+## from the next bar line, and only while that rack plays.
 ##
 ## The two racks are sections of one engine's song, but a track has one
 ## sound in it: a cartridge in the cued rack does not change what the
@@ -39,7 +41,7 @@ extends Node
 ## A rack started playing, as heard.
 signal switched(rack: int)
 ## A rack now holds another section of the song than it did, by itself (in
-## AUTO the rack the song left takes the section after the next): what is
+## a song playing by itself the rack it left takes the one after the next): what is
 ## in its mouths is not in that section.
 signal refilled(rack: int)
 ## The racks were filled from another song.
@@ -73,11 +75,12 @@ const OWN_NAME: String = "RACK %d"
 var music: SongPlayer
 ## How many bars a phrase is here.
 var phrase: int = PHRASE_BARS
-## The song plays through by itself, filling the racks.
+## The song plays through by itself, filling the racks (a song loaded); off
+## once the player has the racks.
 var auto: bool = true
 ## When SWITCH lands: `BAR`, `PHRASE` or `NOW`.
 var lands: int = BAR
-## While the player has the racks (AUTO off): the entry of the song's
+## While the player has the racks (`auto` off): the entry of the song's
 ## arrangement each rack is.
 var entries: PackedInt32Array = PackedInt32Array([0, 1])
 ## Whether the player has changed what a rack holds since the song came in.
@@ -101,9 +104,6 @@ var _asked: bool = false
 var _playing_entry: int = -1
 ## A handover of sounds that goes with the switch on its way, or -1.
 var _sounding: int = -1
-## Sounds to put back to the song's own once AUTO has handed over the next
-## section, by track.
-var _restore_at: int = -1
 
 
 func _init(player: SongPlayer = null) -> void:
@@ -131,9 +131,6 @@ func _process(_delta: float) -> void:
 		came_in = 0
 	if queued >= 0 and not _asked and lands_at >= 0 and music.bar_count >= lands_at - 1:
 		_ask_for_switch()
-	if _restore_at >= 0 and music.bar_count >= _restore_at - 1:
-		_restore_home(_restore_at)
-		_restore_at = -1
 
 
 # --- what the racks hold ---
@@ -155,7 +152,7 @@ func cued() -> int:
 
 
 ## The entry of the arrangement a rack is, or -1 if it holds nothing (in
-## AUTO, past the song's last entry).
+## a song playing by itself, past its last entry).
 func entry_of(rack: int) -> int:
 	if not auto:
 		return entries[rack] if entries[rack] < music.song.arrangement.size() else -1
@@ -285,8 +282,8 @@ func take_over() -> void:
 	_playing_entry = at
 
 
-## Switch to the other rack: on the next phrase line, or at once with
-## `lands`. Pressed again before it lands, it is called off.
+## Switch to the other rack: on the next bar line (or the phrase line, or
+## at once, with `lands`). Pressed again before it lands, it is called off.
 func switch() -> void:
 	if queued >= 0:
 		_call_off()
@@ -336,22 +333,6 @@ func set_muted(rack: int, strip: int, on: bool) -> void:
 
 func toggle_mute(rack: int, strip: int) -> void:
 	set_muted(rack, strip, not is_muted(rack, strip))
-
-
-## AUTO again: the song carries on by itself from the section playing, the
-## racks filled as it goes; the sounds the player brought give way to the
-## song's own when the next section comes in.
-func resume() -> void:
-	if auto:
-		return
-	_call_off()
-	auto = true
-	yours = [false, false]
-	sounds = [{}, {}]
-	music.holds_section = false
-	var left: int = music.section_bars() - music.section_bar
-	_restore_at = music.bar_count + maxi(left, 1)
-	refilled.emit(cued())
 
 
 # --- inside ---
@@ -483,23 +464,6 @@ func _apply(track: int, sound: Track) -> void:
 	music.apply_patch(track, patch)
 
 
-func _restore_home(bar: int) -> void:
-	var tracks: Array[int] = []
-	for track: int in music.song.tracks.size():
-		if not _same_sound(home[track], music.song.tracks[track]):
-			tracks.append(track)
-	if tracks.is_empty():
-		return
-	var next: int = music.entry + 1
-	if next >= music.song.arrangement.size():
-		return
-	var source: Song = music.song.copy()
-	source.section = music.song.arrangement[next]
-	for track: int in tracks:
-		source.tracks[track].take_sound(home[track])
-	music.hand_over(source, tracks, bar, PackedStringArray(), false, source.section)
-
-
 static func _same_sound(one: Track, other: Track) -> bool:
 	return one.patch == other.patch and one.params == other.params
 
@@ -513,7 +477,6 @@ func _on_song_loaded() -> void:
 	lands_at = -1
 	_asked = false
 	_sounding = -1
-	_restore_at = -1
 	# A song loaded starts from its top: bars count from there.
 	came_in = 0
 	_playing_entry = music.entry
