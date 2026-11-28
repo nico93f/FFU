@@ -5,8 +5,9 @@ extends Creature
 ##
 ## It dances while the music plays (`Dance`, from its `DanceStyle`), jumps
 ## and turns when its dance says so, stands about and shuffles when the music
-## stops, looks at whoever comes near and steps out of their way, and goes
-## back to its spot afterwards.
+## stops, steps out of the way of whoever comes near, and goes back to its
+## spot afterwards. Where it looks is its `gaze`'s: the stand, its friends,
+## the lights, and glances at the player, never a stare.
 ##
 ## It does not run itself. Whoever owns it (the `Crowd`) calls `update` as
 ## often as it deserves: every frame when it is near, less when it is far
@@ -33,8 +34,8 @@ extends Creature
 ## player's (carried), or getting up from where its body came to rest.
 enum Mode { OWN, LOOSE, HELD, RISING }
 
-## How close someone has to be for it to look at them, and how far from its
-## own edge it likes them to stay.
+## How close someone has to be for it to notice them (and perhaps glance at
+## them, `Gaze`), and how far from its own edge it likes them to stay.
 const LOOKS_WITHIN: float = 3.6
 ## How high the face of whoever it looks at is.
 const EYE_LEVEL: float = 1.15
@@ -191,6 +192,9 @@ class Reaction:
 
 var style: DanceStyle
 var dance: Dance
+## Where its eyes go (`Gaze`): read `gaze.on_player` to know whether they are
+## on the player right now.
+var gaze: Gaze
 ## Its spot, and which way it faces there.
 var home: Vector3
 var home_yaw: float = 0.0
@@ -270,7 +274,6 @@ var _idle_turn: float = 0.0
 var _idle_in: float = 0.0
 var _was_playing: bool = true
 var _wonder_in: float = -1.0
-var _wonder_for: float = -1.0
 var _fade: float = 1.0
 var _fade_goal: float = 1.0
 var _react: Reaction = Reaction.new()
@@ -305,6 +308,8 @@ func _init(
 	style = design.style() if design != null else DanceStyle.random(from_seed, moves)
 	dance = Dance.new(style, recipe)
 	add_motion(dance)
+	gaze = Gaze.new(from_seed)
+	add_motion(gaze)
 	var widest: float = 0.0
 	for segment: CreatureRecipe.Segment in recipe.segments:
 		widest = maxf(widest, maxf(segment.size.x, segment.size.z))
@@ -341,6 +346,8 @@ func place(at: Vector3, yaw: float, coming_from: Vector3 = Vector3.INF) -> void:
 	_react.flat_goal = 0.0
 	_react.limp_goal = 0.0
 	_react.wriggle_goal = 0.0
+	gaze.calm_down()
+	look_around()
 	position = at
 	rotation = Vector3(0.0, yaw, 0.0)
 	if body != null:
@@ -354,19 +361,13 @@ func place(at: Vector3, yaw: float, coming_from: Vector3 = Vector3.INF) -> void:
 
 
 ## Someone is near, at `who` and moving at `moving`, both in the space the
-## alien stands in (its parent's): look at them, and step aside if they are
-## too close.
+## alien stands in (its parent's): perhaps a glance at them (`Gaze.saw`), and
+## a step aside if they are too close, with a longer look perhaps.
 func notice(who: Vector3, moving: Vector3) -> void:
 	var to: Vector3 = position - who
 	to.y = 0.0
 	var gap: float = to.length()
-	if gap < LOOKS_WITHIN:
-		var face: Vector3 = who + Vector3(0.0, EYE_LEVEL, 0.0)
-		var parent: Node3D = get_parent_node_3d()
-		watch(parent.to_global(face) if parent != null else face)
-		_wonder_for = -1.0
-	else:
-		look_around()
+	gaze.saw(self, who, moving)
 	var space: float = radius + SPACE
 	if gap >= space:
 		return
@@ -380,12 +381,14 @@ func notice(who: Vector3, moving: Vector3) -> void:
 			beside = heading.cross(Vector3.UP) * style.way
 		away = (away * 0.35 + beside.normalized() * 0.65).normalized()
 	_avoid = _aside(_offset + away * (space - gap + 0.25))
+	if _crowded >= BACK_AFTER and mode == Mode.OWN:
+		gaze.bumped()
 	_crowded = 0.0
 
 
 ## Nobody is near any more.
 func forget() -> void:
-	look_around()
+	gaze.lost()
 
 
 ## How much of it is to be there: the crowd makes it see-through when it
@@ -443,6 +446,8 @@ func flinch(from: Vector3, size: float, shove: float = 0.0) -> void:
 	_react.flinch_from = transform.basis.inverse() * from
 	if not _has_motion(_react):
 		add_motion(_react)
+	if mode == Mode.OWN:
+		gaze.jolted(position + from.normalized() * 1.5 + Vector3(0.0, EYE_LEVEL, 0.0))
 	if shove > 0.0 and mode == Mode.OWN:
 		make_room(from, shove)
 
@@ -590,8 +595,12 @@ func _drop_in(at: Vector3) -> void:
 
 ## It takes the crowd's glow on top of its own: one number for everybody
 ## (the shader global `crowd_glow`), which the crowd sets once a frame. Each
-## time it is built.
+## time it is built; and its eyes start calmly (it may have come near from
+## the far crowd, whose eyes went where they pleased).
 func _dress() -> void:
+	if gaze != null:
+		gaze.calm_down()
+		look_around()
 	for part: GeometryInstance3D in _glowing:
 		part.set_instance_shader_parameter(CreatureParts.SHINE, 1.0)
 	if eyed:
@@ -711,6 +720,7 @@ func _stand(delta: float) -> void:
 		_keep_to_the_floor(delta)
 	if _returning and _offset.distance_to(Vector3(goal.x, 0.0, goal.z)) < RETURNED:
 		_returning = false
+	gaze.update(self, delta)
 
 	# A jump, and whatever turning its dance asks for. A spin in the air is
 	# followed exactly; anything else it turns to in its own time.
@@ -838,20 +848,17 @@ func _get_up(delta: float) -> void:
 	_returning = true
 	steady = STEADY_FOR
 	transform = _rise_to
+	gaze.got_up()
 
 
-## With the music stopped: wonder where it went, then stand about, shift to
-## another foot's width of floor now and then, turn a little.
+## With the music stopped: wonder where it went (its eyes on the stand), then
+## stand about, shift to another foot's width of floor now and then, turn a
+## little.
 func _idle(delta: float) -> void:
 	if _wonder_in >= 0.0:
 		_wonder_in -= delta
 		if _wonder_in < 0.0:
-			watch(stage)
-			_wonder_for = _rng.randf_range(WONDER_FOR.x, WONDER_FOR.y)
-	elif _wonder_for >= 0.0:
-		_wonder_for -= delta
-		if _wonder_for < 0.0:
-			look_around()
+			gaze.wonder(_rng.randf_range(WONDER_FOR.x, WONDER_FOR.y))
 	_idle_in -= delta
 	if _idle_in > 0.0:
 		return

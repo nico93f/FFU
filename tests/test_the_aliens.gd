@@ -15,6 +15,10 @@ const PATIENCE_MSEC: int = 9000
 ## A crowd small enough that every one of them has a physics body, always:
 ## the room's old number of guests.
 const FEW: int = 11
+## How long a glance may take to come, with the player standing right in
+## front of a guest: at `Gaze`'s rates one comes within this all but once in
+## a few thousand times.
+const GLANCE_WAIT: float = 15.0
 
 
 func test_the_same_seed_fills_the_room_the_same_way_twice() -> void:
@@ -283,33 +287,44 @@ func test_those_who_listen_to_a_track_cool_off_when_it_goes_quiet() -> void:
 	alien.free()
 
 
-func test_an_alien_looks_at_the_player_steps_aside_and_goes_back() -> void:
+func test_an_alien_glances_at_the_player_steps_aside_and_goes_back() -> void:
 	await _start(_beat())
 	var main: Node3D = MAIN.instantiate()
 	add_child(main)
 	var crowd: Crowd = _crowd_of(main)
 	crowd.populate(FEW, 4)
 	var player: Player = main.player
-	# The one furthest from the door: nobody is near it yet.
+	# The one furthest from the door: nobody is near it yet. One in the hall:
+	# the lobby's never glance (one of so few stands there).
 	var alien: Alien = crowd.aliens[0]
 	for other: Alien in crowd.aliens:
-		if other.home.z < alien.home.z:
+		if other.home.z < alien.home.z and other.stage == crowd.stage:
 			alien = other
+	check(alien.stage == crowd.stage, "a guest in the hall")
 	alien.style.accent = DanceStyle.Accent.NONE
 	var noticed: Callable = func() -> bool: return crowd.player == player
 	check(await _until(noticed), "the crowd finds the player by itself")
 	await get_tree().process_frame
-	check(not alien.watching, "far from the player it minds its own business")
+	check(not alien.gaze.on_player, "far from the player it minds its own business")
 	near(alien.strayed(), 0.0, 0.001, "on its spot")
 	eq(crowd.bodies_lent(), FEW, "every one of so few has a body to bump into")
 
-	# Stand a little way off: it looks, and stays.
-	player.global_position = alien.home + Vector3(0.0, 0.0, 2.2)
-	var looking: Callable = func() -> bool: return alien.watching
-	check(await _until(looking), "it looks at the player who comes near")
+	# Stand a little way off, right in front of it: a glance comes, a snap of
+	# the eyes held a moment, and it ends.
+	var ahead: Vector3 = Vector3(-sin(alien.home_yaw), 0.0, -cos(alien.home_yaw))
+	player.global_position = alien.home + ahead * 1.6
+	var looking: Callable = func() -> bool: return alien.gaze.on_player
+	check(await _within(GLANCE_WAIT, looking), "it glances at the player who comes near")
+	var began: int = Time.get_ticks_msec()
+	var away: Callable = func() -> bool: return not alien.gaze.on_player
+	check(await _within(Gaze.BUMP_FOR.y + 1.0, away), "and looks away again")
+	var held: float = (Time.get_ticks_msec() - began) / 1000.0
+	check(held < Gaze.GLANCE_FOR.y + 0.3, "a glance, not a stare (%.2f s)" % held)
+	check(not await _within(3.0, looking), "and it does not glance again at once")
 	near(alien.strayed(), 0.0, 0.001, "without moving")
 
 	# Walk into it.
+	player.global_position = alien.home + Vector3(0.0, 0.0, 2.2)
 	Input.action_press(Controls.MOVE_FORWARD)
 	var aside: Callable = func() -> bool: return alien.strayed() > 0.2
 	check(await _until(aside), "walked into, it steps aside")
@@ -328,7 +343,7 @@ func test_an_alien_looks_at_the_player_steps_aside_and_goes_back() -> void:
 	check(await _until(with_it), "to where it stands now")
 
 	player.global_position = PartyRoom.SPAWN_POSITION
-	var back: Callable = func() -> bool: return alien.strayed() < 0.01 and not alien.watching
+	var back: Callable = func() -> bool: return alien.strayed() < 0.01 and not alien.gaze.on_player
 	check(await _until(back), "left alone, it goes back to its spot and its own business")
 	Music.set_playing(false)
 
@@ -504,6 +519,16 @@ func _dancing(alien: Alien, condition: Callable) -> bool:
 		if await condition.call():
 			return true
 	return false
+
+
+## Whether something becomes so within `seconds` by the clock on the wall.
+func _within(seconds: float, condition: Callable) -> bool:
+	var deadline: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < deadline:
+		if condition.call():
+			return true
+		await get_tree().process_frame
+	return condition.call()
 
 
 ## The same with nobody dancing: only the clock.
