@@ -162,8 +162,12 @@ const COMFORT: float = 0.17
 const CROSSING: float = 0.4
 ## Parts this far apart are taken by fingers that are next to each other.
 const SLOT_REACH: float = 0.055
-## How high a finger hops that presses again what it was just on.
+## How high a finger hops that presses again what it was just on, and how
+## near where it was it has to press for that: a big part (a synthesizer's
+## piano roll, a metre and a half of screen) pressed far off is pressed
+## anew, by the hand that is nearer.
 const HOP: float = 0.03
+const AGAIN_WITHIN: float = 0.2
 ## A hand with nothing to do is this keen to be the one that goes.
 const KEEN: float = 0.75
 ## What it costs a hand that is slapping something flat to take anything
@@ -495,12 +499,18 @@ func _follow(held: Array[GearPart]) -> void:
 			_on.erase(part)
 
 
-## A part is pressed again while the digit that was on it is still about:
-## the same digit goes back, with a hop. Returns whether there was one.
+## A part is pressed again, near where it was, while the digit that was on
+## it is still about: the same digit goes back, with a hop. Returns whether
+## there was one.
 func _again(part: GearPart, point: Vector3) -> bool:
 	for limb: Limb in _limbs:
 		for digit: Digit in limb.digits:
-			if digit.last == part and digit.part == null and digit.state != Digit.State.HOME:
+			if (
+				digit.last == part
+				and digit.part == null
+				and digit.state != Digit.State.HOME
+				and digit.goal.distance_to(point) < AGAIN_WITHIN
+			):
 				_put(limb, digit, part, point)
 				digit.tip += Vector3.UP * HOP
 				return true
