@@ -109,6 +109,6 @@ Edit `tuning.ini` beside the game: a saved number shows within a second. **F5** 
 
 ## Known rough edges
 
-- All 550 tests pass on a quiet machine (the lead's run, 2026-11-29); with several agents working, a handful of timing tests fail and pass alone (listed in `docs/roadmap.md`; an agent is finding their causes).
+- The full check passes clean (553 tests, the lead's run on 2026-11-29). The tests that failed while several agents worked were each fixed at their cause, and three of the causes were bugs in the game, now fixed: the Chord Bar's top and the Crank's comb flew off below about 24 to 30 frames a second; the spin-back lost the first kick when let go; a cartridge poured into a studio nobody could hear never landed. Worth a try: the spin-back at the laptop (hold `-`, let go: the kick should be there on beat one), and the Chord Bar's strum.
 - Playing the laptop is the slowest view (its own screen is drawn every frame).
 - In a level whose stage faces another way, the old fixed fan, blinders and the stage side's wall of light do not turn with it (lights hung on sockets do).
