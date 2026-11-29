@@ -6,7 +6,7 @@ A Godot 4.7 game, built mostly by agents with the user doing tweaking and taste 
 
 **How these instructions are kept.** This file holds only what holds wherever you work. Each area has a `CLAUDE.md` of its own (the index is at the end) with what is true there: what exists, its layout, commands and gotchas. Claude Code loads one by itself the first time you read or edit a file under its directory, with every `CLAUDE.md` between there and here (a file in `src/gear/pot/` brings `src/CLAUDE.md`, `src/gear/CLAUDE.md` and `src/gear/pot/CLAUDE.md`). Running a tool loads nothing: before you run `tools/shot.sh` or `tools/clip.sh` beyond the plain options, or plan, brief or review work in an area whose files you have not opened, read its file from the index. A new gotcha goes into the `CLAUDE.md` of the area whose code it is about, with a one-line pointer in any other area it bites; into this file only if it bites whatever you work on. Keep this file under 20 KB (30 KB at most) and each area's file under 40,000 characters: past that, a file loaded on demand is cut off.
 
-What exists: a party in a level of plain data (the playground: a hall with a dance floor, 400 random alien guests dancing to the song and a raised DJ stand with the stage's two sides of instruments and the laptop; the studio, where you come in, with its easy instruments and a library of cartridges; a lobby), cartridges carried overhead through the crowd into the instruments, lights that are things carried from a store and hung in sockets where each joins the show on a bar line, things to grab and throw, a god mode panel (Tab) for everything the playground can do, and a Rust audio engine of 44 tracks behind `Music`. Anything new the game learns to do gets an entry in that panel, a few lines next to the feature (`src/god/CLAUDE.md`). Area by area, and how it came, it is in the area files (`src/CLAUDE.md` first); where the work is now, in `docs/roadmap.md`.
+What exists: a party in a level of plain data (the playground: a hall with a dance floor, 400 random alien guests dancing to the song and a raised DJ stand with the stage's two sides of instruments and the laptop; the studio, where you come in, with its easy instruments, a master for its song and a library of cartridges; a lobby), cartridges carried overhead through the crowd into the instruments, lights that are things carried from a store and hung in sockets where each joins the show on a bar line, things to grab and throw, a god mode panel (Tab) for everything the playground can do, and a Rust audio engine of 44 tracks behind `Music`. Anything new the game learns to do gets an entry in that panel, a few lines next to the feature (`src/god/CLAUDE.md`). Area by area, and how it came, it is in the area files (`src/CLAUDE.md` first); where the work is now, in `docs/roadmap.md`.
 
 What comes next is the user's to say (see `docs/roadmap.md`); do not start it unasked. The instruments are left as they are while the user keeps using them; the groovebox core (engine, patterns, sounds) is picked up again from their feedback.
 
@@ -51,7 +51,7 @@ For the user only:
 - `src/` — the game.
   - `music/` — `Music` (the autoload, the party's `SongPlayer`) and the song as data: songs, tracks, notes, patches, kits, cartridges as data, chords, sections, the list of songs.
   - `cartridges/` — cartridges as things: the library along the studio's walls, the crate of empties, the labels, the preview, looking through the shelf.
-  - `gear/` — instruments as objects in the room: the parts, hands and slot they share, the keyboards (`keyboard/`), the drum machines (`drums/`), and a directory for each other instrument (`laptop/` with the studio's, `rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`).
+  - `gear/` — instruments as objects in the room: the parts, hands and slot they share, the keyboards (`keyboard/`), the drum machines (`drums/`), and a directory for each other instrument (`laptop/` with the studio's, `rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, and `master/`, the studio song's master on the table in front of its sofa).
   - `groovebox/station.gd` — the booth (a `Focusable`) and the groovebox "hardware" on it, which only mirrors; sitting there opens the flat panel.
   - `ui/` — `Hud`, and the core groovebox played at the booth, whose dials, keys and drawing helpers the instruments reuse.
   - `creature/` — the kit every character is built with, what creatures wear, and the kit's description of every parameter.
@@ -129,7 +129,7 @@ Read anything, change only through `Music` (or the song player an instrument was
 | The song, `Music`, chords, sections, the list of songs, patches, kits | `src/music/CLAUDE.md` |
 | Instruments: parts, hands, slots, keyboards, drum machines, the stage's sides | `src/gear/CLAUDE.md` |
 | The party's laptop and DAW, the studio's laptop and ARRANGE | `src/gear/laptop/CLAUDE.md` |
-| The rack, the Bop Pot, the Lug, the Chord Bar, the Crank | `src/gear/rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/` |
+| The rack, the Bop Pot, the Lug, the Chord Bar, the Crank, the studio's master | `src/gear/rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, `master/` |
 | The flat groovebox, the HUD, the dials | `src/ui/CLAUDE.md` |
 | The guests: crowd, dances, gaze, stars, near and far | `src/crowd/CLAUDE.md` |
 | Creatures' bodies, what they wear | `src/creature/CLAUDE.md` |

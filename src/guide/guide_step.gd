@@ -40,8 +40,11 @@ const FIELDS: PackedStringArray = [
 ## How long the song has to be left alone before a step of a strict recipe
 ## counts as done, when the step does not say: a knob still being turned.
 const SETTLE: float = 0.3
-## The studio's gear a step can send the player to: variables of `Studio`.
-const GEAR: PackedStringArray = ["drums", "pot", "laptop", "lug", "chord_bar", "crank", "keyboard"]
+## The studio's gear a step can send the player to: variables of `Studio`
+## (the master since iteration 14, package A).
+const GEAR: PackedStringArray = [
+	"drums", "pot", "laptop", "lug", "chord_bar", "crank", "keyboard", "master"
+]
 
 
 ## Something to point at on one piece of gear.

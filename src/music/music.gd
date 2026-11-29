@@ -210,6 +210,10 @@ var filter_open: float = 1.0
 var fx: float = 0.0
 ## Whether the step being heard is part of a fill (see `set_fill`).
 var filling: bool = false
+## How loud the engine's output peaked in the block heard, 0 to 1, after the
+## master: for a meter on the gear (the studio's master box). 0 while the
+## engine rests.
+var output_peak: float = 0.0
 ## How many frames of the engine's output have been heard, which is what the
 ## values here are of. 0 until the engine has mixed something: right after
 ## the game starts, every level and voice count is 0 though the song is
@@ -1502,6 +1506,21 @@ func get_param(param: String, track: int = GLOBAL) -> float:
 	return own.get(param, song.params.get(param, info["default"]))
 
 
+## Have the engine play a knob of the whole song at `value` for now, without
+## the song taking it: what is heard while a button to compare is held (the
+## studio master's BYPASS). The song keeps its own value, saved and shown;
+## `hear_param(param, get_param(param))` gives it back to the ears, as does
+## any `set_param` of it or a song loaded. Not for the tempo, the swing or
+## the length, which the song's model needs to know.
+func hear_param(param: String, value: float) -> bool:
+	var info: Dictionary = param_info(param)
+	if info.is_empty() or param in ["tempo", "swing", "length"]:
+		_warn('the song has no knob "%s" to hear' % param)
+		return false
+	_stream.set_global(param, Param.fit(info, value))
+	return true
+
+
 # --- mute and solo ---
 
 
@@ -1928,6 +1947,7 @@ func _publish_from(other: SongPlayer) -> void:
 	filter_open = other.filter_open
 	fx = other.fx
 	filling = other.filling
+	output_peak = other.output_peak
 	_levels = other._levels
 	_notes = other._notes
 	_voices = other._voices
@@ -1966,6 +1986,7 @@ func _publish_resting(now: float) -> void:
 	_voices = _rest.voices
 	_published_at = now
 	filling = false
+	output_peak = 0.0
 	if not playing:
 		beat_phase = 0.0
 		bar_phase = 0.0
@@ -2558,6 +2579,7 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)
 	fx = state["fx"]
 	filling = state["fill"]
+	output_peak = state["peak"]
 	frames_heard = state["frames_rendered"]
 	var effects: PackedFloat32Array = state.get("deck", PackedFloat32Array())
 	for index: int in mini(effects.size(), _deck_names.size()):

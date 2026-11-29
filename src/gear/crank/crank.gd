@@ -63,6 +63,45 @@ const SOUNDS: Array[Array] = [
 		"Theremin"
 	],
 ]
+## How many dB under (or over) a sound's own level the Crank plays it. A
+## sound's level is for a few notes played by hand; the Crank plays a note
+## on every step or two, and its music box came in about 5 dB over the mix
+## (`docs/specs/15-guided-recipes.md`). Measured with `tools/render.sh` over
+## four on the floor with the arpeggio it turns at first (iteration 14,
+## package A), each brings the lead to about -33 dBA to the ear, a little
+## over the kick and the clap. A sound not listed is played at its own.
+const LEVELS_DB: Dictionary[String, float] = {
+	"Music box": -4.5,
+	"Kalimba": -3.5,
+	"Kalimba, again": -4.5,
+	"Soft bell": -7.5,
+	"Dub bell": -8.0,
+	"Steel pan": -6.5,
+	"Marimba": -3.5,
+	"Marimba, again": -5.5,
+	"Soft pluck": 0.0,
+	"Bright pluck": -5.5,
+	"Short pluck": 2.0,
+	"Wooden pluck": -2.0,
+	"Folded pluck": 2.5,
+	"Vowel pluck": -1.5,
+	"Drops": -3.5,
+	"Crumbling arp": 0.0,
+	"Glass bell": -8.0,
+	"Glass pluck": 1.5,
+	"Glass keys": -7.5,
+	"Late vibes": -6.0,
+	"Motor vibes": -6.0,
+	"Soft lead": -6.5,
+	"Hollow lead": -2.5,
+	"Breathy flute": -3.5,
+	"Sync lead": -6.5,
+	"Vowel lead": -1.5,
+	"Supersaw lead": -6.0,
+	"Chip lead": -4.0,
+	"Warped cassette lead": -4.5,
+	"Theremin": -4.5,
+}
 ## The crank, in radians a second: above `TURNING` it plays, and once
 ## playing it stops below `STOPPED`.
 const TURNING: float = 1.6
@@ -620,7 +659,7 @@ func _dress() -> void:
 	_dressed = true
 	var lead: Track = music.song.tracks[track]
 	if lead.is_empty() and lead.patch == _loaded_patch and _library.has(SOUNDS[0][0]):
-		music.apply_patch(track, _library[SOUNDS[0][0]])
+		_sound_on(SOUNDS[0][0])
 
 
 # --- recording ---
@@ -712,11 +751,20 @@ func _next_sound(by: int) -> void:
 
 
 func _put_sound(name: String) -> void:
-	music.apply_patch(track, _library[name])
+	_sound_on(name)
 	_dressed = true
 	if not music.playing:
 		var chord: Chord = Chord.new(music.song.key, strip.chords().at(0))
 		music.preview_note(track, chord.root_pitch(CrankArp.LOW), CrankArp.ACCENT, PREVIEW_STEPS)
+
+
+## A sound on the lead, at the Crank's level for it (`LEVELS_DB`).
+func _sound_on(name: String) -> void:
+	var patch: Patch = _library[name]
+	music.apply_patch(track, patch)
+	if LEVELS_DB.has(name):
+		var own: float = patch.params.get("level", music.param_info("level", track)["default"])
+		music.set_param("level", own * db_to_linear(LEVELS_DB[name]), track)
 
 
 # --- knobs ---

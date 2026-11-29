@@ -1,25 +1,22 @@
 class_name StudioSofa
-extends Focusable
-## The sofa in the studio, facing the glass: sit on it and look out at the
-## party, with the studio's own song in your ears or nothing at all.
+extends Node3D
+## The sofa in the studio, facing the glass, in the sweet spot between the two
+## monitors. Since iteration 14 (package A) it is where the master is worked
+## from: the master's box stands on a low table in front of it
+## (`Studio.MASTER_AT`), and E there sits the player here, at the master
+## (`MasterBox`), with the party through the glass beyond it (Tab). Furniture
+## only: the master does the sitting.
 ## Origin at floor level in the middle of it; whoever sits faces -Z.
 
 const SIZE: Vector3 = Vector3(2.5, 0.0, 1.0)
 ## The top of the seat, and the cushions' back.
 const SEAT: float = PlayerBody.STOOL
 const BACK_HEIGHT: float = 0.92
-## Where the player sits and where they are put on getting up, in the
-## sofa's space.
+## Where the player sits, in the sofa's space.
 const SIT_AT: Vector3 = Vector3(0.0, 0.0, 0.05)
-const GET_UP_AT: Vector3 = Vector3(0.0, 0.0, -1.1)
-## The view: from behind and over the sofa, out through the glass.
-const VIEW_FROM: Vector3 = Vector3(0.95, 2.3, 0.8)
-const VIEW_AT: Vector3 = Vector3(-0.2, 1.2, -7.0)
-const VIEW_LENS: float = 64.0
 
 
 func _init() -> void:
-	reach = 1.9
 	var cloth: Material = StudioLook.sofa()
 	var depth: float = SIZE.z
 	var base: StaticBody3D = Shapes.solid_box(Vector3(SIZE.x, SEAT - 0.12, depth), cloth)
@@ -45,25 +42,3 @@ func _init() -> void:
 	loose.position = Vector3(-0.85, SEAT + 0.2, depth / 2.0 - 0.36)
 	loose.rotation = Vector3(-0.3, 0.35, 0.12)
 	add_child(loose)
-
-
-func prompt() -> String:
-	return "E  sit on the sofa"
-
-
-func hint() -> String:
-	return "right mouse  look around      E  get up"
-
-
-func enter(player: Player, rig: CameraRig) -> void:
-	player.sit(Transform3D(global_transform.basis.orthonormalized(), global_transform * SIT_AT))
-	var from: Vector3 = global_transform * VIEW_FROM
-	rig.enter_seated(
-		Transform3D(Basis.IDENTITY, from).looking_at(global_transform * VIEW_AT), VIEW_LENS, 0.0
-	)
-
-
-func leave(player: Player, rig: CameraRig) -> void:
-	var facing: float = player.global_rotation.y
-	player.stand(global_transform * GET_UP_AT)
-	rig.enter_follow(facing)

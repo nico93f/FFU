@@ -17,6 +17,7 @@ Package E built **the Chord Bar** (`src/gear/chord_bar/`, `main.studio.chord_bar
 
 ## Gotchas
 
+- Each SOUND puts its patch on the keys and then a level of the Chord Bar's own for it (`SOUNDS`' third column, dB under the patch's level: iteration 14, package A), since a patch's level is for a note at a time and the Chord Bar holds four or five: Dusty keys' held chords came in 10 dB over the mix. A test or a tool that reads the keys' level after a SOUND press expects the patch's level times that. The studio's empty song has its keys at DUSTY's level already (`songs/empty.json`). Nothing changes the level as the rhythm changes.
 - A part with `palm` set (`GearPart.palm`, the Chord Bar's buttons) brings a hand down flat on it, palm and all; the Chord Bar holds a button's four `spots` down with it, so a slapped button has five fingers on it. The Chord Bar's REC is its own (`chord_bar.recording`), not the song player's `recording`: while that one is on (the studio keyboard's REC) the Chord Bar sounds chords with `preview_note`, never recorded, so its keys stay its part.
 
 ## Elsewhere

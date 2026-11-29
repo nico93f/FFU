@@ -39,14 +39,21 @@ const SOUND: StringName = &"sound"
 const PLAY: StringName = &"play"
 const RECORD: StringName = &"record"
 const HEIGHT_ID: String = "height"
-## The SOUND buttons: what each says, and the sound it gives the keys.
+## The SOUND buttons: what each says, the sound it gives the keys, and how
+## many dB under (or over) the sound's own level the Chord Bar plays it.
+## A sound's level is for a note at a time; the Chord Bar plays four or five
+## at once, and a held chord of a sound that sustains came in up to 10 dB
+## over the mix (`docs/specs/15-guided-recipes.md`). Measured with
+## `tools/render.sh` over four on the floor (iteration 14, package A), each
+## brings the keys to about -35 dBA to the ear, between HOLD and LAZY TWO,
+## where the kick and the clap are.
 const SOUNDS: Array[Array] = [
-	["FELT", "Felt keys"],
-	["DUSTY", "Dusty keys"],
-	["VELVET", "Velvet keys"],
-	["PAD", "Warm pad"],
-	["STAB", "Deep stab"],
-	["ORGAN", "House organ"],
+	["FELT", "Felt keys", -4.5],
+	["DUSTY", "Dusty keys", -8.0],
+	["VELVET", "Velvet keys", -6.5],
+	["PAD", "Warm pad", -8.0],
+	["STAB", "Deep stab", 2.5],
+	["ORGAN", "House organ", -4.5],
 ]
 ## How hard a chord struck by hand is played.
 const LIVE_VELOCITY: int = 92
@@ -241,12 +248,15 @@ func set_strum(amount: int, up: bool) -> void:
 	_write()
 
 
-## One of the SOUND buttons: the keys get that sound.
+## One of the SOUND buttons: the keys get that sound, at the Chord Bar's
+## level for it (`SOUNDS`).
 func choose_sound(index: int) -> void:
 	var patch: Patch = Patch.find(Track.SYNTH, SOUNDS[index][1])
 	if patch == null:
 		return
 	music.apply_patch(track, patch)
+	var own: float = patch.params.get("level", music.param_info("level", track)["default"])
+	music.set_param("level", own * db_to_linear(SOUNDS[index][2]), track)
 	if not music.playing:
 		# Heard on the chord in the hands, or on chord 1.
 		_strike(hand.degree if hand != null else 0, &"sound", false)

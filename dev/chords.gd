@@ -46,12 +46,12 @@ extends Node
 ##   for `tools/render.sh --song PATH`.
 ## - `chords-go=FRAME:NAME,FRAME:NAME...`: at each frame the player walks up
 ##   to the studio's gear of that name (a variable of `Studio`: `laptop`,
-##   `pot`, `lug`, `chord_bar`, `crank`, `keyboard`, `drums`) and focuses on
+##   `pot`, `lug`, `chord_bar`, `crank`, `keyboard`, `drums`, `master`) and focuses on
 ##   it, leaving whatever they were at, as `E` in front of it would; the walk
 ##   itself is skipped (package H's sessions, `auditions/2026-11-27-studio-loops/`).
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
-##   write what one costs to `.shots/chords_measure.txt`. Run it without
-##   `--realtime`.
+##   write what one costs to `.shots/chords_measure.txt` (the Crank's and the
+##   master's own lighting too, while they run). Run it without `--realtime`.
 ## - `chords-time=FRAME`: at that frame, change the progression a hundred
 ##   times and write how long writing the parts again took, each time, and
 ##   what one part's lighting costs a frame, to `.shots/chords_time.txt`
@@ -357,6 +357,9 @@ func _measure() -> void:
 	if crank.visible:
 		_measured["crank_us"] = _measured.get("crank_us", 0.0) + crank.cost_usec
 		_measured["drum_us"] = _measured.get("drum_us", 0.0) + crank.body.drum.cost_usec
+	var master: MasterBox = _studio.master
+	if master.visible and master.can_process():
+		_measured["master_us"] = _measured.get("master_us", 0.0) + master.body.cost_usec
 	if _frame < _measure_from + _measure_frames:
 		return
 	var lines: PackedStringArray = PackedStringArray()

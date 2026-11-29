@@ -83,6 +83,12 @@ const WINDOW_TOP: float = 2.85
 const KEYBOARD_AT: Vector3 = Vector3(-2.9, 0.0, 15.2)
 const DRUMS_AT: Vector3 = Vector3(2.9, 0.0, 15.2)
 const SOFA_AT: Vector3 = Vector3(0.0, 0.0, 19.2)
+## The master (iteration 14, package A): its low table just in front of the
+## sofa, between the two monitors, worked from the sofa. Facing the glass, as
+## the instruments do. Its front edge is 1.5 m past the way in from the door
+## (z 16.6, where the lanes round the sofa start).
+const MASTER_AT: Vector3 = Vector3(0.0, 0.0, 18.38)
+const MASTER_NAME: String = "master"
 ## A table for what comes next (the crate of empties stands on it): where
 ## it stands (on the floor, in its middle), its size, and how it is turned.
 ## The side walls are the library of cartridges (`CartridgeLibrary`): the
@@ -151,6 +157,8 @@ var lug: Lug
 var chord_bar: ChordBar
 ## The Crank, at `CRANK_AT`: an arpeggio turned out of a music box.
 var crank: Crank
+## The master, at `MASTER_AT`, worked from the sofa (iteration 14, A).
+var master: MasterBox
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -178,6 +186,8 @@ var _monitors: Array[StudioMonitor] = []
 ## Whether the instruments are lit and drawn right now, and their screens.
 var _awake: bool = true
 var _screens: Array[SubViewport] = []
+## The studio's tempo when the party last heard of it (`_keep_time`).
+var _tempo_given: float = NAN
 
 
 func _init() -> void:
@@ -248,14 +258,23 @@ func _ready() -> void:
 	crank.position = CRANK_AT
 	crank.rotation.y = BACK_ROW_TURN
 	add_child(crank)
+	master = MasterBox.new(music)
+	master.gear_name = MASTER_NAME
+	master.position = MASTER_AT
+	# Worked sitting on the sofa; got up from in front of the table.
+	master.stand_at = SOFA_AT + StudioSofa.SIT_AT - MASTER_AT
+	add_child(master)
 	for screen: Node in find_children("*", "SubViewport", true, false):
 		_screens.append(screen as SubViewport)
+	# The party's tempo as the game comes in is its own: only a change from
+	# here on is given to it (`_keep_time`).
+	_tempo_given = music.song.tempo
 
 
 ## Whether the player is at one of the studio's instruments, with the
 ## headphones on: the party low and clear under what they play.
 func at_gear() -> bool:
-	for gear: Variant in [keyboard, drums, pot, laptop, lug, chord_bar, crank]:
+	for gear: Variant in [keyboard, drums, pot, laptop, lug, chord_bar, crank, master]:
 		if is_instance_valid(gear) and (gear as Instrument).focused:
 			return true
 	return false
@@ -293,6 +312,39 @@ func _process(delta: float) -> void:
 		if absf(PostFx.away - seen) < 0.002:
 			PostFx.away = seen
 		_rest_unless_seen()
+	_keep_time()
+
+
+## The studio's song plays on the party's clock (`music.locked_to`), and the
+## party plays from the start, silently, at the empty song's tempo: a tempo
+## set in here would not be heard. So a party with nothing in it (one loop,
+## every track empty) takes the studio's tempo whenever that changes (a
+## tempo set in here, another song opened here) (iteration 14, package A,
+## the game's rule; before, only while a guided recipe was followed). A
+## party with music in it keeps its own; and a tempo set at the party while
+## it is silent (the booth, a stage drum machine) stands until the studio's
+## next change. Only a change is given, never a tempo that stands: a game
+## leaving (still there for a frame) changes nothing in the next one's party.
+func _keep_time() -> void:
+	if Music == music:
+		return
+	var ours: float = music.song.tempo
+	if ours == _tempo_given:
+		return
+	_tempo_given = ours
+	if is_silent(Music.song) and Music.song.tempo != ours:
+		Music.set_param("tempo", ours)
+
+
+## Whether a song plays nothing: one loop, every track empty (the party's
+## silent song, `SongPlayer.SILENT_SONG`).
+static func is_silent(song: Song) -> bool:
+	if not song.is_plain():
+		return false
+	for track: Track in song.tracks:
+		if not track.is_empty():
+			return false
+	return true
 
 
 func _physics_process(_delta: float) -> void:
@@ -323,7 +375,7 @@ func _rest_unless_seen() -> void:
 	_awake = awake
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
 	# An instrument a dev scene took out is skipped, with its screen.
-	for resting: Node in [keyboard, drums, pot, laptop, lug, chord_bar, crank] + _monitors:
+	for resting: Node in [keyboard, drums, pot, laptop, lug, chord_bar, crank, master] + _monitors:
 		if is_instance_valid(resting):
 			resting.process_mode = mode
 	var drawing: SubViewport.UpdateMode = (

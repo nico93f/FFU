@@ -22,6 +22,7 @@ const PLACES: Dictionary[String, SidekickBox.Place] = {
 	"lug": SidekickBox.Place.TOP,
 	"chord_bar": SidekickBox.Place.TOP,
 	"crank": SidekickBox.Place.TOP,
+	"master": SidekickBox.Place.TOP,
 }
 ## What the small print says about the keys.
 const KEYS_TASTE: String = "F2  sounds good"
@@ -39,6 +40,7 @@ const GEAR_NAMES: Dictionary[String, String] = {
 	"lug": "the Lug",
 	"chord_bar": "the Chord Bar",
 	"crank": "the Crank",
+	"master": "the master",
 }
 
 var box: SidekickBox
