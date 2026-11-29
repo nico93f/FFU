@@ -30,11 +30,8 @@ extends RefCounted
 ## glance at them and step aside.
 
 ## How many aliens dance as themselves while nothing happens to them, at the
-## house lights, and in the darkest club (tunable: `Tunables`).
+## house lights (in the darkest club: `NEAR_DARK`, below).
 const NEAR_MOST: int = 48
-# gdlint: disable=class-variable-name,class-definitions-order
-static var NEAR_DARK: int = 32
-# gdlint: enable=class-variable-name,class-definitions-order
 ## How many far aliens may come near in one frame of their own accord.
 const BUILDS_A_FRAME: int = 4
 ## An alien out of the picture counts as this many times as far as it is.
@@ -45,6 +42,12 @@ const HYSTERESIS: float = 1.2
 const LINE_EVERY: float = 0.1
 ## How many steps of its dance an alien that comes near takes at once.
 const WARM_STEPS: int = 6
+
+# gdlint: disable=class-variable-name
+## How many dance as themselves while nothing happens to them in the darkest
+## club (tunable: `Tunables`).
+static var NEAR_DARK: int = 32
+# gdlint: enable=class-variable-name
 
 ## How many dance as themselves while nothing happens to them, at the house
 ## lights and in the darkest club: `NEAR_MOST` and `NEAR_DARK` (as it is

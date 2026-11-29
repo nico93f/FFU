@@ -51,16 +51,17 @@ const BOUNDS: AABB = AABB(Vector3(-60.0, -2.0, -60.0), Vector3(120.0, 16.0, 120.
 ## Each kind of part has a MultiMesh in full and one rough: the rough ones'
 ## are `KINDS` on.
 const MESHES: int = FarAlien.KINDS * 2
-## How far off a far alien is drawn in full in the darkest club, in metres;
-## it reaches further as the lights come up (`full_within`; tunable:
-## `Tunables`).
-# gdlint: disable=class-variable-name,class-definitions-order
-static var FULL_DARK: float = 14.0
-# gdlint: enable=class-variable-name,class-definitions-order
 ## What the card is told of the view each frame: vec4s (see `far_crowd.glsl`,
 ## `view`), and how many pools of light it can take.
 const VIEW_VEC4: int = 16
 const POOLS_MOST: int = 8
+
+# gdlint: disable=class-variable-name
+## How far off a far alien is drawn in full in the darkest club, in metres;
+## it reaches further as the lights come up (`full_within`; tunable:
+## `Tunables`).
+static var FULL_DARK: float = 14.0
+# gdlint: enable=class-variable-name
 
 ## Whether there is a graphics card to do it.
 var available: bool = false
