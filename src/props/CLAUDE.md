@@ -31,4 +31,5 @@ Loaded when you work under `src/props/`, after the root `CLAUDE.md` (where thing
 - The guests' bodies are things too (`AlienBody`, `Thing.loose`): `src/crowd/CLAUDE.md`.
 - `Grabber.prefer`, which the rack uses: `src/gear/rack/CLAUDE.md`.
 - The hands (`grab`, `let_go`) and the sandbox's keys in a screenshot run: `tools/CLAUDE.md`.
+- The lights are things too (iteration 13), with a pool of their own; one hung in a socket or lying in the store is frozen though it is in `Thing.loose` (a hung one has no collision layers either), whatever the player throws is followed for a moment in case it is a light on its way to a socket or something that knocks one out, and H puts them back without `Sandbox` knowing: `src/lights/CLAUDE.md`.
 - The books of the guided recipes are things too, with a pool of their own; one standing on its stand is frozen though it is in `Thing.loose`, E with one in the hands opens it, and H puts them back without `Sandbox` knowing: `src/guide/CLAUDE.md`.

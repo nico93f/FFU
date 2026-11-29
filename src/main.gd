@@ -67,6 +67,9 @@ var sandbox: Sandbox
 ## Every cartridge as a thing: the shelf in the studio, the crate of
 ## empties, the one pointed at on the shelf playing, the random finds.
 var cartridges: Cartridges
+## The lights that are things: the store, the level's sockets, hanging one
+## (iteration 13).
+var lights: Lights
 ## Everything in the room that can be walked up to and focused on.
 var gear: Array[Focusable] = []
 ## The one list of songs, and the list over the game that loads one.
@@ -183,6 +186,8 @@ func _ready() -> void:
 	cartridges.stand_at(studio.transform)
 	add_child(cartridges)
 	sandbox.cartridges = cartridges
+	lights = Lights.new(player, room)
+	add_child(lights)
 	if rack != null:
 		rack.join(player, cartridges, deck)
 	_set_up_stage()
@@ -264,7 +269,8 @@ func _process(_delta: float) -> void:
 		parts.append(near.prompt())
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not god.is_open():
 		parts.append("click to look around      WASD  move")
-	var hands: String = guides.hint_for(cartridges.hint_for(player.grabber.hint()))
+	var hands: String = cartridges.hint_for(player.grabber.hint())
+	hands = guides.hint_for(lights.hint_for(hands))
 	if not hands.is_empty():
 		parts.append(hands)
 	if not god.is_open():

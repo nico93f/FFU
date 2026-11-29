@@ -104,7 +104,9 @@ extends Node
 ##   room's full-screen pass), `hud`, `stars` (the star spots' platforms and
 ##   lights), `studio` (hidden and stopped), `floor` (the dance floor's
 ##   tiles), `lights` (every lamp in the hall but the show's), `cartridges`
-##   (hidden and stopped). And package F's tricks, each taken back alone, to
+##   (hidden and stopped), `hung` (every light that is a thing taken down;
+##   `hung-mover`, `hung-wash`, `hung-blinder`, `hung-laser`, `hung-dancer`,
+##   `hung-ball`: those of one kind). And package F's tricks, each taken back alone, to
 ##   measure what it saves: `rest` (the hall's instruments always awake, as
 ##   before `StageRest`), `screen-turns` (the screens of instruments nobody
 ##   plays drawn every frame), `fewer-near` (as many near in the dark as at
@@ -141,6 +143,14 @@ extends Node
 ##   been dropped by it: in it goes, or it is spat out.
 ## - `rave-finds=FRAME`: the sandbox's C at that frame: found cartridges drop
 ##   in front of the player.
+## - `rave-light=FRAME:KIND:SOCKET`, `rave-unlight=FRAME:SOCKET`,
+##   `rave-lights=all|none|KIND*N`, `rave-hand-light=KIND`: the lights that
+##   are things (hang one in a socket at a frame, knock one out, every one
+##   hung or only one kind, one to grab): see `dev/rave_lights.gd`; and
+##   `rave-light-cost=BLOCK:CYCLES`, what each kind costs a frame, measured
+##   inside one run (`dev/light_cost.gd`, `.shots/light_cost.txt`). The
+##   places `store` and `socket NAME`, and the views `store` and `lights`,
+##   are the level's.
 ## - `rave-cartridges=none` takes every cartridge away (the shelf stays, bare),
 ##   `rave-cartridges=unlabelled` lends them no labels, and
 ##   `rave-cartridges=N` adds N more found ones on the floor in front of the
@@ -338,6 +348,24 @@ func _ready() -> void:
 					_cues.append([cue[0].to_int(), "rave-slot", cue[2], 0.0, cue[1]])
 				else:
 					push_error("rave-slot wants FRAME:GEAR:NAME")
+			"rave-light":
+				var cue: PackedStringArray = value.split(":")
+				if cue.size() >= 3:
+					var now: String = cue[3] if cue.size() > 3 else ""
+					_cues.append([cue[0].to_int(), "rave-light", cue[2], 0.0, cue[1], now])
+				else:
+					push_error("rave-light wants FRAME:KIND:SOCKET")
+			"rave-unlight":
+				var cue: PackedStringArray = value.split(":")
+				_cues.append([cue[0].to_int(), "rave-unlight", cue[cue.size() - 1], 0.0])
+			"rave-lights":
+				_cues.append([3, "rave-lights", value, 0.0])
+			"rave-light-cost":
+				var cue: PackedStringArray = value.split(":")
+				var cycles: int = cue[1].to_int() if cue.size() > 1 else 3
+				add_child(LightCost.new(_game, cue[0].to_int(), cycles))
+			"rave-hand-light":
+				_cues.append([1, "rave-hand-light", value, 0.0])
 			"rave-finds":
 				_cues.append([value.to_int(), "rave-finds", "", 0.0])
 			"rave-god":
@@ -456,6 +484,14 @@ func _process(_delta: float) -> void:
 				_god(cue[2])
 			"rave-slot":
 				_slam(cue[2], cue[4])
+			"rave-light":
+				RaveLights.hang(_game, cue[4], cue[2], cue[5] == "now")
+			"rave-unlight":
+				RaveLights.knock_out(_game, cue[2])
+			"rave-lights":
+				RaveLights.only(_game, cue[2])
+			"rave-hand-light":
+				RaveLights.hand(_game, cue[2])
 			"rave-finds":
 				_sandbox.new_cartridges()
 			"rave-cartridges":

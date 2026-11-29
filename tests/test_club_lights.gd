@@ -5,9 +5,17 @@ extends TestCase
 ## studio and the lobby left as they were. Headless nothing is drawn, so
 ## the light is read as numbers: what the shaders are told, the materials,
 ## the lamps.
+##
+## Since iteration 13 most of the show's lights are things hung in sockets
+## (`tests/test_lights_as_things.gd`); these tests start with every one of
+## them hung (`Lights.install_all`), which is the show this package made,
+## each light under its socket's name.
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const TIMEOUT_FRAMES: int = 1500
+## Two of the playground's sockets: a moving head's and the blinder's.
+const MOVER: StringName = &"front beam 1"
+const BLINDER: StringName = &"truss blinder"
 
 var _main: Node3D
 var _room: PartyRoom
@@ -38,7 +46,7 @@ func test_the_hall_is_dark_by_default_and_the_house_lights_are_the_old_numbers()
 		near(_club.shown[called], 0.0, 0.0001, "the show's %s is out" % called)
 	for lamp: Light3D in _lamps(_club):
 		check(not lamp.visible, "and none of its lamps is lit")
-	eq(_club.find(&"movers").cones() + _club.find(&"fan").cones() > 0, true, "it has beams")
+	eq(_cones() > 0, true, "it has beams")
 	eq(_beams().drawn, 0, "none of them drawn")
 	check(_house_rig().visible, "the house lights' moving lights are on")
 	var house: Array[Light3D] = _lamps(_house_rig())
@@ -150,11 +158,11 @@ func test_the_lights_follow_the_song_and_wait_in_the_silence() -> void:
 	await _until(func() -> bool: return ClubLook.heat > 0.15)
 	check(ClubLook.heat > 0.15, "the lights come up with the music (%s)" % ClubLook.heat)
 	# The first kick of a fourth bar fires the blinders.
-	await _until(func() -> bool: return _club.shown[&"blinders"] > 0.5)
-	check(_club.shown[&"blinders"] > 0.5, "the blinders fire")
-	eq(Music.bar_count % ClubLook.BLINDER_BARS, 0, "on a fourth bar")
-	await _until(func() -> bool: return _club.shown[&"blinders"] < 0.01)
-	check(_club.shown[&"blinders"] < 0.01, "and fade")
+	await _until(func() -> bool: return _club.shown[BLINDER] > 0.5)
+	check(_club.shown[BLINDER] > 0.5, "the blinders fire")
+	eq(Music.bar_count % LightRig.BLINDER_BARS, 0, "on a fourth bar")
+	await _until(func() -> bool: return _club.shown[BLINDER] < 0.01)
+	check(_club.shown[BLINDER] < 0.01, "and fade")
 
 	# Over an instrument being worked the show is held down.
 	var follow: float = _club.shown[&"follow"]
@@ -176,7 +184,7 @@ func test_the_show_is_a_list_of_lights() -> void:
 		check(not names.has(light.name), "each has a name of its own (%s)" % light.name)
 		names.append(light.name)
 	var lamps: int = _lamps(_club).size()
-	var movers: ShowLight = _club.find(&"movers")
+	var movers: ShowLight = _club.find(MOVER)
 	check(movers != null and movers.follows == &"lead", "the moving spots follow the lead")
 	await _frames(2)
 	var drawn: int = _beams().drawn
@@ -185,7 +193,7 @@ func test_the_show_is_a_list_of_lights() -> void:
 	# Switched off, a light is out.
 	movers.on = false
 	await _frames(2)
-	near(_club.shown[&"movers"], 0.0, 0.0001, "switched off, it is out")
+	near(_club.shown[MOVER], 0.0, 0.0001, "switched off, it is out")
 	eq(_beams().drawn, drawn - movers.count, "and its beams are gone")
 
 	# Taken out of the list, its lamps are gone; a new entry is a new light.
@@ -194,7 +202,7 @@ func test_the_show_is_a_list_of_lights() -> void:
 	_club.lights = fewer
 	await _frames(2)
 	eq(_lamps(_club).size(), lamps - movers.count, "taken out, its lamps are gone")
-	check(not _club.shown.has(&"movers"), "and nothing is shown for it")
+	check(not _club.shown.has(MOVER), "and nothing is shown for it")
 	var more: ShowLight = ShowLight.new(&"red line", ShowLight.Kind.FAN)
 	more.at = Vector3(0.0, 5.0, -10.0)
 	more.count = 3
@@ -227,6 +235,8 @@ func _start(song: Song) -> void:
 	_club = _room.club
 	# A small crowd: the light is not the crowd's.
 	_room.crowd.populate(12, 3)
+	# Every light hung: the whole show.
+	_main.lights.install_all()
 	await get_tree().process_frame
 	await get_tree().physics_frame
 	await get_tree().process_frame
@@ -267,6 +277,14 @@ func _house_rig() -> StageLights:
 				if child is StageLights:
 					return child
 	return null
+
+
+## How many cones the show's lights have between them.
+func _cones() -> int:
+	var cones: int = 0
+	for light: ShowLight in _club.lights:
+		cones += light.cones()
+	return cones
 
 
 func _beams() -> ClubBeams:
