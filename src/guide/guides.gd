@@ -23,8 +23,9 @@ extends Node
 ## Keys, from anywhere: `Controls.GUIDE_AWAY` (F3) puts the recipe away and
 ## brings it back; `Controls.GUIDE_OK` (F2) says a taste step is good as it
 ## is, or reads on. (F1, `Controls.HIDE_UI`, hides everything drawn over the
-## picture: the box is the HUD's child, and the marker goes with it.) `--guide=NAME` on the command line starts the game in
-## the studio with that recipe open.
+## picture: the box is the HUD's child, and the marker goes with it.)
+## `--guide=NAME` on the command line starts the game in the studio with
+## that recipe open.
 
 ## The recipe that is followed changed: `guide` is null when it is put away.
 signal following_changed(guide: Guide)
