@@ -5,7 +5,9 @@ extends RefCounted
 ##
 ## The pages come from the engine's description (`describe()` of the song
 ## player the knobs turn) through `DialBank.build`, so a parameter added to
-## the engine gets a knob without any work here.
+## the engine gets a knob without any work here. A synth track's pages are
+## its sections, as the SHAPE page of the big screen lays them out (since
+## iteration 15's package D: `SynthSections.panel_pages`), and the mix.
 
 const SLOTS: int = DialBank.SLOTS
 
@@ -24,8 +26,11 @@ func _init(plays: SongPlayer) -> void:
 
 func pages(track: int) -> Array[DialBank.Page]:
 	if not _pages.has(track):
-		var described: Array = music.describe()["tracks"]
-		_pages[track] = DialBank.build(described[track]["params"], track, music)
+		var described: Array = music.describe()["tracks"][track]["params"]
+		if music.song.tracks[track].kind == Track.SYNTH and SynthSections.fits(described):
+			_pages[track] = SynthSections.panel_pages(described, track, music)
+		else:
+			_pages[track] = DialBank.build(described, track, music)
 	var found: Array[DialBank.Page] = []
 	found.assign(_pages[track])
 	return found

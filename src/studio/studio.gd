@@ -403,6 +403,8 @@ func god_entries(book: GodBook) -> void:
 		"Every synthesizer's piano roll sounds a note as it is drawn, clicked or moved (HEAR)."
 	)
 	book.info(&"studio.roll.clip", "Piano roll: copied", _roll_clip)
+	# Package D: the same screen's SOUNDS page (M) and SHAPE page (I).
+	SoundsGod.entries(book)
 	# Iteration 15, package B: the easy machines are inputs plugged into
 	# those, writing over what is there.
 	book.section(

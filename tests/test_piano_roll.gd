@@ -32,7 +32,7 @@ func test_the_screen_rises_from_the_synthesizer_and_sinks_again() -> void:
 	var stand: RollStand = _synth.stand
 	check(not _synth.roll.open and stand.rise == 0.0, "down to begin with")
 	check(stand.screen == null, "and no picture made for it yet")
-	check(_synth.hint().contains("N  piano roll"), "the hint says N")
+	check(_synth.hint().contains("N M I  piano roll"), "the hint says N")
 	# N: up, the camera leaning in.
 	_key(KEY_N)
 	check(_synth.roll.open, "N opens the piano roll")
