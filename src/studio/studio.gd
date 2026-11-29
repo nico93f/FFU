@@ -31,11 +31,14 @@ extends Node3D
 ## is only what is built in here, empty and stopped to begin with, and a
 ## song loaded from the list (N, the picker, the booth) goes to the party
 ## alone. Its song plays on the party's clock (`music.locked_to`), so
-## whatever is made in here is on the party's bar. At one of its instruments
-## the party is heard low and clear under it, as on headphones; walking
-## about in here, through the glass, muffled (`StudioSound`). And only the
-## room the player can hear plays: the studio's engine rests out in the
-## party with the door shut, and while its song is stopped and quiet.
+## whatever is made in here is on the party's bar. How much of the party is
+## heard in here is the fader's by the door (`fader`, iteration 15, package
+## S; before, the glass and headphones at the instruments): none at the
+## bottom, as loud as in the hall at the top, wherever the player is in here
+## (`StudioSound`). And only the room the player can hear plays: the
+## studio's engine rests out in the party with the door shut, and while its
+## song is stopped and quiet; the party's in here with the fader and the
+## door shut, while nothing leans on its clock.
 ##
 ## Places kept for what comes next (`TABLES`): see "As built by package C"
 ## in docs/specs/05-cartridges.md. The two side walls are the library of
@@ -116,8 +119,13 @@ const MASTER_NAME: String = "master"
 const TABLES: Array[Array] = [
 	[Vector3(2.75, 0.0, 19.9), Vector3(1.4, 0.76, 0.7), 0.0],
 ]
-## Either side of the door, out of the library's way.
-const MONITORS: Array[Vector3] = [Vector3(-1.12, 0.0, 13.72), Vector3(1.12, 0.0, 13.72)]
+## The fader that lets the party in (iteration 15, package S): on the wall at
+## the latch side of the door, between the door's frame and the window's.
+const FADER_AT: Vector3 = Vector3((DOOR_HALF + WINDOW_INNER) / 2.0, 0.0, FRONT + 0.03)
+## Either side of the door, high on the wall over the fader and its twin
+## pillar (on stands in front of them until package S), out of the
+## library's way.
+const MONITORS: Array[Vector3] = [Vector3(-FADER_AT.x, 0.0, FADER_AT.z), FADER_AT]
 
 ## The places for iteration 6's gear: the laptop that holds the song's
 ## chords in the middle, and the easy instruments either side of it, in a
@@ -194,6 +202,8 @@ var chord_bar: ChordBar
 var crank: Crank
 ## The master, at `MASTER_AT`, worked from the sofa (iteration 14, A).
 var master: MasterBox
+## The fader by the door, at `FADER_AT`: how much of the party comes in.
+var fader: PartyFader
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -294,7 +304,7 @@ func _ready() -> void:
 	chord_bar.rotation.y = BACK_ROW_TURN
 	add_child(chord_bar)
 	for at: Vector3 in MONITORS:
-		var monitor: StudioMonitor = StudioMonitor.new(music)
+		var monitor: StudioMonitor = StudioMonitor.new(music, true)
 		monitor.position = at
 		# Turned in towards the sofa.
 		monitor.rotation.y = atan2(SOFA_AT.x - at.x, SOFA_AT.z - at.z)
@@ -311,6 +321,9 @@ func _ready() -> void:
 	# Worked sitting on the sofa; got up from in front of the table.
 	master.stand_at = SOFA_AT + StudioSofa.SIT_AT - MASTER_AT
 	add_child(master)
+	fader = PartyFader.new()
+	fader.position = FADER_AT
+	add_child(fader)
 	_plug_in()
 	for screen: Node in find_children("*", "SubViewport", true, false):
 		_screens.append(screen as SubViewport)
@@ -363,15 +376,6 @@ func _put_out_lamps_over_the_roof() -> void:
 			var light: SpotLight3D = lamp as SpotLight3D
 			if own(light.global_position).y > HEIGHT:
 				light.visible = false
-
-
-## Whether the player is at one of the studio's instruments, with the
-## headphones on: the party low and clear under what they play.
-func at_gear() -> bool:
-	for gear: Variant in instruments():
-		if is_instance_valid(gear) and (gear as Instrument).focused:
-			return true
-	return false
 
 
 ## In the god mode panel (`GodBook`), on its MUSIC page, folded: the studio's
@@ -496,12 +500,12 @@ func _arm_all(on: bool) -> void:
 
 
 ## Every instrument in here: the synthesizers, the drum machine, the easy
-## machines, the laptop and the master. (A `Variant` each: a dev scene may
-## have taken one out.)
+## machines, the laptop, the master and the fader by the door. (A `Variant`
+## each: a dev scene may have taken one out.)
 func instruments() -> Array:
 	var all: Array = []
 	all.append_array(synths)
-	all.append_array([drums, pot, laptop, lug, chord_bar, crank, master])
+	all.append_array([drums, pot, laptop, lug, chord_bar, crank, master, fader])
 	return all
 
 
@@ -530,7 +534,11 @@ func _process(delta: float) -> void:
 		var doorway: Vector3 = Vector3(0.0, 0.0, WALL_MIDDLE)
 		var from_door: float = Vector2(at.x - doorway.x, at.z - doorway.z).length()
 		var through_lobby: Vector2 = lobby.call(ears) if lobby.is_valid() else Vector2.ZERO
-		sound.hear(heard_inside, door.open(), from_door, delta, through_lobby, at_gear())
+		var let_in: float = fader.share() if is_instance_valid(fader) else PartyFader.FIRST
+		# The studio's song plays on the party's clock, and PLAY is pressed at
+		# gear: the party's engine runs while either may need it.
+		var clock_used: bool = listener.seated or music.playing
+		sound.hear(heard_inside, door.open(), from_door, delta, through_lobby, let_in, clock_used)
 	if camera != null:
 		var seen: float = 1.0 if contains(camera.global_position) else 0.0
 		PostFx.away = lerpf(PostFx.away, seen, 1.0 - exp(-PICTURE_FOLLOW * delta))
@@ -640,7 +648,7 @@ func inside(point: Vector3) -> float:
 
 ## The song that is heard at a point of the world: the studio's in here
 ## while it plays, the party's anywhere else (and in here while the studio's
-## is stopped: through the glass, or under the headphones).
+## is stopped: a cartridge pointed at on the shelf plays on its clock).
 func music_at(point: Vector3) -> SongPlayer:
 	return music if contains(point) and music.playing else Music
 

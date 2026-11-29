@@ -360,6 +360,8 @@ The user's words: "We definetely need to rework what you hear in the studio, rig
 
 #### As built by package H
 
+*(Replaced by iteration 15's package S, on the user's word: the glass lets nothing through and the headphones are gone; a fader by the studio's door says how much of the party is heard in there, and the party's engine rests in the studio while that and the door are shut. See "As built by package S" in `docs/specs/19-real-instruments-easy-inputs.md`.)*
+
 **What is heard where** (`StudioSound.hear`, its new `phones`):
 
 | Where | The party's bus | The studio's bus |

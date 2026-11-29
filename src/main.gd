@@ -152,7 +152,8 @@ func _ready() -> void:
 			studio.lug,
 			studio.chord_bar,
 			studio.crank,
-			studio.master
+			studio.master,
+			studio.fader
 		]
 	)
 

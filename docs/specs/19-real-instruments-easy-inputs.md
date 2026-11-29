@@ -279,8 +279,57 @@ D (running), G and F's design pass (pictures only, no game code) side by side, e
 
 The user (2026-11-29): "I don't like what we did about the "headphones approach" to be in the studio and when you focus an instrument you can hear a bit of the party music, that's dumb, counter intuitive and not immersive. Instead I want a simple control close to the door, like a slider, of how much music you want to let it enter, so completely closed, the studio is silent. completely open you have the same volume as the party, and anything in between."
 
-- [ ] The headphones go: focusing a studio instrument no longer changes what is heard of the party.
-- [ ] A fader by the studio's door, a real part pressed and dragged with the pointer: at the bottom the party is not heard in the studio at all, at the top as loud as in the hall, anything between. The door swinging open still lets the party in as it does.
+- [x] The headphones go: focusing a studio instrument no longer changes what is heard of the party. *(Nor does anything but the fader and the door: the glass lets nothing through either.)*
+- [x] A fader by the studio's door, a real part pressed and dragged with the pointer: at the bottom the party is not heard in the studio at all, at the top as loud as in the hall, anything between. The door swinging open still lets the party in as it does. *(On the wall right of the door, walked up to and focused like gear; the party's engine rests while it and the door are shut and nothing needs the party's clock.)*
+
+#### As built by package S
+
+**Inside the door, at the right of it as you turn round, a fader on the wall at hand height under a little picture light: THE PARTY over a long slot, OPEN at its top and SHUT at its bottom. It starts at SHUT and the studio is silent; drag the cap up and the party comes in through the whole room, at an instrument or not, until at OPEN it is as loud as in the hall.** `PartyFader` (`src/studio/party_fader.gd`, `studio.fader`), an `Instrument` that plays nothing.
+
+**Where, and how it is used.** On the pillar of wall between the door's frame and the right window's (the latch side, +X in the studio; `Studio.FADER_AT`), facing into the studio: a brass-rimmed plate 0.25 by 0.8 m, its middle 1.25 m up. Walked up to and focused like gear (E): it is in reach from in front of it only (`in_range`: never through the wall from the hall), from up to 1.3 m, which includes the doorway, so its prompt ("E  the fader: let the party in") shows as the player walks in. Focused, the player stands in front of it and the camera looks at it from a little to the door's side, the plate at the left of the picture and the party through the glass at its right; the hands wait under it and a finger goes to the cap while it is held. The pillar had a monitor on a stand in front of it: both monitors hang on the wall high over the two pillars now (`StudioMonitor`'s `on_wall`, a bracket, leaning down at the sofa).
+
+| Part (`tap=party_fader/ID`) | Id | Pointer | Keys |
+|---|---|---|---|
+| The cap | `cap` | Dragged up and down: it stays under the pointer where it was taken (`at:0.5` is any point along the travel, 0 its bottom, 1 its top: `tap=party_fader/cap+`, `move=party_fader/at:0.8`, `tap=party_fader/at:0.8-`); the wheel over it a twentieth (Shift a hundredth) | Up, Down: a tenth (Shift a hundredth) |
+| The slot | `track` | A click puts the cap there, and it is held from then on (a drag goes on) | |
+| (god mode, MUSIC, "The party in the studio") | `studio.party_in` | A slider, 0 shut to 1 open, said as shut, -12 dB, open | |
+
+Tab looks out through the glass at the party; E or Esc leaves. The line over the game says how much comes in ("THE PARTY IN HERE: -12 dB").
+
+**What is heard** (`StudioSound.hear`, its new `let_in`; `PartyFader.share()`):
+
+| Where | The party's bus |
+|---|---|
+| In the hall | full, clear (as before) |
+| In the lobby | as before |
+| Anywhere in the studio, at an instrument or not, the door shut | the fader's share of full: its travel squared (0 at the bottom: the bus muted; half way 0.25, -12 dB; 0.7 up, -6 dB; at the top 1, 0 dB), clear: volume only, no muffling at any point |
+| ... the door swinging open | the door's share on top of the fader's, as before (louder and clearer as it opens and the nearer the door); one low-pass for both, open while the fader's share is the louder and while the door lets nothing in (so the fader going up from shut is never a filter opening) |
+
+The glass lets nothing through any more (the old -18 dB muffled through it, `THROUGH_GLASS`, is gone, and with it the headphones' -14 dB, `HEADPHONES`, and `Studio.at_gear()`): with the fader and the door shut the studio is silent but for its own song. The studio's own bus is as it was.
+
+**The party's engine rests in the studio, when it can.** With the fader and the door shut nobody hears the party in the studio, and its engine rests as the studio's does out in the hall (`SongPlayer.resting`: not rendered, its song going on as data, the crowd behind the glass dancing on to its levels from its notes). But the studio's song plays on the party's clock (`locked_to`): an engine that follows needs its leader's running, and one that starts while the leader rests plays alone a moment and then jumps onto the leader's clock where it is. So the party's engine rests only while nothing leans on its clock (`hear`'s `clock_used`, from `Studio._process`): not while the studio's song plays, and not while the player is at any piece of gear (`player.seated`: every PLAY of the studio's song is pressed at gear, and the shelf's cartridge plays on the party's clock). The moment the player sits at gear it wakes, in that frame (`party.resting = false`), before any press can reach the studio's song. Woken, it is where its song would be by now (`GrooveboxStream.skip`, as the studio's has always been). A song loaded into the party meanwhile (N on foot) is heard from where it got to when the fader opens. Nothing outside `src/studio/` was changed for it.
+
+**Decisions the user might overturn.**
+
+- **Where**: on the wall right of the door from inside (the latch side, as a light switch is), at hand height, facing into the room. From the back of the room SYNTH 3 hides its lower half; its light and its ladder of lights show it. It cannot be seen from the hall or as one walks in facing the room: its prompt shows in the doorway.
+- **Walked up to and focused like gear**, not dragged from wherever one stands (on foot the mouse looks round).
+- **It starts shut**: the studio is a quiet room until the fader is pushed up. The glass lets nothing through.
+- **Volume only**, as the user said: no muffling between the ends. The taper is the travel squared (half way -12 dB, a fader's usual feel), not linear in level.
+- **The label**: THE PARTY, OPEN at the top, SHUT at the bottom; a scale of ticks, and a ladder of lights (green to amber) showing the party's output as it comes in.
+- **The monitors moved up onto the wall** over the two pillars beside the door, to make room for it.
+- **A small picture light** over the plate, so it is seen from across the room.
+- **The party's engine rests** in the studio while the fader and the door are shut and nothing needs its clock.
+- **The cartridge pointed at on the shelf** still plays on the party's clock, 7 dB under it, when the studio's song is stopped, though with the fader shut the party is not heard there (as before; the preview is the cartridges').
+
+**Heard and pressed, in the tests through the game** (`tests/test_party_fader.gd`, real mouse and key events): the fader is gear, one of the studio's, beside the door on the studio's side, out of reach through the wall from the hall, shut at the start; walked to from the hall through the door and a step to the side, it is what E works, its prompt says so, and E focuses it, its cap in the picture and under the pointer. The party's bus measured: in the hall its loudest; in the studio with the fader shut the bus muted and nothing on the master bus; the cap dragged half way, the bus at -12 dB, not muffled, its loudest 12 dB under the hall's (within 2 dB); the same walking about and at SYNTH 2; dragged to the top, the bus at 0 dB and its loudest the hall's (within 1.5 dB), at SYNTH 2 too; dragged down past the bottom, muted again. A click on the slot, Up, Down and the wheel (and Shift) move it. With the fader shut the door opened lets the party in muffled, and it goes as the door shuts; with the fader half way the door lets more in on top, clear. The party's engine rests in the studio (its song going on as data, the crowd's kick), wakes the frame the player sits at SYNTH 2, Space there plays the studio's song on the party's clock step for step for two seconds at the party's tempo, the party plays on while the studio's song does with the player on foot, rests again once it stops, and wakes when the fader goes up; a song loaded with N into the resting party is heard when the fader opens. Its god mode entry. The old tests that knew the glass and the headphones know the fader (`test_the_studio`, `test_one_song`: the party's engine now rests in the studio with the fader shut, and its song never goes back on the way in and out); `test_headphones.gd` is `test_saving_in_the_studio.gd`, its two cartridge tests as they were. The guided recipes play through as before (`test_the_house_guide`, `test_the_sidekick`): none of their words spoke of the headphones or the glass, so no line was changed.
+
+COSTS_PLACEHOLDER
+
+**For the user's phone.** CLIP_PLACEHOLDER
+
+**Edits outside the territory.** `src/main.gd` (the fader in the list of gear); `src/god/CLAUDE.md`, `tests/CLAUDE.md` (lines); `dev/chords.gd` (a view of the door's wall, `chords-view=door`, for measuring). New: `tests/test_party_fader.gd`, `dev/fader_clip.input`. Renamed: `tests/test_headphones.gd` to `tests/test_saving_in_the_studio.gd`. Changed tests: `tests/test_the_studio.gd`, `tests/test_one_song.gd`, `tests/test_the_shelf.gd` (a comment). In the territory: `src/studio/party_fader.gd` (new), `studio.gd`, `studio_sound.gd`, `studio_monitor.gd`, `CLAUDE.md`.
+
+**What could not be verified.** Nobody has heard it by ear or dragged it with a real mouse: the levels were measured off the buses, and the clip's sound read by its numbers. Whether the fader is easy to find (behind you as you come in; its prompt shows in the doorway), whether shut is the right start, whether the squared taper feels even, and whether the room should hear a little of the party through the glass after all, are the user's to say. Whether a resting party ever matters to anything that reads it beyond what was tested (the crowd's levels from notes, a song loaded while resting) was not searched further than this package's tests and the full suite.
 
 ### D2. A fourth synthesizer, and more (after D and G, before E)
 

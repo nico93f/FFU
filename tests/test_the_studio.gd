@@ -43,11 +43,12 @@ func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
 	check(_both_heard, "in the doorway both songs were heard, each in part")
 	eq(_camera_astray, [] as Array[String], "the camera was never in a wall or past the glass")
 	check(await _until_frames(_shut, 360), "behind them the door swings shut by itself")
+	# (Iteration 15, package S: the fader by the door is shut as the game
+	# starts, and with the door shut the party is not heard in here at all.)
 	var quiet: Callable = func() -> bool:
-		return absf(_studio.sound.party_share - StudioSound.THROUGH_GLASS) < 0.005
-	check(await _until_frames(quiet, 60), "with it shut the party comes through the glass")
-	check(_studio.sound.party_cutoff < StudioSound.GLASS_MUFFLED * 1.1, "muffled")
-	check(not AudioServer.is_bus_mute(_bus(StudioSound.PARTY_BUS)), "but heard")
+		return AudioServer.is_bus_mute(_bus(StudioSound.PARTY_BUS))
+	check(await _until_frames(quiet, 60), "with it shut, and the fader, the party is not heard")
+	near(_studio.sound.party_share, 0.0, 0.001, "none of it")
 	near(_studio.sound.studio_share, 1.0, 0.01, "and the studio is, all of it")
 	var kick: Callable = func() -> bool: return Music.level(&"kick") > 0.5
 	check(await _until(kick), "the party goes on meanwhile: the crowd still has its kick")
@@ -64,7 +65,7 @@ func test_walking_in_and_out_one_song_gives_way_to_the_other() -> void:
 	check(sound.party_cutoff < StudioSound.CLEAR * 0.5, "muffled (%d Hz)" % sound.party_cutoff)
 	check(AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0), "by a low-pass")
 	check(await _until_frames(_shut, 360), "the door swings shut")
-	check(await _until_frames(quiet, 60), "and the party is behind the glass again")
+	check(await _until_frames(quiet, 60), "and the party is gone again")
 
 	check(await _walk_to(OUT), "and back out the way they came")
 	check(_swung.x < -0.9, "the door swung the other way, out (%.2f)" % _swung.x)
