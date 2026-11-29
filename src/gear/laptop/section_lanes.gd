@@ -1,11 +1,13 @@
 class_name SectionLanes
 extends RefCounted
 ## The changes over time the studio laptop's ARRANGE page draws, as stretches
-## of bars on five lanes under a section's mutes: the master FILTER, LOWS
-## (bass only), HIGHS (highs only: the riser), the ECHO throw and the GATE.
+## of bars on six lanes under a section's mutes: the master FILTER, LOWS
+## (bass only), HIGHS (highs only), the ECHO throw, the GATE and, since
+## iteration 14's package C, the RISER (a sweep of noise up into a drop).
 ## A stretch (`Span`) has a shape: the filter OPENS, CLOSES or is held SHUT;
 ## LOWS and HIGHS come IN, go OUT or are held ON; the echo is held ON over
-## bars or thrown on the LAST BEAT of one; the gate is ON.
+## bars or thrown on the LAST BEAT of one; the gate is ON; the riser RISES
+## over its bars, or FALLS (the same sweep down, after a drop).
 ##
 ## The section keeps them as plain changes (`Section.Change`, in the engine's
 ## units), so a song made here plays and saves like any other; this turns
@@ -23,12 +25,15 @@ const LOWS: int = 1
 const HIGHS: int = 2
 const ECHO: int = 3
 const GATE: int = 4
-const COUNT: int = 5
+const RISER: int = 5
+const COUNT: int = 6
 ## What each lane is called on the page, and the parameter it moves.
-const NAMES: Array[String] = ["FILTER", "LOWS", "HIGHS", "ECHO", "GATE"]
-const PARAMS: Array[String] = ["cutoff", "lows", "highs", "throw", "gate"]
-## The laptop's effect each is, for its colour (`Deck.color_of`).
-const EFFECTS: Array[StringName] = [&"filter", &"lows", &"highs", &"echo", &"gate"]
+const NAMES: Array[String] = ["FILTER", "LOWS", "HIGHS", "ECHO", "GATE", "RISER"]
+const PARAMS: Array[String] = ["cutoff", "lows", "highs", "throw", "gate", "riser"]
+## The laptop's effect each is, for its colour (`tint`); the riser is not
+## one of the laptop's, and has a colour of its own.
+const EFFECTS: Array[StringName] = [&"filter", &"lows", &"highs", &"echo", &"gate", &"riser"]
+const RISER_TINT: Color = Color(0.95, 0.42, 1.0)
 
 ## The shapes. A sweep rises or falls over its bars; a hold is one value.
 const UP: int = 0
@@ -39,9 +44,10 @@ const BEAT: int = 3
 
 ## The filter held shut, and swept from or to: Hz.
 const SHUT_HZ: float = 350.0
-## How far LOWS and HIGHS go when they come in, and when they are held on.
-const ISOLATE_TOP: Array[float] = [0.0, 0.8, 0.7, 1.0, 1.0]
-const ISOLATE_HELD: Array[float] = [0.0, 0.7, 0.6, 1.0, 1.0]
+## How far LOWS and HIGHS (and the riser) go when they come in, and when
+## they are held on.
+const ISOLATE_TOP: Array[float] = [0.0, 0.8, 0.7, 1.0, 1.0, 1.0]
+const ISOLATE_HELD: Array[float] = [0.0, 0.7, 0.6, 1.0, 1.0, 1.0]
 ## Where the last beat of a bar starts, in bars.
 const LAST_BEAT: float = 0.75
 ## Two places closer than this are the same place, in bars.
@@ -81,9 +87,16 @@ static func word(lane: int, shape: int) -> String:
 		return "LAST BEAT"
 	if lane == FILTER:
 		return ["OPENS", "CLOSES", "SHUT"][shape]
+	if lane == RISER:
+		return ["RISES", "FALLS", "ON"][shape]
 	if lane == ECHO or lane == GATE:
 		return "ON"
 	return ["IN", "OUT", "ON"][shape]
+
+
+## A lane's colour: its effect's on the laptop, or the riser's own.
+static func tint(lane: int) -> Color:
+	return RISER_TINT if lane == RISER else Deck.color_of(EFFECTS[lane])
 
 
 ## The shape a stretch drawn over bars takes first.
@@ -91,10 +104,13 @@ static func first_shape(lane: int) -> int:
 	return HOLD if lane == ECHO or lane == GATE else UP
 
 
-## The shape after `shape` when a stretch is tapped, or -1: taken away.
+## The shape after `shape` when a stretch is tapped, or -1: taken away. A
+## riser rises, falls, and goes (held, it would be a hiss that stands still).
 static func next_shape(lane: int, shape: int) -> int:
 	if lane == ECHO or lane == GATE or shape == BEAT:
 		return -1
+	if lane == RISER:
+		return DOWN if shape == UP else -1
 	return shape + 1 if shape < HOLD else -1
 
 

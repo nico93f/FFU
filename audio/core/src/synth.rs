@@ -90,7 +90,7 @@ fn wrap(phase: f32) -> f32 {
 
 /// Rounds off a jump in a waveform so it does not alias. `t` is the phase and
 /// `dt` the phase step, both in cycles.
-fn poly_blep(t: f32, dt: f32) -> f32 {
+pub(crate) fn poly_blep(t: f32, dt: f32) -> f32 {
     if dt <= 0.0 {
         0.0
     } else if t < dt {

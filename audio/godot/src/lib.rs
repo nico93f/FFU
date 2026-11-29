@@ -19,10 +19,11 @@ use godot::meta::conv::RawPtr;
 use godot::prelude::*;
 use groovebox_core::params::track_default;
 use groovebox_core::{
-    CHANGES, CLOCKS, Change, Controls, DECK_VALUES, ENTRIES, Engine, FIXED_GLOBALS, GlobalParam,
-    HANDOVERS, HandoverId, HandoverState, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note,
-    ParamSpec, SECTION_BARS, SECTIONS, SET, STEPS_PER_BAR, STEPS_PER_BEAT, STRIPS, TRACK_TABLE,
-    TRACKS, Target, VOICES, set_of, side_of, strip_of, track_param_index, twin,
+    BEAT_WORDS, CHANGES, CLOCKS, Change, Controls, DECK_VALUES, ENTRIES, Engine, FIXED_GLOBALS,
+    GlobalParam, HANDOVERS, HandoverId, HandoverState, MAX_NUDGE, MAX_REPEAT, MAX_STEPS,
+    NOTES_PER_STEP, Note, ParamSpec, SECTION_BARS, SECTIONS, SET, SILENCE, STEPS_PER_BAR,
+    STEPS_PER_BEAT, STRIPS, TRACK_TABLE, TRACKS, Target, VOICES, set_of, side_of, strip_of,
+    track_param_index, twin,
 };
 
 struct GrooveboxExtension;
@@ -374,6 +375,29 @@ impl GrooveboxStream {
         if let (Ok(section), Ok(track)) = (usize::try_from(section), usize::try_from(track)) {
             self.controls.set_bar_mutes(section, track, bars as u64);
         }
+    }
+
+    /// The beats of a section a track is muted on, a bit each from its first,
+    /// in four words (64 bars of four beats); with -1 for a track, the beats
+    /// the whole song is silent on (every track, and the master's echo and
+    /// room with them). Words missing are none.
+    #[func]
+    fn set_beat_mutes(&self, section: i32, track: i32, beats: PackedInt64Array) {
+        let Ok(section) = usize::try_from(section) else {
+            return;
+        };
+        let track = if track < 0 {
+            SILENCE
+        } else {
+            match usize::try_from(track) {
+                Ok(track) if track < SILENCE => track,
+                _ => return,
+            }
+        };
+        let words = beats.as_slice();
+        let beats: [u64; BEAT_WORDS] =
+            std::array::from_fn(|word| words.get(word).map_or(0, |bits| *bits as u64));
+        self.controls.set_beat_mutes(section, track, beats);
     }
 
     /// Replaces a section's changes over time, one entry each in arrays

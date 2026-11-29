@@ -1,0 +1,11 @@
+20:interact,45:key=A,62:key=Space,
+90:hover=studio_laptop/only:7,105:tap=studio_laptop/only:7,
+135:hover=studio_laptop/where:1,150:tap=studio_laptop/where:1,
+175:hover=studio_laptop/only_all,190:tap=studio_laptop/only_all,
+215:hover=studio_laptop/only_done,228:tap=studio_laptop/only_done,
+255:hover=studio_laptop/fx:5:4,265:tap=studio_laptop/fx:5:4+,
+280:move=studio_laptop/fx:5:5,295:move=studio_laptop/fx:5:6,310:move=studio_laptop/fx:5:7,322:tap=studio_laptop/fx:5:7-,
+350:hover=studio_laptop/beats,362:tap=studio_laptop/beats,
+390:hover=studio_laptop/column:7@3,405:tap=studio_laptop/column:7@3,
+432:hover=studio_laptop/beats,444:tap=studio_laptop/beats,
+470:hover=studio_laptop/here,485:tap=studio_laptop/here

@@ -17,6 +17,13 @@ extends RefCounted
 ## the section, and may be fractions: 7.75 is the last beat of the eighth
 ## bar. Data only: the running song is changed through `Music`
 ## (`Music.set_bar_mute`, `Music.set_changes`...).
+##
+## Since iteration 14's package C a track can also play only on the
+## section's first bar or its last, or the first or last of every so many
+## (`only`: the crash on a block's top, a fill every eight bars), said once
+## and kept as the section's length changes; and be muted on a beat, not
+## only a bar, as can the whole song (`beats`: the beat of silence before a
+## drop, which silences the echo and the room as well).
 
 ## What a song of one loop calls its one section.
 const DEFAULT_NAME: String = "LOOP"
@@ -32,6 +39,17 @@ const MOST_CHANGES: int = 64
 ## the clock itself or are not a sound. (A track's `mute` cannot either: its
 ## mutes are bars.)
 const FIXED: PackedStringArray = ["tempo", "length", "slow", "stop"]
+## Where a track that plays only once a stretch plays (`only`): its first
+## bar, or its last; and none, every bar.
+const EVERY_BAR: int = 0
+const FIRST: int = 1
+const LAST: int = 2
+## The whole song, where a track is asked for: its beats are the ones the
+## whole song is silent on.
+const WHOLE: int = -1
+const BEATS_PER_BAR: int = 4
+## Beats are kept a bit each, in this many words of 64 a track.
+const BEAT_WORDS: int = 4
 
 
 ## A parameter set at a place in the section, or swept from one value to
@@ -96,6 +114,16 @@ var progression: Progression = Progression.new()
 var mutes: PackedInt64Array = PackedInt64Array()
 ## Its changes over time, in the order they were given.
 var changes: Array[Change] = []
+## The tracks that play only on some of its bars, by track:
+## `Vector2i(FIRST or LAST, every)`, `every` 0 for the section's own first
+## or last bar, or N for the first (last) of every N bars, counted from its
+## top (from its end, so that the last bar always has it). Its other bars
+## are muted (`heard_mutes`), however long the section is made.
+var only: Dictionary[int, Vector2i] = {}
+## For each track, and after the tracks' the whole song (`WHOLE`), a bit for
+## each beat it is muted on, from 0 at the section's top: `BEAT_WORDS` words
+## each (`beat_words`).
+var beats: PackedInt64Array = PackedInt64Array()
 
 
 ## A section with an empty pattern for each of `tracks`, as long as `steps`.
@@ -104,7 +132,13 @@ func _init(tracks: Array[Track] = [], steps: int = Song.STEPS_PER_BAR) -> void:
 		var pattern: TrackPattern = TrackPattern.new(track.is_drum())
 		pattern.length = steps
 		patterns.append(pattern)
-	mutes.resize(tracks.size())
+	fit(tracks.size())
+
+
+## Room for the mutes of `count` tracks.
+func fit(count: int) -> void:
+	mutes.resize(count)
+	beats.resize((count + 1) * BEAT_WORDS)
 
 
 ## Sets the parameter `param` to `value` at `bar` bars into the section (of
@@ -184,12 +218,92 @@ func muted_bars(track: int) -> PackedInt32Array:
 ## Whether it is what a song of one loop has: called `LOOP`, as long as its
 ## loop, nothing muted and nothing changed over time.
 func is_plain() -> bool:
-	if name != DEFAULT_NAME or bars != 0 or not changes.is_empty():
+	if name != DEFAULT_NAME or bars != 0 or not changes.is_empty() or not only.is_empty():
 		return false
 	for bits: int in mutes:
 		if bits != 0:
 			return false
+	for word: int in beats:
+		if word != 0:
+			return false
 	return true
+
+
+## The bars a track's rule (`only`) mutes, a bit each, for the section as
+## long as it is now.
+func only_mutes(track: int) -> int:
+	if not only.has(track):
+		return 0
+	var rule: Vector2i = only[track]
+	return SectionRules.mutes_of(ceili(length_in_bars()), rule.x == FIRST, rule.y)
+
+
+## The bars a track is heard muted on: its own mutes and its rule's.
+func heard_mutes(track: int) -> int:
+	var own: int = mutes[track] if track >= 0 and track < mutes.size() else 0
+	return own | only_mutes(track)
+
+
+## Whether a track is heard muted on a bar, by a mute or by its rule.
+func silent_on(track: int, bar: int) -> bool:
+	return bar >= 0 and bar < MOST_BARS and (heard_mutes(track) >> bar) & 1 == 1
+
+
+## Whether a track (or with `WHOLE`, the whole song) is muted on a beat,
+## from 0 at the section's top.
+func is_beat_muted(track: int, beat: int) -> bool:
+	var at: int = _beat_slot(track, beat)
+	return at >= 0 and (beats[at] >> (beat % 64)) & 1 == 1
+
+
+## Mutes a track on a beat, or lets it play there; with `WHOLE`, the whole
+## song is silent on it. For a section that is not playing: the running
+## song's through `Music.set_beat_mute`.
+func set_beat_muted(track: int, beat: int, on: bool) -> void:
+	var at: int = _beat_slot(track, beat)
+	if at < 0:
+		return
+	if on:
+		beats[at] = beats[at] | (1 << (beat % 64))
+	else:
+		beats[at] = beats[at] & ~(1 << (beat % 64))
+
+
+## A track's (or with `WHOLE`, the whole song's) beats, as the engine takes
+## them: `BEAT_WORDS` words.
+func beat_words(track: int) -> PackedInt64Array:
+	var at: int = _beat_slot(track, 0)
+	if at < 0:
+		var none: PackedInt64Array = PackedInt64Array()
+		none.resize(BEAT_WORDS)
+		return none
+	return beats.slice(at, at + BEAT_WORDS)
+
+
+## The beats a track (or the whole song) is muted on, in order.
+func muted_beats(track: int) -> PackedInt32Array:
+	var found: PackedInt32Array = PackedInt32Array()
+	for beat: int in MOST_BARS * BEATS_PER_BAR:
+		if is_beat_muted(track, beat):
+			found.append(beat)
+	return found
+
+
+## Lets go of the mutes on bars and beats past its end: kept, the song would
+## be saved with mutes it does not have (the renderer refuses such a file).
+## A rule needs nothing: it is worked out for the length the section has.
+func trim() -> void:
+	var kept: int = ceili(length_in_bars())
+	if kept >= MOST_BARS:
+		return
+	var below: int = (1 << kept) - 1
+	for track: int in mutes.size():
+		mutes[track] = mutes[track] & below
+	for at: int in beats.size():
+		var first: int = (at % BEAT_WORDS) * 64
+		var keep: int = clampi(kept * BEATS_PER_BAR - first, 0, 64)
+		if keep < 64:
+			beats[at] = beats[at] & ((1 << keep) - 1)
 
 
 ## An independent copy, under another name if one is given.
@@ -203,4 +317,19 @@ func copy(new_name: String = "") -> Section:
 	twin.mutes = mutes.duplicate()
 	for change: Change in changes:
 		twin.changes.append(change.copy())
+	twin.only = only.duplicate()
+	twin.beats = beats.duplicate()
 	return twin
+
+
+# --- inside ---
+
+
+## Where a track's word for a beat is in `beats`, or -1.
+func _beat_slot(track: int, beat: int) -> int:
+	var count: int = mutes.size()
+	var slot: int = count if track == WHOLE else track
+	if slot < 0 or slot > count or beat < 0 or beat >= MOST_BARS * BEATS_PER_BAR:
+		return -1
+	var at: int = slot * BEAT_WORDS + beat / 64
+	return at if at < beats.size() else -1

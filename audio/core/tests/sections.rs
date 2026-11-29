@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use groovebox_core::params::{HAT, KEYS, KICK, SNARE};
 use groovebox_core::{
-    Change, Controls, Engine, GlobalParam, HandoverState, Note, STEPS_PER_BAR, Target,
+    BEAT_WORDS, Change, Controls, Engine, GlobalParam, HandoverState, Note, SILENCE, STEPS_PER_BAR,
+    Target,
 };
 
 /// At 120 BPM and 48 kHz a step is exactly 6000 samples.
@@ -483,4 +484,232 @@ fn a_follower_with_a_loop_of_its_own_stays_on_the_bar_lines() {
     }
     let expected: Vec<usize> = (0..6).map(|bar| bar * BAR).collect();
     assert_eq!(onsets(&heard)[..6], expected[..]);
+}
+
+/// The hat on every beat of a one-bar loop, played for `bars` bars, dry.
+fn hat_on_every_beat(bars: usize) -> Arc<Controls> {
+    let controls = dry();
+    for step in (0..16).step_by(4) {
+        controls.set_section_notes(0, HAT, step, &hit());
+    }
+    for track in 0..groovebox_core::TRACKS {
+        controls.set_section_length(0, track, 16);
+    }
+    controls.set_section_bars(0, bars);
+    controls.set_arrangement(&[0]);
+    controls
+}
+
+#[test]
+fn a_track_muted_on_a_beat_plays_nothing_that_starts_there() {
+    let controls = hat_on_every_beat(2);
+    // The second beat of the first bar, and the last of the second.
+    controls.set_beat_mutes(0, HAT, [1 << 1 | 1 << 7, 0, 0, 0]);
+    controls.set_playing(true);
+    let heard = onsets(&left(&render(
+        &mut Engine::new(RATE, Arc::clone(&controls)),
+        2 * BAR,
+    )));
+    let expected: Vec<usize> = [0, 2, 3, 4, 5, 6]
+        .iter()
+        .map(|beat| beat * 4 * STEP)
+        .collect();
+    assert_eq!(heard, expected, "beats 2 and 8 are muted, and only those");
+}
+
+#[test]
+fn a_kick_out_for_a_beat_comes_back_with_its_edge() {
+    // The hiccup before a drop: the kick on every beat, out on the last of
+    // the first bar; the next bar's downbeat is as loud as the first.
+    let controls = dry();
+    for step in (0..16).step_by(4) {
+        controls.set_section_notes(0, KICK, step, &hit());
+    }
+    for track in 0..groovebox_core::TRACKS {
+        controls.set_section_length(0, track, 16);
+    }
+    controls.set_section_bars(0, 2);
+    controls.set_beat_mutes(0, KICK, [1 << 3, 0, 0, 0]);
+    controls.set_arrangement(&[0]);
+    controls.set_tempo(130.0);
+    controls.set_playing(true);
+    let bar = (4.0 * 60.0 / 130.0 * RATE) as usize;
+    let out = left(&render(
+        &mut Engine::new(RATE, Arc::clone(&controls)),
+        bar + 2_000,
+    ));
+    let loudest = |from: usize| {
+        out[from..from + 400]
+            .iter()
+            .fold(0.0_f32, |most, sample| most.max(sample.abs()))
+    };
+    let beat = bar / 4;
+    assert!(loudest(3 * beat + 2_400) < 1e-3, "out for its beat");
+    assert!(
+        loudest(bar + 1) > loudest(0) * 0.99,
+        "{} against {}",
+        loudest(bar + 1),
+        loudest(0)
+    );
+}
+
+#[test]
+fn a_beat_of_silence_is_silent_to_the_sample_echo_and_room_included() {
+    // The kick on every beat, wet: a long room and an echo, so that its
+    // tails ring through every beat but the silent one.
+    let controls = dry();
+    controls.set_global(GlobalParam::ReverbLevel, 0.8);
+    controls.set_global(GlobalParam::ReverbTime, 4.0);
+    controls.set_track_param_named(KICK, "reverb", 0.6);
+    controls.set_track_param_named(KICK, "echo", 0.5);
+    for step in (0..16).step_by(4) {
+        controls.set_section_notes(0, KICK, step, &hit());
+    }
+    for track in 0..groovebox_core::TRACKS {
+        controls.set_section_length(0, track, 16);
+    }
+    controls.set_section_bars(0, 2);
+    controls.set_arrangement(&[0]);
+    // Silent on the last beat of the first bar.
+    controls.set_beat_mutes(0, SILENCE, [1 << 3, 0, 0, 0]);
+    controls.set_playing(true);
+    let out = left(&render(
+        &mut Engine::new(RATE, Arc::clone(&controls)),
+        2 * BAR,
+    ));
+    let beat = 4 * STEP;
+    // It fades out over its first few milliseconds, then nothing at all.
+    let fade = (0.004 * RATE) as usize + 1;
+    assert!(
+        out[3 * beat + fade..4 * beat]
+            .iter()
+            .all(|sample| *sample == 0.0),
+        "silent"
+    );
+    assert!(
+        out[3 * beat - 400..3 * beat]
+            .iter()
+            .any(|sample| *sample != 0.0)
+    );
+    // The next bar's downbeat is back with its edge: as loud as the first.
+    let loudest = |from: usize| {
+        out[from..from + 400]
+            .iter()
+            .fold(0.0_f32, |most, sample| most.max(sample.abs()))
+    };
+    assert!(
+        loudest(BAR) > loudest(0) * 0.95,
+        "{} against {}",
+        loudest(BAR),
+        loudest(0)
+    );
+    // Without the silence, the same beat rings.
+    controls.set_beat_mutes(0, SILENCE, [0; BEAT_WORDS]);
+    let plain = left(&render(&mut Engine::new(RATE, Arc::clone(&controls)), BAR));
+    assert!(
+        plain[3 * beat + fade..4 * beat]
+            .iter()
+            .all(|sample| *sample != 0.0)
+    );
+}
+
+/// A riser swept up over the second and third bars of a four-bar section
+/// with nothing else in it, and let go of at the end of the third (as the
+/// laptop's lane writes it).
+fn riser_song() -> Arc<Controls> {
+    let controls = dry();
+    for track in 0..groovebox_core::TRACKS {
+        controls.set_section_length(0, track, 16);
+    }
+    controls.set_section_bars(0, 4);
+    let riser = Target::Global(GlobalParam::Riser);
+    controls.set_changes(
+        0,
+        &[
+            Change::sweep(riser, 16.0, 32.0, 0.0, 1.0),
+            Change::set(riser, 48.0, 0.0),
+        ],
+    );
+    controls.set_arrangement(&[0]);
+    controls
+}
+
+#[test]
+fn a_riser_rises_over_its_bars_and_stops_where_it_is_let_go_of() {
+    let controls = riser_song();
+    controls.set_global(GlobalParam::ReverbLevel, 0.7);
+    controls.set_playing(true);
+    let out = left(&render(&mut Engine::new(RATE, controls), 4 * BAR));
+    assert!(
+        out[..BAR].iter().all(|sample| *sample == 0.0),
+        "nothing before it"
+    );
+    let power = |from: usize, to: usize| {
+        out[from..to]
+            .iter()
+            .map(|sample| sample * sample)
+            .sum::<f32>()
+            / (to - from) as f32
+    };
+    let bright = |from: usize, to: usize| {
+        out[from..to]
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]).powi(2))
+            .sum::<f32>()
+            / out[from..to]
+                .iter()
+                .map(|sample| sample * sample)
+                .sum::<f32>()
+    };
+    let quarters: Vec<usize> = (0..=4).map(|quarter| BAR + quarter * BAR / 2).collect();
+    for pair in quarters.windows(3) {
+        let (before, after) = ((pair[0], pair[1]), (pair[1], pair[2]));
+        assert!(
+            power(after.0, after.1) > power(before.0, before.1) * 1.4,
+            "louder as it rises"
+        );
+        assert!(
+            bright(after.0, after.1) > bright(before.0, before.1) * 1.2,
+            "and brighter"
+        );
+    }
+    // Let go of at the end of the third bar: its room rings on a while, and
+    // fades.
+    let tail = power(3 * BAR, 3 * BAR + BAR / 4);
+    let late = power(4 * BAR - BAR / 4, 4 * BAR);
+    assert!(tail > 0.0 && late < tail * 0.01, "{tail} then {late}");
+}
+
+#[test]
+fn beats_a_silence_and_a_riser_do_not_depend_on_block_size() {
+    let made = || {
+        let controls = riser_song();
+        for step in (0..16).step_by(2) {
+            controls.set_section_notes(0, HAT, step, &hit());
+        }
+        controls.set_section_notes(0, KICK, 0, &hit());
+        controls.set_track_param_named(HAT, "reverb", 0.4);
+        controls.set_global(GlobalParam::ReverbLevel, 0.7);
+        controls.set_beat_mutes(0, HAT, [0b0110 << 4, 0, 0, 0]);
+        controls.set_beat_mutes(0, SILENCE, [1 << 11 | 1 << 15, 0, 0, 0]);
+        controls.set_tempo(123.0);
+        controls.set_playing(true);
+        controls
+    };
+    let frames = (4.2 * 4.0 * 60.0 / 123.0 * RATE) as usize;
+    let whole = render(&mut Engine::new(RATE, made()), frames);
+    let mut engine = Engine::new(RATE, made());
+    let mut chopped = vec![[0.0; 2]; frames];
+    let mut rest = &mut chopped[..];
+    let sizes = [1, 7, 64, 333, 512, 1024, 4096, 13, 200];
+    let mut index = 0;
+    while !rest.is_empty() {
+        let size = sizes[index % sizes.len()].min(rest.len());
+        let (block, tail) = rest.split_at_mut(size);
+        engine.render(block);
+        rest = tail;
+        index += 1;
+    }
+    assert!(whole.iter().any(|frame| frame[0] != 0.0));
+    assert!(whole == chopped, "block size changed the output");
 }

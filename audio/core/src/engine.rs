@@ -53,6 +53,7 @@ use crate::params::{
     TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param, track_index,
 };
 use crate::reverb::Reverb;
+use crate::riser::Riser;
 use crate::speed::{self, Speed};
 use crate::synth::{Ends, Synth, VOICES};
 use crate::tape::{Tape, TapeAmounts};
@@ -102,6 +103,17 @@ const STRIP_RESONANCE: f32 = 0.35;
 /// side heard changes (iteration 7, package J): enough not to click on a
 /// held note, short enough that the bar line's kick still hits.
 const SIDE_FADE: f32 = 96.0;
+/// A beat of silence (iteration 14, package C): the master's output fades
+/// out over this many seconds as it starts, so as not to click, and comes
+/// back in this many at its end, which leaves the drop's downbeat its edge.
+const HUSH_SECONDS: f32 = 0.004;
+const UNHUSH_SECONDS: f32 = 0.001;
+/// How much of the riser goes into the song's room, for a tail.
+const RISER_ROOM: f32 = 0.35;
+/// A track coming back from a muted bar or beat while what it played
+/// before rings on under this (its envelope) is back at full at once; over
+/// it, it glides back, so as not to click.
+const RINGS_ON: f32 = 0.05;
 
 fn samples_per_step(sample_rate: f32, tempo: f32) -> f64 {
     f64::from(sample_rate) * 60.0 / f64::from(tempo) / STEPS_PER_BEAT as f64
@@ -444,6 +456,19 @@ impl Channel {
         self.params[mix::MUTE] >= 0.5
     }
 
+    /// How loud what still rings of the track is, before its level: an
+    /// envelope's, 0 to about 1.
+    fn ringing(&self) -> f32 {
+        match &self.sound {
+            Sound::Kick(kick) => kick.level(),
+            Sound::Snare(snare) => snare.level(),
+            Sound::Clap(clap) => clap.level(),
+            Sound::Hat(hat) => hat.level(),
+            Sound::Cymbal(cymbal) => cymbal.level(),
+            Sound::Synth(synth) => synth.level(),
+        }
+    }
+
     fn voices(&self) -> u8 {
         match &self.sound {
             Sound::Kick(kick) => u8::from(kick.is_active()),
@@ -503,6 +528,15 @@ pub struct Engine {
     /// The same with the corner of its start rounded off: what is applied.
     duck: f32,
     duck_attack: f32,
+    /// The sweep of noise into a drop, played by the `riser` parameter.
+    riser: Riser,
+    /// What the master's output is multiplied by: 1, and 0 on a beat of
+    /// silence (`Overlay::silent`), where it goes over a few milliseconds
+    /// and comes back from in one; how far it moves a sample each way.
+    hush: f32,
+    hush_to: f32,
+    hush_down: f32,
+    hush_up: f32,
 
     /// Global parameters as currently applied, gliding toward what
     /// `controls` holds.
@@ -655,6 +689,11 @@ impl Engine {
             duck_decay: (-1.0 / (DUCK_SECONDS * sample_rate)).exp(),
             duck: 0.0,
             duck_attack: 1.0 - (-1.0 / (DUCK_ATTACK_SECONDS * sample_rate)).exp(),
+            riser: Riser::new(sample_rate),
+            hush: 1.0,
+            hush_to: 1.0,
+            hush_down: 1.0 / (HUSH_SECONDS * sample_rate),
+            hush_up: 1.0 / (UNHUSH_SECONDS * sample_rate),
             smoothed,
             smoothing: 1.0 - (-1.0 / (SMOOTHING_SECONDS * sample_rate)).exp(),
             targets: smoothed,
@@ -937,6 +976,14 @@ impl Engine {
             }
             self.duck_peak = flush(self.duck_peak * self.duck_decay);
             glide(&mut self.duck, self.duck_peak, self.duck_attack);
+            // The riser, only while it makes something: a song without one
+            // is left exactly as it was.
+            let riser = self.global(GlobalParam::Riser);
+            if let Some(rise) = self.riser.tick(riser, self.hush_to < 1.0) {
+                mix[0] += rise[0];
+                mix[1] += rise[1];
+                reverb_send += (rise[0] + rise[1]) * 0.5 * RISER_ROOM;
+            }
 
             let room = self.reverb.tick(reverb_send);
             let feedback = self.global(GlobalParam::EchoFeedback);
@@ -967,11 +1014,19 @@ impl Engine {
                 self.filter_coefs = SvfCoefs::new(set.0, set.1, self.sample_rate);
             }
             let volume = self.global(GlobalParam::Volume);
+            if self.hush != self.hush_to {
+                self.hush = if self.hush_to < self.hush {
+                    (self.hush - self.hush_down).max(self.hush_to)
+                } else {
+                    (self.hush + self.hush_up).min(self.hush_to)
+                };
+            }
             for side in 0..2 {
                 let filtered = self.filter[side].tick(mix[side], &self.filter_coefs).low;
                 // A soft ceiling: a loud patch saturates instead of clipping
-                // harshly. It stands in for a proper limiter.
-                frame[side] = (filtered * volume).tanh();
+                // harshly. It stands in for a proper limiter. Then a beat of
+                // silence, if there is one (at 1 it changes nothing).
+                frame[side] = (filtered * volume).tanh() * self.hush;
                 peak = peak.max(frame[side].abs());
             }
         }
@@ -2174,7 +2229,6 @@ impl Engine {
                 self.end_notes_by(track, count);
             }
         }
-        let bar = at.into / STEPS_PER_BAR as u64;
         for (track, info) in TRACK_TABLE.iter().enumerate() {
             let starts = place + self.track_delay(track, into, swing);
             let drum = !info.kind.is_synth();
@@ -2196,7 +2250,11 @@ impl Engine {
                         .playing_notes(at.section, track, step % length)
                 }
             };
-            let silent = self.controls.sections().muted(at.section, track, bar);
+            // Muted on its bar or its beat, or the whole song silent there.
+            let silent = self
+                .controls
+                .sections()
+                .quiet_at(at.section, track, at.into);
             let take = if drum { 1 } else { NOTES_PER_STEP };
             let replaced = filling && fill::replaces(track);
             let mut written = false;
@@ -2236,7 +2294,11 @@ impl Engine {
                 .into_iter()
                 .flatten()
             {
-                if self.controls.sections().muted(at.section, hit.track, bar) {
+                if self
+                    .controls
+                    .sections()
+                    .quiet_at(at.section, hit.track, at.into)
+                {
                     continue;
                 }
                 let starts = place + self.track_delay(hit.track, into, swing);
@@ -2365,9 +2427,12 @@ impl Engine {
             self.derive_globals();
             self.retime_globals();
         }
+        // A beat of silence holds the master's output at nothing.
+        self.hush_to = if self.overlay.silent { 0.0 } else { 1.0 };
         // On a start there was nothing to glide from: what a section holds
         // is there from its first sample.
         if std::mem::take(&mut self.snap) {
+            self.hush = self.hush_to;
             for (index, _) in self.overlay.globals() {
                 self.smoothed[index] = self.targets[index];
             }
@@ -2381,8 +2446,14 @@ impl Engine {
             }
             channel.configure(self.samples_per_step);
             // Back from a muted bar with nothing ringing: at full at once,
-            // so that the downbeat keeps its edge.
-            if was_muted && !channel.muted() && channel.voices() == 0 {
+            // so that the downbeat keeps its edge; in a section with mutes on
+            // beats, over a faint tail too (a kick out for one beat, its
+            // last hit a beat before; elsewhere as it always was). And back
+            // from a beat of silence whatever rings: the master comes back
+            // over a millisecond, which smooths any jump.
+            let faint = old.by_beat && channel.ringing() < RINGS_ON;
+            let quiet = channel.voices() == 0 || faint;
+            if was_muted && !channel.muted() && (quiet || old.silent) {
                 channel.level = channel.level_target;
             }
         }

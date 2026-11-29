@@ -297,6 +297,11 @@ params! {
         Slow => ParamSpec::lin("slow", "Slow", "perform", (0.0, 1.0, 0.0), ""),
         // The tape stops, and gets going again.
         Stop => ParamSpec::choice("stop", "Stop", "perform", ON_OFF, 0),
+        // The riser (see `riser.rs`): a sweep of noise, with a pitch under
+        // it, as far up as this is turned; 0 is none. A section sweeps it up
+        // over the bars before a drop (iteration 14, package C). Played, as
+        // the laptop's effects are, and never saved as the song's own.
+        Riser => ParamSpec::lin("riser", "Riser", "perform", (0.0, 1.0, 0.0), ""),
         // The stage's strips: one for each part of each set of tracks (see
         // [`STRIPS`] and [`strip_of`]), so one for each instrument on the
         // stage (iteration 7, packages C and J), played like the laptop's

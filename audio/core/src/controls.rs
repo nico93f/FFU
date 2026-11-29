@@ -33,7 +33,7 @@ use std::sync::atomic::{
     AtomicBool, AtomicI8, AtomicI32, AtomicI64, AtomicU8, AtomicU32, AtomicU64, Ordering,
 };
 
-use crate::arrangement::{Change, SECTIONS, Shared};
+use crate::arrangement::{BEAT_WORDS, Change, SECTIONS, Shared};
 use crate::clock::{ClockRef, Record, UNKNOWN};
 use crate::deck::{DECK_AT_REST, DECK_VALUE_COUNT};
 use crate::handover::{
@@ -867,6 +867,21 @@ impl Controls {
 
     pub fn bar_mutes(&self, section: usize, track: usize) -> u64 {
         self.sections.mutes(section, track)
+    }
+
+    /// The beats of a section a track is muted on, a bit each from the
+    /// section's first beat, in four words (64 bars of four beats): muted
+    /// there as on a muted bar, from the sample of the beat line. With
+    /// [`crate::arrangement::SILENCE`] for a track, the beats the whole song
+    /// is silent on: every track muted, and the master's output, its echo
+    /// and room included, held at nothing until the next beat line (the
+    /// beat of silence before a drop).
+    pub fn set_beat_mutes(&self, section: usize, track: usize, beats: [u64; BEAT_WORDS]) {
+        self.sections.set_beat_mutes(section, track, beats);
+    }
+
+    pub fn beat_mutes(&self, section: usize, track: usize) -> [u64; BEAT_WORDS] {
+        self.sections.beat_mutes(section, track)
     }
 
     /// Replaces a section's changes over time (see

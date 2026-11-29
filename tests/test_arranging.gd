@@ -182,9 +182,15 @@ func test_from_a_loop_makes_a_whole_song_in_the_genre_s_shape() -> void:
 	eq(intro.muted_bars(CLAP).size(), 8, "the clap from its ninth bar")
 	var build: Section = song.sections[song.arrangement[1]]
 	var sweep: Array = build.changes.filter(func(c: Section.Change) -> bool: return c.is_sweep())
-	eq(sweep.size(), 1, "the build sweeps")
-	if sweep.size() == 1:
+	eq(sweep.size(), 2, "the build sweeps: the filter, and (iteration 14) the riser")
+	if sweep.size() == 2:
 		eq([sweep[0].param, sweep[0].bars], ["cutoff", 8.0], "the filter, over its eight bars")
+		eq(
+			[sweep[1].param, sweep[1].bar, sweep[1].bars],
+			["riser", 4.0, 4.0],
+			"the riser, its last four"
+		)
+	eq(Array(build.muted_beats(Section.WHOLE)), [31], "and silent on its last beat")
 	var breakdown: Section = song.sections[song.arrangement[3]]
 	eq(breakdown.muted_bars(KICK).size(), 8, "the break has no kick")
 	for index: int in song.sections.size():

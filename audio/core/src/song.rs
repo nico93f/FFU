@@ -17,9 +17,12 @@
 //! is a song of one loop, which may also list the renderer's own
 //! "sections" (parts changed on bar lines, as a cartridge does).
 
-use crate::arrangement::{CHANGES, Change, ENTRIES, SECTION_BARS, SECTIONS, Target};
+use crate::arrangement::{
+    BEAT_WORDS, CHANGES, Change, ENTRIES, SECTION_BARS, SECTIONS, SILENCE, Target,
+};
 use crate::controls::{
     Controls, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH, STEPS_PER_BAR,
+    STEPS_PER_BEAT,
 };
 use crate::handover::HandoverId;
 use crate::params::{
@@ -338,15 +341,51 @@ pub struct Structure {
 /// left out: as long as its loop); `length` is what its tracks are long
 /// unless they say. The progression and a track's `part` are the game's
 /// (its notes are written out already): read past here.
+///
+/// Since iteration 14's package C a section may also have:
+///
+/// ```json
+/// {"only": {"cymbal": "first", "snare": "last 8"},
+///  "beats": {"kick": [31]},
+///  "silent": [63]}
+/// ```
+///
+/// `only`: a track that plays only on the section's first bar, or its last,
+/// or the first (last) of every so many bars, counted from the section's
+/// top (from its end); the other bars are muted. `beats`: the beats a track
+/// is muted on, from 0 at the section's top (31 is the last beat of the
+/// eighth bar). `silent`: the beats the whole song is silent on.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SongSection {
     pub name: String,
     pub bars: usize,
     pub length: usize,
     pub tracks: Vec<SongTrack>,
-    /// (track, a bit for each bar it is muted on).
+    /// (track, a bit for each bar it is muted on): its `mutes` and what its
+    /// `only` says, together.
     pub mutes: Vec<(usize, u64)>,
+    /// (track or [`SILENCE`], a bit for each beat it is muted on).
+    pub beats: Vec<(usize, [u64; BEAT_WORDS])>,
     pub changes: Vec<Change>,
+}
+
+/// The bars of a section `bars` long that a track playing only on its
+/// `first` (or last) bar, of every `every` bars (0: of the section), is
+/// muted on. The game's `Section.only_mutes` is the same.
+pub fn only_mutes(bars: usize, first: bool, every: usize) -> u64 {
+    let mut mask = 0_u64;
+    for bar in 0..bars.min(SECTION_BARS) {
+        let from = if first { bar } else { bars - 1 - bar };
+        let plays = if every == 0 {
+            from == 0
+        } else {
+            from % every == 0
+        };
+        if !plays {
+            mask |= 1 << bar;
+        }
+    }
+    mask
 }
 
 impl SongSection {
@@ -815,6 +854,12 @@ impl Structure {
             for &(track, bars) in &section.mutes {
                 controls.set_bar_mutes(index, track, bars);
             }
+            for track in 0..=SILENCE {
+                controls.set_beat_mutes(index, track, [0; BEAT_WORDS]);
+            }
+            for &(track, beats) in &section.beats {
+                controls.set_beat_mutes(index, track, beats);
+            }
             controls.set_changes(index, &section.changes);
         }
         controls.set_arrangement(&self.arrangement);
@@ -853,6 +898,7 @@ impl SongSection {
             length,
             tracks,
             mutes: Vec::new(),
+            beats: Vec::new(),
             changes: Vec::new(),
         };
         let span_bars = section.steps().div_ceil(STEPS_PER_BAR);
@@ -874,6 +920,41 @@ impl SongSection {
             }
             section.mutes.push((track, mask));
         }
+        for (id, rule) in members(item.get("only"), &format!("{what}: only"))? {
+            let track = track_index(id)
+                .ok_or_else(|| format!("{what}: only: there is no track \"{id}\""))?;
+            let mask = Self::only(rule, span_bars).ok_or_else(|| {
+                format!("{what}: only: {id} is \"first\" or \"last\", and a number")
+            })?;
+            match section.mutes.iter_mut().find(|(muted, _)| *muted == track) {
+                Some((_, bars)) => *bars |= mask,
+                None => section.mutes.push((track, mask)),
+            }
+        }
+        let span_beats = (section.steps() / STEPS_PER_BEAT).max(1);
+        let beats_of = |listed: &Json, what: &str| -> Result<[u64; BEAT_WORDS], String> {
+            let Json::Array(listed) = listed else {
+                return Err(format!("{what} lists beats"));
+            };
+            let mut words = [0_u64; BEAT_WORDS];
+            for beat in listed {
+                let beat = whole(beat, 0..=span_beats - 1, &format!("{what}: a beat"))?;
+                words[beat / 64] |= 1 << (beat % 64);
+            }
+            Ok(words)
+        };
+        for (id, listed) in members(item.get("beats"), &format!("{what}: beats"))? {
+            let track = track_index(id)
+                .ok_or_else(|| format!("{what}: beats: there is no track \"{id}\""))?;
+            section
+                .beats
+                .push((track, beats_of(listed, &format!("{what}: beats: {id}"))?));
+        }
+        if let Some(listed) = item.get("silent") {
+            section
+                .beats
+                .push((SILENCE, beats_of(listed, &format!("{what}: silent"))?));
+        }
         let listed = match item.get("changes") {
             None => &[][..],
             Some(Json::Array(listed)) => listed,
@@ -887,6 +968,26 @@ impl SongSection {
             section.changes.push(change);
         }
         Ok(section)
+    }
+
+    /// The bars a rule of `only` mutes in a section `bars` long: "first",
+    /// "last", "first 8", "last 16"... `None` if it is not one.
+    fn only(rule: &Json, bars: usize) -> Option<u64> {
+        let text = rule.text()?;
+        let mut words = text.split_whitespace();
+        let first = match words.next()? {
+            "first" => true,
+            "last" => false,
+            _ => return None,
+        };
+        let every = match words.next() {
+            None => 0,
+            Some(number) => number.parse::<usize>().ok().filter(|every| *every > 0)?,
+        };
+        if words.next().is_some() {
+            return None;
+        }
+        Some(only_mutes(bars, first, every))
     }
 
     fn change(item: &Json, what: &str, span_bars: usize) -> Result<Change, String> {
@@ -1439,6 +1540,55 @@ mod tests {
         assert_eq!(controls.changes(0).len(), 3);
         assert_eq!(controls.track_param_named(KEYS, "level"), Some(0.4));
         assert_eq!(controls.global(GlobalParam::ReverbLevel), 0.2);
+    }
+
+    #[test]
+    fn only_some_bars_beats_muted_and_a_beat_of_silence_are_read() {
+        let song = SECTIONS_SONG.replace(
+            r#""mutes": {"kick": [0, 1], "keys": [3]},"#,
+            r#""mutes": {"kick": [0, 1], "keys": [3]},
+             "only": {"kick": "last", "snare": "first 2", "hat": "last 2"},
+             "beats": {"keys": [2, 15]},
+             "silent": [15],"#,
+        );
+        let song = Song::parse(&song).unwrap();
+        let intro = &song.structure.as_ref().unwrap().sections[0];
+        // The kick's own mutes and its rule together: only its last bar.
+        assert_eq!(
+            intro.mutes,
+            [
+                (KICK, 0b0111),
+                (KEYS, 0b1000),
+                (SNARE, 0b1010),
+                (HAT, 0b0101)
+            ]
+        );
+        assert_eq!(
+            intro.beats,
+            [
+                (KEYS, [1 << 2 | 1 << 15, 0, 0, 0]),
+                (SILENCE, [1 << 15, 0, 0, 0])
+            ]
+        );
+        let controls = Controls::new();
+        song.apply(&controls);
+        assert_eq!(controls.bar_mutes(0, SNARE), 0b1010);
+        assert_eq!(controls.beat_mutes(0, SILENCE)[0], 1 << 15);
+        // A long section's every 16: the first of each.
+        assert_eq!(only_mutes(32, true, 16), !(1 | 1 << 16) & 0xFFFF_FFFF);
+        assert_eq!(only_mutes(12, false, 8), !(1 << 11 | 1 << 3) & 0xFFF);
+        for wrong in [r#""often""#, r#""first two""#, r#""last 0""#, "3"] {
+            let text = SECTIONS_SONG.replace(
+                r#""mutes": {"kick": [0, 1], "keys": [3]},"#,
+                &format!(r#""only": {{"kick": {wrong}}},"#),
+            );
+            assert!(Song::parse(&text).unwrap_err().contains("only"), "{wrong}");
+        }
+        let past = SECTIONS_SONG.replace(
+            r#""mutes": {"kick": [0, 1], "keys": [3]},"#,
+            r#""silent": [16],"#,
+        );
+        assert!(Song::parse(&past).unwrap_err().contains("beat"));
     }
 
     #[test]

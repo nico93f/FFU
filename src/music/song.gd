@@ -117,7 +117,7 @@ func _init() -> void:
 	first.patterns.clear()
 	for track: Track in tracks:
 		first.patterns.append(track.pattern)
-	first.mutes.resize(tracks.size())
+	first.fit(tracks.size())
 	sections.append(first)
 
 
@@ -223,6 +223,7 @@ func add_section(wanted: String, bar_count: int = 0, copy_of: int = -1) -> int:
 		made = Section.new(tracks, STEPS_PER_BAR)
 	made.name = unique_name(wanted)
 	made.bars = clampi(bar_count, 0, Section.MOST_BARS)
+	made.trim()
 	sections.append(made)
 	return sections.size() - 1
 
@@ -578,6 +579,9 @@ func _section_json(here: Section) -> String:
 	)
 	if not mute_texts.is_empty():
 		tail.append('      "mutes": {%s}' % ", ".join(mute_texts))
+	var ids: Array[StringName] = []
+	ids.assign(tracks.map(func(item: Track) -> StringName: return item.id))
+	tail.append_array(SectionRules.text(here, ids))
 	if not change_texts.is_empty():
 		tail.append('      "changes": [\n%s\n      ]' % ",\n".join(change_texts))
 	fields.append(",\n".join(tail))
@@ -816,6 +820,8 @@ func _read_section(item: Variant, index: int) -> void:
 			warnings.append("%s%s: a section's tracks have the song's sound" % [where, pair[0].id])
 		_read_pattern(pair[0], entry)
 	_read_mutes(here, data.get("mutes"), where)
+	var index_of: Callable = func(id: String) -> int: return track_index(StringName(id))
+	warnings.append_array(SectionRules.read(here, data, index_of, where))
 	_read_changes(here, data.get("changes"), where)
 
 

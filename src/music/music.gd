@@ -1300,14 +1300,11 @@ func set_section_bars(index: int, bars: int) -> void:
 		return
 	var here: Section = song.sections[index]
 	here.bars = clampi(bars, 0, Section.MOST_BARS)
-	# A section made shorter lets go of its mutes past its new end: kept, the
-	# song would be saved with mutes on bars it does not have (the renderer
-	# refuses such a file, and the game's reader drops them with a warning).
-	var kept: int = ceili(here.length_in_bars())
-	if kept < Section.MOST_BARS:
-		var below: int = (1 << kept) - 1
-		for track: int in here.mutes.size():
-			here.mutes[track] = here.mutes[track] & below
+	# A section made shorter lets go of its mutes past its new end (on bars
+	# and beats): kept, the song would be saved with mutes on bars it does
+	# not have (the renderer refuses such a file, and the game's reader drops
+	# them with a warning). Its rules are worked out for its new length.
+	here.trim()
 	_edit_structure()
 
 
@@ -1331,6 +1328,37 @@ func set_mutes(index: int, mutes: PackedInt64Array) -> void:
 	var here: Section = song.sections[index]
 	for track: int in mini(mutes.size(), here.mutes.size()):
 		here.mutes[track] = mutes[track]
+	_edit_structure()
+
+
+## A track of a section played only on the section's first bar or its last
+## (`where`: `Section.FIRST`, `LAST`), or the first (last) of every `every`
+## bars (0: of the section); `Section.EVERY_BAR` lets it play on every bar
+## again. Said once: its other bars are muted for as long as the section is
+## (iteration 14, package C: the crash on a block's top, a fill every eight
+## bars), on top of its own mutes.
+func set_only(index: int, track: int, where: int, every: int = 0) -> void:
+	if index < 0 or index >= song.sections.size() or not _has_track(track):
+		return
+	var here: Section = song.sections[index]
+	if where == Section.FIRST or where == Section.LAST:
+		here.only[track] = Vector2i(where, maxi(every, 0))
+	else:
+		here.only.erase(track)
+	_edit_structure()
+
+
+## Mutes a track on a beat of a section (from 0 at its top, four a bar), or
+## lets it play there: from the sample of the beat line no note of it that
+## starts in the beat plays. With `Section.WHOLE` for the track, the whole
+## song is silent on that beat: every track muted, and the master's echo
+## and room with them (the beat of silence before a drop).
+func set_beat_mute(index: int, track: int, beat: int, on: bool) -> void:
+	if index < 0 or index >= song.sections.size():
+		return
+	if track != Section.WHOLE and not _has_track(track):
+		return
+	song.sections[index].set_beat_muted(track, beat, on)
 	_edit_structure()
 
 
@@ -1401,7 +1429,10 @@ func _push_structure() -> void:
 		var here: Section = song.sections[index]
 		_stream.set_section_bars(index, here.bars)
 		for track: int in song.tracks.size():
-			_stream.set_bar_mutes(index, track, here.mutes[track])
+			# Its own mutes and what its rule (`Section.only`) says.
+			_stream.set_bar_mutes(index, track, here.heard_mutes(track))
+			_stream.set_beat_mutes(index, track, here.beat_words(track))
+		_stream.set_beat_mutes(index, Section.WHOLE, here.beat_words(Section.WHOLE))
 		_push_changes(index)
 	_stream.set_arrangement(song.arrangement)
 

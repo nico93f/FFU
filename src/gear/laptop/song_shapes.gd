@@ -15,6 +15,14 @@ extends RefCounted
 ## holds the song's own clock; the echo's repeats), it is given a lane that
 ## can: the echo thrown, LOWS coming in.
 ##
+## Since iteration 14's package C a recipe also says what a producer says
+## once (`Section.only`, `Section.beats`): the crash only on the first bar
+## of a section (of every 16, or 8), a fill only on the last (of every 8 or
+## 16), for the tracks of the loop that are a crash or a fill (`CRASH`,
+## `FILLS`, worked out from the loop's notes); a riser over the last bars
+## before a drop (the RISER lane); a beat of silence before it, or the kick
+## out for one beat at the end of a phrase.
+##
 ## Data, and the genre a song is likely to be in (`guess`).
 
 ## The genres, in the order the page offers them.
@@ -68,18 +76,46 @@ const GROUPS: Dictionary[String, Array] = {
 	"lead": [&"lead"],
 }
 
+## Groups a recipe names that are worked out from the loop: the cymbal when
+## it is a crash (a hit or two, all in its pattern's first bar), and the
+## drums that are a fill (not the kick or the hats; every hit in the last
+## bar of a pattern two bars long or more).
+const CRASH: String = "crash"
+const FILLS: String = "fills"
+## The most hits a bar the cymbal has to be a crash.
+const CRASH_HITS: int = 2
+
 const F: int = SectionLanes.FILTER
 const L: int = SectionLanes.LOWS
 const H: int = SectionLanes.HIGHS
 const E: int = SectionLanes.ECHO
+const R: int = SectionLanes.RISER
 const UP: int = SectionLanes.UP
 const DOWN: int = SectionLanes.DOWN
 const HOLD: int = SectionLanes.HOLD
 const BEAT: int = SectionLanes.BEAT
+const FIRST: int = Section.FIRST
+const LAST: int = Section.LAST
+
+## What every section of a genre's song says once (`Section.only`), before
+## what a section says itself: [group, FIRST or LAST, every (0: of the
+## section)].
+const ALWAYS: Dictionary[StringName, Array] = {
+	LOFI: [[CRASH, FIRST, 16], [FILLS, LAST, 8]],
+	BOOM_BAP: [[CRASH, FIRST, 16], [FILLS, LAST, 8]],
+	DUB: [[CRASH, FIRST, 16], [FILLS, LAST, 8]],
+	HOUSE: [[CRASH, FIRST, 16], [FILLS, LAST, 8]],
+	TECHNO: [[CRASH, FIRST, 16], [FILLS, LAST, 16]],
+	SYNTHWAVE: [[CRASH, FIRST, 8], [FILLS, LAST, 8]],
+	DRUM_AND_BASS: [[CRASH, FIRST, 16], [FILLS, LAST, 8]],
+}
 
 ## The recipes. A mute is [from bar, to bar (not counted), "mute" or "only",
 ## the groups]: "mute" mutes those, "only" mutes everything else. A lane is
-## [lane, from, to, shape] (`SectionLanes`: the filter OPENS on UP).
+## [lane, from, to, shape] (`SectionLanes`: the filter OPENS on UP). "only"
+## is [group, FIRST or LAST, every], as `ALWAYS`; "silent" the beats the
+## whole song is silent on, and "beats" [group, beat] a group muted on one,
+## a beat from 0 at the section's top or from -1 at its end (-1 its last).
 const RECIPES: Dictionary[StringName, Array] = {
 	LOFI:
 	[
@@ -174,13 +210,20 @@ const RECIPES: Dictionary[StringName, Array] = {
 			"bars": 16,
 			"mutes": [[0, 8, "only", ["kick", "hats"]], [8, 16, "only", ["drums"]]]
 		},
-		{"name": "BUILD", "bars": 8, "mutes": [[0, 8, "mute", ["lead"]]], "lanes": [[F, 0, 8, UP]]},
+		{
+			"name": "BUILD",
+			"bars": 8,
+			"mutes": [[0, 8, "mute", ["lead"]]],
+			"lanes": [[F, 0, 8, UP], [R, 4, 8, UP]],
+			"silent": [-1]
+		},
 		{"name": "DROP", "bars": 16},
 		{
 			"name": "BREAK",
 			"bars": 8,
 			"mutes": [[0, 8, "mute", ["kick", "clap", "bass"]]],
-			"lanes": [[L, 0, 6, UP], [L, 6, 8, DOWN]]
+			"lanes": [[L, 0, 6, UP], [L, 6, 8, DOWN], [R, 4, 8, UP]],
+			"silent": [-1]
 		},
 		{"again": "DROP"},
 		{
@@ -197,13 +240,19 @@ const RECIPES: Dictionary[StringName, Array] = {
 			"mutes":
 			[[0, 8, "only", ["kick", "hats"]], [8, 16, "only", ["drums"]], [8, 15, "mute", ["tom"]]]
 		},
-		{"name": "GROOVE", "bars": 16, "mutes": [[0, 16, "mute", ["keys", "lead"]]]},
+		{
+			"name": "GROOVE",
+			"bars": 16,
+			"mutes": [[0, 16, "mute", ["keys", "lead"]]],
+			"beats": [["kick", -1]]
+		},
 		{"name": "BUILD", "bars": 16, "lanes": [[F, 0, 16, UP]]},
 		{
 			"name": "BREAK",
 			"bars": 8,
 			"mutes": [[0, 8, "mute", ["kick", "bass"]]],
-			"lanes": [[E, 7.75, 8, BEAT]]
+			"lanes": [[R, 4, 8, UP]],
+			"silent": [-1]
 		},
 		{"name": "DROP", "bars": 16},
 		{
@@ -231,22 +280,12 @@ const RECIPES: Dictionary[StringName, Array] = {
 			"mutes":
 			[[0, 8, "mute", ["lead"]], [0, 16, "mute", ["cymbal"]], [0, 15, "mute", ["tom"]]]
 		},
-		{
-			"name": "CHORUS",
-			"bars": 16,
-			"mutes":
-			[
-				[1, 8, "mute", ["cymbal"]],
-				[9, 16, "mute", ["cymbal"]],
-				[0, 7, "mute", ["tom"]],
-				[8, 15, "mute", ["tom"]]
-			]
-		},
+		{"name": "CHORUS", "bars": 16, "only": [["cymbal", FIRST, 8], ["tom", LAST, 8]]},
 		{
 			"name": "BREAK",
 			"bars": 8,
 			"mutes": [[0, 8, "mute", ["drums", "bass"]]],
-			"lanes": [[L, 0, 4, UP], [L, 4, 8, DOWN]]
+			"lanes": [[L, 0, 4, UP], [L, 4, 8, DOWN], [R, 4, 8, UP]]
 		},
 		{"again": "CHORUS"},
 		{
@@ -268,14 +307,15 @@ const RECIPES: Dictionary[StringName, Array] = {
 				[8, 15, "mute", ["kick", "bass"]],
 				[15, 16, "only", ["keys"]]
 			],
-			"lanes": [[H, 8, 15, UP]]
+			"lanes": [[H, 8, 15, UP], [R, 12, 16, UP]]
 		},
 		{"name": "DROP", "bars": 32, "mutes": [[16, 24, "mute", ["lead"]]]},
 		{
 			"name": "BREAK",
 			"bars": 16,
 			"mutes": [[0, 16, "mute", ["drums", "bass"]]],
-			"lanes": [[H, 12, 16, UP]]
+			"lanes": [[H, 12, 16, UP], [R, 12, 16, UP]],
+			"silent": [-1]
 		},
 		{"again": "DROP"},
 		{
@@ -297,6 +337,11 @@ class Part:
 	## A bit for each bar muted, by track (as `Section.mutes`).
 	var mutes: PackedInt64Array = PackedInt64Array()
 	var spans: Array[SectionLanes.Span] = []
+	## The tracks that play only on some bars (as `Section.only`), and the
+	## beats muted: (track, beat), the track `Section.WHOLE` for a beat of
+	## silence.
+	var only: Dictionary[int, Vector2i] = {}
+	var beats: Array[Vector2i] = []
 	## Whether it is a section before it played again (`name` is that one's).
 	var again: bool = false
 
@@ -337,8 +382,11 @@ static func bars_of(genre: StringName) -> int:
 
 
 ## A genre's recipe for `song`'s tracks: its parts in the order they play.
-static func parts(genre: StringName, song: Song) -> Array[Part]:
+## The crash and the fills are worked out from section `loop`'s patterns
+## (-1: the section the song is on).
+static func parts(genre: StringName, song: Song, loop: int = -1) -> Array[Part]:
 	var made: Array[Part] = []
+	var looped: Section = song.sections[loop] if loop >= 0 else song.current()
 	for item: Dictionary in RECIPES[genre]:
 		var part: Part = Part.new()
 		if item.has("again"):
@@ -356,19 +404,69 @@ static func parts(genre: StringName, song: Song) -> Array[Part]:
 				_unmute(part, song, unmute[1], unmute[2], unmute[3])
 		for lane: Array in item.get("lanes", []):
 			part.spans.append(SectionLanes.Span.new(lane[0], lane[1], lane[2], lane[3]))
+		# What the genre says of every section first; the section's own after.
+		var said: Array = (ALWAYS.get(genre, []) as Array) + (item.get("only", []) as Array)
+		for rule: Array in said:
+			for track: int in tracks_of(song, [rule[0]], looped):
+				part.only[track] = Vector2i(rule[1], rule[2])
+		for beat: int in item.get("silent", []):
+			part.beats.append(Vector2i(Section.WHOLE, _beat(beat, part.bars)))
+		for pair: Array in item.get("beats", []):
+			for track: int in tracks_of(song, [pair[0]], looped):
+				part.beats.append(Vector2i(track, _beat(pair[1], part.bars)))
 		made.append(part)
 	return made
 
 
-## The tracks of a few groups, as indices.
-static func tracks_of(song: Song, groups: Array) -> Array[int]:
+## The tracks of a few groups, as indices; the crash and the fills as
+## section `looped` has them (none without one).
+static func tracks_of(song: Song, groups: Array, looped: Section = null) -> Array[int]:
 	var found: Array[int] = []
 	for group: String in groups:
-		for id: StringName in GROUPS[group]:
+		var ids: Array = GROUPS.get(group, [])
+		if group == CRASH or group == FILLS:
+			ids = _played_as(song, looped, group == CRASH)
+		for id: StringName in ids:
 			var index: int = song.track_index(id)
 			if index >= 0 and not found.has(index):
 				found.append(index)
 	return found
+
+
+## The drums that loop `looped` plays as a crash (the cymbal: a hit or two,
+## all in its pattern's first bar) or as a fill (every hit in the last bar of
+## a pattern of two bars or more; not the kick or the hats).
+static func _played_as(song: Song, looped: Section, crash: bool) -> Array:
+	var found: Array = []
+	if looped == null:
+		return found
+	var ids: Array = [&"cymbal"] if crash else [&"snare", &"clap", &"tom", &"perc", &"cymbal"]
+	for id: StringName in ids:
+		var index: int = song.track_index(id)
+		if index < 0:
+			continue
+		var pattern: TrackPattern = looped.patterns[index]
+		if pattern.notes.is_empty():
+			continue
+		var bars: int = ceili(pattern.length / float(Song.STEPS_PER_BAR))
+		var last_bar: int = (bars - 1) * Song.STEPS_PER_BAR
+		var first_only: bool = true
+		var last_only: bool = bars >= 2
+		var per_bar: PackedInt32Array = PackedInt32Array()
+		per_bar.resize(bars)
+		for note: Note in pattern.notes:
+			first_only = first_only and note.step < Song.STEPS_PER_BAR
+			last_only = last_only and note.step >= last_bar
+			per_bar[mini(note.step / Song.STEPS_PER_BAR, bars - 1)] += 1
+		var sparse: bool = Array(per_bar).max() <= CRASH_HITS
+		if (crash and first_only and sparse) or (not crash and last_only):
+			found.append(id)
+	return found
+
+
+## A beat of a recipe as a beat from the section's top: -1 is its last.
+static func _beat(beat: int, bars: int) -> int:
+	return beat if beat >= 0 else bars * Section.BEATS_PER_BAR + beat
 
 
 static func _mute(part: Part, song: Song, rule: Array) -> void:
