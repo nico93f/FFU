@@ -31,6 +31,8 @@ extends RefCounted
 ##   the keys still for a moment): for what is too heavy to do on every step
 ##   of a drag (making the crowd again).
 ## - `pin()`: shown at the foot of every page.
+## - `under()`: it belongs to the entry over it (how hard, how many): its
+##   row is set in a little.
 
 enum Kind { BUTTON, SWITCH, SLIDER, CHOICE, INFO }
 
@@ -53,6 +55,7 @@ var step: float = 0.0
 var options: PackedStringArray = PackedStringArray()
 var pinned: bool = false
 var kept: bool = false
+var indented: bool = false
 ## What "back to default" gives it; null until the book has read it.
 var first: Variant = null
 
@@ -156,6 +159,11 @@ func after(change: Callable) -> GodEntry:
 
 func pin() -> GodEntry:
 	pinned = true
+	return self
+
+
+func under() -> GodEntry:
+	indented = true
 	return self
 
 

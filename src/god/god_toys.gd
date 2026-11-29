@@ -21,11 +21,26 @@ extends Node
 ## Taken out of the tree it puts the world's speed back; the numbers it set
 ## are `GodTuning`'s to put back.
 
+## The tricks that keep the frame short (iteration 9, package F), each to be
+## switched off and on again.
+enum Trick { CULL, ROUGH, FEWER_NEAR, SCREENS }
+
+const TRICK_IDS: Array[StringName] = [&"cost.cull", &"cost.rough", &"cost.near", &"cost.screens"]
+const TRICKS: PackedStringArray = [
+	"Far guests drawn only in the picture",
+	"Far guests drawn rough far off",
+	"Fewer guests near in the dark",
+	"Unplayed screens drawn by turns",
+]
+const TRICK_ABOUTS: PackedStringArray = [
+	"The card leaves out every far guest that is out of the picture. Off: all of them, always.",
+	"Beyond a distance the card draws far guests with rougher parts. Off: all in full.",
+	"In the dark fewer guests dance as themselves (32, not 48). Off: 48 whatever the light.",
+	"A stage screen nobody plays is drawn a frame in three. Off: every frame.",
+]
 const DANCERS: PackedStringArray = ["AS THEY COME", "ALL PLAIN", "ALL GOOD", "ALL GREAT"]
 ## The skill everybody has for each of those after the first.
-const SKILLS: Array[int] = [
-	DanceStyle.Skill.PLAIN, DanceStyle.Skill.GOOD, DanceStyle.Skill.GREAT
-]
+const SKILLS: Array[int] = [DanceStyle.Skill.PLAIN, DanceStyle.Skill.GOOD, DanceStyle.Skill.GREAT]
 ## `Gaze`'s numbers while everybody stares: a glance comes at once, whoever
 ## and wherever the player is, lasts minutes, and the next comes at once.
 const STARE: Dictionary = {
@@ -83,11 +98,8 @@ func god_entries(book: GodBook) -> void:
 		. after(tuning.settle)
 		. said("How good a dancer everybody is. The crowd is made again: the same guests.")
 	)
-	(
-		book
-		. switch(&"guests.stare", "The old stare", staring, stare)
-		. back_to(false)
-		. said("Everybody near you stares at you, and goes on staring. (A joke.)")
+	book.switch(&"guests.stare", "The old stare", staring, stare).back_to(false).said(
+		"Everybody near you stares at you, and goes on staring. (A joke.)"
 	)
 	book.page("WORLD")
 	book.section("Time")
@@ -99,13 +111,17 @@ func god_entries(book: GodBook) -> void:
 		. shown(_speed_says)
 		. said("Slow motion and fast forward for everything but the song, which stays as it is.")
 	)
-	book.section("The screen")
-	(
-		book
-		. switch(&"bench", "What a frame costs", benching, set_benching)
-		. back_to(false)
-		. said("A line over the frame rate: the frame, the crowd, who is near and far, draws.")
+	book.section("What it costs")
+	book.switch(&"bench", "What a frame costs", benching, set_benching).back_to(false).said(
+		"A line over the frame rate: the frame, the crowd, who is near and far, draws."
 	)
+	for trick: int in TRICKS.size():
+		(
+			book
+			. switch(TRICK_IDS[trick], TRICKS[trick], is_saving.bind(trick), save.bind(trick))
+			. back_to(true)
+			. said(TRICK_ABOUTS[trick])
+		)
 
 
 # --- the toys ---
@@ -199,6 +215,42 @@ func speed() -> float:
 
 func set_speed(to: float) -> void:
 	Engine.time_scale = clampf(to, SPEEDS.x, SPEEDS.y)
+
+
+## Whether one of the tricks that keep the frame short (`Trick`) is on.
+func is_saving(trick: int) -> bool:
+	var crowd: Crowd = _crowd()
+	var rest: StageRest = game.get("stage_rest")
+	match trick:
+		Trick.CULL:
+			return crowd != null and crowd.far.culls
+		Trick.ROUGH:
+			return crowd != null and crowd.far.roughens
+		Trick.FEWER_NEAR:
+			return crowd != null and crowd.split.near_dark < 0
+		Trick.SCREENS:
+			return rest != null and rest.screens_by_turns
+	return false
+
+
+## Switch one of them off, to see what it saves and what it shows, and on
+## again (`on` first, so that it can be bound to a trick).
+func save(on: bool, trick: int) -> void:
+	var crowd: Crowd = _crowd()
+	var rest: StageRest = game.get("stage_rest")
+	match trick:
+		Trick.CULL:
+			if crowd != null:
+				crowd.far.culls = on
+		Trick.ROUGH:
+			if crowd != null:
+				crowd.far.roughens = on
+		Trick.FEWER_NEAR:
+			if crowd != null:
+				crowd.split.near_dark = -1 if on else crowd.split.near_most
+		Trick.SCREENS:
+			if rest != null:
+				rest.screens_by_turns = on
 
 
 func benching() -> bool:

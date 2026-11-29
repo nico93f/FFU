@@ -53,6 +53,8 @@ class Page:
 	## start folded away.
 	var sections: PackedStringArray = PackedStringArray()
 	var folded: Dictionary[String, bool] = {}
+	## What each section is, in a line, if it was said.
+	var notes: Dictionary[String, String] = {}
 	## What fills it the first time it is looked at, if it is not filled as
 	## the book is made.
 	var fill: Callable = Callable()
@@ -86,12 +88,17 @@ func page(called: String, about: String = "") -> Page:
 
 
 ## The section of that page they go in. `folded`: it starts folded away, its
-## heading alone showing.
-func section(called: String, folded: bool = false) -> void:
+## heading alone showing. `about`: what it is, in a line, shown while the keys
+## are on its heading.
+func section(called: String, folded: bool = false, about: String = "") -> void:
 	_section = called
-	if _page != null and not _page.sections.has(called):
+	if _page == null:
+		return
+	if not _page.sections.has(called):
 		_page.sections.append(called)
 		_page.folded[called] = folded
+	if not about.is_empty():
+		_page.notes[called] = about
 
 
 ## The page named last is filled the first time it is looked at, by `fill`

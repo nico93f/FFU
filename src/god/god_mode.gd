@@ -33,7 +33,7 @@ const CONTENTS: Array[Array] = [
 	[
 		"WORLD",
 		"Gravity, light, time and the place itself.",
-		["Gravity", "The hall's light", "Time", "The screen", "The place"]
+		["Gravity", "The hall's light", "Time", "The screen", "What it costs", "The place"]
 	],
 	["MUSIC", "The party's song and the laptop's effects.", ["The song", "The laptop's effects"]],
 	["GLITCH", "Break the world on purpose. The music is never touched.", ["The trip", "Glitches"]],
@@ -64,7 +64,7 @@ func _init(of: Node) -> void:
 	add_to_group(GodBook.GROUP)
 	tuning = GodTuning.new(of)
 	add_child(tuning)
-	toys = GodToys.new(of)
+	toys = GodToys.new(of, tuning)
 	add_child(toys)
 	glitches = Glitches.new(of)
 	add_child(glitches)
@@ -137,29 +137,17 @@ func god_entries(to: GodBook) -> void:
 	to.section("The place")
 	_levels = level_names()
 	_level = maxi(_levels.find(_level_now()), 0)
-	(
-		to
-		. choice(&"level", "Level", _levels, func() -> int: return _level, _choose_level)
-		. stays()
-		. said("Which place: the game's own levels, and yours. LOAD takes you there.")
+	to.choice(&"level", "Level", _levels, _level_chosen, _choose_level).stays().said(
+		"Which place: the game's own levels, and yours. LOAD takes you there."
 	)
-	(
-		to
-		. button(&"level.load", "Go there", _load_chosen)
-		. called("LOAD")
-		. shown(_level_says)
-		. said(
-			(
-				"Builds the game again in that place. The party's song plays on; the studio's"
-				+ " song, the guests and what lay about are new."
-			)
+	to.button(&"level.load", "Go there", _load_chosen).called("LOAD").shown(_level_says).said(
+		(
+			"Builds the game again in that place. The party's song plays on; the studio's"
+			+ " song, the guests and what lay about are new."
 		)
 	)
-	(
-		to
-		. button(ALL_BACK, "All as it was", all_as_it_was)
-		. pin()
-		. said("Every switch, slider and choice of this panel back to how the game started.")
+	to.button(ALL_BACK, "All as it was", all_as_it_was).pin().said(
+		"Every switch, slider and choice of this panel back to how the game started."
 	)
 
 
@@ -197,7 +185,7 @@ func close() -> void:
 
 ## What the hint line says of it, on foot.
 func hint() -> String:
-	return "%s  %s" % [GodEntry.key_of(Controls.GOD_MODE), "close" if is_open() else "god mode"]
+	return "%s  god mode" % GodEntry.key_of(Controls.GOD_MODE)
 
 
 ## Press an entry by its id, as a click on it does: a button does its thing,
@@ -301,6 +289,10 @@ func _swap(level: Level) -> void:
 	parent.move_child(fresh, at)
 	if was_current:
 		tree.current_scene = fresh
+
+
+func _level_chosen() -> int:
+	return _level
 
 
 func _choose_level(index: int) -> void:

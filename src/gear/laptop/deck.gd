@@ -91,6 +91,23 @@ const FILTER_OPEN: float = 0.4
 const FEET: StringName = &"feet"
 const Q_KEY: StringName = &"q"
 const Z_KEY: StringName = &"z"
+## The names the god mode panel holds under: its latch, and its HOLD pad.
+const LATCH: StringName = &"god_latch"
+const PANEL: StringName = &"god_hold"
+## What each is, in a line, for the panel.
+const ABOUTS: PackedStringArray = [
+	"Bass only: everything above it is cut.",
+	"Highs only: thin and bright.",
+	"The master filter closes, and opens again as it was.",
+	"The crusher: few bits, few samples.",
+	"The glitch: the held stutter.",
+	"The gate chops the song in time.",
+	"An echo is thrown and rings on.",
+	"The freeze holds the moment; the crowd stands still.",
+	"The slowdown: the whole song at half speed, and everything that follows it.",
+	"The tape stops, and the song with it, until it is let go of.",
+	"The spin-back: the crowd dances backwards. Let go, the song starts from its top.",
+]
 
 ## The player: on foot the keys are read, seated they are not, unless
 ## `reads_keys` says so (working the stage's mixer).
@@ -115,6 +132,7 @@ var _refresh: bool = false
 
 
 func _ready() -> void:
+	add_to_group(GodBook.GROUP)
 	Music.song_loaded.connect(_on_song_loaded)
 
 
@@ -218,14 +236,70 @@ static func key_of(effect: StringName) -> String:
 	return "-" if key == KEY_MINUS else OS.get_keycode_string(key)
 
 
-## The line of hints for the keys on foot.
-func hint() -> String:
+## The effects in the god mode panel (`GodBook`, iteration 12): a switch
+## each that latches it (on until switched off; `LATCH` holds it), with a
+## HOLD pad that holds it while pressed, and the keys that hold it on foot
+## beside it. Not from the studio, where the party's effects are out of
+## reach.
+func god_entries(book: GodBook) -> void:
+	book.page("MUSIC")
+	book.section("The laptop's effects")
+	for index: int in IDS.size():
+		var effect: StringName = IDS[index]
+		(
+			book
+			. switch(
+				StringName("fx.%s" % effect),
+				LABELS[index].capitalize(),
+				is_latched.bind(effect),
+				latch.bind(effect)
+			)
+			. keyed(keys_of(effect))
+			. held(_hold_from_panel.bind(effect))
+			. back_to(false)
+			. when(why_not)
+			. said(ABOUTS[index])
+		)
+
+
+## Latched: held by the god mode panel until it lets go.
+func is_latched(effect: StringName) -> bool:
+	return _holders.get(effect, []).has(LATCH)
+
+
+## Latch an effect or let it go (`on` first, so that it can be bound to an
+## effect).
+func latch(on: bool, effect: StringName) -> void:
+	if on:
+		hold(effect, LATCH)
+	else:
+		let_go(effect, LATCH)
+
+
+## The keys that hold an effect on foot, as printed: its number, and Q for
+## the glitch, Z for the filter.
+static func keys_of(effect: StringName) -> String:
+	var keys: String = key_of(effect)
+	if effect == &"glitch":
+		keys += "  " + GodEntry.key_of(Controls.FX_ON_FOOT)
+	elif effect == FILTER:
+		keys += "  " + GodEntry.key_of(Controls.FILTER_ON_FOOT)
+	return keys
+
+
+## Why the effects cannot be held from where the player is, or "" if they
+## can.
+func why_not() -> String:
 	if player != null and _out_of_reach():
 		return "the laptop's effects are the party's: not in here"
-	var parts: PackedStringArray = PackedStringArray()
-	for effect: StringName in IDS:
-		parts.append("%s %s" % [key_of(effect), label_of(effect).to_lower()])
-	return "hold  " + "  ".join(parts)
+	return ""
+
+
+func _hold_from_panel(down: bool, effect: StringName) -> void:
+	if down:
+		hold(effect, PANEL)
+	else:
+		let_go(effect, PANEL)
 
 
 ## On foot, the number keys, Q and Z hold what they hold for as long as they

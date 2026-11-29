@@ -97,6 +97,8 @@ const LIGHTS_UP: StringName = &"lights_up"
 ## Anywhere: everything drawn over the picture (the hints, the boxes, the
 ## frame rate) hidden, and shown again (`Hud`).
 const HIDE_UI: StringName = &"hide_ui"
+## On foot: the god mode panel, opened and closed (`GodMode`).
+const GOD_MODE: StringName = &"god_mode"
 const FX_ON_FOOT: StringName = &"fx_on_foot"
 const FILTER_ON_FOOT: StringName = &"filter_on_foot"
 ## The laptop's whole-song effects, held: the number keys, then 0 and minus,
@@ -226,6 +228,9 @@ func _enter_tree() -> void:
 	# A function key: no instrument, name being typed or note uses one, so it
 	# works on foot and at any gear.
 	_bind(HIDE_UI, [KEY_F1])
+	# Tab, beside WASD: on foot nothing else has it. At an instrument it is
+	# the instrument's (its view, the next track), and the panel stays shut.
+	_bind(GOD_MODE, [KEY_TAB])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 	# The number row holds the laptop's effects: at the laptop, and on foot,

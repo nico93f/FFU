@@ -1,9 +1,10 @@
 class_name GodLook
 extends Object
-## How the god mode panel's parts are drawn: its colours, and a switch, a
-## slider, a choice, a button and a key's chip, each drawn by code on
-## whatever CanvasItem is passed in, in the game's flat look (`Gear`).
-## `GodPanel` says where; this says how.
+## How the god mode panel's parts are drawn, and where a row's controls are:
+## its colours, and a switch, a slider, a choice, a button and a key's chip,
+## each drawn by code on whatever CanvasItem is passed in, in the game's flat
+## look (`Gear`). `GodPanel` says which rows there are and takes the pointer
+## and the keys, `GodPainter` draws the panel with these.
 
 ## The plate over the party: dark enough to read on over moving lights, not
 ## so dark that the party is gone behind it.
@@ -14,8 +15,8 @@ const LINE: Color = Color(1.0, 1.0, 1.0, 0.08)
 ## A row the pointer or the keys are on.
 const CHOSEN: Color = Color(1.0, 1.0, 1.0, 0.09)
 const TEXT: Color = Color(1.0, 1.0, 1.0, 0.94)
-const DIM: Color = Color(1.0, 1.0, 1.0, 0.5)
-const FAINT: Color = Color(1.0, 1.0, 1.0, 0.28)
+const DIM: Color = Color(1.0, 1.0, 1.0, 0.55)
+const FAINT: Color = Color(1.0, 1.0, 1.0, 0.34)
 ## The panel's own colour, a switch that is on, something changed from its
 ## default, something that cannot be done.
 const ACCENT: Color = Color(0.3, 1.0, 0.9)
@@ -32,6 +33,56 @@ const VALUE_SIZE: int = 13
 const SMALL_SIZE: int = 11
 ## What something that cannot be used now is drawn at.
 const BLOCKED: float = 0.38
+## A row's controls, from its right-hand edge: the room kept from it, a
+## slider's track, a switch's pill and its HOLD pad, a button, a choice, and
+## the room for a slider's number.
+const EDGE: float = 10.0
+const TRACK: float = 104.0
+const PILL: Vector2 = Vector2(38.0, 18.0)
+const HOLD: Vector2 = Vector2(46.0, 18.0)
+const BUTTON: Vector2 = Vector2(76.0, 20.0)
+const CHOICE: Vector2 = Vector2(150.0, 20.0)
+const NUMBER: float = 62.0
+
+# --- where a row's controls are ---
+
+
+static func pill_rect(row: Rect2) -> Rect2:
+	return Rect2(Vector2(row.end.x - EDGE - PILL.x, row.get_center().y - PILL.y / 2.0), PILL)
+
+
+static func hold_rect(row: Rect2) -> Rect2:
+	var pill: Rect2 = pill_rect(row)
+	return Rect2(Vector2(pill.position.x - 8.0 - HOLD.x, pill.position.y), HOLD)
+
+
+static func button_rect(row: Rect2) -> Rect2:
+	return Rect2(Vector2(row.end.x - EDGE - BUTTON.x, row.get_center().y - BUTTON.y / 2.0), BUTTON)
+
+
+static func track_rect(row: Rect2) -> Rect2:
+	return Rect2(row.end.x - EDGE - 4.0 - TRACK, row.position.y, TRACK, row.size.y)
+
+
+static func choice_rect(row: Rect2) -> Rect2:
+	return Rect2(Vector2(row.end.x - EDGE - CHOICE.x, row.get_center().y - CHOICE.y / 2.0), CHOICE)
+
+
+## The part of a row that a plain click on it is aimed at.
+static func control_rect(entry: GodEntry, row: Rect2) -> Rect2:
+	match entry.kind:
+		GodEntry.Kind.SWITCH:
+			return pill_rect(row)
+		GodEntry.Kind.BUTTON:
+			return button_rect(row)
+		GodEntry.Kind.SLIDER:
+			return track_rect(row)
+		GodEntry.Kind.CHOICE:
+			return choice_rect(row)
+	return row
+
+
+# --- how they are drawn ---
 
 
 ## A switch: a pill with a knob that is `along` from off (0) to on (1), and
@@ -45,8 +96,7 @@ static func switch(on: CanvasItem, pill: Rect2, along: float, flash: float, alph
 		on, pill, Color(1.0, 1.0, 1.0, (0.12 + 0.2 * part) * alpha), int(pill.size.y / 2.0), 1
 	)
 	var reach: float = pill.size.y / 2.0
-	# The knob overshoots a little as it lands: `along` may run past its ends.
-	var x: float = lerpf(pill.position.x + reach, pill.end.x - reach, along)
+	var x: float = lerpf(pill.position.x + reach, pill.end.x - reach, part)
 	var middle: Vector2 = Vector2(x, pill.position.y + reach)
 	if flash > 0.0:
 		var gone: float = 1.0 - flash
@@ -60,7 +110,7 @@ static func switch(on: CanvasItem, pill: Rect2, along: float, flash: float, alph
 			2.0,
 			true
 		)
-	on.draw_circle(middle, reach - 3.0, Color(KNOB, alpha))
+	on.draw_circle(middle, reach - 3.0 + 1.5 * flash, Color(KNOB, alpha))
 
 
 ## A slider: a track filled as far as `along` (0 to 1), a knob that grows
@@ -81,7 +131,7 @@ static func slider(
 		on.draw_line(
 			Vector2(tick, line.position.y - 3.0),
 			Vector2(tick, line.end.y + 3.0),
-			Color(1.0, 1.0, 1.0, 0.35 * tint.a),
+			Color(1.0, 1.0, 1.0, 0.4 * tint.a),
 			1.0
 		)
 	var middle: Vector2 = Vector2(line.position.x + line.size.x * along, line.get_center().y)
@@ -99,9 +149,14 @@ static func choice(on: CanvasItem, box: Rect2, option: String, flash: float, alp
 	var right: Rect2 = Rect2(box.end.x - arrow, box.position.y, arrow, arrow)
 	var lit_left: float = clampf(-flash, 0.0, 1.0)
 	var lit_right: float = clampf(flash, 0.0, 1.0)
-	Gear.arrow(on, left, Vector2.LEFT, Color(DIM.lerp(ACCENT, lit_left), (0.6 + 0.4 * lit_left) * alpha))
 	Gear.arrow(
-		on, right, Vector2.RIGHT, Color(DIM.lerp(ACCENT, lit_right), (0.6 + 0.4 * lit_right) * alpha)
+		on, left, Vector2.LEFT, Color(DIM.lerp(ACCENT, lit_left), (0.6 + 0.4 * lit_left) * alpha)
+	)
+	Gear.arrow(
+		on,
+		right,
+		Vector2.RIGHT,
+		Color(DIM.lerp(ACCENT, lit_right), (0.6 + 0.4 * lit_right) * alpha)
 	)
 	var words: Rect2 = Rect2(
 		box.position.x + arrow, box.position.y, box.size.x - arrow * 2.0, box.size.y
@@ -115,7 +170,9 @@ static func button(on: CanvasItem, box: Rect2, word: String, flash: float, alpha
 	Gear.fill(on, box, Color(Gear.BUTTON.lerp(ACCENT, lit), alpha), 6)
 	Gear.outline(on, box, Color(ACCENT, (0.35 + 0.5 * lit) * alpha), 6, 1)
 	var ink: Color = DARK_TEXT if lit > 0.5 else TEXT
-	Gear.text(on, box.grow_individual(-4.0, 0.0, -4.0, 0.0), word, SMALL_SIZE + 1, Color(ink, alpha))
+	Gear.text(
+		on, box.grow_individual(-4.0, 0.0, -4.0, 0.0), word, SMALL_SIZE + 1, Color(ink, alpha)
+	)
 
 
 ## A key, as a small chip whose right edge is at `right`: returns how wide
@@ -125,8 +182,8 @@ static func chip(on: CanvasItem, right: Vector2, key: String, alpha: float) -> f
 		return 0.0
 	var wide: float = width(key, SMALL_SIZE) + 10.0
 	var box: Rect2 = Rect2(right.x - wide, right.y - 9.0, wide, 18.0)
-	Gear.outline(on, box, Color(1.0, 1.0, 1.0, 0.22 * alpha), 4, 1)
-	Gear.text(on, box, key, SMALL_SIZE, Color(1.0, 1.0, 1.0, 0.62 * alpha))
+	Gear.outline(on, box, Color(1.0, 1.0, 1.0, 0.24 * alpha), 4, 1)
+	Gear.text(on, box, key, SMALL_SIZE, Color(1.0, 1.0, 1.0, 0.66 * alpha))
 	return wide
 
 

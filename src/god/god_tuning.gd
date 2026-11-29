@@ -26,8 +26,7 @@ extends Node
 ## loaded (`GodMode.carried`): then the next game keeps them.
 
 const PAGE: String = "TUNE"
-## The widest a slider's label gets its name: the parts of a range or a list
-## are numbered after it.
+## What KEEP writes at the top of the file.
 const HEADER: PackedStringArray = [
 	"# f-project's tuning file (docs/desk-mode.md), written by the god mode panel's",
 	"# KEEP: every number that was not its default. tools/tune.sh diff says what",
@@ -134,18 +133,11 @@ static func changed_text() -> String:
 func _fill(book: GodBook) -> void:
 	book.section("All of them")
 	book.info(&"tune.count", "Not their defaults", _count_says)
-	(
-		book
-		. button(&"tune.crowd", "Make the crowd again", _crowd_again)
-		. called("AGAIN")
-		. said("The same guests from the same seed, standing and dancing by the numbers of now.")
+	book.button(&"tune.crowd", "Make the crowd again", _crowd_again).called("AGAIN").said(
+		"The same guests from the same seed, standing and dancing by the numbers of now."
 	)
-	(
-		book
-		. button(&"tune.keep", "Keep them", keep)
-		. called("KEEP")
-		. shown(_keep_says)
-		. said(
+	book.button(&"tune.keep", "Keep them", keep).called("KEEP").shown(_keep_says).said(
+		(
 			(
 				"Writes what is not its default to %s (an old one kept as .bak):"
 				+ " tools/tune.sh diff then says what to bake into the code."
@@ -153,15 +145,12 @@ func _fill(book: GodBook) -> void:
 			% keep_path.get_file()
 		)
 	)
-	(
-		book
-		. button(&"tune.reset", "All numbers back to default", reset_all)
-		. called("RESET")
-		. said("Every tuned number as the code has it.")
+	book.button(&"tune.reset", "All numbers back to default", reset_all).called("RESET").said(
+		"Every tuned number as the code has it."
 	)
 	var notes: Dictionary = _notes()
 	for group: Tunables.Group in Tunables.groups():
-		book.section(group.section, true)
+		book.section(group.section, true, group.about)
 		for called: StringName in group.names:
 			_add(book, group, called, notes.get("%s.%s" % [group.section, called], group.about))
 
@@ -172,10 +161,8 @@ func _add(book: GodBook, group: Tunables.Group, called: StringName, about: Strin
 	var id: String = "tune.%s.%s" % [group.section, called]
 	var label: String = String(called).replace("_", " ").replace(".", " ").to_lower().capitalize()
 	if group.moves.has(called):
-		(
-			book
-			. info(StringName(id), label, _written.bind(group.section, String(called)))
-			. said(about + " (A bag of moves: set it in the tuning file.)")
+		book.info(StringName(id), label, _written.bind(group.section, String(called))).said(
+			about + " (A bag of moves: set it in the tuning file.)"
 		)
 		return
 	var default: Variant = group.defaults[called]

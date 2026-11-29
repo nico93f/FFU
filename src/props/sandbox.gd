@@ -379,6 +379,7 @@ func next_song() -> String:
 ## their spots, gravity normal.
 func put_back() -> void:
 	Liftoff.reset()
+	set_raining(false)
 	player.grabber.forget()
 	pool.clear()
 	if crowd != null:
@@ -389,33 +390,255 @@ func put_back() -> void:
 	set_gravity(0)
 
 
-## The lines of hints for the sandbox's keys, shown while walking.
-func hint() -> String:
-	var weight: String = "L  lift off"
-	var pull: String = GRAVITY_NAMES[gravity]
-	if Liftoff.active:
-		weight = "L  come down (%d bars left)" % ceili(Liftoff.bars_left())
-		pull = "none"
-	var guests: String = "Y  new alien"
-	# Q and Z are the laptop's, the party's: not held in the studio.
-	var held: String = "hold Q  effect      hold Z  filter      "
-	if crowd != null and crowd.invited() >= GUESTS_MOST:
-		guests = "Y  no more aliens"
-	elif _guests_kept_out():
-		guests = "Y  no aliens in here"
-	var sides: String = "X  switch sides      "
-	if _effects_kept_out():
-		held = ""
-		sides = ""
-	var finds: String = "      C  cartridges" if cartridges != null else ""
-	var lights: String = "[ ]  lights: %d%%" % roundi(ClubLook.dimmer * 100.0)
-	return (
-		(
-			"T  new thing      %s%s      G  gravity: %s      %s      %s\n"
-			+ "%s%sN  next song      `  pick a song      H  put everything back"
-		)
-		% [guests, finds, pull, weight, lights, held, sides]
+## The sandbox in the god mode panel (`GodBook`): an entry for each key, with
+## the key beside it, and for what has no key. What each says of itself (the
+## gravity, how long the lift-off still lasts, why no guest drops in here) is
+## what the hint lines said before the panel.
+func god_entries(book: GodBook) -> void:
+	book.page("THINGS")
+	book.section("Things")
+	(
+		book
+		. button(&"things.drop", "Drop things", drop_things)
+		. on_action(Controls.NEW_THING)
+		. called("DROP")
+		. said("In front of you: the kind and the number chosen below. No more than 60 lie about.")
 	)
+	book.choice(&"things.kind", "Which", _kind_names(), _kind, _set_kind).back_to(0).under().said(
+		"What T and the rain drop: any thing, or one kind only."
+	)
+	(
+		book
+		. slider(&"things.count", "How many at once", 1.0, THINGS_MOST, _count, _set_count)
+		. stepped(1.0)
+		. back_to(1.0)
+		. under()
+		. said("How many things T drops at a press.")
+	)
+	book.switch(&"things.rain", "It rains things", _is_raining, set_raining).back_to(false).said(
+		"A thing every moment from the ceiling, somewhere round you, until switched off."
+	)
+	if cartridges != null:
+		book.section("Cartridges")
+		(
+			book
+			. button(&"cartridges.drop", "Found cartridges", new_cartridges)
+			. on_action(Controls.NEW_CARTRIDGES)
+			. called("DROP")
+			. said("Four found cartridges of one genre that play well together, in front of you.")
+		)
+	(
+		book
+		. button(&"put_back", "Put everything back", put_back)
+		. on_action(Controls.PUT_BACK)
+		. pin()
+		. said("Things, guests and cartridges where they started; the ones dropped in gone.")
+	)
+	if crowd != null:
+		_guest_entries(book)
+	_world_entries(book)
+	book.page("MUSIC")
+	book.section("The song")
+	(
+		book
+		. button(&"song.next", "Next song", next_song)
+		. on_action(Controls.NEXT_SONG)
+		. called("NEXT")
+		. said("The next song of the list, into the party, from its top.")
+	)
+
+
+func _guest_entries(book: GodBook) -> void:
+	book.page("GUESTS")
+	book.section("The crowd")
+	(
+		book
+		. button(&"guests.drop", "Drop a guest in", new_alien)
+		. on_action(Controls.NEW_ALIEN)
+		. called("DROP")
+		. shown(_dropped_says)
+		. when(_drop_why)
+		. said("A random guest drops in in front of you and walks to a free spot.")
+	)
+	(
+		book
+		. slider(
+			&"guests.count",
+			"Guests in the room",
+			GUESTS_CHOICE.x,
+			GUESTS_CHOICE.y,
+			_guests,
+			_want_guests
+		)
+		. stepped(10.0)
+		. after(_make_guests)
+		. said("The crowd is made again from its seed when the slider is let go of.")
+	)
+	book.button(&"guests.seed", "Other guests", new_faces).called("NEW").shown(_seed_says).said(
+		"As many guests, from another seed: other bodies, other dances, other spots."
+	)
+	book.button(&"guests.knock", "Knock everybody over", knock_everybody).called("KNOCK").said(
+		"Off their feet at once, the hundred or so nearest you. They get up and walk home."
+	)
+	book.button(&"guests.home", "Send the extras away", crowd.put_back).called("AWAY").said(
+		"The guests dropped in leave, and everybody is back on their own spot."
+	)
+
+
+func _world_entries(book: GodBook) -> void:
+	book.page("WORLD")
+	book.section("Gravity")
+	(
+		book
+		. choice(&"gravity", "Gravity", PackedStringArray(GRAVITY_NAMES), _gravity, set_gravity)
+		. on_action(Controls.GRAVITY_NEXT)
+		. back_to(0)
+		. shown(_gravity_says)
+		. when(_gravity_why)
+		. said("The world's gravity, for everything that falls: normal, low, nearly none.")
+	)
+	(
+		book
+		. switch(&"liftoff", "Lift off", _is_lifted, _lift)
+		. on_action(Controls.LIFT_OFF)
+		. back_to(false)
+		. shown(_lift_says)
+		. said("Everybody and everything floats for some bars of the song, and comes down.")
+	)
+	(
+		book
+		. slider(
+			&"liftoff.bars", "For how many bars", BARS_CHOICE.x, BARS_CHOICE.y, _bars, _set_bars
+		)
+		. stepped(2.0)
+		. back_to(MOMENT_BARS)
+		. under()
+		. said("How many bars of the song the lift-off lasts.")
+	)
+	book.section("The hall's light")
+	(
+		book
+		. slider(&"lights", "The dimmer", 0.0, 1.0, _dimmer, _set_dimmer)
+		. stepped(0.05)
+		. keyed("[ ]")
+		. shown(_dimmer_says)
+		. said("From the darkest club, where the light is the show's, to the house lights.")
+	)
+	book.switch(&"lights.house", "House lights", _house_lights, _set_house_lights).said(
+		"The dimmer all the way up, and back to where it was."
+	)
+
+
+func _kind_names() -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray(["ANY"])
+	for id: StringName in ThingKinds.IDS:
+		names.append(ThingKinds.named(id).title)
+	return names
+
+
+func _kind() -> int:
+	return ThingKinds.IDS.find(thing_kind) + 1
+
+
+func _set_kind(which: int) -> void:
+	thing_kind = ThingKinds.IDS[which - 1] if which > 0 else &""
+
+
+func _count() -> float:
+	return thing_count
+
+
+func _set_count(to: float) -> void:
+	thing_count = clampi(roundi(to), 1, THINGS_MOST)
+
+
+func _is_raining() -> bool:
+	return raining
+
+
+func _dropped_says() -> String:
+	return "%d of %d" % [crowd.invited(), GUESTS_MOST]
+
+
+func _drop_why() -> String:
+	if crowd.invited() >= GUESTS_MOST:
+		return "no more aliens: %d were dropped in" % GUESTS_MOST
+	return "no aliens in here" if _guests_kept_out() else ""
+
+
+func _guests() -> float:
+	return _guests_wanted if _guests_wanted >= 0 else crowd.aliens.size() - crowd.invited()
+
+
+func _want_guests(count: float) -> void:
+	_guests_wanted = roundi(count)
+
+
+func _make_guests() -> void:
+	if _guests_wanted >= 0:
+		populate(_guests_wanted)
+	_guests_wanted = -1
+
+
+func _seed_says() -> String:
+	return "seed %d" % crowd.crowd_seed
+
+
+func _gravity() -> int:
+	return gravity
+
+
+func _gravity_says(which: int) -> String:
+	return "none" if Liftoff.active else GRAVITY_NAMES[which]
+
+
+func _gravity_why() -> String:
+	return "the lift-off has taken it, and brings it back" if Liftoff.active else ""
+
+
+func _is_lifted() -> bool:
+	return Liftoff.active
+
+
+func _lift(up: bool) -> void:
+	if up != Liftoff.active:
+		lift_off()
+
+
+func _lift_says(up: bool) -> String:
+	return "come down (%d bars left)" % ceili(Liftoff.bars_left()) if up else "OFF"
+
+
+func _bars() -> float:
+	return moment_bars
+
+
+func _set_bars(to: float) -> void:
+	moment_bars = clampf(to, BARS_CHOICE.x, BARS_CHOICE.y)
+
+
+func _dimmer() -> float:
+	return ClubLook.dimmer
+
+
+func _set_dimmer(to: float) -> void:
+	ClubLook.dimmer = to
+
+
+func _dimmer_says(value: float) -> String:
+	return "%d%%" % roundi(value * 100.0)
+
+
+func _house_lights() -> bool:
+	return ClubLook.dimmer >= 0.999
+
+
+func _set_house_lights(on: bool) -> void:
+	if on and not _house_lights():
+		_dimmer_was = ClubLook.dimmer
+		ClubLook.dimmer = 1.0
+	elif not on and _house_lights():
+		ClubLook.dimmer = _dimmer_was
 
 
 func _effects_kept_out() -> bool:

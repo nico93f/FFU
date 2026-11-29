@@ -135,12 +135,8 @@ func _process(delta: float) -> void:
 func god_entries(book: GodBook) -> void:
 	book.page("GLITCH")
 	book.section("The trip")
-	(
-		book
-		. switch(&"glitch.trip", "Trip", tripping, trip)
-		. back_to(false)
-		. shown(_trip_says)
-		. said("A few of the glitches, building up over some bars; then the world recovers.")
+	book.switch(&"glitch.trip", "Trip", tripping, trip).back_to(false).shown(_trip_says).said(
+		"A few of the glitches, building up over some bars; then the world recovers."
 	)
 	(
 		book
@@ -149,14 +145,13 @@ func god_entries(book: GodBook) -> void:
 		)
 		. stepped(1.0)
 		. back_to(TRIP_BARS)
+		. under()
+		. said("How many bars of the song the trip lasts.")
 	)
 	book.section("Glitches")
 	for kind: int in Kind.size():
-		(
-			book
-			. switch(IDS[kind], NAMES[kind], is_on.bind(kind), turn.bind(kind))
-			. back_to(false)
-			. said(ABOUTS[kind])
+		book.switch(IDS[kind], NAMES[kind], is_on.bind(kind), turn.bind(kind)).back_to(false).said(
+			ABOUTS[kind]
 		)
 		(
 			book
@@ -169,6 +164,7 @@ func god_entries(book: GodBook) -> void:
 				set_strength.bind(kind)
 			)
 			. back_to(AT_FIRST[kind])
+			. under()
 			. shown(_says.bind(kind))
 			. said(ABOUTS[kind])
 		)
@@ -187,7 +183,12 @@ func turn(on: bool, kind: int) -> void:
 		# Switched on in the studio, on purpose, it shows there.
 		fx.from_away = PostFx.away > 0.5
 	_on[kind] = on
-	_wake()
+	if kind == Kind.LOST and not is_going(kind):
+		fx.power = 0.0
+	if anything():
+		_wake()
+	else:
+		_rest()
 
 
 func strength(kind: int) -> float:
@@ -274,7 +275,9 @@ func _recover() -> void:
 	_trip_left = 0.0
 	_tripped = [0.0, 0.0, 0.0, 0.0]
 	if not is_going(Kind.LOST):
-		fx.stop()
+		fx.power = 0.0
+	if not anything():
+		_rest()
 	var room: PartyRoom = game.get("room")
 	if room != null and room.club != null and PostFx.away < 0.5:
 		room.club.fire(RECOVERY_LIGHT)

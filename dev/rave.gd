@@ -67,6 +67,14 @@ extends Node
 ##   crowd's alien with that number is made the star of that spot
 ##   (`StarSpots.put`), standing on it, showing off (or taking it easy, as
 ##   the dice say unless told).
+## - `rave-god=FRAME:ID`: at that frame the entry of the god mode panel with
+##   that id is pressed (`GodMode.press`: a button does its thing, a switch
+##   flips), without the panel being up: `rave-god=60:glitch.frames`.
+##   `rave-god=FRAME:ID=VALUE` sets it to a number (a slider, a choice's
+##   option from 0, a switch with 0 or 1); `rave-god=FRAME:open` (or
+##   `open:GLITCH`) and `rave-god=FRAME:close` put the panel up and away. As
+##   often as you like. (With the panel up, `--input 80:tap=god/ID` clicks an
+##   entry like a pointer: `GodPanel`.)
 ## - `rave-fire=FRAME:NAME`: at that frame the show's light of that name
 ##   fires (`ClubShow.fire`: `blinders`), without waiting for its bar.
 ## - `rave-list`: write every alien's number, seed, height, weight, spot and
@@ -197,11 +205,7 @@ var _off: PackedStringArray = PackedStringArray()
 func _ready() -> void:
 	_game = MAIN.instantiate()
 	add_child(_game)
-	for child: Node in _game.get_children():
-		if child is PartyRoom:
-			_crowd = (child as PartyRoom).crowd
-		elif child is Sandbox:
-			_sandbox = child
+	_adopt()
 	var from: Vector3 = Vector3.INF
 	var to: Vector3 = Vector3.ZERO
 	var up: Vector3 = Vector3.UP
@@ -336,6 +340,12 @@ func _ready() -> void:
 					push_error("rave-slot wants FRAME:GEAR:NAME")
 			"rave-finds":
 				_cues.append([value.to_int(), "rave-finds", "", 0.0])
+			"rave-god":
+				var cue: PackedStringArray = value.split(":", true, 1)
+				if cue.size() == 2:
+					_cues.append([cue[0].to_int(), "rave-god", cue[1], 0.0])
+				else:
+					push_error("rave-god wants FRAME:ID, FRAME:ID=VALUE, FRAME:open or FRAME:close")
 			"rave-cartridges":
 				_cues.append([2, "rave-cartridges", value, 0.0])
 			"rave-rack":
@@ -376,8 +386,39 @@ func _ready() -> void:
 		_camera.make_current()
 
 
+## The game's room and sandbox: the game made here, or the one that took its
+## place (the god mode panel loads another level by building the game again).
+func _adopt() -> void:
+	if not is_instance_valid(_game) or not _game.is_inside_tree():
+		for child: Node in get_children():
+			if child.scene_file_path == MAIN.resource_path:
+				_game = child
+	for child: Node in _game.get_children():
+		if child is PartyRoom:
+			_crowd = (child as PartyRoom).crowd
+		elif child is Sandbox:
+			_sandbox = child
+
+
+## `rave-god`: the god mode panel opened or closed, or one of its entries
+## pressed, or set to a number.
+func _god(what: String) -> void:
+	var god: GodMode = _game.get("god")
+	if what == "close":
+		god.close()
+	elif what == "open" or what.begins_with("open:"):
+		god.open(what.trim_prefix("open").trim_prefix(":"))
+	elif what.contains("="):
+		if not god.set_value(StringName(what.get_slice("=", 0)), what.get_slice("=", 1).to_float()):
+			push_error("rave-god: nothing to set called %s" % what.get_slice("=", 0))
+	elif not god.press(StringName(what)):
+		push_error("rave-god: nothing to press called %s" % what)
+
+
 func _process(_delta: float) -> void:
 	_frame += 1
+	if not is_instance_valid(_game) or not _game.is_inside_tree():
+		_adopt()
 	if _frame == _stop_at:
 		Music.set_playing(false)
 	elif _frame == _play_at:
@@ -411,6 +452,8 @@ func _process(_delta: float) -> void:
 				_crowd.stars.put(alien, cue[4], calm)
 			"rave-fire":
 				(_game.get("room") as PartyRoom).club.fire(StringName(cue[2]))
+			"rave-god":
+				_god(cue[2])
 			"rave-slot":
 				_slam(cue[2], cue[4])
 			"rave-finds":
