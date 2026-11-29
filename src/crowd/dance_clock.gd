@@ -84,9 +84,13 @@ const WHIRL_IDLE: float = 5.0
 const WHIRL_PLAYING: float = 9.0
 const WHIRL_KICK: float = 14.0
 ## A held pose catching up (the god mode's glitch, `hold`): the longest step
-## the bodies' springs take, and the most of them at once.
+## the bodies' springs take, and the most of them at once (a tenth of a
+## second of springs: a body is all but in its new pose, and the frame the
+## beat moves on in costs no more than three frames' worth of bodies). The
+## near bodies snap over this many frames, by turns, for the same reason.
 const POSE_STEP: float = 1.0 / 30.0
-const POSE_STEPS: int = 8
+const POSE_STEPS: int = 3
+const POSE_TURNS: int = 3
 
 static var _shared: DanceClock = null
 
@@ -142,6 +146,8 @@ var steps: int = 0
 ## held, and what was missed, in a few steps, as it moves on.
 var pose_step: float = 0.0
 var pose_steps: int = 1
+## How many frames ago the held beat last moved on (0 in that frame).
+var frames_held: int = 0
 
 var _bars: int = 0
 var _last_phase: float = 0.0
@@ -199,11 +205,13 @@ func _give(delta: float) -> void:
 		_held = 0.0
 		return
 	_held += delta
+	frames_held += 1
 	for ear: int in EARS:
 		_peak[ear] = maxf(_peak[ear], _heard[ear])
 	if _held < hold:
 		pose_step = 0.0
 		return
+	frames_held = 0
 	# The springs catch up what they stood still for, in steps they can take.
 	pose_steps = clampi(ceili(_held / POSE_STEP), 1, POSE_STEPS)
 	pose_step = minf(_held / pose_steps, POSE_STEP)

@@ -704,11 +704,15 @@ func update(delta: float) -> void:
 ## dances' clock holds its beat (`DanceClock.hold`), the body holds its pose
 ## too, and when the beat moves on it snaps to the new one: its springs take
 ## what they missed in a few steps at once. Where it stands and which way it
-## faces go on as ever.
+## faces go on as ever. (The bodies near the camera snap over a few frames,
+## by turns: all of them in one frame would hold that frame back.)
 func _advance_on_steps(delta: float) -> void:
 	var clock: DanceClock = DanceClock.now()
 	_pose_waited = minf(_pose_waited + delta, DanceClock.POSE_STEP * DanceClock.POSE_STEPS)
 	if clock.steps == _pose_step:
+		return
+	var turn: int = recipe.seed % DanceClock.POSE_TURNS
+	if clock.steps == _pose_step + 1 and clock.frames_held < turn:
 		return
 	_pose_step = clock.steps
 	var steps: int = maxi(ceili(_pose_waited / DanceClock.POSE_STEP), 1)

@@ -9,6 +9,7 @@ extends GearCase
 const CROWD_SEED: int = 3
 const GUESTS: int = 24
 const SCRATCH: String = "res://.shots/tests/god_mode"
+const IN_THE_STUDIO: Vector3 = Vector3(0.0, 0.0, 16.6)
 
 
 ## A feature that adds itself to the panel, as any node may: one entry of
@@ -308,6 +309,17 @@ func test_the_sandbox_s_entries_do_what_its_keys_do() -> void:
 	_god.close()
 	check(_god.press(&"fx.crush"), "switched off")
 	check(not _main.deck.is_held(&"crush"), "it is let go of")
+	# From the studio the party's effects are out of reach, but one that was
+	# latched can be switched off from anywhere.
+	check(_god.press(&"fx.lows"), "one latched in the hall")
+	_player.stand(IN_THE_STUDIO)
+	await _frames(3)
+	check(not _god.press(&"fx.highs"), "from the studio no effect is latched")
+	check(_god.says(&"fx.highs").contains("not in here"), "and its row says why")
+	check(_god.press(&"fx.lows"), "but the one that is latched is switched off from in there")
+	check(not _main.deck.is_held(&"lows"), "and let go of")
+	_player.stand(Vector3(0.0, 0.0, 8.0))
+	await _frames(3)
 	# The stage's side, the song, and everything over the picture.
 	check(_god.set_value(&"stage.side", Track.LEFT), "the stage's side")
 	check(Music.switch_waiting(), "is switched on the next bar line, as X")
@@ -356,9 +368,9 @@ func test_a_slider_turns_a_tuned_number_and_goes_back_to_its_default() -> void:
 	check(Player.JUMP_SPEED > default, "which is more than it was")
 	eq(Tunables.tuned(), 1, "one number is tuned")
 	check(entry.is_changed(), "and marked")
-	eq(_god.says(&"tune.count"), "Not their defaults: 1 numbers", "the page counts them")
+	eq(_god.says(&"tune.count"), "Not their defaults: 1 number", "the page counts them")
 	# Kept: written as the tuning file writes it.
-	_god.tuning.keep_path = SCRATCH.path_join("kept.ini")
+	_god.tuning.keep_path = SCRATCH.path_join("kept-%d.ini" % OS.get_process_id())
 	check(_god.press(&"tune.keep"), "keep them")
 	var kept: String = FileAccess.get_file_as_string(_god.tuning.keep_path)
 	check(kept.contains("[Player]"), "the file has its group")
@@ -391,6 +403,39 @@ func test_a_slider_turns_a_tuned_number_and_goes_back_to_its_default() -> void:
 	_end()
 	await _frames(2)
 	near(Player.JUMP_SPEED, default, 0.0001, "the game gone, the number is the code's again")
+
+
+func test_the_sliders_and_the_tuning_file_live_together() -> void:
+	var default: float = Player.JUMP_SPEED
+	# (A file of this process's own: the test may run several times side by side.)
+	var file: String = "tuning-%d.ini" % OS.get_process_id()
+	var path: String = _write(file, "[Player]\nJUMP_SPEED = 8\n")
+	var tuner: Tuner = Tuner.wanted(PackedStringArray(["--tune=" + path]))
+	await _start()
+	tuner.join(_main)
+	near(Player.JUMP_SPEED, 8.0, 0.0001, "with --tune the file's number is the game's")
+	# A slider speaks after the file: its number holds while the file is not saved.
+	check(_god.set_value(&"tune.Player.JUMP_SPEED", 9.0), "a slider moves the same number")
+	near(Player.JUMP_SPEED, 9.0, 0.0001, "and it is the game's")
+	eq(tuner.look(), -1, "the file, looked at again unchanged, is not applied")
+	near(Player.JUMP_SPEED, 9.0, 0.0001, "so it does not fight the slider")
+	# The file, saved again, speaks last.
+	_write(file, "[Player]\nJUMP_SPEED = 7\n")
+	check(tuner.look() >= 1, "saved again, the file is applied")
+	near(Player.JUMP_SPEED, 7.0, 0.0001, "and every number is as it says")
+	near(float(_god.value(&"tune.Player.JUMP_SPEED")), 7.0, 0.0001, "the slider shows it")
+	# All as it was: the numbers the game started with are the file's.
+	check(_god.set_value(&"tune.Player.JUMP_SPEED", 9.0), "the slider again")
+	_god.all_as_it_was()
+	near(Player.JUMP_SPEED, 7.0, 0.0001, "all as it was is as the file has it")
+	# Back to default on the slider itself is the code's default.
+	check(_god.book.find(&"tune.Player.JUMP_SPEED").reset(), "back to default on the slider")
+	near(Player.JUMP_SPEED, default, 0.0001, "is the code's number")
+	check(tuner.look(true) >= 1, "until the file is read again (F5)")
+	near(Player.JUMP_SPEED, 7.0, 0.0001, "which sets what it says")
+	_end()
+	await _frames(2)
+	near(Player.JUMP_SPEED, default, 0.0001, "the game gone, the tuner has put every number back")
 
 
 func test_the_toys_are_switched_on_and_back() -> void:
@@ -436,11 +481,15 @@ func test_the_toys_are_switched_on_and_back() -> void:
 	# The world's speed: the song stays.
 	check(_god.set_value(&"world.speed", 0.5), "the world at half speed")
 	near(Engine.time_scale, 0.5, 0.001, "time is slower")
+	# A bar of the song, from one bar line to the next, by the clock on the wall.
+	var bar: Array[int] = [Music.bar_count]
+	var next_bar: Callable = func() -> bool: return Music.bar_count > bar[0]
+	check(await _until(next_bar), "the song plays on")
 	var began: int = Time.get_ticks_msec()
-	var bar: int = Music.bar_count
-	check(await _until(func() -> bool: return Music.bar_count > bar + 1), "the song plays on")
-	var bars: float = (Time.get_ticks_msec() - began) / 1000.0 * Music.song.tempo / 240.0
-	check(bars < 3.0, "at its own speed (a bar and a bit took %.1f bars of time)" % bars)
+	bar[0] = Music.bar_count
+	check(await _until(next_bar), "and on")
+	var took: float = (Time.get_ticks_msec() - began) / 1000.0 * Music.song.tempo / 240.0
+	check(took < 1.5, "at its own speed (a bar took %.2f bars of time)" % took)
 	check(_god.book.find(&"world.speed").reset(), "back to default")
 	near(Engine.time_scale, 1.0, 0.001, "time is as it was")
 	# What a frame costs, and the tricks that keep it short.
@@ -596,6 +645,15 @@ func _end() -> void:
 	ClubLook.reset()
 	Engine.time_scale = 1.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _write(file: String, text: String) -> String:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SCRATCH))
+	var path: String = SCRATCH.path_join(file)
+	var out: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	out.store_string(text)
+	out.close()
+	return path
 
 
 ## A mouse button on something of the panel, by its id (`GodPanel`).

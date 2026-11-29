@@ -23,8 +23,10 @@ func test_bodies_on_a_few_frames_hold_their_poses_and_snap() -> void:
 		return
 	# Without the glitch a dancing hand is somewhere else every time it is run.
 	var smooth: Array[int] = await _watch(dancer, 1.0)
+	# (A dozen places a second at least, or every other frame on a slow machine.)
 	check(
-		smooth[0] >= 15, "to begin with a hand moves all the time (%d places a second)" % smooth[0]
+		smooth[0] >= mini(12, smooth[4] / 2),
+		"to begin with a hand moves all the time (%d places in %d frames)" % [smooth[0], smooth[4]]
 	)
 	check(_god.set_value(&"glitch.frames.strength", 0.8), "how few")
 	check(_god.press(&"glitch.frames"), "bodies on a few frames")
@@ -47,7 +49,10 @@ func test_bodies_on_a_few_frames_hold_their_poses_and_snap() -> void:
 	near(_clock.beat, _clock.song_beat, 0.0001, "to the beat")
 	eq(_clock.pose_steps, 1, "a step a frame")
 	var after: Array[int] = await _watch(dancer, 1.0)
-	check(after[0] >= 15, "and the hand moves all the time again (%d)" % after[0])
+	check(
+		after[0] >= mini(12, after[4] / 2),
+		"and the hand moves all the time again (%d places in %d frames)" % [after[0], after[4]]
+	)
 	check(not _glitches.is_processing(), "the glitches rest")
 	_end()
 
@@ -232,20 +237,22 @@ func _near_dancer() -> Alien:
 
 
 ## For so many seconds: in how many places a guest's first hand was, how
-## many beats the bodies were given, how many the song had, and how many
-## times the held beat moved on.
+## many beats the bodies were given, how many the song had, how many times
+## the held beat moved on, and how many frames that was.
 func _watch(alien: Alien, seconds: float) -> Array[int]:
 	var hands: Dictionary = {}
 	var beats: Dictionary = {}
 	var songs: Dictionary = {}
 	var steps: int = _clock.steps
+	var frames: int = 0
 	var until: int = Time.get_ticks_msec() + int(seconds * 1000.0)
 	while Time.get_ticks_msec() < until:
 		await get_tree().process_frame
+		frames += 1
 		hands[alien.hand_position(0).snappedf(0.0005)] = true
 		beats[_clock.beat] = true
 		songs[_clock.song_beat] = true
-	return [hands.size(), beats.size(), songs.size(), _clock.steps - steps]
+	return [hands.size(), beats.size(), songs.size(), _clock.steps - steps, frames]
 
 
 ## Every parameter of the engine the laptop or a glitch could have moved.

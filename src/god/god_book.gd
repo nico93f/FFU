@@ -213,13 +213,13 @@ func changed(on: Page = null) -> int:
 	return count
 
 
-## Every switch, slider and choice back to its default: "all as it was".
-## How many were changed.
+## Every switch, slider and choice back to its default: "all as it was"
+## (but those set apart, `GodEntry.apart`). How many were changed.
 func restore() -> int:
 	var count: int = 0
 	for one: Page in pages:
 		for entry: GodEntry in one.entries:
-			if entry.reset():
+			if not entry.set_apart and entry.reset():
 				count += 1
 	for one: Page in pages:
 		for entry: GodEntry in one.entries:

@@ -97,10 +97,15 @@ var _dice: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _init(of: Node) -> void:
 	game = of
-	_dice.seed = 5
 	add_to_group(GodBook.GROUP)
 	fx = GlitchFx.new()
 	add_child(fx)
+	# A run that is being looked at has the same fits every time.
+	if DevCapture.active or DisplayServer.get_name() == "headless":
+		_dice.seed = 5
+		fx.seed_dice(12)
+	else:
+		_dice.randomize()
 	delays = Engine.get_write_movie_path().is_empty() and DisplayServer.get_name() != "headless"
 
 

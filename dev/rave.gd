@@ -803,6 +803,7 @@ func _measure_frame() -> void:
 			% ((_game.get("studio") as Studio).pot.lights.cost_usec / 1000.0)
 		),
 		"gravity: %.2f%s" % [Gravity.level, " (lift-off)" if Liftoff.up else ""],
+		_god_line(),
 		"draw calls: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		"objects drawn: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		"triangles: %d" % Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
@@ -835,6 +836,25 @@ func _measure_frame() -> void:
 	_spent = 0
 	_spent_physics = 0
 	_since = now
+
+
+## What the god mode panel's script took a frame since the last line (its
+## frames and its drawing), and how often it was drawn.
+func _god_line() -> String:
+	var god: GodMode = _game.get("god")
+	var panel: GodPanel = god.panel
+	var said: String = (
+		"the god mode panel: %s, %.3f ms a frame, drawn in %d frames of %d"
+		% [
+			"up" if god.is_open() else "shut",
+			panel.spent_usec / 1000.0 / _frames,
+			panel.draws,
+			_frames
+		]
+	)
+	panel.spent_usec = 0
+	panel.draws = 0
+	return said
 
 
 func _cartridge_line() -> String:

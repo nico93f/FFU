@@ -257,7 +257,7 @@ func god_entries(book: GodBook) -> void:
 			. keyed(keys_of(effect))
 			. held(_hold_from_panel.bind(effect))
 			. back_to(false)
-			. when(why_not)
+			. when(_why_not_latch.bind(effect))
 			. said(ABOUTS[index])
 		)
 
@@ -293,6 +293,12 @@ func why_not() -> String:
 	if player != null and _out_of_reach():
 		return "the laptop's effects are the party's: not in here"
 	return ""
+
+
+## Why an effect's switch cannot be flipped from here. One that is latched
+## can always be switched off, wherever the player has walked to since.
+func _why_not_latch(effect: StringName) -> String:
+	return "" if is_latched(effect) else why_not()
 
 
 func _hold_from_panel(down: bool, effect: StringName) -> void:

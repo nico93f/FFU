@@ -21,12 +21,13 @@ extends RefCounted
 ## - `held(callable)`: a switch that can also be held down for a moment: a
 ##   function of whether it is held.
 ## - `called(verb)`: the word on a button ("DROP").
-## - `stepped(by)` and `whole()`: a slider's step, and whole numbers.
+## - `stepped(by)`: a slider's step (1.0 for whole numbers).
 ## - `back_to(value)`: what "back to default" gives it (otherwise what it was
-##   when the panel was first built); `back_by(callable)` does it another way.
+##   when the book was made, as the game started).
 ## - `stays()`: neither "back to default" nor "all as it was" touch it.
-## - `marked(callable)`: whether it counts as changed, when comparing it with
-##   its default does not say.
+## - `apart()`: "back to default" works on it, but "all as it was" leaves it
+##   to whoever made it (the tuned numbers: what they were as the game
+##   started is the tuning file's say, not their defaults).
 ## - `after(callable)`: called once a change is over (the slider let go of,
 ##   the keys still for a moment): for what is too heavy to do on every step
 ##   of a drag (making the crowd again).
@@ -55,6 +56,7 @@ var step: float = 0.0
 var options: PackedStringArray = PackedStringArray()
 var pinned: bool = false
 var kept: bool = false
+var set_apart: bool = false
 var indented: bool = false
 ## What "back to default" gives it; null until the book has read it.
 var first: Variant = null
@@ -64,8 +66,6 @@ var _write: Callable = Callable()
 var _shown: Callable = Callable()
 var _when: Callable = Callable()
 var _held: Callable = Callable()
-var _back: Callable = Callable()
-var _marked: Callable = Callable()
 var _after: Callable = Callable()
 ## Something was set since the last `settle`.
 var _unsettled: bool = false
@@ -127,18 +127,8 @@ func stepped(by: float) -> GodEntry:
 	return self
 
 
-func whole() -> GodEntry:
-	step = 1.0
-	return self
-
-
 func back_to(value: Variant) -> GodEntry:
 	first = value
-	return self
-
-
-func back_by(how: Callable) -> GodEntry:
-	_back = how
 	return self
 
 
@@ -147,8 +137,8 @@ func stays() -> GodEntry:
 	return self
 
 
-func marked(is_changed: Callable) -> GodEntry:
-	_marked = is_changed
+func apart() -> GodEntry:
+	set_apart = true
 	return self
 
 
@@ -274,8 +264,6 @@ func is_held() -> bool:
 func is_changed() -> bool:
 	if kept or kind == Kind.BUTTON or kind == Kind.INFO:
 		return false
-	if _marked.is_valid():
-		return _marked.call()
 	if first == null:
 		return false
 	var value: Variant = now()
@@ -292,11 +280,7 @@ func reset() -> bool:
 		hold(false)
 	if not is_changed():
 		return false
-	if _back.is_valid():
-		_back.call()
-		_unsettled = true
-		return true
-	return first != null and set_to(first)
+	return set_to(first)
 
 
 ## The change is over (see `after`): what was waiting for that is done now.

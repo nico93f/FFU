@@ -33,7 +33,7 @@ extends Node3D
 ##   bass line, chords and something on top, that play well together.
 ## - Q and Z, held, are the glitch and the filter: since the laptop they are
 ##   held by the `Deck` (`main.deck`), with the number keys for the rest of
-##   its effects. Their hints are still written here.
+##   its effects.
 ## - `Controls.PUT_BACK` (H): everything is back where it started, the
 ##   guests on their spots and the ones dropped in gone, and gravity is
 ##   normal.

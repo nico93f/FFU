@@ -59,6 +59,8 @@ const KNOB_SPEED: float = 16.0
 const SHAKE: float = 0.3
 const SETTLE_AFTER: float = 0.35
 const WHEEL_ROWS: int = 3
+## How often what is changed from its default is counted, in seconds.
+const TALLY_EVERY: float = 0.3
 ## The keys the panel takes while it is up (`key`).
 const OURS: Array[Key] = [
 	KEY_UP,
@@ -81,6 +83,9 @@ const OURS: Array[Key] = [
 var book: GodBook
 ## Whether it is up.
 var showing: bool = false
+## The room left under it: more where something else stands in that corner
+## (the tuner's line, with `--tune`).
+var below: float = BELOW
 ## Which page it shows, which row is chosen, and what is being looked for
 ## (and whether the keys are typing it).
 var page: int = 0
@@ -91,10 +96,18 @@ var typing: bool = false
 ## the first of them in sight.
 var rows: Array[Row] = []
 var scroll: int = 0
-## 0 away to 1 there, seconds it has been up, and the kick, eased.
+## 0 away to 1 there, and seconds it has been up.
 var there: float = 0.0
 var clock: float = 0.0
-var beat: float = 0.0
+## How many entries are not their defaults: in all, on each page, and in
+## each section of this page (with how many entries it has): `_tally`.
+var tally_all: int = 0
+var tally_pages: PackedInt32Array = PackedInt32Array()
+var tally_sections: Dictionary[String, Vector2i] = {}
+## For measuring: the microseconds its script has taken (its frames and its
+## drawing), and how many times it was drawn. Whoever measures sets them to 0.
+var spent_usec: int = 0
+var draws: int = 0
 ## The slider being dragged, or null.
 var dragging: GodEntry = null
 ## By entry id: the glow of a press (1 falling to 0; a choice's is below 0
@@ -112,6 +125,12 @@ var _unsettled: GodEntry = null
 var _settle_in: float = 0.0
 ## How high the panel is now (it grows and shrinks to its page).
 var _high: float = 0.0
+## What it showed when it was last drawn (a hash), and when it next counts
+## what is changed.
+var _seen: int = 0
+var _tallied: int = 0
+var _tally_in: float = 0.0
+var _pulse: Pulse = Pulse.new()
 
 
 ## A row of the list: an entry, or a section's heading.
@@ -121,6 +140,30 @@ class Row:
 	var heading: String = ""
 	## A heading of what was found, which cannot be folded.
 	var fixed: bool = false
+
+
+## The mark beside the title: a dot in a ring that beats with the kick. The
+## one part of the panel that is drawn again every frame.
+class Pulse:
+	extends Control
+	var beat: float = 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		position = Vector2(GodPanel.PAD + 10.0, GodPanel.HEAD / 2.0 + 1.0)
+
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, 4.0, GodLook.ACCENT)
+		draw_arc(
+			Vector2.ZERO,
+			7.0 + beat * 4.0,
+			0.0,
+			TAU,
+			24,
+			Color(GodLook.ACCENT, 0.35 + 0.5 * beat),
+			1.5,
+			true
+		)
 
 
 func _init(of: GodBook) -> void:
@@ -133,6 +176,7 @@ func _init(of: GodBook) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	add_to_group(CAPTURE_GROUP)
+	add_child(_pulse)
 
 
 func _ready() -> void:
@@ -140,6 +184,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var began: int = Time.get_ticks_usec()
 	# By the clock on the wall: the world's speed is one of its sliders.
 	var real: float = delta / maxf(Engine.time_scale, 0.01)
 	there = move_toward(there, 1.0 if showing else 0.0, real * APPEAR)
@@ -147,8 +192,19 @@ func _process(delta: float) -> void:
 	if not visible:
 		set_process(false)
 		return
+	_work(real)
+	spent_usec += Time.get_ticks_usec() - began
+
+
+## A frame of it while it is up: its little motions, what is settled, how
+## high it is, and whether it is to be drawn again.
+func _work(real: float) -> void:
 	clock += real
-	beat = lerpf(beat, Music.level(&"kick"), 1.0 - exp(-18.0 * real))
+	_pulse.beat = lerpf(_pulse.beat, Music.level(&"kick"), 1.0 - exp(-18.0 * real))
+	_pulse.queue_redraw()
+	# Whatever moves by itself has it drawn again every frame; otherwise it
+	# is drawn again only when what it shows has changed (`_state`).
+	var moving: bool = there < 1.0 or refused > 0.0 or not flash.is_empty() or typing
 	refused = maxf(refused - real, 0.0)
 	for id: StringName in flash.keys():
 		flash[id] = move_toward(flash[id], 0.0, real / FLASH)
@@ -161,19 +217,64 @@ func _process(delta: float) -> void:
 			_unsettled = null
 			_stale = true
 	_refresh()
-	for row: Row in rows:
-		if row.entry != null and row.entry.kind == GodEntry.Kind.SWITCH:
-			var goal: float = 1.0 if row.entry.now() else 0.0
-			var at: float = knobs.get(row.entry.id, goal)
-			knobs[row.entry.id] = lerpf(at, goal, 1.0 - exp(-KNOB_SPEED * real))
+	_tally_in -= real
+	if _tally_in <= 0.0:
+		_tally()
+	var state: Array = [chosen, scroll, page, finding, size.y, tally_all, dragging != null]
+	for index: int in range(scroll, mini(scroll + fits(), rows.size())):
+		var entry: GodEntry = rows[index].entry
+		if entry == null:
+			continue
+		state.append(entry.now())
+		state.append(entry.text())
+		state.append(entry.blocked())
+		state.append(entry.is_held())
+		if entry.kind == GodEntry.Kind.SWITCH:
+			var goal: float = 1.0 if entry.now() else 0.0
+			var at: float = knobs.get(entry.id, goal)
+			at = lerpf(at, goal, 1.0 - exp(-KNOB_SPEED * real))
+			knobs[entry.id] = goal if absf(at - goal) < 0.01 else at
+			moving = moving or at != goal
+	var high: float = _high
 	_fit(real)
 	modulate.a = 1.0 - pow(1.0 - there, 3.0)
-	queue_redraw()
+	var seen: int = state.hash()
+	if moving or seen != _seen or high != _high:
+		_seen = seen
+		queue_redraw()
 
 
 func _draw() -> void:
+	var began: int = Time.get_ticks_usec()
 	_refresh()
 	GodPainter.paint(self)
+	spent_usec += Time.get_ticks_usec() - began
+	draws += 1
+
+
+## How much is changed from its default, counted a few times a second (it
+## asks every entry of the book): on every page, on each, and in each
+## section of this one, with how many entries the section has.
+func _tally() -> void:
+	_tally_in = TALLY_EVERY
+	tally_pages.resize(book.pages.size())
+	tally_all = 0
+	for index: int in book.pages.size():
+		tally_pages[index] = book.changed(book.pages[index])
+		tally_all += tally_pages[index]
+	tally_sections.clear()
+	if page >= book.pages.size() or not finding.is_empty():
+		return
+	for entry: GodEntry in book.pages[page].entries:
+		var count: Vector2i = tally_sections.get(entry.section, Vector2i.ZERO)
+		count.x += 1
+		count.y += 1 if entry.is_changed() else 0
+		tally_sections[entry.section] = count
+	# Drawn again if the count is another.
+	var tallied: int = [tally_pages, tally_sections].hash()
+	if tallied != _tallied:
+		_tallied = tallied
+		queue_redraw()
 
 
 # --- what `GodMode` asks ---
@@ -348,7 +449,7 @@ func point_of(what: String) -> Vector2:
 ## How many rows are in sight: as many as the page has, between the fewest
 ## the panel shows and the most the screen has room for.
 func fits() -> int:
-	var room: float = get_parent_area_size().y - MARGIN - BELOW - (HEAD + TABS + FOOT + 8.0)
+	var room: float = get_parent_area_size().y - MARGIN - below - (HEAD + TABS + FOOT + 8.0)
 	return clampi(rows.size(), ROWS_LEAST, maxi(floori(room / ROW), ROWS_LEAST))
 
 
@@ -428,6 +529,8 @@ func _refresh() -> void:
 	if not _stale:
 		return
 	_stale = false
+	_tally_in = 0.0
+	queue_redraw()
 	rows.clear()
 	if page >= book.pages.size():
 		return
@@ -514,6 +617,7 @@ func _nudge(direction: int, big: bool) -> void:
 		_refuse(entry)
 		return
 	flash[entry.id] = float(direction)
+	_tally_in = 0.0
 	_settle_later(entry)
 
 

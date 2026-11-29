@@ -44,6 +44,8 @@ var _remake: bool = false
 ## Something here set a number: they are put back when the game goes.
 var _touched: bool = false
 var _kept_msec: int = -100000
+## `Tunables`' groups by the name of their section, once the page is filled.
+var _groups: Dictionary[String, Tunables.Group] = {}
 
 
 func _init(of: Node) -> void:
@@ -54,7 +56,7 @@ func _init(of: Node) -> void:
 
 
 func _exit_tree() -> void:
-	if _touched and GodMode.carried.is_empty() and not _has_tuner():
+	if _touched and GodMode.carried.is_empty() and _tuner() == null:
 		Tunables.reset()
 
 
@@ -90,6 +92,20 @@ func reset_all() -> void:
 	var report: Tunables.Report = Tunables.apply("")
 	_remake = _remake or report.remake
 	settle()
+
+
+## The numbers as they were when the game started ("all as it was"): what
+## the tuning file says, with `--tune`; the code's defaults without. Only if
+## something here changed one.
+func as_started() -> void:
+	if not _touched:
+		return
+	_touched = false
+	var tuner: Tuner = _tuner()
+	if tuner != null:
+		tuner.look(true)
+	else:
+		reset_all()
 
 
 ## Write every number that is not its default to the tuning file
@@ -150,6 +166,7 @@ func _fill(book: GodBook) -> void:
 	)
 	var notes: Dictionary = _notes()
 	for group: Tunables.Group in Tunables.groups():
+		_groups[group.section] = group
 		book.section(group.section, true, group.about)
 		for called: StringName in group.names:
 			_add(book, group, called, notes.get("%s.%s" % [group.section, called], group.about))
@@ -179,12 +196,18 @@ func _add(book: GodBook, group: Tunables.Group, called: StringName, about: Strin
 			_part.bind(group.section, String(called), part),
 			_set_part.bind(group.section, String(called), part)
 		)
-		entry.back_to(float(parts[part])).after(settle).said(about)
+		entry.back_to(float(parts[part])).after(settle).said(about).apart()
 		if whole:
 			entry.stepped(1.0)
 
 
+## A part of a number as it is now. A class's own numbers are read where
+## the code has them: the panel asks for every one in sight every frame, and
+## `Tunables` looks one up by its name.
 func _part(section: String, called: String, part: int) -> float:
+	var group: Tunables.Group = _groups.get(section)
+	if group != null and group.kind == Tunables.Kind.NUMBERS:
+		return float(_parts(group.code.get(called))[part])
 	return float(_parts(Tunables.value(section, called))[part])
 
 
@@ -211,18 +234,20 @@ func _crowd_again() -> void:
 
 
 func _count_says() -> String:
-	return "%d numbers" % Tunables.tuned()
+	var count: int = Tunables.tuned()
+	return "%d number%s" % [count, "" if count == 1 else "s"]
 
 
 func _keep_says() -> String:
 	return "written" if Time.get_ticks_msec() - _kept_msec < 3000 else ""
 
 
-func _has_tuner() -> bool:
+## The game's `Tuner` (it has one with `--tune`), or null.
+func _tuner() -> Tuner:
 	for child: Node in game.get_children():
 		if child is Tuner:
-			return true
-	return false
+			return child
+	return null
 
 
 ## The numbers a value is made of, in order.

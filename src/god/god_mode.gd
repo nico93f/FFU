@@ -40,6 +40,8 @@ const CONTENTS: Array[Array] = [
 	["TUNE", "The numbers tuned by taste (docs/desk-mode.md).", []],
 ]
 const ALL_BACK: StringName = &"god.all_back"
+## The room the tuner's line takes over the frame rate (`Tuner`).
+const TUNER_LINE: float = 40.0
 
 ## What a game about to take this one's place (`load_level`) is handed: the
 ## page the panel was on, and that the numbers tuned stay as they are.
@@ -82,6 +84,10 @@ func _ready() -> void:
 		if (node == game or game.is_ancestor_of(node)) and node.has_method(GodBook.ASKED):
 			node.call(GodBook.ASKED, book)
 	panel = GodPanel.new(book)
+	# With `--tune` the tuner's line stands in the bottom right corner too.
+	for child: Node in game.get_children():
+		if child is Tuner:
+			panel.below = GodPanel.BELOW + TUNER_LINE
 	var hud: Hud = game.get("hud")
 	if hud != null:
 		hud.add_child(panel)
@@ -229,11 +235,13 @@ func says(id: StringName) -> String:
 
 ## Everything the panel changed back as it was when the game started: every
 ## switch, slider and choice at its default (the glitches and the toys off,
-## the effects let go of, the numbers tuned back, the crowd made again if
-## that takes it), and then what H does (`Sandbox.put_back`). How many
-## entries were changed.
+## the effects let go of), the numbers tuned by its sliders as they started
+## (the tuning file's with `--tune`, the code's without; the crowd made
+## again if that takes it), and then what H does (`Sandbox.put_back`). How
+## many entries were changed.
 func all_as_it_was() -> int:
 	var count: int = book.restore()
+	tuning.as_started()
 	var sandbox: Sandbox = game.get("sandbox")
 	if sandbox != null:
 		sandbox.put_back()

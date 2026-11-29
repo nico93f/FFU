@@ -22,7 +22,7 @@ static func paint(panel: GodPanel) -> void:
 	var plate: Rect2 = Rect2(Vector2.ZERO, panel.size)
 	Gear.fill(panel, plate.grow(2.0).grow_individual(0.0, -4.0, 0.0, 4.0), GodLook.SHADOW, 16)
 	Gear.fill(panel, plate, GodLook.PLATE, GodLook.RADIUS)
-	Gear.outline(panel, plate, Color(GodLook.ACCENT, 0.2 + 0.25 * panel.beat), GodLook.RADIUS, 1)
+	Gear.outline(panel, plate, Color(GodLook.ACCENT, 0.3), GodLook.RADIUS, 1)
 	_head(panel)
 	if panel.typing or not panel.finding.is_empty():
 		_finding(panel)
@@ -44,22 +44,10 @@ static func paint(panel: GodPanel) -> void:
 	_foot(panel)
 
 
-## The title, a ring that beats with the kick, how much is changed and the
-## key that closes it.
+## The title (the mark beside it, which beats with the kick, is the panel's
+## `Pulse`), how much is changed and the key that closes it.
 static func _head(panel: GodPanel) -> void:
 	var high: float = GodPanel.HEAD + 2.0
-	var middle: Vector2 = Vector2(GodPanel.PAD + 10.0, high / 2.0)
-	panel.draw_circle(middle, 4.0, GodLook.ACCENT)
-	panel.draw_arc(
-		middle,
-		7.0 + panel.beat * 4.0,
-		0.0,
-		TAU,
-		24,
-		Color(GodLook.ACCENT, 0.35 + 0.5 * panel.beat),
-		1.5,
-		true
-	)
 	Gear.text(
 		panel,
 		Rect2(GodPanel.PAD + 26.0, 0.0, 170.0, high),
@@ -80,7 +68,7 @@ static func _head(panel: GodPanel) -> void:
 	right -= GodLook.width("close", GodLook.SMALL_SIZE) + 6.0
 	var key: String = GodEntry.key_of(Controls.GOD_MODE)
 	right -= GodLook.chip(panel, Vector2(right, high / 2.0), key, 1.0) + 12.0
-	var changed: int = panel.book.changed()
+	var changed: int = panel.tally_all
 	if changed > 0:
 		Gear.text(
 			panel,
@@ -102,7 +90,7 @@ static func _tabs(panel: GodPanel) -> void:
 		else:
 			Gear.fill(panel, rect, Color(1.0, 1.0, 1.0, 0.06), 6)
 			Gear.text(panel, rect, one.name, GodLook.SMALL_SIZE + 1, Color(1.0, 1.0, 1.0, 0.72))
-		if panel.book.changed(one) > 0:
+		if index < panel.tally_pages.size() and panel.tally_pages[index] > 0:
 			panel.draw_circle(rect.position + Vector2(rect.size.x - 5.0, 5.0), 2.5, GodLook.CHANGED)
 
 
@@ -150,12 +138,9 @@ static func _heading(panel: GodPanel, row: GodPanel.Row, rect: Rect2, chosen: bo
 	)
 	if row.fixed:
 		return
-	var entries: Array[GodEntry] = panel.book.entries_in(panel.book.pages[panel.page], row.heading)
-	var changed: int = 0
-	for entry: GodEntry in entries:
-		if entry.is_changed():
-			changed += 1
-	var said: String = "%d" % entries.size() if folded else ""
+	var count: Vector2i = panel.tally_sections.get(row.heading, Vector2i.ZERO)
+	var changed: int = count.y
+	var said: String = "%d" % count.x if folded else ""
 	if changed > 0:
 		said = "%d changed" % changed
 	Gear.text(

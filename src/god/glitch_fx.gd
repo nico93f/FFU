@@ -76,7 +76,7 @@ var _shown: Dictionary[StringName, float] = {}
 func _init() -> void:
 	layer = LAYER
 	_material.shader = SHADER
-	_dice.seed = 12
+	_dice.randomize()
 	# A fresh copy of the screen, so that this pass sees the passes under it.
 	var copy: BackBufferCopy = BackBufferCopy.new()
 	copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -113,6 +113,11 @@ func _process(delta: float) -> void:
 		stop()
 		return
 	_show()
+
+
+## The same fits every time (a run that is being looked at), from that seed.
+func seed_dice(from: int) -> void:
+	_dice.seed = from
 
 
 ## Whether it may show now: switched on, the picture not held steady over an
