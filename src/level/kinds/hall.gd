@@ -77,9 +77,11 @@ func _shell(roofed: bool) -> void:
 	var deep: float = PartyRoom.GROUND_DEPTH
 	var width: float = size.x + wall * 2.0
 	var depth: float = size.z + wall * 2.0
-	add_part(
+	var ground: Node3D = add_part(
 		Shapes.solid_box(Vector3(width, deep, depth), ground_paint), Vector3(0.0, -deep / 2.0, 0.0)
 	)
+	# In the editor a click on the floor is not the hall: its walls are.
+	ground.set_meta(UNCLICKABLE, true)
 	if roofed:
 		var ceiling: Node3D = Shapes.solid_box(Vector3(width, wall, depth), paint)
 		add_part(ceiling, Vector3(0.0, size.y + wall / 2.0, 0.0))

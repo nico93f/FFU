@@ -35,6 +35,9 @@ const GHOST: Color = Color(0.3, 0.9, 1.0, 0.35)
 const WORDS: float = 0.011
 ## How often a piece in the editor looks whether it was changed (frames).
 const LOOKS_EVERY: int = 8
+## A part with this meta (or whose parent has it) is not what a click in
+## the editor's 3D view finds: the hall's floor, which everything stands on.
+const UNCLICKABLE: StringName = &"level_kit_unclickable"
 ## What a piece dropped onto another piece says (the editor puts a scene
 ## dragged into the view under whatever is selected).
 const INSIDE_ANOTHER: String = (
@@ -121,6 +124,7 @@ func build(into: PartyRoom) -> void:
 func sketch() -> void:
 	_clear()
 	_sketch()
+	_own_the_sketch()
 
 
 ## What the game should know of it: add to `facts`.
@@ -138,10 +142,10 @@ func check(facts: LevelFacts) -> PackedStringArray:
 func fold_scale() -> void:
 	if scale.is_equal_approx(Vector3.ONE):
 		return
-	_scaled(scale)
-	var turn: Basis = basis.orthonormalized()
-	basis = turn
-	scale = Vector3.ONE
+	# Dragged through nothing, the scale tool mirrors a piece: its size is
+	# never less than nothing, and a piece is only ever turned.
+	_scaled(scale.abs())
+	basis = Level.turned(Level.turn_of(basis.orthonormalized()))
 
 
 ## Put it on its level's grid (`LevelScene.snap`, `snap_turn`): its place
@@ -262,6 +266,27 @@ func _scaled(_by: Vector3) -> void:
 
 func _in_editor() -> bool:
 	return sketching or Engine.is_editor_hint()
+
+
+## In the editor, what it is drawn with is its own (each mesh's and word's
+## owner is the piece), so that a click on any of it in the 3D view selects
+## the piece: Godot's editor picks only nodes that have an owner (it makes no
+## gizmo for the others, and a gizmo is what a click finds), and then selects
+## the nearest of their owners that belongs to the scene. Owned by the piece
+## and not by the scene, they are neither saved with the scene nor listed in
+## its tree; and they are internal, so a duplicate of the piece (Ctrl+D) does
+## not copy them. Not while the piece is itself the scene that is open (one
+## of the shelf's): that would save them into it.
+func _own_the_sketch() -> void:
+	if not _in_editor() or _parts == null:
+		return
+	if Engine.is_editor_hint() and is_inside_tree() and get_tree().edited_scene_root == self:
+		return
+	for shape: Node in _parts.find_children("*", "GeometryInstance3D", true, false):
+		if shape.has_meta(UNCLICKABLE) or shape.get_parent().has_meta(UNCLICKABLE):
+			continue
+		shape.owner = self
+		(shape as Node3D).update_gizmos()
 
 
 func _clear() -> void:

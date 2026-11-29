@@ -23,8 +23,11 @@ extends RefCounted
 ##
 ## Everything is in the level's own space: metres, y up.
 
-## How big a square of the grid of floors is, in metres.
+## How big a square of the grid of floors is, in metres; and the most squares
+## it has (raised floors far apart, one dragged a kilometre off in Godot's
+## editor, make its squares bigger instead).
 const CELL: float = 1.0
+const MOST_CELLS: int = 40000
 ## The sorts of raised floor.
 const BOX: int = 0
 const RAMP: int = 1
@@ -130,6 +133,7 @@ var _bounds: Array[Rect2] = []
 ## The grid: where it starts, how many squares across and along, and for
 ## each square where its floors start in `_items` and how many there are.
 var _origin: Vector2 = Vector2.ZERO
+var _cell: float = CELL
 var _across: int = 0
 var _along: int = 0
 var _first: PackedInt32Array = PackedInt32Array()
@@ -167,8 +171,8 @@ static func from(
 
 ## How high the floor is at (x, z).
 func ground(x: float, z: float) -> float:
-	var column: int = floori((x - _origin.x) / CELL)
-	var row: int = floori((z - _origin.y) / CELL)
+	var column: int = floori((x - _origin.x) / _cell)
+	var row: int = floori((z - _origin.y) / _cell)
 	if column < 0 or row < 0 or column >= _across or row >= _along:
 		return 0.0
 	var cell: int = row * _across + column
@@ -409,22 +413,28 @@ func _file_floors() -> void:
 	_items.clear()
 	_across = 0
 	_along = 0
-	if _bounds.is_empty():
-		return
-	var all: Rect2 = _bounds[0]
+	# A floor that is nowhere (a piece squashed to nothing in the editor) is
+	# never stood on.
+	var all: Rect2 = Rect2(Vector2.INF, Vector2.ZERO)
 	for bound: Rect2 in _bounds:
-		all = all.merge(bound)
+		if bound.is_finite():
+			all = bound if not all.is_finite() else all.merge(bound)
+	if not all.is_finite():
+		return
 	all = all.grow(0.01)
 	_origin = all.position
-	_across = ceili(all.size.x / CELL)
-	_along = ceili(all.size.y / CELL)
+	_cell = maxf(CELL, sqrt(all.get_area() / MOST_CELLS))
+	_across = ceili(all.size.x / _cell)
+	_along = ceili(all.size.y / _cell)
 	var cells: Array[Array] = []
 	for cell: int in _across * _along:
 		cells.append([])
 	for item: int in _bounds.size():
+		if not _bounds[item].is_finite():
+			continue
 		var bound: Rect2 = _bounds[item].grow(0.01)
-		var from: Vector2i = Vector2i(((bound.position - _origin) / CELL).floor())
-		var to: Vector2i = Vector2i(((bound.end - _origin) / CELL).floor())
+		var from: Vector2i = Vector2i(((bound.position - _origin) / _cell).floor())
+		var to: Vector2i = Vector2i(((bound.end - _origin) / _cell).floor())
 		for row: int in range(maxi(from.y, 0), mini(to.y, _along - 1) + 1):
 			for column: int in range(maxi(from.x, 0), mini(to.x, _across - 1) + 1):
 				cells[row * _across + column].append(item)

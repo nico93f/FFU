@@ -10,12 +10,20 @@ extends RefCounted
 ## stands in the way) and the floor does not rise or fall more than a step
 ## between them. A ramp is many small steps; the edge of a platform is one
 ## too big.
+##
+## It runs in Godot's editor a third of a second after every change, so it
+## must never take long, whatever the level is like: each square is looked
+## at once (whether it is in the way, how high its floor is), every loop is
+## bounded, and a hall bigger than `MOST_SQUARES` is not searched at all
+## (`too_big`).
 
 ## How big a square is, and how much higher or lower the next may be.
 const CELL: float = 0.5
 const STEP: float = 0.32
 ## How far from a wall the player's middle stays.
 const BODY: float = 0.35
+## The most squares searched: a hall of 100 by 100 metres.
+const MOST_SQUARES: int = 40000
 ## The steps from a square: straight ones first, so that a way is straight
 ## where it can be.
 const STEPS: Array[Vector2i] = [
@@ -28,77 +36,37 @@ const STEPS: Array[Vector2i] = [
 	Vector2i(1, -1),
 	Vector2i(-1, -1),
 ]
+## What a square is known to be (`_open`).
+const UNKNOWN: int = 0
+const FREE: int = 1
+const IN_THE_WAY: int = 2
+
+var _facts: LevelFacts = null
+var _hall: AABB = AABB()
+var _across: int = 0
+var _along: int = 0
+var _blocked: Array[Rect2] = []
+## For each square, what it is (`UNKNOWN`, `FREE`, `IN_THE_WAY`), and how high
+## its floor is (NAN until looked at).
+var _known: PackedByteArray = PackedByteArray()
+var _heights: PackedFloat32Array = PackedFloat32Array()
+
+
+## Whether a level's hall is too big to be searched (or no hall at all).
+static func too_big(facts: LevelFacts) -> bool:
+	var squares: Vector2 = (Vector2(facts.hall.size.x, facts.hall.size.z) / CELL).ceil()
+	if not squares.is_finite() or squares.x <= 0.0 or squares.y <= 0.0:
+		return true
+	return squares.x * squares.y > MOST_SQUARES
 
 
 ## The way from `from` to `to` as points on the floor (each at the height of
 ## the floor there), or nothing if there is none.
 static func between(facts: LevelFacts, from: Vector3, to: Vector3) -> PackedVector3Array:
-	var way: PackedVector3Array = PackedVector3Array()
-	var hall: AABB = facts.hall
-	var across: int = ceili(hall.size.x / CELL)
-	var along: int = ceili(hall.size.z / CELL)
-	if across <= 0 or along <= 0 or across * along > 200000:
-		return way
-	var blocked: Array[Rect2] = []
-	for area: Rect2 in facts.keep_out:
-		blocked.append(area.grow(BODY))
-	var start: Vector2i = _cell(hall, from)
-	var goal: Vector2i = _cell(hall, to)
-	if not _inside(start, across, along) or not _inside(goal, across, along):
-		return way
-	# Breadth first, from the goal back, so that the way is read forwards.
-	var came_from: PackedInt32Array = PackedInt32Array()
-	came_from.resize(across * along)
-	came_from.fill(-1)
-	var heights: PackedFloat32Array = PackedFloat32Array()
-	heights.resize(across * along)
-	heights.fill(NAN)
-	var queue: PackedInt32Array = PackedInt32Array([goal.y * across + goal.x])
-	came_from[queue[0]] = queue[0]
-	var head: int = 0
-	var found: bool = false
-	while head < queue.size():
-		var cell: int = queue[head]
-		head += 1
-		if cell == start.y * across + start.x:
-			found = true
-			break
-		var here: Vector2i = Vector2i(cell % across, cell / across)
-		var high: float = _height(facts, hall, here, heights, across)
-		for step: Vector2i in STEPS:
-			var next: Vector2i = here + step
-			if not _inside(next, across, along):
-				continue
-			var index: int = next.y * across + next.x
-			if came_from[index] >= 0 or _blocked(hall, next, blocked):
-				continue
-			if absf(_height(facts, hall, next, heights, across) - high) > STEP:
-				continue
-			# A step across a corner only if neither side of it is in the way.
-			if step.x != 0 and step.y != 0:
-				var beside: Vector2i = Vector2i(here.x + step.x, here.y)
-				var other: Vector2i = Vector2i(here.x, here.y + step.y)
-				if (
-					_blocked(hall, beside, blocked)
-					or _blocked(hall, other, blocked)
-					or absf(_height(facts, hall, beside, heights, across) - high) > STEP
-					or absf(_height(facts, hall, other, heights, across) - high) > STEP
-				):
-					continue
-			came_from[index] = cell
-			queue.append(index)
-	if not found:
-		return way
-	var at: int = start.y * across + start.x
-	while true:
-		var here: Vector2i = Vector2i(at % across, at / across)
-		var point: Vector3 = _middle(hall, here)
-		point.y = facts.ground(point.x, point.z)
-		way.append(point)
-		if came_from[at] == at:
-			break
-		at = came_from[at]
-	return way
+	if too_big(facts) or not from.is_finite() or not to.is_finite():
+		return PackedVector3Array()
+	var search: LevelWay = LevelWay.new()
+	return search._search(facts, from, to)
 
 
 ## How long a way is, in metres.
@@ -109,36 +77,110 @@ static func length(way: PackedVector3Array) -> float:
 	return long
 
 
-static func _cell(hall: AABB, point: Vector3) -> Vector2i:
+func _search(facts: LevelFacts, from: Vector3, to: Vector3) -> PackedVector3Array:
+	var way: PackedVector3Array = PackedVector3Array()
+	_facts = facts
+	_hall = facts.hall
+	_across = ceili(_hall.size.x / CELL)
+	_along = ceili(_hall.size.z / CELL)
+	for area: Rect2 in facts.keep_out:
+		_blocked.append(area.grow(BODY))
+	var start: Vector2i = _cell(from)
+	var goal: Vector2i = _cell(to)
+	if not _inside(start) or not _inside(goal):
+		return way
+	var squares: int = _across * _along
+	_known.resize(squares)
+	_known.fill(UNKNOWN)
+	_heights.resize(squares)
+	_heights.fill(NAN)
+	# Breadth first, from the goal back, so that the way is read forwards.
+	var came_from: PackedInt32Array = PackedInt32Array()
+	came_from.resize(squares)
+	came_from.fill(-1)
+	var queue: PackedInt32Array = PackedInt32Array([goal.y * _across + goal.x])
+	came_from[queue[0]] = queue[0]
+	var head: int = 0
+	var found: bool = false
+	var target: int = start.y * _across + start.x
+	# Each square goes into the queue once at the most.
+	while head < queue.size() and head < squares:
+		var cell: int = queue[head]
+		head += 1
+		if cell == target:
+			found = true
+			break
+		var here: Vector2i = Vector2i(cell % _across, cell / _across)
+		var high: float = _height(here)
+		for step: Vector2i in STEPS:
+			var next: Vector2i = here + step
+			if not _inside(next):
+				continue
+			var index: int = next.y * _across + next.x
+			if came_from[index] >= 0 or not _can_step(next, high):
+				continue
+			# A step across a corner only if neither side of it is in the way.
+			if step.x != 0 and step.y != 0:
+				if (
+					not _can_step(Vector2i(here.x + step.x, here.y), high)
+					or not _can_step(Vector2i(here.x, here.y + step.y), high)
+				):
+					continue
+			came_from[index] = cell
+			queue.append(index)
+	if not found:
+		return way
+	# Back along the way: never more squares than there are.
+	var at: int = target
+	for _square: int in squares:
+		var point: Vector3 = _middle(Vector2i(at % _across, at / _across))
+		point.y = _facts.ground(point.x, point.z)
+		way.append(point)
+		if came_from[at] == at:
+			return way
+		at = came_from[at]
+	return PackedVector3Array()
+
+
+## Whether the player can step onto `next` from a square beside it whose
+## floor is `high`.
+func _can_step(next: Vector2i, high: float) -> bool:
+	return _open(next) and absf(_height(next) - high) <= STEP
+
+
+func _cell(point: Vector3) -> Vector2i:
 	return Vector2i(
-		floori((point.x - hall.position.x) / CELL), floori((point.z - hall.position.z) / CELL)
+		floori((point.x - _hall.position.x) / CELL), floori((point.z - _hall.position.z) / CELL)
 	)
 
 
-static func _inside(cell: Vector2i, across: int, along: int) -> bool:
-	return cell.x >= 0 and cell.y >= 0 and cell.x < across and cell.y < along
+func _inside(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < _across and cell.y < _along
 
 
-static func _middle(hall: AABB, cell: Vector2i) -> Vector3:
+func _middle(cell: Vector2i) -> Vector3:
 	return Vector3(
-		hall.position.x + (cell.x + 0.5) * CELL, 0.0, hall.position.z + (cell.y + 0.5) * CELL
+		_hall.position.x + (cell.x + 0.5) * CELL, 0.0, _hall.position.z + (cell.y + 0.5) * CELL
 	)
 
 
-static func _height(
-	facts: LevelFacts, hall: AABB, cell: Vector2i, known: PackedFloat32Array, across: int
-) -> float:
-	var index: int = cell.y * across + cell.x
-	if is_nan(known[index]):
-		var at: Vector3 = _middle(hall, cell)
-		known[index] = facts.ground(at.x, at.z)
-	return known[index]
+func _height(cell: Vector2i) -> float:
+	var index: int = cell.y * _across + cell.x
+	if is_nan(_heights[index]):
+		var at: Vector3 = _middle(cell)
+		_heights[index] = _facts.ground(at.x, at.z)
+	return _heights[index]
 
 
-static func _blocked(hall: AABB, cell: Vector2i, blocked: Array[Rect2]) -> bool:
-	var at: Vector3 = _middle(hall, cell)
-	var flat: Vector2 = Vector2(at.x, at.z)
-	for area: Rect2 in blocked:
-		if area.has_point(flat):
-			return true
-	return false
+## Whether a square is free to stand on: worked out once.
+func _open(cell: Vector2i) -> bool:
+	var index: int = cell.y * _across + cell.x
+	if _known[index] == UNKNOWN:
+		_known[index] = FREE
+		var at: Vector3 = _middle(cell)
+		var flat: Vector2 = Vector2(at.x, at.z)
+		for area: Rect2 in _blocked:
+			if area.has_point(flat):
+				_known[index] = IN_THE_WAY
+				break
+	return _known[index] == FREE

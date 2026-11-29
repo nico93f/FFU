@@ -24,6 +24,10 @@ const MAIN: String = "res://src/main.tscn"
 ## With this in the environment, a scene open in the editor says what it
 ## drew (`tools/level.sh editor-check`).
 const REPORT: String = "LEVEL_KIT_REPORT"
+## When it says how many of its pieces a click in the 3D view can select
+## (frames after it is opened: the editor gives what is drawn its gizmos a
+## frame or two late).
+const REPORT_CLICKS_AT: int = 30
 ## How long after the last change the helpers are drawn again, in seconds.
 const SETTLES_AFTER: float = 0.35
 ## How often it looks whether anything changed (frames).
@@ -85,6 +89,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_frames += 1
+	if _frames == REPORT_CLICKS_AT and Engine.is_editor_hint() and OS.has_environment(REPORT):
+		_report_clicks()
 	if _frames % LOOKS_EVERY == 0:
 		var state: int = _state()
 		if state != _seen:
@@ -258,6 +264,34 @@ func _report(all: Array[LevelPiece]) -> void:
 		print("level:   %s" % problem)
 
 
+## Say how many of the pieces a click in the 3D view can select: those with
+## something drawn that the editor gave a gizmo (what a click finds) and that
+## is the piece's own (`LevelPiece._own_the_sketch`).
+func _report_clicks() -> void:
+	var all: Array[LevelPiece] = pieces()
+	var clickable: int = 0
+	var not_clickable: PackedStringArray = PackedStringArray()
+	for piece: LevelPiece in all:
+		var found: bool = false
+		for shape: Node in piece.find_children("*", "GeometryInstance3D", true, false):
+			if shape.owner == piece and not (shape as Node3D).get_gizmos().is_empty():
+				found = true
+				break
+		clickable += 1 if found else 0
+		if not found:
+			not_clickable.append(String(piece.name))
+	print(
+		(
+			"level: in the editor, a click selects %d of %d pieces%s"
+			% [
+				clickable,
+				all.size(),
+				"" if not_clickable.is_empty() else " (not %s)" % ", ".join(not_clickable)
+			]
+		)
+	)
+
+
 ## A piece that stands on a floor is put on the floor under it. Returns
 ## whether it was moved.
 func _put_on_the_floor(piece: LevelPiece) -> bool:
@@ -293,6 +327,19 @@ func _draw_guests() -> void:
 	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
 	dice.seed = 3
 	var spots: Array[Vector3] = plan.spots(guests, dice, facts.stage)
+	if plan.crowded > 0:
+		(
+			problems
+			. append(
+				(
+					(
+						"%d guests have no room where they are to stand (something stands over their zone):"
+						% plan.crowded
+					)
+					+ " they are put anywhere in it"
+				)
+			)
+		)
 	var shares: Vector3i = plan.counts(guests)
 	var mesh: CylinderMesh = CylinderMesh.new()
 	mesh.top_radius = 0.2
@@ -330,6 +377,11 @@ func _draw_guests() -> void:
 ## player stands, and how long it is.
 func _draw_way() -> void:
 	if facts.spawns == 0 or not facts.markers.has("laptop"):
+		return
+	if LevelWay.too_big(facts):
+		problems.append(
+			"the hall is too big for the way to the laptop to be worked out (over 100 by 100 m)"
+		)
 		return
 	var to: Vector4 = facts.markers["laptop"]
 	var way: PackedVector3Array = LevelWay.between(facts, facts.spawn, Vector3(to.x, to.y, to.z))

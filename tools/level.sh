@@ -31,7 +31,8 @@
 #                                          on this project
 #   tools/level.sh editor-check SCENE.tscn Godot's editor with no window, the
 #                                          scene open in it for a few seconds:
-#                                          what the level drew there, and any
+#                                          what the level drew there, how many
+#                                          pieces a click selects, and any
 #                                          error (what an agent can check of
 #                                          the editor's side)
 #
@@ -48,7 +49,7 @@ OWN="my_levels"
 GAME="levels"
 
 usage() {
-	sed -n '2,43p' "$0"
+	sed -n '2,44p' "$0"
 }
 
 # Run the level tool's scene headless with the options given; its `level:`
@@ -168,6 +169,11 @@ case "$command" in
 		fi
 		if ! grep -q '^level: drawn in the editor' <<<"$out"; then
 			echo "the editor opened, but the level's scene drew nothing" >&2
+			exit 1
+		fi
+		# Every piece is selected by a click on it in the 3D view.
+		if grep -q '^level: in the editor, a click selects .* (not ' <<<"$out"; then
+			echo "a click in the 3D view does not select every piece" >&2
 			exit 1
 		fi
 		;;

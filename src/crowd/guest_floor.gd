@@ -100,6 +100,17 @@ static var PACKED_ASIDE: float = 0.3
 static var FIND_NEAR: float = 6.0
 ## How many groups are tried before the lobby is given up as full.
 const GATHER_TRIES: int = 6000
+## How many spots in a row that do not fit (`fits`) a zone may give before it
+## is taken to have no room at all (a platform over the whole of it, a zone
+## of no size off the floor): the guests left are then put anywhere in it
+## (`crowded`). Without it a level drawn so in Godot's editor hung the editor
+## for good. A zone with a hundredth of it free gives this many in a row
+## about once in five hundred million tries.
+const NO_ROOM_TRIES: int = 2000
+## Below this spacing (metres) guests squeezed in stand on top of each other.
+const LEAST_GAP: float = 0.01
+## The most guests in one ring round a star's platform.
+const MOST_ROUND: int = 200
 # gdlint: enable=class-variable-name,class-definitions-order
 
 ## Where they stand: most on the dance floor, the rest anywhere in the hall
@@ -126,6 +137,10 @@ var yaws: Array[float] = []
 ## How far apart the dancers on the dance floor stand, as the last `spots`
 ## spread them: `Crowd.ELBOW_ROOM`, or less when the floor is full.
 var packed: float = Crowd.ELBOW_ROOM
+## How many guests the last `spots` found no room for and put anywhere in
+## their zone, on what is not floor perhaps (`NO_ROOM_TRIES`): a level's
+## problem.
+var crowded: int = 0
 ## What is not floor to stand on. No spot is nearer to any of it than
 ## `keep_off`, and nobody steps aside into it.
 var keep_out: Array[Rect2] = []
@@ -216,6 +231,7 @@ func spots(count: int, rng: RandomNumberGenerator, stage: Vector3 = Vector3.INF)
 	var found: Array[Vector3] = []
 	var shares: Vector3i = counts(count)
 	packed = minf(Crowd.ELBOW_ROOM, sqrt(floor_area.get_area() / maxf(shares.x, 1.0)) * 0.75)
+	crowded = 0
 	gathered.clear()
 	friends.clear()
 	yaws.clear()
@@ -376,7 +392,8 @@ func packed_in(spot: Vector3) -> bool:
 ## Add `how_many` spots in `area` to `found`: anywhere in it that fits and is
 ## not on top of another. As far apart as `Crowd.ELBOW_ROOM`, or as `sharing`
 ## guests spread over the area would be if that is less, and closer
-## together when there is no room left at that distance.
+## together when there is no room left at that distance. If none of the area
+## fits (`NO_ROOM_TRIES`), the rest are put anywhere in it (`crowded`).
 func _scatter(
 	found: Array[Vector3], how_many: int, area: Rect2, sharing: int, rng: RandomNumberGenerator
 ) -> void:
@@ -384,14 +401,22 @@ func _scatter(
 	var wanted: int = found.size() + how_many
 	var none: Array[Alien] = []
 	var tries: int = 0
+	var misses: int = 0
 	while found.size() < wanted:
 		tries += 1
 		if tries > Crowd.SPOT_TRIES:
-			gap *= 0.9
+			gap = gap * 0.9 if gap > LEAST_GAP else 0.0
 			tries = 0
 		var spot: Vector3 = _somewhere(area, rng)
 		if not fits(spot, none, 0.0):
+			misses += 1
+			if misses > NO_ROOM_TRIES:
+				crowded += wanted - found.size()
+				while found.size() < wanted:
+					found.append(_somewhere(area, rng))
+				return
 			continue
+		misses = 0
 		var taken: bool = false
 		for other: Vector3 in found:
 			if other.distance_squared_to(spot) < gap * gap:
@@ -495,7 +520,7 @@ func _circle_podiums(found: Array[Vector3], most: int, rng: RandomNumberGenerato
 		var radius: float = podium.radius + PODIUM_GAP + 0.3
 		# One at the stand's front has the front rows behind its first ring.
 		for ring: int in AUDIENCE_RINGS if podium.round else 1:
-			var around: int = floori(TAU * radius / packed)
+			var around: int = mini(floori(TAU * radius / maxf(packed, LEAST_GAP)), MOST_ROUND)
 			var turn: float = rng.randf() * TAU
 			for index: int in around:
 				if found.size() >= most:
