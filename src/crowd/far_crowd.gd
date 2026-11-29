@@ -421,6 +421,9 @@ func _run() -> void:
 	var seen: PackedByteArray = _view.to_byte_array()
 	_rd.buffer_update(_view_buffer, 0, seen.size(), seen)
 	_rd.buffer_clear(_counts_buffer, 0, MESHES * 4)
+	# What it takes the card, among the renderer's passes (`tools/bench.sh
+	# --gpu`; a name starting with ">" ends the one before).
+	_rd.capture_timestamp("Far Crowd Dance")
 	var list: int = _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _pipeline)
 	_rd.compute_list_bind_uniform_set(list, _uniforms, 0)
@@ -441,6 +444,7 @@ func _run() -> void:
 	for mesh: int in _commands.size():
 		if _commands[mesh].is_valid():
 			_rd.buffer_copy(_counts_buffer, _commands[mesh], mesh * 4, 4, 4)
+	_rd.capture_timestamp("> Far Crowd Dance")
 
 
 func _make_multimeshes(counts: PackedInt32Array) -> void:

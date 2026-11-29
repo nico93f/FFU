@@ -41,6 +41,11 @@
 #                                           frame budgets (ms) by count: a
 #                                           line says whether each run's p95
 #                                           is inside its budget
+#   tools/bench.sh --calm 3                 before each run, wait (up to 15
+#                                           minutes) until the machine's load
+#                                           over the last minute is under 3:
+#                                           other work on a shared machine
+#                                           comes and goes
 #
 # Each run is the real game (dev/rave.tscn, crowd seed 3) in a hidden window
 # and a fixed 60 frames a second of game time: --warm frames (240) to settle,
@@ -101,6 +106,7 @@ gpu=0
 off=""
 each_off=""
 budget=""
+calm=""
 with=()
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -121,7 +127,8 @@ while [[ $# -gt 0 ]]; do
 		--off) off="$2"; shift 2 ;;
 		--each-off) each_off="$2"; shift 2 ;;
 		--budget) budget="$2"; shift 2 ;;
-		-h | --help) sed -n '2,80p' "$0"; exit 0 ;;
+		--calm) calm="$2"; shift 2 ;;
+		-h | --help) sed -n '2,85p' "$0"; exit 0 ;;
 		*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 done
@@ -185,9 +192,22 @@ place_for() {
 	echo "$input"
 }
 
+# With --calm, wait until the load over the last minute is under it.
+wait_for_calm() {
+	[[ -z "$calm" ]] && return 0
+	local waited=0
+	while awk -v now="$(cut -d' ' -f1 /proc/loadavg)" -v most="$calm" 'BEGIN { exit !(now > most) }'; do
+		((waited == 0)) && echo "  (waiting for the machine to calm down: load $(cut -d' ' -f1 /proc/loadavg))"
+		sleep 10
+		waited=$((waited + 10))
+		((waited >= 900)) && { echo "  (still busy after 15 minutes: measuring anyway)"; return 0; }
+	done
+}
+
 # One run in one checkout. Writes its numbers to $results/<tag>.<view>.<count>.<round>.
 # A sixth argument is what is switched off besides (`--each-off`).
 run_one() {
+	wait_for_calm
 	local tree="$1" tag="$2" view="$3" count="$4" round="$5" also="${6:-}" placing place input out code
 	local switched=()
 	[[ -n "$also" ]] && switched=(--arg "rave-off=$also${off:+,$off}")
