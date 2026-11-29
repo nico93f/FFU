@@ -24,7 +24,7 @@ On the instruments, the same day (being talked through, iteration 15): "the inst
 
 ## Packages
 
-In this order, one at a time. D waits for iteration 15's talk; E for D and for the instruments' answer.
+In this order, one at a time: A, B, C here, then iteration 15, then F.
 
 ### A. A master for the studio, and its levels
 
@@ -44,25 +44,17 @@ In this order, one at a time. D waits for iteration 15's talk; E for D and for t
 - [ ] A mute of a beat (the beat of silence before the drop), not only of a bar.
 - [ ] A riser (a noise sweep up over the build's last bars), as a lane or a sound of its own.
 
-### D. One track at a time (after iteration 15's talk)
+### D and E: moved to iteration 15
 
-- [ ] The keyboard's red button empties the track being played, not all three. LENGTH sets the track being played. Both touch the conflict between the instruments: held until it is decided.
+The red button and LENGTH on one track (D) are iteration 15's package A, and the recipe that makes a loop a song (E) became iteration 15's package H, the kickoff tutorial (`docs/specs/19-real-instruments-easy-inputs.md`), once the instruments' model was settled with the user.
 
-### E. A recipe: make it a song
+### F. Two songs, remade (after iteration 15)
 
-- [ ] A guided recipe (`guides/`) that takes the house loop of "How to Make House Music" and arranges it into a whole song on the studio's laptop: by the book, then yours. Plain instruction text; the user writes the voice.
+- [ ] After iteration 15, so the songs are pressed on the new instruments: the factory remakes two of its full songs with what this iteration added (the studio's master, a track's knobs moving, the first and last bars, a beat of silence, a riser), pressed in the game as before, and puts them on the listening page beside the old ones; the MP3s go to the user's phone.
 
-### F. Two songs, remade
+### G: moved to iteration 15
 
-- [ ] The factory remakes two of its full songs with what this iteration added (the studio's master, a track's knobs moving, the first and last bars, a beat of silence, a riser), pressed in the game as before, and puts them on the listening page beside the old ones; the MP3s go to the user's phone.
-
-### G. Proposed: the composition loop's gaps (waiting for the user's read of `docs/instruments.md`)
-
-From the user's "composition loop" (loops on the instruments, sections on the laptop: `docs/instruments.md`); not started until they have read it and answered questions 5 and 6 there.
-
-- [ ] Every real instrument's screen names the section whose loop it writes into.
-- [ ] Loops up to 8 bars, each track its own length.
-- [ ] A per-track "take from" on ARRANGE: this track's loop copied from another section.
+The composition loop's gaps (the section named on every instrument, loops up to 8 bars, copied and shared loops between sections) are iteration 15's packages A and G.
 
 ## For every package
 
