@@ -231,7 +231,7 @@
       "fact": "SOLO: only this instrument plays.",
       "more": "Solo silences everything except the chosen part. It is used to hear exactly what one part is doing, which is hard in a full mix.",
       "did": "solo",
-      "at": ["drums", "pot", "lug", "chord_bar", "crank", "keyboard"]
+      "at": ["drums", "pot", "lug", "chord_bar", "crank", "synth_1", "synth_2", "synth_3"]
     },
     {
       "id": "mute",
@@ -239,7 +239,7 @@
       "fact": "MUTE: the loop plays without this instrument.",
       "more": "Mute silences one part and leaves the rest playing. Arrangements are often built this way: the same loop with parts muted and brought back in over time, for example a breakdown without the kick.",
       "did": "mute",
-      "at": ["drums", "pot", "lug", "chord_bar", "crank", "keyboard"]
+      "at": ["drums", "pot", "lug", "chord_bar", "crank", "synth_1", "synth_2", "synth_3"]
     }
   ]
 }

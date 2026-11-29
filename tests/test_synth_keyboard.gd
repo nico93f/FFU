@@ -189,14 +189,12 @@ func test_the_keys_of_the_songs_key_are_lit() -> void:
 
 func test_choosing_the_track_and_the_sound() -> void:
 	await _start()
-	var synths: Array[int] = _keyboard.synth_tracks()
-	check(synths.size() >= 3, "the song has synth tracks: %s" % [synths])
 	eq(
 		_keyboard.playable_tracks(),
 		[_keys] as Array[int],
 		"the party's keyboard plays the keys alone"
 	)
-	check(_keyboard.part("track:0") != null, "on its one PART button")
+	check(_keyboard.part("track:0") != null, "its one TRACK light")
 	check(_keyboard.part("track:1") == null, "and has no other")
 	var lead: int = Music.song.track_index(&"lead")
 	var bass: int = Music.song.track_index(&"bass")
@@ -273,7 +271,8 @@ func test_a_note_played_while_recording_is_written() -> void:
 	_click("play")
 	check(Music.playing, "PLAY starts the loop")
 	_click("record")
-	check(Music.recording, "REC arms recording")
+	check(Music.records(_keys), "REC arms recording on its own track")
+	check(not Music.recording, "not on every track (iteration 15, package A)")
 	_key(KEY_D, true)
 	await wall_seconds(0.15)
 	_key(KEY_D, false)
@@ -281,7 +280,7 @@ func test_a_note_played_while_recording_is_written() -> void:
 	var written: Callable = func() -> bool: return _track.pitch_range() == Vector2i(e3, e3)
 	check(await _until(written), "the note played is in the pattern: D is E")
 	_key(KEY_R)
-	check(not Music.recording, "R takes recording off again")
+	check(not Music.records(_keys), "R takes recording off again")
 	_key(KEY_SPACE)
 	check(not Music.playing, "and Space stops the loop")
 
@@ -506,6 +505,7 @@ func _start(focus: bool = true) -> void:
 	Music.load_song(song)
 	Music.set_playing(false)
 	Music.recording = false
+	Music.armed.clear()
 	_main = MAIN.instantiate()
 	add_child(_main)
 	await get_tree().process_frame
@@ -513,7 +513,6 @@ func _start(focus: bool = true) -> void:
 	_gear = _keyboard
 	_keys = Music.song.track_index(&"keys")
 	_track = Music.song.tracks[_keys]
-	_keyboard.choose_track(_keys)
 	if focus:
 		_main.focus(_keyboard)
 		_main.rig.snap()

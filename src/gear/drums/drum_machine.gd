@@ -259,6 +259,12 @@ func is_armed() -> bool:
 	return Time.get_ticks_msec() < _armed_until
 
 
+## Whether what is played on its voices is written: its own REC is on (or
+## the song player's REC for every track).
+func is_recording() -> bool:
+	return tracks().any(music.records)
+
+
 ## The kit it last had put on: the song's (`Song.kit`) for the song's own
 ## drums, its own for the stage's second drum machine.
 func kit_name() -> String:
@@ -527,10 +533,13 @@ func _let_go() -> void:
 # --- the buttons and the knobs ---
 
 
-## REC, but not on the stage: played live only there.
+## REC, its own eight drums' (`SongPlayer.arm`), but not on the stage:
+## played live only there.
 func _toggle_record() -> void:
 	if not live_only:
-		music.recording = not music.recording
+		music.arm(
+			tracks(), not tracks().all(func(track: int) -> bool: return music.armed.has(track))
+		)
 
 
 func _put_kit(kit: Kit) -> void:

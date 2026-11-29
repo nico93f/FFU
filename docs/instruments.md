@@ -36,8 +36,8 @@ The song's chords are what the easy machines write over: typed on the laptop, or
 
 ## What changes from today, and what stays
 
-- **Stays:** cartridges hold plain notes and the sound, and belong to the real instruments (in the studio only the keyboard and the drum machine have a slot today: that is right in this model). The stage has only keyboards and drum machines (right too).
-- **Changes:** the easy machines stop owning a track or a part (`ChordPart` becomes a way of writing notes, not a part that stays alive). The studio's keyboard, which switches between three tracks, becomes one synthesizer on one track, and more synthesizers are more tracks (the studio's engine has twelve synth tracks before it needs more). The red button, LENGTH and REC act on one instrument's track.
+- **Stays:** cartridges hold plain notes and the sound, and belong to the real instruments (in the studio only the synthesizers and the drum machine have a slot: that is right in this model). The stage has only keyboards and drum machines (right too).
+- **Changes:** the easy machines stop owning a track or a part (`ChordPart` becomes a way of writing notes, not a part that stays alive). The studio's keyboard, which switched between three tracks, is three synthesizers on a track each since iteration 15's package A, and their red button, LENGTH and REC act on that track alone. More synthesizers are more tracks: the studio's engine has twelve synth tracks, of which it hears six as it is (the first and third sets', the right side of the stage's), and the laptop's FROM A LOOP and the easy machines know only the first set's three (what a fourth would take is in "As built by package A" of `docs/specs/19-real-instruments-easy-inputs.md`).
 - **Lost, knowingly:** today a chord changed on the laptop moves the bass, the keys and the arp at once. With plain notes they stay, unless question 1 keeps it.
 
 ## Everyday moments
@@ -57,8 +57,8 @@ The user (2026-11-29, thinking aloud): "the instruments are like a groovebox. So
 **Grounded: the song is already built this way.** Iteration 7 made a song a list of sections, and a section is exactly "a loop and how it plays out": a pattern per track (its loop, each track with its own length), its chords, mutes per track per bar (the drums alone, then the bass comes in), and changes over time (automation). The ARRANGE page on the studio's laptop makes sections (NEW for an empty one, COPY to reuse the last), plays one again (AGAIN), lengthens, names and orders them; FROM A LOOP makes a whole song from one loop. So the composition loop needs no new foundation. What stands between it and the feel the user describes:
 
 - **Only five effects can be automated, all on the whole mix.** Iteration 14's package B (any knob as a lane) is the answer.
-- **A pattern is 1 to 4 bars.** Proposed: up to 8, each track its own (a bar of drums, eight of chords). Whether the engine needs anything for it is to check.
-- **Which loop am I editing?** At an instrument nothing says which section's loop the presses go into (while stopped, the instruments edit the section chosen on ARRANGE; while playing, the one heard). Proposed: every real instrument's screen names the section it writes into.
+- **A pattern was 1 to 4 bars.** Up to 8 since iteration 15's package A, each track its own (a bar of drums, eight of chords); the engine needed only its pattern made longer. A progression is still up to four chords, going round under a longer loop.
+- **Which loop am I editing?** At an instrument nothing said which section's loop the presses go into (while stopped, the instruments edit the section chosen on ARRANGE; while playing, the one heard). Since package A every real instrument's screen names the section it writes into.
 - **Reuse is all or nothing.** COPY takes every track of the last section; there is no "the verse's drums, new chords". Proposed: a per-track "take from" on ARRANGE (this track's loop copied from another section).
 - **The user has never used ARRANGE** on a loop of their own: the first real test is theirs.
 

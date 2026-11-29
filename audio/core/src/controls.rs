@@ -52,8 +52,9 @@ const NO_SECTION: u8 = u8::MAX;
 /// A track whose length is this follows the song's `length` parameter.
 pub const SONG_LENGTH: usize = 0;
 
-/// The longest pattern, in steps. A step is a sixteenth note.
-pub const MAX_STEPS: usize = 64;
+/// The longest pattern, in steps: eight bars (four until iteration 15's
+/// package A). A step is a sixteenth note. A length is kept in a byte.
+pub const MAX_STEPS: usize = 128;
 pub const STEPS_PER_BEAT: usize = 4;
 pub const STEPS_PER_BAR: usize = 16;
 /// How many notes a synth track can start on one step.
@@ -1851,7 +1852,11 @@ mod tests {
         assert_eq!(Note::new(60, 90, 1).with_chance(200).chance, 100);
         assert_eq!(Note::unpack(EMPTY_SLOT), None);
         assert_eq!(Note::new(200, 0, 0), Note::new(127, 1, 1));
-        assert_eq!(Note::new(60, 255, 255), Note::new(60, 127, 64));
+        assert_eq!(Note::new(60, 255, 255), Note::new(60, 127, MAX_STEPS as u8));
+        // Eight bars of length still fit their byte, and come back whole.
+        let long = Note::new(60, 90, 128);
+        assert_eq!(long.length, 128);
+        assert_eq!(Note::unpack(long.pack()), Some(long));
     }
 
     #[test]

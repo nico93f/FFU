@@ -37,7 +37,7 @@ extends Node
 ##   measuring what it costs; `chords-lug=noshadow`: with nothing of it
 ##   casting a shadow.
 ## - `chords-without=NAME`: the studio's gear of that name (`chord_bar`,
-##   `keyboard`...: a variable of `Studio`) is hidden, does not run and does
+##   `synth_1`...: a variable of `Studio`) is hidden, does not run and does
 ##   not draw its screen, for measuring what it costs.
 ## - `chords-crank=none`: the studio's Crank hidden and resting (for
 ##   measuring the studio without it); `chords-crank=turn`: the Crank turned
@@ -46,7 +46,8 @@ extends Node
 ##   for `tools/render.sh --song PATH`.
 ## - `chords-go=FRAME:NAME,FRAME:NAME...`: at each frame the player walks up
 ##   to the studio's gear of that name (a variable of `Studio`: `laptop`,
-##   `pot`, `lug`, `chord_bar`, `crank`, `keyboard`, `drums`, `master`) and focuses on
+##   `pot`, `lug`, `chord_bar`, `crank`, `synth_1` to `synth_3`, `drums`, `master`)
+##   and focuses on
 ##   it, leaving whatever they were at, as `E` in front of it would; the walk
 ##   itself is skipped (package H's sessions, `auditions/2026-11-27-studio-loops/`).
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and

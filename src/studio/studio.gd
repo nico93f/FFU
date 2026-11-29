@@ -5,8 +5,9 @@ extends Node3D
 ## a door in the middle of it (`PartyRoom`). It has a song of its own (`music`, a second
 ## `SongPlayer`), heard only in here: to begin with the song the game started
 ## with, stopped, so that walking in the first time is silent; and
-## a drum machine and a keyboard that play it. The party goes on behind
-## the glass, and is not heard while the door is shut.
+## the instruments that play it: three synthesizers along the window, each
+## on a track of its own (iteration 15, package A), and a drum machine. The
+## party goes on behind the glass, and is not heard while the door is shut.
 ##
 ## Everything here is in the studio's own space, which is the playground's:
 ## the hall's inner wall is at z `HALL_FACE`, the studio's front is in that
@@ -47,8 +48,22 @@ extends Node3D
 ## The song its player opens: the empty song, the workbench clear.
 const SONG: String = "res://songs/empty.json"
 ## What the tools call its instruments.
-const KEYBOARD_NAME: String = "studio_keyboard"
 const DRUMS_NAME: String = "studio_drums"
+## Its synthesizers (iteration 15, package A): each plays one synth track of
+## the studio's song, has its name on its body, and stands at its place
+## along the window, facing the glass. A synthesizer has no fixed role (its
+## sound makes it a bass, keys or a lead): they start on the song's bass,
+## keys and lead tracks, in a row from left to right as the easy machines
+## that write those tracks stand behind the sofa (the Lug, the Chord Bar,
+## the Crank), each across the room from its own. More would be more of
+## the engine's synth tracks: see "As built by package A" in
+## docs/specs/19-real-instruments-easy-inputs.md.
+const SYNTH_TRACKS: Array[StringName] = [&"bass", &"keys", &"lead"]
+const SYNTH_TITLES: Array[String] = ["SYNTH 1", "SYNTH 2", "SYNTH 3"]
+const SYNTH_NAMES: Array[String] = ["studio_synth_1", "studio_synth_2", "studio_synth_3"]
+const SYNTHS_AT: Array[Vector3] = [
+	Vector3(-3.45, 0.0, 15.2), Vector3(-1.72, 0.0, 15.2), Vector3(1.72, 0.0, 15.2)
+]
 
 ## Where the hall's inner wall is in the studio's own space (z), and the
 ## part of that wall that is the studio's front (x, and y up from the
@@ -78,10 +93,11 @@ const SILL: float = 0.7
 const WINDOW_TOP: float = 2.85
 
 ## Where everything stands, in the party room's space, and how it is turned
-## (radians about y). Both instruments face the glass, so the player at
-## them faces the party.
-const KEYBOARD_AT: Vector3 = Vector3(-2.9, 0.0, 15.2)
-const DRUMS_AT: Vector3 = Vector3(2.9, 0.0, 15.2)
+## (radians about y). The instruments face the glass, so the player at them
+## faces the party. The drum machine stands beside the sofa on the right,
+## in front of the Bop Pot that writes into it (iteration 15, package A;
+## before, at the window where SYNTH 3 is).
+const DRUMS_AT: Vector3 = Vector3(3.1, 0.0, 17.5)
 const SOFA_AT: Vector3 = Vector3(0.0, 0.0, 19.2)
 ## The master (iteration 14, package A): its low table just in front of the
 ## sofa, between the two monitors, worked from the sofa. Facing the glass, as
@@ -130,23 +146,38 @@ const LUG_NAME: String = "lug"
 const CRANK_NAME: String = "crank"
 const POT_NAME: String = "pot"
 ## The stand with the books of the guided recipes (`GuideBooks`, iteration
-## 11): in front of the table with the crate, its covers to the door, clear
-## of every way to an instrument. Where it stands and how it is turned.
-const BOOKS_AT: Vector3 = Vector3(2.75, 0.0, 18.75)
-const BOOKS_TURN: float = 0.0
+## 11): left of the sofa, its covers to the middle of the room (the camera
+## behind whoever takes a book has the open floor and the sofa, not an
+## instrument), clear of every way to an instrument (iteration 15, package
+## A; before, where the drum machine is now, its covers to the door), and
+## behind the way from the shelf at z 17.7 to the door (the run the game is
+## about starts there). Where it stands and how it is turned, and the floor
+## lamp beside it, which lit the sofa's left arm where a book is taken now.
+const BOOKS_AT: Vector3 = Vector3(-3.0, 0.0, 19.0)
+const BOOKS_TURN: float = -PI / 2.0
+const LAMP_AT: Vector3 = Vector3(-3.6, 0.0, 19.75)
 ## Out of the library's way: in the front corners, by the glass.
 const PLANTS: Array[Vector3] = [Vector3(-5.5, 0.0, 14.0), Vector3(5.5, 0.0, 14.0)]
 
 ## How fast the picture changes over as the camera goes through the door,
 ## per second.
 const PICTURE_FOLLOW: float = 7.0
+## The screens of the synthesizers and the drum machine are drawn one frame
+## in this many while nobody is at the instrument (iteration 15, package A:
+## four screens where there were two), every frame at the one played.
+const SCREEN_EVERY: int = 3
 ## The studio's instruments are woken while the camera is in here, or looks
 ## this way from no further than this (metres from the middle of the door).
 const SEEN_FROM: float = 16.0
 
 ## The studio's song.
 var music: SongPlayer
-var keyboard: SynthKeyboard
+## Its synthesizers, SYNTH 1 to 3 (iteration 15, package A), each by name
+## too, for the guided recipes, which name the gear by its variable here.
+var synths: Array[SynthKeyboard] = []
+var synth_1: SynthKeyboard
+var synth_2: SynthKeyboard
+var synth_3: SynthKeyboard
 var drums: DrumMachine
 var pot: BopPot
 ## The laptop where the song's chords are made (iteration 6, package D).
@@ -188,9 +219,14 @@ var _awake: bool = true
 var _screens: Array[SubViewport] = []
 ## The studio's tempo when the party last heard of it (`_keep_time`).
 var _tempo_given: float = NAN
+## The real instruments' screens, drawn by turns while nobody is at them,
+## and the instrument each is on (`SCREEN_EVERY`).
+var _turning: Array[GearScreen] = []
+var _turning_on: Array[Instrument] = []
 
 
 func _init() -> void:
+	add_to_group(GodBook.GROUP)
 	music = SongPlayer.new()
 	music.name = "StudioMusic"
 	music.first_song = SONG
@@ -218,10 +254,17 @@ func _ready() -> void:
 	music.locked_to = Music
 	# The instruments read the engine's description when they are made, so
 	# the song player has to be in the tree first.
-	keyboard = SynthKeyboard.new(music)
-	keyboard.gear_name = KEYBOARD_NAME
-	keyboard.position = KEYBOARD_AT
-	add_child(keyboard)
+	for index: int in SYNTH_TRACKS.size():
+		var synth: SynthKeyboard = SynthKeyboard.new(
+			music, SYNTH_TRACKS[index], true, SYNTH_TITLES[index]
+		)
+		synth.gear_name = SYNTH_NAMES[index]
+		synth.position = SYNTHS_AT[index]
+		add_child(synth)
+		synths.append(synth)
+	synth_1 = synths[0]
+	synth_2 = synths[1]
+	synth_3 = synths[2]
 	drums = DrumMachine.new(music)
 	drums.gear_name = DRUMS_NAME
 	drums.position = DRUMS_AT
@@ -266,18 +309,116 @@ func _ready() -> void:
 	add_child(master)
 	for screen: Node in find_children("*", "SubViewport", true, false):
 		_screens.append(screen as SubViewport)
+	_put_out_lamps_over_the_roof()
+	var real: Array[Instrument] = []
+	real.append_array(synths)
+	real.append(drums)
+	for index: int in real.size():
+		for found: Node in real[index].find_children("*", "Node3D", true, false):
+			if found is GearScreen:
+				(found as GearScreen).turn = index
+				_turning.append(found as GearScreen)
+				_turning_on.append(real[index])
 	# The party's tempo as the game comes in is its own: only a change from
 	# here on is given to it (`_keep_time`).
 	_tempo_given = music.song.tempo
 
 
+## The lamp an instrument hangs over itself (`GearLook.lamp`) is five metres
+## up, for the hall; in here that is over the roof, which shadows it: it
+## lights nothing and still draws its shadows every frame. Out (iteration
+## 15, package A, which put three synthesizers in here: their lamps were
+## four shadow passes a frame).
+func _put_out_lamps_over_the_roof() -> void:
+	for gear: Variant in instruments():
+		if not is_instance_valid(gear):
+			continue
+		for lamp: Node in (gear as Node).find_children("*", "SpotLight3D", true, false):
+			var light: SpotLight3D = lamp as SpotLight3D
+			if own(light.global_position).y > HEIGHT:
+				light.visible = false
+
+
 ## Whether the player is at one of the studio's instruments, with the
 ## headphones on: the party low and clear under what they play.
 func at_gear() -> bool:
-	for gear: Variant in [keyboard, drums, pot, laptop, lug, chord_bar, crank, master]:
+	for gear: Variant in instruments():
 		if is_instance_valid(gear) and (gear as Instrument).focused:
 			return true
 	return false
+
+
+## In the god mode panel (`GodBook`), on its MUSIC page, folded: the studio's
+## real instruments (iteration 15, package A): what each synthesizer plays,
+## every loop made so many bars at once (each real instrument's LENGTH), and
+## every one's REC at once.
+func god_entries(book: GodBook) -> void:
+	book.page("MUSIC")
+	book.section(
+		"The studio's synthesizers",
+		true,
+		"SYNTH 1 to 3 and the drum machine, each on its own tracks of the studio's song."
+	)
+	for index: int in synths.size():
+		var id: StringName = StringName("studio.synth_%d" % (index + 1))
+		book.info(id, SYNTH_TITLES[index], _synth_says.bind(index))
+	var bars: PackedStringArray = PackedStringArray()
+	for count: int in range(1, Song.MAX_BARS + 1):
+		bars.append("%d BAR%s" % [count, "" if count == 1 else "S"])
+	book.choice(&"studio.bars", "Every loop", bars, _loop_bars, _every_loop).stays().said(
+		"LENGTH on every synthesizer and the drum machine at once: new bars repeat."
+	)
+	book.switch(&"studio.rec", "REC on every one", _all_armed, _arm_all).back_to(false).said(
+		"Each one's own REC, all at once: what is played on any of them is written."
+	)
+
+
+## What a synthesizer plays, for the god mode panel: its track, its sound,
+## how many bars.
+func _synth_says(index: int) -> String:
+	var synth: SynthKeyboard = synths[index]
+	var track: Track = music.song.tracks[synth.track]
+	var sound: String = track.patch if not track.patch.is_empty() else "no name"
+	return "%s, %s, %d bars" % [track.title.to_lower(), sound, synth.writer.pager.bars()]
+
+
+func _real() -> Array[Instrument]:
+	var real: Array[Instrument] = []
+	real.append_array(synths)
+	real.append(drums)
+	return real
+
+
+func _loop_bars() -> int:
+	return music.song.bars() - 1
+
+
+func _every_loop(index: int) -> void:
+	for synth: SynthKeyboard in synths:
+		synth.writer.pager.choose_length(index + 1)
+	drums.pager.choose_length(index + 1)
+
+
+func _all_armed() -> bool:
+	for instrument: Instrument in _real():
+		if not instrument.wipes().all(func(track: int) -> bool: return music.armed.has(track)):
+			return false
+	return true
+
+
+func _arm_all(on: bool) -> void:
+	for instrument: Instrument in _real():
+		music.arm(instrument.wipes(), on)
+
+
+## Every instrument in here: the synthesizers, the drum machine, the easy
+## machines, the laptop and the master. (A `Variant` each: a dev scene may
+## have taken one out.)
+func instruments() -> Array:
+	var all: Array = []
+	all.append_array(synths)
+	all.append_array([drums, pot, laptop, lug, chord_bar, crank, master])
+	return all
 
 
 func _exit_tree() -> void:
@@ -313,6 +454,10 @@ func _process(delta: float) -> void:
 			PostFx.away = seen
 		_rest_unless_seen()
 	_keep_time()
+	for index: int in _turning.size():
+		var wanted: int = 1 if _turning_on[index].focused else SCREEN_EVERY
+		if _turning[index].every != wanted:
+			_turning[index].every = wanted
 
 
 ## The studio's song plays on the party's clock (`music.locked_to`), and the
@@ -375,9 +520,11 @@ func _rest_unless_seen() -> void:
 	_awake = awake
 	var mode: ProcessMode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
 	# An instrument a dev scene took out is skipped, with its screen.
-	for resting: Node in [keyboard, drums, pot, laptop, lug, chord_bar, crank, master] + _monitors:
+	var resting_too: Array = instruments()
+	resting_too.append_array(_monitors)
+	for resting: Variant in resting_too:
 		if is_instance_valid(resting):
-			resting.process_mode = mode
+			(resting as Node).process_mode = mode
 	var drawing: SubViewport.UpdateMode = (
 		SubViewport.UPDATE_ALWAYS if awake else SubViewport.UPDATE_DISABLED
 	)
@@ -556,7 +703,7 @@ func _build_furniture() -> void:
 		_table(table[0], table[1], table[2])
 	for at: Vector3 in PLANTS:
 		_plant(at)
-	_floor_lamp(Vector3(-1.75, 0.0, SOFA_AT.z + 0.45))
+	_floor_lamp(LAMP_AT)
 	# Cloth panels on the back wall behind the sofa, to keep the room quiet.
 	# The side walls are the library's.
 	for row: int in 2:

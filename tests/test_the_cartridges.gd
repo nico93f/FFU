@@ -200,7 +200,7 @@ func test_a_cartridge_with_mistakes_is_put_right_with_warnings() -> void:
 		"params": {"tempo": 90, "cutoff": 300, "swing": "lots"},
 		"tracks": {
 			"kick": {"patch": "K", "params": {"level": 0.5}, "notes": [[0, 100], [0, 90],
-				[70, 100], [3], [5, 100, 100, 0, 1, 9], [6, "loud"]]},
+				[130, 100], [3], [5, 100, 100, 0, 1, 9], [6, "loud"]]},
 			"snare": "not a track"
 		}}"""
 	var cartridge: Cartridge = Cartridge.from_json(text)

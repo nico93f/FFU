@@ -408,7 +408,9 @@ func test_playing_live_rolling_recording_and_the_fill() -> void:
 	Music.set_param("tempo", 240.0)
 	_click("play")
 	_click("record")
-	check(Music.recording, "REC arms recording")
+	check(_drums.tracks().all(Music.records), "REC arms recording on its eight drums")
+	check(not Music.recording, "and no other track (iteration 15, package A)")
+	check(not Music.records(Music.song.track_index(&"keys")), "the keys do not record")
 	_key(KEY_Q)
 	check(not _drums.roll, "Q takes ROLL off")
 	_key(KEY_SHIFT, true)
@@ -422,7 +424,7 @@ func test_playing_live_rolling_recording_and_the_fill() -> void:
 	check(await _until(rolled), "a held roll is written hit by hit: %d" % hat.notes.size())
 	_key(KEY_F, false)
 	_key(KEY_R)
-	check(not Music.recording, "R takes record off")
+	check(not _drums.tracks().any(Music.records), "R takes record off")
 
 	# The fill is held, and is not written.
 	var written: int = Music.song.track(&"snare").notes.size()
@@ -487,6 +489,7 @@ func _start(focus: bool = true) -> void:
 	Music.load_song(song)
 	Music.set_playing(false)
 	Music.recording = false
+	Music.armed.clear()
 	_main = MAIN.instantiate()
 	add_child(_main)
 	await get_tree().process_frame

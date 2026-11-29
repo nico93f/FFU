@@ -102,10 +102,10 @@ func test_the_studio_instruments_play_the_studio_song_and_not_the_party() -> voi
 	var party: String = Music.song.to_json()
 	var studio: SongPlayer = _studio.music
 	var drums: DrumMachine = _studio.drums
-	check(drums.music == studio and _studio.keyboard.music == studio, "both play the studio's")
+	check(drums.music == studio and _studio.synth_2.music == studio, "both play the studio's")
 	check(_main.drums.music == Music and _main.keyboard.music == Music, "the party's, the party's")
 	eq(drums.gear_name, "studio_drums", "the tools call the drum machine studio_drums")
-	eq(_studio.keyboard.gear_name, "studio_keyboard", "and the keyboard studio_keyboard")
+	eq(_studio.synth_2.gear_name, "studio_synth_2", "and SYNTH 2 studio_synth_2")
 
 	_gear = drums
 	_main.focus(drums)
@@ -137,7 +137,7 @@ func test_the_studio_instruments_play_the_studio_song_and_not_the_party() -> voi
 	check(studio.song.tracks[snare].notes.is_empty(), "its red button empties the studio's drums")
 	await _tap(Controls.INTERACT)
 
-	var keyboard: SynthKeyboard = _studio.keyboard
+	var keyboard: SynthKeyboard = _studio.synth_2
 	_gear = keyboard
 	_main.focus(keyboard)
 	_main.rig.snap()
@@ -159,7 +159,7 @@ func test_the_studio_instruments_play_the_studio_song_and_not_the_party() -> voi
 	_key(KEY_A, false)
 	_key(KEY_0)
 	_key(KEY_0)
-	check(studio.song.tracks[keys].notes.is_empty(), "its red button empties the studio's synths")
+	check(studio.song.tracks[keys].notes.is_empty(), "its red button empties the studio's keys")
 	_key(KEY_ESCAPE)
 	await _frames(2)
 	eq(Music.song.to_json(), party, "the party's song did not change at all")
@@ -384,7 +384,10 @@ func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
 
 func test_from_the_door_to_the_studio_gear_and_the_master() -> void:
 	await _start()
-	for thing: Focusable in [_studio.keyboard, _studio.drums, _studio.master] as Array[Focusable]:
+	var gear: Array[Focusable] = []
+	gear.append_array(_studio.synths)
+	gear.append_array([_studio.drums, _studio.master])
+	for thing: Focusable in gear:
 		var name: String = thing.prompt().trim_prefix("E  ")
 		_player.global_position = Playground.SPAWN_POSITION
 		_aim(0.0)
@@ -395,7 +398,14 @@ func test_from_the_door_to_the_studio_gear_and_the_master() -> void:
 			# The master's table stands in front of the sofa: walked up to from
 			# the glass's side, and worked sitting on the sofa.
 			behind = thing.global_position + Vector3(0.0, 0.0, -1.1)
-		arrived = arrived and await _walk_to(Vector3(behind.x, 0.0, IN.z))
+		if thing == _studio.drums:
+			# The drum machine stands beside the sofa (iteration 15, package
+			# A): round its table on the sofa's side, then behind it.
+			var side: float = thing.global_position.x - DrumBody.TABLE.x / 2.0 - 0.45
+			arrived = arrived and await _walk_to(Vector3(side, 0.0, IN.z))
+			arrived = arrived and await _walk_to(Vector3(side, 0.0, behind.z))
+		else:
+			arrived = arrived and await _walk_to(Vector3(behind.x, 0.0, IN.z))
 		arrived = arrived and await _walk_to(behind)
 		check(arrived, "%s: the way from the door is open" % name)
 		check(_main.nearest_in_reach() == thing, "%s: is in reach at the end of it" % name)

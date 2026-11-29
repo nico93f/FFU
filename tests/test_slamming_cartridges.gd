@@ -90,7 +90,7 @@ func test_a_cartridge_slammed_into_its_keyboard_drops_in_on_the_bar_line() -> vo
 	var studio: SongPlayer = _main.studio.music
 	studio.load_song(_beat())
 	studio.set_playing(true)
-	var keyboard: SynthKeyboard = _main.studio.keyboard
+	var keyboard: SynthKeyboard = _main.studio.synth_2
 	var keys: int = studio.song.track_index(&"keys")
 	var before: int = studio.song.tracks[keys].notes.size()
 	var rhodes: CartridgeThing = _carts.named(RHODES)[0]
@@ -164,7 +164,7 @@ func test_a_cartridge_for_another_instrument_bounces_off() -> void:
 	)
 	eq(drums.slot.docked, null, "nothing went in")
 	# The studio's keyboard takes it.
-	check(_main.studio.keyboard.slot.accepts(bass), "the studio keyboard's slot would take it")
+	check(_main.studio.synth_2.slot.accepts(bass), "the studio keyboard's slot would take it")
 	_finish()
 
 
@@ -281,7 +281,7 @@ func test_the_party_has_a_keyboard_for_each_part() -> void:
 		eq(keyboard.playable_tracks(), [song.track_index(part)] as Array[int], "and only that")
 		eq(keyboard.wipes(), [song.track_index(part)] as Array[int], "its red button wipes that")
 		check(keyboard in _main.gear, "it can be walked up to")
-		check(keyboard.slot != null, "a slot for its own part (iteration 7, J)")
+		check(keyboard.slot != null, "a slot (iteration 7, J), for any synth part (15, A)")
 		check(keyboard.global_position.y > 1.0, "it stands on the stand")
 	# A number key does not turn the bass keyboard to another part.
 	_main.focus(_main.bass_keyboard)
@@ -290,14 +290,16 @@ func test_the_party_has_a_keyboard_for_each_part() -> void:
 	_key(KEY_3)
 	eq(_main.bass_keyboard.track, song.track_index(&"bass"), "it stays on the bass")
 	_main.leave()
-	# The studio's keyboard plays every part and turns to a cartridge's.
-	var studio_keys: SynthKeyboard = _main.studio.keyboard
-	eq(studio_keys.playable_tracks().size(), 3, "the studio's plays all three")
+	# The studio's synthesizers play one track each (iteration 15, package
+	# A), and take any synth part's cartridge into it.
+	var studio_keys: SynthKeyboard = _main.studio.synth_2
+	var studio_song: Song = _main.studio.music.song
+	eq(studio_keys.playable_tracks(), [studio_song.track_index(&"keys")] as Array[int], "one")
 	var lead: CartridgeThing = _carts.named("Kalimba drops")[0]
 	check(studio_keys.slot.accepts(lead), "and takes any part's cartridge")
 	studio_keys.slot.insert(lead)
 	await _frames(2)
-	eq(studio_keys.track, _main.studio.music.song.track_index(&"lead"), "turning to its part")
+	eq(studio_keys.track, studio_song.track_index(&"keys"), "staying on its own track")
 	_finish()
 
 

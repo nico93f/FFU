@@ -225,7 +225,10 @@ func test_every_stage_track_is_mixed_through_music() -> void:
 	eq(_described(&"keys3")["kind"], &"synth", "the second keyboard takes any synth part")
 	eq(_described(&"keys3")["gear"], "synth", "and is the right side's `synth`")
 	check(_main.synth.slot.accepts(_carts.named(LEAD)[0]), "a lead goes into it")
-	check(not _main.keyboard.slot.accepts(_carts.named(LEAD)[0]), "but not into the keys")
+	# Since iteration 15's package A any synth cartridge goes into any
+	# keyboard, the keys keyboard too, and plays on its track.
+	check(_main.keyboard.slot.accepts(_carts.named(LEAD)[0]), "and into the keys keyboard")
+	check(not _main.keyboard.slot.accepts(_carts.named(DRUMS)[0]), "but not a drum cartridge")
 
 	Music.set_stage_level(&"bass1", 0.5)
 	near(Music.stage_level(&"bass1"), 0.5, 0.001, "a fader")

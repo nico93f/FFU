@@ -26,6 +26,18 @@ const LOOK_EVERY: int = 8
 
 ## What draws the picture.
 var face: Control
+## While near, it is drawn one frame in this many, or every frame (1): the
+## studio's real instruments that nobody is at take turns (iteration 15,
+## package A: three synthesizers and a drum machine, each screen about 0.4
+## ms a frame). Its `face` is run only on its turn. `turn` is which of the
+## frames is its own.
+var every: int = 1:
+	set(to):
+		every = maxi(to, 1)
+		if every == 1 and _drawing:
+			_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			face.process_mode = Node.PROCESS_MODE_INHERIT
+var turn: int = 0
 
 var _viewport: SubViewport
 var _drawing: bool = true
@@ -65,8 +77,18 @@ func _init(size: Vector2, pixels: Vector2i, drawn_by: Control) -> void:
 
 func _process(_delta: float) -> void:
 	_frames += 1
-	if _frames % LOOK_EVERY != 0:
-		return
+	if _frames % LOOK_EVERY == 0:
+		_look()
+	if _drawing and every > 1:
+		var now: bool = (_frames + turn) % every == 0
+		_viewport.render_target_update_mode = (
+			SubViewport.UPDATE_ONCE if now else SubViewport.UPDATE_DISABLED
+		)
+		face.process_mode = Node.PROCESS_MODE_INHERIT if now else Node.PROCESS_MODE_DISABLED
+
+
+## Whether the camera is near enough for the picture to be drawn.
+func _look() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var near: bool = camera == null
 	if camera != null:

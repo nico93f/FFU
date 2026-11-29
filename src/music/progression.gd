@@ -13,8 +13,12 @@ extends RefCounted
 ##
 ## Data only: nothing here tells the engine or the world.
 
-## The most bars a progression has, as a pattern has.
-const MOST: int = Song.MAX_STEPS / Song.STEPS_PER_BAR
+## The most bars a progression has: four, as a pattern had until loops of
+## eight bars (iteration 15, package A). A progression shorter than a loop
+## goes round under it, as a track shorter than the song does; the laptop's
+## chords page, the easy instruments' CHORD PROGRESSION parts and their parts
+## are laid out for four.
+const MOST: int = 4
 ## How many chords a key offers: the seven built on its notes.
 const DEGREES: int = 7
 

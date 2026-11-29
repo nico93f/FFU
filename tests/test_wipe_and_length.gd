@@ -343,7 +343,6 @@ func _start(at_drums: bool = true) -> void:
 	await get_tree().process_frame
 	_drums = _main.drums
 	_keyboard = _main.keyboard
-	_keyboard.choose_track(_t(&"keys"))
 	await _go_to(_drums if at_drums else _keyboard)
 
 

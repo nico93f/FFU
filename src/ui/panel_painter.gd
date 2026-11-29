@@ -194,7 +194,7 @@ func _paint_sequencer_button(spot: PanelLayout.Spot) -> void:
 				_panel, rect, "%d bar%s" % [spot.a, "" if spot.a == 1 else "s"], tint, float(on)
 			)
 		PanelLayout.DOUBLE:
-			var can: bool = song.length * 2 <= Song.MAX_STEPS
+			var can: bool = song.length * 2 <= PanelLayout.BAR_BUTTONS * Song.STEPS_PER_BAR
 			Gear.button(_panel, rect, "DOUBLE IT", tint if can else Gear.BUTTON, 0.0)
 		PanelLayout.OCTAVE:
 			Gear.button(_panel, rect, "OCT -  Z" if spot.a < 0 else "OCT +  X", pitched, 0.0)

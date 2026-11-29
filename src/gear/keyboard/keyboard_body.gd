@@ -67,8 +67,16 @@ const SMALL_BUTTON: Vector3 = Vector3(0.06, 0.01, 0.055)
 const STEP_PAD: Vector3 = Vector3(0.056, 0.012, 0.05)
 const STEP_PITCH: float = 0.064
 const BEAT_GAP: float = 0.01
-const BAR_BUTTON: Vector3 = Vector3(0.054, 0.01, 0.05)
+## The bar buttons: eight, in two rows of four (bars 1 to 4 up the panel, 5
+## to 8 nearer the keys; iteration 15, package A), each row as tall as half
+## a step pad.
+const BAR_BUTTON: Vector3 = Vector3(0.054, 0.01, 0.032)
 const BAR_PITCH: float = 0.062
+const BAR_ROWS: Array[float] = [STEP_Z - 0.019, STEP_Z + 0.019]
+const BARS_A_ROW: int = 4
+## A synthesizer's name (`SynthKeyboard.title`), on the front of its case
+## under the keys and on its back: how tall its letters are.
+const NAME_LETTERS: float = 0.06
 ## LENGTH, between the step pads and the bar buttons it works with.
 const LENGTH_BUTTON: Vector3 = Vector3(0.086, 0.01, 0.05)
 const LENGTH_X: float = 0.395
@@ -77,8 +85,6 @@ const LENGTH_X: float = 0.395
 ## wipes its tracks.
 const PAGE_X: float = -0.555
 const WIPE_X: float = -0.7
-## What is printed on the red button under WIPE: what it empties.
-const WIPES: String = "SYNTHS"
 const WIPE_Z: float = KNOB_Z - 0.014
 const KNOB_PITCH: float = SCREEN_SIZE.x / KnobPages.SLOTS
 const KNOB_RADIUS: float = 0.03
@@ -97,7 +103,8 @@ var steps: Array[GearPad] = []
 ## The running lights under the step pads: the one of the playing step is lit.
 var step_lights: Array[GearLight] = []
 var bars: Array[GearButton] = []
-## One button for each synth track, in the song's order.
+## The light of the track it plays (one button, `track:0`), lit with its
+## level.
 var tracks: Array[GearButton] = []
 var knobs: Array[GearKnob] = []
 ## VELOCITY, LENGTH, CHANCE.
@@ -233,16 +240,11 @@ func _light_steps(mine: Track) -> void:
 func _light_buttons(mine: Track) -> void:
 	var music: SongPlayer = _keyboard.music
 	var beat: float = 1.0 - music.beat_phase
-	var synths: Array[int] = _keyboard.playable_tracks()
-	for index: int in tracks.size():
-		var track: Track = music.song.tracks[synths[index]]
-		var chosen: bool = synths[index] == _keyboard.track
-		tracks[index].light(
-			track.color, (0.95 if chosen else 0.1) + music.track_level(synths[index]) * 1.4
-		)
+	for button: GearButton in tracks:
+		button.light(mine.color, 0.95 + music.track_level(_keyboard.track) * 1.4)
 	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if music.playing else 0.18)
 	var recording: float = 1.4 + beat * 1.4 if music.playing else 1.2
-	_button("record").light(Gear.RECORD, recording if music.recording else 0.18)
+	_button("record").light(Gear.RECORD, recording if _keyboard.is_recording() else 0.18)
 	_button("clear").light(Gear.WARN, 1.3 if _keyboard.is_armed() else 0.12)
 	for size: int in [SongKey.TRIAD, SongKey.SEVENTH, SongKey.NINTH]:
 		_button("chord:%d" % size).light(Gear.ACCENT, 1.1 if _keyboard.chord == size else 0.1)
@@ -337,6 +339,28 @@ func _build_case() -> void:
 	var back: MeshInstance3D = Shapes.box(Vector3(width - 0.08, 0.02, 0.004), _strip)
 	back.position = Vector3(0.0, PANEL_Y + rise / 2.0, far - 0.002)
 	deck.add_child(back)
+	_build_name(bed_y, far)
+
+
+## A synthesizer's name (`SynthKeyboard.title`) in big letters in its
+## track's colour: on the front of its case, under the keys at the left, for
+## whoever stands at it or behind it; and across its back, for the room and
+## whoever comes in by the studio's door. The stage's keyboards have none.
+func _build_name(bed_y: float, far: float) -> void:
+	if _keyboard.title.is_empty():
+		return
+	var ink: Color = _keyboard.music.song.tracks[_keyboard.track].color.lerp(Color.WHITE, 0.25)
+	var front: Label3D = GearLook.print_on(
+		_keyboard.title, NAME_LETTERS, ink, HORIZONTAL_ALIGNMENT_LEFT
+	)
+	front.rotation = Vector3.ZERO
+	front.position = Vector3(-HALF_WIDTH + 0.05, bed_y - 0.069, NEAR_Z + 0.003)
+	deck.add_child(front)
+	var behind: Label3D = GearLook.print_on(_keyboard.title, NAME_LETTERS, ink)
+	behind.rotation = Vector3(0.0, PI, 0.0)
+	behind.double_sided = false
+	behind.position = Vector3(0.0, bed_y - CASE_DEPTH / 2.0, far - 0.003)
+	deck.add_child(behind)
 
 
 func _build_keys() -> void:
@@ -359,7 +383,7 @@ func _build_keys() -> void:
 
 
 ## Sixteen step pads along the front of the panel, in beats, and after them
-## LENGTH and the four bar buttons.
+## LENGTH and the eight bar buttons.
 func _build_steps() -> void:
 	var left: float = -SIDE_X - SIDE_PITCH - BUTTON.x / 2.0 + STEP_PAD.x / 2.0
 	var over: float = STEP_Z - CAPTION
@@ -376,43 +400,35 @@ func _build_steps() -> void:
 		if index % Song.STEPS_PER_BEAT == 0:
 			_print("%d" % (beat + 1), Vector2(x, over))
 	_print("ENTER   LEFT  RIGHT", Vector2(left + STEP_PITCH * 0.5, over), GearLook.HINT, 1)
-	for index: int in Song.MAX_STEPS / Song.STEPS_PER_BAR:
-		var button: GearButton = GearButton.new("bar:%d" % index, BAR_BUTTON, "%d" % (index + 1))
-		var x: float = SIDE_X + (index - 1.5) * BAR_PITCH
-		_keyboard.add_part(button, panel, Vector3(x, 0.0, STEP_Z))
+	for index: int in Song.MAX_BARS:
+		var button: GearButton = GearButton.new(
+			"bar:%d" % index, BAR_BUTTON, "%d" % (index + 1), 0.016
+		)
+		var x: float = SIDE_X + (index % BARS_A_ROW - 1.5) * BAR_PITCH
+		_keyboard.add_part(button, panel, Vector3(x, 0.0, BAR_ROWS[index / BARS_A_ROW]))
 		bars.append(button)
-	_print("BAR", Vector2(SIDE_X, over))
+	_print("BAR", Vector2(SIDE_X, BAR_ROWS[0] - BAR_BUTTON.z / 2.0 - 0.012))
 	var length: GearButton = GearButton.new(BarPager.LENGTH_ID, LENGTH_BUTTON, "LENGTH", 0.0145)
 	_keyboard.add_part(length, panel, Vector3(LENGTH_X, 0.0, STEP_Z))
 	_print("B", Vector2(LENGTH_X, over), GearLook.HINT)
 
 
-## Left of the screen: which track, which sound, which octave, which page of
-## knobs, and the red button that wipes the keyboard's tracks.
+## Left of the screen: the track it plays (a light, which ARRANGE's row of
+## the track is), which sound, which octave, which page of knobs, and the
+## red button that wipes its track.
 func _build_left() -> void:
-	var synths: Array[int] = _keyboard.playable_tracks()
-	var numbers: PackedStringArray = PackedStringArray()
-	for index: int in synths.size():
-		var title: String = _keyboard.music.song.tracks[synths[index]].title
-		var button: GearButton = GearButton.new("track:%d" % index, BUTTON, title)
-		var x: float = -SIDE_X + (index - (synths.size() - 1) / 2.0) * SIDE_PITCH
-		_keyboard.add_part(button, panel, Vector3(x, 0.0, ROW_A_Z))
-		tracks.append(button)
-		numbers.append("%d" % (index + 1))
-	if _keyboard.fixed_part.is_empty():
-		_caption("TRACK", " ".join(numbers), Vector2(-SIDE_X, ROW_A_Z))
-	else:
-		_print("PART", Vector2(-SIDE_X, ROW_A_Z - CAPTION))
+	var title: String = _keyboard.music.song.tracks[_keyboard.track].title
+	var button: GearButton = GearButton.new("track:0", BUTTON, title)
+	_keyboard.add_part(button, panel, Vector3(-SIDE_X, 0.0, ROW_A_Z))
+	tracks.append(button)
+	_print("TRACK", Vector2(-SIDE_X, ROW_A_Z - CAPTION))
 	_pair("sound", "<", ">", -SIDE_X - 0.08, ROW_B_Z)
 	_caption("SOUND", "[ ]", Vector2(-SIDE_X - 0.08, ROW_B_Z))
 	_pair("octave", "-", "+", -SIDE_X + 0.08, ROW_B_Z)
 	_caption("OCTAVE", "Z X", Vector2(-SIDE_X + 0.08, ROW_B_Z))
 	_pair("page", "<", ">", PAGE_X, KNOB_Z)
 	_caption("KNOBS", ", .", Vector2(PAGE_X, KNOB_Z))
-	var wipes: String = WIPES
-	if not _keyboard.fixed_part.is_empty():
-		wipes = _keyboard.music.song.tracks[_keyboard.track].title
-	_keyboard.add_part(WipeButton.new(wipes), panel, Vector3(WIPE_X, 0.0, WIPE_Z))
+	_keyboard.add_part(WipeButton.new(title), panel, Vector3(WIPE_X, 0.0, WIPE_Z))
 	_print(WipeButton.KEY_HINT, Vector2(WIPE_X, WIPE_Z - CAPTION), GearLook.HINT)
 	var under: float = WIPE_Z + WipeButton.SIZE.z / 2.0 + 0.014
 	_print(WipeButton.UNDER, Vector2(WIPE_X, under), GearLook.INK, 0, 0.011)

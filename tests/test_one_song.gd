@@ -126,21 +126,21 @@ func test_n_and_the_list_over_the_game_load_a_song_into_the_party() -> void:
 	eq(_main.focused, null, "and does nothing else")
 
 	# At an instrument: the list takes the keys before it does.
-	_gear = _studio.keyboard
-	_main.focus(_studio.keyboard)
+	_gear = _studio.synth_2
+	_main.focus(_studio.synth_2)
 	_main.rig.snap()
 	await _frames(3)
 	_key(KEY_QUOTELEFT)
 	check(picker.showing, "the list opens at an instrument too")
 	_key(KEY_A, true)
 	await _frames(3)
-	check(_studio.keyboard.held_parts().is_empty(), "and its keys are not the keyboard's")
+	check(_studio.synth_2.held_parts().is_empty(), "and its keys are not the keyboard's")
 	_key(KEY_A, false)
 	_key(KEY_UP)
 	_key(KEY_ENTER)
 	eq(Music.song.name, "Song A", "a song loaded there goes to the party")
 	eq(_studio.music.song.to_json(), studio_song, "and not to the studio")
-	check(_main.focused == _studio.keyboard, "and the player is still at the keyboard")
+	check(_main.focused == _studio.synth_2, "and the player is still at the keyboard")
 	_key(KEY_ESCAPE)
 
 

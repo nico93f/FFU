@@ -24,7 +24,13 @@ extends Node3D
 
 const VOICES: int = 8
 const COLUMNS: int = Song.STEPS_PER_BAR
-const BARS: int = Song.MAX_STEPS / Song.STEPS_PER_BAR
+## The bar buttons: eight (iteration 15, package A), over the grid's first
+## beat in two rows of four, bars 1 to 4 up the deck and 5 to 8 nearer the
+## player, each row half as deep as the row's other buttons.
+const BARS: int = Song.MAX_BARS
+const BARS_A_ROW: int = 4
+const BAR_BUTTON: Vector3 = Vector3(0.052, 0.01, 0.03)
+const BAR_ROWS: Array[float] = [-0.06, -0.024]
 
 ## Where the slot for cartridges is, in the instrument's space: on the table
 ## behind the far edge of the faceplate, over the voice knobs, raised a
@@ -308,8 +314,13 @@ func _build_buttons() -> void:
 		var x: float = LIVE_X - 0.014 + index * 0.072
 		_button(transport[index], BUTTON, texts[index], x, hints[index])
 	for index: int in BARS:
-		bars.append(_button("bar:%d" % index, SMALL_BUTTON, "%d" % (index + 1), step_x(index)))
-	_caption("BAR", "LEFT RIGHT", (step_x(0) + step_x(BARS - 1)) / 2.0)
+		var bar: GearButton = GearButton.new(
+			"bar:%d" % index, BAR_BUTTON, "%d" % (index + 1), 0.0135
+		)
+		var at: Vector3 = Vector3(step_x(index % BARS_A_ROW), 0.0, BAR_ROWS[index / BARS_A_ROW])
+		_machine.add_part(bar, deck, at)
+		bars.append(bar)
+	_caption("BAR", "LEFT RIGHT", (step_x(0) + step_x(BARS_A_ROW - 1)) / 2.0)
 	# LENGTH stands close to the bars it counts; then the others in their
 	# groups, with a wider gap between groups.
 	_button(BarPager.LENGTH_ID, WIDE_BUTTON, "LENGTH", -0.16, "B")

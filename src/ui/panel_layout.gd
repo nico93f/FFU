@@ -41,6 +41,10 @@ const FX: StringName = &"fx"
 const FILTER: StringName = &"filter"
 ## Show a bar: 0-3.
 const BAR: StringName = &"bar"
+## The bars the flat groovebox shows and makes: four, as before loops of
+## eight bars (iteration 15, package A), which the instruments in the room
+## make; a song with a longer one is paged through with the arrow keys.
+const BAR_BUTTONS: int = 4
 const FOLLOW: StringName = &"follow"
 ## Pattern length in bars: 1, 2 or 4.
 const BARS: StringName = &"bars"
@@ -217,7 +221,7 @@ func _build_matrix(drum_rows: int) -> void:
 func _build_sequencer() -> void:
 	plates.append(Rect2(914.0, 6.0, 344.0, MATRIX_HEIGHT - 8.0))
 	_engrave(Rect2(SEQ_X, 14.0, 50.0, 30.0), "BAR")
-	for bar: int in Song.MAX_STEPS / Song.STEPS_PER_BAR:
+	for bar: int in BAR_BUTTONS:
 		_add(BAR, Rect2(SEQ_BUTTONS_X + bar * 48.0, 14.0, 44.0, 30.0), bar)
 	_add(FOLLOW, Rect2(1176.0, 14.0, 68.0, 30.0))
 
