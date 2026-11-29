@@ -1,0 +1,15 @@
+# `dev/`: dev-only code that runs inside the engine
+
+Loaded when you work under `dev/`, after the root `CLAUDE.md`.
+
+## Layout
+
+- `dev/` — dev-only code that runs inside the engine: screenshot and scripted-input autoload, test base class, test runner, and three scenes for looking at things: the line-up of creatures in plain light (`lineup.tscn`), `things.tscn` for the things that can be grabbed, the grab itself and what a heap costs, the game with cameras, a stopwatch and cues (throw this at that alien, lift off) for looking at the crowd (`rave.tscn`), and the game with a test bench for the song's chords in the studio (`chords.tscn`, `chord_bench.gd`). `playground.gd` (`Playground`) is the playground level's measures by name, for tests and tools only (a test holds them against the level); `level_tool.tscn` is what `tools/level.sh` runs; `level_sketch.tscn` is a level as Godot's editor draws it while it is built (its pieces sketched, the guests' dots, the way), for a picture: `tools/shot.sh --arg level=shady_club res://dev/level_sketch.tscn` (`--arg sketch-view=side` from over a corner).
+
+## Elsewhere
+
+- `res://dev/rave.tscn`'s arguments (views, places by name, stars, throws, measuring...) and `res://dev/lineup.tscn`'s: `tools/CLAUDE.md`, under `tools/shot.sh` (all of them are listed at the top of `dev/rave.gd` and `dev/lineup.gd`).
+- `res://dev/things.tscn`: `src/props/CLAUDE.md`; `res://dev/chords.tscn`: `src/studio/CLAUDE.md`; `res://dev/crank_songs.tscn`: `src/gear/crank/CLAUDE.md`; `res://dev/guide_cost.tscn` (what a guided recipe costs a frame) and `dev/guide_clip.input` (the presses of a clip of a conversation with the sidekick): `src/guide/CLAUDE.md`.
+- `Playground` and the rule that nothing in `src/` names a place of the playground: `src/CLAUDE.md`; `level_tool.tscn`, behind `tools/level.sh`: `src/level/CLAUDE.md`.
+- `DevCapture` and Movie Maker (the movie's size from `--shot-size`): `tools/CLAUDE.md`, Gotchas.
+- The test runner and `TestCase`: `tests/CLAUDE.md`, and the root's Gotchas on tests.

@@ -25,7 +25,7 @@ const PLACES: Dictionary[String, SidekickBox.Place] = {
 }
 ## What the small print says about the keys.
 const KEYS_TASTE: String = "F2  sounds good"
-const KEYS_STEP: String = "F1  put away"
+const KEYS_STEP: String = "F3  put away"
 ## What each piece of gear is called where the box says where to go.
 const GEAR_NAMES: Dictionary[String, String] = {
 	"drums": "the drum machine",
@@ -61,9 +61,13 @@ var _briefed: bool = false
 var _keys: String = ""
 var _where: String = ""
 var _open: bool = false
+## The layer the box is drawn on, if it is one (the HUD): hidden, the marker
+## in the room is hidden with it.
+var _layer: CanvasLayer = null
 
 
 func _init(into: Node) -> void:
+	_layer = into as CanvasLayer
 	box = SidekickBox.new()
 	into.add_child(box)
 	# Under everything else the HUD draws.
@@ -143,7 +147,9 @@ func _point(here: String) -> void:
 	if _step != null and not _step.at.is_empty() and find_gear.is_valid():
 		gear = find_gear.call(_step.at)
 	var there: bool = _step != null and (here == _step.at or _step.pointer_for(here) != null)
-	marker.aim(null if there or hidden else gear)
+	# With everything over the picture hidden (F1, `Hud`), the marker goes too.
+	var unseen: bool = hidden or (_layer != null and not _layer.visible)
+	marker.aim(null if there or unseen else gear)
 	# Away from where the step is done, the small print says where that is,
 	# in the marker's colour, in place of the keys.
 	var where: String = ""

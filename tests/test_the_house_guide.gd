@@ -147,16 +147,16 @@ func test_the_recipe_can_be_left_and_picked_up_where_it_was() -> void:
 	check(await _done("play"), "one step done")
 	for pad: int in [0, 4]:
 		await _pad(0, pad)
-	_key(KEY_F1)
+	_key(KEY_F3)
 	await _frames(2)
-	check(not _guides.is_following(), "F1: put away")
+	check(not _guides.is_following(), "F3: put away")
 	check(not _guides.voice.box.is_open(), "and the box goes")
 	# Things done meanwhile count when it is picked up.
 	for pad: int in [8, 12]:
 		await _pad(0, pad)
-	_key(KEY_F1)
+	_key(KEY_F3)
 	await _frames(3)
-	check(_guides.is_following(), "F1 again: picked up")
+	check(_guides.is_following(), "F3 again: picked up")
 	eq(_guides.guide.id, "house-loop", "the same recipe")
 	eq(_guides.talk.said.back().kind, "back", "welcomed back")
 	check(await _done("kick"), "what was done while it was away is seen")

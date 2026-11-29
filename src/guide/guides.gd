@@ -20,9 +20,10 @@ extends Node
 ## is still silent, to the studio's (see `_keep_time`), since the studio
 ## plays on the party's clock and its own tempo would not be heard.
 ##
-## Keys, from anywhere: `Controls.GUIDE_AWAY` (F1) puts the recipe away and
+## Keys, from anywhere: `Controls.GUIDE_AWAY` (F3) puts the recipe away and
 ## brings it back; `Controls.GUIDE_OK` (F2) says a taste step is good as it
-## is, or reads on. `--guide=NAME` on the command line starts the game in
+## is, or reads on. (F1, `Controls.HIDE_UI`, hides everything drawn over the
+## picture: the box is the HUD's child, and the marker goes with it.) `--guide=NAME` on the command line starts the game in
 ## the studio with that recipe open.
 
 ## The recipe that is followed changed: `guide` is null when it is put away.

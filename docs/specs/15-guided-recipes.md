@@ -227,7 +227,8 @@ A character later is another `GuideVoice` (`open`, `speak(text, mood)`, `brief(s
 |---|---|---|
 | F, at the stand | on foot | take a book (`grab`) |
 | E with a book in the hands | on foot | open it: its recipe starts, is picked up, or (the one being followed) is put away |
-| F1 (`guide_away`) | anywhere | put the recipe away; again: bring it back |
+| F3 (`guide_away`) | anywhere | put the recipe away; again: bring it back |
+| F1 (`hide_ui`, the game's) | anywhere | everything drawn over the picture hidden and shown again: the box is the HUD's child, and the marker in the room goes with it; the recipe goes on |
 | F2 (`guide_ok`) | anywhere | while the sidekick is saying something: read on. On a taste step: "sounds good", it is done. After the last line: close. |
 | H | on foot | books back on the stand |
 | `--guide=house-loop` | command line | the game starts in the studio with that recipe open; the launcher's "Guided recipe" line |
@@ -264,8 +265,8 @@ The song is read only when it has changed (`SongPlayer.revision`); a frame in wh
 - **Another instrument counts as "your own way"**, not as "nailed" (the Bop Pot instead of the grid, PLAY pressed at the Lug).
 - **The drift line in full once a recipe**; later drifts get a short line at most every 45 s.
 - **A taste step is done by leaving it alone for 3 s after a change**, by F2, or by moving on.
-- **The book is opened with E while held, anywhere**, goes back to the stand by itself, and the same book closes the recipe. F1 hides and brings back the sidekick without walking to the stand.
-- **F1 and F2**: every letter, digit and bracket is taken at one instrument or another.
+- **The book is opened with E while held, anywhere**, goes back to the stand by itself, and the same book closes the recipe. F3 puts the sidekick away and brings it back without walking to the stand.
+- **F2 and F3**: every letter, digit and bracket is taken at one instrument or another. (It was F1 until `main` gave F1 to hiding the whole HUD.)
 - **The book stand's place**, its sign (HOW TO), the books' looks and titles.
 - **The house recipe's choices**: the drums by hand; tempo third, so that it is heard changing over the kicks; TOP FOUR, OFFBEAT, STAB with LAZY TWO, the Crank with REC; ranges (tempo 118 to 130, a tune of 8 notes).
 - **The silent party takes the studio's tempo while a recipe is followed** (above). It would make sense always, not only with a recipe open: that is the game's rule to change (package H's), not the guide's.
@@ -276,10 +277,11 @@ The song is read only when it has changed (`SongPlayer.revision`); a frame in wh
 ### Edits outside the package's territory
 
 - `src/main.gd`: `guides` made at the end of `_ready` (six lines), and `guides.hint_for(...)` round the hands' hint.
-- `src/core/controls.gd`: two actions, `guide_away` (F1) and `guide_ok` (F2).
+- `src/core/controls.gd`: two actions, `guide_ok` (F2) and `guide_away` (F3).
 - `src/studio/studio.gd`: two constants, `BOOKS_AT` and `BOOKS_TURN`. No behaviour.
 - `tools/launch.py`: the "Guided recipe" line, a preset, its self-test.
 - New in `dev/`: `guide_cost.gd` and `.tscn` (the measurement), `guide_clip.input` (the clip's presses).
+- The instructions (after their split into a file an area): `src/guide/CLAUDE.md` is new and holds this area's what exists, layout, commands and gotchas; the root `CLAUDE.md` has a line for `src/guide/` and one for `guides/` in its Layout and one in its index; `tools/CLAUDE.md` an entry for `--arg guide=` and the sidekick's keys and a pointer; `src/studio/CLAUDE.md` the book stand's place, the gotcha about the studio's tempo and a pointer; `dev/`, `src/props/`, `src/core/`, `src/ui/` and `tests/` a one-line pointer each.
 - Nothing in `src/props/`, `src/gear/`, `src/room/`, `src/crowd/`, `src/music/` or `audio/`. The books' put-back hears the sandbox's H key itself rather than being called by `Sandbox`.
 
 ### The book stand as a piece of a level (not done)

@@ -94,6 +94,9 @@ const NEW_CARTRIDGES: StringName = &"new_cartridges"
 ## (`ClubLook`).
 const LIGHTS_DOWN: StringName = &"lights_down"
 const LIGHTS_UP: StringName = &"lights_up"
+## Anywhere: everything drawn over the picture (the hints, the boxes, the
+## frame rate) hidden, and shown again (`Hud`).
+const HIDE_UI: StringName = &"hide_ui"
 const FX_ON_FOOT: StringName = &"fx_on_foot"
 const FILTER_ON_FOOT: StringName = &"filter_on_foot"
 ## The laptop's whole-song effects, held: the number keys, then 0 and minus,
@@ -201,10 +204,11 @@ func _enter_tree() -> void:
 	# The key left of 1 (backquote on most keyboards): no instrument, the
 	# booth, the sandbox nor the laptop's number row uses it.
 	_bind(SONG_LIST, [KEY_QUOTELEFT])
-	# The function keys: at an instrument every letter, digit and bracket is
-	# taken by something, and the sidekick has to be answered there too.
-	_bind(GUIDE_AWAY, [KEY_F1])
+	# Function keys: at an instrument every letter, digit and bracket is taken
+	# by something, and the sidekick has to be answered there too. (F1 hides
+	# everything drawn over the picture, the sidekick's box with it.)
 	_bind(GUIDE_OK, [KEY_F2])
+	_bind(GUIDE_AWAY, [KEY_F3])
 	# Y beside T: a guest beside a thing. Q and Z are under the left hand on
 	# WASD; at the gear they are other things (the panel's track, the
 	# keyboard's chords and octave, the drum machine's roll), and on foot
@@ -219,6 +223,9 @@ func _enter_tree() -> void:
 	_bind(NEW_CARTRIDGES, [KEY_C])
 	_bind(FX_ON_FOOT, [KEY_Q])
 	_bind(FILTER_ON_FOOT, [KEY_Z])
+	# A function key: no instrument, name being typed or note uses one, so it
+	# works on foot and at any gear.
+	_bind(HIDE_UI, [KEY_F1])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 	# The number row holds the laptop's effects: at the laptop, and on foot,

@@ -228,15 +228,28 @@ func test_the_marker_shows_where_to_go() -> void:
 	)
 	await _frames(2)
 	check(not where.call(), "there, it says the keys instead")
-	check(_guides.voice.box.says().contains("F1  put away"), "F1 puts it away")
+	check(_guides.voice.box.says().contains("F3  put away"), "F3 puts it away")
 	await _go(_studio.lug)
 	check(
 		await _wait_for(func() -> bool: return marker.aimed_at() == _studio.drums),
 		"back from elsewhere"
 	)
 	eq(await _rings(), 0, "and nothing ringed on the wrong instrument")
+	# F1 hides everything drawn over the picture: the box is the HUD's, and
+	# the marker in the room goes with it.
+	check(_guides.voice.box.get_parent() == _main.hud, "the box is drawn on the HUD")
 	_key(KEY_F1)
 	await _frames(2)
+	check(not _main.hud.visible, "F1: the HUD is hidden, the box with it")
+	check(marker.aimed_at() == null, "and the marker")
+	check(_guides.is_following(), "the recipe goes on all the same")
+	_key(KEY_F1)
+	check(
+		await _wait_for(func() -> bool: return marker.aimed_at() == _studio.drums), "F1 again: back"
+	)
+	_key(KEY_F3)
+	await _frames(2)
+	check(not _guides.is_following(), "F3: the recipe is put away")
 	check(marker.aimed_at() == null, "put away: no marker")
 
 

@@ -29,7 +29,7 @@ The playground feels like a real party place built around the game loop the user
 
 ## For every package
 
-As in iteration 7 (`docs/specs/11-song-structure.md`, "For every package"): the standing rules, the user playtesting on this machine (modest load, `TEST_JOBS=4 tools/check.sh` at the end, no `pgrep -f` waiting loops), physical first, Big Walk for how things move and feel, funny and alive beats correct, critical looks at your own screenshots over several rounds, a plan view and views from where the player stands, tests through the real game, "As built", `CLAUDE.md` and the roadmap updated, the report. Measure with `tools/bench.sh` before and after.
+As in iteration 7 (`docs/specs/11-song-structure.md`, "For every package"): the standing rules, the user playtesting on this machine (modest load, `TEST_JOBS=4 tools/check.sh` at the end, no `pgrep -f` waiting loops), physical first, Big Walk for how things move and feel, funny and alive beats correct, critical looks at your own screenshots over several rounds, a plan view and views from where the player stands, tests through the real game, "As built", `CLAUDE.md` (the `CLAUDE.md` of the area it concerns, the root only for what holds everywhere) and the roadmap updated, the report. Measure with `tools/bench.sh` before and after.
 
 ## Packages
 
