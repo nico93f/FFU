@@ -75,8 +75,8 @@ func _init(rig: Array[ShowLight]) -> void:
 	_sounding.resize(HEAT_PARTS.size())
 	_sounding.fill(0.0)
 	var air: FogVolume = FogVolume.new()
-	air.size = PartyRoom.HALL.size
-	air.position = PartyRoom.HALL.get_center()
+	air.size = PartyRoom.hall().size
+	air.position = PartyRoom.hall().get_center()
 	_haze = FogMaterial.new()
 	_haze.density = 0.0
 	air.material = _haze
@@ -187,7 +187,7 @@ static func lamp_at(light: ShowLight, lamp: int) -> Vector3:
 ## How far a beam from `from` along `aim` goes before it leaves the hall, up
 ## to `most`.
 static func reach(from: Vector3, aim: Vector3, most: float) -> float:
-	var box: AABB = PartyRoom.HALL.grow(-INSIDE)
+	var box: AABB = PartyRoom.hall().grow(-INSIDE)
 	var far: float = most
 	for axis: int in 3:
 		if absf(aim[axis]) < 0.0001:
@@ -386,7 +386,7 @@ func _on_section(_entry: int, _section: int) -> void:
 
 
 func _tell_shaders() -> void:
-	var box: AABB = PartyRoom.HALL
+	var box: AABB = PartyRoom.hall()
 	hall = Vector4(box.position.x, box.position.z, box.end.x, box.end.z)
 	body = Vector4(
 		ClubLook.blend(1.0, ClubLook.BODY_GLOW),
@@ -416,7 +416,7 @@ func _tell_shaders() -> void:
 ## How much a point is in the hall, 0 to 1, as the shaders have it (the
 ## same sums as `club_in_hall` in `shaders/club.gdshaderinc`).
 static func in_hall(point: Vector3) -> float:
-	var box: AABB = PartyRoom.HALL
+	var box: AABB = PartyRoom.hall()
 	var low_x: float = smoothstep(box.position.x - DOOR, box.position.x, point.x)
 	var low_z: float = smoothstep(box.position.z - DOOR, box.position.z, point.z)
 	var high_x: float = 1.0 - smoothstep(box.end.x, box.end.x + DOOR, point.x)

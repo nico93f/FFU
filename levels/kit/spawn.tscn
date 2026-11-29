@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/spawn.gd" id="1_hwp7q"]
+
+[node name="Spawn" type="Node3D" unique_id=1695152739]
+script = ExtResource("1_hwp7q")

@@ -76,14 +76,15 @@ func test_the_studio_and_the_lobby_keep_their_light() -> void:
 	eq(air.ambient_light_color, Color(0.4, 0.34, 0.62), "in its colour")
 	near(StudioLook.AMBIENT_ENERGY, 0.7, 0.0001, "the studio's own is its own")
 	eq(_club.hall, Vector4(-20.0, -24.0, 20.0, 13.0), "the dark is the hall's box")
-	near(ClubShow.in_hall(PartyRoom.DANCE_FLOOR_CENTER), 1.0, 0.0001, "the floor is in it")
-	near(ClubShow.in_hall(PartyRoom.LOBBY.get_center()), 0.0, 0.0001, "the lobby is not")
-	near(ClubShow.in_hall(Vector3(PartyRoom.LOBBY.position.x + 0.1, 0.0, -11.5)), 0.0, 0.0001)
+	near(ClubShow.in_hall(Playground.DANCE_FLOOR_CENTER), 1.0, 0.0001, "the floor is in it")
+	near(ClubShow.in_hall(Playground.LOBBY.get_center()), 0.0, 0.0001, "the lobby is not")
+	near(ClubShow.in_hall(Vector3(Playground.LOBBY.position.x + 0.1, 0.0, -11.5)), 0.0, 0.0001)
 	near(ClubShow.in_hall(Vector3(0.0, 0.0, 17.0)), 0.0, 0.0001, "nor the studio")
 	near(ClubShow.in_hall(Vector3(0.0, 0.0, Studio.FRONT + 0.1)), 0.0, 0.0001, "from its glass")
 	var lobby: Array[Light3D] = []
-	for child: Node in _room.get_children():
-		if child is OmniLight3D and PartyRoom.in_lobby((child as Node3D).global_position):
+	# (The lobby's lamps are its piece's: somewhere under the room.)
+	for child: Node in _room.find_children("*", "OmniLight3D", true, false):
+		if PartyRoom.in_lobby((child as Node3D).global_position):
 			lobby.append(child)
 	eq(lobby.size(), 4, "the lobby's four lamps")
 	var before: Array[float] = _energies(lobby + _lamps(_main.studio))
@@ -99,7 +100,7 @@ func test_the_studio_and_the_lobby_keep_their_light() -> void:
 	for lamp: Light3D in _lamps(_club):
 		check(ClubShow.in_hall(lamp.global_position) > 0.99, "a lamp of the show is in the hall")
 	# The light on the player goes out as they leave the hall.
-	_main.player.stand(PartyRoom.LOBBY.get_center())
+	_main.player.stand(Playground.LOBBY.get_center())
 	await _frames(3)
 	near(_follow_lamp().light_energy, 0.0, 0.0001, "the light on the player is the hall's")
 	_end()
@@ -251,16 +252,20 @@ func _beat() -> Song:
 
 ## How bright a tile of the dance floor that nothing sweeps is.
 func _tile() -> float:
-	for child: Node in _room.get_children():
+	# (The tiles are the level's `dance_floor` piece's: under it.)
+	for child: Node in _room.find_children("*", "MultiMeshInstance3D", true, false):
 		if child is DanceFloor:
 			return (child as DanceFloor).resting
 	return -1.0
 
 
+## The house lights' rig: the level's `house_lights` piece's.
 func _house_rig() -> StageLights:
-	for child: Node in _room.get_children():
-		if child is StageLights:
-			return child
+	for piece: LevelPiece in _room.pieces:
+		if piece is HouseLightsPiece:
+			for child: Node in piece.find_children("*", "Node3D", true, false):
+				if child is StageLights:
+					return child
 	return null
 
 

@@ -8,10 +8,15 @@ extends Node3D
 ## a drum machine and a keyboard that play it. The party goes on behind
 ## the glass, and is not heard while the door is shut.
 ##
-## Everything here is in the party room's space (the studio is a child of
-## the game at its origin): the hall's +Z wall is the studio's front, and
-## the room runs on from it towards +Z. `PartyRoom.STUDIO_FRONT` is the
-## part of that wall the studio builds, with its windows and its door.
+## Everything here is in the studio's own space, which is the playground's:
+## the hall's inner wall is at z `HALL_FACE`, the studio's front is in that
+## wall and the room runs on from it towards +Z; `FRONT_WALL` is the part of
+## that wall the studio builds, with its windows and its door. A level puts
+## the studio where it likes (its `studio` piece: the middle of the doorway
+## on the hall's wall, and a turn): `stand_at` moves the whole room there,
+## and whatever asks about a point of the world (`contains`, `inside`,
+## `music_at`) is answered in the studio's own space. In the playground the
+## two spaces are the same.
 ##
 ## What it looks after besides the room itself:
 ## - what is heard where (`StudioSound`): the party's bus and its own, by
@@ -45,16 +50,23 @@ const SONG: String = "res://songs/empty.json"
 const KEYBOARD_NAME: String = "studio_keyboard"
 const DRUMS_NAME: String = "studio_drums"
 
-## The room inside: from the lobby wall's outer face to its back wall, and
+## Where the hall's inner wall is in the studio's own space (z), and the
+## part of that wall that is the studio's front (x, and y up from the
+## floor), built by the studio with its windows and its door. The middle of
+## the doorway on that wall is what a level places (`DOOR_AT`).
+const HALL_FACE: float = 13.0
+const FRONT_WALL: Rect2 = Rect2(-6.4, 0.0, 12.8, 3.8)
+const DOOR_AT: Vector3 = Vector3(0.0, 0.0, HALL_FACE)
+## The room inside: from the hall wall's outer face to its back wall, and
 ## either side of the middle; its walls are `SHELL` thick.
-const FRONT: float = PartyRoom.HALL_END + PartyRoom.WALL
+const FRONT: float = HALL_FACE + PartyRoom.WALL
 const DEPTH: float = 10.4
 const BACK: float = FRONT + DEPTH
 const SHELL: float = 0.4
-const HALF_WIDTH: float = PartyRoom.STUDIO_FRONT.size.x / 2.0 - SHELL
-const HEIGHT: float = PartyRoom.STUDIO_FRONT.size.y - SHELL
+const HALF_WIDTH: float = FRONT_WALL.size.x / 2.0 - SHELL
+const HEIGHT: float = FRONT_WALL.size.y - SHELL
 ## The plane of the wall between the two rooms, where the door hangs.
-const WALL_MIDDLE: float = PartyRoom.HALL_END + PartyRoom.WALL / 2.0
+const WALL_MIDDLE: float = HALL_FACE + PartyRoom.WALL / 2.0
 ## The doorway: its half width either side of x 0, and its height; the
 ## windows either side of it, from `WINDOW_INNER` to `WINDOW_OUTER` out
 ## from the middle, between `SILL` and `WINDOW_TOP` over the floor.
@@ -153,6 +165,8 @@ var heard_inside: float = 0.0
 ## The ceiling, for a dev view from above to take away.
 var roof: StaticBody3D
 
+## The world in the studio's own space (`stand_at`).
+var _back: Transform3D = Transform3D.IDENTITY
 var _gravity: Area3D
 var _weight: float = Gravity.NORMAL
 var _monitors: Array[StudioMonitor] = []
@@ -246,12 +260,26 @@ func _exit_tree() -> void:
 	PostFx.away = 0.0
 
 
+## Put the whole room where a level has it: `door` is the level's place for
+## the middle of its doorway on the hall's inner wall (+Z into the studio).
+## Before it enters the tree.
+func stand_at(door: Transform3D) -> void:
+	transform = door * Transform3D(Basis.IDENTITY, -DOOR_AT)
+	_back = transform.affine_inverse()
+
+
+## A point of the world in the studio's own space.
+func own(point: Vector3) -> Vector3:
+	return _back * point
+
+
 func _process(delta: float) -> void:
 	if listener != null:
 		var ears: Vector3 = listener.global_position
 		heard_inside = inside(ears)
+		var at: Vector3 = own(ears)
 		var doorway: Vector3 = Vector3(0.0, 0.0, WALL_MIDDLE)
-		var from_door: float = Vector2(ears.x - doorway.x, ears.z - doorway.z).length()
+		var from_door: float = Vector2(at.x - doorway.x, at.z - doorway.z).length()
 		var through_lobby: Vector2 = lobby.call(ears) if lobby.is_valid() else Vector2.ZERO
 		sound.hear(heard_inside, door.open(), from_door, delta, through_lobby, at_gear())
 	if camera != null:
@@ -278,11 +306,13 @@ func _physics_process(_delta: float) -> void:
 ## mostly watched with the studio behind the camera, and two instruments
 ## that nobody sees cost a frame more than a millisecond.
 func _rest_unless_seen() -> void:
-	var eye: Vector3 = camera.global_position
+	var eye: Vector3 = own(camera.global_position)
 	var doorway: Vector3 = Vector3(0.0, 1.5, WALL_MIDDLE)
-	var ahead: Vector3 = -camera.global_transform.basis.z
+	var ahead: Vector3 = _back.basis * -camera.global_transform.basis.z
 	var toward: float = ahead.dot((doorway - eye).normalized())
-	var awake: bool = contains(eye) or (eye.distance_to(doorway) < SEEN_FROM and toward > -0.3)
+	var awake: bool = (
+		contains(camera.global_position) or (eye.distance_to(doorway) < SEEN_FROM and toward > -0.3)
+	)
 	if awake == _awake:
 		return
 	_awake = awake
@@ -302,20 +332,22 @@ func _rest_unless_seen() -> void:
 ## Whether a point of the world is in the studio: past the middle of the
 ## wall between the rooms, and inside its walls.
 func contains(point: Vector3) -> bool:
+	var at: Vector3 = own(point)
 	return (
-		point.z > WALL_MIDDLE
-		and point.z < BACK
-		and absf(point.x) < HALF_WIDTH + SHELL * 0.5
-		and point.y < HEIGHT + SHELL
+		at.z > WALL_MIDDLE
+		and at.z < BACK
+		and absf(at.x) < HALF_WIDTH + SHELL * 0.5
+		and at.y < HEIGHT + SHELL
 	)
 
 
 ## How far into the studio a point of the floor is, as far as sound goes: 0
 ## in the party, 1 in the studio, and between in the doorway.
 func inside(point: Vector3) -> float:
-	if absf(point.x) > DOOR_HALF + 0.3:
+	var at: Vector3 = own(point)
+	if absf(at.x) > DOOR_HALF + 0.3:
 		return 1.0 if contains(point) else 0.0
-	return smoothstep(-0.45, 0.45, point.z - WALL_MIDDLE) if point.z < BACK else 0.0
+	return smoothstep(-0.45, 0.45, at.z - WALL_MIDDLE) if at.z < BACK else 0.0
 
 
 ## The song that is heard at a point of the world: the studio's in here
@@ -338,14 +370,12 @@ func _build_shell() -> void:
 	floor_shape.size = Vector3(wide, SHELL, DEPTH + SHELL * 2.0 + 0.2)
 	var floor_collider: CollisionShape3D = CollisionShape3D.new()
 	floor_collider.shape = floor_shape
-	floor_collider.position = Vector3(
-		0.0, -SHELL / 2.0, PartyRoom.HALL_END - 0.2 + floor_shape.size.z / 2.0
-	)
+	floor_collider.position = Vector3(0.0, -SHELL / 2.0, HALL_FACE - 0.2 + floor_shape.size.z / 2.0)
 	under.add_child(floor_collider)
 	var boards: MeshInstance3D = Shapes.box(
 		Vector3(wide, SHELL, DEPTH + SHELL * 2.0), StudioLook.floor_boards()
 	)
-	boards.position = Vector3(0.0, -SHELL / 2.0, PartyRoom.HALL_END + (DEPTH + SHELL * 2.0) / 2.0)
+	boards.position = Vector3(0.0, -SHELL / 2.0, HALL_FACE + (DEPTH + SHELL * 2.0) / 2.0)
 	under.add_child(boards)
 	_solid(under)
 
@@ -389,7 +419,7 @@ func _build_shell() -> void:
 func _build_front() -> void:
 	var outer: float = HALF_WIDTH + SHELL
 	var party_wall: Material = Shapes.paint(PartyRoom.WALL_COLOR, 0.0, 0.85)
-	var top: float = PartyRoom.STUDIO_FRONT.size.y
+	var top: float = FRONT_WALL.size.y
 	# The solid pieces, as rectangles on x and y: over the windows and the
 	# door, at either end, under each window, and between window and door.
 	var pieces: Array[Rect2] = [
@@ -442,7 +472,7 @@ func _build_front() -> void:
 				Vector3(side * x, SILL + high / 2.0, FRONT + 0.03)
 			)
 	# The doorway's frame, both sides.
-	for face: float in [FRONT + 0.03, PartyRoom.HALL_END - 0.03]:
+	for face: float in [FRONT + 0.03, HALL_FACE - 0.03]:
 		for x: float in [-DOOR_HALF, DOOR_HALF]:
 			_look(
 				Shapes.box(Vector3(0.08, DOOR_TOP, 0.08), frame), Vector3(x, DOOR_TOP / 2.0, face)
@@ -639,7 +669,7 @@ func _build_air() -> void:
 	var shape: BoxShape3D = BoxShape3D.new()
 	# From the party's side of the doorway on, so that nobody stands in it
 	# without weight.
-	var from: float = PartyRoom.HALL_END
+	var from: float = HALL_FACE
 	shape.size = Vector3(HALF_WIDTH * 2.0, HEIGHT, BACK - from)
 	var collider: CollisionShape3D = CollisionShape3D.new()
 	collider.shape = shape

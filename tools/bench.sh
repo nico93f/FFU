@@ -91,6 +91,8 @@ trap 'rm -rf "$results"' EXIT
 place_for() {
 	local view="$1" tree="$2" named=""
 	grep -q '"lobby": Vector4' "$tree/dev/rave.gd" 2>/dev/null && named=1
+	# Since iteration 10 the places are the level's own.
+	[[ -f "$tree/levels/playground.json" ]] && named=1
 	case "$view" in
 		door) ;;
 		lobby)

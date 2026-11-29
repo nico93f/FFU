@@ -343,7 +343,7 @@ func test_an_alien_glances_at_the_player_steps_aside_and_goes_back() -> void:
 		)
 	check(await _until(with_it), "to where it stands now")
 
-	player.global_position = PartyRoom.SPAWN_POSITION
+	player.global_position = Playground.SPAWN_POSITION
 	var back: Callable = func() -> bool: return alien.strayed() < 0.01 and not alien.gaze.on_player
 	check(await _until(back), "left alone, it goes back to its spot and its own business")
 	Music.set_playing(false)
@@ -383,7 +383,7 @@ func test_a_big_crowd_runs_the_far_ones_less_and_lends_few_bodies() -> void:
 	var camera: Camera3D = Camera3D.new()
 	add_child(camera)
 	# In the thick of the crowd on the dance floor, beside the runway.
-	var packed: Vector2 = PartyRoom.PACKED.get_center()
+	var packed: Vector2 = Playground.PACKED.get_center()
 	var middle: Vector3 = Vector3(packed.x + 3.0, 0.0, packed.y)
 	camera.look_at_from_position(middle + Vector3(0.0, 1.6, 4.0), middle + Vector3(0.0, 1.0, 0.0))
 	camera.make_current()

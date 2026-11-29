@@ -143,8 +143,8 @@ func test_the_lobby_looks_at_its_own_ring_and_not_at_the_player() -> void:
 	# A place in the lobby clear of everybody, close to a ring.
 	var spot: Vector3 = Vector3.INF
 	var best: float = INF
-	for x: int in range(int(PartyRoom.LOBBY.position.x) + 1, int(PartyRoom.LOBBY.end.x)):
-		for z: int in range(int(PartyRoom.LOBBY.position.z) + 1, int(PartyRoom.LOBBY.end.z)):
+	for x: int in range(int(Playground.LOBBY.position.x) + 1, int(Playground.LOBBY.end.x)):
+		for z: int in range(int(Playground.LOBBY.position.z) + 1, int(Playground.LOBBY.end.z)):
 			var here: Vector3 = Vector3(x, 0.0, z)
 			var nearest: float = INF
 			for alien: Alien in _crowd.aliens:

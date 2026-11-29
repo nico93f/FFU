@@ -58,29 +58,6 @@ const GUEST_LANDS: int = 60
 ## and is moved no further than this to find a free place.
 const GUEST_ROOM: float = 0.12
 const MOVED_FURTHEST: float = 3.0
-## What lies about when the game starts: a kind, where it stands (on the
-## floor, on the stand, or on another thing), and how it is turned (radians
-## about y). Clear of the studio's door and of the ways to the gear on the
-## stand.
-const START: Array[Array] = [
-	# Round where the player comes in, at the studio's door.
-	[&"chair", Vector3(-2.2, 0.0, 8.6), 0.5],
-	[&"disco_ball", Vector3(2.1, 0.0, 8.6), 0.0],
-	[&"cone", Vector3(-2.7, 0.0, 9.6), 0.3],
-	[&"pool_ring", Vector3(2.6, 0.0, 11.0), 0.0],
-	# A heap in the hall's corner by the studio, left of its window.
-	[&"keg", Vector3(-15.8, 0.0, 10.6), 0.0],
-	[&"bass_bin", Vector3(-17.4, 0.0, 9.4), 2.6],
-	[&"pizza_box", Vector3(-17.4, 0.81, 9.4), 2.9],
-	[&"chair", Vector3(-18.2, 0.0, 11.4), -2.2],
-	[&"cone", Vector3(-16.4, 0.0, 8.2), 1.0],
-	# On the stand: a ball at the front to throw into the crowd, and a chair
-	# and a cone in the back corner beyond the bass keyboards, clear of the
-	# places and the ways to them.
-	[&"beach_ball", Vector3(-4.0, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 0.8), 0.0],
-	[&"chair", Vector3(10.0, PartyRoom.STAND_HEIGHT, PartyRoom.HALL_BACK + 1.2), 2.2],
-	[&"cone", Vector3(10.1, PartyRoom.STAND_HEIGHT, PartyRoom.HALL_BACK + 2.6), 0.4],
-]
 
 var pool: ThingPool
 var player: Player
@@ -99,9 +76,12 @@ var play_song: Callable = Callable()
 var say: Callable = Callable()
 ## Which of `GRAVITIES` the world is at.
 var gravity: int = 0
-## What is laid out at the start and after putting everything back. Change
-## it before the sandbox enters the tree.
-var start: Array[Array] = START
+## What lies about when the game starts, and after putting everything back:
+## for each thing its kind, where it stands (on the floor, on a platform, or
+## on another thing), and how it is turned (radians about y). The level
+## says (its `thing` pieces, `LevelFacts.things`); whoever makes the sandbox
+## hands it over before it enters the tree.
+var start: Array[Array] = []
 ## How high the floor is at a point (x and z), if it is not flat: a function
 ## of the two. Whoever makes the sandbox says, before it enters the tree.
 var ground: Callable = Callable()

@@ -233,87 +233,11 @@ static func colour(which: int) -> Color:
 	return WAITING.lerp(of_the_song, heat)
 
 
-## The show's lights, as the game starts with them: a list of `ShowLight`s
-## made from the numbers above. The hall is lit by whatever is in the list
-## `ClubShow` is given.
+## The show's lights, as the game starts with them: a list of `ShowLight`s,
+## the level's (its `show_light` pieces; the playground's are made from the
+## numbers above, a test holds the two together). The hall is lit by
+## whatever is in the list `ClubShow` is given.
 static func rig() -> Array[ShowLight]:
-	var middle: Vector3 = PartyRoom.DANCE_FLOOR_CENTER
-	var hung: float = PartyRoom.HEIGHT - 0.3
-	var truss: Vector3 = Vector3(0.0, PartyRoom.TRUSS_HEIGHT - 0.25, PartyRoom.STAND_FRONT + 0.7)
-
-	# Moving spots over the floor, with the lead.
-	var movers: ShowLight = ShowLight.new(&"movers", ShowLight.Kind.BEAMS)
-	movers.at = Vector3(middle.x, hung, middle.z + 1.5)
-	movers.spread = MOVERS_SPREAD
-	movers.count = MOVERS
-	movers.across = MOVERS_ACROSS
-	movers.two_tone = true
-	movers.follows = &"lead"
-	movers.rest = MOVER_REST
-	movers.hit = MOVER_LEAD
-	movers.swing = MOVER_SWING
-	movers.long = CONE_LONG
-	movers.wide = CONE_WIDE
-	movers.cone = CONE_GLOW
-	movers.fog = MOVER_FOG
-	movers.angle = MOVER_ANGLE
-
-	# A fan of beams from the stand's truss out over the crowd, with the hat.
-	var fan: ShowLight = ShowLight.new(&"fan", ShowLight.Kind.FAN)
-	fan.at = truss
-	fan.spread = Vector3(PartyRoom.STAND_HALF_WIDTH - 0.6, 0.0, 0.0)
-	fan.count = TRUSS_BEAMS
-	fan.across = TRUSS_BEAMS
-	fan.colour = 1
-	fan.two_tone = true
-	fan.follows = &"hat"
-	fan.rest = TRUSS_REST
-	fan.hit = TRUSS_HAT
-	fan.swing = TRUSS_FAN
-	fan.long = TRUSS_LONG
-	fan.wide = TRUSS_WIDE
-	fan.cone = 1.0
-
-	# Washes of colour over the floor, with the kick.
-	var washes: ShowLight = ShowLight.new(&"washes", ShowLight.Kind.WASH)
-	washes.at = Vector3(middle.x, hung - 1.9, middle.z)
-	washes.spread = WASH_SPREAD
-	washes.count = WASHES
-	washes.across = WASHES
-	washes.colour = 1
-	washes.two_tone = true
-	washes.follows = &"kick"
-	washes.rest = WASH_REST
-	washes.hit = WASH_KICK
-	washes.reach = WASH_RANGE
-	washes.fog = 0.6
-
-	# The edge of light on every body, with the kick.
-	var edge: ShowLight = ShowLight.new(&"edge", ShowLight.Kind.EDGE)
-	edge.follows = &"kick"
-	edge.rest = RIM_REST
-	edge.hit = RIM_KICK
-
-	# The blinders on the truss: the first kick of every fourth bar, and a
-	# section of the song starting.
-	var blinders: ShowLight = ShowLight.new(&"blinders", ShowLight.Kind.BLINDER)
-	blinders.at = truss
-	blinders.fixed = Color(1.0, 0.85, 0.6)
-	blinders.every_bars = BLINDER_BARS
-	blinders.on_sections = true
-	blinders.fades = BLINDER_FADES
-	blinders.hit = BLINDER_LIGHT
-	blinders.reach = 26.0
-	blinders.fog = 1.5
-
-	# The light on the player.
-	var spot: ShowLight = ShowLight.new(&"follow", ShowLight.Kind.FOLLOW)
-	spot.at = Vector3(0.0, FOLLOW_HEIGHT, 0.0)
-	spot.fixed = FOLLOW_COLOUR
-	spot.rest = FOLLOW_LIGHT
-	spot.hit = 0.0
-	spot.reach = FOLLOW_RADIUS
-	spot.with_music = false
-	spot.fog = 0.0
-
-	return [movers, fan, washes, edge, blinders, spot]
+	var lights: Array[ShowLight] = []
+	lights.assign(PartyRoom.level_facts().show)
+	return lights

@@ -17,7 +17,8 @@ extends Node3D
 ## Each bay is as long as its cartridges need (`CartridgeShelf.length_for`);
 ## the player's own bay takes what is left of its wall.
 ##
-## Everything here is in the party room's space.
+## Everything here is in the studio's own space (`stand_at` puts it where
+## the level has the studio).
 
 ## The order of the bays, and which wall each goes on: the wall at -X faces
 ## +X, the one at +X faces -X. `YOURS` is the player's own.
@@ -60,6 +61,14 @@ func _init(found: Array[Cartridge]) -> void:
 			walls[0 if _used(walls[0], by_genre) <= _used(walls[1], by_genre) else 1].append(genre)
 	for side: int in walls.size():
 		_line_wall(side, walls[side], by_genre)
+
+
+## Put the whole library where a level has the studio (`frame`: the studio's
+## own space in the world, `Studio.transform`). Before it is stocked.
+func stand_at(frame: Transform3D) -> void:
+	transform = frame
+	for bay: CartridgeShelf in bays:
+		bay.placed = frame
 
 
 ## Where every cartridge belongs: the found ones in their genre's bay, the
