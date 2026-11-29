@@ -148,6 +148,9 @@ LIGHTS = {
     "70%": "--lights=0.7",
     "house lights": "--house-lights",
 }
+# The lights that are things (`Lights.ALL_OPTION` in the game).
+HUNG_SOME = "the party's own"
+HUNG_ALL = "every light"
 # Desk mode's live tuning (`Tuner` in the game, docs/desk-mode.md).
 TUNE_OFF = "off"
 TUNE_ON = "on: tuning.ini"
@@ -183,6 +186,8 @@ def lines() -> list[tuple]:
          "empty: new aliens each time; a number brings the same crowd back"),
         ("lights", "The hall's lights", "choice", list(LIGHTS),
          "the dimmer: the dark club up to the house lights ([ and ] change it while playing)"),
+        ("hung", "Lights hung", "choice", [HUNG_SOME, HUNG_ALL],
+         "the party's own: a few, the rest wait in the store for you to hang; or every light hung from the start"),
         ("tune", "Live tuning", "choice", [TUNE_OFF, TUNE_ON],
          "on: the numbers in tuning.ini are the game's, changed while it runs (docs/desk-mode.md)"),
         ("god", "God mode panel", "choice", list(GOD),
@@ -216,6 +221,7 @@ PRESETS = [
     ("Neon crowns", {"items": "everybody", "item_kind": "crown", "item_finish": "neon"}),
     ("House lights: the end of the night", {"lights": "house lights"}),
     ("Darkest club", {"lights": "darkest"}),
+    ("Every light hung", {"hung": HUNG_ALL}),
     ("Big rave (300)", {"aliens": 300}),
     ("Huge rave (1000)", {"aliens": 1000}),
     ("Crown me", {"wear1": "crown:glowing", "wear2": "shades:neon"}),
@@ -283,6 +289,8 @@ def command(settings: dict) -> list[str]:
         lights = LIGHTS.get(settings.get("lights") or "")
         if lights:
             run.append(lights)
+        if settings.get("hung") == HUNG_ALL:
+            run.append("--all-lights")
         if settings.get("tune") == TUNE_ON:
             run.append("--tune")
         god = GOD.get(settings.get("god") or "")
@@ -517,6 +525,11 @@ def self_test() -> int:
     dark = command({**defaults(), "lights": "darkest"})
     if "--lights=0" not in dark:
         problems.append(f"the darkest chosen: {dark}")
+    # The lights that are things: the party's own few unless every one is chosen.
+    if "--all-lights" in silent:
+        problems.append(f"the party's own lights hung by default: {silent}")
+    if "--all-lights" not in command({**defaults(), "hung": HUNG_ALL}):
+        problems.append("every light hung chosen")
     # Live tuning: off unless chosen.
     if "--tune" in silent:
         problems.append(f"no tuning by default: {silent}")

@@ -238,17 +238,26 @@ func test_the_playground_is_what_the_tests_take_it_for() -> void:
 	check(facts.place(&"rack").origin.is_equal_approx(Playground.RACK_POSITION), "the rack")
 	eq(facts.star_spots.size(), 4, "four star spots")
 	eq(facts.things.size(), 12, "twelve things lying about")
-	eq(facts.show.size(), 6, "six lights in the show")
-	# The show's lights are the dark club's numbers.
-	var movers: ShowLight = facts.show[0]
-	eq(movers.name, &"movers")
-	eq(movers.count, ClubLook.MOVERS)
-	near(movers.rest, ClubLook.MOVER_REST, 0.0001)
-	near(movers.hit, ClubLook.MOVER_LEAD, 0.0001)
-	var blinders: ShowLight = facts.show[4]
-	eq(blinders.name, &"blinders")
-	eq(blinders.every_bars, ClubLook.BLINDER_BARS)
-	near(blinders.hit, ClubLook.BLINDER_LIGHT, 0.0001)
+	# The show's own rig is what is no thing: the edge of light on bodies and
+	# the light on the player. The rest of its lights are things, each with a
+	# socket of its own, and wait in the store (iteration 13).
+	eq(facts.show.size(), 2, "two lights in the show's own rig")
+	eq((facts.show[0] as ShowLight).name, &"edge")
+	eq((facts.show[1] as ShowLight).name, &"follow")
+	near((facts.show[1] as ShowLight).rest, ClubLook.FOLLOW_LIGHT, 0.0001)
+	eq(facts.sockets.size(), 25, "twenty-five places for lights")
+	eq(facts.light_stores, 1, "and a store for them")
+	var meant: Dictionary[String, int] = {}
+	for suits: String in facts.socket_suits:
+		meant[suits] = meant.get(suits, 0) + 1
+	eq(meant.get("mover"), 12, "twelve of them for moving heads")
+	eq(meant.get("wash"), 4)
+	eq(meant.get("dancer"), 4)
+	eq(meant.get("blinder"), 2)
+	eq(meant.get("laser"), 2)
+	eq(meant.get("ball"), 1)
+	check(facts.sockets.size() <= LightSocketPiece.MOST, "inside what a level has room for")
+	check(meant.get("mover") <= LightSocketPiece.MOST_MOVING, "and its moving heads too")
 
 
 func test_the_floor_is_as_high_as_the_playground_is_built() -> void:
@@ -368,7 +377,7 @@ func test_a_scene_says_what_is_missing_or_wrong() -> void:
 	root.get_node("stage").add_child(stray)
 	root.refresh()
 	check(_says(root.problems, "inside another piece"), "a piece inside another says so")
-	eq(root.to_level().pieces.size(), 41, "and is not written with the level")
+	eq(root.to_level().pieces.size(), 48, "and is not written with the level")
 	root.get_node("stage").remove_child(stray)
 	stray.free()
 	root.refresh()

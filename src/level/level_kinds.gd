@@ -32,6 +32,8 @@ const SCRIPTS: Array[GDScript] = [
 	preload("res://src/level/kinds/light_bars.gd"),
 	preload("res://src/level/kinds/house_lights.gd"),
 	preload("res://src/level/kinds/show_light.gd"),
+	preload("res://src/level/kinds/light_socket.gd"),
+	preload("res://src/level/kinds/light_store.gd"),
 	preload("res://src/level/kinds/spawn.gd"),
 	preload("res://src/level/kinds/guests.gd"),
 	preload("res://src/level/kinds/keep_clear.gd"),
