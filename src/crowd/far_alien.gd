@@ -37,6 +37,12 @@ const ROLE_LEG: int = 11
 const SEGMENTS_MOST: int = 4
 const ARMS_MOST: int = 4
 const LEGS_MOST: int = 6
+## The ball an alien dances inside (row 14, for leaving out who is not in
+## the picture, iteration 9's package F): half its height, its arms at full
+## stretch (`ARM_STRETCH` in the card's dance) and a margin, round its
+## middle.
+const ARM_REACH: float = 1.7
+const BALL_MARGIN: float = 0.3
 
 ## Whether the card can dance this one at all.
 var fits: bool = false
@@ -111,7 +117,14 @@ func _read_numbers(alien: Alien) -> void:
 		var arm: CreatureBuild.Arm = alien._arms[index]
 		values[6 + index] = Vector4(arm.shoulder.x, arm.shoulder.y, arm.shoulder.z, arm.side)
 		values[10 + index] = Vector4(arm.hang.x, arm.hang.y, arm.hang.z, arm.offset)
-	values[14] = Vector4(alien.leg_count(), recipe.leg_length, 0.0, 0.0)
+	# And the ball it dances inside, for whether it is in the picture: how
+	# high its middle is and how far round it reaches, its arms flung out.
+	values[14] = Vector4(
+		alien.leg_count(),
+		recipe.leg_length,
+		alien.tall * 0.5,
+		alien.tall * 0.5 + recipe.arm_length * ARM_REACH + BALL_MARGIN
+	)
 	for index: int in alien._legs.size():
 		var at: int = 15 + index / 4
 		values[at][index % 4] = alien._legs[index].side

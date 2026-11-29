@@ -50,10 +50,21 @@ const NOODLE_BOUNDS: AABB = AABB(Vector3(-1.5, -0.3, -1.5), Vector3(3.0, 3.6, 3.
 const RING_TUBE: float = 0.07
 const RING_AROUND: int = 36
 const RING_TUBE_AROUND: int = 10
+## The rough copies the graphics card draws far aliens with from across the
+## hall in the dark (iteration 9, package F: `FarCrowd`): the same shapes
+## in the same unit box, with fewer sides. A ball 12 sides round is a circle
+## to within half a pixel at the size it is drawn there.
+const ROUGH_AROUND: int = 12
+const ROUGH_RINGS: int = 6
+const ROUGH_NOODLE_AROUND: int = 6
+const ROUGH_NOODLE_RINGS: int = 5
+const ROUGH_RING_AROUND: int = 16
+const ROUGH_RING_TUBE_AROUND: int = 6
 
 static var _meshes: Dictionary[int, Mesh] = {}
 static var _noodle_mesh: Mesh = null
 static var _ring_mesh: Mesh = null
+static var _rough: Dictionary[int, Mesh] = {}
 static var _materials: Dictionary[Shader, ShaderMaterial] = {}
 
 
@@ -129,16 +140,7 @@ static func look(item: Item) -> float:
 ## A noodle, to be laid between two points with `bend` every frame.
 static func noodle(color: Color, glow: float) -> MeshInstance3D:
 	var made: MeshInstance3D = MeshInstance3D.new()
-	if _noodle_mesh == null:
-		var tube: CylinderMesh = CylinderMesh.new()
-		tube.top_radius = 0.5
-		tube.bottom_radius = 0.5
-		tube.height = 1.0
-		tube.radial_segments = NOODLE_AROUND
-		tube.rings = NOODLE_RINGS
-		tube.custom_aabb = NOODLE_BOUNDS
-		_noodle_mesh = tube
-	made.mesh = _noodle_mesh
+	made.mesh = noodle_mesh()
 	made.material_override = _material(NOODLE_SHADER)
 	made.set_instance_shader_parameter(TINT, color)
 	made.set_instance_shader_parameter(GLOW, glow)
@@ -199,23 +201,64 @@ static func eye(
 
 ## The ring's mesh: a thin torus lying flat, as wide as the unit box.
 static func ring_mesh() -> Mesh:
-	if _ring_mesh != null:
-		return _ring_mesh
+	if _ring_mesh == null:
+		_ring_mesh = _torus(RING_AROUND, RING_TUBE_AROUND)
+	return _ring_mesh
+
+
+## The noodle's mesh: a tube one unit long, which the shader bends.
+static func noodle_mesh() -> Mesh:
+	if _noodle_mesh == null:
+		_noodle_mesh = _tube(NOODLE_AROUND, NOODLE_RINGS)
+	return _noodle_mesh
+
+
+## The rough copies of a blob's, the noodle's and the ring's meshes (the
+## graphics card draws far aliens across the hall with them in the dark:
+## `FarCrowd`): the same shapes in the same unit box, with fewer sides. A box
+## is a box.
+static func rough_blob(shape: CreatureRecipe.Shape) -> Mesh:
+	if not _rough.has(shape):
+		match shape:
+			CreatureRecipe.Shape.PILL:
+				_rough[shape] = _pill_mesh(ROUGH_AROUND, ROUGH_RINGS / 2)
+			CreatureRecipe.Shape.BOX:
+				_rough[shape] = _blob_mesh(shape)
+			CreatureRecipe.Shape.DRUM:
+				_rough[shape] = _drum(ROUGH_AROUND)
+			_:
+				_rough[shape] = _sphere(ROUGH_AROUND, ROUGH_RINGS)
+	return _rough[shape]
+
+
+static func rough_noodle() -> Mesh:
+	if not _rough.has(-1):
+		_rough[-1] = _tube(ROUGH_NOODLE_AROUND, ROUGH_NOODLE_RINGS)
+	return _rough[-1]
+
+
+static func rough_ring() -> Mesh:
+	if not _rough.has(-2):
+		_rough[-2] = _torus(ROUGH_RING_AROUND, ROUGH_RING_TUBE_AROUND)
+	return _rough[-2]
+
+
+static func _torus(around_steps: int, tube_steps: int) -> Mesh:
 	var points: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var indices: PackedInt32Array = PackedInt32Array()
 	var middle: float = 0.5 - RING_TUBE
-	for step: int in RING_AROUND + 1:
-		var around: float = TAU * step / RING_AROUND
+	for step: int in around_steps + 1:
+		var around: float = TAU * step / around_steps
 		var out: Vector3 = Vector3(cos(around), 0.0, sin(around))
-		for tube_step: int in RING_TUBE_AROUND + 1:
-			var turn: float = TAU * tube_step / RING_TUBE_AROUND
+		for tube_step: int in tube_steps + 1:
+			var turn: float = TAU * tube_step / tube_steps
 			var normal: Vector3 = out * cos(turn) + Vector3.UP * sin(turn)
 			points.append(out * middle + normal * RING_TUBE)
 			normals.append(normal)
-	var across: int = RING_TUBE_AROUND + 1
-	for step: int in RING_AROUND:
-		for tube_step: int in RING_TUBE_AROUND:
+	var across: int = tube_steps + 1
+	for step: int in around_steps:
+		for tube_step: int in tube_steps:
 			var a: int = step * across + tube_step
 			var b: int = a + across
 			indices.append_array([a, a + 1, b, b, a + 1, b + 1])
@@ -226,8 +269,36 @@ static func ring_mesh() -> Mesh:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_ring_mesh = mesh
 	return mesh
+
+
+static func _tube(around: int, rings: int) -> Mesh:
+	var tube: CylinderMesh = CylinderMesh.new()
+	tube.top_radius = 0.5
+	tube.bottom_radius = 0.5
+	tube.height = 1.0
+	tube.radial_segments = around
+	tube.rings = rings
+	tube.custom_aabb = NOODLE_BOUNDS
+	return tube
+
+
+static func _sphere(around: int, rings: int) -> Mesh:
+	var ball: SphereMesh = SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = around
+	ball.rings = rings
+	return ball
+
+
+static func _drum(around: int) -> Mesh:
+	var drum: CylinderMesh = CylinderMesh.new()
+	drum.top_radius = 0.5
+	drum.bottom_radius = 0.5
+	drum.height = 1.0
+	drum.radial_segments = around
+	return drum
 
 
 static func _blob_mesh(shape: CreatureRecipe.Shape) -> Mesh:
@@ -236,23 +307,13 @@ static func _blob_mesh(shape: CreatureRecipe.Shape) -> Mesh:
 	var mesh: Mesh
 	match shape:
 		CreatureRecipe.Shape.PILL:
-			mesh = _pill_mesh()
+			mesh = _pill_mesh(AROUND, RINGS / 2)
 		CreatureRecipe.Shape.BOX:
 			mesh = BoxMesh.new()
 		CreatureRecipe.Shape.DRUM:
-			var drum: CylinderMesh = CylinderMesh.new()
-			drum.top_radius = 0.5
-			drum.bottom_radius = 0.5
-			drum.height = 1.0
-			drum.radial_segments = AROUND
-			mesh = drum
+			mesh = _drum(AROUND)
 		_:
-			var ball: SphereMesh = SphereMesh.new()
-			ball.radius = 0.5
-			ball.height = 1.0
-			ball.radial_segments = AROUND
-			ball.rings = RINGS
-			mesh = ball
+			mesh = _sphere(AROUND, RINGS)
 	_meshes[shape] = mesh
 	return mesh
 
@@ -260,12 +321,12 @@ static func _blob_mesh(shape: CreatureRecipe.Shape) -> Mesh:
 ## A pill that fills the same unit box as the other shapes: a capsule twice
 ## as tall as wide, squeezed to half its height. Stretched to a size, its
 ## rounded ends are each a quarter of the height.
-static func _pill_mesh() -> Mesh:
+static func _pill_mesh(around: int, rings: int) -> Mesh:
 	var capsule: CapsuleMesh = CapsuleMesh.new()
 	capsule.radius = 0.5
 	capsule.height = 2.0
-	capsule.radial_segments = AROUND
-	capsule.rings = RINGS / 2
+	capsule.radial_segments = around
+	capsule.rings = rings
 	var arrays: Array = capsule.get_mesh_arrays()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]

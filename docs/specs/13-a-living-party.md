@@ -528,11 +528,146 @@ The user: "We need better performance. FPS can drop up to 20 I believe with a bi
 
 What the user sees: the same party, smoother. Nothing they love near them looks worse.
 
-- [ ] Where the time goes, measured: by view (the door, the floor, the stand, a hall star spot, the laptop), by count (400, 1000), with a song playing, with the laptop's effects held, at the default dimmer and at the house lights. The worst cases named.
-- [ ] A budget proposed for the user to decide, and a line in the bench that says whether a run is inside it.
-- [ ] What the dark allows, each trick measured alone: fewer aliens built near; simpler far aliens (shapes, eyes, what they wear) by distance and by how lit they are; guests nobody can see left out (short ones behind tall ones in the packed floor); the show's lamps; anything else the measuring finds. How hard each goes follows the dimmer: at the house lights the detail is back.
-- [ ] Never at the cost of: the guests next to the player, whoever a beam is on, the stars on their spots, anyone something is happening to.
-- [ ] Before and after clips from the same views, for the user to see nothing was lost.
+- [x] Where the time goes, measured: by view (the door, the floor, the stand, a hall star spot, the laptop), by count (400, 1000), with a song playing, with the laptop's effects held, at the default dimmer and at the house lights. The worst cases named.
+- [x] A budget proposed for the user to decide, and a line in the bench that says whether a run is inside it.
+- [x] What the dark allows, each trick measured alone: fewer aliens built near; simpler far aliens (shapes, eyes, what they wear) by distance and by how lit they are; guests nobody can see left out (short ones behind tall ones in the packed floor); the show's lamps; anything else the measuring finds. How hard each goes follows the dimmer: at the house lights the detail is back.
+- [x] Never at the cost of: the guests next to the player, whoever a beam is on, the stars on their spots, anyone something is happening to.
+- [x] Before and after clips from the same views, for the user to see nothing was lost.
+
+See "As built by package F" below.
+
+### As built by package F
+
+Built 2026-11-28 on the branch `worktree-agent-aeabe399396f697af`, on main at `2784e7b` (A to E), and merged with main after the level kit (iteration 10, package A). Everything below was measured on this machine: an AMD Ryzen 5 5600 (6 cores, 12 threads) and an NVIDIA GeForce RTX 3060, the user's screen a 3440 by 1440 at 100 Hz. Numbers from `tools/bench.sh` (crowd seed 3, the house song playing unless said, the default dimmer, a fixed 60 frames a second of game time with vsync off, so a frame takes what it costs). Other agents' test suites loaded the machine again and again (up to a load of 48 on 12 threads): runs made under load were thrown away, and the benches that count waited before each run for the machine to be quiet (`--calm 3.5`, new).
+
+#### Where the time went
+
+The frame was the processor's, nearly everywhere, and the biggest share of it was not the crowd: it was **the instruments on the stand**, which lit themselves, moved their parts and drew their screens every frame whether anybody could see them or not. Taking parts of the party away one at a time (`tools/bench.sh --each-off`, `rave-off` in `dev/rave.gd`), 400 guests, 1280 by 720:
+
+| Taken away | The stand (22.3 ms a frame) | The floor (16.7 ms) |
+|---|---|---|
+| Every instrument (hidden and stopped) | 16.9 ms (of it their screens 8.8) | 10.5 ms (screens 0.1: none is drawn from 15 m) |
+| The crowd's script (nobody moves) | 4.0 | 6.0 |
+| The near aliens drawn (still run) | 2.5 | 2.6 |
+| The studio (seen through its window, a thousand draw calls) | 2.4 | 0 |
+| The room's lamps, but the show's | 1.1 | 0 |
+| The show's lights (of it the eight moving spots) | 1.1 (1.0) | 1.3 (0.7) |
+| The cartridges, the star platforms, the hints, the fog, the glow | about 0.4 each | 0.1 to 0.2 |
+| The far crowd, the room's full-screen pass, the dance floor's tiles, the lamps' shadows | 0.3 or less each | 0.1 or less |
+
+So the stand and the laptop were the worst cases (22 to 24 ms, the camera among fourteen instruments, all of them behind it); from the door and the floor the instruments, 15 to 30 m off with their screens no longer drawn, still cost 9 to 10 ms of a 14 to 17 ms frame. The crowd's own script was 1.6 to 3.7 ms, and every near alien cost about 0.15 ms of the processor all told (its script, its moving parts, a dozen draw calls).
+
+The graphics card took 4 to 8 ms at 1280 by 720 and 6 to 10 ms at the user's 3440 by 1440 (`--gpu`, Godot's own timing of each pass): the opaque pass 3 to 5.6 ms, the depth pre-pass 0.7 to 1.8 (the far crowd's triangles, twice), the instruments' screens and the room's full-screen pass together 0.7 to 0.9, the glow 0.55, the tone map 0.4, the fog and the cones 0.1 to 0.3. A thousand guests are 2 to 3 ms of the card more than four hundred, nearly all of it far aliens' triangles. On this machine the card waits for the processor; on a card a third as fast it would be the other way round.
+
+The song costs the main thread nothing to speak of (the audio engine renders on Godot's audio thread); see below for what it costs that thread and what a song does to the rest. Held effects: see below.
+
+#### The tricks
+
+Each is switched back alone for measuring (`rave-off=rest`, `screen-turns`, `fewer-near`, `far-cull`, `far-rough`; `tools/bench.sh --each-off`), and each was kept because it paid.
+
+**1. The stage rests while nobody sees it** (`src/room/stage_rest.gd`, `StageRest`, `main.stage_rest`; the studio's instruments did this already, `Studio._rest_unless_seen`). For each of the hall's fourteen (the stage's twelve, the laptop, the booth), every second frame: a ball round its parts against the camera's picture (wider by 0.2 rad and 0.5 m). Out of the picture it **rests**: none of it is processed (`PROCESS_MODE_DISABLED`) and its screens are not drawn; it shows what it last showed and lights itself again the frame it is seen. In the picture but more than 9 m from the camera it is **slow**: processed one frame in three, the fourteen taking turns. In the picture and near, it is awake, and its screens (a picture of the song's state drawn afresh, about a millisecond each) are drawn **one frame in three unless it is being played** (`Instrument.focused`, or `Main.focused` for the booth): they show the same thing a step of the song at a time, and the one being played is drawn every frame. Whatever it is, its slot (a cartridge on its way in lands and pours, the instrument jumps) and its solid table (switched off, a solid leaves the physics world: the player could have walked through an instrument behind them) go on every frame. `Main.focus` wakes an instrument before the first key or click reaches it. Nothing of the music is touched: what it plays is the song's.
+What it costs the eye: an instrument turned to shows its old picture for at most two frames; from across the hall the pads and keys follow the song twenty times a second instead of sixty, and what fades (a pad's flash, a button's light) fades three times slower; the screens of the instruments beside the one played update twenty times a second. In the clips nothing differs.
+What it saves, alone (400 guests, 1280 by 720, the house song; each taken back alone in the same bench, `--each-off`, two runs on the stand and at the laptop, one on the floor and at the door, the machine quiet but for other agents now and then):
+
+| Taken back | The stand | Playing the laptop | The floor | The door |
+|---|---|---|---|---|
+| The rest (`rest`: every instrument awake, as before) | 14.4, 15.1 to 24.8, 25.9 ms (+10.4, +10.8) | 15.6, 13.8 to 25.9, 22.6 (+10.3, +8.8) | 10.7 to 15.8 (+5.0) | 9.2 to 13.1 (+3.9) |
+| The screens by turns alone (`screen-turns`) | +3.6, +2.0 | +2.1 | +0.6 | +0.3 |
+
+So the rest takes off about two fifths of the frame where the camera is among the instruments, and a third on the floor and at the door, where every instrument is in the picture but far: there they are slow, not resting. With every screen switched off altogether (`screens`) the stand would save another 2 to 4 ms and the laptop 1 to 3: what is left of the screens is the ones near the camera, drawn a frame in three, and at the laptop its own big screen, drawn every frame while it is played.
+
+**2. Fewer aliens built near in the dark** (`NearAndFar.wanted()`). How many dance as themselves follows the dimmer: `NEAR_DARK` (32) in the darkest club, `NEAR_MOST` (48, as before) at the house lights, 34 at the default. A crowd of 48 or fewer is all near whatever the light, as before. The nearest are near whatever the number (by their distance from the camera or the player, whichever is less), and so are the stars and whoever anything is happening to, as before: the tests check that the sixteen nearest the player are built in the darkest club, and that more come near as the lights come up.
+What it costs the eye: guests 3 to 4 m off are danced by the card instead of being built: the same dance and look, but their eyes go where the card's wander takes them, not to the stand or their friends, and they do not glance at the player (glances come almost only from within 2 m: package A's chance falls with the square of the distance). The ring round the player that looks, glances and steps aside is about a metre narrower in the dark.
+What it saves, alone (the same bench; as many near in the dark as at the house lights is `fewer-near`): 2.0 ms on the floor (10.7 to 12.7), 2.7 at the door (9.2 to 11.9), 1.3 at the laptop (15.6 to 16.9); nothing measurable on the stand (-1.2 and +0.3 in two runs: from there the camera's nearest are behind the rail, and the 16 nearest the player and camera are a small ring either way). Built near at the default dimmer: 34 to 41 where it was 48 to 58.
+
+**3. The far crowd drawn only where it is seen, and rough from across the hall** (`FarCrowd`, `shaders/far_crowd.glsl`, `FarAlien` row 14, `CreatureParts.rough_blob`, `rough_noodle`, `rough_ring`). The card's dance pass now also decides, for each far alien, whether the ball it dances inside (half its height round its middle, plus its arms at full stretch and 0.3 m) is in the camera's picture (the picture's six sides, worked out from the camera each frame), and if it is, whether it is drawn in full (within `FarCrowd.full_within()`: 14 m in the darkest club, 16.4 m at the default, further as the lights come up, the whole hall at the house lights; or in the pool of light of a moving spot, `ClubShow.pools`) or rough. The parts pass writes only what is drawn, packed at the front of fourteen MultiMeshes (seven kinds in full and seven rough) by a counter each, and the counts are copied into the MultiMeshes' draw commands (Godot's indirect MultiMeshes, `use_indirect`): what is left out costs the card nothing, and neither do the slots of the near aliens, which before were drawn as squashed parts out of sight. The rough shapes are the same shapes in the same unit box with fewer sides: a ball 12 round and 6 high (440 triangles to 168), a noodle 6 round and 5 along (176 to 84), a ring 16 round with a tube of 6 (720 to 192), a pill and a drum 12 round; a box is a box. Eyes and what is worn are drawn as ever, with the rough shapes.
+What it costs the eye: nothing anybody can find. From the studio's door at 3440 by 1440, with the dance clock fixed so both pictures are the same moment (`dance-clock=fixed`, `rave-stop=1`), the hall with everything in full and the hall as now differ in 1036 of 4.95 million pixels by more than 6 %, all of them on the silhouettes of guests 20 to 30 m off; side by side at full size the two cannot be told apart (`.shots/lod_crops.png`: the top half in full, the bottom rough). From the packed floor, 98 pixels. A guest walking out of the picture's edge comes back within a frame: its ball is generous.
+What it saves, alone, on the card (1000 guests, 3440 by 1440, the card's own timing): the rough shapes 1.4 ms from the door (8.04 to 6.62) and 1.0 from the stand (9.26 to 8.29); leaving out what is out of the picture 1.0 ms on the floor (7.63 to 6.61); the far crowd's triangles 10.6 M to 5.6 M from the door, 9.6 M to 4.1 M on the floor, 10.2 M to 6.8 M from the stand. The frame itself does not move on this machine, whose card waits for the processor; on a card a third as fast (a GTX 1650 against this RTX 3060) it would be about three times that, and at 1000 guests the difference between 60 frames a second and not.
+
+**Measured and not done:**
+- **The far dance worked out less often for the far and dim**: the card's dance and parts passes together take 0.05 ms with 400 guests and 0.08 ms with a thousand (timed on the card, `Far_Crowd_Dance` in `--gpu`); not worth a seam.
+- **Short guests behind tall ones in the packed floor**: the card's depth pre-pass already throws away every hidden pixel before it is lit, so what such a guest still costs is its triangles, and with the rough shapes those are few. Leaving them out would need the card to know who hides whom (a pass over the depth of the frame before, or the crowd's grid on the card): about half a millisecond to win on the card at a thousand guests, for a new way for guests to pop. Left on the table.
+- **The show's moving spots** are about a millisecond of the processor where the camera sees the floor (0.7 to 1.0 ms: the renderer working out what each moving lamp lights, every frame, and the show's own script), 0.2 to 0.5 ms of the card. They are what lights the dark, so they stay; if the show grows, the cheapest step is to move the real lamps every other frame (the cones are drawn apart and can go on moving every frame).
+- **The full-screen passes** (the room's own, the laptop's effects', the glow, the tone map) are 1.7 to 2.2 ms of the card at 3440 by 1440 together, none of the processor; see the effects held, below.
+
+#### The budget, proposed (for the user to decide)
+
+On this machine, at the user's 3440 by 1440, a song playing, at the default dimmer, measured as the bench does (no vsync: what a frame costs):
+
+- **The game holds 60 frames a second with 400 guests wherever the player is**: the worst twentieth of frames under 16.7 ms.
+- **Of that, the party as it stands today takes at most 12 ms with 400 guests and 14 ms with 1000** (the worst twentieth), which keeps **4.7 ms and 2.7 ms for the lights and effects to come**. On the user's 100 Hz screen (10 ms a frame) the party alone does not fit at 100 today anywhere: 60 is the line this proposes, 100 a later one.
+- **The card takes at most 8 ms with 1000 guests at 3440 by 1440** (half a 60th of a second), so that a card half as fast still makes 60 there, and one a third as fast at 1920 by 1080.
+
+`tools/bench.sh --budget 400:12,1000:14` prints a line for each run saying whether its worst twentieth is inside (and by how much): the record above ran with it. Where it stands today, at 1280 by 720: inside at the door (11.9, 12.2), on the floor with 1000 (12.5) and at a star spot with 1000 (13.6); just over on the floor with 400 (14.1), at a star spot with 400 (14.0) and on the stand (13.5, 15.5); over at the laptop (16.6, 17.2), by 4.6 and 3.2 ms. Main was over everywhere by 3 to 15 ms. At 3440 by 1440 with 400 guests it is the same picture: inside at the door (10.75), just over on the floor (12.65) and on the stand (14.17), over at the laptop (15.94); the card at 5.5 to 7.2 ms with 400 and 6.6 to 8.3 with 1000, inside its 8 ms but for the stand with 1000. The budget also says what is free for the lights and effects to come: today about 4 ms at 400 guests under 60 frames a second at the door and on the floor, 1 to 2 on the stand, nearly nothing playing the laptop.
+
+What would bring the stand and the laptop in, measured: the laptop's own big screen, drawn every frame while it is played, is most of the laptop's "drawing" (with every screen off, playing the laptop drops from 15.6 to 12.5 ms in the run that measured it); the instruments' parts that set their transforms and materials every frame though nothing changed (`GearKey`, `GearButton`, `GearKnob`) are about 2.6 ms for the five or six awake on the stand; both are in `src/gear/`, which this package left alone. Drawing a screen only when what it shows has changed, and those parts only when they move, would be the next step, with the music side's agreement.
+
+**A modest machine** (a guess, nothing measured): a processor about two thirds as fast for one thread as this Ryzen 5 5600 (an older four-core: an i5-7400, a Ryzen 3 1200) makes the processor's part about half again as long, 15 to 25 ms at 400 guests here: 40 to 65 frames a second, the stand and the laptop at the bottom of that. A card of a GTX 1650's class (about two fifths of an RTX 3060) at 1920 by 1080 (two fifths of the user's pixels) takes about what this card takes at 3440 by 1440, a little more for the far crowd's triangles: 6 to 11 ms, inside the budget for the card. So on such a machine the processor is the limit, as here, and 1000 guests would be about 40 to 55.
+
+#### Before and after
+
+`tools/bench.sh --calm 3.5 --against main --counts 400,1000 --views door,floor,stand,star,laptop --rounds 2 --song res://songs/house.json`, main at `d3b2e97` (with the level kit), this branch merged with it (`f91e695`), each run waiting for the machine to be quiet (`--calm`), the middle of two rounds, recorded in `docs/bench/crowd.tsv` as "F: the stage rests unseen, fewer near in the dark, far aliens culled and rough". 1280 by 720, so that it lines up with the history:
+
+| View | Guests | Frame, main / F | Worst twentieth (p95), main / F | Process | Drawing | The card |
+|---|---|---|---|---|---|---|
+| The door | 400 | 14.12 / 10.18 ms | 16.40 / 11.91 | 8.09 / 5.06 | 5.66 / 4.74 | 4.96 / 3.52 |
+| The door | 1000 | 14.56 / 10.40 | 17.29 / 12.21 | 8.48 / 5.35 | 5.70 / 4.67 | 5.26 / 3.55 |
+| The floor | 400 | 18.03 / 12.22 | 20.31 / 14.09 | 10.01 / 6.30 | 7.56 / 5.49 | 4.62 / 3.06 |
+| The floor | 1000 | 16.34 / 10.60 | 18.74 / 12.53 | 9.65 / 5.81 | 6.26 / 4.40 | 5.99 / 3.76 |
+| The stand | 400 | 22.96 / 10.76 | 24.89 / 13.50 | 9.05 / 4.85 | 13.47 / 5.56 | 6.89 / 3.75 |
+| The stand | 1000 | 23.69 / 12.60 | 25.46 / 15.53 | 9.36 / 5.56 | 13.88 / 6.62 | 8.13 / 4.50 |
+| A star spot in the hall | 400 | 16.03 / 12.05 | 18.26 / 13.98 | 9.52 / 6.34 | 6.06 / 5.27 | 5.54 / 3.26 |
+| A star spot in the hall | 1000 | 18.10 / 11.41 | 20.30 / 13.62 | 10.66 / 6.21 | 6.97 / 4.79 | 5.60 / 3.76 |
+| Playing the laptop | 400 | 25.24 / 14.65 | 27.41 / 16.64 | 9.96 / 5.66 | 14.89 / 8.64 | 5.63 / 4.24 |
+| Playing the laptop | 1000 | 25.18 / 15.14 | 27.55 / 17.21 | 9.70 / 5.82 | 15.10 / 8.96 | 8.07 / 5.38 |
+
+The stand went from the slowest view to among the quickest (23 to 11 ms); playing the laptop is now the slowest (15 ms, of it 8.6 ms "drawing": its own big screen drawn every frame, see below). Built near: 34 to 41 against 48 to 58; draw calls 2,170 to 2,790 against 2,560 to 3,440; the far crowd's triangles as the card drew them 0.9 M to 6.3 M (the renderer's own count, which adds up every slot of the far crowd's MultiMeshes, says 6.6 M to 16.7 M: not what was drawn).
+
+At the user's 3440 by 1440, 400 guests, one round against main (after the last merge, the machine quiet), and 1000 guests from the far crowd's bench (this branch alone):
+
+| View | Guests | Frame, main / F | p95, main / F | The card, main / F |
+|---|---|---|---|---|
+| The door | 400 | 14.31 / 9.15 ms | 16.40 / 10.75 | 6.14 / 5.53 |
+| The floor | 400 | 16.98 / 11.01 | 19.11 / 12.65 | 6.72 / 5.96 |
+| The stand | 400 | 22.04 / 11.38 | 24.48 / 14.17 | 7.82 / 6.91 |
+| Playing the laptop | 400 | 21.98 / 13.73 | 23.96 / 15.94 | 7.85 / 7.17 |
+| The door | 1000 | (8.25 on the card before the far crowd's tricks) / 9.41 | — / 11.34 | 6.62 |
+| The floor | 1000 | — / 10.45 | — / 11.85 | 6.61 |
+| The stand | 1000 | — / 13.20 | — / 15.56 | 8.29 |
+
+The frames are about what they are at 1280 by 720: the processor's, still.
+
+#### The song, the effects, the dimmer
+
+This branch, 400 guests, the floor unless said, one run each, the machine quiet:
+
+- **The song.** Silent, the floor takes 9.58 ms and the stand 9.69; with the house song 10.84 and 10.59: about a millisecond, of it 0.6 ms the crowd's script (dancing harder than in the silence) and the rest the show coming up with the music and the instruments lighting. The audio engine itself renders on Godot's audio thread, not the main one: the house song at five times real time offline (`tools/render.sh`: 6.3 s for 31 s of it, with the machine at a load of 20), about a fifth of one of the twelve threads.
+- **The laptop's effects held** (the glitch, the echo and the crush, on foot, at 3440 by 1440, two rounds each): the frame 10.71 ms against 10.73 without; the card 5.95 against 6.90 (while the crush and the glitch fill the picture the room's own pass costs the card less; nothing of them costs more). Not a cost to plan for today.
+- **The dimmer.** The darkest club 10.87 ms (34 near, the far crowd in full within 14 m), the default 10.84 (34 near), the house lights 12.37 (57 near: everybody near the camera, all of the far crowd in full) and 11.60 with 1000. The detail comes back at the house lights, and costs about a millisecond and a half there.
+
+#### Clips
+
+`tools/clip.sh --clean --size 1920x1080 --song res://songs/house.json --arg alien-seed=3`, 15 or 16 s each, main (before) and this branch (after), from the same frames: on the packed dance floor (`rave-place=floor`), on the stand's front looking out (`rave-place=stand`), and the run with a cartridge from the studio's shelf through the crowd up to the keys keyboard (the scripted run in `CLAUDE.md`). In `.shots/clips/` of this worktree: `floor-before.mp4`, `floor-after.mp4`, `stand-before.mp4`, `stand-after.mp4`, `run-before.mp4`, `run-after.mp4`, each with its `.sheet.png`; `floor-compare.png` and `run-compare.png` stack the two sheets. The walk is the same frame for frame (the same shoves, the cartridge in at the same moment). What differs: from the floor and the stand a few guests near the camera look somewhere else at a given moment (`stand-7s-crops.png`: one glances at the camera in main and away here), since with fewer built near the gaze's dice fall differently; nothing of the far crowd's look, and nothing of the instruments (the stand's screens go on counting the bars, `screen-two-moments.png`). Alike by SSIM (1 is the same picture): 0.92 on the floor, 0.95 on the stand, 0.95 along the run, all of it guests' heads and eyes in other places. The clips were recorded before the merge with the level kit, which changed nothing in these views (its own pictures differ from before by at most 84 pixels).
+
+#### Tests
+
+New: `tests/test_stage_rest.gd` (what is behind the camera rests, its slot and its solid table go on, it wakes when turned to; seen from across the hall it is run a frame in three and its slot every frame; an instrument beside the player has its screen drawn a frame in three, every frame once played; seen is a ball in the picture). In `tests/test_the_far_crowd.gd`: the count of the near ones is `wanted()` now (`test_only_the_nearest_are_built`), and new, `test_how_many_are_near_follows_the_dimmer` (the darkest has `NEAR_DARK`, the house lights `NEAR_MOST`; the sixteen nearest the player are built in the dark; more come near as the lights come up), `test_full_detail_reaches_further_as_the_lights_come_up` (`full_within()` from 14 m to the whole hall; the ball the card reads), `test_the_far_crowd_is_told_where_the_moving_spots_land`. Changed: `tests/test_glances.gd` starts its game at the house lights (its shares were set on 48 near: in the dark the near ones are nearly all the player's own ring, who look at each other) and its "the stand most of all" asks more than 12 % where it asked 15 %: on package D's floor of rings that share is 0.15 to 0.19 on main too (eight runs side by side: 0.15, 0.16, 0.16, 0.17, 0.18, 0.19, 0.19, 0.19), right on its line. The headless tests cannot run the card: what the card draws was checked by pictures and by the bench's count of what it drew.
+
+#### Decisions the user might overturn
+
+- **Instruments out of sight do nothing at all** (no lights, no screens), and from across the hall they follow the song twenty times a second, with what fades fading slower. A screen beside the player that nobody plays is drawn twenty times a second too.
+- **Fewer built near in the dark**: 32 at the darkest, 34 at the default, 48 at the house lights. Guests 3 to 4 m off are danced by the card then: the same dance, but they do not glance at the player or look where the gaze sends them. Fewer still would save more and might start to show (bodies are lent only to built guests, and the player pushes through about 16 of them).
+- **Full detail within 14 m in the darkest club, 16.4 m at the default**, further with the lights, everywhere at the house lights; rough beyond, unless in a moving spot's pool. The rough shapes have a half to a third of the sides.
+- **Nothing was taken from the show, the full-screen passes, the eyes or what is worn**: they cost little where the time was, and they are what the dark is for.
+- **To tune by feel in desk mode** (`--tune`, `Tunables`): `[NearAndFar] NEAR_DARK` (how many built near in the darkest club), `[FarCrowd] FULL_DARK` (where full detail ends in the darkest club), `[StageRest] FULL_WITHIN`, `SLOW_EVERY`, `SCREEN_EVERY` (how far an instrument is run every frame, and a frame in how many from further off or for a screen nobody plays). Each is read where it is used, every frame or look, so a change shows at once; none needs the crowd made again.
+
+#### What nobody has verified
+
+Nobody has played it. From clips and pictures only: whether an instrument at the edge of the picture, woken as the camera turns, shows its old lights for a frame or two in a way anybody notices; whether the stage from across the hall, lit twenty times a second, looks less alive in motion (the clips show the stage only from the stand and along the run); how it all is with the vsync the user plays with at 100 Hz (the bench runs without vsync, as fast as it goes); and the user's own frame rate with a big party: what made it drop to 20 is not known (how many guests, where, and the agents' work on the machine at the time). The rough shapes were compared by pictures at 3440 by 1440 only from the floor and down the hall; the card's culling was not looked at from every angle (a guest at the picture's edge is inside its ball's margin). On a weaker card nothing was measured: the guesses in the budget are guesses.
+
+#### Edits outside the crowd and the room
+
+`src/main.gd` (makes the stage rest, wakes an instrument as it is focused, hands the rest only the gear a level has), `src/creature/creature_parts.gd` (the rough meshes, and the mesh builders taking how many sides), `tools/bench.sh` (views `star` and `laptop`, `--song`, `--fx`, `--lights`, `--size`, `--gpu`, `--off`, `--each-off`, `--budget`, `--calm`, the far crowd's numbers, the header written again when the columns change), `tools/shot.sh` (`--godot`, a flag for Godot itself), `dev/rave.gd` and the new `dev/rave_bench.gd` (the bench's measuring moved there, and `rave-off`), the tests above, `docs/bench/crowd.tsv`, `CLAUDE.md`, `docs/roadmap.md`. Nothing under `src/gear/`, `src/music/`, `src/studio/` or `audio/` was changed: the instruments are rested from outside, by their process mode.
 
 ## Being talked through (not to be built unasked)
 

@@ -51,3 +51,4 @@ Driving the instruments in `tools/shot.sh`: the kinds of `--input` entry (`tap=`
 - The stage's four sets of tracks, the side heard and the strips (`Music.switch_side`, `Music.stage`): `src/music/CLAUDE.md`.
 - Dials kept by a `RefCounted` object (`DrumKnobs`), the pads drawn by `PadMatrix._state()`, the letters taken by KEYS: `src/ui/CLAUDE.md`.
 - The studio's back row (no way round an instrument, played from in front) and the studio's instruments resting while unseen: `src/studio/CLAUDE.md`.
+- The hall's instruments resting while unseen, run a frame in three from across the hall, their screens drawn by turns unless played (`StageRest`, iteration 9's package F): `src/room/CLAUDE.md`. A test or a tool that reads a stage instrument's lights, or sends it input without focusing it, turns the camera to it first (`main.focus` wakes it at once; `main.stage_rest.rests(gear)` says whether it rests).

@@ -30,6 +30,8 @@
 #                                          `--arg name=value` hands the scene
 #                                          `--name=value`; the line-up of
 #                                          creatures reads a few (dev/lineup.gd)
+#   tools/shot.sh --godot --gpu-profile    hand Godot itself a flag (before
+#                                          the scene's own): repeatable
 #
 # Runs at a fixed 60 fps timestep with vsync off, so frame N is always the same
 # moment in game time and a run takes far less than real time. Prints the path
@@ -55,6 +57,7 @@ out=".shots"
 scene=""
 input=""
 extra=()
+engine=()
 visible=0
 realtime=0
 while [[ $# -gt 0 ]]; do
@@ -63,9 +66,10 @@ while [[ $# -gt 0 ]]; do
 		--out) out="$2"; shift 2 ;;
 		--input) input="$2"; shift 2 ;;
 		--arg) extra+=("--$2"); shift 2 ;;
+		--godot) engine+=("$2"); shift 2 ;;
 		--visible) visible=1; shift ;;
 		--realtime) realtime=1; shift ;;
-		-h | --help) sed -n '2,47p' "$0"; exit 0 ;;
+		-h | --help) sed -n '2,49p' "$0"; exit 0 ;;
 		*) scene="$1"; shift ;;
 	esac
 done
@@ -81,6 +85,7 @@ else
 	cmd+=(--fixed-fps 60)
 fi
 [[ $visible -eq 0 ]] && cmd+=(--audio-driver Dummy)
+cmd+=("${engine[@]}")
 [[ -n "$scene" ]] && cmd+=("$scene")
 cmd+=(-- "--shot-dir=$out" "--shot-frames=$frames")
 [[ -n "$input" ]] && cmd+=("--shot-input=$input")
