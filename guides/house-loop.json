@@ -129,9 +129,9 @@
       "id": "chords",
       "title": "Four chords",
       "say": "Go to the laptop and press Y: TOP FOUR.",
-      "why": "Chords are the mood. These four are minor: a bit moody, very house.",
-      "nailed": ["Four chords, going round. That's the mood sorted."],
-      "own_way": ["Chords of your own? Even better. I only know the famous ones."],
+      "why": "Chords are the plan the bass and keys will follow. You won't hear them yet.",
+      "nailed": ["Four chords, written down. Silent so far: next we get someone to play them."],
+      "own_way": ["Chords of your own? Even better. Nobody plays them yet, mind: that's next."],
       "nudge": ["The laptop is in the back row, in the middle. Y is TOP FOUR."],
       "at": "laptop",
       "point": [
