@@ -112,7 +112,7 @@ func test_a_calm_star_now_and_then() -> void:
 func test_a_second_star_bumps_the_first_off_and_it_walks_home() -> void:
 	await _start()
 	var spot: StarSpot = _stars.spots[FRONT]
-	_player.stand(Vector3(spot.at.x, PartyRoom.STAND_HEIGHT, PartyRoom.STAND_FRONT - 0.5))
+	_player.stand(Vector3(spot.at.x, Playground.STAND_HEIGHT, Playground.STAND_FRONT - 0.5))
 	var first: Alien = _pick(7.0, spot)
 	var own_home: Vector3 = first.home
 	_stars.put(first, FRONT, false)

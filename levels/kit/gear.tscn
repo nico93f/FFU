@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/gear.gd" id="1_gsltf"]
+
+[node name="Gear" type="Node3D" unique_id=1962966863]
+script = ExtResource("1_gsltf")

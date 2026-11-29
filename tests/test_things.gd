@@ -155,8 +155,8 @@ func test_what_is_carried_does_not_go_through_a_wall() -> void:
 	await _grab(ring)
 	# Backing into the wall behind where the player comes in, off to the side
 	# of the studio's front: its doorway is an opening.
-	var wall: float = PartyRoom.HALL_END
-	var beside: float = PartyRoom.STUDIO_FRONT.end.x + 1.6
+	var wall: float = Playground.HALL_END
+	var beside: float = Playground.STUDIO_FRONT.end.x + 1.6
 	_player.global_position = Vector3(beside, 0.0, wall - 2.0)
 	Input.action_press(Controls.MOVE_BACK)
 	var deepest: float = 0.0
@@ -175,7 +175,7 @@ func test_walking_into_things_shoves_them_by_their_weight() -> void:
 	var moved: Dictionary[StringName, float] = {}
 	for id: StringName in [&"chair", &"bass_bin"]:
 		_sandbox.pool.clear()
-		_player.global_position = PartyRoom.SPAWN_POSITION
+		_player.global_position = Playground.SPAWN_POSITION
 		await _physics(3)
 		var thing: Thing = _put(id, 1.0)
 		await _physics(10)

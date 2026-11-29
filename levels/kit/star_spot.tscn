@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/star_spot.gd" id="1_wje4i"]
+
+[node name="Star Spot" type="Node3D" unique_id=785620757]
+script = ExtResource("1_wje4i")

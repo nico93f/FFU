@@ -17,7 +17,7 @@ func test_tab_or_a_click_on_the_screen_goes_in_to_the_daw_and_back() -> void:
 	await _start()
 	await _focus()
 	check(not _laptop.daw, "focused, it starts at the glance: the party in view")
-	check(_in_picture(PartyRoom.DANCE_FLOOR_CENTER + Vector3(0.0, 1.0, 0.0)), "the crowd in it")
+	check(_in_picture(Playground.DANCE_FLOOR_CENTER + Vector3(0.0, 1.0, 0.0)), "the crowd in it")
 	_key(KEY_TAB)
 	check(_laptop.daw, "Tab goes in to the screen")
 	check(await _arrived(), "the camera moves in to it")

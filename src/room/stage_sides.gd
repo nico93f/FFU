@@ -2,12 +2,13 @@ class_name StageSides
 extends Node3D
 ## The stage's two sides lit by which one is heard (iteration 7, package J:
 ## "some basic level changes to show very clearly what side is playing at
-## that moment"). Each side has a warm spot over each of its six
-## instruments, a lit frame and floor round them on the stand, and a wall
-## of light on the back wall behind them with its name on it. The side heard
-## is lit up; the other is dimmed, its spots low, its frame and wall a
-## glow. A switch on its way makes the coming side blink on the beat; when
-## it lands, it flashes up and the other goes down.
+## that moment"). Each side has a warm spot over each of its instruments
+## (hung by the level's `gear` pieces and handed over), and, where the level
+## has a `stage_side` piece for it, a lit frame and floor round them and a
+## wall of light at the far edge of that floor. The side heard is lit up;
+## the other is dimmed, its spots low, its frame and wall a glow. A switch
+## on its way makes the coming side blink on the beat; when it lands, it
+## flashes up and the other goes down.
 ##
 ## It reads `Music` (the side heard, a switch waiting, the beat) once a
 ## frame and changes only materials and light energies.
@@ -30,25 +31,32 @@ const WALL_DIMMED: float = 0.12
 ## flash as a switch lands.
 const FADE: float = 9.0
 const FLASH: float = 2.5
-## The stand's floor each side's light covers, on x out from the middle.
-const INNER: float = 1.75
-const OUTER: float = 10.5
 const FRAME_WIDTH: float = 0.1
+## How high over its floor the middle of a side's wall of light is, and how
+## far behind the floor's far edge it stands.
+const WALL_HIGH: float = 3.6
+const WALL_BEHIND: float = 0.19
 
 ## How lit each side is now, 0 to 1 (and over, in a flash).
 var lit: Array[float] = [0.0, 1.0]
 
 var _spots: Array[Array] = [[], []]
-var _frames: Array[StandardMaterial3D] = []
-var _floors: Array[StandardMaterial3D] = []
-var _walls: Array[StandardMaterial3D] = []
+var _frames: Array[Array] = [[], []]
+var _floors: Array[Array] = [[], []]
+var _walls: Array[Array] = [[], []]
 var _flash: Array[float] = [0.0, 0.0]
 var _heard: int = PartyRoom.RIGHT_SIDE
 
 
-func _init() -> void:
+## The lights of a level's stage: the lit floors its facts list, and the
+## spots over each side's instruments (`spots`: the left's, the right's).
+func _init(facts: LevelFacts, spots: Array[Array]) -> void:
 	for side: int in 2:
-		_build_side(side)
+		for spot: SpotLight3D in spots[side]:
+			spot.light_color = Color(1.0, 0.82, 0.62).lerp(COLORS[side], 0.25)
+			_spots[side].append(spot)
+	for floor_of: LevelSide in facts.sides:
+		_build_side(floor_of)
 	_show()
 
 
@@ -78,41 +86,30 @@ func _show() -> void:
 			spot.light_energy = lerpf(SPOT_DIMMED, SPOT_HEARD, amount) + flash * 4.0
 		# Unshaded, the colour itself shows: it is dimmed too.
 		var tint: Color = COLORS[side] * lerpf(0.3, 1.0, minf(amount + flash, 1.0))
-		_frames[side].albedo_color = tint
-		_walls[side].albedo_color = tint
-		_frames[side].emission_energy_multiplier = (
-			lerpf(FRAME_DIMMED, FRAME_HEARD, amount) + flash * 6.0
-		)
-		_floors[side].emission_energy_multiplier = lerpf(FLOOR_DIMMED, FLOOR_HEARD, amount) + flash
-		_floors[side].albedo_color.a = lerpf(0.0, 0.5, amount)
-		_walls[side].emission_energy_multiplier = (
-			lerpf(WALL_DIMMED, WALL_HEARD, amount) + flash * 4.0
-		)
+		for frame: StandardMaterial3D in _frames[side]:
+			frame.albedo_color = tint
+			frame.emission_energy_multiplier = (
+				lerpf(FRAME_DIMMED, FRAME_HEARD, amount) + flash * 6.0
+			)
+		for floor_paint: StandardMaterial3D in _floors[side]:
+			floor_paint.emission_energy_multiplier = (
+				lerpf(FLOOR_DIMMED, FLOOR_HEARD, amount) + flash
+			)
+			floor_paint.albedo_color.a = lerpf(0.0, 0.5, amount)
+		for wall: StandardMaterial3D in _walls[side]:
+			wall.albedo_color = tint
+			wall.emission_energy_multiplier = lerpf(WALL_DIMMED, WALL_HEARD, amount) + flash * 4.0
 
 
-func _build_side(side: int) -> void:
-	var sign: float = 1.0 if side == PartyRoom.RIGHT_SIDE else -1.0
+## The frame and the floor of one side's lit floor, and its wall of light.
+func _build_side(floor_of: LevelSide) -> void:
+	var side: int = clampi(floor_of.side, 0, 1)
 	var color: Color = COLORS[side]
-	var hung: float = PartyRoom.STAND_HEIGHT + 5.3
-	for part: StringName in PartyRoom.RIGHT_PLACES:
-		var at: Vector3 = PartyRoom.place(part, side)
-		var spot: SpotLight3D = SpotLight3D.new()
-		spot.light_color = Color(1.0, 0.82, 0.62).lerp(color, 0.25)
-		spot.spot_range = 12.0
-		spot.spot_angle = 30.0
-		spot.position = Vector3(at.x, hung, at.z + 2.2)
-		spot.rotation.x = deg_to_rad(-68.0)
-		add_child(spot)
-		_spots[side].append(spot)
-
-	# The frame and the floor round the side's six places, on the stand.
-	var near: float = PartyRoom.STAND_FRONT - 0.35
-	var far: float = PartyRoom.HALL_BACK + 0.25
-	var middle: Vector2 = Vector2(sign * (INNER + OUTER) / 2.0, (near + far) / 2.0)
-	var size: Vector2 = Vector2(OUTER - INNER, near - far)
-	var y: float = PartyRoom.STAND_HEIGHT + 0.008
+	var middle: Vector2 = Vector2(floor_of.at.x, floor_of.at.z)
+	var size: Vector2 = floor_of.size
+	var y: float = floor_of.at.y + 0.008
 	var frame: StandardMaterial3D = _glow(color)
-	_frames.append(frame)
+	_frames[side].append(frame)
 	for along: float in [-1.0, 1.0]:
 		_box(
 			Vector3(size.x, 0.014, FRAME_WIDTH),
@@ -127,16 +124,19 @@ func _build_side(side: int) -> void:
 	var floor_paint: StandardMaterial3D = _glow(color)
 	floor_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	floor_paint.albedo_color = Color(color, 0.5)
-	_floors.append(floor_paint)
+	_floors[side].append(floor_paint)
 	_box(Vector3(size.x, 0.004, size.y), Vector3(middle.x, y - 0.004, middle.y), floor_paint)
-
-	# The wall of light behind it, high on the back wall: a frame filled with
-	# upright bars of its colour, lit up with the side heard. No words (the
-	# user, of a sign that said LEFT and RIGHT: "less text, more lights").
+	if not floor_of.wall:
+		return
+	# The wall of light behind it, high on the wall at its far edge: a frame
+	# filled with upright bars of its colour, lit up with the side heard. No
+	# words (the user, of a sign that said LEFT and RIGHT: "less text, more
+	# lights").
 	var wall: StandardMaterial3D = _glow(color)
-	_walls.append(wall)
-	var high: float = PartyRoom.STAND_HEIGHT + 2.6
-	var wall_at: Vector3 = Vector3(middle.x, high + 1.0, PartyRoom.HALL_BACK + 0.06)
+	_walls[side].append(wall)
+	var wall_at: Vector3 = Vector3(
+		middle.x, floor_of.at.y + WALL_HIGH, middle.y - size.y * 0.5 - WALL_BEHIND
+	)
 	_box(Vector3(size.x, 0.16, 0.04), wall_at + Vector3(0.0, 1.0, 0.0), wall)
 	_box(Vector3(size.x, 0.16, 0.04), wall_at - Vector3(0.0, 1.0, 0.0), wall)
 	for end: float in [-1.0, 1.0]:

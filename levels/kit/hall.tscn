@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/hall.gd" id="1_2ight"]
+
+[node name="Hall" type="Node3D" unique_id=1981160580]
+script = ExtResource("1_2ight")
