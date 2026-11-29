@@ -3,9 +3,19 @@ extends Node3D
 ## The playground: the things lying about the room when the game starts, and
 ## a few keys for playing with the room while on foot.
 ##
-## - `Controls.NEW_THING` (T): another random thing drops in front of the
-##   player. They come from a `ThingPool`, which never has more than `CAP` in
-##   the room: the oldest goes when one too many arrives.
+## Since iteration 12 everything here is also an entry of the god mode panel
+## (`god_entries`, `GodBook`; Tab opens it), which shows each key beside its
+## entry and has what no key has: which thing drops and how many
+## (`thing_kind`, `thing_count`), a rain of things (`set_raining`), how many
+## guests are in the room and others in their place (`populate`,
+## `new_faces`), everybody knocked over (`knock_everybody`), the lift-off's
+## length (`moment_bars`), the hall's dimmer as a slider. The keys work as
+## before, and the hint line no longer lists them.
+##
+## - `Controls.NEW_THING` (T): another thing drops in front of the player (a
+##   random one, unless the panel chose a kind; as many as it chose). They
+##   come from a `ThingPool`, which never has more than `CAP` in the room:
+##   the oldest goes when one too many arrives.
 ## - `Controls.GRAVITY_NEXT` (G): the world's gravity goes from normal to low
 ##   to nearly none and back (`Gravity`).
 ## - `Controls.LIFT_OFF` (L): the low-gravity moment (`Liftoff`): everybody
@@ -58,6 +68,25 @@ const GUEST_LANDS: int = 60
 ## and is moved no further than this to find a free place.
 const GUEST_ROOM: float = 0.12
 const MOVED_FURTHEST: float = 3.0
+## The most things T drops at once, and how far apart they start (across,
+## and each higher than the last).
+const THINGS_MOST: int = 12
+const THINGS_APART: Vector2 = Vector2(0.55, 0.45)
+## The rain of things: one every so many seconds, somewhere within so many
+## metres of the player (not nearer than the first), from this far under the
+## hall's ceiling; where there is no hall over the player, from this high
+## over them and no further than the first.
+const RAIN_EVERY: float = 0.14
+const RAIN_REACH: Vector2 = Vector2(1.6, 8.0)
+const RAIN_UNDER: float = 0.8
+const RAIN_INDOORS: float = 2.2
+## The choices of the god mode panel: the guests in the room, and the bars
+## of the low-gravity moment.
+const GUESTS_CHOICE: Vector2 = Vector2(0.0, 1000.0)
+const BARS_CHOICE: Vector2 = Vector2(2.0, 32.0)
+## How everybody is knocked over at once: how fast across the floor, how
+## fast up, how fast they spin.
+const KNOCK: Vector3 = Vector3(2.5, 2.5, 6.0)
 
 var pool: ThingPool
 var player: Player
@@ -96,8 +125,20 @@ var effects_kept_out: Callable = Callable()
 ## everything back puts them back on their shelf. Whoever makes the sandbox
 ## says.
 var cartridges: Cartridges = null
+## What T drops: the kind (`&""`: a random one each time) and how many.
+var thing_kind: StringName = &""
+var thing_count: int = 1
+## Whether it rains things (`set_raining`).
+var raining: bool = false
+## How many bars of the song the low-gravity moment lasts.
+var moment_bars: float = MOMENT_BARS
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _rain_in: float = 0.0
+## How many guests the panel's slider asks for (made when it is let go of),
+## and where the dimmer was before the house lights came on.
+var _guests_wanted: int = -1
+var _dimmer_was: float = ClubLook.DEFAULT
 ## Where and on which physics frame the last guest was dropped in, and which
 ## side of it the next goes.
 var _dropped_at: Vector3 = Vector3.INF
@@ -110,6 +151,7 @@ func _init(of: Player) -> void:
 	pool = ThingPool.new()
 	pool.cap = CAP
 	add_child(pool)
+	add_to_group(GodBook.GROUP)
 	# A run that is being looked at gets the same things every time.
 	if DevCapture.active or DisplayServer.get_name() == "headless":
 		_rng.seed = 1
@@ -118,6 +160,8 @@ func _init(of: Player) -> void:
 
 
 func _ready() -> void:
+	# Only the rain needs a frame of its own.
+	set_process(false)
 	_lay_out()
 
 
@@ -127,11 +171,32 @@ func _exit_tree() -> void:
 	Gravity.set_level(Gravity.NORMAL, true)
 
 
+## The rain of things: one more, somewhere round the player, every
+## `RAIN_EVERY` seconds.
+func _process(delta: float) -> void:
+	_rain_in -= delta
+	if _rain_in > 0.0:
+		return
+	_rain_in = RAIN_EVERY
+	var angle: float = _rng.randf_range(0.0, TAU)
+	var out: float = _rng.randf_range(RAIN_REACH.x, RAIN_REACH.y)
+	var at: Vector3 = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * out
+	var hall: AABB = Liftoff.room
+	if Liftoff.lifts(player.global_position + Vector3.UP):
+		at.x = clampf(at.x, hall.position.x + 1.0, hall.end.x - 1.0)
+		at.z = clampf(at.z, hall.position.z + 1.0, hall.end.z - 1.0)
+		at.y = hall.end.y - RAIN_UNDER
+	else:
+		at = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * RAIN_REACH.x
+		at.y += RAIN_INDOORS
+	_drop(thing_kind, at)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if player.seated:
 		return
 	if event.is_action_pressed(Controls.NEW_THING):
-		new_thing()
+		drop_things()
 	elif event.is_action_pressed(Controls.GRAVITY_NEXT):
 		next_gravity()
 	elif event.is_action_pressed(Controls.PUT_BACK):
@@ -156,14 +221,44 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Another thing, of a random kind or of the one named, falling in front of
-## the player.
-func new_thing(id: StringName = &"") -> Thing:
+## the player (`aside`: that far from where one alone would fall).
+func new_thing(id: StringName = &"", aside: Vector3 = Vector3.ZERO) -> Thing:
+	if id == &"":
+		id = ThingKinds.IDS[_rng.randi_range(0, ThingKinds.IDS.size() - 1)]
+	var facing: Basis = player.body.global_transform.basis
+	var at: Vector3 = player.global_position - facing.z * DROP_AHEAD + aside
+	at.y += DROP_HEIGHT + _rng.randf_range(0.0, 0.5)
+	return _drop(id, at)
+
+
+## What T does: as many things as the panel chose (`thing_count`, one unless
+## it did) of the kind it chose (`thing_kind`, a random one each unless it
+## did), side by side and one over the other so that none starts in another.
+func drop_things() -> Array[Thing]:
+	var dropped: Array[Thing] = []
+	var facing: Basis = player.body.global_transform.basis
+	for index: int in clampi(thing_count, 1, THINGS_MOST):
+		var side: float = ceilf(index / 2.0) * (1.0 if index % 2 == 1 else -1.0)
+		var aside: Vector3 = facing.x * side * THINGS_APART.x + Vector3.UP * index * THINGS_APART.y
+		dropped.append(new_thing(thing_kind, aside))
+	return dropped
+
+
+## It rains things, or stops: one every `RAIN_EVERY` seconds from the hall's
+## ceiling, somewhere round the player, of the kind the panel chose (the
+## pool never has more than `CAP`: the oldest goes).
+func set_raining(on: bool) -> void:
+	raining = on
+	_rain_in = 0.0
+	set_process(on)
+
+
+## A thing of a kind (`&""`: a random one) falling from a point, turned and
+## turning as the dice say.
+func _drop(id: StringName, at: Vector3) -> Thing:
 	if id == &"":
 		id = ThingKinds.IDS[_rng.randi_range(0, ThingKinds.IDS.size() - 1)]
 	var kind: ThingKind = ThingKinds.named(id)
-	var facing: Basis = player.body.global_transform.basis
-	var at: Vector3 = player.global_position - facing.z * DROP_AHEAD
-	at.y += DROP_HEIGHT + _rng.randf_range(0.0, 0.5)
 	var turn: Basis = Basis.from_euler(
 		Vector3(
 			_rng.randf_range(-0.5, 0.5), _rng.randf_range(0.0, TAU), _rng.randf_range(-0.5, 0.5)
@@ -218,7 +313,42 @@ func set_gravity(which: int) -> void:
 ## The low-gravity moment: start it, or end the one that is going. From
 ## code that is `Liftoff.start(bars)` and `Liftoff.stop()`.
 func lift_off() -> void:
-	Liftoff.toggle(MOMENT_BARS)
+	Liftoff.toggle(moment_bars)
+
+
+## Make the crowd again with that many guests, from the same seed (the god
+## mode panel's slider): the ones dropped in since are gone, like the stars.
+func populate(count: int) -> void:
+	if crowd == null:
+		return
+	# A guest in the hands would be freed under them.
+	if is_instance_valid(player.grabber.held) and player.grabber.held is AlienBody:
+		player.grabber.clear_hands()
+	crowd.populate(maxi(count, 0), crowd.crowd_seed)
+
+
+## Other guests in their place: as many, from another seed. The seed.
+func new_faces() -> int:
+	if crowd == null:
+		return -1
+	if is_instance_valid(player.grabber.held) and player.grabber.held is AlienBody:
+		player.grabber.clear_hands()
+	crowd.populate(crowd.aliens.size() - crowd.invited(), _rng.randi_range(1, 999999))
+	return crowd.crowd_seed
+
+
+## Everybody is knocked off their feet at once (as many as there are bodies
+## to lend: the nearest hundred or so). How many went over.
+func knock_everybody() -> int:
+	if crowd == null:
+		return 0
+	var over: int = 0
+	for alien: Alien in crowd.aliens:
+		var away: Vector3 = Vector3(sin(alien.home.x * 7.0), 0.0, cos(alien.home.z * 5.0))
+		var speed: Vector3 = away * KNOCK.x + Vector3.UP * KNOCK.y
+		if crowd.knock(alien, speed, Vector3.UP.cross(away) * KNOCK.z):
+			over += 1
+	return over
 
 
 ## Load the song after the one loaded from the list last (or after the one

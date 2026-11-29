@@ -83,6 +83,10 @@ const WEAR_CLOCK: StringName = &"wear_clock"
 const WHIRL_IDLE: float = 5.0
 const WHIRL_PLAYING: float = 9.0
 const WHIRL_KICK: float = 14.0
+## A held pose catching up (the god mode's glitch, `hold`): the longest step
+## the bodies' springs take, and the most of them at once.
+const POSE_STEP: float = 1.0 / 30.0
+const POSE_STEPS: int = 8
 
 static var _shared: DanceClock = null
 
@@ -132,6 +136,12 @@ var song_beat: float = 0.0
 ## How many times the held beat has moved on: a near alien snaps to its new
 ## pose when this changes (`Alien.update`).
 var steps: int = 0
+## For whatever moves the bodies' springs on a time step of its own (the far
+## crowd, on the card): the step to take this frame, and how many of them.
+## The frame's own, once, unless the beat is held: then none while it is
+## held, and what was missed, in a few steps, as it moves on.
+var pose_step: float = 0.0
+var pose_steps: int = 1
 
 var _bars: int = 0
 var _last_phase: float = 0.0
@@ -147,7 +157,6 @@ var _low: PackedFloat32Array = _filled(0.0)
 var _heard: PackedFloat32Array = _filled(0.0)
 var _peak: PackedFloat32Array = _filled(0.0)
 var _held: float = 0.0
-var _moved_on: bool = true
 
 
 ## The one clock everybody reads.
@@ -176,32 +185,29 @@ func tick(delta: float) -> void:
 	)
 
 
-## For whatever moves the bodies on its own time step (the far crowd's
-## springs): the step to take this frame. `delta` as ever; while the beat is
-## held (`hold`), nothing between two of its moves and one step as it moves.
-func pose_delta(delta: float) -> float:
-	return delta if hold <= 0.0 or _moved_on else 0.0
-
-
 ## What the bodies are given of the song: its own place and hits, or (the god
 ## mode's glitches) a beat that lags `behind` and moves on every `hold`
 ## seconds only, with the loudest of each part's hit since it last did.
 func _give(delta: float) -> void:
 	var wanted: float = song_beat - behind
+	pose_step = delta
+	pose_steps = 1
 	if hold <= 0.0:
 		beat = wanted
 		for ear: int in EARS:
 			punch[ear] = _heard[ear]
 		_held = 0.0
-		_moved_on = true
 		return
 	_held += delta
 	for ear: int in EARS:
 		_peak[ear] = maxf(_peak[ear], _heard[ear])
-	_moved_on = _held >= hold
-	if not _moved_on:
+	if _held < hold:
+		pose_step = 0.0
 		return
-	_held = fmod(_held, hold)
+	# The springs catch up what they stood still for, in steps they can take.
+	pose_steps = clampi(ceili(_held / POSE_STEP), 1, POSE_STEPS)
+	pose_step = minf(_held / pose_steps, POSE_STEP)
+	_held = 0.0
 	steps += 1
 	beat = wanted
 	for ear: int in EARS:

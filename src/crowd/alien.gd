@@ -303,6 +303,10 @@ var _rise: float = 0.0
 var _adrift: float = 0.0
 ## How fast it is falling off an edge on its way home.
 var _falling: float = 0.0
+## While its pose is held (`_advance_on_steps`): the step of the clock it
+## last snapped on, and how long it has held since.
+var _pose_step: int = -1
+var _pose_waited: float = 0.0
 
 
 ## With `design` (an alien from the lab, see `AlienFiles.make`) it takes that
@@ -687,10 +691,30 @@ func update(delta: float) -> void:
 		# Below 1 the shaders draw it full of holes, and what is behind it
 		# shows through.
 		fade = _fade
-	advance(delta)
+	if DanceClock.now().hold > 0.0:
+		_advance_on_steps(delta)
+	else:
+		advance(delta)
 	if _reacting and mode == Mode.OWN and _react.idle():
 		_reacting = false
 		remove_motion(_react)
+
+
+## The god mode's glitch "bodies on a few frames" (`Glitches`): while the
+## dances' clock holds its beat (`DanceClock.hold`), the body holds its pose
+## too, and when the beat moves on it snaps to the new one: its springs take
+## what they missed in a few steps at once. Where it stands and which way it
+## faces go on as ever.
+func _advance_on_steps(delta: float) -> void:
+	var clock: DanceClock = DanceClock.now()
+	_pose_waited = minf(_pose_waited + delta, DanceClock.POSE_STEP * DanceClock.POSE_STEPS)
+	if clock.steps == _pose_step:
+		return
+	_pose_step = clock.steps
+	var steps: int = maxi(ceili(_pose_waited / DanceClock.POSE_STEP), 1)
+	for step: int in steps:
+		advance(_pose_waited / steps)
+	_pose_waited = 0.0
 
 
 ## Its own to move: on its spot, out of somebody's way, on its way back.
