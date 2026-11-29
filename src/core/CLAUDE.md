@@ -18,4 +18,5 @@ Loaded when you work under `src/core/`, after the root `CLAUDE.md` and `src/CLAU
 
 - The physics engine, and whatever falls reading the world's gravity every physics frame: `src/props/CLAUDE.md`.
 - The keys that act only on foot (F, R, T, Y... and the number row): `src/props/CLAUDE.md`.
+- F2 and F3, the sidekick's keys (`guide_ok`, `guide_away`), taken before any instrument: `src/guide/CLAUDE.md`.
 - The lift-off in a screenshot run (`lift_off`, `rave-lift`): `tools/CLAUDE.md`.

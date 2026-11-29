@@ -14,7 +14,10 @@ It starts this checkout's `tools/play.sh` or `tools/lab.sh` (run the copy in
 `src/creature/item.gd`, the recipes and aliens from `aliens/`, and the
 songs the party can start with from `songs/` and `factory/` (the same list
 the game's picker, the ` key, shows). The party starts silent unless a song
-is chosen (`--song=res://...`, which the game reads). The levels are read
+is chosen (`--song=res://...`, which the game reads). The guided recipes are
+read from `guides/` by the titles on their books; one chosen starts the game
+in the studio with the sidekick walking you through it (`--guide=NAME`).
+The levels are read
 from `levels/` (the game's own) and `my_levels/` (yours, drawn with the level
 kit: docs/level-kit.md); the game starts in the playground unless one is
 chosen (`--level=NAME`).
@@ -95,6 +98,21 @@ def read_levels() -> dict[str, str]:
     return found
 
 
+def read_guides() -> dict[str, str]:
+    """The guided recipes the game can start straight into, by the title on
+    each one's book, each its name for `--guide=`: the files in guides/, in
+    the order their books stand on the stand."""
+    found: list[tuple[int, str, str]] = []
+    for path in sorted((ROOT / "guides").glob("*.json")):
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        title = str(data.get("book", data.get("title", path.stem)))
+        found.append((int(data.get("order", 0)), title, path.stem))
+    return {title: name for _order, title, name in sorted(found)}
+
+
 def read_lists() -> dict:
     source = ITEM_FILE.read_text() if ITEM_FILE.exists() else ""
     def stems(folder: str) -> list[str]:
@@ -106,6 +124,7 @@ def read_lists() -> dict:
         "singles": stems("singles"),
         "songs": read_songs(),
         "levels": read_levels(),
+        "guides": read_guides(),
     }
 
 
@@ -115,6 +134,8 @@ NOTHING = "nothing"
 SILENCE = "silence"
 # The level the game starts in unless told (`Level.DEFAULT` in the game).
 PLAYGROUND = "the playground"
+# No guided recipe at the start: its books are on the stand in the studio.
+NO_GUIDE = "none"
 # The hall's dimmer (`ClubLook` in the game): what the menu calls each level,
 # and the option that gives it. The first is the game's own default.
 LIGHTS = {
@@ -141,6 +162,8 @@ def lines() -> list[tuple]:
          "the party and the studio, or the workshop for making aliens"),
         ("level", "Level", "choice", [PLAYGROUND] + [k for k, v in LISTS["levels"].items() if v != "playground"],
          "the place: the game's own, or one drawn with the level kit (docs/level-kit.md)"),
+        ("guide", "Guided recipe", "choice", [NO_GUIDE] + list(LISTS["guides"]),
+         "start in the studio with the sidekick walking you through one (or take its book from the stand there)"),
         ("song", "The party starts", "choice", [SILENCE] + list(LISTS["songs"]),
          "silence: it waits for the first cartridge; or a song of the list, for showing people"),
         ("aliens", "Aliens", "number", 40,
@@ -170,6 +193,7 @@ PRESETS = [
     ("Plain party", {}),
     ("Show it off: Neon coast", {"song": "Neon coast"}),
     ("The shady club", {"level": "The shady club: shady_club"}),
+    ("Learn house: the sidekick's first recipe", {"guide": "How to Make House Music"}),
     ("Disco: everyone in lights", {"items": "everybody", "item_finish": "lights"}),
     ("Neon crowns", {"items": "everybody", "item_kind": "crown", "item_finish": "neon"}),
     ("House lights: the end of the night", {"lights": "house lights"}),
@@ -228,6 +252,9 @@ def command(settings: dict) -> list[str]:
         level = LISTS["levels"].get(settings.get("level") or "")
         if level:
             run.append(f"--level={level}")
+        guide = LISTS["guides"].get(settings.get("guide") or "")
+        if guide:
+            run.append(f"--guide={guide}")
         song = LISTS["songs"].get(settings.get("song") or "")
         if song:
             run.append(f"--song={song}")
@@ -343,7 +370,7 @@ def menu(screen) -> None:
                 continue
             lab_line = key.startswith("lab_")
             dim = curses.A_DIM if (lab_line != (settings["scene"] == "the alien lab")) and key not in ("scene", "items", "item_kind", "item_finish", "extra") else 0
-            if key in ("song", "level") and settings["scene"] == "the alien lab":
+            if key in ("song", "level", "guide") and settings["scene"] == "the alien lab":
                 dim = curses.A_DIM
             screen.addstr(row, 2, mark + label.ljust(20), (curses.A_BOLD if chosen else 0) | dim)
             value = shown(settings, key, kind)
@@ -449,6 +476,15 @@ def self_test() -> int:
     club = command({**defaults(), "level": "The shady club: shady_club"})
     if "--level=shady_club" not in club:
         problems.append(f"the shady club chosen: {club}")
+    # Guided recipes: none unless chosen; every one is a file, by its book's title.
+    if any(part.startswith("--guide=") for part in silent):
+        problems.append(f"no guided recipe by default: {silent}")
+    if "house-loop" not in LISTS["guides"].values():
+        problems.append("no house loop read from guides/")
+    for title, name in LISTS["guides"].items():
+        guided = command({**defaults(), "guide": title})
+        if f"--guide={name}" not in guided:
+            problems.append(f"the recipe {title} chosen: {guided}")
     # The hall's dimmer: the game's own unless chosen, the house lights by name.
     if any(part.startswith(("--lights", "--house-lights")) for part in silent):
         problems.append(f"the party's own lights by default: {silent}")
@@ -462,7 +498,7 @@ def self_test() -> int:
         print("launch:", problem)
     print(f"launch: {len(LISTS['items'])} items, {len(LISTS['finishes'])} finishes, "
           f"{len(LISTS['recipes'])} recipes, {len(LISTS['singles'])} aliens, "
-          f"{len(LISTS['songs'])} songs; "
+          f"{len(LISTS['songs'])} songs, {len(LISTS['guides'])} guided recipes; "
           + ("ok" if not problems else f"{len(problems)} problems"))
     return 1 if problems else 0
 

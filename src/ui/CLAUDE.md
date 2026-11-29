@@ -15,4 +15,5 @@ Loaded when you work under `src/ui/`, after the root `CLAUDE.md` and `src/CLAUDE
 
 ## Elsewhere
 
+- The sidekick's dialogue box is drawn on the HUD (its first child, under everything else), so F1 hides it with the rest: `src/guide/CLAUDE.md`.
 - Driving the flat groovebox in a screenshot run (`tap=track:9`, `key=M`, the ids in `PanelLayout`): `tools/CLAUDE.md`; its tests press by id: `tests/CLAUDE.md`.

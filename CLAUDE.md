@@ -58,11 +58,13 @@ For the user only:
   - `player/` — `Player` (steering, the jump, pushing what it walks into, being knocked along by what flies into it, floating; `player.grabber` is its `Grabber`), `PlayerBody` (a `Creature` from one hand-written recipe), `CameraRig`.
   - `props/` — things lying about that can be grabbed (`Thing`, `ThingPool`, `Grabber`), and the sandbox.
   - `studio/` — the studio: its room, its song player, its door, its sound.
+  - `guide/` — guided recipes (iteration 11): the sidekick walking the player through making music in the studio; a recipe as data, the facts it asks of the song, following it, the sidekick's dialogue box, the books a recipe starts from.
   - `level/` — the level kit (iteration 10): a level as data, its kinds of piece, the facts the game asks of it.
   - `room/` — the party's building, made from a level's pieces; everything in it that reacts to the song; the hall's light; the star spots' platforms.
   - `core/` — `Controls` (input actions), `Shapes`, `Layers`, and the autoloads `Gravity` and `Liftoff` (the low-gravity moment).
 - `dev/` — dev-only code inside the engine: the screenshot and input autoload, the test runner, `Playground` (the playground's measures, for tests and tools), and scenes for looking at things (`rave.tscn`, `lineup.tscn`, `things.tscn`, `chords.tscn`, `level_sketch.tscn`).
 - `levels/` — the game's own levels, as data (`playground.json`, the default; `shady_club.json`; `starter.json`, what a new level of the user's begins as), written the kit's way (`tools/level.sh tidy`), and `levels/kit/`, the shelf: a scene for each kind of piece (`tools/level.sh kit`). `my_levels/` — the user's own levels, a scene and its data each: theirs, never edited by an agent. See `docs/level-kit.md`.
+- `guides/` — the guided recipes, a file each, plain data written by hand: a new file is a new recipe and a new book on the stand in the studio (`src/guide/CLAUDE.md`).
 - `tests/` — `test_*.gd` scripts extending `TestCase`; `tests/data/` holds song files that the game's tests and the engine's read.
 - `tools/` — shell entry points. `tools/audition/` is the listening page (plain HTML, CSS and JS, no build), served by `tools/audition.py`.
 - `auditions/` — invisible to Godot: proposals for the user to listen to and rate, a folder a batch, and `feedback.json`, the user's verdicts.
@@ -128,6 +130,7 @@ Read anything, change only through `Music` (or the song player an instrument was
 | Creatures' bodies, what they wear | `src/creature/CLAUDE.md` |
 | The building, the hall's light, what reacts to the song | `src/room/CLAUDE.md` |
 | Levels, the level kit (`levels/` too) | `src/level/CLAUDE.md` |
+| Guided recipes, the sidekick, its books (`guides/` too) | `src/guide/CLAUDE.md` |
 | The studio | `src/studio/CLAUDE.md` |
 | Cartridges as things, the library | `src/cartridges/CLAUDE.md` |
 | Things, the hands, the sandbox, physics | `src/props/CLAUDE.md` |

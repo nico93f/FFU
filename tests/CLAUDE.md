@@ -27,3 +27,4 @@ Loaded when you work under `tests/`, after the root `CLAUDE.md`, whose Gotchas h
 - A test of another place sets `main.level`, and the playground's measures are `Playground`: `src/CLAUDE.md`.
 - Raw engine state in a test comes from a `GrooveboxStream` of its own (`get_state()` has one owner, `Music`): `src/music/CLAUDE.md`.
 - Whether a part is in the picture (`_in_picture` in `gear_case.gd`): `src/gear/CLAUDE.md`.
+- A test that follows a guided recipe waits for a step's mark or the sidekick's line, never frames, and waits a frame before it loads the party's song: `src/guide/CLAUDE.md`.

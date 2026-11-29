@@ -28,3 +28,4 @@ Loaded when you work under `src/props/`, after the root `CLAUDE.md` (where thing
 - The guests' bodies are things too (`AlienBody`, `Thing.loose`): `src/crowd/CLAUDE.md`.
 - `Grabber.prefer`, which the rack uses: `src/gear/rack/CLAUDE.md`.
 - The hands (`grab`, `let_go`) and the sandbox's keys in a screenshot run: `tools/CLAUDE.md`.
+- The books of the guided recipes are things too, with a pool of their own; one standing on its stand is frozen though it is in `Thing.loose`, E with one in the hands opens it, and H puts them back without `Sandbox` knowing: `src/guide/CLAUDE.md`.
