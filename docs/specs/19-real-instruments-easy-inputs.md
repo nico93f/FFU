@@ -302,6 +302,8 @@ Pictures only, waiting for the user's reaction: `auditions/2026-11-29-easy-input
 
 For the build, what will be hard: orange per note needs `GearPlug` to keep the notes it sent (it keeps a hash per track), per section, and the pot per hit; four more live mirrors in the studio (or seven screens in the Chord Bar's caps, as one atlas) against the screen budget (`GearScreen.every`); the Chord Bar's caps voice every chord live from the chord in the hands; TRY, THEN SEND would hear the try through the engine's lane (the Crank's, per track; eight for the pot) and leave the knob's sound changes out of it; the FROM plate at the synthesizer's end belongs with E's cable.
 
+**The user's answers (2026-11-29):** the lead's picks, "yea that's good": (A) a screen of notes on each machine, as the pages 01 to 04 draw it; (B) every press writes at once, as built in B, and a TAKE BACK button on each machine puts back what its last write replaced. The rest as drawn. The build comes after E (the cable, whose FROM plate it shares).
+
 ### G. Sections: copies and shared loops
 
 - [ ] On ARRANGE, a track of a section can copy another section's loop ("take from") or share it (the same loop, changed in one, changed in both), with a UX that makes plain which tracks share and with what. After iteration 14's packages B and C (ARRANGE's lanes and chores).
