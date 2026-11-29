@@ -271,7 +271,11 @@ The roll's view costs what the view of the room costs: the camera, square to the
 
 - [ ] Presets by family (bass, keys, pads, leads, plucks, brass and more), browsed fast, heard as they are browsed; every knob on pages that read like a synthesizer's; big screens and knobs, dream hardware ("we're not limited by real hardware limitations").
 
-### D2. A fourth synthesizer, and more (after D, before E)
+### The order from here (2026-11-29, the user: "feel like we can a bit faster paralelizing those stuff")
+
+D (running), G and F's design pass (pictures only, no game code) side by side, each in its territory; then D2 after D and G (it touches the synthesizers and ARRANGE); then E; then F's build, once the user has seen F's pictures; then H.
+
+### D2. A fourth synthesizer, and more (after D and G, before E)
 
 The user (2026-11-29): "we will need at least 3 or 4 keyboards in the studio and the stage right?" The stage has four keyboards a side already (bass, keys, lead and a second synth, any part since package A). The studio has three: package A left a fourth as a seam, because the studio laptop's chords page (`_fit_empty_tracks`), ARRANGE, FROM A LOOP (`SongShapes`), the guides' facts and the easy machines know only the first set's three synth tracks, and the studio's engine hears only the sets of the side heard (see "As built by package A").
 
