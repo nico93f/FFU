@@ -20,8 +20,12 @@ extends Instrument
 ##
 ## Whatever changes a groove, the feel, the style or the kit is heard at
 ## once (NOW), picked up where the bar is, or on the next bar line (BAR),
-## as the switch on the left wing says (`PotWriter`). The studio's drum
-## machine plays the same eight tracks: the two are a pair.
+## as the switch on the left wing says (`PotWriter`). Since iteration 15's
+## package B it is an input plugged into a drum machine (`plug`: the
+## studio's): what it writes is that drum machine's eight drums, over what
+## is there, every blob's or the held one's alone, and the drum machine's
+## from then on: change a hit there and nothing here fights it (the blob
+## says OWN), turn BUSY again and the pot writes over it.
 
 const NAME: String = "pot"
 const BLOB: StringName = &"blob"
@@ -45,6 +49,9 @@ const DRAG_STEP: float = 36.0
 ## What the hint line says while the red button waits.
 const WIPE_QUESTION: String = "WIPE EVERY DRUM HIT?"
 
+## What it is plugged into: the drum machine whose drums it writes (the
+## seam package E's cable plugs into).
+var plug: GearPlug
 var writer: PotWriter
 var body: PotBody
 var lights: PotLights
@@ -59,7 +66,11 @@ var _dragged: float = 0.0
 func _init(plays: SongPlayer = null) -> void:
 	super(plays)
 	gear_name = NAME
-	writer = PotWriter.new(music)
+	var drums: Array[StringName] = []
+	for index: int in music.song.drum_tracks():
+		drums.append(music.song.tracks[index].id)
+	plug = GearPlug.new(music, drums)
+	writer = PotWriter.new(music, plug)
 	reach = 1.4
 	stand_at = Vector3(0.0, 0.0, 1.0)
 	# Leaving, the player steps back out in front of it, into the room: in
@@ -97,9 +108,9 @@ func hint() -> String:
 	)
 
 
-## The pot empties every drum.
+## The pot empties every drum of the drum machine it is plugged into.
 func wipes() -> Array[int]:
-	return music.song.drum_tracks()
+	return writer.drums()
 
 
 func wipe_question() -> String:

@@ -6,17 +6,20 @@ extends Node
 ##     tools/shot.sh --arg chords-focus=20 --input 60:tap=bench/progression:1 res://dev/chords.tscn
 ##
 ## It reads:
+## - `chords-song=res://...`: the studio's song is that song file (given
+##   before the other arguments here that change it).
+## - `chords-wipe=lead,keys`: those tracks of the studio's song emptied.
 ## - `chords-progression=1,4,0,5`: the studio's song gets that progression
 ##   (degrees, 0 is chord 1) at the start.
 ## - `chords-key=9,minor`: and that key.
-## - `chords-parts`: the bench's PARTS at the start: a part on every synth
-##   track and a quiet beat (with no bench as well).
+## - `chords-parts`: the bench's PARTS at the start: notes on every synth
+##   track over the chords, and a quiet beat (with no bench as well).
 ## - `chords-play`: the studio's song plays from the start.
 ## - `chords-focus=FRAME`: the player is focused on the bench at that frame
 ##   (the close view; `key=Tab` looks up at the room).
 ## - `chords-track=bass|keys|lead`: the track the bench's part shows.
 ## - `chords-hand=FRAME`: at that frame a note is written on the bass by
-##   hand, as the keyboard would: the bass no longer follows.
+##   hand, as SYNTH 1 would (the Lug then says CHANGED ON SYNTH 1).
 ## - `chords-view=NAME`: a camera of its own: `plan` (the studio from above,
 ##   its roof taken away), `row` (the back row of places from the front of
 ##   the room), `across` (the bench from the doorway), `sofa` (from the
@@ -54,9 +57,10 @@ extends Node
 ##   write what one costs to `.shots/chords_measure.txt` (the Crank's and the
 ##   master's own lighting too, while they run). Run it without `--realtime`.
 ## - `chords-time=FRAME`: at that frame, change the progression a hundred
-##   times and write how long writing the parts again took, each time, and
-##   what one part's lighting costs a frame, to `.shots/chords_time.txt`
-##   (with `chords-parts`, three parts follow).
+##   times, write the Lug's groove and the Chord Bar's rhythm a hundred times
+##   each and ask the Lug's plug how SYNTH 1 stands after an edit, and write
+##   how long each took, and what one part's lighting costs a frame, to
+##   `.shots/chords_time.txt`.
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const BENCH: GDScript = preload("res://dev/chord_bench.gd")
@@ -130,6 +134,13 @@ func _ready() -> void:
 		var pieces: PackedStringArray = arg.trim_prefix("--").split("=", true, 1)
 		var value: String = pieces[1] if pieces.size() > 1 else ""
 		match pieces[0]:
+			"chords-song":
+				music.open_song(value)
+			"chords-wipe":
+				var gone: Array[int] = []
+				for id: String in value.split(","):
+					gone.append(music.song.track_index(StringName(id)))
+				music.clear_tracks(gone)
 			"chords-progression":
 				var degrees: Array = []
 				for number: String in value.split(","):
@@ -314,17 +325,43 @@ func _lay_strips(count: int) -> void:
 		strip.attach(_bench, _bench, stand.position + Vector3(0.0, 0.45, 0.0), 0.3)
 
 
-## Change the progression a hundred times, the parts following it written
-## again each time, and write how long that took.
+## Change the progression a hundred times (since iteration 15's package B
+## nothing is written again then), write the Lug's groove and the Chord
+## Bar's rhythm over their synthesizers a hundred times each (what a press
+## of GROOVE or RHYTHM costs), and ask the Lug's plug how its synthesizer
+## stands after each (what its face asks once a frame); write how long each
+## took.
 func _time_rewrites() -> void:
 	var music: SongPlayer = _studio.music
 	var started: int = Time.get_ticks_usec()
 	for round: int in 100:
 		music.set_progression(Progression.new([round % 7, (round + 3) % 7, 4, round % 5]))
 	var each: float = (Time.get_ticks_usec() - started) / 100.0 / 1000.0
-	var followers: int = 0
-	for index: int in music.song.tracks.size():
-		followers += 1 if music.follows(index) else 0
+	started = Time.get_ticks_usec()
+	for round: int in 100:
+		_studio.lug.choose_groove(round % LugGrooves.NAMES.size())
+	var groove_ms: float = (Time.get_ticks_usec() - started) / 100.0 / 1000.0
+	started = Time.get_ticks_usec()
+	for round: int in 100:
+		_studio.chord_bar.set_rhythm(round % ChordBarStyle.RHYTHMS.size())
+	var rhythm_ms: float = (Time.get_ticks_usec() - started) / 100.0 / 1000.0
+	started = Time.get_ticks_usec()
+	for round: int in 100:
+		music.put_note(music.song.track_index(&"bass"), 5, 40 + round % 2, 90, 1)
+		_studio.lug.plug.state()
+	var state_ms: float = (Time.get_ticks_usec() - started) / 100.0 / 1000.0
+	# What package B added to a frame of the easy machines, the song playing:
+	# the Lug's pads lit by the notes heard, its groove read from the notes and
+	# what its screen says; the Chord Bar's line; the Crank's card's.
+	music.set_playing(true)
+	started = Time.get_ticks_usec()
+	for frame: int in 1000:
+		_studio.lug.pads_heard()
+		_studio.lug.groove()
+		_studio.lug.screen.status()
+		_studio.chord_bar.screen.status()
+		_studio.crank.plug.state()
+	var frame_ms: float = (Time.get_ticks_usec() - started) / 1000.0 / 1000.0
 	# And what a part's lighting costs a frame, the song playing.
 	var lighting: float = 0.0
 	if _bench != null:
@@ -336,8 +373,11 @@ func _time_rewrites() -> void:
 		lighting = (Time.get_ticks_usec() - begun) / 1000.0 / 1000.0
 	var file: FileAccess = FileAccess.open("res://.shots/chords_time.txt", FileAccess.WRITE)
 	if file != null:
-		var said: String = "rewrite_ms %.3f followers %d part_frame_ms %.4f\n"
-		file.store_string(said % [each, followers, lighting])
+		var said: String = (
+			"progression_ms %.3f groove_ms %.3f rhythm_ms %.3f"
+			+ " state_after_an_edit_ms %.4f easy_frame_ms %.4f part_frame_ms %.4f\n"
+		)
+		file.store_string(said % [each, groove_ms, rhythm_ms, state_ms, frame_ms, lighting])
 
 
 func _measure() -> void:

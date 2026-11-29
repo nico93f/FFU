@@ -4,8 +4,9 @@ extends RefCounted
 ## as roles of the chord (`ChordPart`), and what its eight note pads play.
 ##
 ## A groove is one bar. Over a progression of four chords it is played on
-## each of them in turn, so a groove is a bass line for the whole loop that
-## follows its chords (`ChordPart.bars_over`).
+## each of them in turn, so a groove is a bass line for the whole loop over
+## the song's chords as they are when it is written (`ChordPart.bars_over`):
+## plain notes in the synthesizer from then on (iteration 15, package B).
 ##
 ## - HOLD: the root, held for the bar.
 ## - BOUNCE: eighths that jump octaves, the fifth on beat three, and a note
@@ -86,77 +87,45 @@ static func low_for(key: SongKey, octave: int = 0) -> int:
 	return home + octave * SongKey.NOTES_PER_OCTAVE
 
 
-## A part playing a groove: `part` with its hits replaced (what it follows,
-## its own chords and its register kept), or a new part on the song's chords
-## with its roots from `low`.
-static func write(groove: int, part: ChordPart = null, low: int = ChordPart.LOW) -> ChordPart:
-	var made: ChordPart = part.copy() if part != null else ChordPart.new()
-	if part == null:
-		made.low = low
-	made.clear()
+## A groove as a way of writing notes: a bar of hits as roles of the chord,
+## its roots from `low` (`low_for`). `render` it over a song's chords for
+## the notes the Lug writes.
+static func write(groove: int, _part: ChordPart = null, low: int = ChordPart.LOW) -> ChordPart:
+	var made: ChordPart = ChordPart.new()
+	made.low = low
 	made.bars = 1
 	for hit: Array in HITS[clampi(groove, 0, HITS.size() - 1)]:
 		made.add(hit[0], hit[1], hit[2], hit[3])
 	return made
 
 
-## Which groove a part plays as it is, or -1 if none (it has been changed
-## with the pads, or it is not one of the Lug's).
-static func which(part: ChordPart) -> int:
-	if part == null:
-		return -1
+## Which groove a track's notes are, over the song's chords as they are, and
+## in which octave: `(groove, octave)`, or `(-1, 0)` if they are none of
+## them (changed by hand or by the pads, written over other chords, or not
+## the Lug's at all). Read from the notes alone, whoever wrote them: what a
+## song loaded plays, what the guided recipes ask (`SongFacts.groove_is`).
+static func heard(song: Song, track: int) -> Vector2i:
+	if track < 0 or track >= song.tracks.size():
+		return Vector2i(-1, 0)
+	var item: Track = song.tracks[track]
+	var playing: Array[Note] = []
+	for note: Note in item.notes:
+		if note.step < item.length:
+			playing.append(note)
+	if playing.is_empty():
+		return Vector2i(-1, 0)
 	for groove: int in HITS.size():
-		var plain: ChordPart = write(groove, part)
-		if _same_hits(plain, part):
-			return groove
-	return -1
+		for octave: int in range(LOWEST_OCTAVE, HIGHEST_OCTAVE + 1):
+			var made: ChordPart = write(groove, null, low_for(song.key, octave))
+			if made.steps_in(song) == item.length and _same(made.render(song), playing):
+				return Vector2i(groove, octave)
+	return Vector2i(-1, 0)
 
 
-## The octave a part's register is in, in a key, from its `low`.
-static func octave_of(part: ChordPart, key: SongKey) -> int:
-	if part == null:
-		return 0
-	var off: float = float(part.low - low_for(key)) / SongKey.NOTES_PER_OCTAVE
-	return clampi(roundi(off), LOWEST_OCTAVE, HIGHEST_OCTAVE)
-
-
-## The part as long as the track it writes, its bars repeated: `bars` bars.
-## For a change to one bar of a groove played over several chords.
-static func unrolled(part: ChordPart, bars: int) -> ChordPart:
-	var made: ChordPart = part.copy()
-	made.clear()
-	made.bars = bars
-	for bar: int in bars:
-		var from: int = (bar % part.bars) * Song.STEPS_PER_BAR
-		for hit: ChordPart.Hit in part.hits:
-			if hit.step >= from and hit.step < from + Song.STEPS_PER_BAR:
-				var at: int = bar * Song.STEPS_PER_BAR + hit.step - from
-				made.add(at, hit.role, hit.velocity, hit.length, hit.chance, hit.nudge, hit.repeat)
-	return made
-
-
-## A pad written into a part on a step, as a bass line is: what was on that
-## step goes, and the pad's note takes its place for as long and as hard as
-## it was (or, on a step that had nothing, a short tap). The part is made as
-## long as the track first, so that the change is in that bar only.
-static func record(part: ChordPart, step: int, pad: int, chords: int) -> ChordPart:
-	var made: ChordPart = unrolled(part, part.bars_over(chords))
-	var velocity: int = TAP_VELOCITY
-	var length: int = TAP_LENGTH
-	var was: Array[ChordPart.Hit] = made.hits_at(step)
-	if not was.is_empty():
-		velocity = was[0].velocity
-		length = was[0].length
-	for hit: ChordPart.Hit in was:
-		made.remove(hit.step, hit.role)
-	made.add(step, PADS[clampi(pad, 0, PADS.size() - 1)], velocity, length)
-	return made
-
-
-static func _same_hits(a: ChordPart, b: ChordPart) -> bool:
-	if a.bars != b.bars or a.hits.size() != b.hits.size():
+static func _same(a: Array[Note], b: Array[Note]) -> bool:
+	if a.size() != b.size():
 		return false
-	for index: int in a.hits.size():
-		if a.hits[index].to_array() != b.hits[index].to_array():
+	for index: int in a.size():
+		if not a[index].same_as(b[index]):
 			return false
 	return true

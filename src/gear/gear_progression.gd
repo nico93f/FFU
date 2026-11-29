@@ -1,53 +1,53 @@
 class_name GearProgression
 extends Node3D
 ## The CHORD PROGRESSION part, the same on every easy instrument that plays
-## notes: a block for each bar of the chords the instrument follows, each in
-## its chord's colour with the chord's number big on it and its name small,
-## the bar being heard lit up; and one switch, SONG or OWN: the song's
-## chords (the laptop's, the default) or chords of the instrument's own.
-## Built once and put on any instrument, as the cartridge slot is.
+## notes: a block for each bar of the song's chords (the section's: the
+## laptop's), each in its chord's colour with the chord's number big on it
+## and its name small, the bar being heard lit up. They are the chords the
+## instrument writes over. Built once and put on any instrument, as the
+## cartridge slot is.
 ##
 ## Tapping a block steps its bar to the next chord (1, 2, ... 7, 1; with
-## Shift, back; the wheel either way). On SONG that changes the song's
-## progression, as the laptop does, and everything that follows it; on OWN
-## only this instrument's chords. A block past the progression's end shows a
-## plus: tapping it makes the progression that long, repeating it. While the
-## loop is stopped a tapped block lets its new chord be heard on the
-## instrument's track. The switch flips SONG and OWN; OWN starts from the
-## song's chords, so nothing is heard to change until a block is tapped.
+## Shift, back; the wheel either way): that changes the song's progression,
+## as the laptop does. Nothing already written moves with it (iteration 15,
+## package B): the instrument used again writes over its notes on the new
+## chords. A block past the progression's end shows a plus: tapping it makes
+## the progression that long, repeating it. While the loop is stopped a
+## tapped block lets its new chord be heard on the instrument's track.
 ##
-## The player can always see what is followed. When the track's notes were
-## written by hand (the keyboard, the drum machine, the booth) and do not
-## follow any chords, the blocks go grey and the part says NOTES BY HAND; if
-## the instrument's own part is still there, the switch says FOLLOW, and
-## pressing it writes that part again over the chords (dropping the hand's
-## changes: the player's choice).
+## Until iteration 15's package B it had a switch, SONG or OWN (chords of
+## the instrument's own), and went grey with NOTES BY HAND over a track
+## edited by hand; both went with the parts that followed the chords. Now,
+## given the instrument's plug (`plug`), its caption says WRITTEN OVER OLD
+## CHORDS while what the instrument wrote is still in its synthesizer but
+## the chords have changed since.
 ##
-## It shows and changes what the instrument's song player holds (the song's
-## progression, the track's `ChordPart`), so it needs no state of its own.
-## An instrument makes one for its track and attaches it (`attach`); the
-## instrument then hands it every press and turn of the wheel on its parts
-## before its own `_press` (`Instrument.progressions`). With no track (-1)
-## it shows the song's progression only, with no switch: for the laptop.
-## Its parts are `progression:0` to `progression:3` and `progression_source`
-## (the tools: `tap=lug/progression:2`).
+## It shows and changes the song's progression, so it needs no state of its
+## own. An instrument makes one for its track and attaches it (`attach`);
+## the instrument then hands it every press and turn of the wheel on its
+## parts before its own `_press` (`Instrument.progressions`). With no track
+## (-1) it previews nothing: for the laptop. Its parts are `progression:0`
+## to `progression:3` (the tools: `tap=lug/progression:2`).
 ##
 ## Its origin is the middle of its footprint, on the surface it stands on;
 ## the player is on its +Z side.
 
 ## How many blocks: the most bars a progression has.
 const BLOCKS: int = Progression.MOST
-## The id of the blocks (`progression:2`) and of the switch.
+## The id of the blocks (`progression:2`).
 const ID: String = "progression"
-const SOURCE: String = "_source"
-## A block, how far apart they are, and the switch.
+## What the caption says, and says while what the instrument wrote is over
+## chords that have changed since.
+const CAPTION: String = "CHORD PROGRESSION"
+const OLD_CHORDS: String = "WRITTEN OVER OLD CHORDS"
+## A block, how far apart they are, and a switch (the laptop's rockers are
+## of its kind).
 const BLOCK: Vector3 = Vector3(0.078, 0.016, 0.064)
 const PITCH: float = 0.088
 const SWITCH: Vector3 = Vector3(0.084, 0.016, 0.064)
 ## How tall SONG and OWN are, and how far the rocker tips.
 const WORD_HEIGHT: float = 0.0125
 const ROCK: float = 0.13
-const SWITCH_GAP: float = 0.032
 ## The plinth they stand on: the margin round them, and the strip of it on
 ## the far side the caption is printed on.
 const MARGIN: float = 0.016
@@ -73,7 +73,9 @@ const RESTING_SHADE: float = 0.5
 const LIGHT_INK: Color = Color(1.0, 1.0, 1.0, 0.97)
 const OUTLINE: Color = Color(0.03, 0.02, 0.05, 0.6)
 const GREY: Color = Color(0.42, 0.42, 0.46)
-## The lettering's colours where they are not the chord's.
+## The lettering's colours where they are not the chord's: a warning (the
+## caption over old chords, an easy machine's screen saying its notes were
+## changed on the synthesizer), and a lit word.
 const BY_HAND: Color = Color(1.0, 0.68, 0.25)
 const SONG_LIGHT: Color = Color(1.0, 0.92, 0.78)
 ## A chord heard when a block is tapped while the loop is stopped: how many
@@ -131,8 +133,10 @@ class Block:
 		touch = Vector3(0.0, BLOCK.y, 0.0)
 
 
-## The switch: a rocker with SONG on its far half and OWN on its near half,
-## tipped down on the one chosen, which is lit.
+## A rocker with a word on its far half (SONG) and one on its near half
+## (OWN), tipped down on the one chosen, which is lit: the CHORD PROGRESSION
+## part's own until iteration 15's package B, and still the studio laptop's
+## NOW / BAR and CHORDS / ARRANGE, which say other words on it.
 class Switch:
 	extends GearPart
 	var cap: MeshInstance3D
@@ -159,8 +163,9 @@ class Switch:
 
 ## The song player it shows and changes: the instrument's.
 var music: SongPlayer
-## The track whose chord part it shows, or -1 for the song's progression
-## only. An instrument that switches tracks changes it (`show_track`).
+## The track a chord is heard on when a block is tapped while the loop is
+## stopped, or -1 (the laptop: none). An instrument plugged into another
+## changes it (`show_track`).
 var track: int = -1
 ## How the chords' names are written on the blocks: `Chord.PLAIN` (Dm),
 ## `WARM` (Dm7)... For an instrument that plays chords, its own colour.
@@ -168,24 +173,32 @@ var colour: StringName = Chord.PLAIN:
 	set(to):
 		colour = to
 		_refresh()
+## The instrument's plug, if it has one: the caption says when what it
+## wrote is over chords that have changed since (`GearPlug.OLD_CHORDS`).
+var plug: GearPlug = null:
+	set(into):
+		plug = into
+		_refresh()
+## Where a chord tapped while the loop is stopped is heard: its root from
+## `low` up, and the chord voiced within `voicing` over it, unless
+## `roots_only` (the Lug's bass). The instrument says, as it writes.
+var low: int = ChordPart.LOW
+var voicing: Vector2i = ChordPart.VOICING
+var roots_only: bool = false
 var blocks: Array[Block] = []
-## Null with no track.
-var switch: Switch = null
 
 var _prefix: String
 var _caption: Label3D
-var _switch_caption: Label3D = null
 var _plinth: Vector3
 ## What is shown, to light it every frame without asking again: the chords,
-## whether they are followed, and whether pressing the switch follows again.
+## and whether they are older than what was written.
 var _chords: Progression = Progression.new()
-var _following: bool = true
-var _can_follow: bool = false
+var _old: bool = false
 
 
-## A part for `on_track` (-1: the song's progression, no switch), with its
-## parts' ids starting with `prefix` (`progression:2`, `progression_source`;
-## an instrument with two of them gives the second another).
+## A part for `on_track` (-1: none to hear a chord on), with its parts' ids
+## starting with `prefix` (`progression:2`; an instrument with two of them
+## gives the second another).
 func _init(on_track: int = -1, prefix: String = ID) -> void:
 	track = on_track
 	_prefix = prefix
@@ -213,14 +226,13 @@ func attach(to: Instrument, onto: Node3D, at: Vector3, lean: float = 0.0) -> voi
 	onto.add_child(self)
 	for block: Block in blocks:
 		to.add_part(block, self, block.position)
-	if switch != null:
-		to.add_part(switch, self, switch.position)
 	to.progressions.append(self)
 	_listen(true)
 	_refresh()
 
 
-## Show another track's part (an instrument that switches tracks).
+## Hear a tapped chord on another track (an instrument plugged into another
+## synthesizer).
 func show_track(index: int) -> void:
 	track = index
 	_refresh()
@@ -234,30 +246,9 @@ func size() -> Vector2:
 # --- what it shows ---
 
 
-## `ChordPart.SONG` or `ChordPart.OWN`: what the track's part follows (SONG
-## while it has none).
-func source() -> StringName:
-	var part: ChordPart = _part()
-	return part.source if part != null else ChordPart.SONG
-
-
-## The chords it shows: the part's own on OWN, the song's otherwise.
+## The chords it shows: the song's, of the section it is on.
 func chords() -> Progression:
-	var part: ChordPart = _part()
-	if part != null and part.source == ChordPart.OWN and part.own != null:
-		return part.own
 	return music.song.progression if music != null else Progression.new()
-
-
-## Whether the track's notes follow the chords shown: its part follows, or
-## it has none and no notes either (nothing to follow yet).
-func following() -> bool:
-	if music == null or track < 0:
-		return true
-	var part: ChordPart = _part()
-	if part != null:
-		return part.following
-	return music.song.tracks[track].is_empty()
 
 
 ## Which block is the bar being heard, or -1 while the loop is stopped.
@@ -279,7 +270,7 @@ func says(index: int) -> String:
 	return ("%s %s" % [block.number.text, block.title.text]).strip_edges()
 
 
-## What the caption says: CHORD PROGRESSION, or NOTES BY HAND.
+## What the caption says: CHORD PROGRESSION, or WRITTEN OVER OLD CHORDS.
 func caption() -> String:
 	return _caption.text
 
@@ -293,9 +284,6 @@ func press(pressed: GearPart, backwards: bool = false) -> bool:
 	if pressed is Block and pressed in blocks:
 		step_block(pressed.index, -1 if backwards else 1)
 		return true
-	if pressed != null and pressed == switch:
-		flip()
-		return true
 	return false
 
 
@@ -304,12 +292,12 @@ func wheel(over: GearPart, notches: int) -> bool:
 	if over is Block and over in blocks:
 		step_block(over.index, notches)
 		return true
-	return over != null and over == switch
+	return false
 
 
-## Step a bar's chord on by `by` (back for a negative number). A bar past
-## the end makes the progression that long, repeating it, and changes no
-## chord.
+## Step a bar's chord on by `by` (back for a negative number): the song's
+## progression changes, as on the laptop. A bar past the end makes the
+## progression that long, repeating it, and changes no chord.
 func step_block(bar: int, by: int) -> void:
 	var shown: Progression = chords()
 	var changed: Progression
@@ -317,35 +305,9 @@ func step_block(bar: int, by: int) -> void:
 		changed = shown.resized(bar + 1)
 	else:
 		changed = shown.with_chord(bar, shown.chords[bar] + by)
-	if source() == ChordPart.OWN:
-		var part: ChordPart = _part().copy()
-		part.own = changed
-		music.set_part(track, part, part.following)
-	else:
-		music.set_progression(changed)
+	music.set_progression(changed)
 	if bar < changed.size() and not music.playing:
 		_preview(changed.at(bar))
-
-
-## The switch: SONG to OWN and back, or, while the notes are by hand and the
-## part is there, follow it again.
-func flip() -> void:
-	if switch == null or music == null:
-		return
-	var part: ChordPart = _part()
-	if part != null and not part.following and not part.hits.is_empty():
-		music.set_part(track, part)
-		return
-	var follow: bool = following()
-	if part == null:
-		part = ChordPart.new()
-	else:
-		part = part.copy()
-	if part.source == ChordPart.SONG:
-		part.go_own(music.song.progression)
-	else:
-		part.source = ChordPart.SONG
-	music.set_part(track, part, follow)
 
 
 # --- drawn flat, on any screen ---
@@ -428,47 +390,32 @@ static func _is_black(pitch: int) -> bool:
 # --- inside ---
 
 
-func _part() -> ChordPart:
-	if music == null or track < 0:
-		return null
-	return music.chord_part(track)
-
-
 func _listen(on: bool) -> void:
 	if music == null:
 		return
 	var connected: bool = music.chords_changed.is_connected(_refresh)
 	if on and not connected:
 		music.chords_changed.connect(_refresh)
-		music.part_changed.connect(_on_part_changed)
 		music.song_changed.connect(_on_song_changed)
 	elif not on and connected:
 		music.chords_changed.disconnect(_refresh)
-		music.part_changed.disconnect(_on_part_changed)
 		music.song_changed.disconnect(_on_song_changed)
 
 
-func _on_part_changed(changed: int) -> void:
-	if changed == track:
-		_refresh()
-
-
-## A note written by hand on a track without a part changes whether it
-## follows: cheap to look again.
+## A note changed on the instrument's track may change whether what it wrote
+## is still over the chords it was written on: cheap to look again.
 func _on_song_changed() -> void:
-	if track >= 0 and _part() == null and following() != _following:
+	if plug != null and (plug.state() == GearPlug.OLD_CHORDS) != _old:
 		_refresh()
 
 
-## Write what the blocks and the switch say, from the song: only when it
+## Write what the blocks and the caption say, from the song: only when it
 ## changes, not every frame.
 func _refresh() -> void:
 	if music == null or blocks.is_empty():
 		return
 	_chords = chords()
-	_following = following()
-	var part: ChordPart = _part()
-	_can_follow = part != null and not part.following and not part.hits.is_empty()
+	_old = plug != null and plug.state() == GearPlug.OLD_CHORDS
 	for index: int in blocks.size():
 		var block: Block = blocks[index]
 		if index >= _chords.size():
@@ -478,17 +425,8 @@ func _refresh() -> void:
 		var chord: Chord = Chord.new(music.song.key, _chords.chords[index], colour)
 		block.number.text = str(chord.number())
 		_name(block.title, chord.name())
-	_caption.text = "CHORD PROGRESSION" if _following else "NOTES BY HAND"
-	_caption.modulate = GearLook.INK if _following else BY_HAND
-	if switch != null:
-		var own: bool = source() == ChordPart.OWN
-		var mine: Color = music.song.tracks[track].color
-		switch.song_word.modulate = SONG_LIGHT if not own else Color(GearLook.INK, 0.35)
-		switch.own_word.modulate = mine.lightened(0.3) if own else Color(GearLook.INK, 0.35)
-		# Down at the far edge for SONG, at the near edge for OWN.
-		switch.cap.rotation.x = ROCK if own else -ROCK
-		_switch_caption.text = "FOLLOW" if _can_follow else "CHORDS FROM"
-		_switch_caption.modulate = BY_HAND if _can_follow else GearLook.INK
+	_caption.text = OLD_CHORDS if _old else CAPTION
+	_caption.modulate = BY_HAND if _old else GearLook.INK
 
 
 func _process(delta: float) -> void:
@@ -497,7 +435,6 @@ func _process(delta: float) -> void:
 	var heard: int = playing_bar()
 	var beat: float = 1.0 - music.beat_phase
 	var pulse: float = beat * beat
-	var now: int = Time.get_ticks_msec()
 	for index: int in blocks.size():
 		var block: Block = blocks[index]
 		var down: float = BLOCK.y / 2.0 - (TRAVEL if block.held else 0.0)
@@ -510,8 +447,6 @@ func _process(delta: float) -> void:
 			block.number.modulate = Color(GearLook.INK, 0.5)
 			continue
 		var tint: Color = Chord.color_of(_chords.chords[index])
-		if not _following:
-			tint = tint.lerp(GREY, 0.75)
 		var lit: bool = index == heard
 		# The bar heard is bright with dark letters; the others a deep shade
 		# of their colour with light ones, so every colour stays a colour.
@@ -523,12 +458,6 @@ func _process(delta: float) -> void:
 			block.light_up(resting, tint, RESTING_GLOW + hover, 0.0)
 		block.number.modulate = LIGHT_INK
 		block.title.modulate = LIGHT_INK
-	if switch != null:
-		var down_switch: float = SWITCH.y / 2.0 - (TRAVEL if switch.held else 0.0)
-		switch.cap.position.y = move_toward(switch.cap.position.y, down_switch, SPEED * delta)
-		var blink: bool = _can_follow and (now / 300) % 2 == 0
-		var glow_switch: float = 0.9 if blink else (0.25 if switch.hovered else 0.0)
-		GearLook.light(switch.paint, BY_HAND if _can_follow else Color.WHITE, glow_switch)
 
 
 ## A chord's name on its block, smaller if it is long (Bbmaj7, F#m7b5) so
@@ -541,18 +470,15 @@ func _name(label: Label3D, title: String) -> void:
 	label.pixel_size = tall / (GearLook.FONT_SIZE * GearLook.CAP_HEIGHT)
 
 
-## Let a chord be heard on the track, a moment: its root on a bass, the
-## chord voiced as the part voices it on anything else.
+## Let a chord be heard on the track, a moment: its root, and the chord
+## voiced over it unless the instrument plays roots only (the Lug).
 func _preview(degree: int) -> void:
 	if track < 0 or music == null:
 		return
-	var part: ChordPart = _part()
-	var low: int = part.low if part != null else ChordPart.LOW
 	var chord: Chord = Chord.new(music.song.key, degree, colour)
 	var pitches: PackedInt32Array = PackedInt32Array([chord.root_pitch(low)])
-	if music.song.tracks[track].id != &"bass":
-		var range_of: Vector2i = part.voicing if part != null else ChordPart.VOICING
-		pitches.append_array(chord.voiced(PackedInt32Array(), range_of.x, range_of.y))
+	if not roots_only:
+		pitches.append_array(chord.voiced(PackedInt32Array(), voicing.x, voicing.y))
 	for pitch: int in pitches:
 		music.preview_note(track, pitch, PREVIEW_VELOCITY, PREVIEW_STEPS)
 
@@ -560,7 +486,7 @@ func _preview(degree: int) -> void:
 func _build() -> void:
 	var count: int = BLOCKS
 	var row: float = (count - 1) * PITCH + BLOCK.x
-	var wide: float = row + (SWITCH_GAP + SWITCH.x if track >= 0 else 0.0)
+	var wide: float = row
 	var left: float = -wide / 2.0
 	var deep: float = BLOCK.z + CAPTION_DEPTH + MARGIN * 2.0
 	_plinth = Vector3(wide + MARGIN * 2.0, PLINTH_HEIGHT, deep)
@@ -575,12 +501,6 @@ func _build() -> void:
 		block.position = Vector3(left + BLOCK.x / 2.0 + index * PITCH, 0.0, row_z)
 		blocks.append(block)
 	var caption_z: float = -deep / 2.0 + MARGIN + CAPTION_DEPTH / 2.0 - 0.002
-	_caption = GearLook.print_on("CHORD PROGRESSION", CAPTION_HEIGHT, GearLook.INK)
+	_caption = GearLook.print_on(CAPTION, CAPTION_HEIGHT, GearLook.INK)
 	_caption.position = Vector3(left + row / 2.0, GearLook.PRINT_LIFT, caption_z)
 	add_child(_caption)
-	if track >= 0:
-		switch = Switch.new(_prefix + SOURCE)
-		switch.position = Vector3(wide / 2.0 - SWITCH.x / 2.0, 0.0, row_z)
-		_switch_caption = GearLook.print_on("CHORDS FROM", CAPTION_HEIGHT * 0.8, GearLook.INK)
-		_switch_caption.position = Vector3(switch.position.x, GearLook.PRINT_LIFT, caption_z)
-		add_child(_switch_caption)

@@ -105,12 +105,14 @@ func notes(level: int, drum: StringName, steps: int = STEPS) -> Array[Note]:
 	return found
 
 
-## Whether a blob's drums, as the song has them, are this book's groove at a
-## BUSY: every note the same, in every bar of each drum's own loop.
-func plays(level: int, blob: int, song: Song) -> bool:
-	for drum: StringName in BLOBS[blob]:
-		var track: Track = song.track(drum)
-		if track != null and not same(track, notes(level, drum, track.length)):
+## Whether a blob's drums (`tracks`, indices into the song's: the drum
+## machine's the pot is plugged into), as the song has them, are this book's
+## groove at a BUSY: every note the same, in every bar of each drum's own
+## loop. Each is known by what it is in its set (`Track.part_id`: `kick`).
+func plays(level: int, tracks: Array[int], song: Song) -> bool:
+	for index: int in tracks:
+		var track: Track = song.tracks[index]
+		if not same(track, notes(level, track.part_id, track.length)):
 			return false
 	return true
 
@@ -118,11 +120,11 @@ func plays(level: int, blob: int, song: Song) -> bool:
 ## The BUSY a blob's drums are playing in this book, or 0 if they play none
 ## of its grooves. `rather` is tried first: two levels may write a drum the
 ## same (a house kick), and the one the pot last chose is the one it is.
-func level_of(blob: int, song: Song, rather: int = 0) -> int:
-	if rather >= 1 and rather <= LEVELS and plays(rather, blob, song):
+func level_of(tracks: Array[int], song: Song, rather: int = 0) -> int:
+	if rather >= 1 and rather <= LEVELS and plays(rather, tracks, song):
 		return rather
 	for level: int in range(1, LEVELS + 1):
-		if plays(level, blob, song):
+		if plays(level, tracks, song):
 			return level
 	return 0
 

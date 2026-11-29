@@ -170,7 +170,7 @@ func _light_buttons(music: SongPlayer) -> void:
 	play.light(Gear.GO, 0.9 + beat * 1.2 if music.playing else 0.18)
 	var record: GearButton = _lug.part("record") as GearButton
 	var recording: float = 1.4 + beat * 1.4 if music.playing else 1.2
-	record.light(Gear.RECORD, recording if music.recording else 0.18)
+	record.light(Gear.RECORD, recording if music.records(_lug.track) else 0.18)
 	var kick: float = music.level(&"kick")
 	var pump: GearButton = _lug.part("pump") as GearButton
 	pump.light(PUMP_PINK, 1.0 + kick * 1.6 if _lug.pump_on() else 0.15)
@@ -183,7 +183,7 @@ func _light_buttons(music: SongPlayer) -> void:
 ## chord in amber; a pad flashes when the bass plays its note, and its name
 ## is the note it plays over the chord heard now.
 func _light_pads(music: SongPlayer, mine: Track) -> void:
-	var chords: Progression = _lug.chords()
+	var chords: Progression = music.song.progression
 	var bar: int = posmod(music.bar if music.playing else 0, chords.size())
 	var named: String = (
 		"%d %s %s %d" % [bar, chords.to_array(), music.song.key.label(), _lug.register_low()]

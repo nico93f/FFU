@@ -449,9 +449,8 @@ func _loop_json() -> String:
 	var track_texts: PackedStringArray = PackedStringArray()
 	for item: Track in tracks:
 		var own_length: bool = item.length != length
-		var plain: bool = item.chord_part == null
 		var bare: bool = item.patch.is_empty() and item.params.is_empty() and item.is_empty()
-		if bare and not own_length and plain:
+		if bare and not own_length:
 			continue
 		var note_texts: PackedStringArray = PackedStringArray()
 		for note: Note in item.notes:
@@ -464,8 +463,6 @@ func _loop_json() -> String:
 		if not item.patch.is_empty():
 			fields.append('      "patch": %s,' % JSON.stringify(item.patch))
 		fields.append('      "params": %s,' % params_text(item.params, "      "))
-		if not plain:
-			fields.append('      "part": %s,' % JSON.stringify(item.chord_part.to_data()))
 		fields.append('      "notes": [%s]' % ", ".join(note_texts))
 		fields.append("    }")
 		track_texts.append("\n".join(fields))
@@ -542,7 +539,7 @@ func _section_json(here: Section) -> String:
 	var track_texts: PackedStringArray = PackedStringArray()
 	for item: Track in tracks:
 		var own_length: bool = item.length != length
-		if item.is_empty() and item.chord_part == null and not own_length:
+		if item.is_empty() and not own_length:
 			continue
 		var note_texts: PackedStringArray = PackedStringArray()
 		for note: Note in item.notes:
@@ -553,8 +550,6 @@ func _section_json(here: Section) -> String:
 		)
 		if own_length:
 			parts.append('"length": %d' % item.length)
-		if item.chord_part != null:
-			parts.append('"part": %s' % JSON.stringify(item.chord_part.to_data()))
 		parts.append('"notes": [%s]' % ", ".join(note_texts))
 		track_texts.append("        {%s}" % ", ".join(parts))
 	var mute_texts: PackedStringArray = PackedStringArray()
@@ -744,11 +739,11 @@ func _read_sound(into: Track, entry: Dictionary) -> void:
 	_read_params(entry.get("params"), into.params, String(into.id))
 
 
-## A track's pattern in the section it is on: its chord part, length and
-## notes.
+## A track's pattern in the section it is on: its length and notes. A
+## `"part"` beside them (a chord part an easy instrument kept alive on the
+## track, until iteration 15's package B) is passed over: the notes are what
+## it wrote, and the song plays them as it always did.
 func _read_pattern(into: Track, entry: Dictionary) -> void:
-	if entry.has("part"):
-		_read_part(into, entry["part"])
 	if entry.has("length"):
 		var own: int = roundi(_read_number(entry, "length", into.length, String(into.id)))
 		into.length = clampi(own, 1, MAX_STEPS)
@@ -936,19 +931,6 @@ func _read_arrangement(value: Variant) -> void:
 			arrangement.append(index)
 	if arrangement.is_empty():
 		arrangement.append(0)
-
-
-## A track's chord part, from its entry's `"part"`.
-func _read_part(into: Track, data: Variant) -> void:
-	if into.is_drum():
-		warnings.append("%s: a drum track has no chord part" % into.id)
-		return
-	var said: PackedStringArray = PackedStringArray()
-	into.chord_part = ChordPart.from_data(data, said)
-	if into.chord_part == null:
-		warnings.append('%s: "part" is not a chord part' % into.id)
-	for message: String in said:
-		warnings.append("%s: %s" % [into.id, message])
 
 
 ## Whether a note read from `fields` kept the values the file gave it. A drum

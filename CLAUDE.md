@@ -87,7 +87,7 @@ Three layers, and each only talks to the next:
 2. **`Music`** (autoload) owns the song, pushes it to the engine and publishes what is being heard (`step`, `bar`, `level(track)`, `pitch(track)`, `deck(name)`, `chord()`, where a song of sections is...). It is the only code that touches `GrooveboxStream`. It is the party's `SongPlayer`; the studio has another (`main.studio.music`) with the same interface, and `main.music_at(point)` says which is heard where.
 3. **The world** reads `Music` every frame and never anything else. A new reactive object is a node whose `_process` reads those values; see `src/room/` for examples.
 
-Read anything, change only through `Music` (or the song player an instrument was made with): whatever plays or edits calls it (`note_on`, `put_note`, `set_param`, `hand_over`, `set_progression`, `set_part`...). The contract in full, its functions and the specs that document them, what `Music.level` measures and the tracks: `src/music/CLAUDE.md`. What each thing in the room follows: `src/room/CLAUDE.md`.
+Read anything, change only through `Music` (or the song player an instrument was made with): whatever plays or edits calls it (`note_on`, `put_note`, `set_param`, `hand_over`, `set_progression`, `write_notes`...). The contract in full, its functions and the specs that document them, what `Music.level` measures and the tracks: `src/music/CLAUDE.md`. What each thing in the room follows: `src/room/CLAUDE.md`.
 
 ## Conventions
 

@@ -1,8 +1,9 @@
 extends GearCase
 ## The CHORD PROGRESSION part (`GearProgression`) in the real game, on the
-## dev bench in the studio (`dev/chord_bench.gd`), its blocks and its switch
-## pressed with real mouse events found by id; and the studio's places for
-## iteration 6's gear, walked to from the door.
+## dev bench in the studio (`dev/chord_bench.gd`), its blocks pressed with
+## real mouse events found by id: the song's chords, and since iteration
+## 15's package B no switch and no part that follows them; and the studio's
+## places for iteration 6's gear, walked to from the door.
 
 const BENCH: GDScript = preload("res://dev/chord_bench.gd")
 const CROWD_SEED: int = 3
@@ -41,63 +42,26 @@ func test_tapping_blocks_changes_the_song_s_chords() -> void:
 	eq(Array(_music.song.progression.chords), [1, 1, 2, 4], "the wheel turns a block too")
 
 
-func test_a_part_follows_what_the_blocks_say() -> void:
+func test_the_blocks_are_the_song_s_chords_and_move_no_note() -> void:
 	await _start()
 	_click("parts")
 	var bass: int = _music.song.track_index(&"bass")
-	check(_music.follows(bass), "the bench wrote a part on the bass, following")
-	var before: int = _music.song.tracks[bass].notes[0].pitch
-	_click("progression:0")
-	var after: int = _music.song.tracks[bass].notes[0].pitch
-	eq(after - before, 2, "chord 2 instead of 1: the bass's first note is a step higher")
-	var strip: GearProgression = _bench.get("strip")
-	eq(strip.caption(), "CHORD PROGRESSION", "it follows")
-
-	_click("progression_source")
-	var part: ChordPart = _music.chord_part(bass)
-	eq(part.source, ChordPart.OWN, "the switch: OWN")
-	eq(Array(part.own.chords), Array(_music.song.progression.chords), "from the song's chords")
-	eq(_music.song.tracks[bass].notes[0].pitch, after, "so nothing changed yet")
-	_click("song:0")
-	_click("song:0")
-	eq(_music.song.tracks[bass].notes[0].pitch, after, "the song's chords change: the bass stays")
-	_click("progression:0")
-	eq(Array(_music.chord_part(bass).own.chords), [2], "its own block changes its own chords")
-	eq(Array(_music.song.progression.chords), [3], "and not the song's")
-	eq(_music.song.tracks[bass].notes[0].pitch, after + 2, "the bass moved to chord 3")
-	_click("progression_source")
-	eq(_music.chord_part(bass).source, ChordPart.SONG, "and back to the song's")
-
-
-func test_a_hand_edit_shows_and_the_switch_follows_again() -> void:
-	await _start()
-	_click("parts")
-	var bass: int = _music.song.track_index(&"bass")
-	var strip: GearProgression = _bench.get("strip")
 	var written: String = _notes(bass)
+	check(not written.is_empty(), "the bench wrote notes on the bass")
+	_click("progression:0")
+	eq(Array(_music.song.progression.chords), [1], "a tap on a block: the song's chord 2")
+	eq(_notes(bass), written, "and the bass stays as it was written (iteration 15, package B)")
+	var strip: GearProgression = _bench.get("strip")
+	eq(strip.caption(), "CHORD PROGRESSION", "its caption")
+	_click("song:0")
+	eq(strip.says(0), "3 Em", "the song's own blocks change it, and every part shows it")
+	check(_bench.part("progression_source") == null, "there is no SONG / OWN switch")
 	_music.put_note(bass, 3, 40)
 	await _frames(1)
-	check(not strip.following(), "a note by hand: it does not follow")
-	eq(strip.caption(), "NOTES BY HAND", "and says so")
-	_click("progression:0")
-	check(_notes(bass).contains("3:40"), "the chords change, the hand's note stays")
-	_click("progression_source")
-	check(strip.following(), "the switch, now FOLLOW, writes the part again")
-	eq(strip.caption(), "CHORD PROGRESSION", "following")
-	check(not _notes(bass).contains("3:40"), "over the chords, the hand's note gone")
-	check(_notes(bass) != written, "for the new chord")
-	_click("keys")
-	eq(strip.track, _music.song.track_index(&"keys"), "the bench shows another track's part")
-	var keys: int = _music.song.track_index(&"keys")
-	_music.clear_tracks([keys])
-	_music.put_note(keys, 0, 60)
-	await _frames(1)
-	check(not strip.following(), "notes by hand and no part: not following either")
-	_click("progression_source")
-	eq(_notes(keys), "0:60", "the switch makes a part to hold OWN, and leaves the notes be")
-	check(
-		_music.chord_part(keys) != null and not _music.follows(keys), "a part that does not follow"
-	)
+	eq(strip.caption(), "CHORD PROGRESSION", "a note by hand changes nothing on it")
+	_click("parts")
+	check(not _notes(bass).contains("3:40"), "PARTS writes over the bass, the hand's note gone")
+	check(_notes(bass) != written, "on the chord as it is now")
 
 
 func test_the_bar_heard_is_lit() -> void:

@@ -283,7 +283,11 @@ func test_where_the_box_sits_and_what_the_list_shows_at_each_instrument() -> voi
 			)
 		)
 		check(_plate_in_picture(box), "in the picture")
-	eq(box.listed(), PackedStringArray(["Other chords: U I O P, laptop"]), "the laptop: its one")
+	eq(
+		box.listed(),
+		PackedStringArray(["New chords: laptop, then Chord Bar"]),
+		"the laptop: its one"
+	)
 
 
 func test_the_marker_shows_where_to_go() -> void:

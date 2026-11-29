@@ -64,6 +64,10 @@ const SYNTH_NAMES: Array[String] = ["studio_synth_1", "studio_synth_2", "studio_
 const SYNTHS_AT: Array[Vector3] = [
 	Vector3(-3.45, 0.0, 15.2), Vector3(-1.72, 0.0, 15.2), Vector3(1.72, 0.0, 15.2)
 ]
+## The synthesizer (an index into those) each easy machine is plugged into
+## at the start (iteration 15, package B): the Lug, the Chord Bar, the
+## Crank.
+const USUAL_SYNTH: Array[int] = [0, 1, 2]
 
 ## Where the hall's inner wall is in the studio's own space (z), and the
 ## part of that wall that is the studio's front (x, and y up from the
@@ -307,6 +311,7 @@ func _ready() -> void:
 	# Worked sitting on the sofa; got up from in front of the table.
 	master.stand_at = SOFA_AT + StudioSofa.SIT_AT - MASTER_AT
 	add_child(master)
+	_plug_in()
 	for screen: Node in find_children("*", "SubViewport", true, false):
 		_screens.append(screen as SubViewport)
 	_put_out_lamps_over_the_roof()
@@ -322,6 +327,27 @@ func _ready() -> void:
 	# The party's tempo as the game comes in is its own: only a change from
 	# here on is given to it (`_keep_time`).
 	_tempo_given = music.song.tempo
+
+
+## Every easy machine plugged into the real instrument it writes into, its
+## usual one (iteration 15, package B): the Lug into SYNTH 1, the Chord Bar
+## into SYNTH 2, the Crank into SYNTH 3, the Bop Pot into the drum machine,
+## each across the room from its own (`GearPlug`; package E makes it a
+## cable, plugged into any of them). The laptop names the song's chords as
+## the Chord Bar writes them.
+func _plug_in() -> void:
+	lug.plug.instrument = synths[USUAL_SYNTH[0]]
+	chord_bar.plug.instrument = synths[USUAL_SYNTH[1]]
+	crank.plug.instrument = synths[USUAL_SYNTH[2]]
+	pot.plug.instrument = drums
+	chord_bar.wrote.connect(_name_chords)
+
+
+## The Chord Bar wrote its synthesizer: the laptop names the song's chords in
+## its colour (if a dev scene has not taken the laptop out).
+func _name_chords() -> void:
+	if is_instance_valid(laptop):
+		laptop.chord_colour = chord_bar.style.colour
 
 
 ## The lamp an instrument hangs over itself (`GearLook.lamp`) is five metres
@@ -371,6 +397,44 @@ func god_entries(book: GodBook) -> void:
 	book.switch(&"studio.rec", "REC on every one", _all_armed, _arm_all).back_to(false).said(
 		"Each one's own REC, all at once: what is played on any of them is written."
 	)
+	# Iteration 15, package B: the easy machines are inputs plugged into
+	# those, writing over what is there.
+	book.section(
+		"The easy machines",
+		true,
+		"What each writes into, and whether that still plays what it wrote, on which chords."
+	)
+	var easy: Array[Instrument] = [lug, chord_bar, crank, pot]
+	var called: Array[String] = ["The Lug", "The Chord Bar", "The Crank", "The Bop Pot"]
+	for index: int in easy.size():
+		var id: StringName = StringName("studio.into.%s" % easy[index].gear_name)
+		book.info(id, called[index], _plug_says.bind(easy[index]))
+	(
+		book
+		. button(&"studio.write_again", "Write again on these chords", _write_again)
+		. called("WRITE")
+		. said("The Lug's groove and the Chord Bar's rhythm written over their synthesizers again.")
+	)
+
+
+## Where an easy machine writes, and how what it wrote stands, for the god
+## mode panel.
+func _plug_says(gear: Instrument) -> String:
+	var plug: GearPlug = gear.get("plug")
+	var words: PackedStringArray = ["nothing written", "as written", "over old chords", "changed"]
+	if gear == pot:
+		var how: String = "a beat changed there" if pot.writer.is_own() else "its grooves"
+		return "into the drum machine, %s" % how
+	return "into %s, %s" % [plug.title(), words[plug.state()]]
+
+
+## What the god mode panel's WRITE does: every easy machine that writes over
+## the chords writes again over the chords as they are now, as pressing its
+## groove or its rhythm again would.
+func _write_again() -> void:
+	if lug.chosen >= 0:
+		lug.choose_groove(lug.chosen)
+	chord_bar.set_rhythm(chord_bar.style.rhythm)
 
 
 ## What a synthesizer plays, for the god mode panel: its track, its sound,

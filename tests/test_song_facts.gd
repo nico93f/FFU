@@ -249,13 +249,20 @@ func test_the_exact_facts_this_groove_and_this_rhythm() -> void:
 		bass.put(Note.new(step, 36))
 	check(not SongFacts.holds(song, offbeat), "notes of one's own are not OFFBEAT")
 	for groove: int in LugGrooves.NAMES.size():
-		bass.chord_part = LugGrooves.write(groove)
-		bass.rewrite(bass.chord_part.render(song))
+		_write(song, bass, LugGrooves.write(groove, null, LugGrooves.low_for(song.key)))
 		eq(
 			SongFacts.holds(song, offbeat),
 			groove == LugGrooves.OFFBEAT,
 			"%s is OFFBEAT, or is not" % LugGrooves.NAMES[groove]
 		)
+	_write(song, bass, LugGrooves.write(LugGrooves.OFFBEAT, null, LugGrooves.low_for(song.key, 1)))
+	check(SongFacts.holds(song, offbeat), "an octave up, OFFBEAT still")
+	song.progression = Progression.new([0, 5, 3, 4])
+	check(not SongFacts.holds(song, offbeat), "over other chords than it was written on: not")
+	_write(song, bass, LugGrooves.write(LugGrooves.OFFBEAT, null, LugGrooves.low_for(song.key)))
+	check(SongFacts.holds(song, offbeat), "written again over them: it is")
+	bass.put(Note.new(5, 30))
+	check(not SongFacts.holds(song, offbeat), "a note added by hand: not the groove any more")
 	check(
 		not SongFacts.holds(song, {"fact": "groove_is", "track": "bass", "groove": "POLKA"}),
 		"a groove there is none of"
@@ -266,8 +273,7 @@ func test_the_exact_facts_this_groove_and_this_rhythm() -> void:
 	var style: ChordBarStyle = ChordBarStyle.new()
 	for rhythm: int in ChordBarStyle.RHYTHMS.size():
 		style.rhythm = rhythm
-		keys.chord_part = style.to_part()
-		keys.rewrite(keys.chord_part.render(song))
+		_write(song, keys, style.to_part())
 		for asked: int in ChordBarStyle.RHYTHMS.size():
 			var fact: Dictionary = {
 				"fact": "rhythm_is", "track": "keys", "rhythm": ChordBarStyle.RHYTHMS[asked]
@@ -282,44 +288,53 @@ func test_the_exact_facts_this_groove_and_this_rhythm() -> void:
 	var odd: ChordPart = ChordPart.new()
 	odd.add(1, ChordPart.ROOT, 100, 1)
 	odd.add(7, ChordPart.ROOT, 100, 1)
-	keys.chord_part = odd
-	keys.rewrite(odd.render(song))
+	_write(song, keys, odd)
 	for asked: String in ChordBarStyle.RHYTHMS:
 		check(
 			not SongFacts.holds(song, {"fact": "rhythm_is", "track": "keys", "rhythm": asked}),
 			"hits on steps 2 and 8 are not the Chord Bar's %s" % asked
 		)
+	# A rhythm is where the notes start, in any colour, height and strum.
+	style.rhythm = ChordBarStyle.LAZY_TWO
+	style.colour = Chord.FLOATY
+	style.height = 0
+	style.strum = 30
+	_write(song, keys, style.to_part())
+	check(SongFacts.holds(song, lazy), "LAZY TWO, floaty, low and strummed: LAZY TWO")
 
 
-func test_the_colour_of_a_parts_chords_is_a_reading_of_its_own() -> void:
+## The keys' colour is told from their notes over the song's chords
+## (`ChordBarStyle.colour_heard`: for a song loaded, the Chord Bar and the
+## laptop name the chords so). Since iteration 15's package B it is no
+## reading of the song's: no part says it, and the guided recipes' "chord's
+## colour" is the Chord Bar's COLOUR moved (a deed).
+func test_the_colour_of_the_keys_is_heard_from_their_notes() -> void:
 	var song: Song = Song.new()
+	song.progression = Progression.new([1, 4, 0, 5])
 	var keys: Track = song.track(&"keys")
-	eq(SongFacts.reading(song, "colour:keys"), 0, "no part, no colour")
-	eq(SongFacts.reading_problems("colour:keys").size(), 0, "a reading that is fine")
+	var at: int = song.track_index(&"keys")
+	eq(ChordBarStyle.colour_heard(song, at), &"", "no notes, no colour")
+	check(SongFacts.reading_problems("colour:keys").size() > 0, "and no reading of it")
 	var style: ChordBarStyle = ChordBarStyle.new()
-	keys.chord_part = style.to_part()
-	keys.rewrite(keys.chord_part.render(song))
-	var before: Dictionary[String, int] = SongFacts.readings(song)
-	# Another rhythm changes the notes and not the colour.
-	style.rhythm = ChordBarStyle.STABS
-	keys.chord_part = style.to_part()
-	keys.rewrite(keys.chord_part.render(song))
-	var rhythm: Dictionary[String, int] = SongFacts.readings(song)
-	check(rhythm["notes:keys"] != before["notes:keys"], "another rhythm: other notes")
-	eq(rhythm["colour:keys"], before["colour:keys"], "the same colour")
-	# Another colour changes it.
-	style.colour = Chord.LUSH
-	keys.chord_part = style.to_part()
-	keys.rewrite(keys.chord_part.render(song))
-	check(
-		SongFacts.reading(song, "colour:keys") != before["colour:keys"],
-		"another colour: the reading moves"
-	)
-	# Other chords change neither.
-	var lush: int = SongFacts.reading(song, "colour:keys")
+	for colour: StringName in Chord.COLOURS:
+		for rhythm: int in [ChordBarStyle.HOLD, ChordBarStyle.STABS]:
+			style.colour = colour
+			style.rhythm = rhythm
+			_write(song, keys, style.to_part())
+			eq(ChordBarStyle.colour_heard(song, at), colour, "%s in %s" % [colour, rhythm])
+	var read: ChordBarStyle = ChordBarStyle.heard(song, at, ChordBarStyle.new())
+	eq(read.colour, Chord.FLOATY, "the style read back: its colour")
+	eq(read.rhythm, ChordBarStyle.STABS, "its rhythm")
 	song.progression = Progression.new([0, 3])
-	keys.rewrite(keys.chord_part.render(song))
-	eq(SongFacts.reading(song, "colour:keys"), lush, "other chords: the same colour")
+	eq(ChordBarStyle.colour_heard(song, at), &"", "over other chords than its own: none")
+
+
+## Notes written over a track as an easy machine writes them: a part
+## rendered over the song's chords, the track as long.
+func _write(song: Song, track: Track, part: ChordPart) -> void:
+	track.rewrite(part.render(song))
+	track.length = part.steps_in(song)
+	song.update_length()
 
 
 func _hit(song: Song, id: StringName, steps: Array) -> void:

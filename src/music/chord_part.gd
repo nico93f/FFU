@@ -1,19 +1,20 @@
 class_name ChordPart
 extends RefCounted
-## What an easy instrument plays, written against the chords instead of as
-## pitches: "the root on beat one, the fifth on the and of two", not "A on
-## beat one, E on the and of two". A synth track can carry one
-## (`Track.chord_part`, given with `SongPlayer.set_part`); while it follows,
-## the track's notes are written from it for the chords it follows, and
-## written again whenever those chords change (the song's progression, the
-## key, or its own chords).
+## A way of writing notes against the chords instead of as pitches: "the
+## root on beat one, the fifth on the and of two", not "A on beat one, E on
+## the and of two". The easy machines make one (the Lug's groove, the Chord
+## Bar's rhythm, the Crank's arpeggio) and write what it plays over the
+## song's chords (`render`) into the real instrument they are plugged into,
+## as plain notes, over what is there (`GearPlug.send`). Nothing keeps it:
+## once written the notes are the synthesizer's, and a change of the chords
+## afterwards leaves them as they are (iteration 15, package B; until then a
+## track kept its part and was written again whenever the chords changed).
 ##
-## What it follows (`source`): the song's progression (`SONG`, the default,
-## the laptop's) or chords of its own (`OWN`, `own`). Its notes (`hits`) are
-## a pattern of `bars` bars, each hit a step, a role and the rest of a
-## note: velocity, length, chance, nudge, repeats. The track it writes is as
-## long as the longer of the pattern and the chords (so a one-bar groove over
-## four chords is four bars, a bar on each chord), at most four bars.
+## Its notes (`hits`) are a pattern of `bars` bars, each hit a step, a role
+## and the rest of a note: velocity, length, chance, nudge, repeats. What it
+## writes is as long as the longer of the pattern and the chords (so a
+## one-bar groove over four chords is four bars, a bar on each chord), at
+## most four bars.
 ##
 ## A role is which note of the chord a hit plays:
 ## - a number of scale steps above the chord's root: `ROOT` (0), `THIRD`
@@ -30,17 +31,9 @@ extends RefCounted
 ##   last, round the loop). A voice the chord does not have (the fourth of a
 ##   triad) plays nothing.
 ##
-## None of this depends on the key or the song: a part is data that could be
-## carried anywhere (a cartridge one day) and poured into a song, and it
-## would follow that song's chords (`to_data`, `from_data`).
-##
-## Data only. Change it, then hand it to `SongPlayer.set_part`, which keeps a
-## copy and writes the notes. See "As built by package B" in
-## docs/specs/08-easy-instruments.md.
-
-## What it follows.
-const SONG: StringName = &"song"
-const OWN: StringName = &"own"
+## Data only. See "As built by package B" in
+## docs/specs/08-easy-instruments.md for the roles, and in
+## docs/specs/19-real-instruments-easy-inputs.md for how it is written now.
 
 ## Roles: scale steps above the chord's root.
 const ROOT: int = 0
@@ -98,9 +91,8 @@ class Hit:
 	func copy() -> Hit:
 		return Hit.new(step, role, velocity, length, chance, nudge, repeat)
 
-	## As written in a song file: `[step, role, velocity, length]`, then the
-	## chance, the nudge and the repeats as far as the last that is not its
-	## default, as a note is.
+	## `[step, role, velocity, length]`, then the chance, the nudge and the
+	## repeats as far as the last that is not its default, as a note is.
 	func to_array() -> Array[int]:
 		var fields: Array[int] = [step, role, velocity, length, chance, nudge, repeat]
 		var plain: Array[int] = [Note.MAX_CHANCE, 0, 1]
@@ -109,11 +101,6 @@ class Hit:
 		return fields
 
 
-## `SONG` or `OWN`.
-var source: StringName = SONG
-## Its own chords, for `OWN`; null until it has had any (the first switch to
-## `OWN` takes a copy of the song's, so that nothing changes but the switch).
-var own: Progression = null
 ## How full its voiced chords are, and the chords' names on the part that
 ## shows it: one of `Chord.COLOURS`.
 var colour: StringName = Chord.PLAIN
@@ -128,11 +115,6 @@ var bars: int = 1:
 		bars = clampi(count, 1, Progression.MOST)
 ## Its notes, sorted by step and then by role.
 var hits: Array[Hit] = []
-## Whether the track's notes are still what it writes: `SongPlayer` sets it.
-## False once the track was edited by hand (the keyboard, the drum machine,
-## the booth): the notes stay as they were left, and the part is kept so
-## that the instrument can show what it was and write it again if asked.
-var following: bool = true
 
 
 ## The k-th voice of the chord, from the bottom (0 to `VOICES` - 1).
@@ -200,36 +182,27 @@ func clear() -> void:
 	hits.clear()
 
 
-## Its own chords on `OWN` (made from the song's the first time), so that a
-## switch to `OWN` changes nothing that is heard until a chord is changed.
-func go_own(song_chords: Progression) -> void:
-	source = OWN
-	if own == null:
-		own = song_chords.copy()
-
-
 # --- what it plays ---
 
 
-## The chords it follows in `song`: its own on `OWN`, the song's otherwise.
-func chords_in(song: Song) -> Progression:
-	if source == OWN and own != null:
-		return own
-	return song.progression
-
-
-## How many bars the track it writes is, over chords `count` bars long: the
+## How many bars what it writes is, over chords `count` bars long: the
 ## longer of the two, at most four.
 func bars_over(count: int) -> int:
 	var whole: int = bars * count / _common(bars, maxi(count, 1))
 	return whole if whole <= Progression.MOST else maxi(bars, count)
 
 
-## The notes it plays in `song`, for that song's key and the chords it
-## follows there, in order, each bar's hits played over that bar's chord.
-## Two hits that come out on the same note of the same step are one note.
+## How many steps what it writes over a song's chords is.
+func steps_in(song: Song) -> int:
+	return bars_over(song.progression.size()) * Song.STEPS_PER_BAR
+
+
+## The notes it plays in `song`, for that song's key and chords (the
+## section's progression), in order, each bar's hits played over that bar's
+## chord. Two hits that come out on the same note of the same step are one
+## note.
 func render(song: Song) -> Array[Note]:
-	var progression: Progression = chords_in(song)
+	var progression: Progression = song.progression
 	var total: int = bars_over(progression.size())
 	var chords: Array[Chord] = []
 	for bar: int in total:
@@ -285,110 +258,29 @@ func pitch_of(role: int, chord: Chord, next: Chord, voices: PackedInt32Array) ->
 
 ## An independent copy.
 func copy() -> ChordPart:
-	return from_data(to_data())
-
-
-func same_as(other: ChordPart) -> bool:
-	return other != null and JSON.stringify(to_data()) == JSON.stringify(other.to_data())
-
-
-# --- as data ---
-
-
-## Everything it is, as plain data for a file: a song's track entry has it
-## under `"part"`, and anything else that carries parts can.
-func to_data() -> Dictionary:
-	var data: Dictionary = {
-		"source": String(source),
-		"colour": String(colour),
-		"low": low,
-		"voicing": [voicing.x, voicing.y],
-		"bars": bars,
-	}
-	if own != null:
-		data["own"] = own.to_array()
-	if not following:
-		data["following"] = false
-	var written: Array = []
+	var made: ChordPart = ChordPart.new()
+	made.colour = colour
+	made.low = low
+	made.voicing = voicing
+	made.bars = bars
 	for hit: Hit in hits:
-		written.append(hit.to_array())
-	data["hits"] = written
-	return data
+		made.hits.append(hit.copy())
+	return made
 
 
-## A part from `to_data`'s form. What is wrong in it is put right or left
-## out and listed in `warnings`, if one is given; null if it is not a part
-## at all.
-static func from_data(
-	data: Variant, warnings: PackedStringArray = PackedStringArray()
-) -> ChordPart:
-	if not data is Dictionary:
-		return null
-	var fields: Dictionary = data
-	var part: ChordPart = ChordPart.new()
-	if fields.get("source") == String(OWN):
-		part.source = OWN
-	var colour_read: Variant = fields.get("colour", String(Chord.PLAIN))
-	if colour_read is String and StringName(colour_read) in Chord.COLOURS:
-		part.colour = StringName(colour_read)
-	else:
-		warnings.append('part: there is no colour "%s"' % [colour_read])
-	if _number(fields.get("low")):
-		part.low = clampi(roundi(fields["low"]), 0, Note.MAX_PITCH)
-	var range_read: Variant = fields.get("voicing")
-	if range_read is Array and (range_read as Array).size() == 2:
-		if _number(range_read[0]) and _number(range_read[1]):
-			var bottom: int = clampi(roundi(range_read[0]), 0, Note.MAX_PITCH)
-			part.voicing = Vector2i(bottom, clampi(roundi(range_read[1]), bottom, Note.MAX_PITCH))
-	if _number(fields.get("bars")):
-		part.bars = roundi(fields["bars"])
-	if fields.has("own"):
-		part.own = Progression.read(fields["own"])
-		if part.own == null:
-			warnings.append("part: its own chords are not a progression")
-	if part.source == OWN and part.own == null:
-		part.own = Progression.new()
-	part.following = fields.get("following", true) != false
-	var listed: Variant = fields.get("hits", [])
-	var dropped: int = 0
-	if listed is Array:
-		for entry: Variant in listed:
-			if not _hit_fields(entry):
-				dropped += 1
-				continue
-			var values: Array = entry
-			var more: Array[int] = [Note.MAX_CHANCE, 0, 1]
-			for index: int in range(4, values.size()):
-				more[index - 4] = roundi(values[index])
-			var stepped: int = roundi(values[0])
-			if stepped >= part.bars * Song.STEPS_PER_BAR or not is_role(roundi(values[1])):
-				dropped += 1
-				continue
-			part.add(
-				stepped,
-				roundi(values[1]),
-				roundi(values[2]),
-				roundi(values[3]),
-				more[0],
-				more[1],
-				more[2]
-			)
-	if dropped > 0:
-		warnings.append("part: %d hits did not fit and were left out" % dropped)
-	return part
-
-
-static func _number(value: Variant) -> bool:
-	return value is float or value is int
-
-
-static func _hit_fields(entry: Variant) -> bool:
-	if not entry is Array or (entry as Array).size() < 4 or (entry as Array).size() > 7:
+## Whether two parts play the same hits, in the same register and colour.
+func same_as(other: ChordPart) -> bool:
+	if other == null or other.bars != bars or other.hits.size() != hits.size():
 		return false
-	for value: Variant in entry:
-		if not _number(value):
+	if other.colour != colour or other.low != low or other.voicing != voicing:
+		return false
+	for index: int in hits.size():
+		if hits[index].to_array() != other.hits[index].to_array():
 			return false
-	return roundi(entry[0]) >= 0
+	return true
+
+
+# --- inside ---
 
 
 static func _common(a: int, b: int) -> int:

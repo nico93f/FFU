@@ -5,8 +5,9 @@ extends GuideCase
 ## the empty song to a house loop: every step lands in the recipe's order,
 ## by itself, with no key to go on and no "Not this step.". Then the turn,
 ## and part 2: each thing to try ticks for what its label says and for
-## nothing else, and F4 puts the loop back as built, with the bass, the keys
-## and the lead still following the chords. The loop is written to
+## nothing else, and F4 puts the loop back as built, the bass, the keys and
+## the lead plain notes that stay when the chords change (iteration 15,
+## package B). The loop is written to
 ## `res://.shots/tests/guide/house-loop.json` for `tools/render.sh`.
 
 const OUT: String = "res://.shots/tests/guide/house-loop.json"
@@ -70,7 +71,11 @@ func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 	for id: StringName in [&"bass", &"keys", &"lead"]:
 		check(not song.track(id).is_empty(), "the %s plays" % id)
 		eq(song.track(id).length, 64, "over four bars")
-		check(_music.follows(song.track_index(id)), "following the chords")
+	eq(
+		ChordBarStyle.colour_heard(song, song.track_index(&"keys")),
+		_studio.chord_bar.style.colour,
+		"the keys play the four chords, in the Chord Bar's colour"
+	)
 	eq(song.tempo, 124.0, "at house's tempo")
 	check(
 		await _wait_for(func() -> bool: return Music.song.tempo == 124.0), "and it is heard at that"
@@ -78,7 +83,7 @@ func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 	eq(song.key.scale, "minor", "in a minor key")
 	eq(song.progression.chords, PackedInt32Array([0, 5, 3, 6]), "four chords")
 	eq(song.track(&"keys").patch, "Deep stab", "the keys stab")
-	eq(LugGrooves.which(song.track(&"bass").chord_part), LugGrooves.OFFBEAT, "the bass is OFFBEAT")
+	eq(LugGrooves.heard(song, song.track_index(&"bass")).x, LugGrooves.OFFBEAT, "the bass: OFFBEAT")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT.get_base_dir()))
 	eq(_music.save_song(OUT), OUT, "kept, to be rendered")
 	var built: Song = song.copy()
@@ -102,11 +107,12 @@ func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 	# F4 in between, while the loop plays: the colour and the rhythm go back
 	# on the next bar line, and that ticks nothing (what it writes into every
 	# track is the book's doing, not the player's).
-	var keys: Track = song.track(&"keys")
-	check(keys.chord_part.colour != built.track(&"keys").chord_part.colour, "another colour now")
+	var keys: int = song.track_index(&"keys")
+	var built_colour: StringName = ChordBarStyle.colour_heard(built, keys)
+	check(ChordBarStyle.colour_heard(song, keys) != built_colour, "another colour now")
 	_key(KEY_F4)
 	var colour_back: Callable = func() -> bool:
-		return keys.chord_part.colour == built.track(&"keys").chord_part.colour
+		return ChordBarStyle.colour_heard(song, keys) == built_colour
 	check(await _wait_for(colour_back), "F4: the keys' colour is the book's again")
 	check(await _wait_for(func() -> bool: return _same_notes(song, built)), "and every note")
 	await wall_seconds(1.5)
@@ -123,9 +129,21 @@ func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 	_click(GearMix.MUTE_ID)
 	eq(_ticks(), 5, "the pair, and no other")
 	await _go(_studio.laptop)
+	var keys_before: String = JSON.stringify(Array(song.track(&"keys").notes.map(_fields)))
 	_key(KEY_U)
 	check(await _tried("progression"), "U: another progression")
-	eq(_ticks(), 6, "and no other, though the parts that follow were written again")
+	eq(_ticks(), 6, "and no other")
+	eq(
+		JSON.stringify(Array(song.track(&"keys").notes.map(_fields))),
+		keys_before,
+		"the keys stay as they were: an easy machine writes them over the new chords"
+	)
+	var fact: String = _guides.guide.tries[_try("progression")].fact
+	check(fact.contains("press a rhythm and a groove again"), "(the try's answer)")
+	check(
+		await _wait_for(func() -> bool: return _said_text(fact)),
+		"which the sidekick says: press a rhythm and a groove again"
+	)
 	await _go(_studio.drums)
 	_wheel("swing", 3)
 	check(await _tried("swing"), "the SWING knob")
@@ -138,7 +156,7 @@ func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 		return _guides.voice.box.says().contains("%s   8/8" % SidekickVoice.YOURS_TITLE)
 	check(await _wait_for(over), "the list says all eight are done")
 
-	# F4: back as built, and the parts still follow the chords.
+	# F4: back as built, plain notes that stay when the chords change.
 	check(song.progression.chords != built.progression.chords, "the loop is not the book's now")
 	_key(KEY_F4)
 	check(await _said("put_back"), "F4: the sidekick says it is back")
@@ -150,17 +168,17 @@ func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 		)
 	check(await _wait_for(back), "the song is the loop as built again: chords, notes, swing")
 	eq(song.track(&"bass").patch, built.track(&"bass").patch, "and the bass's sound")
-	for id: StringName in [&"bass", &"keys", &"lead"]:
-		check(_music.follows(song.track_index(id)), "the %s still follows the chords" % id)
-	eq(LugGrooves.which(song.track(&"bass").chord_part), LugGrooves.OFFBEAT, "OFFBEAT again")
-	# Following for real: another chord in bar 1 moves the bass's first note.
+	eq(LugGrooves.heard(song, song.track_index(&"bass")).x, LugGrooves.OFFBEAT, "OFFBEAT again")
+	# Plain notes: another chord in bar 1 moves nothing, and the Lug used
+	# again writes over the bass on it.
 	var bass: Track = song.track(&"bass")
 	var first: int = bass.notes[0].pitch
 	_music.set_chord(0, 3)
-	check(
-		await _wait_for(func() -> bool: return bass.notes[0].pitch != first),
-		"a chord changed after the putting back: the bass goes with it"
-	)
+	await wall_seconds(0.3)
+	eq(bass.notes[0].pitch, first, "a chord changed after the putting back: the bass stays")
+	await _go(_studio.lug)
+	_key(KEY_4)
+	check(bass.notes[0].pitch != first, "OFFBEAT again at the Lug: written over the new chord")
 
 
 func test_a_knob_turned_twenty_times_at_the_lug_moves_no_step() -> void:
@@ -230,6 +248,19 @@ func test_the_recipe_can_be_left_and_picked_up_where_it_was() -> void:
 
 
 # --- helpers ---
+
+
+## A note as its fields, for comparing.
+static func _fields(note: Note) -> Array[int]:
+	return note.to_array()
+
+
+## Whether the sidekick has said these words.
+func _said_text(words: String) -> bool:
+	for line: GuideTalk.Line in _guides.talk.said:
+		if line.text == words:
+			return true
+	return false
 
 
 ## Whether two songs have the same notes on every track of the first set.

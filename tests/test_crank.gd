@@ -182,15 +182,16 @@ func test_rec_keeps_what_is_turned() -> void:
 	await _start()
 	_music.set_progression(Progression.new([0, 3]))
 	_click("record")
-	check(_music.recording, "REC")
+	check(_music.records(_lead) and _music.armed.has(_lead), "REC: SYNTH 3's own")
+	check(_studio.synth_3.is_recording(), "lit on SYNTH 3 as well")
 	_key(KEY_C, true)
-	var bars: Callable = func() -> bool: return _music.follows(_lead) and _covered() >= 14
-	check(await _until(bars), "turned while recording, the lead's part takes what it plays")
+	var bars: Callable = func() -> bool: return _covered() >= 14
+	check(await _until(bars), "turned while recording, SYNTH 3's track takes what it plays")
 	_key(KEY_C, false)
 	check(await _until(func() -> bool: return not _crank.turning), "stopped")
 	_click("record")
-	var part: ChordPart = _music.chord_part(_lead)
-	check(part != null and part.following, "the lead follows a part of its own now")
+	check(not _music.records(_lead), "REC off")
+	eq(_music.song.tracks[_lead].length, 32, "as long as the arpeggio over the two chords")
 	var lane: Dictionary[String, bool] = {}
 	for note: Note in _crank.lane():
 		lane["%d %d %d" % [note.step, note.pitch, note.nudge]] = true
@@ -209,9 +210,14 @@ func test_rec_keeps_what_is_turned() -> void:
 	var place: float = _crank.drum_place
 	var moved: Callable = func() -> bool: return _crank.drum_place > place + 2.0
 	check(await _until(moved), "the drum turns with it")
+	var written: String = _lead_notes()
+	_music.set_progression(Progression.new([5, 4]))
+	eq(_lead_notes(), written, "new chords: what was recorded stays as it is")
+	await _frames(2)
+	eq(_crank.card().split("\n")[1], "OLD CHORDS: REC AND TURN", "and the card says how to")
 
 
-func test_the_arpeggio_follows_the_chords() -> void:
+func test_the_arpeggio_plays_the_song_s_chords() -> void:
 	await _start()
 	_music.set_progression(Progression.new([0, 3]))
 	eq(_crank.lane_steps(), 32, "two chords: two bars")
@@ -225,14 +231,7 @@ func test_the_arpeggio_follows_the_chords() -> void:
 	eq(_first_of_bar(1), Chord.new(key, 4).root_pitch(CrankArp.LOW), "a block tapped: chord 5's")
 	_music.set_chord(0, 5)
 	eq(_first_of_bar(0), Chord.new(key, 5).root_pitch(CrankArp.LOW), "changed on the song: chord 6")
-	# OWN: its own chords, and the song's change nothing.
-	_click("progression_source")
-	eq(_music.chord_part(_lead).source, ChordPart.OWN, "OWN")
-	_click("progression:0")
-	var own: int = _first_of_bar(0)
-	eq(own, Chord.new(key, 6).root_pitch(CrankArp.LOW), "its own chord 1 steps on")
-	_music.set_chord(0, 1)
-	eq(_first_of_bar(0), own, "the song's chords change: it stays")
+	check(_crank.part("progression_source") == null, "and no chords of its own: OWN is gone")
 
 
 func test_sounds_come_from_the_library() -> void:
@@ -270,15 +269,12 @@ func test_play_and_wipe() -> void:
 	check(_music.playing, "PLAY")
 	_click("play")
 	check(not _music.playing, "and again: stopped")
-	var part: ChordPart = ChordPart.new()
-	part.add(0, ChordPart.ROOT)
-	_music.set_part(_lead, part)
+	_music.put_note(_lead, 0, 72)
 	_click("wipe")
 	await _frames(1)
-	check(_crank.card().contains("WIPE"), "the red button asks first")
+	check(_crank.card().contains("WIPE SYNTH 3"), "the red button asks first")
 	_click("wipe")
 	check(_music.song.tracks[_lead].is_empty(), "twice: the lead is empty")
-	check(_music.chord_part(_lead) == null, "and its part gone")
 
 
 func test_it_rests_while_nobody_looks_at_the_studio() -> void:
@@ -384,6 +380,14 @@ static func _rising(pitches: Array[int]) -> bool:
 		if pitches[index] <= pitches[index - 1]:
 			return false
 	return true
+
+
+## Every note of the lead, as step:pitch.
+func _lead_notes() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for note: Note in _music.song.tracks[_lead].notes:
+		out.append("%d:%d" % [note.step, note.pitch])
+	return " ".join(out)
 
 
 ## How many of the lead's steps have a note.

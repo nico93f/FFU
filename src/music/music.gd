@@ -31,11 +31,12 @@ extends Node
 ## docs/specs/05-cartridges.md, "As built by package A".
 ##
 ## The song has a chord progression (`set_progression`, `set_chord`), a
-## chord a bar as degrees of its key. A synth track can carry a chord part
-## (`set_part`): notes written as roles of the chords, which are written
-## again, at once, whenever the chords it follows change, until the track
-## is edited by hand. See docs/specs/08-easy-instruments.md, "As built by
-## package B".
+## chord a bar as degrees of its key: what the easy machines write over.
+## They write plain notes into a track, over what is there
+## (`write_notes`), and nothing writes them again when the chords change
+## (iteration 15, package B: until then a track could carry a chord part
+## that was written again whenever they did). See
+## docs/specs/19-real-instruments-easy-inputs.md, "As built by package B".
 ##
 ## Only where somebody listens does an engine play (package I of the same
 ## file). A player whose room nobody can hear rests (`resting`): its engine
@@ -71,12 +72,9 @@ signal warned(message: String)
 ## or -1 if the loop was stopped (or starting).
 signal handed_over(id: int, bar: int)
 ## The song's chords changed: its progression, its key (which moves every
-## chord), or the whole song. Every part that follows them has been written
-## again by the time this is emitted.
+## chord), the section shown, or the whole song. Nothing is written again
+## for them: the notes stay as they are.
 signal chords_changed
-## A track's chord part was given or taken away, written again, or stopped
-## following because the track was edited by hand (`follows`).
-signal part_changed(track: int)
 ## It began or stopped playing another player's song (`shares`).
 signal shared_changed
 ## A song of sections moved on to an entry of its arrangement, as heard (or,
@@ -931,7 +929,6 @@ func put_note(
 	var stored: Note = song.tracks[track].put(wanted)
 	if stored == null:
 		return null
-	_plain(track)
 	_push_step(track, at_step)
 	song_changed.emit()
 	return stored
@@ -943,7 +940,6 @@ func put_note(
 func remove_note(track: int, at_step: int, midi_pitch: int = Note.DRUM_PITCH) -> bool:
 	if not _has_track(track) or not song.tracks[track].remove(at_step, midi_pitch):
 		return false
-	_plain(track)
 	_push_step(track, at_step)
 	song_changed.emit()
 	return true
@@ -955,27 +951,24 @@ func clear_track(track: int) -> void:
 
 
 ## Take away every note of several tracks at once, in every bar: what the
-## red button of an instrument does to the tracks it writes. A chord part
-## they were written from goes too. Nothing else about the song changes, and
-## `song_changed` is emitted once. Tracks the song does not have are skipped.
+## red button of an instrument does to the tracks it writes. Nothing else
+## about the song changes, and `song_changed` is emitted once. Tracks the
+## song does not have are skipped.
 func clear_tracks(tracks: Array[int]) -> void:
 	var cleared: bool = false
 	for track: int in tracks:
 		if _has_track(track):
-			var had_part: bool = song.tracks[track].chord_part != null
 			song.tracks[track].clear()
 			_stream.clear_section_track(song.section, track)
 			cleared = true
-			if had_part:
-				part_changed.emit(track)
 	if cleared:
 		song_changed.emit()
 
 
 ## Write what some tracks play into a section of the running song, which
 ## may be another than the one heard (the stage's mixer builds the next
-## section while one plays): each of `tracks` takes the notes, the length
-## and the chord part `source` shows for it. Their sound stays as it is.
+## section while one plays): each of `tracks` takes the notes and the
+## length `source` shows for it. Their sound stays as it is.
 ## Heard whenever that section plays.
 func put_patterns(index: int, source: Song, tracks: Array[int]) -> void:
 	if index < 0 or index >= song.sections.size():
@@ -1003,8 +996,6 @@ func put_patterns(index: int, source: Song, tracks: Array[int]) -> void:
 func set_length(steps: int, repeat: bool = false) -> void:
 	var fitted: int = int(Param.fit(_globals["length"], steps))
 	for index: int in song.tracks.size():
-		if song.tracks[index].length != fitted:
-			_plain(index)
 		_resize(index, fitted, repeat)
 	_push_lengths()
 	song_changed.emit()
@@ -1021,8 +1012,6 @@ func set_track_length(track: int, steps: int, repeat: bool = false) -> void:
 		_warn("there is no track %d" % track)
 		return
 	var fitted: int = int(Param.fit(_globals["length"], steps))
-	if song.tracks[track].length != fitted:
-		_plain(track)
 	_resize(track, fitted, repeat)
 	_push_lengths()
 	song_changed.emit()
@@ -1040,44 +1029,29 @@ func track_bar(track: int) -> int:
 
 ## Change the key. It changes what is highlighted, what the chord helper
 ## builds, and the song's chords (degrees of the key: chord 2 of C major is
-## Dm, of A minor Bdim), so the tracks that follow chords (`set_part`) are
-## written again for them, in every section. Other notes stay where they
-## are.
+## Dm, of A minor Bdim), which the easy machines write over the next time
+## they are used. The notes stay where they are.
 func set_key(root: int, scale: String) -> void:
 	if not SongKey.SCALES.has(scale):
 		_warn('there is no scale "%s"' % scale)
 		return
 	song.key = SongKey.new(root, scale)
-	# Every section's parts follow the key: the others' are written again
-	# quietly, the one shown with word of it.
-	var shown: int = song.section
-	for index: int in song.sections.size():
-		if index != shown:
-			song.section = index
-			for track: int in song.tracks.size():
-				if follows(track):
-					_write_part(track)
-	song.section = shown
-	_write_parts(false)
 	chords_changed.emit()
 	song_changed.emit()
 
 
-# --- the song's chords, and the parts that follow them ---
+# --- the song's chords, and writing over a track ---
 
 
 ## Give the section the song is on a new chord progression: one to four
-## bars, a chord a bar (`Progression`, degrees of the key). Every chord part
-## of the section that follows its chords is written again at once, so the
-## change is heard where it
-## falls: a bar further on when it comes round, the bar playing for the rest
-## of it (its notes still sounding ring on to their end). Then
-## `chords_changed`.
+## bars, a chord a bar (`Progression`, degrees of the key). What the easy
+## machines write over from then on; nothing already written changes
+## (iteration 15, package B: the notes stay, and an easy machine used again
+## writes over them on the new chords). Then `chords_changed`.
 func set_progression(chords: Progression) -> void:
 	if chords == null:
 		return
 	song.progression = chords.copy()
-	_write_parts(true)
 	chords_changed.emit()
 	song_changed.emit()
 
@@ -1102,96 +1076,56 @@ func chord(at_bar: int = -1, colour: StringName = Chord.PLAIN) -> Chord:
 	return Chord.new(song.key, song.progression.at(which), colour)
 
 
-## Give a synth track a chord part (`ChordPart`), which is kept (a copy of
-## it) and saved with the song: with `follow`, the track's notes are written
-## from it at once, in place of what it had, and again whenever the chords
-## it follows change; its length becomes the part's (`ChordPart.bars_over`).
-## Without `follow` it is kept and nothing is written: for a track that has
-## notes of its own (the part shows that it does not follow). Giving the
-## same part again writes it again and makes it follow: the way back after
-## a hand edit. Null takes the part away and leaves the notes as they are.
-## Then `part_changed`.
-func set_part(track: int, part: ChordPart, follow: bool = true) -> void:
-	if not _has_track(track) or song.tracks[track].is_drum():
-		_warn("track %d cannot follow chords" % track)
+## Write notes over a track, in the section shown, as an easy machine writes
+## into the real instrument it is plugged into (iteration 15, package B;
+## `GearPlug.send`): every note the track had goes, these take their place,
+## and it is `steps` long. With `bars`, only those bars of the track's own
+## loop are written over and the rest is kept (a track made longer first
+## repeats what it had, as LENGTH does). Heard from the next step the engine
+## reads: each step that changed is given to it by itself, so that nothing
+## is left out meanwhile. The notes are the track's from then on, plain
+## notes like any other: nothing writes them again when the chords change.
+func write_notes(
+	track: int, notes: Array[Note], steps: int, bars: PackedInt32Array = PackedInt32Array()
+) -> void:
+	if not _has_track(track):
+		_warn("there is no track %d" % track)
 		return
-	if part == null:
-		song.tracks[track].chord_part = null
-	else:
-		var kept: ChordPart = part.copy()
-		kept.following = follow
-		song.tracks[track].chord_part = kept
-		if follow:
-			_write_part(track)
-	part_changed.emit(track)
+	var item: Track = song.tracks[track]
+	var fitted: int = int(Param.fit(_globals["length"], steps))
+	if item.length != fitted:
+		_resize(track, fitted, not bars.is_empty())
+		_push_lengths()
+	var touched: Dictionary[int, bool] = {}
+	var written: Array[Note] = []
+	for note: Note in item.notes:
+		touched[note.step] = true
+		if not bars.is_empty() and not (note.step / Song.STEPS_PER_BAR) in bars:
+			written.append(note)
+	for note: Note in notes:
+		if note.step < 0 or note.step >= fitted:
+			continue
+		if bars.is_empty() or (note.step / Song.STEPS_PER_BAR) in bars:
+			written.append(note)
+	item.rewrite(written)
+	for note: Note in item.notes:
+		touched[note.step] = true
+	for at_step: int in touched:
+		_push_step(track, at_step)
 	song_changed.emit()
-
-
-## The chord part a track carries, or null. The song's own: read it, and
-## change a copy (`copy()`) that is given back with `set_part`.
-func chord_part(track: int) -> ChordPart:
-	return song.tracks[track].chord_part if _has_track(track) else null
-
-
-## Whether a track's notes are what its chord part writes: false for a
-## track without one, and for one edited by hand since.
-func follows(track: int) -> bool:
-	var part: ChordPart = chord_part(track)
-	return part != null and part.following
 
 
 ## The step of a track a note played now belongs on, as recording writes
 ## it (the nearest step as heard, swing allowed for), or -1 while the loop
-## is stopped: for an instrument that records hits into its chord part. Like
-## recording, write it once that step has been heard (`step_started`), or
-## the pattern plays it again on top of the hand.
+## is stopped: for an easy machine that writes what is played into its
+## instrument's track itself (the Lug's pads). Like recording, write it once
+## that step has been heard (`step_started`), or the pattern plays it again
+## on top of the hand.
 func nearest_step(track: int) -> int:
 	if not _has_track(track) or not playing or not _live.is_playing():
 		return -1
 	var nearest: Vector2 = _nearest(_heard_place(_now()))
 	return posmod(int(nearest.x), song.tracks[track].length)
-
-
-## Write a track's notes from its chord part, for the song's key and the
-## chords the part follows, and its length; the engine is given each step
-## that changed by itself, so that nothing is left out meanwhile.
-func _write_part(track: int) -> void:
-	var item: Track = song.tracks[track]
-	var part: ChordPart = item.chord_part
-	var before: Dictionary[int, bool] = {}
-	for note: Note in item.notes:
-		before[note.step] = true
-	item.rewrite(part.render(song))
-	for note: Note in item.notes:
-		before[note.step] = true
-	var steps: int = part.bars_over(part.chords_in(song).size()) * Song.STEPS_PER_BAR
-	if item.length != steps:
-		song.set_track_length(track, steps)
-		_push_lengths()
-	for at_step: int in before:
-		_push_step(track, at_step)
-
-
-## Write again every part that follows the chords: only those on the song's
-## chords with `song_only`.
-func _write_parts(song_only: bool) -> void:
-	for index: int in song.tracks.size():
-		var part: ChordPart = song.tracks[index].chord_part
-		if part == null or not part.following:
-			continue
-		if song_only and part.source == ChordPart.OWN:
-			continue
-		_write_part(index)
-		part_changed.emit(index)
-
-
-## The track was edited by hand: its chord part no longer follows, and the
-## notes stay as they are.
-func _plain(track: int) -> void:
-	var part: ChordPart = song.tracks[track].chord_part
-	if part != null and part.following:
-		part.following = false
-		part_changed.emit(track)
 
 
 # --- a song of sections ---
@@ -1503,9 +1437,6 @@ func _show_section(index: int) -> void:
 		return
 	song.section = index
 	_switching = true
-	for track: int in song.tracks.size():
-		if not song.tracks[track].is_drum():
-			part_changed.emit(track)
 	chords_changed.emit()
 	song_changed.emit()
 	_switching = false
@@ -1574,9 +1505,6 @@ func set_param(param: String, value: float, track: int = GLOBAL) -> bool:
 			"swing":
 				song.swing = fitted
 			"length":
-				for index: int in song.tracks.size():
-					if song.tracks[index].length != int(fitted):
-						_plain(index)
 				song.length = int(fitted)
 				_push_lengths()
 			_:
@@ -2336,8 +2264,6 @@ func _take(flight: Handovers.Flight) -> void:
 				song.params[setting] = flight.settings[setting]
 	# A solo may have changed while it was on its way.
 	_push_mutes()
-	for track: int in flight.tracks:
-		part_changed.emit(track)
 	handed_over.emit(flight.id, flight.bar)
 	song_changed.emit()
 
@@ -2618,8 +2544,6 @@ func _put_take(take: Take) -> void:
 	var note: Note = Note.new(take.step, take.pitch, take.velocity, take.length)
 	if take.step >= pattern.length or pattern.put(note) == null:
 		return
-	if pattern.chord_part != null:
-		pattern.chord_part.following = false
 	var arrays: Array[PackedInt32Array] = Handovers.note_fields(pattern.notes_at(take.step))
 	_stream.set_section_notes(
 		take.section,

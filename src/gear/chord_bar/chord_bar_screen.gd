@@ -10,8 +10,8 @@ extends Control
 ## wrong.
 ##
 ## The chord sounding is the one struck by hand for a moment after it is
-## struck, otherwise the one the loop plays in the bar being heard
-## (`ChordBar.shown_chord`, `shown_pitches`).
+## struck, otherwise the song's chord of the bar being heard, and the notes
+## its synthesizer plays there (`ChordBar.shown_chord`, `shown_pitches`).
 ##
 ## Drawn at `ChordBarBody.SCREEN_PIXELS` and shown on the bar by a
 ## `GearScreen`.
@@ -82,20 +82,22 @@ func notes() -> String:
 	return " ".join(out)
 
 
-## The line at the bottom.
+## The line at the bottom: what REC does, or that what the Chord Bar wrote
+## into its synthesizer is over chords that have changed since, or was
+## changed there.
 func status() -> String:
 	var music: SongPlayer = _bar.music
-	var part: ChordPart = music.chord_part(_bar.track)
-	var own: bool = part != null and part.source == ChordPart.OWN
-	var whose: String = "ITS OWN CHORDS" if own else "THE SONG'S CHORDS"
-	var by_hand: bool = part != null and not part.following
-	if by_hand or (part == null and not _bar.progression.following()):
-		return "NOTES BY HAND: FOLLOW PLAYS THE CHORD BAR"
 	if _bar.recording and music.playing:
 		return "REC: A CHORD STRUCK IS ITS BAR'S CHORD"
 	if _bar.recording:
 		return "REC: STRIKE CHORDS IN ORDER. NEXT: BAR %d" % (_bar.next_bar() + 1)
-	return "PLAYING %s" % whose if music.playing else "STOPPED: %s" % whose
+	match _bar.plug.state():
+		GearPlug.OLD_CHORDS:
+			return "OLD CHORDS: PRESS A RHYTHM TO WRITE THE NEW"
+		GearPlug.CHANGED:
+			return "CHANGED ON %s" % _bar.plug.title()
+	var into: String = _bar.plug.title()
+	return "PLAYING INTO %s" % into if music.playing else "STOPPED: WRITES INTO %s" % into
 
 
 # --- drawing ---
@@ -137,7 +139,7 @@ func _draw() -> void:
 	var colour: Color = DIM
 	if line.begins_with("REC"):
 		colour = Gear.RECORD
-	elif line.begins_with("NOTES BY HAND"):
+	elif line.begins_with("OLD CHORDS") or line.begins_with("CHANGED"):
 		colour = BY_HAND
 	Gear.text(self, STATUS, line, SMALL, colour)
 	if _bar.is_wiping():

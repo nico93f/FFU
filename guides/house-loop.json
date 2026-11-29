@@ -107,20 +107,6 @@
       "facts": [{"fact": "note_at", "tracks": ["clap"], "steps": [31]}]
     },
     {
-      "id": "keys",
-      "title": "Chord stabs",
-      "say": "Go to the Chord Bar. Click STAB, then press V (LAZY TWO).",
-      "why": "House chords are often short stabs, not held notes.",
-      "nailed": ["The keys play one chord, in stabs."],
-      "more": "A chord is three or more notes played together. In house the chords are often played as short, rhythmic hits called stabs, instead of being held. Short chords leave space between them for the kick, the bass and the hats. The rhythm of the stabs is part of the groove, as much as the drums are.",
-      "at": "chord_bar",
-      "point": [{"gear": "chord_bar", "parts": ["sound:4", "rhythm:3"]}],
-      "facts": [
-        {"fact": "patch_is", "track": "keys", "patch": "Deep stab"},
-        {"fact": "rhythm_is", "track": "keys", "rhythm": "LAZY TWO"}
-      ]
-    },
-    {
       "id": "chords",
       "title": "Four chords",
       "say": "Go to the laptop. Press Y (TOP FOUR).",
@@ -132,6 +118,20 @@
       "facts": [
         {"fact": "chords_are", "chords": [0, 5, 3, 6]},
         {"fact": "scale_is", "scales": ["minor"]}
+      ]
+    },
+    {
+      "id": "keys",
+      "title": "Chord stabs",
+      "say": "Go to the Chord Bar. Click STAB, then press V (LAZY TWO).",
+      "why": "House chords are often short stabs, not held notes.",
+      "nailed": ["The keys play the chords, in stabs."],
+      "more": "A chord is three or more notes played together. In house the chords are often played as short, rhythmic hits called stabs, instead of being held. Short chords leave space between them for the kick, the bass and the hats. The rhythm of the stabs is part of the groove, as much as the drums are.",
+      "at": "chord_bar",
+      "point": [{"gear": "chord_bar", "parts": ["sound:4", "rhythm:3"]}],
+      "facts": [
+        {"fact": "patch_is", "track": "keys", "patch": "Deep stab"},
+        {"fact": "rhythm_is", "track": "keys", "rhythm": "LAZY TWO"}
       ]
     },
     {
@@ -189,14 +189,14 @@
       "label": "Chord colour: Q and W, Chord Bar",
       "fact": "Extra notes on a chord change its colour.",
       "more": "A basic chord has three notes: a triad. Adding a fourth note, a seventh above the root, makes a seventh chord; adding more gives ninths and beyond. These extended chords are usually heard as richer or softer than plain triads. They are common in jazz, soul and deep house.",
-      "watch": ["colour:keys"],
+      "did": "colour",
       "at": ["chord_bar"]
     },
     {
       "id": "progression",
-      "label": "Other chords: U I O P, laptop",
-      "fact": "Another progression changes the mood of the same loop.",
-      "more": "The drums and the rhythm stay the same, but a different chord progression changes how the loop feels. Which chords are used, and in what order, creates tension and release: some chords feel like home, others feel as if they need to move on. Many songs share the same few progressions.",
+      "label": "New chords: laptop, then Chord Bar",
+      "fact": "New chords are heard once the Chord Bar and the Lug write them: press a rhythm and a groove again.",
+      "more": "The drums and the rhythm stay the same, but a different chord progression changes how the loop feels. The laptop's chords are what the Chord Bar, the Lug and the Crank write over, and what they wrote stays as it is until they are used again: after new chords, press a rhythm on the Chord Bar and a groove on the Lug, and they play them. Which chords are used, and in what order, creates tension and release: some chords feel like home, others feel as if they need to move on. Many songs share the same few progressions.",
       "watch": ["chords"],
       "at": ["laptop"]
     },

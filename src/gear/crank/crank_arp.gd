@@ -4,8 +4,8 @@ extends RefCounted
 ## another in a shape, at a rate, over one to three octaves, each held for a
 ## share of the time to the next (the gate); or pins set by hand on its
 ## drum. It writes itself as a `ChordPart` (`part`): roles of the chord, not
-## pitches, so whatever it plays follows the chords it is given, and a
-## recording of it keeps following them.
+## pitches, so whatever it plays fits the song's chords as they are when it
+## is turned. What REC writes of it is plain notes in the synthesizer.
 ##
 ## The notes it climbs through are the chord's root, third, fifth and
 ## seventh in each octave from the root up: the rows of the pin drum, from
@@ -155,15 +155,10 @@ func bars_over(chords: int) -> int:
 	return clampi(chords, 1, Progression.MOST) if shape == Shape.DICE else 1
 
 
-## The part it plays: a `ChordPart` of roles that follows what `follows`
-## follows (the song's chords, or its own: the source and own chords of the
-## track's part, which the CHORD PROGRESSION part shows), over `chords` bars
-## of them.
-func part(follows: ChordPart, chords: int) -> ChordPart:
+## The part it plays: a `ChordPart` of roles, over `chords` bars of the
+## song's chords (the CHORD PROGRESSION part shows them).
+func part(chords: int) -> ChordPart:
 	var made: ChordPart = ChordPart.new()
-	if follows != null:
-		made.source = follows.source
-		made.own = follows.own.copy() if follows.own != null else null
 	made.low = LOW
 	made.bars = bars_over(chords)
 	if shape == Shape.PINS:

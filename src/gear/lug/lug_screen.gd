@@ -1,14 +1,16 @@
 class_name LugScreen
 extends Control
 ## The Lug's strip screen: the bar's bass line as a little line of light,
-## and the chord it follows.
+## and the chord it writes over.
 ##
-## On the left the chord being heard, big in its colour, and under it the
-## groove and the octave. On the right the bar of the bass that is playing:
-## a dash a note, as high as the note and as long, the one sounding lit,
-## joined by a thin line; the playhead running along it. While the knob is
-## turned its word takes over the line for a moment; while the red button is
-## armed it asks. Drawn at `LugBody.SCREEN_PIXELS` and shown by a
+## On the left the song's chord being heard, big in its colour, and under it
+## the groove and the octave. On the right the bar of the synthesizer's bass
+## that is playing: a dash a note, as high as the note and as long, the one
+## sounding lit, joined by a thin line; the playhead running along it; and
+## under it, in amber, when what the Lug wrote is over chords that have
+## changed since, or was changed on the synthesizer (`status`). While the
+## knob is turned its word takes over the line for a moment; while the red
+## button is armed it asks. Drawn at `LugBody.SCREEN_PIXELS` and shown by a
 ## `GearScreen`.
 
 const WIDTH: float = 440.0
@@ -58,16 +60,17 @@ func _draw() -> void:
 		_draw_knob()
 		return
 	_draw_line(music)
-	if not music.song.tracks[_lug.track].is_empty() and not _lug.follows():
+	var said: String = status()
+	if music.song.tracks[_lug.track].is_empty():
+		Gear.text(self, LINE_BOX, "PRESS A GROOVE", MEDIUM, DIM)
+	elif not said.is_empty():
 		Gear.text(
 			self,
 			Rect2(LINE_BOX.position.x, LINE_BOX.end.y - 22.0, LINE_BOX.size.x, 22.0),
-			"NOTES BY HAND",
+			said,
 			SMALL,
 			GearProgression.BY_HAND
 		)
-	elif music.song.tracks[_lug.track].is_empty():
-		Gear.text(self, LINE_BOX, "PRESS A GROOVE", MEDIUM, DIM)
 
 
 ## What the screen says under the chord: the groove, or how the bass came to
@@ -76,9 +79,21 @@ func groove_text() -> String:
 	var groove: int = _lug.groove()
 	if groove >= 0:
 		return LugGrooves.NAMES[groove]
-	if _lug.music.chord_part(_lug.track) != null:
+	if not _lug.music.song.tracks[_lug.track].is_empty():
 		return "YOUR OWN"
 	return "NO GROOVE"
+
+
+## What it says under the bass line about the synthesizer it writes into:
+## that what it wrote is there over chords that have changed since, or that
+## the notes were changed there; or nothing.
+func status() -> String:
+	match _lug.plug.state():
+		GearPlug.OLD_CHORDS:
+			return "OLD CHORDS: PRESS A GROOVE"
+		GearPlug.CHANGED:
+			return "CHANGED ON %s" % _lug.plug.title()
+	return ""
 
 
 ## The bar of the bass being heard (the first while stopped): each note from
