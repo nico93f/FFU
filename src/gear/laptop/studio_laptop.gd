@@ -27,9 +27,11 @@ extends Instrument
 ##   the loop; the red button (twice) starts again with an empty song.
 ##
 ## While the loop is stopped a chord put in, or a bar chosen, is heard a
-## moment on the keys. A chord typed is heard in the song at once, as B's
-## parts are written again at once (see "As built by package D" in
-## docs/specs/08-easy-instruments.md).
+## moment on the keys. The song's chords are what the easy machines write
+## over: a chord typed here changes no note already written (iteration 15,
+## package B; until then the parts that followed the chords were written
+## again at once), and an easy machine used again writes over its notes on
+## the new chords.
 ##
 ## The synth tracks with nothing on them take the progression's length
 ## whenever it changes (anywhere), so the song's loop is as long as its
@@ -122,6 +124,17 @@ var body: StudioLaptopBody
 var screen: StudioLaptopScreen
 ## The song's progression as parts (`bar:0` to `bar:3`).
 var strip: GearProgression
+## How the song's chords are named on the blocks and the keys: plain (Dm),
+## or as the Chord Bar last wrote them into its synthesizer (Dm7 when it
+## plays sevenths: the studio tells it, `ChordBar.wrote`). For a song loaded,
+## as its keys' notes are (`ChordBarStyle.colour_heard`), or plain.
+var chord_colour: StringName = Chord.PLAIN:
+	set(to):
+		chord_colour = to
+		if strip != null and strip.colour != to:
+			strip.colour = to
+		if body != null:
+			body.rename_chords()
 ## Which page the screen shows: the chords, or ARRANGE.
 var page: int = CHORDS_PAGE
 ## The ARRANGE page.
@@ -205,8 +218,7 @@ func _ready() -> void:
 	# The chord keys are named in the song's key: a new key or scale (or song)
 	# renames them.
 	music.chords_changed.connect(body.rename_chords)
-	music.part_changed.connect(_on_part_changed)
-	_on_part_changed(music.song.track_index(&"keys"))
+	chord_colour = Chord.PLAIN
 
 
 func _process(_delta: float) -> void:
@@ -646,49 +658,37 @@ func _on_song_loaded() -> void:
 	waiting = -1
 	cursor = 0
 	_cut = null
-	_on_part_changed(music.song.track_index(&"keys"))
+	# The chords named as the keys' notes play them, if they are a colour's.
+	var keys: int = music.song.track_index(&"keys")
+	var heard: StringName = &""
+	if keys >= 0 and not music.song.tracks[keys].is_empty():
+		heard = ChordBarStyle.colour_heard(music.song, keys)
+	chord_colour = heard if not heard.is_empty() else Chord.PLAIN
 
 
-## The names on the blocks and keys are the chords as the keys play them:
-## Dm7 when the keys' part plays sevenths.
-func _on_part_changed(track: int) -> void:
-	if track != music.song.track_index(&"keys"):
-		return
-	var part: ChordPart = music.chord_part(track)
-	var colour: StringName = part.colour if part != null else Chord.PLAIN
-	if colour != strip.colour:
-		strip.colour = colour
-	body.rename_chords()
-
-
-## The synth tracks that have nothing on them (no notes, no part) take the
+## The synth tracks that have nothing on them (no notes) take the
 ## progression's length whenever the chords change, from here or anywhere,
 ## so that the song loops its chords before anything plays them. Tracks
-## with notes, and the drums, are left as they are.
+## with notes, and the drums, are left as they are: the easy machines write
+## over the chords as they are when they are used (iteration 15, package B).
 func _fit_empty_tracks() -> void:
 	var steps: int = music.song.progression.size() * Song.STEPS_PER_BAR
 	for index: int in music.song.tracks.size():
 		var track: Track = music.song.tracks[index]
-		if (
-			track.is_drum()
-			or track.set_index > 0
-			or not track.is_empty()
-			or track.chord_part != null
-		):
+		if track.is_drum() or track.set_index > 0 or not track.is_empty():
 			continue
 		if track.length != steps:
 			music.set_track_length(index, steps)
 
 
 ## Let a chord be heard a moment on the keys: its root low, and the chord
-## voiced over it as the keys would play it.
+## voiced over it as a keyboard player would.
 func _preview(degree: int) -> void:
 	var keys: int = music.song.track_index(&"keys")
 	if keys < 0:
 		return
-	var part: ChordPart = music.chord_part(keys)
-	var low: int = part.low if part != null else ChordPart.LOW
-	var span: Vector2i = part.voicing if part != null else ChordPart.VOICING
+	var low: int = ChordPart.LOW
+	var span: Vector2i = ChordPart.VOICING
 	var chord: Chord = Chord.new(music.song.key, degree, strip.colour)
 	var pitches: PackedInt32Array = PackedInt32Array([chord.root_pitch(low - 12)])
 	pitches.append_array(chord.voiced(PackedInt32Array(), span.x, span.y))

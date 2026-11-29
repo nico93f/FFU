@@ -410,8 +410,9 @@ func _build_play_row() -> void:
 		label.position.y += PAD.y
 
 
-## The NOW / BAR switch for the named progressions: a rocker like the
-## CHORD PROGRESSION part's SONG / OWN, NOW on its far half.
+## The NOW / BAR switch for the named progressions: a rocker of the kind
+## the CHORD PROGRESSION part had for SONG / OWN (`GearProgression.Switch`),
+## NOW on its far half.
 func _build_landing(x: float) -> void:
 	_landing = GearProgression.Switch.new(StudioLaptop.LAND_ID)
 	_landing.song_word.text = "NOW"

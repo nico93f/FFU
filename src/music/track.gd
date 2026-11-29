@@ -3,10 +3,12 @@ extends RefCounted
 ## One track of the song: what it is, the sound it has, and its notes.
 ##
 ## The sound (`patch`, `params`) is the song's, the same in every section.
-## The notes, the loop's length and the chord part are the section's: they
-## are its `pattern`, which is the pattern of the section the song is on
-## (`Song.section`), so `notes`, `length`, `chord_part` and the functions on
-## notes read and edit that section's.
+## The notes and the loop's length are the section's: they are its
+## `pattern`, which is the pattern of the section the song is on
+## (`Song.section`), so `notes`, `length` and the functions on notes read
+## and edit that section's. The notes are plain notes, whoever wrote them:
+## the easy machines write them over what is there (iteration 15, package
+## B), and nothing writes them again by itself.
 ##
 ## Reading is free. Anything in the running song is changed through `Music`,
 ## which also tells the engine; the functions here that change the track are
@@ -78,15 +80,6 @@ var length: int:
 		return pattern.length
 	set(steps):
 		pattern.length = steps
-## What an easy instrument wrote here as roles of the chords, or null: while
-## it follows (`chord_part.following`), the notes are written from it, and
-## written again when the chords change. Given with `Music.set_part`; a
-## synth track only. See `ChordPart`.
-var chord_part: ChordPart:
-	get:
-		return pattern.chord_part
-	set(part):
-		pattern.chord_part = part
 
 
 func _init(
@@ -202,20 +195,19 @@ func clear_step(step: int) -> bool:
 	return pattern.clear_step(step)
 
 
-## Take away every note, and the chord part they were written from: the
-## track is empty and plain.
+## Take away every note: the track is empty.
 func clear() -> void:
 	pattern.clear()
 
 
-## Put these notes in place of every note it has, keeping its chord part:
-## for `Music` writing the notes from that part.
+## Put these notes in place of every note it has: for `Music` writing what
+## an easy machine sends (`SongPlayer.write_notes`).
 func rewrite(written: Array[Note]) -> void:
 	pattern.rewrite(written)
 
 
 ## Becomes what another track of the same kind is: its notes, its sound, its
-## patch label, its length and its chord part (into the pattern it is on).
+## patch label and its length (into the pattern it is on).
 ## For building a song in code, and for `Music` when a handover takes over.
 func take(other: Track) -> void:
 	take_sound(other)

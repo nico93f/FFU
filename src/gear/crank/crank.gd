@@ -1,30 +1,34 @@
 class_name Crank
 extends Instrument
-## The Crank: a music box with a crank, in the studio, that plays the
-## studio's lead. Turn the crank and the chord of the moment comes out as an
-## arpeggio, in time with the song; stop and it stops on the next step. How
-## fast it is turned does not change the time: it only has to keep turning.
+## The Crank: a music box with a crank, in the studio, that plays a
+## synthesizer: since iteration 15's package B an input plugged into one
+## (`plug`: SYNTH 3, on the lead track, in the studio). Turn the crank and
+## the chord of the moment comes out as an arpeggio, in time with the song;
+## stop and it stops on the next step. How fast it is turned does not
+## change the time: it only has to keep turning.
 ##
 ## What it plays is a `CrankArp` (SHAPE, RATE, RANGE, GATE, the pins set by
-## hand), written as a `ChordPart` against the chords its CHORD PROGRESSION
-## part shows (the song's, or the lead's own), so it follows them. It is
-## played as the lead's lane (`SongPlayer.set_lane`): notes the engine plays
-## instead of the lead's own pattern while the lane is held, exact to the
-## sample, on the song's grid. Turning the crank holds the lane; stopping
-## lets go of it, and the lead's own pattern (whatever it had) plays again.
-## Nothing is written while it only turns.
+## hand), written as a `ChordPart` against the song's chords its CHORD
+## PROGRESSION part shows. It is played as the synthesizer's lane
+## (`SongPlayer.set_lane`): notes the engine plays instead of the track's
+## own pattern while the lane is held, exact to the sample, on the song's
+## grid. Turning the crank holds the lane; stopping lets go of it, and the
+## track's own pattern (whatever it had) plays again. Nothing is written
+## while it only turns.
 ##
-## REC (the song player's `recording`) keeps what is turned: every step the
-## crank plays while recording is written into the lead's chord part, a
-## beat at a time, over whatever was on those steps, the way a tape takes
-## what is played over it. After it, the lead plays it by itself, following
-## the chords, crank or not, and the drum turns with it.
+## REC (its synthesizer's own: `SongPlayer.arm`, lit on both) keeps what is
+## turned: every step the crank plays while recording is written into the
+## synthesizer's track, a beat at a time, as plain notes, over whatever was
+## on those steps, the way a tape takes what is played over it. After it,
+## the synthesizer plays them by itself, crank or not, and the drum turns
+## with them. A change of the chords afterwards leaves them as they are:
+## turn it again with REC to write over them on the new chords.
 ##
 ## The object is `CrankBody`, its drum `PinDrum`. See "As built by package G"
 ## in docs/specs/08-easy-instruments.md.
 
 const NAME: String = "crank"
-## The track it plays.
+## The track it plays when nothing is plugged in.
 const TRACK: StringName = &"lead"
 ## The SOUND buttons, and the game's sounds each offers, in order: pressing
 ## a button again goes on to the next of its sounds.
@@ -130,7 +134,14 @@ const PREVIEW_STEPS: int = 3
 ## How far over the drum's surface a press on it is looked for.
 const PIN_SHELL: float = 0.004
 
-var track: int = 0
+## What it is plugged into: the synthesizer it writes into, and what it last
+## sent there (the seam package E's cable plugs into).
+var plug: GearPlug
+## The track it plays, as an index into the song's tracks: its
+## synthesizer's.
+var track: int:
+	get:
+		return plug.track()
 var arp: CrankArp = CrankArp.new()
 var body: CrankBody
 var strip: GearProgression
@@ -185,7 +196,7 @@ func _init(plays: SongPlayer = null) -> void:
 	super(plays)
 	gear_name = NAME
 	reach = 1.7
-	track = music.song.track_index(TRACK)
+	plug = GearPlug.new(music, [TRACK])
 	var top: float = CrankBody.TOP
 	var near: float = CrankBody.BOX.z / 2.0
 	stand_at = Vector3(0.0, 0.0, near + 0.42)
@@ -201,6 +212,8 @@ func _init(plays: SongPlayer = null) -> void:
 	body = CrankBody.new(self)
 	add_child(body)
 	strip = GearProgression.new(track)
+	strip.low = CrankArp.LOW
+	strip.plug = plug
 	strip.attach(self, body, CrankBody.STRIP_AT)
 	var gate_dial: NumberDial = NumberDial.new(
 		"GATE", 0, 100, func() -> int: return roundi(arp.gate * 100.0), _set_gate
@@ -221,7 +234,7 @@ func _init(plays: SongPlayer = null) -> void:
 
 func _ready() -> void:
 	music.chords_changed.connect(_rebuild)
-	music.part_changed.connect(_on_part_changed)
+	plug.replugged.connect(_on_replugged)
 	music.song_loaded.connect(_on_song_loaded)
 	music.song_changed.connect(_on_song_changed)
 	music.step_started.connect(_on_step)
@@ -363,7 +376,7 @@ func _press(pressed: GearPart) -> void:
 		&"play":
 			music.set_playing(not music.playing)
 		&"record":
-			music.recording = not music.recording
+			_toggle_record()
 
 
 func _release(released: GearPart) -> void:
@@ -412,7 +425,7 @@ func _key(event: InputEvent) -> bool:
 		poke(body.play)
 		return true
 	if event.is_action_pressed(Controls.RECORD):
-		music.recording = not music.recording
+		_toggle_record()
 		poke(body.record)
 		return true
 	for action: StringName in [Controls.SOUND_PREV, Controls.SOUND_NEXT]:
@@ -570,11 +583,12 @@ func _steps_per_second() -> float:
 	return music.song.tempo / 60.0 * Song.STEPS_PER_BEAT * music.deck(&"speed")
 
 
-## Whether the drum shows the lead playing a recording of the crank (or
-## any part that follows the chords) by itself, turning with it: while
-## nobody is at the crank. At it, the drum shows what turning plays.
+## Whether the drum shows the synthesizer playing its own notes (a
+## recording of the crank, or anything written there) by itself, turning
+## with them: while nobody is at the crank. At it, the drum shows what
+## turning plays.
 func _plays_itself() -> bool:
-	return music.follows(track) and not turning and not focused
+	return not turning and not focused and not music.song.tracks[track].is_empty()
 
 
 ## Where the bar's first step is on the drum, for pins set by hand.
@@ -610,16 +624,14 @@ func _pin_under(screen: Vector2) -> void:
 # --- what it plays ---
 
 
-## Write the arpeggio again, for the chords it follows now, and hand it to
-## the song player as the lead's lane if it changed.
+## Write the arpeggio again, for the song's chords as they are now, and hand
+## it to the song player as the synthesizer's lane if it changed.
 func _rebuild() -> void:
 	if not is_inside_tree():
 		return
-	var follows: ChordPart = music.chord_part(track)
-	var chords: Progression = strip.chords()
-	_part = arp.part(follows, chords.size())
+	_part = arp.part(music.song.progression.size())
 	_lane = _part.render(music.song)
-	_lane_steps = _part.bars_over(_part.chords_in(music.song).size()) * Song.STEPS_PER_BAR
+	_lane_steps = _part.steps_in(music.song)
 	var sent: String = "%d %s" % [_lane_steps, ",".join(PackedStringArray(_lane.map(_note_key)))]
 	if sent != _lane_sent:
 		_lane_sent = sent
@@ -631,9 +643,11 @@ static func _note_key(note: Note) -> String:
 	return str(note.to_array())
 
 
-func _on_part_changed(changed: int) -> void:
-	if changed == track:
-		_rebuild()
+## Plugged into another synthesizer: the lane moves to its track.
+func _on_replugged() -> void:
+	strip.show_track(track)
+	_lane_sent = ""
+	_on_song_loaded()
 
 
 func _on_song_changed() -> void:
@@ -641,7 +655,6 @@ func _on_song_changed() -> void:
 
 
 func _on_song_loaded() -> void:
-	track = music.song.track_index(TRACK)
 	_loaded_patch = music.song.tracks[track].patch
 	_dressed = false
 	_pending.clear()
@@ -669,7 +682,7 @@ func _dress() -> void:
 ## played are kept, to be written a beat at a time. The step heard first
 ## after it started turning was read before it did, from the lead's own.
 func _on_step(step: int) -> void:
-	if not turning or not music.recording or not music.playing:
+	if not turning or not music.records(track) or not music.playing:
 		_last_step = step
 		return
 	_heard_turning += 1
@@ -686,32 +699,38 @@ func _on_step(step: int) -> void:
 		_write_take()
 
 
-## Write what was turned while recording into the lead's chord part: each
-## step taken is what the crank played there, over whatever was on it. The
-## part keeps what it followed; it takes the crank's register.
+## Write what was turned while recording into the synthesizer's track, as
+## plain notes: each step taken is what the crank played there (its lane's
+## notes), over whatever was on it. A track shorter than the lane is made as
+## long first, repeating what it had; a longer one keeps its length, and
+## the step goes where the song is in it.
 func _write_take() -> void:
 	if _pending.is_empty() or _part == null:
 		return
-	var kept: ChordPart = music.chord_part(track)
-	var take: ChordPart = ChordPart.new()
-	if kept != null and kept.following:
-		take = kept.copy()
-	elif kept != null:
-		take.source = kept.source
-		take.own = kept.own.copy() if kept.own != null else null
-	take.low = CrankArp.LOW
-	take.colour = Chord.PLAIN
-	take.bars = maxi(take.bars, _lane_steps / Song.STEPS_PER_BAR)
-	var loop: int = take.bars_over(take.chords_in(music.song).size()) * Song.STEPS_PER_BAR
-	var own: int = _part.bars * Song.STEPS_PER_BAR
+	var mine: Track = music.song.tracks[track]
+	var steps: int = _lane_steps if mine.is_empty() else maxi(mine.length, _lane_steps)
+	# The track's steps taken, each with the lane's step that goes there.
+	var taken: Dictionary[int, int] = {}
 	for song_step: int in _pending:
-		var at: int = song_step % loop
-		for hit: ChordPart.Hit in take.hits_at(at):
-			take.remove(at, hit.role)
-		for hit: ChordPart.Hit in _part.hits_at(song_step % own):
-			take.add(at, hit.role, hit.velocity, hit.length, hit.chance, hit.nudge, hit.repeat)
+		taken[song_step % steps] = song_step % _lane_steps
 	_pending.clear()
-	music.set_part(track, take)
+	var written: Array[Note] = []
+	for note: Note in mine.notes:
+		var at: int = note.step
+		while at < steps and note.step < mine.length:
+			if not taken.has(at):
+				written.append(note.moved_to(at))
+			at += mine.length
+	for at: int in taken:
+		for note: Note in _lane:
+			if note.step == taken[at]:
+				written.append(note.moved_to(at))
+	plug.send(written, steps)
+
+
+## REC: the synthesizer's own (`SongPlayer.arm`), on or off. Lit on both.
+func _toggle_record() -> void:
+	music.arm([track], not music.armed.has(track))
 
 
 # --- sounds ---
@@ -805,7 +824,7 @@ func _show() -> void:
 	body.play.light(Color(0.35, 1.0, 0.5), 1.2 if music.playing else 0.0)
 	var blink: bool = Time.get_ticks_msec() % 600 < 300
 	var rec_glow: float = 0.0
-	if music.recording:
+	if music.records(track):
 		rec_glow = 2.4 if turning else (1.4 if blink else 0.5)
 	body.record.light(Color(1.0, 0.16, 0.1), rec_glow)
 	body.drum.rows_lit = arp.rows()
@@ -819,18 +838,15 @@ func _show() -> void:
 	_write_card()
 
 
-## Hand the drum the notes it shows: what turning plays, or while the lead
-## plays a recording by itself, the lead's own notes.
+## Hand the drum the notes it shows: what turning plays, or while the
+## synthesizer plays its own by itself, those, each on the row of the song's
+## chord nearest it.
 func _lay_out_pins() -> void:
 	var notes: Array[Note] = _lane
-	var follows: ChordPart = _part
 	if _plays_itself():
 		notes = music.song.tracks[track].notes
-		follows = music.chord_part(track)
-	var chords: Progression = (
-		follows.chords_in(music.song) if follows != null else Progression.new()
-	)
-	var low: int = follows.low if follows != null else CrankArp.LOW
+	var chords: Progression = music.song.progression
+	var low: int = CrankArp.LOW
 	var shown: Array[Vector3] = []
 	for note: Note in notes:
 		var bar: int = note.step / Song.STEPS_PER_BAR
@@ -870,10 +886,15 @@ func _write_card() -> void:
 	var line: String = (
 		"%s  %s  %d OCT" % [CrankArp.SHAPES[arp.shape], CrankArp.RATES[arp.rate], arp.octaves]
 	)
+	match plug.state():
+		GearPlug.OLD_CHORDS:
+			line = "OLD CHORDS: REC AND TURN"
+		GearPlug.CHANGED:
+			line = "CHANGED ON %s" % plug.title()
 	if Time.get_ticks_msec() < _note_until:
 		line = _note_text
-	if music.recording:
+	if music.records(track):
 		line = "RECORDING" if turning else "REC: TURN TO RECORD"
 	if is_wiping():
-		line = "WIPE THE LEAD? AGAIN"
+		line = "WIPE %s? AGAIN" % plug.title()
 	body.card.text = line

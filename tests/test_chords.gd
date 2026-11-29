@@ -1,8 +1,8 @@
 extends TestCase
 ## The song's chords as data, without the engine: their names with the key's
 ## own letters, their notes, how they are voiced one after another, and a
-## part written as roles of the chords turned into notes (`Progression`,
-## `Chord`, `ChordPart`, `SongKey.spelled`).
+## part written as roles of the chords rendered into notes over them
+## (`Progression`, `Chord`, `ChordPart`, `SongKey.spelled`).
 
 
 func test_the_seven_chords_of_a_key_have_the_names_a_musician_writes() -> void:
@@ -103,7 +103,7 @@ func test_chords_are_voiced_moving_as_little_as_they_can() -> void:
 	)
 
 
-func test_a_part_written_as_roles_follows_the_chords() -> void:
+func test_a_part_written_as_roles_is_rendered_over_the_chords() -> void:
 	var song: Song = Song.new()
 	song.progression = Progression.new([1, 4, 0, 5])
 	var part: ChordPart = ChordPart.new()
@@ -116,15 +116,19 @@ func test_a_part_written_as_roles_follows_the_chords() -> void:
 		"over ii V I vi"
 	)
 	eq(part.bars_over(song.progression.size()), 4, "a one-bar groove over four chords is four bars")
+	eq(part.steps_in(song), 64, "64 steps")
 	song.key = SongKey.new(9, "minor")
 	eq(
 		_played(part.render(song)),
 		"0:B2 6:F3 16:E2 22:B2 32:A2 38:E3 48:F2 54:C3",
 		"the same part in A minor: its chords moved with the key"
 	)
-	part.source = ChordPart.OWN
-	part.own = Progression.new([0, 3])
-	eq(_played(part.render(song)), "0:A2 6:E3 16:D2 22:A2", "on its own chords")
+	song.progression = Progression.new([0, 3])
+	eq(_played(part.render(song)), "0:A2 6:E3 16:D2 22:A2", "over other chords")
+	var copy: ChordPart = part.copy()
+	check(copy.same_as(part), "a copy is the same")
+	copy.add(8, ChordPart.OCTAVE)
+	check(not copy.same_as(part), "and its own: a hit added to it is not added to the other")
 
 
 func test_notes_that_lead_into_the_next_chord() -> void:
@@ -169,27 +173,25 @@ func test_voices_of_a_chord_part_are_led_from_bar_to_bar() -> void:
 	eq(bass, [50, 43, 48, 45] as Array[int], "the root low under them: D3 G2 C3 A2")
 
 
-func test_a_progression_and_a_part_are_kept_in_the_song_file() -> void:
+func test_a_progression_is_kept_in_the_song_file() -> void:
 	var song: Song = Song.new()
 	song.key = SongKey.new(5, "major")
 	song.progression = Progression.new([3, 0, 4, 5])
 	var part: ChordPart = ChordPart.new()
 	part.colour = Chord.LUSH
-	part.source = ChordPart.OWN
-	part.own = Progression.new([1, 4])
 	part.add(0, ChordPart.ROOT, 110, 3)
 	part.add(6, ChordPart.FIFTH + ChordPart.OCTAVE, 90, 1, 80, -10, 2)
-	part.following = false
 	var bass: int = song.track_index(&"bass")
-	song.tracks[bass].chord_part = part
+	song.tracks[bass].rewrite(part.render(song))
+	song.set_track_length(bass, part.steps_in(song))
 	var text: String = song.to_json()
 	check(text.contains('"progression": [3,0,4,5]'), "the progression is in the file")
+	check(not text.contains('"part"'), "the notes are plain: no part")
 	var back: Song = Song.from_json(text)
 	check(back != null, "it reads back")
 	eq(back.warnings, PackedStringArray(), "without a complaint")
 	eq(Array(back.progression.chords), [3, 0, 4, 5], "with its chords")
-	check(back.tracks[bass].chord_part != null, "and the bass's part")
-	check(back.tracks[bass].chord_part.same_as(part), "as it was, every field")
+	eq(back.tracks[bass].notes.size(), 8, "and the bass's notes")
 	eq(back.to_json(), text, "and writes the same file again")
 	var old: Song = Song.load_file("res://tests/data/sections.json")
 	check(

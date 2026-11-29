@@ -1,34 +1,41 @@
 class_name ChordBar
 extends Instrument
 ## The Chord Bar: seven fat buttons, each a chord of the song's key, that
-## play the studio's keys. Press them in any order and it sounds like a
-## song. See "As built by package E" in docs/specs/08-easy-instruments.md.
+## play a synthesizer: since iteration 15's package B an input plugged into
+## one (`plug`: SYNTH 2, on the keys track, in the studio). Press them in
+## any order and it sounds like a song. See "As built by package E" in
+## docs/specs/08-easy-instruments.md, and "As built by package B" in
+## docs/specs/19-real-instruments-easy-inputs.md.
 ##
 ## A button struck plays its chord at once, voiced the way a keyboard player
 ## leads one chord into the next (`Chord.voiced`), the root low under it,
-## for as long as it is held (and a moment more). With REC on, what is
-## struck in a bar becomes that bar's chord: of the song's progression on
-## SONG (the laptop shows the same), of the Chord Bar's own on OWN; with the
-## loop stopped every chord struck is the next bar, from the first.
+## for as long as it is held (and a moment more). With REC on (the Chord
+## Bar's own), what is struck in a bar becomes that bar's chord of the
+## song's progression (the laptop shows the same), and that bar of the
+## synthesizer is written in the Chord Bar's rhythm on it: the progression
+## played in as an actual chord part. With the loop stopped every chord
+## struck is the next bar, from the first.
 ##
-## What the loop plays on the keys is the Chord Bar's part (`ChordPart`,
-## written through `music.set_part`, never note by note): its RHYTHM over
-## the chords it follows, in its COLOUR, as high as HIGH / LOW says, rolled
-## by the STRUM. Those four are its `style` (`ChordBarStyle`). Whatever the
-## chords become, on the laptop, on the CHORD PROGRESSION part or by REC,
-## the part plays them. Swiping the strip strums the chord in the hands, and
-## how fast it is swiped is how wide the part is strummed.
-##
-## If the keys were written by hand (the studio's keyboard), changing the
-## style keeps the hand's notes and only keeps the part, as the CHORD
-## PROGRESSION part shows (NOTES BY HAND, and FOLLOW to write it again):
-## nothing is lost without the player asking.
+## Its RHYTHM, COLOUR, HIGH / LOW and STRUM are its `style`
+## (`ChordBarStyle`): each of them changed writes the whole synthesizer's
+## track over again in that style (a `ChordPart` rendered over the song's
+## chords as they are, `GearPlug.send`), over whatever it had. The notes are
+## the synthesizer's from then on: voice them there, and nothing here fights
+## it; change the chords on the laptop and they stay; press a RHYTHM again
+## and it writes over them on the new chords. Swiping the strip strums the
+## chord in the hands, and how fast it is swiped is how wide it writes the
+## strum.
 ##
 ## The object and its lights are `ChordBarBody`, the screen
 ## `ChordBarScreen`. It plays its song player (`music`: the studio's).
 
+## It wrote the synthesizer's notes (anything of its style changed, PLAY on
+## empty keys, a chord recorded): the studio's laptop names the song's
+## chords in its colour.
+signal wrote
+
 const NAME: String = "chord_bar"
-## The track it plays.
+## The track it plays when nothing is plugged in.
 const PLAYS: StringName = &"keys"
 ## The kinds of part (see `ChordBarBody` for where they are).
 const CHORD: StringName = &"chord"
@@ -67,8 +74,8 @@ const SHOWN_FOR: int = 900
 ## While recording, a chord struck this late in a bar (of the way through
 ## it) is the next bar's: a press a little early still lands on the one.
 const LATE: float = 0.875
-## How long a note sounds that cannot be held (while the song player
-## records by hand, `music.recording`), in steps.
+## How long a note sounds that cannot be held (while its synthesizer's track
+## records by hand, `music.records`), in steps.
 const RING_STEPS: int = 8
 ## A swipe across the strip that would take this long to cross the chord's
 ## notes, or longer, strums as wide as the strum goes; a quicker one less,
@@ -79,11 +86,18 @@ const QUICKEST_SWIPE: float = 0.06
 const CHORD_KEYS: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7]
 const RHYTHM_KEYS: Array[Key] = [KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B]
 
-## The track it plays, as an index into the song's tracks.
-var track: int = 0
-## How it plays the chords.
+## What it is plugged into: the synthesizer it writes into, and what it last
+## sent there (the seam package E's cable plugs into).
+var plug: GearPlug
+## The track it plays, as an index into the song's tracks: its
+## synthesizer's.
+var track: int:
+	get:
+		return plug.track()
+## How it plays the chords: its own settings, kept from song to song.
 var style: ChordBarStyle = ChordBarStyle.new()
-## Whether REC is on: chords struck are written into the chords followed.
+## Whether REC is on: chords struck are written into the song's chords, and
+## that bar of the synthesizer in its rhythm.
 var recording: bool = false
 var body: ChordBarBody
 var screen: ChordBarScreen
@@ -115,7 +129,6 @@ var _swipe: Array[Array] = []
 ## Until when what the hands play rings once nothing holds it, in
 ## milliseconds.
 var _ring_until: int = 0
-var _writing: bool = false
 ## What is shown, worked out once a frame (`_look`).
 var _seen_frame: int = -1
 var _seen_chord: Chord = null
@@ -126,7 +139,7 @@ func _init(plays: SongPlayer = null) -> void:
 	super(plays)
 	gear_name = NAME
 	reach = 2.2
-	track = music.song.track_index(PLAYS)
+	plug = GearPlug.new(music, [PLAYS])
 	var top: float = ChordBarBody.TOP
 	var near: float = ChordBarBody.NEAR_Z
 	stand_at = Vector3(0.0, 0.0, near + 0.42)
@@ -149,6 +162,9 @@ func _init(plays: SongPlayer = null) -> void:
 	)
 	progression = GearProgression.new(track)
 	progression.colour = style.colour
+	progression.plug = plug
+	_keep_preview()
+	plug.replugged.connect(func() -> void: progression.show_track(track))
 	progression.attach(self, body.deck, ChordBarBody.PROGRESSION_AT, ChordBarBody.PROGRESSION_LEAN)
 	progression.scale = Vector3.ONE * ChordBarBody.PROGRESSION_SCALE
 	# Everything on the top lies flat on it: casting shadows under the lamp
@@ -164,7 +180,6 @@ func _init(plays: SongPlayer = null) -> void:
 
 func _ready() -> void:
 	music.song_loaded.connect(_on_song_loaded)
-	music.part_changed.connect(_on_part_changed)
 	music.song_changed.connect(_changed)
 	_read_style()
 
@@ -195,7 +210,7 @@ func hint() -> String:
 	)
 
 
-## The red button takes the keys away: their notes, and the part.
+## The red button takes the synthesizer's notes away.
 func wipes() -> Array[int]:
 	var mine: Array[int] = [track]
 	return mine
@@ -220,6 +235,8 @@ func lift(what: Variant = POINTER) -> void:
 	_changed()
 
 
+## Each of these changes its style and writes the synthesizer's track over
+## in it, on the song's chords as they are.
 func set_colour(chord_colour: StringName) -> void:
 	if not chord_colour in Chord.COLOURS:
 		return
@@ -236,11 +253,12 @@ func set_rhythm(index: int) -> void:
 
 func set_height(index: int) -> void:
 	style.height = clampi(index, 0, ChordBarStyle.HEIGHTS.size() - 1)
+	_keep_preview()
 	_write()
 	_changed_under_hand()
 
 
-## How wide the part is strummed (0 to `ChordBarStyle.MOST_STRUM`), and
+## How wide it writes the strum (0 to `ChordBarStyle.MOST_STRUM`), and
 ## which way.
 func set_strum(amount: int, up: bool) -> void:
 	style.strum = clampi(amount, 0, ChordBarStyle.MOST_STRUM)
@@ -264,30 +282,26 @@ func choose_sound(index: int) -> void:
 
 
 ## The chord being shown: the one in the hands for a moment after it is
-## struck, otherwise the one the loop plays now (or would play first), or
-## null if the keys are notes by hand.
+## struck, otherwise the song's chord the loop is on now (or the first), or
+## null while the synthesizer has no notes.
 func shown_chord() -> Chord:
 	_look()
 	return _seen_chord
 
 
 ## The notes being shown, as pitches, lowest first: the chord in the hands,
-## or the notes the keys play in the bar heard.
+## or the notes the synthesizer plays in the bar heard.
 func shown_pitches() -> PackedInt32Array:
 	_look()
 	return _seen_pitches
 
 
-## The degree of the chord the loop plays now, or -1 while it is stopped:
-## of the chords the keys' part follows, on the keys' own bar, or with no
-## part yet, of the song's chords on the song's bar.
+## The degree of the song's chord the loop is on now, or -1 while it is
+## stopped.
 func heard_degree() -> int:
 	if not music.playing:
 		return -1
-	var part: ChordPart = music.chord_part(track)
-	if part == null:
-		return music.song.progression.at(music.bar)
-	return part.chords_in(music.song).at(_bar_heard())
+	return music.song.progression.at(music.bar)
 
 
 ## Where a chord struck while stopped with REC on will go: the next bar.
@@ -316,7 +330,7 @@ func _press(pressed: GearPart) -> void:
 		SOUND:
 			choose_sound(pressed.index)
 		PLAY:
-			_ensure_part()
+			_ensure_notes()
 			music.set_playing(not music.playing)
 		RECORD:
 			_toggle_recording()
@@ -354,7 +368,7 @@ func _key(event: InputEvent) -> bool:
 		if key.pressed and not key.echo and _letter(code):
 			return true
 	if event.is_action_pressed(Controls.PLAY_TOGGLE):
-		_ensure_part()
+		_ensure_notes()
 		music.set_playing(not music.playing)
 		poke(part(String(PLAY)))
 		return true
@@ -482,12 +496,13 @@ func _play_pending() -> void:
 	_pending = later
 
 
-## One note from the hands. While the song player records by hand (the
-## studio keyboard's REC) it is a note that ends by itself, which is never
-## recorded: the keys are the Chord Bar's part, not notes by hand.
+## One note from the hands. While its synthesizer's track records by hand
+## (the synthesizer's REC) it is a note that ends by itself, which is never
+## recorded: what the Chord Bar writes is written by its own REC, in its
+## rhythm, not as it is slapped.
 func _note_on(pitch: int, velocity: int) -> void:
 	sounded[pitch] = Time.get_ticks_msec()
-	if music.recording:
+	if music.records(track):
 		music.preview_note(track, pitch, velocity, RING_STEPS)
 		return
 	if pitch in _sounding:
@@ -532,11 +547,8 @@ func _look() -> void:
 		_seen_pitches = hand_pitches.duplicate()
 		_seen_pitches.sort()
 		return
-	var part: ChordPart = music.chord_part(track)
-	_seen_chord = null
-	if part != null and part.following:
-		var degree: int = part.chords_in(music.song).at(_bar_heard())
-		_seen_chord = Chord.new(music.song.key, degree, part.colour)
+	var bar: int = music.bar if music.playing else 0
+	_seen_chord = Chord.new(music.song.key, music.song.progression.at(bar), style.colour)
 	var mine: Track = music.song.tracks[track]
 	var first: int = _bar_heard() * Song.STEPS_PER_BAR
 	_seen_pitches = PackedInt32Array()
@@ -571,15 +583,14 @@ func _bar_msec() -> float:
 # --- writing ---
 
 
-## REC: what is struck in a bar becomes that bar's chord, in the chords the
-## part follows. While the loop plays, the bar heard (or the next, struck
-## late), the chords as long as the loop first; while it is stopped, the
-## next bar from the first, one after another.
+## REC: what is struck in a bar becomes that bar's chord of the song's
+## progression, and that bar of the synthesizer is written over in the
+## Chord Bar's rhythm on it (every bar of its loop that plays that chord).
+## While the loop plays, the bar heard (or the next, struck late), the
+## chords as long as the loop first; while it is stopped, the next bar from
+## the first, one after another.
 func _record(degree: int) -> void:
-	_ensure_part()
-	var part: ChordPart = music.chord_part(track)
-	var own: bool = part != null and part.source == ChordPart.OWN and part.own != null
-	var chords: Progression = part.own if own else music.song.progression
+	var chords: Progression = music.song.progression
 	var bar: int = _next_bar
 	if music.playing:
 		var loop: int = music.song.length / Song.STEPS_PER_BAR
@@ -588,15 +599,8 @@ func _record(degree: int) -> void:
 		bar = posmod(music.bar + (1 if music.bar_phase >= LATE else 0), size)
 	else:
 		_next_bar = (_next_bar + 1) % Progression.MOST
-	var changed: Progression = chords.with_chord(bar, degree)
-	if own:
-		var mine: ChordPart = part.copy()
-		mine.own = changed
-		_writing = true
-		music.set_part(track, mine, mine.following)
-		_writing = false
-	else:
-		music.set_progression(changed)
+	music.set_progression(chords.with_chord(bar, degree))
+	_write_bar(bar)
 	recorded_bar = bar
 	recorded_at = Time.get_ticks_msec()
 
@@ -605,52 +609,69 @@ func _toggle_recording() -> void:
 	recording = not recording
 	if recording:
 		_next_bar = 0
-		_ensure_part()
+		_ensure_notes()
 
 
-## Write the Chord Bar's part on the keys, for its style, following what the
-## part there followed. If the keys are notes by hand the part is kept and
-## nothing is written: FOLLOW on the CHORD PROGRESSION part writes it.
+## Write the synthesizer's whole track over in the Chord Bar's style, on the
+## song's chords as they are.
 func _write() -> void:
-	var current: ChordPart = music.chord_part(track)
-	var follow: bool = music.song.tracks[track].is_empty()
-	if current != null:
-		follow = current.following or (current.hits.is_empty() and follow)
-	_writing = true
-	music.set_part(track, style.to_part(current), follow)
-	_writing = false
+	var part: ChordPart = style.to_part()
+	plug.send(part.render(music.song), part.steps_in(music.song))
+	wrote.emit()
 
 
-## The keys play the Chord Bar's part if they have nothing else: written the
-## first time anything but a chord button is worked (so that chords struck
-## alone over a loop are only heard).
-func _ensure_part() -> void:
-	var current: ChordPart = music.chord_part(track)
-	if current == null and music.song.tracks[track].is_empty():
+## Write one bar of the song's chords over in the synthesizer: every bar of
+## its loop that plays it (a loop longer than the chords plays each more
+## than once), in the Chord Bar's style, the rest of the loop kept. A loop
+## shorter than the chords is made as long, repeating what it had first.
+func _write_bar(chord_bar: int) -> void:
+	var part: ChordPart = style.to_part()
+	var written: Array[Note] = part.render(music.song)
+	var bars: int = part.bars_over(music.song.progression.size())
+	var steps: int = maxi(music.song.tracks[track].length, bars * Song.STEPS_PER_BAR)
+	var mine: PackedInt32Array = PackedInt32Array()
+	var notes: Array[Note] = []
+	for at: int in ceili(steps / float(Song.STEPS_PER_BAR)):
+		if at % music.song.progression.size() != chord_bar:
+			continue
+		mine.append(at)
+		var from: int = (at % bars) * Song.STEPS_PER_BAR
+		for note: Note in written:
+			if note.step >= from and note.step < from + Song.STEPS_PER_BAR:
+				notes.append(note.moved_to(note.step - from + at * Song.STEPS_PER_BAR))
+	plug.send(notes, steps, mine)
+	wrote.emit()
+
+
+## The synthesizer plays the Chord Bar's style if it has nothing else:
+## written the first time anything but a chord button is worked (PLAY, REC),
+## so that chords struck alone over a loop are only heard.
+func _ensure_notes() -> void:
+	if music.song.tracks[track].is_empty():
 		_write()
-	elif current != null and current.hits.is_empty():
-		_write()
 
 
-## The style of the part on the keys, as far as it can be told.
+## Its style as far as the synthesizer's notes tell it (their rhythm, colour
+## and strum: `ChordBarStyle.heard`); the rest as it was.
 func _read_style() -> void:
-	style = ChordBarStyle.read(music.chord_part(track), style)
+	style = ChordBarStyle.heard(music.song, track, style)
 	progression.colour = style.colour
 	body.lever.snap(Chord.COLOURS.find(style.colour))
 
 
+## Where a chord tapped on its CHORD PROGRESSION part is heard: as high as it
+## plays.
+func _keep_preview() -> void:
+	progression.low = style.root_low()
+	progression.voicing = style.span()
+
+
 func _on_song_loaded() -> void:
-	track = music.song.track_index(PLAYS)
 	_hush()
 	_down.clear()
 	hand = null
 	hand_pitches = PackedInt32Array()
 	_read_style()
-
-
-func _on_part_changed(changed: int) -> void:
-	if changed == track and not _writing:
-		_read_style()
 
 
 # --- the strip ---

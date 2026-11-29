@@ -178,8 +178,7 @@ func _light_pads(music: SongPlayer) -> void:
 	var held: int = -1
 	if _bar.hand != null and not music.playing:
 		held = _bar.hand.degree
-	var part: ChordPart = music.chord_part(_bar.track)
-	var chords: Progression = part.chords_in(music.song) if part != null else music.song.progression
+	var chords: Progression = music.song.progression
 	for index: int in pads.size():
 		var pad: ChordBarPad = pads[index]
 		var glow: float = RESTING + (0.2 if pad.hovered else 0.0)

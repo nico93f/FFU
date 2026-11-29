@@ -1,8 +1,8 @@
 extends Node
 ## Dev-only: writes songs of what the Crank plays, for `tools/render.sh` to
 ## render and an agent to read: the shipped lo-fi and house songs' drums
-## and sound, a bass and held chords following a progression, and on the
-## lead the Crank's arpeggio, as REC writes it (its `ChordPart`), in several
+## and sound, a bass and held chords over a progression, and on the lead
+## the Crank's arpeggio, as REC writes it (its `ChordPart`'s notes), in several
 ## shapes, rates and sounds. Into `res://.shots/crank/`, one file each, and
 ## then it quits.
 ##
@@ -38,7 +38,7 @@ func _ready() -> void:
 		arp.rate = take[3]
 		arp.octaves = take[4]
 		arp.gate = take[5] / 100.0
-		var part: ChordPart = arp.part(null, song.progression.size())
+		var part: ChordPart = arp.part(song.progression.size())
 		_follow(song, &"lead", part, take[6])
 		var path: String = "%s/%s-%s.json" % [OUT, take[0], take[1]]
 		song.name = "Crank, %s %s" % [take[0], take[1]]
@@ -75,7 +75,6 @@ func _follow(song: Song, id: StringName, part: ChordPart, sound: String) -> void
 		for param: String in patch.params:
 			track.params[param] = patch.params[param]
 		track.patch = patch.name
-	track.chord_part = part.copy()
 	track.rewrite(part.render(song))
 	song.set_track_length(index, part.bars_over(song.progression.size()) * Song.STEPS_PER_BAR)
 	song.update_length()

@@ -1,36 +1,47 @@
 class_name Lug
 extends Instrument
 ## The Lug: a bass box with one big knob and eight pads that always fit the
-## chord. It plays the bass track of the song player it was made with (the
-## studio's), and everything it writes follows the chords (a `ChordPart`,
-## written through `SongPlayer.set_part`): the song's progression, from the
-## laptop, or chords of its own, on its CHORD PROGRESSION part.
+## chord. Since iteration 15's package B it is an input plugged into a
+## synthesizer (`plug`: SYNTH 1, on the bass track, in the studio): what it
+## plays is written there as plain notes, over what is there, and is the
+## synthesizer's from then on. Change the notes on SYNTH 1 and nothing here
+## fights it; change the chords and the notes stay; press a GROOVE again and
+## it writes over them on the chords as they are.
 ##
 ## - THE KNOB, the size of a dinner plate: from SUB through ROUND, PLUCK and
-##   RUBBER to GROWL, about fifteen of the engine's knobs at once along one
-##   path that sounds good everywhere (`LugPath`). Dragged (up or right is
-##   towards GROWL), the wheel, or `[` and `]`. A hand closes round it and
-##   its arm winds up as it turns (`LugHands`).
+##   RUBBER to GROWL, about fifteen of the synthesizer's knobs at once along
+##   one path that sounds good everywhere, every point as loud (`LugPath`).
+##   Dragged (up or right is towards GROWL), the wheel, or `[` and `]`. A
+##   hand closes round it and its arm winds up as it turns (`LugHands`). It
+##   never moves the synthesizer's level, but when it first puts its sound
+##   on a synthesizer that had another (as a sound chosen there would).
 ## - GROOVE (1 to 4): HOLD, BOUNCE, WALK, OFFBEAT: a bar written for you
-##   from the chords (`LugGrooves`), played on each chord of the loop.
+##   over the song's chords (`LugGrooves`), played on each chord of the loop,
+##   written over the synthesizer's notes (and its sound, if it had none of
+##   the knob's).
 ## - Eight note pads (A to K): the chord's notes from low to high, the root
 ##   (HOME) brightest, and two that lead into the next chord. A tap plays the
-##   pad's note over the chord heard now. With REC on and the loop running,
-##   it is written into the bass on the nearest step, in place of what was
-##   there (keeping its length): tap pads over a groove to change its notes,
-##   or over nothing to write a line of your own.
+##   pad's note over the chord heard now. With the synthesizer's REC on (the
+##   Lug's REC is the same switch) and the loop running, it is written into
+##   the synthesizer's track on the nearest step, in place of what was there
+##   (keeping its length): tap pads over a groove to change its notes, or
+##   over nothing to write a line of your own.
 ## - PUMP (P): the bass ducks under the kick (the engine's duck); the whole
 ##   box bounces a little on the kick while it is on.
-## - OCTAVE (Z X): the bass's register, an octave down or up.
-## - PLAY (Space), REC (R): the studio's, as on every instrument.
-## - The red button (0, twice): the bass goes, and the groove with it.
+## - OCTAVE (Z X): the register it writes in, an octave down or up: its
+##   groove is written again there.
+## - PLAY (Space): the studio's. REC (R): its synthesizer's own.
+## - The red button (0, twice): the synthesizer's notes go.
 ##
-## What the Lug shows it reads from the song player: the knob is read back
-## from the bass's sound when a song is loaded, the groove and the octave from
-## the bass's part. It keeps only what is on its way (a pad recorded, waiting
-## for its step to be heard).
+## What the Lug shows it reads from the song player: the knob from the
+## synthesizer's sound, the groove from its notes (which of the grooves they
+## are, over the chords as they are), and from its plug whether what it
+## wrote is still there and over which chords. It keeps its own settings
+## (the groove last pressed, the octave) and what is on its way (a pad
+## recorded, waiting for its step to be heard).
 ##
-## Docs: "As built by package F" in docs/specs/08-easy-instruments.md.
+## Docs: "As built by package F" in docs/specs/08-easy-instruments.md, and
+## "As built by package B" in docs/specs/19-real-instruments-easy-inputs.md.
 
 const NAME: String = "lug"
 ## The kinds of part: see `LugBody` for where they are.
@@ -53,13 +64,22 @@ const PAD_KEYS: Array[Key] = [KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, K
 ## How long a tapped pad sounds, in steps.
 const TAP_STEPS: int = 2
 
-## The bass track, as an index into the song's tracks.
-var track: int = 0
+## What it is plugged into: the synthesizer it writes into, and what it last
+## sent there (the seam package E's cable plugs into).
+var plug: GearPlug
+## The track it writes, as an index into the song's tracks: its
+## synthesizer's.
+var track: int:
+	get:
+		return plug.track()
 ## Where the knob stands, 0 (SUB) to 1 (GROWL).
 var knob: float = LugPath.HOME
-## The octave the bass is written in, -1 to 1, from where the key puts it
+## The octave it writes the bass in, -1 to 1, from where the key puts it
 ## (`LugGrooves.low_for`).
 var octave: int = 0
+## The groove last pressed (`LugGrooves.HOLD`...), or -1: what OCTAVE writes
+## again.
+var chosen: int = -1
 ## When the knob was last turned (`Time.get_ticks_msec`), for the screen.
 var knob_turned_at: int = -100000
 var body: LugBody
@@ -70,12 +90,13 @@ var strip: GearProgression
 ## Pads recorded and waiting for their step to be heard before they are
 ## written: each `[step, pad, the track's step when it was pressed]`.
 var _waiting: Array[Vector3i] = []
-## Whether the bass's sound is the knob's, and which groove it plays, as last
-## worked out, and whether they have to be worked out again: they are asked
-## every frame, and change only with the song.
+## Whether the synthesizer's sound is the knob's, and which groove its notes
+## are (and in which octave), as last worked out, and whether they have to
+## be worked out again: they are asked every frame, and change only with
+## the song.
 var _mine: bool = false
 var _mine_stale: bool = true
-var _groove: int = -1
+var _groove: Vector2i = Vector2i(-1, 0)
 var _groove_stale: bool = true
 
 
@@ -83,7 +104,7 @@ func _init(plays: SongPlayer = null) -> void:
 	super(plays)
 	gear_name = NAME
 	reach = 2.4
-	track = music.song.track_index(&"bass")
+	plug = GearPlug.new(music, [&"bass"])
 	screen = LugScreen.new(self)
 	body = LugBody.new(self, screen)
 	add_child(body)
@@ -102,18 +123,20 @@ func _init(plays: SongPlayer = null) -> void:
 	hands.visible = false
 	add_child(hands)
 	strip = GearProgression.new(track)
+	strip.roots_only = true
+	strip.plug = plug
 	strip.attach(
 		self, body.face, Vector3(LugBody.STRIP_AT.x, 0.0, LugBody.STRIP_AT.y), LugBody.STRIP_LEAN
 	)
 	body.flat_shadows()
+	plug.replugged.connect(_on_replugged)
 
 
 func _ready() -> void:
 	music.song_loaded.connect(_read_song)
 	music.step_started.connect(_on_step)
 	music.chords_changed.connect(_keep_register)
-	music.song_changed.connect(func() -> void: _mine_stale = true)
-	music.part_changed.connect(func(_changed: int) -> void: _groove_stale = true)
+	music.song_changed.connect(_on_song_changed)
 	_read_song()
 
 
@@ -133,48 +156,53 @@ func hint() -> String:
 	)
 
 
-## The red button takes the bass away, and the groove with it.
+## The red button takes the synthesizer's notes away.
 func wipes() -> Array[int]:
 	return [track]
 
 
 ## Turn the knob by a part of its whole way (towards GROWL for a positive
-## number): the bass gets the sound at that point of the path at once.
+## number): the synthesizer gets the sound at that point of the path at once.
 func turn_knob(by: float) -> void:
 	set_knob(knob + by)
 
 
-## Put the knob at a point of its path, 0 (SUB) to 1 (GROWL).
+## Put the knob at a point of its path, 0 (SUB) to 1 (GROWL). A synthesizer
+## that had another sound takes the Lug's level with it, as it would a sound
+## chosen there; one that has the knob's keeps the level it has.
 func set_knob(at: float) -> void:
 	knob = clampf(at, 0.0, 1.0)
 	knob_turned_at = Time.get_ticks_msec()
-	_sound()
+	_sound(not sound_is_mine() or LugPath.is_old(_sound_params()))
 	_mine = true
 	_mine_stale = false
 
 
-## Write a groove (`LugGrooves.HOLD`...) on the bass, over the chords it
-## follows: the bar written for you. It follows them from then on, the
-## pads' changes and any hand edits dropped. A bass that had no sound of the
-## knob's gets the knob's.
+## Write a groove (`LugGrooves.HOLD`...) into the synthesizer, over the
+## song's chords as they are: the bar written for you, on each chord, over
+## whatever it had (hand edits, pads recorded, another groove). A
+## synthesizer that had no sound of the knob's gets the knob's.
 func choose_groove(groove_index: int) -> void:
-	var made: ChordPart = LugGrooves.write(groove_index, music.chord_part(track))
-	made.low = register_low()
-	if not sound_is_mine():
-		_sound()
-	music.set_part(track, made)
+	chosen = clampi(groove_index, 0, LugGrooves.NAMES.size() - 1)
+	if not sound_is_mine() or LugPath.is_old(_sound_params()):
+		_sound(true)
+	var made: ChordPart = LugGrooves.write(chosen, null, register_low())
+	plug.send(made.render(music.song), made.steps_in(music.song))
 	_waiting.clear()
+	_groove_stale = true
 
 
-## The bass an octave down or up, within `LugGrooves.LOWEST_OCTAVE` to
-## `HIGHEST_OCTAVE`. Its part is written again there (if it follows).
+## The register an octave down or up, within `LugGrooves.LOWEST_OCTAVE` to
+## `HIGHEST_OCTAVE`: the groove the synthesizer plays (or the one last
+## pressed) is written again there, over what it has.
 func shift_octave(by: int) -> void:
 	octave = clampi(octave + by, LugGrooves.LOWEST_OCTAVE, LugGrooves.HIGHEST_OCTAVE)
-	var part: ChordPart = music.chord_part(track)
-	if part != null:
-		var moved: ChordPart = part.copy()
-		moved.low = register_low()
-		music.set_part(track, moved, part.following)
+	_keep_register()
+	var again: int = groove()
+	if again < 0 and not music.song.tracks[track].is_empty():
+		again = chosen
+	if again >= 0:
+		choose_groove(again)
 	if not music.playing:
 		music.preview_note(track, pad_pitch(0, 0), LugGrooves.TAP_VELOCITY, TAP_STEPS)
 
@@ -188,21 +216,21 @@ func pump_on() -> bool:
 	return music.get_param("duck", track) > 0.01
 
 
-## Which groove the bass plays as written, or -1 (none, or changed).
+## Which groove the synthesizer's notes are, over the song's chords as they
+## are (in any of the octaves), or -1: none of them, or changed. While what
+## the Lug wrote is still there over chords that have changed since, the
+## groove it wrote.
 func groove() -> int:
 	if _groove_stale:
-		_groove = LugGrooves.which(music.chord_part(track))
+		_groove = LugGrooves.heard(music.song, track)
 		_groove_stale = false
-	return _groove
+	if _groove.x < 0 and plug.state() == GearPlug.OLD_CHORDS:
+		return chosen
+	return _groove.x
 
 
-## Whether the bass's notes are what its part writes, following the chords.
-func follows() -> bool:
-	return music.follows(track)
-
-
-## Whether the bass's sound is a point of the knob's path (and not a sound
-## chosen on the keyboard since).
+## Whether the synthesizer's sound is a point of the knob's path (and not a
+## sound chosen on it since, or a knob of it turned).
 func sound_is_mine() -> bool:
 	if _mine_stale:
 		_mine = LugPath.is_mine(music.song.tracks[track].patch, _sound_params())
@@ -210,15 +238,11 @@ func sound_is_mine() -> bool:
 	return _mine
 
 
-## The chords the bass follows: its own on OWN, the song's otherwise.
-func chords() -> Progression:
-	return strip.chords()
-
-
-## The chord being heard now on the chords the bass follows (the first
-## while the loop is stopped).
+## The chord of the song being heard now (the first while the loop is
+## stopped): what it writes over.
 func chord_now() -> Chord:
-	return Chord.new(music.song.key, chords().at(music.bar if music.playing else 0))
+	var bar: int = music.bar if music.playing else 0
+	return Chord.new(music.song.key, music.song.progression.at(bar))
 
 
 ## The bottom of the bass's register: where its roots are put, from the
@@ -230,7 +254,7 @@ func register_low() -> int:
 ## The pitch a pad plays over a bar's chord (a bar of the bass's own loop),
 ## the bar after it coming next.
 func pad_pitch(pad: int, at_bar: int) -> int:
-	var shown: Progression = chords()
+	var shown: Progression = music.song.progression
 	var chord: Chord = Chord.new(music.song.key, shown.at(at_bar))
 	var next: Chord = Chord.new(music.song.key, shown.at(at_bar + 1))
 	var part: ChordPart = ChordPart.new()
@@ -247,35 +271,33 @@ func pad_name(pad: int) -> String:
 	return spelled if word.is_empty() else "%s %s" % [spelled, word]
 
 
-## The pads whose notes the bass plays on the step being heard: they flash.
+## The pads whose notes the synthesizer plays on the step being heard: they
+## flash. Whoever wrote the notes: a pad is lit for a note that is its
+## pitch over that bar's chord.
 func pads_heard() -> Array[int]:
 	var found: Array[int] = []
-	var part: ChordPart = music.chord_part(track)
-	if part == null or not part.following or not music.playing:
+	if not music.playing:
 		return found
-	var at: int = music.track_step(track) % (part.bars * Song.STEPS_PER_BAR)
-	for hit: ChordPart.Hit in part.hits_at(at):
-		var pad: int = LugGrooves.PADS.find(hit.role)
-		if pad >= 0:
-			found.append(pad)
+	var at: int = music.track_step(track)
+	var notes: Array[Note] = music.song.tracks[track].notes_at(at)
+	for note: Note in notes:
+		for pad: int in LugGrooves.PADS.size():
+			if pad_pitch(pad, at / Song.STEPS_PER_BAR) == note.pitch and not pad in found:
+				found.append(pad)
 	return found
 
 
 ## A pad is struck: its note sounds over the chord of the step it belongs
-## on; with REC on and the loop running it is written there, once that step
-## has been heard.
+## on; with the synthesizer's REC on and the loop running it is written
+## there, once that step has been heard.
 func play_pad(pad: int) -> void:
 	var at: int = music.nearest_step(track)
 	var bar: int = at / Song.STEPS_PER_BAR if at >= 0 else (music.bar if music.playing else 0)
 	var length: int = TAP_STEPS
-	if music.recording and at >= 0 and _can_record():
-		var part: ChordPart = music.chord_part(track)
-		if part != null:
-			var on_step: Array[ChordPart.Hit] = (
-				LugGrooves.unrolled(part, part.bars_over(chords().size())).hits_at(at)
-			)
-			if not on_step.is_empty():
-				length = on_step[0].length
+	if music.records(track) and at >= 0:
+		var on_step: Array[Note] = music.song.tracks[track].notes_at(at)
+		if not on_step.is_empty():
+			length = on_step[0].length
 		_waiting.append(Vector3i(at, pad, music.track_step(track)))
 		if music.track_step(track) == at:
 			_write_waiting(true)
@@ -298,7 +320,7 @@ func _press(pressed: GearPart) -> void:
 		PLAY:
 			music.set_playing(not music.playing)
 		RECORD:
-			music.recording = not music.recording
+			_toggle_record()
 	var button: GearButton = pressed as GearButton
 	if button != null and pressed.kind == OCTAVE:
 		button.flash(0.6)
@@ -334,7 +356,7 @@ func _key(event: InputEvent) -> bool:
 			return true
 	var actions: Dictionary[StringName, Callable] = {
 		Controls.PLAY_TOGGLE: func() -> void: music.set_playing(not music.playing),
-		Controls.RECORD: func() -> void: music.recording = not music.recording,
+		Controls.RECORD: _toggle_record,
 		Controls.OCTAVE_DOWN: shift_octave.bind(-1),
 		Controls.OCTAVE_UP: shift_octave.bind(1),
 		Controls.SOUND_PREV: turn_knob.bind(-KEY_TRAVEL),
@@ -377,13 +399,9 @@ func _pad_key(key: InputEventKey) -> bool:
 	return true
 
 
-## Whether the pads may write into the bass: unless its notes were written
-## by hand (then a GROOVE, or FOLLOW on the part, is the player's way back).
-func _can_record() -> bool:
-	var part: ChordPart = music.chord_part(track)
-	if part != null:
-		return part.following
-	return music.song.tracks[track].is_empty()
+## REC: the synthesizer's own (`SongPlayer.arm`), on or off. Lit on both.
+func _toggle_record() -> void:
+	music.arm([track], not music.armed.has(track))
 
 
 ## A step was heard: the pads waiting for it are written.
@@ -395,30 +413,42 @@ func _on_step(_step: int) -> void:
 ## Write the recorded pads whose step has been heard: the bass is on their
 ## step now, or (`heard_now` false: a step has just begun) it has moved on
 ## from the step it was on when they were struck, in case a step went by
-## unseen.
+## unseen. Each goes in place of every note that starts on its step, as long
+## and as hard as the first of them was (or a short tap on a step that had
+## none), whoever wrote them.
 func _write_waiting(heard_now: bool) -> void:
 	var at: int = music.track_step(track)
 	var still: Array[Vector3i] = []
-	var part: ChordPart = music.chord_part(track)
+	var wrote: bool = false
 	for waiting: Vector3i in _waiting:
 		var due: bool = at == waiting.x or (not heard_now and at != waiting.z)
 		if not due or not music.playing:
 			still.append(waiting)
 			continue
-		if not _can_record():
+		if not music.records(track) or waiting.x >= music.song.tracks[track].length:
 			continue
-		if part == null:
-			part = ChordPart.new()
-			part.low = register_low()
-		part = LugGrooves.record(part, waiting.x, waiting.y, chords().size())
-		music.set_part(track, part)
+		var step: int = waiting.x
+		var was: Array[Note] = music.song.tracks[track].notes_at(step)
+		var velocity: int = was[0].velocity if not was.is_empty() else LugGrooves.TAP_VELOCITY
+		var length: int = was[0].length if not was.is_empty() else LugGrooves.TAP_LENGTH
+		for note: Note in was:
+			music.remove_note(track, step, note.pitch)
+		music.put_note(
+			track, step, pad_pitch(waiting.y, step / Song.STEPS_PER_BAR), velocity, length
+		)
+		wrote = true
 	_waiting = still
+	if wrote:
+		plug.sent()
 
 
-## The bass's sound from the knob: only the engine's knobs that changed, and
-## the sound's name.
-func _sound() -> void:
+## The synthesizer's sound from the knob: only the knobs that changed, and
+## the sound's name; with `with_level` its level too (`LugPath.LEVEL`), as a
+## sound chosen there would bring it.
+func _sound(with_level: bool = false) -> void:
 	var wanted: Patch = LugPath.patch(knob)
+	if with_level:
+		wanted.params["level"] = LugPath.level()
 	var changed: Patch = Patch.new()
 	changed.name = wanted.name
 	changed.kind = wanted.kind
@@ -438,25 +468,35 @@ func _sound_params() -> Dictionary[String, float]:
 	return params
 
 
-## A song was loaded: the knob where the bass's sound is on its path, the
-## octave the bass's part is in.
+## A song was loaded, or another synthesizer plugged in: the knob where its
+## sound is on the path, the groove and the octave its notes are in, if
+## they are one of the grooves.
 func _read_song() -> void:
-	track = music.song.track_index(&"bass")
 	_waiting.clear()
 	_mine_stale = true
 	_groove_stale = true
 	if sound_is_mine():
 		knob = LugPath.nearest(_sound_params())
-	var part: ChordPart = music.chord_part(track)
-	if part != null:
-		octave = LugGrooves.octave_of(part, music.song.key)
+	groove()
+	chosen = _groove.x
+	if _groove.x >= 0:
+		octave = _groove.y
+	_keep_register()
 
 
-## The key changed: the bass's register goes with it, so that the new key's
-## home chord still has the lowest root.
+func _on_replugged() -> void:
+	strip.show_track(track)
+	_read_song()
+
+
+func _on_song_changed() -> void:
+	_mine_stale = true
+	_groove_stale = true
+
+
+## The chords or the key changed: the register it writes in goes with the
+## key, so that the new key's home chord still has the lowest root. Nothing
+## is written: the synthesizer's notes stay as they are.
 func _keep_register() -> void:
-	var part: ChordPart = music.chord_part(track)
-	if part != null and part.low != register_low():
-		var moved: ChordPart = part.copy()
-		moved.low = register_low()
-		music.set_part(track, moved, part.following)
+	_groove_stale = true
+	strip.low = register_low()

@@ -7,6 +7,8 @@ Loaded when you work under `src/gear/lug/`, after `src/gear/CLAUDE.md`.
 From iteration 6, easy instruments in the studio (`docs/specs/08-easy-instruments.md`):
 Package F built **the Lug** (`src/gear/lug/`, `studio.lug`, at `LUG_AT`): the studio's bass, one dinner-plate knob along a path through the synth's knobs (`LugPath`: SUB, ROUND, PLUCK, RUBBER, GROWL), four grooves written over the chords, eight pads that are the chord's notes and record over a groove, PUMP, OCTAVE, a hand that closes round the knob as its arm winds up. See "As built by package F" there.
 
+Since iteration 15's package B (`docs/specs/19-real-instruments-easy-inputs.md`) it is an input plugged into SYNTH 1 (`lug.plug`): a GROOVE (or OCTAVE) writes plain notes over SYNTH 1's track, the pads with SYNTH 1's REC write over a step of it, and nothing here keeps them (`groove()` is read from the notes, `LugGrooves.heard`); its screen says OLD CHORDS: PRESS A GROOVE or CHANGED ON SYNTH 1 (`screen.status()`). Its knob no longer sets the level (below). See "As built by package B" there.
+
 ## Layout
 
 - `gear/lug/` is the Lug (iteration 6, F): `Lug` (what its parts do), `LugBody`, `LugKnob` (the big knob, a `GearPart` the Lug turns itself), `LugPath` (the knob's path through the synth's knobs: a helping wheel), `LugGrooves` (the grooves and the pads as roles of the chord, the key's register, recording into a part), `LugHands` (a `GearHands` whose hand closes round the knob and whose arm winds up), `LugScreen`.
@@ -17,10 +19,11 @@ Package F built **the Lug** (`src/gear/lug/`, `studio.lug`, at `LUG_AT`): the st
 
 ## Gotchas
 
-- The Lug's knob sets the bass's whole sound, its `level` included, as a patch called "Lug, <word>" (only the knobs that changed are sent). It reads its place back from the bass's sound when a song is loaded (`LugPath.nearest`); a sound chosen elsewhere dims its ring until it is turned. A change to `LugPath` changes the sound of every song made with it: render points along the path again and compare (the numbers are in the spec).
-- The Lug writes only through `set_part`. Its pads record (with the studio's REC) by changing the bass's part, made as long as the track first, so that one bar changes; they write nothing over notes written by hand, and a GROOVE press writes over them (the player's choice). The bass's register comes from the key (`LugGrooves.low_for`) and moves when the key changes.
+- The Lug's knob sets its synthesizer's whole sound but its `level`, as a patch called "Lug, <word>" (only the knobs that changed are sent). Since iteration 15's package B every point of the path is as loud through the two oscillators' levels (`LugPath.loudness`, from SUB, the loudest), not the track's level: so the level is the synthesizer's (the mix's), and a turn leaves it as it is. The Lug's sound going onto a synthesizer that had another sound (or a Lug sound saved before package B, `LugPath.is_old`) brings the Lug's level with it (`LugPath.level()`, SUB's old level), as a sound chosen there would: at it every point sounds as it did when the path set the level. A test reads the level after a turn expecting that, not the point's old `LEVEL_DB`.
+- It reads its place back from the synthesizer's sound when a song is loaded (`LugPath.nearest`, the oscillators compared as a pair whatever they are scaled by together, `osc_scale`, so a sound saved before package B is still its point); a sound chosen elsewhere dims its ring until it is turned. A change to `LugPath` changes the sound of every song made with it: render points along the path again and compare (the numbers are in the spec).
+- The Lug writes its synthesizer's notes (`plug.send`, `put_note` for a pad) and keeps nothing: a GROOVE writes the whole track over, its sound too if it had none of the knob's; OCTAVE writes the groove again an octave away (the one the notes are, or the last pressed: `chosen`); the pads, with the synthesizer's REC (`music.arm`), write over every note on their step, hand notes too, as long and as hard as the first was. `groove()` is which groove the notes are over the chords as they are (`LugGrooves.heard`), or, while the plug says `OLD_CHORDS`, the one it wrote. The register comes from the key (`LugGrooves.low_for`) and moves for the next write when the key changes; nothing already written moves.
 
 ## Elsewhere
 
-- A track that follows chords, and `set_part`: `src/music/CLAUDE.md`.
+- Writing notes over a track (`write_notes`), and why nothing follows the chords: `src/music/CLAUDE.md`. The plug (`GearPlug`): `src/gear/CLAUDE.md`.
 - The studio's back row it stands in: `src/studio/CLAUDE.md`.

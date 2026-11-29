@@ -24,7 +24,12 @@ extends RefCounted
 ## the drum machine, a beat came from elsewhere, or a song was loaded. So
 ## the pot and the drum machine are always a pair: whatever the pot makes,
 ## the drum machine shows; whatever the drum machine changes, the pot shows
-## as the beat's own, until BUSY is turned and the pot writes again.
+## as the beat's own, until BUSY is turned and the pot writes again, over
+## what it is pointed at: every blob's drums, or the held blob's alone.
+##
+## The drums are those of the drum machine the pot is plugged into (`plug`,
+## iteration 15's package B: the studio's; package E's cable another), each
+## blob's known by what it is in its set (`Track.part_id`).
 
 ## Something of the pot's has been heard taking over (or, NOW, has been
 ## written): `blobs` has a bit for each blob whose notes it brought.
@@ -38,6 +43,8 @@ const ALL: int = (1 << BLOBS) - 1
 
 ## The song it writes into.
 var music: SongPlayer
+## What it is plugged into: the drum machine whose eight drums it writes.
+var plug: GearPlug
 ## The styles there are, and the one BUSY turns through.
 var books: Array[GrooveBook] = []
 var style: int = 0
@@ -79,8 +86,10 @@ var _tracks: Array[Array] = []
 var _stale: bool = true
 
 
-func _init(plays: SongPlayer) -> void:
+func _init(plays: SongPlayer, into: GearPlug) -> void:
 	music = plays
+	plug = into
+	plug.replugged.connect(_on_replugged)
 	books = GrooveBook.library()
 	if not books.is_empty():
 		feel = books[0].default_feel
@@ -190,19 +199,24 @@ func bring_in(blob: int) -> void:
 # --- what the drums play ---
 
 
-## The drum tracks a blob plays, as indices into the song's tracks.
-## Every song has the engine's tracks in the engine's order, so this is
-## worked out once.
+## The drum tracks a blob plays, as indices into the song's tracks: the
+## plugged drum machine's that are its drums. Every song has the engine's
+## tracks in the engine's order, so this is worked out once a plug.
 func tracks_of(blob: int) -> Array[int]:
 	if _tracks.is_empty():
+		var drums: Array[int] = plug.tracks()
 		for each: int in BLOBS:
 			var found: Array[int] = []
-			for drum: StringName in GrooveBook.BLOBS[each]:
-				var index: int = music.song.track_index(drum)
-				if index >= 0:
+			for index: int in drums:
+				if music.song.tracks[index].part_id in GrooveBook.BLOBS[each]:
 					found.append(index)
 			_tracks.append(found)
 	return _tracks[blob]
+
+
+## Every drum it writes: the plugged drum machine's eight.
+func drums() -> Array[int]:
+	return plug.tracks()
 
 
 ## What a blob's drums play now: a BUSY of 1 to 5, `EMPTY` or `OWN`.
@@ -285,7 +299,7 @@ func _send() -> void:
 		settings.append(SongPlayer.KIT_LABEL)
 	if _tempo_due > 0.0:
 		settings.append("tempo")
-	var id: int = music.hand_over(source, music.song.drum_tracks(), SongPlayer.NEXT_BAR, settings)
+	var id: int = music.hand_over(source, drums(), SongPlayer.NEXT_BAR, settings)
 	if id < 0:
 		# A drum is on its way in someone else's handover: try again when
 		# that has landed.
@@ -305,27 +319,25 @@ func _send() -> void:
 ## with the grooves, the feel, the kit and the tempo that are due.
 func _staged() -> Song:
 	var source: Song = music.song.copy()
-	var drums: Array[int] = source.drum_tracks()
+	var every: Array[int] = drums()
 	var written: GrooveBook = book()
 	if not _kit_due.is_empty():
-		_put_kit(source, drums, Kit.find(_kit_due))
-	var steps: int = _groove_steps(source)
+		_put_kit(source, every, Kit.find(_kit_due))
+	var steps: int = _groove_steps(source, every)
 	for blob: int in BLOBS:
 		if _notes_due & (1 << blob) == 0 or written == null:
 			continue
-		for drum: StringName in GrooveBook.BLOBS[blob]:
-			var target: Track = source.track(drum)
-			if target == null:
-				continue
+		for index: int in tracks_of(blob):
+			var target: Track = source.tracks[index]
 			target.clear()
 			target.length = steps
-			for note: Note in written.notes(levels[blob], drum, steps):
+			for note: Note in written.notes(levels[blob], target.part_id, steps):
 				target.put(note)
 	if _feel_due and written != null:
 		source.swing = written.swings[feel]
-		for track: int in drums:
+		for track: int in every:
 			var drum: Track = source.tracks[track]
-			drum.params["offset"] = written.lates[feel].get(drum.id, 0.0)
+			drum.params["offset"] = written.lates[feel].get(drum.part_id, 0.0)
 	if _tempo_due > 0.0:
 		source.tempo = _tempo_due
 	source.update_length()
@@ -338,26 +350,27 @@ func _staged() -> Song:
 ## playhead goes on where it is. The mutes are not touched.
 func _write_now() -> void:
 	var written: GrooveBook = book()
+	var every: Array[int] = drums()
 	if not _kit_due.is_empty():
 		var kit: Kit = Kit.find(_kit_due)
-		if kit != null:
-			music.apply_kit(kit)
+		if kit != null and not every.is_empty():
+			music.apply_kit(kit, music.song.tracks[every[0]].set_index)
 	if _tempo_due > 0.0:
 		music.set_param("tempo", _tempo_due)
 	if _feel_due and written != null:
 		music.set_param("swing", written.swings[feel])
-		for track: int in music.song.drum_tracks():
-			var late: float = written.lates[feel].get(music.song.tracks[track].id, 0.0)
+		for track: int in every:
+			var late: float = written.lates[feel].get(music.song.tracks[track].part_id, 0.0)
 			if not is_equal_approx(music.get_param("offset", track), late):
 				music.set_param("offset", late, track)
 	var brought: int = _notes_due if written != null else 0
 	if brought != 0:
-		var steps: int = _groove_steps(music.song)
+		var steps: int = _groove_steps(music.song, every)
 		for blob: int in BLOBS:
 			if brought & (1 << blob) == 0:
 				continue
 			for track: int in tracks_of(blob):
-				var drum: StringName = music.song.tracks[track].id
+				var drum: StringName = music.song.tracks[track].part_id
 				_rewrite(track, written.notes(levels[blob], drum, steps), steps)
 	_notes_due = 0
 	_feel_due = false
@@ -390,21 +403,21 @@ func _rewrite(track: int, wanted: Array[Note], steps: int) -> void:
 ## How long the pot writes the drums: its two bars, or as long as the drums
 ## already are if they are longer (the two bars again and again), in whole
 ## bars.
-static func _groove_steps(song: Song) -> int:
+static func _groove_steps(song: Song, drum_tracks: Array[int]) -> int:
 	var steps: int = GrooveBook.STEPS
-	for track: int in song.drum_tracks():
+	for track: int in drum_tracks:
 		steps = maxi(steps, ceili(song.tracks[track].length / 16.0) * Song.STEPS_PER_BAR)
 	return mini(steps, Song.MAX_STEPS)
 
 
-static func _put_kit(source: Song, drums: Array[int], kit: Kit) -> void:
+static func _put_kit(source: Song, drum_tracks: Array[int], kit: Kit) -> void:
 	if kit == null:
 		return
-	for track: int in drums:
+	for track: int in drum_tracks:
 		var drum: Track = source.tracks[track]
-		if not kit.patches.has(drum.id):
+		if not kit.patches.has(drum.part_id):
 			continue
-		var patch: Patch = Patch.find(drum.kind, kit.patches[drum.id])
+		var patch: Patch = Patch.find(drum.kind, kit.patches[drum.part_id])
 		if patch == null:
 			continue
 		for param: String in patch.params:
@@ -439,8 +452,16 @@ func _on_handed_over(id: int, _bar: int) -> void:
 
 func _on_song_changed() -> void:
 	_stale = true
-	for track: int in music.song.drum_tracks():
+	for track: int in drums():
 		_mutes[track] = music.is_muted(track)
+
+
+## Plugged into another drum machine: its drums are worked out again, and
+## what they play read from the song.
+func _on_replugged() -> void:
+	_tracks.clear()
+	_mutes.clear()
+	_on_song_loaded()
 
 
 func _on_song_loaded() -> void:
@@ -466,7 +487,7 @@ func _hear() -> void:
 		elif written == null:
 			_heard[blob] = OWN
 		else:
-			var found: int = written.level_of(blob, music.song, levels[blob])
+			var found: int = written.level_of(tracks_of(blob), music.song, levels[blob])
 			_heard[blob] = found if found > 0 else OWN
 			# What it plays is what it was asked for, unless something else
 			# is asked for and on its way.
@@ -482,7 +503,8 @@ func _recognise() -> void:
 	for index: int in books.size():
 		var matched: int = 0
 		for blob: int in BLOBS:
-			if not is_empty(blob) and books[index].level_of(blob, music.song, levels[blob]) > 0:
+			var at: Array[int] = tracks_of(blob)
+			if not is_empty(blob) and books[index].level_of(at, music.song, levels[blob]) > 0:
 				matched += 1
 		if matched > most:
 			best = index
@@ -504,8 +526,10 @@ func _recognise() -> void:
 		if off < nearest - 0.001:
 			nearest = off
 			feel = index
-	var snare: Track = music.song.track(&"snare")
-	var late: float = snare.params.get("offset", 0.0) if snare != null else 0.0
+	var late: float = 0.0
+	for index: int in drums():
+		if music.song.tracks[index].part_id == &"snare":
+			late = music.song.tracks[index].params.get("offset", 0.0)
 	if late > 0.02:
 		feel = GrooveBook.FEEL_NAMES.size() - 1
 

@@ -10,10 +10,15 @@ extends RefCounted
 ## other, those the engine turns on an exponential curve (a frequency, a
 ## time) on that curve (`EXP`). What is not a number cannot go part of the
 ## way: the second oscillator turns from a sine into a saw at RUBBER
-## (`STEPS`), where it is silent, so the change is never heard. The level is
-## set at each anchor so that every point is as loud to the ear (measured on
-## a bass line over four chords: within about a decibel and a half, -33.5 to
-## -35.2 dBA, on the lo-fi phrase the design was rendered with). The knobs
+## (`STEPS`), where it is silent, so the change is never heard. Each anchor
+## is as loud to the ear as the others (`LEVEL_DB`, measured on a bass line
+## over four chords: within about a decibel and a half, -33.5 to -35.2 dBA,
+## on the lo-fi phrase the design was rendered with). Until iteration 15's
+## package B the path set the track's `level` to get there; since then the
+## level is the synthesizer's (the mix's, which the player sets), and the
+## two oscillators' levels carry it instead (`OSC_LEVELS`, scaled down from
+## SUB, the loudest: the synth is linear from its oscillators to its level,
+## so a point sounds the same, to the bit nearly, at `level()`). The knobs
 ## that do not move are `FIXED`: every other synth knob, set so that a sound
 ## chosen before (a wavetable bass on the keyboard) does not linger.
 ##
@@ -97,9 +102,14 @@ const ANCHORS: Dictionary[String, Array] = {
 	"lfo_filter": [0.0, 0.0, 0.0, 0.0, 0.45],
 	"glide": [0.0, 0.0, 0.0, 0.05, 0.03],
 }
-## How loud each of the five is, in decibels (the track's `level` is that,
-## as a gain): set by ear, that is by the A-weighted level of each alone.
+## How loud each of the five is, in decibels: set by ear, that is by the
+## A-weighted level of each alone. Until iteration 15's package B the
+## track's `level` was that, as a gain; now the oscillators' levels are
+## scaled by it from the loudest (`OSC_LEVELS`), and the level the Lug puts
+## on a synthesizer with another sound is the loudest's (`level()`).
 const LEVEL_DB: Array[float] = [-4.3, -7.4, -4.6, -6.1, -10.9]
+## The knobs that carry the loudness along the path.
+const OSC_LEVELS: Array[String] = ["osc1_level", "osc2_level"]
 ## The knobs the engine turns on an exponential curve, which move along it.
 const EXP: Array[String] = [
 	"cutoff", "filter_decay", "filter_release", "attack", "decay", "release"
@@ -112,17 +122,38 @@ const STEPS: Dictionary[String, Vector3] = {"osc2_shape": Vector3(0.75, 0.0, 2.0
 const NEAR_ENOUGH: float = 0.02
 
 
-## Every knob of the sound at a point of the path, 0 (SUB) to 1 (GROWL).
+## Every knob of the sound at a point of the path, 0 (SUB) to 1 (GROWL):
+## not its level, which is the synthesizer's.
 static func at(where: float) -> Dictionary[String, float]:
 	var t: float = clampf(where, 0.0, 1.0)
 	var out: Dictionary[String, float] = FIXED.duplicate()
 	for param: String in ANCHORS:
-		out[param] = _between(ANCHORS[param], t, param in EXP)
+		out[param] = _value(param, t)
 	for param: String in STEPS:
 		var change: Vector3 = STEPS[param]
 		out[param] = change.y if t <= change.x else change.z
-	out["level"] = db_to_linear(_between(LEVEL_DB, t, false))
 	return out
+
+
+## The level the Lug puts on a synthesizer that had another sound: at it
+## every point of the path is as loud as it was when the path set the level
+## itself (the loudest point's, SUB's).
+static func level() -> float:
+	return db_to_linear(float(LEVEL_DB.max()))
+
+
+## How much the oscillators are turned down at a point, from the loudest
+## point: what the track's level was turned down by before.
+static func loudness(where: float) -> float:
+	var loudest: float = LEVEL_DB.max()
+	return db_to_linear(_between(LEVEL_DB, clampf(where, 0.0, 1.0), false) - loudest)
+
+
+## A moving knob's value at a point: along its anchors, and the oscillators'
+## levels turned down by `loudness`.
+static func _value(param: String, t: float) -> float:
+	var value: float = _between(ANCHORS[param], t, param in EXP)
+	return value * loudness(t) if param in OSC_LEVELS else value
 
 
 ## The sound at a point, as a patch called "Lug, pluck" (the nearest word).
@@ -156,15 +187,22 @@ static func nearest(params: Dictionary[String, float]) -> float:
 
 ## How far a sound is from a point of the path: the moving knobs' differences
 ## as parts of how far each moves along the whole path, the root of their
-## mean square. 0 is the point itself.
+## mean square. 0 is the point itself. The oscillators' levels are compared
+## as a pair, whatever they are scaled by together (`osc_scale`), as the
+## level is not compared at all: so a point of the path saved before
+## iteration 15's package B (its oscillators at the anchors' own levels, its
+## loudness in the track's level) is the same point.
 static func distance(params: Dictionary[String, float], where: float) -> float:
 	var t: float = clampf(where, 0.0, 1.0)
 	var sum: float = 0.0
+	var scale: float = osc_scale(params, t)
 	for param: String in ANCHORS:
 		var values: Array = ANCHORS[param]
 		var curved: bool = param in EXP
 		var theirs: float = _between(values, t, curved)
 		var mine: float = params.get(param, theirs)
+		if param in OSC_LEVELS:
+			mine /= scale
 		var low: float = values.min()
 		var high: float = values.max()
 		if curved:
@@ -188,6 +226,29 @@ static func is_mine(sound_name: String, params: Dictionary[String, float]) -> bo
 	if not sound_name.begins_with(NAME + ","):
 		return false
 	return distance(params, nearest(params)) < NEAR_ENOUGH
+
+
+## How much a sound's two oscillators are turned down together from the
+## path's anchors at a point: `loudness(where)` for a sound the path writes
+## now, 1 for one it wrote before iteration 15's package B.
+static func osc_scale(params: Dictionary[String, float], where: float) -> float:
+	var t: float = clampf(where, 0.0, 1.0)
+	var path_sum: float = 0.0
+	var mine_sum: float = 0.0
+	for param: String in OSC_LEVELS:
+		var theirs: float = _between(ANCHORS[param], t, false)
+		path_sum += theirs
+		mine_sum += params.get(param, theirs)
+	return maxf(mine_sum / maxf(path_sum, 0.0001), 0.0001)
+
+
+## Whether a sound of the path was written before iteration 15's package B:
+## its oscillators at the anchors' own levels where the path now turns them
+## down, its loudness in the track's level instead. Turned, it takes the
+## path's level (`level()`) with its oscillators, so as to sound as it did.
+static func is_old(params: Dictionary[String, float]) -> bool:
+	var t: float = nearest(params)
+	return loudness(t) < 0.98 and absf(osc_scale(params, t) - 1.0) < 0.01
 
 
 static func _between(values: Array, t: float, curved: bool) -> float:

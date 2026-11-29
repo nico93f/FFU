@@ -76,13 +76,14 @@ var cost_most_usec: float = 0.0
 var _runs: Dictionary[String, Array] = {}
 ## The recipe last put away: what the key brings back.
 var _last: String = ""
-## Whether an instrument of the studio is soloed or muted, and the Crank's
-## shape and rate, as of the last frame they were looked at; and whether
-## that was the frame before (they are looked at only while a strict
-## recipe's loop is built, and the first look ticks nothing).
+## Whether an instrument of the studio is soloed or muted, the Crank's shape
+## and rate and the Chord Bar's colour, as of the last frame they were
+## looked at; and whether that was the frame before (they are looked at only
+## while a strict recipe's loop is built, and the first look ticks nothing).
 var _was_solo: bool = false
 var _was_mute: bool = false
 var _was_arp: Vector2i = Vector2i.ZERO
+var _was_colour: StringName = &""
 var _watching: bool = false
 
 
@@ -263,8 +264,10 @@ func hint_for(hands: String) -> String:
 ## A strict recipe's things to try have some that are not in the song's notes
 ## or knobs (`Guide.DEEDS`): an instrument's SOLO or its MUTE going on (the
 ## pair beside its red button, `GearMix`; a drum machine's M and S for one
-## voice are not it), and the Crank's SHAPE or RATE moved. The follower is
-## told when one happens (it ticks them only once the loop is built).
+## voice are not it), the Crank's SHAPE or RATE moved, and the Chord Bar's
+## COLOUR (since iteration 15's package B: the keys' notes are plain, and
+## no part says what colour they were written in). The follower is told
+## when one happens (it ticks them only once the loop is built).
 func _watch_gear() -> void:
 	# Only once the loop is built; what was on or set before that is how the
 	# list finds things, not something tried.
@@ -282,6 +285,8 @@ func _watch_gear() -> void:
 	var arp: Vector2i = (
 		Vector2i(crank.arp.shape, crank.arp.rate) if crank != null else Vector2i.ZERO
 	)
+	var bar: ChordBar = studio.chord_bar
+	var colour: StringName = bar.style.colour if bar != null else &""
 	if _watching:
 		if solo and not _was_solo:
 			follower.did("solo")
@@ -289,10 +294,13 @@ func _watch_gear() -> void:
 			follower.did("mute")
 		if arp != _was_arp:
 			follower.did("crank")
+		if colour != _was_colour:
+			follower.did("colour")
 	_watching = true
 	_was_solo = solo
 	_was_mute = mute
 	_was_arp = arp
+	_was_colour = colour
 
 
 ## Where the god mode panel begins, at the right of the screen, while it is

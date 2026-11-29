@@ -1,9 +1,10 @@
 extends GearCase
 ## The Chord Bar (`ChordBar`) in the real game, in the studio: reached from
 ## the room and focused, its chord buttons slapped, its COLOUR, RHYTHM,
-## HIGH / LOW and STRUM worked, REC writing the song's chords on SONG and its
-## own on OWN, and the notes following when the song's chords change. Real
-## mouse and key events on parts found by id.
+## HIGH / LOW and STRUM worked, each writing SYNTH 2's notes over what they
+## were, REC writing the song's chords and that bar of SYNTH 2, and the notes
+## staying as they are when the song's chords change (iteration 15, package
+## B). Real mouse and key events on parts found by id.
 
 const CROWD_SEED: int = 3
 ## The walkway behind the sofa, in front of the back row.
@@ -33,7 +34,7 @@ func test_it_is_reached_from_the_room_and_played_from_behind() -> void:
 	_main.rig.snap()
 	await _frames(3)
 	var ids: Array[String] = ["height", "play", "record", "wipe", "strum:0", "strum:15"]
-	ids.append_array(["progression:0", "progression:3", "progression_source"])
+	ids.append_array(["progression:0", "progression:3"])
 	for index: int in 7:
 		ids.append("chord:%d" % index)
 	for index: int in 5:
@@ -86,19 +87,15 @@ func test_a_slapped_button_plays_its_chord_voiced_well() -> void:
 	)
 
 
-func test_colour_and_rhythm_write_its_part() -> void:
+func test_colour_and_rhythm_write_into_its_synthesizer() -> void:
 	await _start()
+	check(_bar.plug.instrument == _studio.synth_2, "the Chord Bar is plugged into SYNTH 2")
 	_click("rhythm:2")
-	check(_music.follows(_keys), "a rhythm: the keys play the Chord Bar's part")
-	var part: ChordPart = _music.chord_part(_keys)
-	eq(_steps(part), [2, 6, 10, 14], "STABS: off the beat")
-	check(
-		not part.hits.any(func(hit: ChordPart.Hit) -> bool: return hit.role == ChordPart.ROOT),
-		"and no root"
-	)
+	eq(_steps(), [2, 6, 10, 14], "STABS: SYNTH 2's notes off the beat")
+	eq(_pitches_at(2).size(), 4, "four voices and no root")
 	eq(_classes(_pitches_at(2)), [0, 4, 7, 11], "C E G B on the and of one")
 	_click("colour:2")
-	eq(_music.chord_part(_keys).colour, Chord.LUSH, "the lever: LUSH")
+	eq(_bar.style.colour, Chord.LUSH, "the lever: LUSH")
 	eq(_bar.progression.says(0), "1 Cmaj9", "the CHORD PROGRESSION part names it so")
 	eq(_classes(_pitches_at(2)), [2, 4, 7, 11], "E G B D: the ninth, the root left to the bass")
 	_click("colour:0")
@@ -107,13 +104,14 @@ func test_colour_and_rhythm_write_its_part() -> void:
 	var limb: int = _bar.hands.limb_of(_bar.body.lever.grip_part)
 	check(limb >= 0 or _bar.hands.out() > 0, "a finger rides the lever")
 	_key(KEY_X)
-	eq(_steps(_music.chord_part(_keys)), [0, 4, 8, 12], "X: PULSE, every beat")
+	eq(_steps(), [0, 4, 8, 12], "X: PULSE, every beat")
 	_key(KEY_W)
 	eq(_bar.style.colour, Chord.WARM, "W: the next colour")
 	_key(KEY_V)
-	eq(_steps(_music.chord_part(_keys)), [0, 6], "V: LAZY TWO")
+	eq(_steps(), [0, 6], "V: LAZY TWO")
+	eq(ChordBarStyle.rhythm_heard(_music.song.tracks[_keys]), ChordBarStyle.LAZY_TWO, "heard so")
 	_key(KEY_B)
-	eq(_steps(_music.chord_part(_keys)), [0, 1, 2, 3, 4], "B: ROLL, a note a sixteenth")
+	eq(_steps(), [0, 1, 2, 3, 4], "B: ROLL, a note a sixteenth")
 
 
 func test_rec_while_stopped_writes_the_song_s_chords_in_order() -> void:
@@ -124,9 +122,11 @@ func test_rec_while_stopped_writes_the_song_s_chords_in_order() -> void:
 		_click("chord:%d" % chord)
 	eq(Array(_music.song.progression.chords), [1, 4, 0, 5], "2 5 1 6: the song's progression")
 	eq(_bar.progression.says(1), "5 G7", "its CHORD PROGRESSION part shows it")
-	check(_music.follows(_keys), "the keys follow it")
-	eq(_music.song.tracks[_keys].length, 64, "four bars")
+	eq(_music.song.tracks[_keys].length, 64, "and SYNTH 2 four bars of it")
+	eq(_classes(_pitches_at(0)), [0, 2, 5, 9], "bar 1 plays Dm7")
 	eq(_classes(_pitches_at(Song.STEPS_PER_BAR)), [2, 5, 7, 11], "bar 2 plays G7")
+	eq(_classes(_pitches_at(Song.STEPS_PER_BAR * 3)), [0, 4, 7, 9], "bar 4 plays Am7")
+	eq(_bar.screen.status(), "REC: STRIKE CHORDS IN ORDER. NEXT: BAR 1", "round again")
 	_click("record")
 	_click("chord:2")
 	eq(Array(_music.song.progression.chords), [1, 4, 0, 5], "REC off: a chord only sounds")
@@ -138,13 +138,15 @@ func test_rec_while_playing_writes_the_bar_heard() -> void:
 	_music.set_progression(Progression.new([0, 0, 0, 0]))
 	_click("play")
 	check(_music.playing, "PLAY starts the studio's song")
-	check(_music.follows(_keys), "and the Chord Bar's part is written to play")
+	check(not _music.song.tracks[_keys].is_empty(), "and SYNTH 2, empty, is written to play")
 	_click("record")
 	var early_in_third: Callable = func() -> bool: return _music.bar == 2 and _music.bar_phase < 0.5
 	check(await _until(early_in_third), "bar 3 comes round")
 	_click("chord:5")
 	eq(Array(_music.song.progression.chords), [0, 0, 5, 0], "chord 6 struck in bar 3 is bar 3's")
 	eq(_bar.recorded_bar, 2, "and the bar it went to is known")
+	eq(_classes(_pitches_at(Song.STEPS_PER_BAR * 2)), [0, 4, 7, 9], "and SYNTH 2 plays Am7 there")
+	eq(_classes(_pitches_at(Song.STEPS_PER_BAR * 3)), [0, 4, 7, 11], "and Cmaj7 on the others")
 	_click("play")
 
 
@@ -156,36 +158,43 @@ func test_the_chord_heard_is_lit_before_it_plays_anything() -> void:
 	_music.set_playing(true)
 	var third: Callable = func() -> bool: return _music.bar == 2 and _music.bar_phase < 0.5
 	check(await _until(third), "bar 3 of a four-bar beat comes round")
-	check(_music.chord_part(_keys) == null, "the keys have no part yet")
+	check(_music.song.tracks[_keys].is_empty(), "SYNTH 2 has no notes yet")
 	eq(_bar.heard_degree(), 0, "the song's chord of bar 3 is the one heard: chord 1")
 	await _frames(2)
 	check(_bar.body.pads[0].rim() > 0.0, "its button has the rim")
 	_music.set_playing(false)
 
 
-func test_rec_on_own_writes_its_own_chords() -> void:
+func test_rec_writes_a_bar_over_what_is_there_and_keeps_the_rest() -> void:
 	await _start()
+	_music.set_progression(Progression.new([0, 3]))
 	_click("rhythm:0")
-	_click("progression_source")
-	eq(_music.chord_part(_keys).source, ChordPart.OWN, "the switch: OWN")
+	eq(_music.song.tracks[_keys].length, 32, "HOLD over C and F: two bars of SYNTH 2")
+	_music.put_note(_keys, 20, 61, 90, 1)
 	_click("record")
-	_click("chord:5")
-	_click("chord:3")
-	eq(Array(_music.chord_part(_keys).own.chords), [5, 3], "its own chords: 6 and 4")
-	eq(Array(_music.song.progression.chords), [0], "the song's are left alone")
-	eq(_classes(_pitches_at(0)), [0, 4, 7, 9], "bar 1 plays Am7 (A, then C E G)")
-	eq(_bar.progression.says(1), "4 Fmaj7", "and its part shows its own")
+	_click("chord:4")
+	eq(Array(_music.song.progression.chords), [4, 3], "REC: the first bar's chord is 5")
+	eq(_classes(_pitches_at(0)), [2, 5, 7, 11], "and SYNTH 2's first bar is written over: G7")
+	check(_music.song.tracks[_keys].has_note(20, 61), "the second bar kept, the note by hand too")
+	eq(_classes(_pitches_at(Song.STEPS_PER_BAR)), [0, 4, 5, 9], "still Fmaj7")
+	_click("record")
 
 
-func test_the_notes_follow_the_song_s_chords() -> void:
+func test_the_notes_stay_when_the_song_s_chords_change() -> void:
 	await _start()
 	_click("rhythm:0")
 	_music.set_progression(Progression.new([3]))
-	eq(_classes(_pitches_at(0)), [0, 4, 5, 9], "the song's chord becomes 4: Fmaj7")
+	eq(_classes(_pitches_at(0)), [0, 4, 7, 11], "the song's chord becomes 4: SYNTH 2 stays Cmaj7")
 	await _frames(1)
-	eq(_bar.screen.title(), "Fmaj7", "and the screen says so")
+	eq(_bar.screen.title(), "Fmaj7", "the screen names the song's chord")
+	eq(_bar.screen.status(), "OLD CHORDS: PRESS A RHYTHM TO WRITE THE NEW", "and says how to")
+	eq(_bar.progression.caption(), "WRITTEN OVER OLD CHORDS", "as its CHORD PROGRESSION does")
+	_click("rhythm:0")
+	eq(_classes(_pitches_at(0)), [0, 4, 5, 9], "HOLD again: written over, Fmaj7")
 	_music.set_key(9, "minor")
-	eq(_classes(_pitches_at(0)), [0, 2, 5, 9], "chord 4 of A minor is Dm7")
+	eq(_classes(_pitches_at(0)), [0, 4, 5, 9], "a new key moves no note either")
+	_click("rhythm:0")
+	eq(_classes(_pitches_at(0)), [0, 2, 5, 9], "written again: chord 4 of A minor is Dm7")
 	await _frames(1)
 	eq(_bar.body.pads[3].word.text, "SAD", "in minor, chord 4 is SAD")
 	eq(_bar.body.pads[2].word.text, "BRIGHT", "and chord 3 BRIGHT")
@@ -205,8 +214,8 @@ func test_the_strip_strums() -> void:
 	await _frames(2)
 	check(_bar.sounded.size() >= 4, "the swipe sounded the chord's notes as it passed them")
 	check(_bar.style.strum > 10 and _bar.style.strum_up, "a slow swipe up: strummed up, wide")
-	var first: Array[ChordPart.Hit] = _music.chord_part(_keys).hits_at(0)
-	check(first[first.size() - 1].nudge > first[0].nudge, "the top voice comes after the root")
+	var first: Array[Note] = _music.song.tracks[_keys].notes_at(0)
+	check(first[first.size() - 1].nudge > first[0].nudge, "written: the top voice after the root")
 	_press("strum:15")
 	_move("strum:0")
 	_release("strum:0")
@@ -251,7 +260,8 @@ func test_high_and_low_and_the_sound() -> void:
 	_turn("height", -80)
 	eq(_bar.style.height, ChordBarStyle.MIDDLE + 1, "the knob turned up: higher")
 	check(_pitches_at(0)[-1] > top, "the chord sits higher")
-	eq(_music.chord_part(_keys).voicing, ChordBarStyle.HEIGHTS[ChordBarStyle.MIDDLE + 1], "there")
+	var span: Vector2i = ChordBarStyle.HEIGHTS[ChordBarStyle.MIDDLE + 1]
+	check(_pitches_at(0)[-1] <= span.y and _pitches_at(0)[1] >= span.x, "within that height")
 	_key(KEY_A)
 	_key(KEY_A)
 	eq(_bar.style.height, ChordBarStyle.MIDDLE - 1, "A twice: lower")
@@ -270,23 +280,23 @@ func test_keys_play_chords_and_space_plays() -> void:
 	check(not _bar.body.pads[2].held, "and up")
 	_key(KEY_SPACE)
 	check(_music.playing, "Space plays")
-	check(_music.follows(_keys), "the Chord Bar's part")
+	check(not _music.song.tracks[_keys].is_empty(), "SYNTH 2, empty, written in its style")
 	_key(KEY_SPACE)
 	check(not _music.playing, "and stops")
 
 
-func test_notes_by_hand_are_kept_until_followed_again() -> void:
+func test_notes_by_hand_are_kept_until_it_writes_over_them() -> void:
 	await _start()
 	_click("rhythm:0")
 	_music.put_note(_keys, 3, 61, 90, 1)
-	_click("rhythm:1")
-	check(_music.song.tracks[_keys].has_note(3, 61), "a rhythm over notes by hand keeps them")
 	await _frames(1)
-	check(_bar.screen.status().begins_with("NOTES BY HAND"), "and the screen says why")
-	_click("progression_source")
-	check(_music.follows(_keys), "FOLLOW writes the Chord Bar's part again")
-	eq(_steps(_music.chord_part(_keys)), [0, 4, 8, 12], "the rhythm chosen meanwhile")
+	eq(_bar.screen.status(), "CHANGED ON SYNTH 2", "a note by hand: the screen says so")
+	_music.set_progression(Progression.new([5]))
+	check(_music.song.tracks[_keys].has_note(3, 61), "new chords: the note stays")
+	_click("rhythm:1")
+	eq(_steps(), [0, 4, 8, 12], "a rhythm writes over SYNTH 2, in its rhythm")
 	check(not _music.song.tracks[_keys].has_note(3, 61), "over the hand's note")
+	eq(_classes(_pitches_at(0)), [0, 4, 7, 9], "on the chords as they are: Am7")
 
 
 func test_the_red_button_takes_the_keys_away() -> void:
@@ -295,7 +305,6 @@ func test_the_red_button_takes_the_keys_away() -> void:
 	_click("wipe")
 	_click("wipe")
 	check(_music.song.tracks[_keys].is_empty(), "twice: the keys are empty")
-	eq(_music.chord_part(_keys), null, "and the part is gone")
 
 
 func test_it_rests_while_nobody_looks() -> void:
@@ -362,11 +371,11 @@ func _pitches_at(step: int) -> PackedInt32Array:
 	return out
 
 
-## Every step a part's hits start on, once each.
-func _steps(part: ChordPart) -> Array[int]:
+## Every step of SYNTH 2's first bar a note starts on, once each.
+func _steps() -> Array[int]:
 	var out: Array[int] = []
-	for hit: ChordPart.Hit in part.hits:
-		if not hit.step in out:
-			out.append(hit.step)
+	for note: Note in _music.song.tracks[_keys].notes:
+		if note.step < Song.STEPS_PER_BAR and not note.step in out:
+			out.append(note.step)
 	out.sort()
 	return out

@@ -1,9 +1,9 @@
 class_name ChordBarStyle
 extends RefCounted
-## How the Chord Bar plays the chords it follows: its RHYTHM, its COLOUR,
-## how high it sits (HIGH / LOW) and its STRUM. The part it writes is made
-## from these alone (`to_part`): roles of the chord (`ChordPart`), never
-## pitches, so whatever the chords become, the same rhythm plays them.
+## How the Chord Bar writes chords: its RHYTHM, its COLOUR, how high it sits
+## (HIGH / LOW) and its STRUM. What it writes is made from these alone
+## (`to_part`): roles of the chord (`ChordPart`), never pitches, rendered
+## over the song's chords as they are when it writes.
 ##
 ## A bar of the rhythm is a few hits. On each, the chord's root sounds low
 ## under the hands (but for STABS, which leave the root to the bass), and
@@ -13,8 +13,8 @@ extends RefCounted
 ## one under it (or over it, strummed downwards), up to half a step from the
 ## first to the last.
 ##
-## Data only, like `ChordPart`: the Chord Bar keeps one and gives
-## `to_part()` to its song player.
+## Data only, like `ChordPart`: the Chord Bar keeps one and writes what
+## `to_part()` renders into its synthesizer.
 
 const HOLD: int = 0
 const PULSE: int = 1
@@ -133,14 +133,10 @@ func nudge_of(index: int, count: int) -> int:
 	return roundi(strum * along)
 
 
-## The part the Chord Bar writes: a bar of the rhythm over every chord it
-## follows. What it follows (SONG or OWN, and its own chords) is taken from
-## `following`, the part that was there, if one is given.
-func to_part(following: ChordPart = null) -> ChordPart:
+## How the Chord Bar writes: a bar of the rhythm, as roles of the chord, to
+## be rendered over every chord of the song (`ChordPart.render`).
+func to_part() -> ChordPart:
 	var part: ChordPart = ChordPart.new()
-	if following != null:
-		part.source = following.source
-		part.own = following.own.copy() if following.own != null else null
 	part.colour = colour
 	part.voicing = span()
 	part.low = root_low()
@@ -178,56 +174,94 @@ func copy() -> ChordBarStyle:
 	return made
 
 
-## What a part says of how it was played: its colour and its height, and if
-## it is one the Chord Bar wrote (its rhythm can be told from where its hits
-## are) its rhythm and strum too, so that the style writes it again. What
-## cannot be told is as in `into` (or as a new style has it).
-static func read(part: ChordPart, into: ChordBarStyle = null) -> ChordBarStyle:
-	var found: ChordBarStyle = into.copy() if into != null else ChordBarStyle.new()
-	if part == null:
+## What a track's notes say of how they were played, as far as can be told
+## from the notes alone (since iteration 15's package B no part says): the
+## rhythm (`rhythm_heard`), the colour (`colour_heard`) and the strum (the
+## widest nudge on the first chord, and which way). What cannot be told is
+## as in `into`. For a song loaded: the Chord Bar's buttons show what its
+## synthesizer plays, and the laptop names the chords so.
+static func heard(song: Song, track: int, into: ChordBarStyle) -> ChordBarStyle:
+	var found: ChordBarStyle = into.copy()
+	if track < 0 or track >= song.tracks.size() or song.tracks[track].is_empty():
 		return found
-	found.colour = part.colour
-	var nearest: int = MIDDLE
-	for index: int in HEIGHTS.size():
-		if absi(HEIGHTS[index].x - part.voicing.x) < absi(HEIGHTS[nearest].x - part.voicing.x):
-			nearest = index
-	found.height = nearest
-	var steps: Array[int] = _steps(part)
-	for rhythm_index: int in HITS.size():
-		for up: bool in [true, false]:
-			var guess: ChordBarStyle = found.copy()
-			guess.rhythm = rhythm_index
-			guess.strum = 0
-			guess.strum_up = up
-			if _steps(guess.to_part()) == steps:
-				# A roll has no nudges: the strum it had before is kept.
-				guess.strum_up = up if rhythm_index == ROLL else _strummed_up(part)
-				guess.strum = found.strum if rhythm_index == ROLL else _widest_nudge(part)
-				return guess
+	var item: Track = song.tracks[track]
+	var rhythm_found: int = rhythm_heard(item)
+	if rhythm_found >= 0:
+		found.rhythm = rhythm_found
+	var colour_found: StringName = colour_heard(song, track)
+	if not colour_found.is_empty():
+		found.colour = colour_found
+	if rhythm_found >= 0 and rhythm_found != ROLL:
+		var first: Array[Note] = item.notes_at(item.notes[0].step)
+		var widest: int = 0
+		for note: Note in first:
+			widest = maxi(widest, note.nudge)
+		found.strum = widest
+		found.strum_up = first[0].nudge == 0
 	return found
 
 
-## Every step a hit starts on, once each, in order.
-static func _steps(part: ChordPart) -> Array[int]:
-	var out: Array[int] = []
-	for hit: ChordPart.Hit in part.hits:
-		if not out.has(hit.step):
-			out.append(hit.step)
-	out.sort()
-	return out
+## The colour a track's notes are in over the song's chords, or "": in every
+## bar, the pitch classes it plays are all of a colour's chord (or, for one
+## that leaves the root to the bass, all but its root).
+static func colour_heard(song: Song, track: int) -> StringName:
+	var item: Track = song.tracks[track]
+	var bars: int = ceili(item.length / float(Song.STEPS_PER_BAR))
+	var each: Array[Array] = []
+	for bar: int in bars:
+		var classes: Array = []
+		for note: Note in item.notes:
+			if note.step < item.length and note.step / Song.STEPS_PER_BAR == bar:
+				if not posmod(note.pitch, SongKey.NOTES_PER_OCTAVE) in classes:
+					classes.append(posmod(note.pitch, SongKey.NOTES_PER_OCTAVE))
+		classes.sort()
+		each.append(classes)
+	for colour_name: StringName in Chord.COLOURS:
+		var fits: bool = true
+		for bar: int in bars:
+			var chord: Chord = Chord.new(song.key, song.progression.at(bar), colour_name)
+			var whole: Array = Array(chord.tones())
+			var upper: Array = Array(chord.upper())
+			whole.sort()
+			upper.sort()
+			if each[bar] != whole and each[bar] != upper:
+				fits = false
+				break
+		if fits:
+			return colour_name
+	return &""
 
 
-static func _widest_nudge(part: ChordPart) -> int:
-	var widest: int = 0
-	for hit: ChordPart.Hit in part.hits:
-		widest = maxi(widest, hit.nudge)
-	return widest
+## Which of the rhythms a track's notes are in, or -1: every bar of its loop
+## starts its notes on exactly the steps that rhythm's hits are on (ROLL:
+## on the first three to five sixteenths, a note each). Read from the notes
+## alone, whoever wrote them, in any colour, height or strum: what a song
+## loaded plays, what the guided recipes ask (`SongFacts.rhythm_is`).
+static func rhythm_heard(track: Track) -> int:
+	if track == null or track.is_empty():
+		return -1
+	var bars: int = ceili(track.length / float(Song.STEPS_PER_BAR))
+	var each: Array = []
+	for bar: int in bars:
+		var starts: Array = []
+		for note: Note in track.notes:
+			var at: int = note.step - bar * Song.STEPS_PER_BAR
+			if note.step < track.length and at >= 0 and at < Song.STEPS_PER_BAR:
+				if not at in starts:
+					starts.append(at)
+		starts.sort()
+		each.append(starts)
+	for rhythm_index: int in HITS.size():
+		if each.all(func(starts: Array) -> bool: return _fits(rhythm_index, starts)):
+			return rhythm_index
+	return -1
 
 
-## Whether the low notes of the part's first hit come first.
-static func _strummed_up(part: ChordPart) -> bool:
-	var lowest: ChordPart.Hit = null
-	for hit: ChordPart.Hit in part.hits:
-		if hit.step == part.hits[0].step and (lowest == null or hit.role < lowest.role):
-			lowest = hit
-	return lowest == null or lowest.nudge == 0
+## Whether the steps a bar's notes start on are a rhythm's.
+static func _fits(rhythm_index: int, starts: Array) -> bool:
+	if rhythm_index == ROLL:
+		return starts.size() >= 3 and starts.size() <= 5 and starts == range(starts.size())
+	var steps: Array = []
+	for hit: Array in HITS[rhythm_index]:
+		steps.append(hit[0])
+	return starts == steps

@@ -63,14 +63,6 @@ done: Extra clap at the end of bar 2.
 hint: Press BAR 2 first, so the pads show the second bar.
 more: A fill is a short change in the drum pattern, usually at the end of a bar or of a group of bars. It marks the end of a phrase and leads into the next repetition. A fill can be a single extra hit, as here, or a whole bar of different drums. Pad 16 is the last sixteenth of the bar, so the extra clap falls just before the loop starts again.
 
-[step keys]
-title: Chord stabs
-say: Go to the Chord Bar. Click STAB, then press V (LAZY TWO).
-why: House chords are often short stabs, not held notes.
-done: The keys play one chord, in stabs.
-hint: 
-more: A chord is three or more notes played together. In house the chords are often played as short, rhythmic hits called stabs, instead of being held. Short chords leave space between them for the kick, the bass and the hats. The rhythm of the stabs is part of the groove, as much as the drums are.
-
 [step chords]
 title: Four chords
 say: Go to the laptop. Press Y (TOP FOUR).
@@ -78,6 +70,14 @@ why: Four chords in a row, one a bar: a chord progression.
 done: Four chords: i, VI, iv, VII.
 hint: 
 more: A chord progression is a series of chords played in order, here one chord per bar. Chords are often written as roman numerals: the number is the step of the scale the chord is built on, so i is the chord on the first note of the key and iv the chord on the fourth. Small letters mean a minor chord, capitals a major chord. This progression is i, VI, iv, VII in a minor key. Minor keys are common in house and are usually heard as darker than major keys. Because a progression is written in numerals, it can be played in any key.
+
+[step keys]
+title: Chord stabs
+say: Go to the Chord Bar. Click STAB, then press V (LAZY TWO).
+why: House chords are often short stabs, not held notes.
+done: The keys play the chords, in stabs.
+hint: 
+more: A chord is three or more notes played together. In house the chords are often played as short, rhythmic hits called stabs, instead of being held. Short chords leave space between them for the kick, the bass and the hats. The rhythm of the stabs is part of the groove, as much as the drums are.
 
 [step bass]
 title: Bass
@@ -111,9 +111,9 @@ fact: Extra notes on a chord change its colour.
 more: A basic chord has three notes: a triad. Adding a fourth note, a seventh above the root, makes a seventh chord; adding more gives ninths and beyond. These extended chords are usually heard as richer or softer than plain triads. They are common in jazz, soul and deep house.
 
 [try progression]
-label: Other chords: U I O P, laptop
-fact: Another progression changes the mood of the same loop.
-more: The drums and the rhythm stay the same, but a different chord progression changes how the loop feels. Which chords are used, and in what order, creates tension and release: some chords feel like home, others feel as if they need to move on. Many songs share the same few progressions.
+label: New chords: laptop, then Chord Bar
+fact: New chords are heard once the Chord Bar and the Lug write them: press a rhythm and a groove again.
+more: The drums and the rhythm stay the same, but a different chord progression changes how the loop feels. The laptop's chords are what the Chord Bar, the Lug and the Crank write over, and what they wrote stays as it is until they are used again: after new chords, press a rhythm on the Chord Bar and a groove on the Lug, and they play them. Which chords are used, and in what order, creates tension and release: some chords feel like home, others feel as if they need to move on. Many songs share the same few progressions.
 
 [try hits]
 label: Drums: add a hit, or remove one

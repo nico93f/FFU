@@ -40,14 +40,14 @@ func _three() -> Song:
 	return song
 
 
-## A part that plays the root on the downbeat, for the keys of every
-## section: written against each section's own chords.
+## A part that plays the root on the downbeat, written into the keys of
+## every section over that section's own chords.
 func _follow_chords() -> void:
 	var part: ChordPart = ChordPart.new()
 	part.add(0, ChordPart.ROOT, 100, 4)
 	for index: int in 3:
 		check(Music.choose_section(index), "a section is chosen while stopped")
-		Music.set_part(KEYS, part)
+		Music.write_notes(KEYS, part.render(Music.song), part.steps_in(Music.song))
 	Music.choose_section(0)
 
 
@@ -140,7 +140,7 @@ func test_three_sections_play_through_with_their_patterns_and_chords() -> void:
 		eq(Music.chord().degree, PROGRESSIONS[index][Music.chord_bar()], "and that chord is heard")
 		var root: int = Music.song.tracks[KEYS].notes[0].pitch
 		var expected: int = Chord.new(Music.song.key, PROGRESSIONS[index][0]).root_pitch(
-			Music.song.tracks[KEYS].chord_part.low
+			ChordPart.LOW
 		)
 		eq(root, expected, "the keys play its chords")
 		eq(Music.section_step / Song.STEPS_PER_BAR, Music.section_bar, "its bar")

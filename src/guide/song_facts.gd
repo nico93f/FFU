@@ -41,10 +41,10 @@ extends RefCounted
 const DRUMS: String = "drums"
 ## What a taste step may watch, before the colon.
 const READINGS: PackedStringArray = [
-	"tempo", "swing", "key", "chords", "sound", "notes", "level", "length", "colour"
+	"tempo", "swing", "key", "chords", "sound", "notes", "level", "length"
 ]
 ## The readings that are about one track: `sound:bass`.
-const TRACK_READINGS: PackedStringArray = ["sound", "notes", "level", "length", "colour"]
+const TRACK_READINGS: PackedStringArray = ["sound", "notes", "level", "length"]
 ## A track's knobs that are its place in the mix, not its sound.
 const MIX_KNOBS: PackedStringArray = ["level", "pan", "mute", "echo", "reverb"]
 
@@ -181,30 +181,25 @@ static func _chords_are(song: Song, fact: Dictionary, _playing: bool) -> float:
 	return 1.0 if song.progression.chords == wanted else 0.0
 
 
+## The track's notes are that groove of the Lug's over the song's chords as
+## they are, in any of its octaves (`LugGrooves.heard`): read from the
+## notes, whoever wrote them (since iteration 15's package B no part says).
 static func _groove_is(song: Song, fact: Dictionary, _playing: bool) -> float:
-	var track: Track = song.track(StringName(str(fact.get("track", ""))))
-	if track == null or track.chord_part == null or track.is_empty():
-		return 0.0
+	var index: int = song.track_index(StringName(str(fact.get("track", ""))))
 	var wanted: int = LugGrooves.NAMES.find(str(fact.get("groove", "")))
-	return 1.0 if wanted >= 0 and LugGrooves.which(track.chord_part) == wanted else 0.0
+	if index < 0 or wanted < 0:
+		return 0.0
+	return 1.0 if LugGrooves.heard(song, index).x == wanted else 0.0
 
 
+## Every bar of the track starts its notes on that rhythm's steps of the
+## Chord Bar's, in any colour, height or strum (`ChordBarStyle.rhythm_heard`).
 static func _rhythm_is(song: Song, fact: Dictionary, _playing: bool) -> float:
 	var track: Track = song.track(StringName(str(fact.get("track", ""))))
-	if track == null or track.chord_part == null or track.is_empty():
-		return 0.0
 	var wanted: int = ChordBarStyle.RHYTHMS.find(str(fact.get("rhythm", "")))
-	if wanted < 0:
+	if track == null or wanted < 0:
 		return 0.0
-	# The part as the Chord Bar would write it with that rhythm (in the
-	# part's own colour, height and strum) has its hits on the same steps.
-	var style: ChordBarStyle = ChordBarStyle.read(track.chord_part)
-	style.rhythm = wanted
-	var written: ChordPart = style.to_part(track.chord_part)
-	for step: int in Song.MAX_STEPS:
-		if written.hits_at(step).is_empty() != track.chord_part.hits_at(step).is_empty():
-			return 0.0
-	return 1.0
+	return 1.0 if ChordBarStyle.rhythm_heard(track) == wanted else 0.0
 
 
 static func _patch_is(song: Song, fact: Dictionary, _playing: bool) -> float:
@@ -370,10 +365,6 @@ static func _track_reading(track: Track, side: String) -> int:
 			return hash(mix)
 		"length":
 			return hash(track.length)
-		"colour":
-			# The colour of the chords a part plays (`ChordPart.colour`): plain,
-			# warm, lush, floaty. 0 for a track that follows no chords.
-			return hash(String(track.chord_part.colour)) if track.chord_part != null else 0
 	return 0
 
 

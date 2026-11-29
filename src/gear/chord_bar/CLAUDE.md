@@ -7,6 +7,8 @@ Loaded when you work under `src/gear/chord_bar/`, after `src/gear/CLAUDE.md`.
 From iteration 6, easy instruments in the studio (`docs/specs/08-easy-instruments.md`):
 Package E built **the Chord Bar** (`src/gear/chord_bar/`, `main.studio.chord_bar`) at its place: seven fat chord buttons that play the studio's keys, slapped with the whole hand; COLOUR, RHYTHM, HIGH / LOW, the STRUM strip, SOUND; REC writes the chords struck into the song's progression (or its own on OWN); its screen shows the chord sounding on a keyboard. See "As built by package E".
 
+Since iteration 15's package B (`docs/specs/19-real-instruments-easy-inputs.md`) it is an input plugged into SYNTH 2 (`chord_bar.plug`): RHYTHM, COLOUR, HIGH / LOW and the strum write SYNTH 2's whole track over in its style, on the song's chords as they are; REC sets that bar of the song's chords and writes that bar of SYNTH 2 in its rhythm (`_write_bar`, the rest kept). OWN is gone. Its style is its own, read back from SYNTH 2's notes when a song is loaded (`ChordBarStyle.heard`: rhythm, colour, strum). See "As built by package B" there.
+
 ## Layout
 
 - `gear/chord_bar/` is the Chord Bar: `ChordBar` (the instrument: chords by hand, REC, the swipe), `ChordBarStyle` (rhythm, colour, height and strum, and the `ChordPart` they make), `ChordBarBody`, `ChordBarPad`, `ChordBarLever`, `ChordBarStrip`, `ChordBarScreen`.
@@ -18,9 +20,10 @@ Package E built **the Chord Bar** (`src/gear/chord_bar/`, `main.studio.chord_bar
 ## Gotchas
 
 - Each SOUND puts its patch on the keys and then a level of the Chord Bar's own for it (`SOUNDS`' third column, dB under the patch's level: iteration 14, package A), since a patch's level is for a note at a time and the Chord Bar holds four or five: Dusty keys' held chords came in 10 dB over the mix. A test or a tool that reads the keys' level after a SOUND press expects the patch's level times that. The studio's empty song has its keys at DUSTY's level already (`songs/empty.json`). Nothing changes the level as the rhythm changes.
-- A part with `palm` set (`GearPart.palm`, the Chord Bar's buttons) brings a hand down flat on it, palm and all; the Chord Bar holds a button's four `spots` down with it, so a slapped button has five fingers on it. The Chord Bar's REC is its own (`chord_bar.recording`), not the song player's `recording`: while that one is on (the studio keyboard's REC) the Chord Bar sounds chords with `preview_note`, never recorded, so its keys stay its part.
+- A part with `palm` set (`GearPart.palm`, the Chord Bar's buttons) brings a hand down flat on it, palm and all; the Chord Bar holds a button's four `spots` down with it, so a slapped button has five fingers on it. The Chord Bar's REC is its own (`chord_bar.recording`), not its synthesizer's: while SYNTH 2 records (`music.records(track)`, its own REC) the Chord Bar sounds chords with `preview_note`, never recorded, so that what it writes is written in its rhythm by its own REC.
+- What it writes is SYNTH 2's from then on: a note by hand there is kept until the Chord Bar writes again (its screen says CHANGED ON SYNTH 2), a change of the song's chords moves nothing (OLD CHORDS: PRESS A RHYTHM TO WRITE THE NEW, and WRITTEN OVER OLD CHORDS on its CHORD PROGRESSION part). PLAY, and REC switched on, write its style over SYNTH 2 only when SYNTH 2 is empty (`_ensure_notes`). A REC press while stopped goes to the next bar from the first, and the bar written is every bar of SYNTH 2's loop that plays that chord (a loop of eight over four chords: two); a loop shorter than the chords is made as long first, repeating what it had. Each write emits `wrote`, which the studio passes to its laptop (the chords named in the Chord Bar's colour).
 
 ## Elsewhere
 
-- The chords, the progression REC writes and parts that follow them: `src/music/CLAUDE.md`.
+- The chords, the progression REC writes, and writing notes over a track (`write_notes`): `src/music/CLAUDE.md`. The plug (`GearPlug`): `src/gear/CLAUDE.md`.
 - The studio's back row it stands in: `src/studio/CLAUDE.md`.

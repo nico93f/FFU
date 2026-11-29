@@ -7,12 +7,13 @@ extends Instrument
 ## On a small table: the song's progression as the laptop will hold it (a
 ## part with no track, `bench/song:0` to `song:3`), and under it the part as
 ## an easy instrument has it, for the track chosen with BASS, KEYS or LEAD
-## (`bench/progression:0` to `progression:3`, `bench/progression_source`).
-## PARTS writes a part on each synth track (the Lug's example on the bass,
-## held chords on the keys, an arpeggio on the lead), KEY moves the song to
-## the next of a few keys, PLAY starts and stops the studio's song. The
-## screen draws the song's progression flat, the chord being heard big with
-## its notes and a small keyboard.
+## (`bench/progression:0` to `progression:3`). PARTS writes notes on each
+## synth track over the song's chords as they are (the Lug's example on the
+## bass, held chords on the keys, an arpeggio on the lead: plain notes since
+## iteration 15's package B, which stay as they are when the chords change),
+## KEY moves the song to the next of a few keys, PLAY starts and stops the
+## studio's song. The screen draws the song's progression flat, the chord
+## being heard big with its notes and a small keyboard.
 
 const NAME: String = "bench"
 const TABLE_TOP: float = 0.86
@@ -110,10 +111,7 @@ func prompt() -> String:
 
 
 func hint() -> String:
-	return (
-		"click a block  next chord      Shift  back"
-		+ "      SONG / OWN  where the chords come from      Esc  leave"
-	)
+	return "click a block  next chord      Shift  back      PARTS  write notes      Esc  leave"
 
 
 func _process(_delta: float) -> void:
@@ -160,14 +158,14 @@ static func write_parts_on(music: SongPlayer) -> void:
 	bass.add(6, ChordPart.FIFTH, 96, 2)
 	bass.add(10, ChordPart.OCTAVE, 80, 1)
 	bass.add(14, ChordPart.BELOW_NEXT, 92, 2)
-	music.set_part(song.track_index(&"bass"), bass)
+	_write(music, &"bass", bass)
 	var keys: ChordPart = ChordPart.new()
 	keys.colour = Chord.WARM
 	keys.voicing = Vector2i(53, 72)
 	for voice: int in 4:
 		keys.add(0, ChordPart.voice(voice), 74 - voice * 2, 5, 100, voice * 5)
 		keys.add(6, ChordPart.voice(voice), 64 - voice * 2, 4, 100, voice * 3)
-	music.set_part(song.track_index(&"keys"), keys)
+	_write(music, &"keys", keys)
 	var lead: ChordPart = ChordPart.new()
 	lead.low = 64
 	var climb: Array[int] = [
@@ -182,7 +180,7 @@ static func write_parts_on(music: SongPlayer) -> void:
 	]
 	for index: int in climb.size():
 		lead.add(index * 2, climb[index], 88 if index % 2 == 0 else 72, 2)
-	music.set_part(song.track_index(&"lead"), lead)
+	_write(music, &"lead", lead)
 	music.set_param("level", 0.22, song.track_index(&"lead"))
 	music.set_param("level", 0.2, song.track_index(&"keys"))
 	var kick: int = song.track_index(&"kick")
@@ -194,6 +192,13 @@ static func write_parts_on(music: SongPlayer) -> void:
 		music.put_note(snare, at, Note.DRUM_PITCH, 96)
 	for at: int in range(0, 16, 2):
 		music.put_note(hat, at, Note.DRUM_PITCH, 70 if at % 4 == 0 else 46)
+
+
+## A part's notes written over a track, over the song's chords as they are.
+static func _write(music: SongPlayer, id: StringName, part: ChordPart) -> void:
+	music.write_notes(
+		music.song.track_index(id), part.render(music.song), part.steps_in(music.song)
+	)
 
 
 func _build_table() -> void:

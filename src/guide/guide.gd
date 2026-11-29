@@ -24,14 +24,15 @@ const FIELDS: PackedStringArray = [
 ]
 
 ## What a thing to try can be that is not read from the song (`Try.did`): an
-## instrument's SOLO or MUTE going on, the Crank's SHAPE or RATE changed.
-const DEEDS: PackedStringArray = ["solo", "mute", "crank"]
+## instrument's SOLO or MUTE going on, the Crank's SHAPE or RATE changed, the
+## Chord Bar's COLOUR moved.
+const DEEDS: PackedStringArray = ["solo", "mute", "crank", "colour"]
 const TRY_FIELDS: PackedStringArray = ["id", "label", "fact", "more", "watch", "did", "at"]
 
 
 ## A thing to try once a strict recipe's loop is built: a few words for the
 ## list, and how the game knows it was done: readings of the song
-## (`SongFacts.reading`: `swing`, `sound:bass`, `colour:keys`...) of which
+## (`SongFacts.reading`: `swing`, `sound:bass`, `notes:keys`...) of which
 ## one changing is it, or `did`, one of `DEEDS`, which the studio's gear says
 ## (`Guides`).
 class Try:

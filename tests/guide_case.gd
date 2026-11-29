@@ -200,16 +200,17 @@ func _build_the_house_loop() -> void:
 	eq(_studio.drums.pager.bar(), 1, "the pads show the second bar")
 	await _pad(2, 15)
 	check(await _done("variation"), "one more clap at the end of bar two")
-	# The keys on the one chord an empty song has, the chords, the bass, the
-	# tune: each at its instrument.
+	# The chords, then the keys over them, the bass, the tune: each at its
+	# instrument (the chords first since iteration 15's package B: the easy
+	# machines write over the chords as they are, and nothing follows them).
+	await _go(_studio.laptop)
+	_key(KEY_Y)
+	check(await _done("chords"), "Y: Top four")
 	await _go(_studio.chord_bar)
 	_click("sound:4")
 	await _frames(2)
 	_key(KEY_V)
-	check(await _done("keys"), "STAB, and V: a chord, LAZY TWO")
-	await _go(_studio.laptop)
-	_key(KEY_Y)
-	check(await _done("chords"), "Y: Top four")
+	check(await _done("keys"), "STAB, and V: the chords, LAZY TWO")
 	await _go(_studio.lug)
 	_key(KEY_4)
 	check(await _done("bass"), "4: the bass plays OFFBEAT")

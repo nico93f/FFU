@@ -306,11 +306,10 @@ func _draw_whose(music: SongPlayer) -> void:
 
 
 ## Every bar's chord voiced from the bar before, round the loop (twice
-## round, so the first knows how the last ended), within the keys' range.
+## round, so the first knows how the last ended), within a keyboard
+## player's range.
 func _voice(music: SongPlayer) -> void:
-	var keys: int = music.song.track_index(&"keys")
-	var part: ChordPart = music.chord_part(keys) if keys >= 0 else null
-	var span: Vector2i = part.voicing if part != null else ChordPart.VOICING
+	var span: Vector2i = ChordPart.VOICING
 	var colour: StringName = _laptop.strip.colour
 	var chords: Progression = music.song.progression
 	var wanted: String = "%s %s %s %s" % [chords, music.song.key.label(), span, colour]

@@ -4,8 +4,8 @@ extends GearCase
 ## parts found by id: chords typed into bars, the progression's length,
 ## named progressions (at once while stopped, on the bar line while
 ## playing), the key, the scale, the tempo, play and stop, starting again
-## empty; a part following the song's chords moving with it; and the laptop
-## resting with the studio.
+## empty; notes already written staying as they are when chords are typed
+## (iteration 15, package B); and the laptop resting with the studio.
 
 const CROWD_SEED: int = 3
 const WALK_FRAMES: int = 900
@@ -282,20 +282,23 @@ func test_the_red_button_starts_again_empty() -> void:
 	eq(_laptop.cursor, 0, "and the first bar chosen")
 
 
-func test_a_part_following_the_song_s_chords_moves_with_them() -> void:
+func test_chords_typed_move_no_note_already_written() -> void:
 	await _start()
 	var bass: int = _music.song.track_index(&"bass")
 	var part: ChordPart = ChordPart.new()
 	part.low = 36
 	part.add(0, ChordPart.ROOT, 110, 4)
 	part.add(8, ChordPart.FIFTH, 96, 4)
-	_music.set_part(bass, part)
-	eq(_pitches(bass), [36, 43], "C: the root and its fifth")
+	_music.write_notes(bass, part.render(_music.song), part.steps_in(_music.song))
+	eq(_pitches(bass), [36, 43], "C: the root and its fifth, written")
 	_key(KEY_5)
-	eq(_pitches(bass), [43, 50], "a chord typed: the bass moves to G at once")
+	eq(Array(_music.song.progression.chords), [4], "a chord typed: the song's chord is G")
+	eq(_pitches(bass), [36, 43], "and the bass stays where it was written (iteration 15, B)")
 	_click("preset:3")
-	eq(_pitches(bass), [36, 43, 45, 52, 38, 45, 43, 50], "COFFEE: I vi ii V, under every bar")
-	check(_music.follows(bass), "and it still follows")
+	eq(_pitches(bass), [36, 43], "COFFEE: I vi ii V, and still the bass as written")
+	eq(_music.song.tracks[bass].length, 16, "one bar, as written")
+	var keys: int = _music.song.track_index(&"keys")
+	eq(_music.song.tracks[keys].length, 64, "an empty synthesizer takes the chords' length")
 
 
 func test_it_rests_while_nobody_looks_at_the_studio() -> void:

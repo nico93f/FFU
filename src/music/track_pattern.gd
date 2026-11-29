@@ -1,19 +1,16 @@
 class_name TrackPattern
 extends RefCounted
-## What one track plays in one section of the song: its notes, how many
-## steps long its loop is, and the chord part they were written from, if
-## any. A track (`Track`) shows the pattern of the section it is on
-## (`Track.pattern`), so whatever reads or edits `track.notes` reads or
-## edits that section's. Data only: the running song is changed through
-## `Music`.
+## What one track plays in one section of the song: its notes and how many
+## steps long its loop is. Plain notes, whoever wrote them (since iteration
+## 15's package B no track keeps a chord part alive). A track (`Track`)
+## shows the pattern of the section it is on (`Track.pattern`), so whatever
+## reads or edits `track.notes` reads or edits that section's. Data only:
+## the running song is changed through `Music`.
 
 ## Every note, sorted by step and then by pitch.
 var notes: Array[Note] = []
 ## How many steps long the loop is, 1 to `Song.MAX_STEPS`.
 var length: int = Song.STEPS_PER_BAR
-## What an easy instrument wrote here as roles of the chords, or null. See
-## `Track.chord_part`.
-var chord_part: ChordPart = null
 ## A drum's pattern holds one hit a step, and pitch and length mean nothing
 ## to it.
 var drum: bool = false
@@ -95,29 +92,23 @@ func clear_step(step: int) -> bool:
 	return not found.is_empty()
 
 
-## Every note gone, and the chord part they were written from.
+## Every note gone.
 func clear() -> void:
-	chord_part = null
-	clear_notes()
-
-
-func clear_notes() -> void:
 	notes.clear()
 	_by_cell.clear()
 
 
-## Put these notes in place of every note, keeping the chord part.
+## Put these notes in place of every note.
 func rewrite(written: Array[Note]) -> void:
-	clear_notes()
+	clear()
 	for note: Note in written:
 		put(note)
 
 
-## Becomes what another pattern is: its notes, length and chord part.
+## Becomes what another pattern is: its notes and length.
 func take(other: TrackPattern) -> void:
 	length = other.length
 	clear()
-	chord_part = other.chord_part.copy() if other.chord_part != null else null
 	for note: Note in other.notes:
 		put(note)
 
