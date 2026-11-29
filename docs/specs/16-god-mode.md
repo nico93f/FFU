@@ -14,6 +14,12 @@ And, the same message, about a happy accident (the game stuttering while the lea
 
 > "Someting funny happen, when you made that change while i was playing, the game got buggy, the animatiosn felt a bit broken, everything moved, like actually bugged, and it was fun af, because the world is so wacky and being in an alien party with hundreds of wacky aliens dancing to an hyptonic EDM song is funny as hell. And it fits the world so well, because it could be like "alien drugs" that glitch and bug everything, we can use it with FX, with just something funny to happen once in a while or something you can turn on and off, idk, in the god mode obviously will be switches, but for the actual game will be included somehow in the progression as something."
 
+What it looked like, asked by the lead:
+
+> "Right the audio kept playing perfectly, but the world got buggy, yea aliens start dancing weird, maybe with just a few frames like 2 o 3, felt like those fast flash animation smiling friends style, and then the whole world moved top and bottom leaving actual blank screen with the game as a weird block of 100 px width, like actually buggy stuff, but the music playing and the game kinda still working and recovering, it was fun as hell"
+
+So two different things, both to try on purpose: **the bodies animated on a few frames** (poses held and snapped, like cheap fast Flash animation, while the music, the camera and the player stay smooth), and **the picture itself breaking** (the whole image sliding up and down, squeezed into a narrow block with blank screen round it, then recovering), like a TV losing its hold. The music is never touched.
+
 Earlier (the note "Full steam release"): "I use my god dj playground to have fun with the mechanics". And about game modes later: "other game modes would let you just make music ... other a full madness of a place".
 
 ## Rules
@@ -32,7 +38,7 @@ Earlier (the note "Full steam release"): "I use my god dj playground to have fun
 - [ ] Everything the sandbox does today, as entries: things (which kind, how many), guests (drop one in, how many in the room, the seed, knock everybody over), cartridges, gravity, the lift-off, the hall's lights (the dimmer as a slider, house lights), the next song and the list, the stage's side, the laptop's effects as holds and as latches, put everything back, hide the UI, the level (which one, load it).
 - [ ] New toys that are cheap once there is a panel (the agent proposes and builds a handful): make the guest in front of the player a star, everybody a great dancer, giant or tiny guests, time slower or faster, the frame rate counter and what the room costs.
 - [ ] The numbers tuned by taste (the desk tools' registry), as sliders in their groups, with "back to default".
-- [ ] **Glitch the world, as experiments to react to**: two or three different switches that try to make on purpose what the user saw by accident (the bodies' time stuttering and jumping while the music stays clean; bodies lagging and snapping; each alien's dance clock drifting), each on its own switch, with a strength slider. Nobody knows yet which of them is the fun one: the user picks.
+- [ ] **Glitch the world, as experiments to react to**: switches that try to make on purpose what the user saw by accident, each on its own switch with a strength slider: the bodies danced on a few frames (poses held for a few frames and snapped, near and far aliens alike, the rate a slider: "smiling friends style"); the picture losing its hold (the whole image sliding up and down, squeezed to a narrow block with blank screen round it, coming and going by itself, recovering); and one or two of the agent's own (bodies lagging and snapping, each alien's dance clock drifting). A "trip" button that runs a few of them for some bars and lets the world recover. Nobody knows yet which is the fun one: the user picks. The picture's break respects `PostFx.steady` (not while working an instrument) and is another full-screen pass done the way `DeckFx` is.
 - [ ] The floating hint lines slimmed to what the hands can do and the panel's key.
 
 Not in it: glitches as part of the game's progression, or as effects of the laptop (the FX rework, parked: `docs/vision.md`).
