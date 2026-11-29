@@ -26,7 +26,7 @@ func _check(facts: LevelFacts) -> PackedStringArray:
 
 
 func _build() -> void:
-	var speaker: Speaker = Speaker.new(PartyRoom.NEON[colour])
+	var speaker: Speaker = Speaker.new(PartyRoom.NEON[clampi(colour, 0, PartyRoom.NEON.size() - 1)])
 	speaker.scale = Vector3.ONE * size
 	add_part(speaker)
 
@@ -39,7 +39,7 @@ func _sketch() -> void:
 		var ring: MeshInstance3D = Shapes.cylinder(
 			(Speaker.CONE_RADIUS + 0.06) * size,
 			0.04,
-			Shapes.paint(PartyRoom.NEON[colour], 1.5, 0.3)
+			Shapes.paint(PartyRoom.NEON[clampi(colour, 0, PartyRoom.NEON.size() - 1)], 1.5, 0.3)
 		)
 		ring.rotation.x = PI / 2.0
 		add_part(ring, Vector3(0.0, high * size, cabinet.z / 2.0 + 0.02))

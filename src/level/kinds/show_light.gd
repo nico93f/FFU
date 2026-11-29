@@ -98,7 +98,11 @@ func _build() -> void:
 
 ## In the editor: a lamp where each of its lamps hangs.
 func _sketch() -> void:
-	var tint: Color = fixed if fixed != Color.BLACK else PartyRoom.NEON[colour]
+	var tint: Color = (
+		fixed
+		if fixed != Color.BLACK
+		else PartyRoom.NEON[clampi(colour, 0, PartyRoom.NEON.size() - 1)]
+	)
 	if sort == "edge" or sort == "follow":
 		ghost_words("%s (%s)" % [name, sort], Vector3.ZERO, tint)
 		return
