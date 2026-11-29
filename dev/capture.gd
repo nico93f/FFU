@@ -20,6 +20,9 @@ extends Node
 ## - `70:hover=play` moves the pointer onto something with no button held.
 ## - `80:look=300x-40` drags with the right mouse button by that many pixels
 ##   across and down: looking around, on foot or at a piece of gear.
+## - `90:rtap=studio_synth_2/cell:0:60` clicks something with the right
+##   button (`rtap=...+` and `rtap=...-` hold it and let go): a note deleted
+##   on a synthesizer's piano roll.
 ##
 ## The ids belong to whatever node is in the group `capture_targets` and has
 ## a `capture_point(id) -> Vector2` that says where on the screen that thing
@@ -53,6 +56,7 @@ const MOVE_PREFIX: String = "move="
 const WHEEL_PREFIX: String = "wheel="
 const HOVER_PREFIX: String = "hover="
 const LOOK_PREFIX: String = "look="
+const RIGHT_TAP_PREFIX: String = "rtap="
 
 ## True while a capture run is in progress. Game code can check it to avoid
 ## things that only make sense with a person at the keyboard, like grabbing
@@ -162,6 +166,8 @@ func _send(entry: String, pressed: bool) -> void:
 		_send_key(entry.trim_prefix(KEY_PREFIX), pressed)
 	elif entry.begins_with(TAP_PREFIX):
 		_send_click(entry.trim_prefix(TAP_PREFIX), pressed)
+	elif entry.begins_with(RIGHT_TAP_PREFIX):
+		_send_click(entry.trim_prefix(RIGHT_TAP_PREFIX), pressed, MOUSE_BUTTON_RIGHT)
 	elif not InputMap.has_action(entry):
 		push_error("--shot-input names an unknown action: %s" % entry)
 	else:

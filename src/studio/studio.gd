@@ -397,6 +397,12 @@ func god_entries(book: GodBook) -> void:
 	book.switch(&"studio.rec", "REC on every one", _all_armed, _arm_all).back_to(false).said(
 		"Each one's own REC, all at once: what is played on any of them is written."
 	)
+	# Package C: the piano roll on every synthesizer (N at one, or a click
+	# on its screen).
+	book.switch(&"studio.roll.hear", "Piano roll: notes heard", _roll_hears, _hear_roll).said(
+		"Every synthesizer's piano roll sounds a note as it is drawn, clicked or moved (HEAR)."
+	)
+	book.info(&"studio.roll.clip", "Piano roll: copied", _roll_clip)
 	# Iteration 15, package B: the easy machines are inputs plugged into
 	# those, writing over what is there.
 	book.section(
@@ -444,6 +450,20 @@ func _synth_says(index: int) -> String:
 	var track: Track = music.song.tracks[synth.track]
 	var sound: String = track.patch if not track.patch.is_empty() else "no name"
 	return "%s, %s, %d bars" % [track.title.to_lower(), sound, synth.writer.pager.bars()]
+
+
+func _roll_hears() -> bool:
+	return PianoRoll.hears
+
+
+func _hear_roll(on: bool) -> void:
+	PianoRoll.hears = on
+
+
+## What the piano rolls' clipboard holds (the same on every synthesizer).
+func _roll_clip() -> String:
+	var held: String = RollClipboard.says()
+	return held.to_lower() if not held.is_empty() else "nothing"
 
 
 func _real() -> Array[Instrument]:

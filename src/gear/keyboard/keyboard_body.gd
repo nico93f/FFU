@@ -111,6 +111,8 @@ var knobs: Array[GearKnob] = []
 var note_knobs: Array[GearKnob] = []
 var deck: Node3D
 var panel: Node3D
+## The screen's top, pressed to open the piano roll (`SynthKeyboard.SCREEN_ID`).
+var screen_spot: ScreenSpot
 
 var _keyboard: SynthKeyboard
 ## The little readouts over the note knobs.
@@ -484,6 +486,11 @@ func _build_screen(face: Control) -> void:
 	screen.rotation.x = SCREEN_TILT
 	screen.translate_object_local(Vector3(0.0, GearScreen.THICKNESS + 0.001, 0.0))
 	panel.add_child(screen)
+	# Its top, over the knobs' places, is a button: the piano roll
+	# (iteration 15, package C).
+	screen_spot = ScreenSpot.new(SynthKeyboard.SCREEN_ID)
+	_keyboard.add_part(screen_spot, screen, Vector3.ZERO)
+	screen_spot.place(KeyboardScreen.OPENS_ROLL, Vector2(SCREEN_PIXELS), SCREEN_SIZE)
 
 
 ## Two small buttons side by side that step something down and up:
