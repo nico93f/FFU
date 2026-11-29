@@ -16,7 +16,7 @@ How the user likes to work:
 - The main session stays a conversation about vision and ideas. Implementation is delegated to subagents, briefed by pointing at the spec. One work package per agent, one after another, since they share this working tree.
 - Agents cannot hear. They verify sound with `tools/render.sh` and numbers; the user is the ears, with `tools/play.sh`. Say clearly what nobody has listened to yet.
 - Never play sound and never open a visible window: the user works on this machine.
-- Commit each time a work package passes `tools/check.sh` (the user asked for this on 2026-11-25). Since 2026-11-28 there is a remote the user made (`origin`, GitHub, the working title FFU): ask the user before pushing until they say how they want it done.
+- Commit each time a work package passes `tools/check.sh` (the user asked for this on 2026-11-25). Since 2026-11-28 there is a remote the user made (`origin`, GitHub, the working title FFU): push `main` at each reasonable checkpoint (a merged package whose check passed), on the user's word the same day: "guess we can push to githubn on each reasaneable checkpoint". Never half-done work, other branches or a force push.
 
 ## Where the work is now (2026-11-28, end of a long session)
 
