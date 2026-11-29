@@ -18,6 +18,7 @@ Package G built **the Crank** (`src/gear/crank/`, `main.studio.crank`): a music 
 ## Gotchas
 
 - The Crank writes the lead only while REC (`music.recording`) is on and it turns, through `set_part`, a beat at a time: a test waits for `music.follows(lead)` and the steps it needs, never for a time. Its drum shows what turning plays while the player is at it, and the lead's own notes (turning by itself) only from elsewhere.
+- Dragged, the crank turns by how far the pointer goes round its post, measured where the ray under the pointer meets the arm's plane, from wherever it was pressed; its `angle` counts from where it started. The handle's touch point (`point_of("crank")`) is the top of its knob, which that plane sees about half a radian round the post from the arm: a test that presses there and aims its drag at `angle + step` moves the pointer a sliver a frame (it is the same sliver each time). Press the handle where it meets the arm's plane, which is the crank's own angle, and turn it at a speed by the game's clock (`_grab_handle` and the drag in `tests/test_crank.gd`): the crank's speed is how far it went over the frame's `delta`.
 
 ## Elsewhere
 

@@ -45,6 +45,8 @@ const AFTERGLOW: float = 0.9
 const TOOTH: Vector3 = Vector3(0.03, 0.003, 0.085)
 const TOOTH_SPEED: float = 55.0
 const TOOTH_DAMPING: float = 0.08
+## The longest step a tooth's spring is moved on in, in seconds.
+const TOOTH_STEP: float = 1.0 / 60.0
 const FLICK: float = 0.55
 const TOOTH_GLOW: float = 2.4
 const TOOTH_FADE: float = 3.5
@@ -192,10 +194,16 @@ func _ring_teeth(delta: float) -> void:
 	for row: int in ROWS:
 		if _bend[row] == 0.0 and _bend_speed[row] == 0.0 and _lit[row] == 0.0:
 			continue
-		var pull: float = -TOOTH_SPEED * TOOTH_SPEED * _bend[row]
-		var drag: float = -2.0 * TOOTH_DAMPING * TOOTH_SPEED * _bend_speed[row]
-		_bend_speed[row] += (pull + drag) * step
-		_bend[row] += _bend_speed[row] * step
+		# In steps of a 60th of a second at most: a tooth this stiff moved on
+		# in one long step (from about 34 ms a frame) swings wider each frame.
+		var left: float = step
+		while left > 0.0:
+			var piece: float = minf(left, TOOTH_STEP)
+			left -= piece
+			var pull: float = -TOOTH_SPEED * TOOTH_SPEED * _bend[row]
+			var drag: float = -2.0 * TOOTH_DAMPING * TOOTH_SPEED * _bend_speed[row]
+			_bend_speed[row] += (pull + drag) * piece
+			_bend[row] += _bend_speed[row] * piece
 		if absf(_bend[row]) < 0.0005 and absf(_bend_speed[row]) < 0.01:
 			_bend[row] = 0.0
 			_bend_speed[row] = 0.0

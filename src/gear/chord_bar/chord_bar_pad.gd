@@ -103,8 +103,14 @@ func _process(delta: float) -> void:
 		_down = lerpf(_down, 1.0, 1.0 - exp(-SLAP_RATE * step))
 		_speed = 0.0
 	else:
-		_speed += (-_down * SPRING * SPRING - _speed * 2.0 * DAMPING * SPRING) * step
-		_down += _speed * step
+		# In steps of a 60th of a second at most: moved on in one long step
+		# (from about 47 ms a frame), it would swing wider every frame.
+		var left: float = step
+		while left > 0.0:
+			var piece: float = minf(left, ChordBarBody.SPRING_STEP)
+			left -= piece
+			_speed += (-_down * SPRING * SPRING - _speed * 2.0 * DAMPING * SPRING) * piece
+			_down += _speed * piece
 		if absf(_down) < 0.002 and absf(_speed) < 0.02:
 			_down = 0.0
 			_speed = 0.0

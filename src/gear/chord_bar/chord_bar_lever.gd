@@ -85,9 +85,14 @@ func _init(names: Array[String]) -> void:
 
 func _process(delta: float) -> void:
 	var goal: float = _place_z(chosen)
-	var step: float = minf(delta, 0.05)
-	_speed += ((goal - _at) * SPRING * SPRING - _speed * 2.0 * DAMPING * SPRING) * step
-	_at += _speed * step
+	# In steps of a 60th of a second at most: moved on in one long step (from
+	# about 43 ms a frame), it would swing wider every frame.
+	var left: float = minf(delta, 0.05)
+	while left > 0.0:
+		var step: float = minf(left, ChordBarBody.SPRING_STEP)
+		left -= step
+		_speed += ((goal - _at) * SPRING * SPRING - _speed * 2.0 * DAMPING * SPRING) * step
+		_at += _speed * step
 	if absf(goal - _at) < 0.0005 and absf(_speed) < 0.005:
 		_at = goal
 		_speed = 0.0

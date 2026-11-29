@@ -83,6 +83,13 @@ func test_busy_is_heard_at_once_where_the_bar_is() -> void:
 	check(not _writer.is_waiting(), "BUSY 1 is written at once")
 	eq(_writer.heard(0), 1, "BOOM plays BUSY 1")
 	check(_writer.is_empty(3), "and SHAKE nothing: lo-fi's BUSY 1 has no shaker")
+	# BUSY 1 made the loop two bars long, from one. `step` is what is heard,
+	# a mix or two after it is written, and counts through the loop as heard:
+	# until the two bars are heard it is still counted on the one, and in an
+	# odd bar it moves on a bar when they are. So where the bar is is taken
+	# once the loop heard is the one written: once its second bar is heard.
+	var two_bars: Callable = func() -> bool: return _music.step >= Song.STEPS_PER_BAR
+	check(await _until(two_bars), "(BUSY 1's two bars are heard)")
 	var early: Callable = func() -> bool: return _music.bar_phase > 0.1 and _music.bar_phase < 0.4
 	check(await _until(early), "(early in a bar)")
 	var turned_in: int = _music.bar_count

@@ -153,10 +153,21 @@ func test_an_alien_is_grabbed_carried_thrown_and_goes_back() -> void:
 	var off: float = 0.0
 	for frame: int in 40:
 		await get_tree().physics_frame
-		off = maxf(off, _flat(alien.global_position - _player.global_position).length())
+		# The hands carry the alien's body, moved with the player every
+		# physics frame. The alien is drawn where its body is, put there once
+		# a drawn frame after every physics frame of it: on a busy machine,
+		# with several physics frames to a drawn one, it is a step or two
+		# behind between them, which is never drawn.
+		off = maxf(off, _flat(alien.body.global_position - _player.global_position).length())
 	Input.action_release(Controls.MOVE_RIGHT)
 	check(_player.global_position.x > 0.5, "the player walks off with it")
 	check(off < 0.2, "and it goes along (%s m off)" % off)
+	var still: Callable = func() -> bool: return _flat(_player.velocity).length() < 0.01
+	await _until(still)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var drawn: float = alien.global_position.distance_to(alien.body.global_position)
+	check(drawn < 0.01, "and is drawn where its body is (%s m off)" % drawn)
 	near(alien.dance.amount, 1.0, 0.001, "still dancing up there")
 
 	_press(Controls.LET_GO)

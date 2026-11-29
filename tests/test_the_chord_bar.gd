@@ -215,6 +215,35 @@ func test_the_strip_strums() -> void:
 	check(not _bar.style.strum_up, "and the way it went")
 
 
+## On a machine that draws 20 frames a second, a slap still gives and
+## springs back: the top, the button and the lever's handle settle where
+## they rest. (Each was moved on in one step of the frame's length, which
+## from about 40 ms swung them wider every frame: the top, and the strip on
+## it, flew off.)
+func test_what_springs_settles_on_frames_of_fifty_milliseconds() -> void:
+	await _start()
+	var body: ChordBarBody = _bar.body
+	_click("colour:2")
+	var pad: ChordBarPad = body.pads[0]
+	_press("chord:0")
+	for frame: int in 4:
+		pad._process(0.05)
+	check(pad.touch.y < ChordBarPad.SIZE.y * 0.7, "(slapped down)")
+	_release("chord:0")
+	var furthest: float = 0.0
+	for frame: int in 60:
+		body._process(0.05)
+		pad._process(0.05)
+		body.lever._process(0.05)
+		furthest = maxf(furthest, absf(body.deck.position.y - ChordBarBody.TOP))
+		furthest = maxf(furthest, absf(pad.touch.y - ChordBarPad.SIZE.y))
+	check(furthest < 0.05, "nothing swings off (%s m at most)" % furthest)
+	near(body.deck.position.y, ChordBarBody.TOP, 0.000001, "the top back where it rests")
+	near(pad.touch.y, ChordBarPad.SIZE.y, 0.000001, "the button back up")
+	var handle: Node3D = body.lever.grip_part.get_parent()
+	near(handle.position.z, body.lever.places[2].position.z, 0.001, "the handle on COLOUR 3")
+
+
 func test_high_and_low_and_the_sound() -> void:
 	await _start()
 	_click("rhythm:0")

@@ -168,18 +168,27 @@ func test_the_lobby_hears_the_party_through_its_wall_and_its_door() -> void:
 	# and clearer.
 	_player.stand(Vector3(Playground.LOBBY_WALL_X + 1.4, 0.0, Playground.LOBBY_DOOR_Z - 0.6))
 	await _physics(10)
-	room.lobby_door.angle = -1.2
-	room.lobby_door.swing = 0.0
-	await _physics(3)
+	# Held open, as a hand would, for half a second of the game's time: what
+	# is heard follows where the player is once a drawn frame, by the time
+	# gone, and a busy machine draws few frames (the three physics frames
+	# after a push this used to wait could all come before the next).
+	for frame: int in 30:
+		room.lobby_door.angle = -1.2
+		room.lobby_door.swing = 0.0
+		await get_tree().physics_frame
 	check(sound.party_share > shut * 2.0, "the door opened, the party comes in louder")
 	check(sound.party_cutoff > shut_cutoff * 2.0, "and clearer")
 	var shut_again: Callable = func() -> bool: return room.lobby_door.open() < 0.01
 	check(await _until(shut_again), "the door swings shut by itself")
 	check(await _until(through_wall), "and the party is back behind the wall")
 
-	# Out through the door into the hall: no sudden step on the way.
+	# Out through the door into the hall: no sudden step on the way. What the
+	# place lets through (how far into the lobby, how much through its door)
+	# is what is heard, eased: it moves with the player and the door, frame
+	# by physics frame. (The share heard is eased once a drawn frame, by the
+	# time gone: with few drawn frames it moves most of the way in each.)
 	var biggest: float = 0.0
-	var was: float = sound.party_share
+	var was: Vector2 = room.lobby_at(_player.global_position)
 	var out: Vector3 = Vector3(Playground.LOBBY_WALL_X - 3.0, 0.0, Playground.LOBBY_DOOR_Z)
 	var way: Array[Vector3] = [
 		Vector3(Playground.LOBBY_WALL_X + 2.0, 0.0, Playground.LOBBY_DOOR_Z), out
@@ -192,8 +201,9 @@ func test_the_lobby_hears_the_party_through_its_wall_and_its_door() -> void:
 			_aim(atan2(-off.x, -off.z))
 			await get_tree().physics_frame
 			frames += 1
-			biggest = maxf(biggest, absf(sound.party_share - was))
-			was = sound.party_share
+			var through: Vector2 = room.lobby_at(_player.global_position)
+			biggest = maxf(biggest, maxf(absf(through.x - was.x), absf(through.y - was.y)))
+			was = through
 		Input.action_release(Controls.MOVE_FORWARD)
 	check(not PartyRoom.in_lobby(_player.global_position), "out in the hall")
 	check(await _until(hall), "where it is heard, all of it")
