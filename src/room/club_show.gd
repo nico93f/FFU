@@ -32,6 +32,11 @@ const INSIDE: float = 0.25
 ## the shaders).
 const DOOR: float = 0.4
 
+## Where the moving spots land on the floor this frame, lit: x and z of the
+## middle, the pool's radius, how bright (iteration 9, package F: whoever
+## stands in one is drawn in full detail by the far crowd, `FarCrowd`).
+static var pools: PackedVector4Array = PackedVector4Array()
+
 ## The lights of the show. Give it another list (or change one and call
 ## `rebuild()`) and the hall is lit by that.
 var lights: Array[ShowLight] = []:
@@ -91,6 +96,7 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	Music.section_started.disconnect(_on_section)
+	pools.clear()
 	# The globals outlive the room: no hall, nothing dark.
 	RenderingServer.global_shader_parameter_set(HALL_GLOBAL, Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set(BODY_GLOBAL, Vector4.ONE)
@@ -110,6 +116,7 @@ func _process(delta: float) -> void:
 	haze = ClubLook.HAZE * showing
 	_haze.density = haze
 	_blinding = 0.0
+	pools.clear()
 	_beams.begin()
 	for index: int in lights.size():
 		var light: ShowLight = lights[index]
@@ -314,6 +321,11 @@ func _swing_beams(light: ShowLight, lamps: Array, bright: float) -> void:
 		spot.light_color = colour
 		spot.light_energy = bright
 		var from: Vector3 = spot.position
+		# Where it lands on the floor, and how wide its pool is there.
+		if aim.y < -0.05:
+			var down: float = spot.global_position.y / -aim.y
+			var lands: Vector3 = spot.global_position + spot.global_basis * Vector3.FORWARD * down
+			pools.append(Vector4(lands.x, lands.z, down * tan(deg_to_rad(light.angle)), bright))
 		# A cone at rest is still most of a cone: it is what is seen of a beam.
 		var full: float = bright / maxf(light.rest + light.hit, 0.001)
 		var cone: float = light.cone * minf(full * 2.0, 0.45 + 0.55 * full)

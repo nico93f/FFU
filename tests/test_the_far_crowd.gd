@@ -55,10 +55,11 @@ func test_only_the_nearest_are_built() -> void:
 	# Those already near stay near up to `HYSTERESIS` times beyond the line,
 	# so that nobody flickers: in a crowd spread over the floor, up to about
 	# its square as many again. And whoever has a body is near.
-	var most: float = NearAndFar.NEAR_MOST * pow(NearAndFar.HYSTERESIS, 2.0) + Crowd.BODIES
+	var wanted: int = _crowd.split.wanted()
+	var most: float = wanted * pow(NearAndFar.HYSTERESIS, 2.0) + Crowd.BODIES
 	check(
-		built >= NearAndFar.NEAR_MOST and built <= most,
-		"about as many are built as may be near (%d of %d)" % [built, GUESTS]
+		built >= wanted and built <= most,
+		"about as many are built as may be near (%d of %d, %d wanted)" % [built, GUESTS, wanted]
 	)
 	var player: Node3D = _main.player
 	var nearest: Alien = _crowd.aliens[0]
@@ -67,6 +68,82 @@ func test_only_the_nearest_are_built() -> void:
 		if gap < nearest.global_position.distance_to(player.global_position):
 			nearest = alien
 	check(nearest.built, "the alien nearest the player is one of them")
+	_main.free()
+
+
+## Iteration 9, package F: in the dark club fewer are near, and at the house
+## lights as many as before; whoever stands next to the player is near
+## either way.
+func test_how_many_are_near_follows_the_dimmer() -> void:
+	await _start()
+	ClubLook.turn_to(0.0)
+	eq(_crowd.split.wanted(), NearAndFar.NEAR_DARK, "in the darkest club, the fewest")
+	ClubLook.turn_to(1.0)
+	eq(_crowd.split.wanted(), NearAndFar.NEAR_MOST, "at the house lights, as many as ever")
+	check(NearAndFar.NEAR_DARK < NearAndFar.NEAR_MOST, "which is more")
+	ClubLook.turn_to(0.0)
+	await _physics(SETTLE)
+	var dark: int = _built()
+	check(dark >= NearAndFar.NEAR_DARK, "the dark's are built (%d)" % dark)
+	var player: Node3D = _main.player
+	var by_distance: Array[Alien] = _crowd.aliens.duplicate()
+	by_distance.sort_custom(
+		func(one: Alien, other: Alien) -> bool:
+			return (
+				one.global_position.distance_to(player.global_position)
+				< other.global_position.distance_to(player.global_position)
+			)
+	)
+	for alien: Alien in by_distance.slice(0, Crowd.BODIES):
+		check(alien.built, "the guests nearest the player are near, in the dark too")
+	ClubLook.turn_to(1.0)
+	await _until(func() -> bool: return _built() >= NearAndFar.NEAR_MOST)
+	check(_built() > dark, "the lights up, more come near (%d, were %d)" % [_built(), dark])
+	check(_built() >= NearAndFar.NEAR_MOST, "as many as before package F")
+	ClubLook.reset()
+	_main.free()
+
+
+## Iteration 9, package F: the card draws far aliens in full near the eye
+## and rough further off, further the more light there is, and every one in
+## full at the house lights; whoever a moving spot lands on is in a pool the
+## card is told of. (Headless there is no card: what it is told is checked.)
+func test_full_detail_reaches_further_as_the_lights_come_up() -> void:
+	ClubLook.turn_to(0.0)
+	near(FarCrowd.full_within(), FarCrowd.FULL_DARK, 0.001, "in the dark, the shortest way")
+	ClubLook.turn_to(ClubLook.DEFAULT)
+	var default: float = FarCrowd.full_within()
+	check(default > FarCrowd.FULL_DARK, "a little further at the default (%.1f m)" % default)
+	ClubLook.turn_to(1.0)
+	check(FarCrowd.full_within() > 200.0, "at the house lights the whole hall is in full")
+	ClubLook.reset()
+	# What the card reads of an alien to leave it out: the ball it dances in.
+	var alien: Alien = Alien.new(7)
+	var far: FarAlien = FarAlien.read(alien)
+	var ball: Vector4 = Vector4(
+		far.numbers[14 * 4],
+		far.numbers[14 * 4 + 1],
+		far.numbers[14 * 4 + 2],
+		far.numbers[14 * 4 + 3]
+	)
+	near(ball.z, alien.tall * 0.5, 0.0001, "its middle, half its height up")
+	check(ball.w > alien.tall * 0.5 + alien.recipe.arm_length, "a ball its arms stay inside")
+	alien.free()
+
+
+func test_the_far_crowd_is_told_where_the_moving_spots_land() -> void:
+	await _start()
+	ClubLook.turn_to(0.0)
+	await _until(func() -> bool: return ClubShow.pools.size() > 0)
+	check(ClubShow.pools.size() > 0, "the moving spots land somewhere (%d)" % ClubShow.pools.size())
+	for pool: Vector4 in ClubShow.pools:
+		check(PartyRoom.HALL.has_point(Vector3(pool.x, 1.0, pool.y)), "in the hall")
+		check(pool.z > 0.3 and pool.z < 4.0, "a pool a metre or two across (%.2f)" % pool.z)
+	ClubLook.turn_to(1.0)
+	for frame: int in 3:
+		await get_tree().process_frame
+	eq(ClubShow.pools.size(), 0, "at the house lights the show is out: no pools")
+	ClubLook.reset()
 	_main.free()
 
 
@@ -144,8 +221,16 @@ func test_far_aliens_float_with_everybody_and_come_down() -> void:
 	_main.free()
 
 
+func _built() -> int:
+	var count: int = 0
+	for alien: Alien in _crowd.aliens:
+		count += 1 if alien.built else 0
+	return count
+
+
 ## The game with a crowd of `GUESTS` from a fixed seed, and a beat playing.
 func _start() -> void:
+	ClubLook.reset()
 	var song: Song = Song.new()
 	for step: int in [0, 4, 8, 12]:
 		song.tracks[0].put(Note.new(step))

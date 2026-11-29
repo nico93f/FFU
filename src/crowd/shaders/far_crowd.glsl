@@ -20,6 +20,15 @@
 // dance in its own space, not the world's. Everything else is the same
 // formula with the same numbers: keep the two in step (`dance.gd`,
 // `creature.gd`).
+//
+// Iteration 9, package F: pass 0 also decides how each alien is drawn: not
+// at all when the ball it dances inside is out of the picture (`view`), in
+// full within `full_within` of the eye or in the pool of a moving spot, and
+// rough (`CreatureParts.rough_blob`: the same shapes with fewer sides) from
+// further off. Pass 1 writes only what is drawn, packed at the front of the
+// MultiMesh of its kind and detail (a counter each, `counts`), and
+// `FarCrowd` copies the counts into the MultiMeshes' draw commands: what is
+// left out costs the card nothing.
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
@@ -54,8 +63,8 @@ layout(set = 0, binding = 4, std430) restrict readonly buffer Parts {
 } parts;
 
 // The MultiMeshes: balls, pills, boxes, drums, noodles, eyes, and the rings
-// of what is worn. An instance is twenty floats: three rows of its
-// transform, its colour, its custom data.
+// of what is worn; in full, then rough. An instance is twenty floats: three
+// rows of its transform, its colour, its custom data.
 layout(set = 0, binding = 5, std430) restrict writeonly buffer Balls { vec4 v[]; } balls;
 layout(set = 0, binding = 6, std430) restrict writeonly buffer Pills { vec4 v[]; } pills;
 layout(set = 0, binding = 7, std430) restrict writeonly buffer Boxes { vec4 v[]; } boxes;
@@ -63,6 +72,30 @@ layout(set = 0, binding = 8, std430) restrict writeonly buffer Drums { vec4 v[];
 layout(set = 0, binding = 9, std430) restrict writeonly buffer Noodles { vec4 v[]; } noodles;
 layout(set = 0, binding = 10, std430) restrict writeonly buffer Eyes { vec4 v[]; } eyes;
 layout(set = 0, binding = 11, std430) restrict writeonly buffer Rings { vec4 v[]; } rings;
+layout(set = 0, binding = 12, std430) restrict writeonly buffer RoughBalls { vec4 v[]; } rough_balls;
+layout(set = 0, binding = 13, std430) restrict writeonly buffer RoughPills { vec4 v[]; } rough_pills;
+layout(set = 0, binding = 14, std430) restrict writeonly buffer RoughBoxes { vec4 v[]; } rough_boxes;
+layout(set = 0, binding = 15, std430) restrict writeonly buffer RoughDrums { vec4 v[]; } rough_drums;
+layout(set = 0, binding = 16, std430) restrict writeonly buffer RoughNoodles { vec4 v[]; } rough_noodles;
+layout(set = 0, binding = 17, std430) restrict writeonly buffer RoughEyes { vec4 v[]; } rough_eyes;
+layout(set = 0, binding = 18, std430) restrict writeonly buffer RoughRings { vec4 v[]; } rough_rings;
+
+// How many instances of each MultiMesh this frame (kind + 7 x detail),
+// counted up as they are written; `FarCrowd` clears them before and copies
+// them into the draws after.
+const int KINDS = 7;
+layout(set = 0, binding = 19, std430) restrict buffer Counts { uint c[]; } counts;
+
+// Where the eye is and what it sees, in the crowd's space (`FarCrowd._view`):
+//   0       the eye, and how far off an alien is drawn in full
+//   1 to 6  the picture's sides: inside where dot(xyz, p) + w >= 0
+//   7       x how many pools of light there are
+//   8 to 15 the pools of the moving spots on the floor: x, z, radius
+layout(set = 0, binding = 20, std430) restrict readonly buffer View { vec4 v[]; } view;
+// How an alien is drawn (in `poses`, row 23's w): in full, rough, or not.
+const int FULL = 0, ROUGH = 1, LEFT_OUT = 2;
+// An alien this near a pool's edge (metres) is in its light.
+const float IN_A_POOL = 0.4;
 
 // The clock, read from `DanceClock` once a frame (see `FarCrowd._clock`).
 layout(push_constant, std430) uniform Params {
@@ -239,6 +272,28 @@ float hash(uint n) {
 
 vec4 A(int a, int i) {
 	return aliens.v[a * ALIEN + i];
+}
+
+// How it is drawn: left out if the ball round `middle` is out of the
+// picture, in full near the eye or in a pool of light, rough further off.
+int detail_of(vec3 middle, float ball) {
+	for (int i = 1; i <= 6; i++) {
+		vec4 side = view.v[i];
+		if (dot(side.xyz, middle) + side.w < -ball) {
+			return LEFT_OUT;
+		}
+	}
+	if (distance(middle, view.v[0].xyz) <= view.v[0].w) {
+		return FULL;
+	}
+	int pools = int(view.v[7].x);
+	for (int i = 0; i < pools && i < 8; i++) {
+		vec4 pool = view.v[8 + i];
+		if (distance(middle.xz, pool.xy) <= pool.z + IN_A_POOL) {
+			return FULL;
+		}
+	}
+	return ROUGH;
 }
 
 // --- pass 0: the dance and the springs ---
@@ -1102,7 +1157,13 @@ void main_alien(int a) {
 	}
 	poses.v[p + 21] = vec4(pose.mouth, lid, look);
 	poses.v[p + 22] = vec4(pose.feet[0], pose.feet[1], pose.feet[2], pose.feet[3]);
-	poses.v[p + 23] = vec4(pose.feet[4], pose.feet[5], mood.x, 0.0);
+	// How it is drawn this frame, if it is drawn here at all.
+	int detail = LEFT_OUT;
+	if (mood.x > 0.5) {
+		vec4 reach = A(a, 14);
+		detail = detail_of(vec3(home.x, home.y + up + reach.z, home.z), reach.w);
+	}
+	poses.v[p + 23] = vec4(pose.feet[4], pose.feet[5], mood.x, float(detail));
 }
 
 // --- pass 1: the parts ---
@@ -1133,30 +1194,53 @@ mat4x3 bend(vec3 from, vec3 to, vec3 toward, float len, float radius, float tip,
 	return mat4x3(side, along, cross(side, along), from);
 }
 
-void put(int kind, int index, mat4x3 t, vec4 color, vec4 custom) {
+// Write a part into the MultiMesh `mesh` (kind + 7 x detail), at `index`.
+void put(int mesh, int index, mat4x3 t, vec4 color, vec4 custom) {
 	mat3x4 rows = transpose(t);
 	int o = index * 5;
-	if (kind == 0) {
+	if (mesh == 0) {
 		balls.v[o] = rows[0]; balls.v[o + 1] = rows[1]; balls.v[o + 2] = rows[2];
 		balls.v[o + 3] = color; balls.v[o + 4] = custom;
-	} else if (kind == 1) {
+	} else if (mesh == 1) {
 		pills.v[o] = rows[0]; pills.v[o + 1] = rows[1]; pills.v[o + 2] = rows[2];
 		pills.v[o + 3] = color; pills.v[o + 4] = custom;
-	} else if (kind == 2) {
+	} else if (mesh == 2) {
 		boxes.v[o] = rows[0]; boxes.v[o + 1] = rows[1]; boxes.v[o + 2] = rows[2];
 		boxes.v[o + 3] = color; boxes.v[o + 4] = custom;
-	} else if (kind == 3) {
+	} else if (mesh == 3) {
 		drums.v[o] = rows[0]; drums.v[o + 1] = rows[1]; drums.v[o + 2] = rows[2];
 		drums.v[o + 3] = color; drums.v[o + 4] = custom;
-	} else if (kind == 4) {
+	} else if (mesh == 4) {
 		noodles.v[o] = rows[0]; noodles.v[o + 1] = rows[1]; noodles.v[o + 2] = rows[2];
 		noodles.v[o + 3] = color; noodles.v[o + 4] = custom;
-	} else if (kind == 5) {
+	} else if (mesh == 5) {
 		eyes.v[o] = rows[0]; eyes.v[o + 1] = rows[1]; eyes.v[o + 2] = rows[2];
 		eyes.v[o + 3] = color; eyes.v[o + 4] = custom;
-	} else {
+	} else if (mesh == 6) {
 		rings.v[o] = rows[0]; rings.v[o + 1] = rows[1]; rings.v[o + 2] = rows[2];
 		rings.v[o + 3] = color; rings.v[o + 4] = custom;
+	} else if (mesh == 7) {
+		rough_balls.v[o] = rows[0]; rough_balls.v[o + 1] = rows[1]; rough_balls.v[o + 2] = rows[2];
+		rough_balls.v[o + 3] = color; rough_balls.v[o + 4] = custom;
+	} else if (mesh == 8) {
+		rough_pills.v[o] = rows[0]; rough_pills.v[o + 1] = rows[1]; rough_pills.v[o + 2] = rows[2];
+		rough_pills.v[o + 3] = color; rough_pills.v[o + 4] = custom;
+	} else if (mesh == 9) {
+		rough_boxes.v[o] = rows[0]; rough_boxes.v[o + 1] = rows[1]; rough_boxes.v[o + 2] = rows[2];
+		rough_boxes.v[o + 3] = color; rough_boxes.v[o + 4] = custom;
+	} else if (mesh == 10) {
+		rough_drums.v[o] = rows[0]; rough_drums.v[o + 1] = rows[1]; rough_drums.v[o + 2] = rows[2];
+		rough_drums.v[o + 3] = color; rough_drums.v[o + 4] = custom;
+	} else if (mesh == 11) {
+		rough_noodles.v[o] = rows[0]; rough_noodles.v[o + 1] = rows[1];
+		rough_noodles.v[o + 2] = rows[2]; rough_noodles.v[o + 3] = color;
+		rough_noodles.v[o + 4] = custom;
+	} else if (mesh == 12) {
+		rough_eyes.v[o] = rows[0]; rough_eyes.v[o + 1] = rows[1]; rough_eyes.v[o + 2] = rows[2];
+		rough_eyes.v[o + 3] = color; rough_eyes.v[o + 4] = custom;
+	} else {
+		rough_rings.v[o] = rows[0]; rough_rings.v[o + 1] = rows[1]; rough_rings.v[o + 2] = rows[2];
+		rough_rings.v[o + 3] = color; rough_rings.v[o + 4] = custom;
 	}
 }
 
@@ -1175,16 +1259,17 @@ void main_part(int id) {
 	int a = int(info.x);
 	int role = int(info.y);
 	int kind = int(info.z);
-	int index = int(info.w);
 	vec4 color = parts.v[q + 3];
 	vec4 custom = parts.v[q + 4];
 	int p = a * POSE;
 	vec4 extra = poses.v[p + 23];
-	if (extra.z < 0.5) {
-		// Drawn by its own nodes now, or not here at all: nothing to draw.
-		put(kind, index, mat4x3(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0, -100.0, 0.0)), color, custom);
+	int detail = int(extra.w + 0.5);
+	if (extra.z < 0.5 || detail == LEFT_OUT) {
+		// Drawn by its own nodes now, or out of the picture: nothing to draw.
 		return;
 	}
+	int mesh = kind + KINDS * detail;
+	int index = int(atomicAdd(counts.c[mesh], 1u));
 	vec4 root_ = poses.v[p + 0];
 	mat3 turn = rot_y(root_.w);
 	mat4x3 root = mat4x3(turn[0], turn[1], turn[2], root_.xyz);
@@ -1243,7 +1328,7 @@ void main_part(int id) {
 		vec3 knee = vec3(r0.y, 0.0, r0.z);
 		local = bend(hip, ankle, knee, more.x, more.y, 1.0, 0.0, custom);
 	}
-	put(kind, index, times(root, local), color, custom);
+	put(mesh, index, times(root, local), color, custom);
 }
 
 void main() {
