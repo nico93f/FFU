@@ -237,7 +237,9 @@ func test_where_the_box_sits_and_what_the_list_shows_at_each_instrument() -> voi
 		"lug": SidekickBox.Place.TOP,
 		"chord_bar": SidekickBox.Place.TOP,
 		"crank": SidekickBox.Place.TOP,
-		"keyboard": SidekickBox.Place.TOP,
+		"synth_1": SidekickBox.Place.TOP,
+		"synth_2": SidekickBox.Place.TOP,
+		"synth_3": SidekickBox.Place.TOP,
 		"laptop": SidekickBox.Place.LEFT,
 	}
 	# A step on the table: how high the box is at each instrument.

@@ -258,7 +258,7 @@ func _press_sequencer(spot: PanelLayout.Spot) -> void:
 		PanelLayout.BARS:
 			Music.set_length(spot.a * Song.STEPS_PER_BAR)
 		PanelLayout.DOUBLE:
-			if Music.song.length * 2 <= Song.MAX_STEPS:
+			if Music.song.length * 2 <= PanelLayout.BAR_BUTTONS * Song.STEPS_PER_BAR:
 				Music.set_length(Music.song.length * 2, true)
 		PanelLayout.OCTAVE:
 			grid.shift_octave(spot.a)

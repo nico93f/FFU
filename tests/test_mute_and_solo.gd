@@ -94,17 +94,16 @@ func test_in_the_studio_they_mute_and_solo_the_instruments_own_part() -> void:
 	_click(GearMix.MUTE_ID)
 	for track: int in song.drum_tracks():
 		check(not _music.is_muted(track), "and once more lets them all back in")
-	# The keyboard, which plays any of three: the track it is on.
-	await _sit(_studio.keyboard)
-	var on: int = _studio.keyboard.track
+	# A synthesizer: its own track (iteration 15, package A).
+	await _sit(_studio.synth_2)
+	var on: int = _studio.synth_2.track
+	eq(on, keys, "SYNTH 2 plays the keys track")
 	_click(GearMix.SOLO_ID)
-	check(_music.is_solo(on), "the keyboard's SOLO: the track it is on")
+	check(_music.is_solo(on), "the synthesizer's SOLO: its track")
 	for track: int in [bass, keys, lead]:
 		eq(_music.is_solo(track), track == on, "and only that one (%s)" % song.tracks[track].id)
-	var other: int = bass if on != bass else lead
-	_studio.keyboard.choose_track(other)
-	check(not _studio.keyboard.mix.is_soloed(), "turned to another track, its pair shows that one")
-	check(await _dark(_studio.keyboard.mix.solo), "dark")
+	check(not _studio.synth_1.mix.is_soloed(), "another synthesizer's pair shows its own track")
+	check(await _dark(_studio.synth_1.mix.solo), "dark")
 	_music.clear_solo()
 
 

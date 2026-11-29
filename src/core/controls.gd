@@ -57,7 +57,10 @@ const HIT_MODES: Array[StringName] = [&"hit_velocity", &"hit_chance", &"hit_repe
 ## gets.
 const WIPE: StringName = &"wipe"
 const LENGTH_TOGGLE: StringName = &"length_toggle"
-const BAR_COUNTS: Array[StringName] = [&"bars_1", &"bars_2", &"bars_3", &"bars_4"]
+## One to eight bars, on the number keys 1 to 8 (iteration 15, package A).
+const BAR_COUNTS: Array[StringName] = [
+	&"bars_1", &"bars_2", &"bars_3", &"bars_4", &"bars_5", &"bars_6", &"bars_7", &"bars_8"
+]
 ## On foot: grab what is in reach (and, holding it, lower and lift it), and
 ## let go of it (a tap drops or puts down, held it winds up a throw or a
 ## kick). See `Grabber`.

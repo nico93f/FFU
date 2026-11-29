@@ -76,6 +76,7 @@ func _beat() -> Song:
 ## for a second or more after the song the game starts with.
 func _start(song: Song, quietly: bool = false) -> void:
 	Music.recording = false
+	Music.armed.clear()
 	Music.set_playing(false)
 	Music.set_param("fx", 0.0)
 	await _silence()

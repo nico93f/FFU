@@ -37,11 +37,16 @@ const MOST_SECTIONS: int = 16
 const MOST_ENTRIES: int = 128
 const STEPS_PER_BEAT: int = 4
 const STEPS_PER_BAR: int = 16
-const MAX_STEPS: int = 64
+## The longest loop a track has: eight bars (four until iteration 15's
+## package A), each track its own length (`Track.length`).
+const MAX_STEPS: int = 128
+## How many bars that is: what an instrument's LENGTH offers.
+const MAX_BARS: int = MAX_STEPS / STEPS_PER_BAR
 ## How many notes a synth track can start on one step.
 const NOTES_PER_STEP: int = 6
-## The pattern lengths the game offers: one, two and four bars. The engine and
-## the file format take any length from 1 to `MAX_STEPS`.
+## The pattern lengths the flat groovebox at the booth offers: one, two and
+## four bars. The engine and the file format take any length from 1 to
+## `MAX_STEPS`.
 const LENGTHS: Array[int] = [16, 32, 64]
 ## Templates that ship with the game, and songs the player saved.
 const TEMPLATE_DIR: String = "res://songs"

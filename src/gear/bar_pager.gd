@@ -1,7 +1,8 @@
 class_name BarPager
 extends RefCounted
 ## Which bar of the pattern a row of sixteen step pads stands for. A pattern
-## is up to four bars and the pads are one: bars are pages.
+## is up to eight bars (`Song.MAX_BARS`; four until iteration 15's package
+## A) and the pads are one: bars are pages.
 ##
 ## The page follows the bar that is playing until a bar is asked for, and
 ## then stays on that one. Asking for the bar that is held lets it follow
@@ -9,7 +10,7 @@ extends RefCounted
 ##
 ## It is also where an instrument sets how many bars the pattern has, on the
 ## same buttons: LENGTH (`toggle_length`) makes the next bar button, or the
-## next of the number keys 1 to 4, choose the length instead of the page.
+## next of the number keys 1 to 8, choose the length instead of the page.
 ## `press` is a bar button either way, and `light` lights the bar buttons and
 ## LENGTH the same on every instrument.
 ##
@@ -21,7 +22,7 @@ extends RefCounted
 ## progression, and each instrument shows its own bars.
 
 ## How many bars a pattern can have.
-const MAX_BARS: int = Song.MAX_STEPS / Song.STEPS_PER_BAR
+const MAX_BARS: int = Song.MAX_BARS
 ## The part an instrument has for it, and what it is lit in.
 const LENGTH_ID: String = "length"
 const LENGTH_COLOR: Color = Color(1.0, 0.35, 0.8)
@@ -44,7 +45,7 @@ var sets_length: bool = false
 var music: SongPlayer
 ## The tracks it pages through and sets the length of: a function that
 ## returns their indices in the song (the instrument's own tracks, which
-## may change, as a keyboard's does). Not valid: every track of the song.
+## are read again each time). Not valid: every track of the song.
 var tracks: Callable = Callable()
 
 var _bar: int = 0
@@ -146,7 +147,7 @@ func choose_length(count: int) -> void:
 		music.set_track_length(track, steps, repeat)
 
 
-## While LENGTH is lit the number keys choose the length as well: 1 to 4.
+## While LENGTH is lit the number keys choose the length as well: 1 to 8.
 ## Returns whether the event was one of them.
 func length_key(event: InputEvent) -> bool:
 	if not sets_length:
@@ -189,6 +190,34 @@ func light(buttons: Array[GearButton], length_button: GearButton, shown: int) ->
 			buttons[index].light(Gear.ACCENT, OTHER + on_it * BEAT)
 	if length_button != null:
 		length_button.light(LENGTH_COLOR, 1.1 + 0.7 * breath if sets_length else 0.14)
+
+
+## The name of the section whose loop the pages are of, and which the
+## instrument writes into (iteration 15, package A): the one heard while the
+## song plays, the one chosen on the studio laptop's ARRANGE while it is
+## stopped (`Song.section`). "LOOP" for a song of one loop.
+func section() -> String:
+	return music.song.current().name
+
+
+## How an instrument's screen says which section it writes into: SECTION in
+## small and dim, then the section's name, in a box, from the left of
+## `rect`.
+static func draw_section(
+	on: CanvasItem, rect: Rect2, called: String, small: int, big: int, color: Color = Color.WHITE
+) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var word: String = "SECTION"
+	var word_width: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+	var name_width: float = font.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	var box: Rect2 = Rect2(rect.position, Vector2(word_width + name_width + 26.0, rect.size.y))
+	box.size.x = minf(box.size.x, rect.size.x)
+	Gear.fill(on, box, Color(color, 0.12), 5)
+	Gear.outline(on, box, Color(color, 0.55), 5, 2)
+	var inner: Rect2 = box.grow_individual(-8.0, 0.0, -8.0, 0.0)
+	Gear.text(on, inner, word, small, Color(color, 0.6), HORIZONTAL_ALIGNMENT_LEFT)
+	var named: Rect2 = inner.grow_individual(-word_width - 10.0, 0.0, 0.0, 0.0)
+	Gear.text(on, named, called, big, color, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## Show a bar without changing whether the page follows.

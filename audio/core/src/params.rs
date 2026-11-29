@@ -246,9 +246,9 @@ params! {
         Tempo => ParamSpec::lin("tempo", "Tempo", "song", (20.0, 300.0, 120.0), "BPM"),
         // 0 is straight, 1 delays every second sixteenth to the last triplet.
         Swing => ParamSpec::lin("swing", "Swing", "song", (0.0, 1.0, 0.0), ""),
-        // Pattern length in sixteenths. The engine loops any length; the
-        // game offers 16, 32 and 64.
-        Length => ParamSpec::steps("length", "Length", "song", (1.0, 64.0, 16.0), "steps"),
+        // Pattern length in sixteenths, up to `MAX_STEPS` (eight bars). The
+        // engine loops any length; the game offers whole bars.
+        Length => ParamSpec::steps("length", "Length", "song", (1.0, 128.0, 16.0), "steps"),
         Volume => ParamSpec::lin("volume", "Volume", "master", (0.0, 1.0, 0.85), ""),
         // The low-pass filter over the whole mix.
         Cutoff => ParamSpec::exp("cutoff", "Filter", "master", (60.0, 18_000.0, 18_000.0), "Hz"),

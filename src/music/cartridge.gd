@@ -24,7 +24,9 @@ const FORMAT: int = 1
 const FOUND_DIR: String = "res://cartridges"
 const USER_DIR: String = "user://cartridges"
 const EXTENSION: String = "json"
-const MAX_BARS: int = 4
+## Up to eight bars, as a track's loop (iteration 15, package A; four
+## before, and every cartridge made before is four or fewer).
+const MAX_BARS: int = Song.MAX_BARS
 ## What a cartridge can be for: the drum machine, or one synth part.
 const DRUMS: StringName = &"drums"
 const BASS: StringName = &"bass"

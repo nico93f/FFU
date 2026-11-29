@@ -1,20 +1,25 @@
 class_name SynthKeyboard
 extends Instrument
-## The synth keyboard: an instrument standing in the room that plays and
-## writes notes on the song's synth tracks (bass, keys, lead).
+## The synth keyboard, a synthesizer: an instrument standing in the room
+## that plays and writes the notes of one synth track of the song.
 ##
 ## Three octaves of keys, played with the pointer or with the computer
-## keyboard laid out as a piano. Buttons choose the track, its sound and the
-## octave; a chord helper makes one key a chord from the song's key; record
-## writes what is played; sixteen step pads write and fix notes a step at a
-## time; eight knobs page through every parameter the engine has for the
-## track, with names and values on the screen. LENGTH and a bar button set
-## how many bars the pattern has (`BarPager`), and a red button takes every
-## note of the synth tracks away (`WipeButton`).
+## keyboard laid out as a piano. Buttons choose its sound and the octave; a
+## chord helper makes one key a chord from the song's key; its own REC
+## writes what is played on it; sixteen step pads write and fix notes a step
+## at a time; eight knobs page through every parameter the engine has for
+## the track, with names and values on the screen. LENGTH and a bar button
+## set how many bars its loop has, one to eight (`BarPager`), and a red
+## button takes every note of its track away (`WipeButton`).
 ##
-## A keyboard plays one part (`part`: the party has a keyboard for each of
-## bass, keys and lead) or, made with no part, every synth track and
-## switches between them on its TRACK buttons (the studio's).
+## A synthesizer has no fixed role: its sound makes it a bass, keys or a lead
+## (iteration 15, package A). Each plays one track (`fixed_part`): the
+## party's stand has a keyboard on each of bass, keys and lead and of the
+## other sets' (`keys_3`...), the studio three synthesizers named on their
+## bodies (`title`: SYNTH 1 on the bass track, SYNTH 2 on the keys, SYNTH 3
+## on the lead). Its slot takes any synth cartridge, which pours into its
+## track; the cartridge keeps its label (bass, keys or lead) for the shelf.
+## Its REC, LENGTH and red button are its track's alone.
 ##
 ## This class is what the parts do. The object and its lights are
 ## `KeyboardBody`, the screen `KeyboardScreen`, writing by steps `StepWriter`,
@@ -25,8 +30,10 @@ extends Instrument
 ## Docs: "How the keyboard works" in docs/specs/03-gear-in-the-world.md.
 
 const NAME: String = "keyboard"
-## The track it is pointed at to begin with, if the song has it.
+## The track it plays unless told.
 const HOME_TRACK: StringName = &"keys"
+## The cartridges its slot takes: any synth part.
+const SYNTH_PARTS: Array[StringName] = [Cartridge.BASS, Cartridge.KEYS, Cartridge.LEAD]
 ## The kinds of part: see `KeyboardBody` for where they are.
 const KEY: StringName = &"key"
 const STEP: StringName = &"step"
@@ -72,9 +79,11 @@ const KEY_PARTS: Dictionary[StringName, String] = {
 	Controls.PAGE_NEXT: "page:1",
 }
 
-## The one part it plays, by its track's id (`&"bass"`), or empty: then it
-## plays every synth track and switches between them.
-var fixed_part: StringName = &""
+## The one part it plays, by its track's id (`&"bass"`, `&"keys_3"`).
+var fixed_part: StringName = HOME_TRACK
+## What it is called on its body and its screen ("SYNTH 1"), or empty: then
+## its track's title is shown (the stage's keyboards).
+var title: String = ""
 ## Played live only, on the stage: REC does nothing.
 var live_only: bool = false
 ## The track it plays, as an index into the song's tracks.
@@ -98,19 +107,19 @@ var _actions: Dictionary[StringName, Callable] = {}
 
 
 ## `plays` is the song player it plays: `Music` if none is given. `plays_part`
-## is the one part it plays (a synth track's id: `bass`, or one of the
-## stage's others, `bass_2`, `keys_3`), or empty for all of the song's own.
-## Its slot takes cartridges of its part's kind, or of every kind in
-## `slot_takes` if that is given (the stage's second keyboard takes any
-## synth part); `slotted` false is no slot at all.
+## is the one track it plays (a synth track's id: `bass`, or one of the
+## stage's others, `bass_2`, `keys_3`). `named` is what its body and screen
+## call it ("SYNTH 1"), or empty for its track's title. Its slot takes any
+## synth cartridge; `slotted` false is no slot at all.
 func _init(
 	plays: SongPlayer = null,
-	plays_part: StringName = &"",
+	plays_part: StringName = HOME_TRACK,
 	slotted: bool = true,
-	slot_takes: Array[StringName] = []
+	named: String = ""
 ) -> void:
 	super(plays)
-	fixed_part = plays_part
+	fixed_part = plays_part if not plays_part.is_empty() else HOME_TRACK
+	title = named
 	writer = StepWriter.new(music)
 	writer.pager.tracks = playable_tracks
 	pages = KnobPages.new(music)
@@ -125,11 +134,7 @@ func _init(
 		Vector3(0.0, top + 0.98, 0.72), Vector3(0.0, top + 0.09, -0.02), 46.0, 1.0
 	)
 	room_view = View.new(Vector3(0.0, top + 0.9, 0.95), Vector3(0.0, top - 0.35, -2.5), 72.0, 0.0)
-	# It starts on its part, or on the keys if the song has such a track, or
-	# on its first synth.
-	track = music.song.track_index(fixed_part if not fixed_part.is_empty() else HOME_TRACK)
-	if not track in synth_tracks():
-		track = synth_tracks()[0]
+	track = _own_track()
 	base = _home_base()
 
 	screen = KeyboardScreen.new(self)
@@ -169,19 +174,16 @@ func _init(
 	hands.visible = false
 	add_child(hands)
 	_build_actions()
-	# The slot takes its own part's cartridges, or on a keyboard that
-	# switches any part's (and turns to that part).
 	if not slotted:
 		return
-	var parts: Array[StringName] = [Cartridge.BASS, Cartridge.KEYS, Cartridge.LEAD]
-	if not slot_takes.is_empty():
-		parts = slot_takes
-	elif not fixed_part.is_empty():
-		parts = [music.song.tracks[track].part_id]
-	var made: GearSlot = GearSlot.new(parts)
+	# Any synth part goes in (decision 12 of iteration 15), into its track; an
+	# empty one is written as its track's part. Lit in its track's colour.
+	var made: GearSlot = GearSlot.new(SYNTH_PARTS)
 	made.into = func() -> int: return track
 	made.writes_as = func() -> StringName: return music.song.tracks[track].part_id
+	made.tint = music.song.tracks[track].color
 	add_slot(made, self, KeyboardBody.SLOT_AT, body, KeyboardBody.SLOT_LEAN)
+	made.poured.connect(_on_poured)
 
 
 func _ready() -> void:
@@ -204,9 +206,14 @@ func in_range(spot: Vector3) -> bool:
 
 
 func prompt() -> String:
-	if fixed_part.is_empty():
-		return "E  play the keyboard"
+	if not title.is_empty():
+		return "E  play %s" % title
 	return "E  play the %s keyboard" % music.song.tracks[track].title.to_lower()
+
+
+## What it is called: its name, or its track's title.
+func called() -> String:
+	return title if not title.is_empty() else music.song.tracks[track].title.to_upper()
 
 
 func hint() -> String:
@@ -225,44 +232,26 @@ func hint() -> String:
 	)
 
 
-## The indices of the song's synth tracks, in the song's order: of the set
-## its part is in (the song's own, unless it plays one of the stage's
-## second ones).
-func synth_tracks() -> Array[int]:
-	var of_set: int = 0
-	var own: int = music.song.track_index(fixed_part)
-	if own >= 0:
-		of_set = music.song.tracks[own].set_index
-	var found: Array[int] = []
-	for index: int in music.song.set_tracks(of_set):
-		if not music.song.tracks[index].is_drum():
-			found.append(index)
-	return found
-
-
-## The tracks it can play: its own part's, or every synth track.
+## The tracks it plays, as indices into the song's: its one track. What its
+## LENGTH, red button, REC, MUTE and SOLO act on.
 func playable_tracks() -> Array[int]:
-	if fixed_part.is_empty():
-		return synth_tracks()
 	var own: Array[int] = [track]
 	return own
 
 
-## The red button empties what the keyboard plays: its own part, or (on a
-## keyboard that switches) every synth track, not only the one being played.
+## The red button empties its track, and no other.
 func wipes() -> Array[int]:
 	return playable_tracks()
 
 
-## Point the keyboard at a track of the song, by its index there.
-func choose_track(index: int) -> void:
-	if index == track or not index in synth_tracks():
-		return
-	if not fixed_part.is_empty():
-		return
-	_let_go()
-	track = index
-	base = _home_base()
+func wipe_question() -> String:
+	return "WIPE %s?" % called()
+
+
+## Whether its own REC is on (the song player's REC for every track counts
+## too, as notes played here are written then).
+func is_recording() -> bool:
+	return music.records(track)
 
 
 ## Move every key up or down by octaves.
@@ -309,8 +298,6 @@ func _press(pressed: GearPart) -> void:
 			_choose_step(writer.bar() * Song.STEPS_PER_BAR + pressed.index)
 		BAR:
 			writer.hold_bar(pressed.index)
-		TRACK:
-			choose_track(playable_tracks()[pressed.index])
 		SOUND:
 			_step_sound(pressed.index)
 		OCTAVE:
@@ -346,14 +333,10 @@ func _key(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
 	if key != null and _play_from_typing(key):
 		return true
-	# With LENGTH lit the number keys are bars, not tracks.
+	# With LENGTH lit the number keys are bars.
 	if writer.pager.length_key(event):
+		poke(part(BarPager.LENGTH_ID))
 		return true
-	for index: int in mini(Controls.TRACKS.size(), playable_tracks().size()):
-		if event.is_action_pressed(Controls.TRACKS[index]):
-			choose_track(playable_tracks()[index])
-			poke(part("track:%d" % index))
-			return true
 	for action: StringName in _actions:
 		if event.is_action_pressed(action, action in Controls.REPEATING):
 			_actions[action].call()
@@ -374,11 +357,23 @@ func _part_for(action: StringName) -> String:
 	return KEY_PARTS.get(action, "")
 
 
-## A cartridge for another part, on a keyboard that switches: it turns to
-## that part, which the cartridge then pours into.
-func _cartridge_in(thing: CartridgeThing) -> void:
-	if fixed_part.is_empty() and thing.cartridge != null:
-		choose_track(music.song.track_index(thing.cartridge.kind))
+## A cartridge has poured in: if its notes are off the ends of the keys (a
+## lead's poured into a synthesizer on the bass track), the keys move by
+## octaves to where they are.
+func _on_poured(_cartridge: Cartridge, _bar: int) -> void:
+	var notes: Array[Note] = music.song.tracks[track].notes
+	if notes.is_empty():
+		return
+	var lowest: int = Note.MAX_PITCH
+	var highest: int = 0
+	for note: Note in notes:
+		lowest = mini(lowest, note.pitch)
+		highest = maxi(highest, note.pitch)
+	var top: int = base + KeyboardBody.KEY_COUNT - 1
+	if lowest >= base and highest <= top:
+		return
+	var middle: int = (lowest + highest) / 2 - KeyboardBody.KEY_COUNT / 2
+	shift_octave(roundi((middle - base) / float(OCTAVE_SPAN)))
 
 
 func _focus_changed() -> void:
@@ -464,10 +459,11 @@ func _build_actions() -> void:
 	}
 
 
-## REC, but not on the stage: played live only there.
+## REC, its own track's (`SongPlayer.arm`), but not on the stage: played
+## live only there.
 func _toggle_record() -> void:
 	if not live_only:
-		music.recording = not music.recording
+		music.arm(playable_tracks(), not music.armed.has(track))
 
 
 ## Off, triad, seventh, ninth, and round again.
@@ -556,8 +552,11 @@ func _on_song_loaded() -> void:
 	writer.stop()
 	writer.pager.sets_length = false
 	_armed_until = 0
-	if not fixed_part.is_empty() and music.song.track_index(fixed_part) >= 0:
-		track = music.song.track_index(fixed_part)
-	if not track in synth_tracks():
-		track = synth_tracks()[0]
+	track = _own_track()
 	base = _home_base()
+
+
+## The index of the track it plays in the song.
+func _own_track() -> int:
+	var found: int = music.song.track_index(fixed_part)
+	return found if found >= 0 else music.song.track_index(HOME_TRACK)

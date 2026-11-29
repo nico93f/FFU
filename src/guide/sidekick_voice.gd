@@ -16,7 +16,9 @@ extends GuideVoice
 ## slot), at the side at the laptop (whose screen fills the top).
 const PLACES: Dictionary[String, SidekickBox.Place] = {
 	"drums": SidekickBox.Place.TOP_RIGHT,
-	"keyboard": SidekickBox.Place.TOP,
+	"synth_1": SidekickBox.Place.TOP,
+	"synth_2": SidekickBox.Place.TOP,
+	"synth_3": SidekickBox.Place.TOP,
 	"pot": SidekickBox.Place.TOP,
 	"laptop": SidekickBox.Place.LEFT,
 	"lug": SidekickBox.Place.TOP,
@@ -34,7 +36,9 @@ const KEYS_YOURS: String = "F4  back as built"
 ## What each piece of gear is called where the box says where to go.
 const GEAR_NAMES: Dictionary[String, String] = {
 	"drums": "the drum machine",
-	"keyboard": "the keyboard",
+	"synth_1": "synth 1",
+	"synth_2": "synth 2",
+	"synth_3": "synth 3",
 	"pot": "the Bop Pot",
 	"laptop": "the laptop",
 	"lug": "the Lug",

@@ -13,7 +13,8 @@ extends RefCounted
 ##
 ## Where it happens is the name of a piece of the studio's gear (`at`, a
 ## variable of `Studio`: `drums`, `pot`, `laptop`, `lug`, `chord_bar`,
-## `crank`, `keyboard`), and what to press there is a list of pointers
+## `crank`, `synth_1` to `synth_3`, `master`), and what to press there is a
+## list of pointers
 ## (`point`), each for one piece of gear: its `parts` by id, or the `hits` a
 ## drum machine's pads should get (a track and steps of a bar). Whoever
 ## speaks for the recipe (`GuideVoice`) decides how to show them.
@@ -41,9 +42,10 @@ const FIELDS: PackedStringArray = [
 ## counts as done, when the step does not say: a knob still being turned.
 const SETTLE: float = 0.3
 ## The studio's gear a step can send the player to: variables of `Studio`
-## (the master since iteration 14, package A).
+## (the master since iteration 14, package A; the three synthesizers in
+## place of the keyboard since iteration 15, package A).
 const GEAR: PackedStringArray = [
-	"drums", "pot", "laptop", "lug", "chord_bar", "crank", "keyboard", "master"
+	"drums", "pot", "laptop", "lug", "chord_bar", "crank", "synth_1", "synth_2", "synth_3", "master"
 ]
 
 

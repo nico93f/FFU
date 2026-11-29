@@ -64,7 +64,7 @@ func test_parameters_reject_unknown_names_and_clamp() -> void:
 func test_describe_lists_every_parameter_with_its_range() -> void:
 	var stream: GrooveboxStream = GrooveboxStream.new()
 	var description: Dictionary = stream.describe()
-	eq(description["max_steps"], 64, "longest pattern")
+	eq(description["max_steps"], 128, "longest pattern: eight bars (iteration 15, package A)")
 	eq(description["notes_per_step"], 6, "notes per step")
 	eq(description["steps_per_beat"], 4, "steps per beat")
 	check(description["voices"] >= 6, "enough voices for a full step")

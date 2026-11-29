@@ -4,8 +4,10 @@ extends Control
 ##
 ## Top line: the chosen voice and its sound, the kit, the tempo, the bar on
 ## the pads, a light for playing and recording. Under it, on the left, the
-## whole pattern in small (every bar, a row a voice), with the bar on the
-## pads picked out and the playhead; on the right, what the hand is on: the
+## section whose loop it writes into (iteration 15, package A) and that loop
+## in small (every bar, a row a voice: four bars wide, eight for a loop
+## longer than four), with the bar on the pads picked out and the playhead;
+## on the right, what the hand is on: the
 ## hit under the pointer or the chosen one with its four values, or what the
 ## button or knob under the pointer does. Then the page of voice knobs, and
 ## a place for each of the eight, laid out in two rows of four as the knobs
@@ -17,7 +19,9 @@ extends Control
 const WIDTH: float = 560.0
 const MARGIN: float = 8.0
 const HEADER: Rect2 = Rect2(0.0, 0.0, WIDTH, 34.0)
-const MAP: Rect2 = Rect2(MARGIN, 40.0, 192.0, 88.0)
+## The section whose loop it writes into, over the loop in small.
+const SECTION_LINE: Rect2 = Rect2(MARGIN, 38.0, 192.0, 22.0)
+const MAP: Rect2 = Rect2(MARGIN, 63.0, 192.0, 66.0)
 const FOCUS: Rect2 = Rect2(208.0, 38.0, WIDTH - 208.0 - MARGIN, 92.0)
 const STATUS: Rect2 = Rect2(MARGIN, 133.0, WIDTH - MARGIN * 2.0, 24.0)
 const CELLS: Rect2 = Rect2(0.0, 158.0, WIDTH, 82.0)
@@ -40,7 +44,7 @@ const TOLD: Dictionary[String, String] = {
 	"record": "RECORD|write what is played",
 	"clear": "CLEAR|press twice: empty the voice",
 	"follow": "FOLLOW|the pads follow the song",
-	"length": "LENGTH|then a BAR button: 1 to 4",
+	"length": "LENGTH|then a BAR button: 1 to 8",
 	"wipe": "WIPE DRUMS|press twice: every hit goes",
 	"ghost": "GHOST|new hits are soft",
 	"accent": "ACCENT|new hits are hard",
@@ -93,7 +97,7 @@ func focus_lines() -> PackedStringArray:
 		lines = PackedStringArray([_mode_name(), "click a hit, drag, wheel"])
 	if _machine.pager.sets_length:
 		lines = PackedStringArray(
-			["LENGTH  %s" % _bars(_machine.pager.bars()), "press a BAR button: 1 to 4"]
+			["LENGTH  %s" % _bars(_machine.pager.bars()), "press a BAR button: 1 to 8"]
 		)
 	if at != DrumMachine.NO_HIT:
 		var note: Note = _machine.writer.hit(at.x, at.y)
@@ -120,9 +124,21 @@ func says() -> String:
 	return "  ".join(focus_lines())
 
 
+## What the line over the loop in small says: the section it writes into.
+## For tests, which cannot see the screen.
+func section_line() -> String:
+	return "SECTION %s" % _machine.pager.section()
+
+
+## How many steps the small picture of the loop is wide: four bars, or
+## eight for a loop longer than four.
+func map_steps() -> int:
+	return Song.MAX_STEPS if _machine.pager.length() > Song.MAX_STEPS / 2 else Song.MAX_STEPS / 2
+
+
 ## Where a hit of the pattern is drawn in the small picture of the pattern.
 func map_box(voice: int, step: int) -> Rect2:
-	var column: float = MAP.size.x / Song.MAX_STEPS
+	var column: float = MAP.size.x / map_steps()
 	var lane: float = MAP.size.y / DrumBody.VOICES
 	return Rect2(
 		MAP.position.x + step * column,
@@ -201,7 +217,7 @@ func _draw_header(mine: Track) -> void:
 	var bar_tint: Color = BarPager.LENGTH_COLOR if lengthening else Gear.TEXT
 	_left(Rect2(456.0, 4.0, 78.0, 27.0), bar, SMALL, bar_tint)
 	var light: Color = Gear.RING
-	if _machine.music.recording:
+	if _machine.is_recording():
 		light = Gear.RECORD
 	elif _machine.music.playing:
 		light = Color(Gear.GO, 1.0 - 0.6 * _machine.music.beat_phase)
@@ -210,11 +226,12 @@ func _draw_header(mine: Track) -> void:
 
 
 ## The whole pattern in small: a row a voice, the kick lowest, as on the
-## pads.
+## pads; over it, the section it is the loop of.
 func _draw_map() -> void:
+	BarPager.draw_section(self, SECTION_LINE, _machine.pager.section(), SMALL - 3, SMALL)
 	var song: Song = _machine.music.song
 	var loop: int = _machine.pager.length()
-	var column: float = MAP.size.x / Song.MAX_STEPS
+	var column: float = MAP.size.x / map_steps()
 	draw_rect(MAP, Color(0.0, 0.0, 0.0, 0.5))
 	# As far as the pattern goes the picture is a little lighter.
 	draw_rect(Rect2(MAP.position, Vector2(loop * column, MAP.size.y)), IN_PATTERN)
@@ -292,17 +309,17 @@ func _draw_status(mine: Track) -> void:
 	_left(Rect2(STATUS.position, Vector2(330.0, STATUS.size.y)), page, SMALL, DIM)
 	var pads: String = "PADS: %s" % _mode_name()
 	if _machine.pager.sets_length:
-		pads = "LENGTH: PRESS BAR 1-4"
+		pads = "LENGTH: PRESS BAR 1-%d" % BarPager.MAX_BARS
 	elif _machine.is_armed():
 		pads = "CLEAR %s? AGAIN" % mine.title
-	elif _machine.music.recording and _machine.roll and _roll_rate() == UNWRITTEN_RATE:
+	elif _machine.is_recording() and _machine.roll and _roll_rate() == UNWRITTEN_RATE:
 		pads = "%s ROLLS: NOT WRITTEN" % UNWRITTEN_RATE
-	elif _machine.music.recording:
+	elif _machine.is_recording():
 		pads = "RECORDING" if _machine.music.playing else "REC ARMED: PLAY"
 	var tint: Color = Gear.TEXT
 	if _machine.pager.sets_length:
 		tint = BarPager.LENGTH_COLOR
-	elif _machine.is_armed() or _machine.music.recording:
+	elif _machine.is_armed() or _machine.is_recording():
 		tint = Gear.WARN
 	elif _machine.mode != DrumMachine.HITS:
 		tint = DrumLights.FIELD_COLORS[_machine.mode]

@@ -1469,7 +1469,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(longer.bars(), 4);
-        for bad in ["0", "65", "8.5"] {
+        // Up to eight bars (iteration 15, package A).
+        assert_eq!(
+            Song::parse(&short("128")).unwrap().tracks[1].length,
+            Some(128)
+        );
+        for bad in ["0", "129", "8.5"] {
             assert!(Song::parse(&short(bad)).unwrap_err().contains("length"));
         }
         // A note must start inside its own track's pattern.

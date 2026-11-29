@@ -222,7 +222,7 @@ func _light_buttons() -> void:
 	var pager: BarPager = _machine.pager
 	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if _machine.music.playing else 0.18)
 	var recording: float = 1.4 + beat * 1.4 if _machine.music.playing else 1.2
-	_button("record").light(Gear.RECORD, recording if _machine.music.recording else 0.18)
+	_button("record").light(Gear.RECORD, recording if _machine.is_recording() else 0.18)
 	_button("clear").light(Gear.WARN, 1.3 if _machine.is_armed() else 0.12)
 	pager.light(_body.bars, _button(BarPager.LENGTH_ID), pager.bar())
 	_button("follow").light(Gear.GO, 0.95 if pager.follow else 0.1)

@@ -2,19 +2,22 @@ class_name KeyboardScreen
 extends Control
 ## What the synth keyboard's screen shows: all of its text.
 ##
-## Top line: the track and its sound, the song's key, the keys' range, where
-## the loop is. Middle: the track's notes over the whole pattern, a column a
-## step and a row a key of the keyboard, with the bar the step pads stand for
-## picked out, the playhead, and the chosen step. A line about what the keys
-## do now. Bottom: one place over each of the eight knobs, with the name and
-## value of what it turns.
+## Top line: its name (or its track's), its sound, the song's key, where the
+## loop is. Under it the section whose loop it writes into (iteration 15,
+## package A), the track it plays and the keys' range. Middle: the track's
+## notes over the whole loop, a column a step and a row a key of the
+## keyboard, with the bar the step pads stand for picked out, the playhead,
+## and the chosen step. A line about what the keys do now. Bottom: one place
+## over each of the eight knobs, with the name and value of what it turns.
 ##
 ## Drawn at `KeyboardBody.SCREEN_PIXELS` and shown on the instrument by a
 ## `GearScreen`.
 
 const WIDTH: float = 800.0
 const MARGIN: float = 10.0
-const ROLL: Rect2 = Rect2(MARGIN, 48.0, WIDTH - MARGIN * 2.0, 132.0)
+## The second line: the section, the track, the keys' range.
+const SECTION_LINE: Rect2 = Rect2(MARGIN, 44.0, WIDTH - MARGIN * 2.0, 24.0)
+const ROLL: Rect2 = Rect2(MARGIN, 72.0, WIDTH - MARGIN * 2.0, 108.0)
 const STATUS: Rect2 = Rect2(MARGIN, 183.0, WIDTH - MARGIN * 2.0, 30.0)
 const CELLS: Rect2 = Rect2(0.0, 216.0, WIDTH, 84.0)
 ## Where the red button's question is asked, over the notes.
@@ -81,13 +84,15 @@ func status() -> String:
 		return "%s  %s" % [_keyboard.wipe_question(), _keyboard.wipe.how()]
 	if writer.pager.sets_length:
 		var bars: int = _keyboard.writer.pager.bars()
-		return "LENGTH: %d %s   PRESS BAR 1 TO 4" % [bars, "BAR" if bars == 1 else "BARS"]
+		return (
+			"LENGTH: %d %s   PRESS BAR 1 TO %d"
+			% [bars, "BAR" if bars == 1 else "BARS", BarPager.MAX_BARS]
+		)
 	if _keyboard.is_armed():
-		var title: String = _keyboard.music.song.tracks[_keyboard.track].title
-		return "CLEAR ALL OF %s?  PRESS CLEAR AGAIN" % title
+		return "CLEAR ALL OF %s?  PRESS CLEAR AGAIN" % _keyboard.called()
 	if writer.step == StepWriter.NONE:
 		var live: String = "LIVE"
-		if _keyboard.music.recording:
+		if _keyboard.is_recording():
 			live = "RECORDING" if _keyboard.music.playing else "RECORD IS ARMED: PRESS PLAY"
 		return live if _keyboard.chord == 0 else "%s   %s" % [live, _chord_name()]
 	var names: PackedStringArray = PackedStringArray()
@@ -116,23 +121,50 @@ func _chord_name() -> String:
 	return ""
 
 
+## What the line under the header says: the section it writes into, the
+## track, the keys' range. For tests, which cannot see the screen.
+func section_line() -> String:
+	return "SECTION %s   %s TRACK   %s" % [_keyboard.writer.pager.section(), _track(), _range()]
+
+
+func _track() -> String:
+	return _keyboard.music.song.tracks[_keyboard.track].title.to_upper()
+
+
+func _range() -> String:
+	var top: int = _keyboard.base + KeyboardBody.KEY_COUNT - 1
+	return "%s to %s" % [SongKey.pitch_name(_keyboard.base), SongKey.pitch_name(top)]
+
+
 func _draw_header(mine: Track) -> void:
 	var song: Song = _keyboard.music.song
-	var chip: Rect2 = Rect2(MARGIN, 8.0, 96.0, 32.0)
+	var chip: Rect2 = Rect2(MARGIN, 6.0, 128.0, 34.0)
 	Gear.fill(self, chip, mine.color, 6)
-	Gear.text(self, chip, mine.title, BIG, Gear.DARK_TEXT)
+	Gear.text(self, chip.grow(-4.0), _keyboard.called(), BIG, Gear.DARK_TEXT)
 	var sound: String = mine.patch if not mine.patch.is_empty() else "no name"
-	_left(Rect2(118.0, 8.0, 250.0, 32.0), sound, BIG, mine.color)
-	_left(Rect2(380.0, 8.0, 150.0, 32.0), song.key.label(), MEDIUM, Gear.TEXT)
-	var top: int = _keyboard.base + KeyboardBody.KEY_COUNT - 1
-	var keys: String = "%s to %s" % [SongKey.pitch_name(_keyboard.base), SongKey.pitch_name(top)]
-	_left(Rect2(540.0, 8.0, 120.0, 32.0), keys, SMALL, DIM)
+	_left(Rect2(150.0, 6.0, 300.0, 34.0), sound, BIG, mine.color)
+	_left(Rect2(460.0, 6.0, 190.0, 34.0), song.key.label(), MEDIUM, Gear.TEXT)
 	var bar: String = "BAR %d/%d" % [_keyboard.writer.bar() + 1, _keyboard.writer.pager.bars()]
 	var lengthening: bool = _keyboard.writer.pager.sets_length
 	var bar_tint: Color = BarPager.LENGTH_COLOR if lengthening else Gear.TEXT
-	Gear.text(self, Rect2(664.0, 8.0, 96.0, 32.0), bar, MEDIUM, bar_tint)
+	Gear.text(self, Rect2(660.0, 6.0, 100.0, 34.0), bar, MEDIUM, bar_tint)
+	# The section whose loop it writes into, the track, the keys' range.
+	var line: Rect2 = SECTION_LINE
+	BarPager.draw_section(
+		self,
+		Rect2(line.position, Vector2(330.0, line.size.y)),
+		_keyboard.writer.pager.section(),
+		SMALL,
+		MEDIUM
+	)
+	# A synthesizer with a name says its track (ARRANGE's row); a keyboard
+	# called by its track says it already.
+	if not _keyboard.title.is_empty():
+		var track: Rect2 = Rect2(line.position + Vector2(340.0, 0.0), Vector2(230.0, line.size.y))
+		_left(track, "%s TRACK" % _track(), SMALL, Color(mine.color, 0.9))
+	Gear.text(self, line, _range(), SMALL, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	var light: Color = Gear.RING
-	if _keyboard.music.recording:
+	if _keyboard.is_recording():
 		light = Gear.RECORD
 	elif _keyboard.music.playing:
 		light = Color(Gear.GO, 1.0 - 0.6 * _keyboard.music.beat_phase)
@@ -193,7 +225,7 @@ func _draw_status(mine: Track) -> void:
 	)
 	_left(Rect2(STATUS.position, Vector2(260.0, STATUS.size.y)), knobs, SMALL, DIM)
 	var wiping: bool = _keyboard.is_wiping()
-	var alarm: bool = wiping or _keyboard.is_armed() or _keyboard.music.recording
+	var alarm: bool = wiping or _keyboard.is_armed() or _keyboard.is_recording()
 	var tint: Color = Gear.WARN if alarm else mine.color
 	if _keyboard.writer.pager.sets_length and not wiping:
 		tint = BarPager.LENGTH_COLOR

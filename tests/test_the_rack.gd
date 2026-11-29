@@ -326,7 +326,7 @@ func test_put_everything_back_leaves_the_rack_alone() -> void:
 	var bass: CartridgeThing = _put(BASS, 0)
 	_put(KEYS, 3)
 	_rack.song.set_stop(0, 2, true)
-	var keyboard_slot: GearSlot = _main.studio.keyboard.slot
+	var keyboard_slot: GearSlot = _main.studio.synth_2.slot
 	keyboard_slot.insert(_carts.named(OTHER_KEYS)[0])
 	await _tap(Controls.PUT_BACK)
 	await _physics(3)

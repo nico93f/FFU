@@ -198,7 +198,14 @@ var recording: bool = false:
 	set(on):
 		recording = on
 		if not on:
-			_finish_takes()
+			_finish_takes([], true)
+## The tracks an instrument's own REC is on for (iteration 15, package A):
+## each real instrument (a synthesizer, the drum machine) arms its own
+## track or tracks with `arm`, and a note played by hand on one of them is
+## written as `recording` writes on every track. `records(track)` is either.
+## Not saved; kept by a song loaded (tracks are the engine's, the same in
+## every song).
+var armed: Dictionary[int, bool] = {}
 
 ## The song as it is being heard right now: its step, 0 to `song.length - 1`.
 ## A track shorter than the song is at this step modulo its own length
@@ -707,6 +714,26 @@ func set_playing(on: bool) -> void:
 			roll.written_to = NAN
 
 
+## An instrument's own REC (iteration 15, package A): arm its tracks, or take
+## them off, so that a note played on one of them by hand is written while
+## the loop plays (`armed`). Taken off, what is still held on them is
+## written as it stands, as turning `recording` off does.
+func arm(tracks: Array[int], on: bool) -> void:
+	for track: int in tracks:
+		if on:
+			armed[track] = true
+		else:
+			armed.erase(track)
+	if not on:
+		_finish_takes(tracks, true)
+
+
+## Whether a note played by hand on a track is written while the loop plays:
+## REC for every track (`recording`), or the track's own (`armed`).
+func records(track: int) -> bool:
+	return recording or armed.has(track)
+
+
 ## Hold or let go of the fill. While it is held, the last steps of every bar
 ## (as many as the `fill_length` parameter says) are played as a drum fill
 ## instead of what the pattern has there: on the snare and the tom, building
@@ -800,7 +827,7 @@ func roll_on(
 	if roll == null:
 		roll = Roll.new()
 		_rolls[track] = roll
-		if recording and playing and _live.is_playing():
+		if records(track) and playing and _live.is_playing():
 			if _roll_hits_per_step() == 0:
 				_warn("a roll at this rate cannot be written into the pattern")
 			# The engine starts on the first grid line after it is told to,
@@ -983,8 +1010,9 @@ func set_length(steps: int, repeat: bool = false) -> void:
 	song_changed.emit()
 
 
-## Change one track's pattern length, in steps (1 to 64; the instruments offer
-## whole bars), as `set_length` does for all of them. The track loops that
+## Change one track's pattern length, in steps (1 to `Song.MAX_STEPS`, eight
+## bars; the instruments offer whole bars), as `set_length` does for all of
+## them. The track loops that
 ## many steps from the top of the song, and the song is as long as its
 ## longest track (`song.length`), so a one-bar drum loop plays four times
 ## under a four-bar chord progression.
@@ -2510,7 +2538,7 @@ func _step_seconds() -> float:
 ## Start recording a note that was just played, if recording is on. `length`
 ## is 0 for a key that is being held.
 func _begin_take(track: int, midi_pitch: int, velocity: int, length: int) -> void:
-	if not recording or not playing or not _live.is_playing():
+	if not records(track) or not playing or not _live.is_playing():
 		return
 	var now: float = _now()
 	var place: Vector2 = _nearest(_heard_place(now))
@@ -2563,14 +2591,21 @@ func _write_takes(now: float) -> void:
 			_put_take(take)
 
 
-## Write every recorded note now, as long as it has been held so far.
-func _finish_takes() -> void:
+## Write every recorded note now, as long as it has been held so far: of
+## these tracks, or of every track if none are given. With `unless_recorded`
+## a track still recording (`records`: its own REC or the song player's)
+## keeps its notes being recorded.
+func _finish_takes(of_tracks: Array[int] = [], unless_recorded: bool = false) -> void:
 	var now: float = _now()
-	for take: Take in _takes:
+	for take: Take in _takes.duplicate():
+		if not of_tracks.is_empty() and not take.track in of_tracks:
+			continue
+		if unless_recorded and records(take.track):
+			continue
 		if take.length == 0:
 			take.length = _steps_held(take, now)
+		_takes.erase(take)
 		_put_take(take)
-	_takes.clear()
 
 
 ## Writes a recorded note into the section it was played in: one played at
@@ -2619,7 +2654,7 @@ func _write_rolls(now: float, ahead: float) -> void:
 	if _rolls.is_empty():
 		return
 	var per_step: int = _roll_hits_per_step()
-	if not recording or not playing or not _live.is_playing() or per_step == 0:
+	if not playing or not _live.is_playing() or per_step == 0:
 		for roll: Roll in _rolls.values():
 			roll.written_to = NAN
 		return
@@ -2629,6 +2664,10 @@ func _write_rolls(now: float, ahead: float) -> void:
 	var heard: float = _heard_place(now)
 	for track: int in _rolls:
 		var roll: Roll = _rolls[track]
+		# Only the tracks whose REC is on.
+		if not records(track):
+			roll.written_to = NAN
+			continue
 		if is_nan(roll.written_to):
 			# Record came on while the roll was held: from here on.
 			roll.written_to = heard + delay

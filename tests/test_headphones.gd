@@ -45,8 +45,8 @@ func test_in_the_studio_the_party_is_behind_the_glass_and_under_the_headphones()
 	check(_studio.music.resting, "the studio's song, stopped, renders nothing")
 
 	# At an instrument: the headphones on.
-	_gear = _studio.keyboard
-	_main.focus(_studio.keyboard)
+	_gear = _studio.synth_2
+	_main.focus(_studio.synth_2)
 	_main.rig.snap()
 	var phones: Callable = func() -> bool:
 		return (
@@ -103,7 +103,7 @@ func test_in_the_studio_the_party_is_behind_the_glass_and_under_the_headphones()
 func test_a_found_cartridge_changed_in_the_studio_is_saved_as_the_player_s_own() -> void:
 	await _start()
 	var music: SongPlayer = _studio.music
-	var keyboard: SynthKeyboard = _studio.keyboard
+	var keyboard: SynthKeyboard = _studio.synth_2
 	var keys: int = music.song.track_index(&"keys")
 	# In the studio, where its song can be heard. Out in the hall, where the
 	# player comes in, the studio's engine rests once it has been out of
@@ -204,7 +204,7 @@ func test_a_found_cartridge_changed_in_the_studio_is_saved_as_the_player_s_own()
 func test_a_cartridge_poured_into_the_studio_nobody_hears_lands_all_the_same() -> void:
 	await _start()
 	var music: SongPlayer = _studio.music
-	var keyboard: SynthKeyboard = _studio.keyboard
+	var keyboard: SynthKeyboard = _studio.synth_2
 	var keys: int = music.song.track_index(&"keys")
 	var asleep: Callable = func() -> bool: return music.unheard and music.resting
 	check(await _until(asleep), "out in the hall the studio's engine rests")

@@ -75,7 +75,7 @@ func test_the_studio_is_where_the_level_puts_it() -> void:
 	check(not studio.contains(Vector3(0.0, 1.0, 22.0)), "nor what is behind it")
 	near(studio.inside(Vector3(0.0, 0.0, 8.2)), 0.5, 0.01, "its doorway is in the club's wall")
 	check(
-		studio.keyboard.global_position.is_equal_approx(_in_studio(Studio.KEYBOARD_AT)), "its gear"
+		studio.synth_1.global_position.is_equal_approx(_in_studio(Studio.SYNTHS_AT[0])), "its gear"
 	)
 	check(studio.contains(studio.pot.global_position), "all of it")
 	check(studio.door.global_position.z < 8.5, "and its door went with it")
@@ -154,7 +154,9 @@ func test_the_studio_on_another_wall_a_quarter_turn_round() -> void:
 	check(not studio.contains(Vector3(0.0, 1.0, 10.0)), "nor where it was")
 	near(studio.inside(Vector3(10.2, 0.0, 0.0)), 0.5, 0.01, "its doorway is in the +X wall")
 	near(studio.door.global_position.x, 10.2, 0.01, "its door hangs in that wall")
-	for gear: Node3D in [studio.keyboard, studio.drums, studio.pot, studio.lug, studio.sofa]:
+	for gear: Node3D in [
+		studio.synth_1, studio.synth_3, studio.drums, studio.pot, studio.lug, studio.sofa
+	]:
 		check(studio.contains(gear.global_position + Vector3.UP * 0.5), "%s is in it" % gear.name)
 	for bay: CartridgeShelf in _main.cartridges.library.bays:
 		check(studio.contains(bay.middle() + Vector3.UP), "a bay of the library is in it")

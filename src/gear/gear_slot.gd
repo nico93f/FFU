@@ -116,6 +116,10 @@ var quiets: bool = false
 var reach: float = REACH
 ## What is printed on its front: what it takes.
 var caption: String = ""
+## The colour its mouth is lit in, if it is not the one kind it takes: a
+## synthesizer's slot takes every synth part and is lit in its track's
+## colour (iteration 15, package A). Clear: the kind's, or warm white.
+var tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 ## Putting everything back (the sandbox's H) leaves what is in it where it
 ## is: the rack's slots, which hold a song the player built.
 var keeps: bool = false
@@ -769,9 +773,11 @@ func _caption() -> String:
 	return "DRUMS" if takes[0] == Cartridge.DRUMS else String(takes[0]).to_upper()
 
 
-## The colour its mouth is lit in: the colour of the one lane it takes, or
-## warm white for several.
+## The colour its mouth is lit in: its own (`tint`), the colour of the one
+## lane it takes, or warm white for several.
 func color() -> Color:
+	if tint.a > 0.0:
+		return tint
 	if takes.size() == 1:
 		return CartridgeKinds.color_of(takes[0])
 	return ANY

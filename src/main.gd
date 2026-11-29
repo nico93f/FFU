@@ -143,9 +143,9 @@ func _ready() -> void:
 	studio = Studio.new()
 	studio.stand_at(facts.studio_door)
 	add_child(studio)
+	gear.append_array(studio.synths)
 	gear.append_array(
 		[
-			studio.keyboard,
 			studio.drums,
 			studio.pot,
 			studio.laptop,
@@ -417,16 +417,12 @@ func stand_up() -> void:
 ## A keyboard of the stage that plays one part (`part`, its track), called
 ## `called` by the tools, at its place on its side (`place`: the level's
 ## `gear` piece for that part and side; null if it has none): its slot takes
-## its part's cartridges, or any synth part's for a second keyboard
-## (`synth`). Played live: REC does nothing on it.
+## any synth part's cartridge (iteration 15, package A; before, only its own
+## part's but on a second keyboard). Played live: REC does nothing on it.
 func _keyboard(part: StringName, called: String, side: int, place: StringName) -> SynthKeyboard:
 	if not room.facts.has_place(place, side):
 		return null
-	var takes: Array[StringName] = []
-	if place == &"synth":
-		takes = [Cartridge.BASS, Cartridge.KEYS, Cartridge.LEAD]
-	var made: SynthKeyboard = SynthKeyboard.new(null, part, true, takes)
-	return _on_stage(made, called, side, place)
+	return _on_stage(SynthKeyboard.new(null, part, true), called, side, place)
 
 
 ## A drum machine of the stage, playing a set of drum tracks (`of_set`), at
