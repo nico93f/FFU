@@ -1,0 +1,120 @@
+{
+  "title": "The easy machines as inputs",
+  "made_by": "iteration 15, package F's design pass (an agent)",
+  "date": "2026-11-29",
+  "about": "The Bop Pot, the Lug, the Chord Bar and the Crank redesigned as inputs plugged into the real instruments, sending them notes: each beside a screenshot of it today, the studio with one cabled, and two choices. Pictures only; the words are in designs.md.",
+  "items": [
+    {
+      "id": "bop-pot",
+      "kind": "instrument",
+      "title": "Bop Pot, as an input",
+      "about": "The pot always shows its aim: the blobs that are awake, ringed in white, are what your next turn of BUSY writes into the drum machine. Hands off, that is all four.",
+      "audio": [],
+      "pictures": [
+        "01-bop-pot-today-and-redesign.png"
+      ],
+      "source": "make.py (machines.py)",
+      "replaces": null,
+      "tags": [
+        "easy-inputs",
+        "design"
+      ]
+    },
+    {
+      "id": "lug",
+      "kind": "instrument",
+      "title": "Lug, as an input",
+      "about": "The Lug is a remote for SYNTH 1. Its screen is SYNTH 1's bass line as notes, under the song's chords; each GROOVE card shows the line it will send; the big knob turns SYNTH 1's sound.",
+      "audio": [],
+      "pictures": [
+        "02-lug-today-and-redesign.png"
+      ],
+      "source": "make.py (machines.py)",
+      "replaces": null,
+      "tags": [
+        "easy-inputs",
+        "design"
+      ]
+    },
+    {
+      "id": "chord-bar",
+      "kind": "instrument",
+      "title": "Chord Bar, as an input",
+      "about": "Every chord button gets keys of its own, lit with the notes it will play. The big screen is SYNTH 2's chord part, bar by bar, each chord on its keys: you see exactly what is sounding.",
+      "audio": [],
+      "pictures": [
+        "03-chord-bar-today-and-redesign.png"
+      ],
+      "source": "make.py (machines.py)",
+      "replaces": null,
+      "tags": [
+        "easy-inputs",
+        "design"
+      ]
+    },
+    {
+      "id": "crank",
+      "kind": "instrument",
+      "title": "Crank, as an input",
+      "about": "The Crank punches notes into a paper roll you can see: SYNTH 3's loop going round the top of the box. With REC the punch drops and every beat you turn is punched in; without it you only hear.",
+      "audio": [],
+      "pictures": [
+        "04-crank-today-and-redesign.png"
+      ],
+      "source": "make.py (machines.py)",
+      "replaces": null,
+      "tags": [
+        "easy-inputs",
+        "design"
+      ]
+    },
+    {
+      "id": "studio-lug-cabled-to-synth-1",
+      "kind": "instrument",
+      "title": "The Lug, cabled to SYNTH 1",
+      "about": "Each easy machine starts cabled to its usual instrument: the Lug into SYNTH 1, the Chord Bar into SYNTH 2, the Crank into SYNTH 3, the Bop Pot into the drum machine. Light runs down the cable each time it writes. At the other end the instrument says who wrote into it. Carry the plug to SYNTH 3 and the Lug says INTO SYNTH 3 and glows violet.",
+      "audio": [],
+      "pictures": [
+        "05-studio-lug-cabled-to-synth-1.png"
+      ],
+      "source": "make.py (pictures.py)",
+      "replaces": null,
+      "tags": [
+        "easy-inputs",
+        "design"
+      ]
+    },
+    {
+      "id": "choice-a-screen-or-lights",
+      "kind": "instrument",
+      "title": "Choice A: where you read the notes",
+      "about": "The same for all four machines; drawn on the Lug. Pages 1 to 4 are drawn with 1. Either way the Chord Bar keeps keys on its buttons.",
+      "audio": [],
+      "pictures": [
+        "06-choice-a-screen-or-lights.png"
+      ],
+      "source": "make.py (pictures.py)",
+      "replaces": null,
+      "tags": [
+        "easy-inputs",
+        "design"
+      ]
+    },
+    {
+      "id": "choice-b-every-press-or-send",
+      "kind": "instrument",
+      "title": "Choice B: when a press writes",
+      "about": "The same for all four machines; drawn on the Lug, BOUNCE just pressed over a WALK line SYNTH 1 already had.",
+      "audio": [],
+      "pictures": [
+        "07-choice-b-every-press-or-send.png"
+      ],
+      "source": "make.py (pictures.py)",
+      "replaces": null,
+      "tags": [
+        "easy-inputs",
+        "design"
+      ]
+    }
+  ]
+}
