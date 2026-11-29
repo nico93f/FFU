@@ -108,13 +108,13 @@ While a light hangs, the lamp itself is turned every frame the way its light loo
 
 ### The store
 
-A `light_store` piece (`src/level/kinds/light_store.gd`): a rack of four shelves, 1 m deep and 2.62 m high, with a place 0.95 m wide for the light of every socket of the level (so 25 sockets make it seven lights, 6.8 m, wide), like by like, lenses outwards, a strip of the room's neon along each shelf and a sign. It is solid (one block), guests keep off it and out of 1.6 m in front of it. A light lying there is frozen (`is_home()`), as the recipe books are on their stand. The tools' place `store` is in front of it.
+A `light_store` piece (`src/level/kinds/light_store.gd`): a rack of four shelves, 1 m deep and 2.62 m high, with a place 0.95 m wide for the light of every socket of the level (so 25 sockets make it seven lights, 6.8 m, wide), like by like, lenses outwards, a strip of the room's neon along each shelf and a sign. It is solid (one block), and guests keep off it and out of the 1.9 m in front of it (0.9 m of its own, `FRONT_ROOM`, and the metre they keep off anything; no more, so that in the playground it takes nothing from the packed floor, whose guests stand where they stood before). A light lying there is frozen (`is_home()`), as the recipe books are on their stand. The tools' place `store` is in front of it.
 
 **H** (`Lights.put_back`, which hears the sandbox's key itself): every light that is not hung goes back to its place there, the one in the hands too. Hung ones stay, as cartridges stay in the stage's slots.
 
 ### The game's levels
 
-**The playground** (`levels/playground.json`): the store against the hall's -X wall beside the stand's left end (at x -19.5, z -13.5, facing the hall: 5.5 m from the left ramp's foot), and 25 sockets:
+**The playground** (`levels/playground.json`): the store against the hall's -X wall beside the stand's left end (at x -19.5, z -13.5, facing the hall: 7 m from the left ramp's foot, beside the packed floor's corner), and 25 sockets:
 
 | Where | Sockets (and what each is meant for) |
 |---|---|
@@ -161,7 +161,7 @@ That is about 2 ms with every socket filled at the worst mix, under half of what
 - **Any light fits any socket.** A mirror ball on a wall arm hangs under it and its dots reach only as far as the wall; a laser under the ceiling draws its line down the hall. Nothing says no.
 - **The laser is the last bar of every four**, a whole bar of red sweeping line before the blinders' bar, kick or no kick, and only when music plays. "Every 4 bars a big red line" could also be a flash on the one.
 - **Two blinders** in the full show, one of them behind the crowd: every fourth bar the whole hall is lit warm white for a third of a second. It is what a blinder is; it may be too much.
-- **The mirror ball follows the keys**, which a song may not have: it is at four tenths of its brightness then. The snare and the bass drive no light that is a thing (they have the neon and the floor's colour).
+- **The mirror ball follows the keys**, which a song may not have: it is at a third of its brightness then. The snare and the bass drive no light that is a thing (they have the neon and the floor's colour).
 - **H leaves hung lights hung.** Taking them all down is `take_all_down()`, which nothing in the game calls yet.
 - **The store is one rack on the wall by the stage's left end**, 6.8 m wide. Lights in a cage, a van at a door, a store on the stand: all one piece of the level kit to move or redraw.
 - **No hint line** says any of this yet (the hint lines are the god mode package's): what one should say is in the report.
@@ -170,7 +170,7 @@ That is about 2 ms with every socket filled at the worst mix, under half of what
 ### Edits outside `src/lights/`, the two level kinds and the room's show
 
 - `src/main.gd`: `var lights: Lights`, made after the cartridges (`Lights.new(player, room)`), 5 lines.
-- `src/crowd/near_and_far.gd`, `look_at_some`: a guest out of the picture counted as two and a half times as far as it stands even when it stands beside the player; now the distance from the player is never made longer (three lines). The level's new pieces moved the guests' spots (their dice fall differently), and with the new crowd `test_the_far_crowd.gd`'s "the sixteen nearest the player are built in the darkest club" failed: a guest beside the door, behind the camera, was among them. Package F's words were "by their distance from the camera or the player, whichever is less"; the code now does that.
+- `src/crowd/near_and_far.gd`, `look_at_some`: a guest out of the picture counts as two and a half times as far as it stands, and that was so even for one standing beside the player; now the sixteen nearest the player (`Crowd.BODIES`: how far the sixteenth stands is worked out once each time the whole crowd has been looked at) count as far as they stand, in the picture or not (a dozen lines). The store and the stands moved the spots of the hall's looser guests (their dice fall differently once a spot is refused), and with the new crowd `test_the_far_crowd.gd`'s "the sixteen nearest the player are built in the darkest club" failed at the door: a guest beside the player, out of the picture, was among them, drawn by the card, with no body to bump into. Package F promised those sixteen; the code now keeps the promise whatever the crowd. (Counting every guest by its distance from the player, the first fix tried, kept it too, but put more of the guests behind the player near and fewer of those in front, and `test_glances.gd`'s share of eyes on the stand fell to its line: taken back.)
 - `src/level/level_facts.gd` (the sockets and the stores among the facts; what guests keep off round a store), `src/level/level_kinds.gd` (two lines in the table).
 - `src/core/tunables.gd` (three groups), `tools/launch.py` (the line "Lights hung", a preset, its self-test).
 - `dev/rave.gd` (the cues' arguments), `dev/rave_lights.gd`, `dev/light_cost.gd`, `dev/rave_bench.gd` (`rave-off=hung`, `hung-mover`...), `dev/light_run.input`.

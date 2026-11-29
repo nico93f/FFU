@@ -194,6 +194,10 @@ func _hardware() -> void:
 			pole.add_child(Shapes.cylinder(0.035, height, metal))
 			add_part(pole, Vector3(0.0, height * 0.5, 0.0))
 			add_part(Shapes.cylinder(0.32, 0.05, metal), Vector3(0.0, 0.025, 0.0))
+			# Two bands of the room's neon, so that it is seen in the dark.
+			var band: StandardMaterial3D = PartyRoom.neon_paint(room, 1)
+			for high: float in [0.9, height - 0.25]:
+				add_part(Shapes.cylinder(0.045, 0.1, band), Vector3(0.0, high, 0.0))
 			for leg: int in 3:
 				var round: float = leg * TAU / 3.0
 				var strut: MeshInstance3D = Shapes.box(Vector3(0.04, 0.04, 0.5), metal)

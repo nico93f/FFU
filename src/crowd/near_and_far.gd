@@ -75,6 +75,12 @@ var _line_in: float = 0.0
 var _built_this_frame: int = 0
 var _cursor: int = 0
 var _read: Dictionary[int, FarAlien] = {}
+## How far from the player the `Crowd.BODIES` nearest guests stand, as the
+## last look round the whole crowd found, and what this one has found so
+## far: those are the ones the player bumps into, and they are near
+## whatever the camera sees.
+var _arm: float = 0.0
+var _reaches: PackedFloat32Array = PackedFloat32Array()
 
 
 func _init(cards: FarCrowd) -> void:
@@ -196,11 +202,22 @@ func look_at_some(crowd: Crowd, camera: Camera3D, who: Vector3) -> void:
 				every = Crowd.FAR_EVERY
 			elif away > Crowd.NEAR:
 				every = Crowd.MIDDLE_EVERY
-		# Near or far: by how far it is from the camera (further, out of the
-		# picture) or from the player, whichever is less: whoever stands by the
-		# player is near, in the picture or not.
-		var close: float = minf(away, alien.position.distance_to(who) if player else away)
-		rank(alien, close if seen else close * UNSEEN_COUNTS)
+		# Near or far: by how far it is from the camera or the player, and
+		# further out of the picture; but the few nearest the player (the ones
+		# they bump into) count as far as they stand, in the picture or not.
+		var reach: float = alien.position.distance_to(who) if player else away
+		var close: float = minf(away, reach)
+		var score: float = close if seen else close * UNSEEN_COUNTS
+		if player:
+			_reaches.append(reach)
+			if reach <= _arm:
+				score = minf(score, reach)
+			if _cursor == count - 1:
+				# Once round the whole crowd: how far the nearest few stand.
+				_reaches.sort()
+				_arm = _reaches[mini(Crowd.BODIES, _reaches.size()) - 1]
+				_reaches.clear()
+		rank(alien, score)
 		var noticed: bool = (
 			player
 			and alien.built

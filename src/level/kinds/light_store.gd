@@ -23,8 +23,9 @@ const PITCH: float = 0.95
 const TOP: float = 2.62
 ## It is never narrower than this many lights.
 const LEAST_ACROSS: int = 2
-## How much room is kept free in front of it.
-const FRONT_ROOM: float = 1.6
+## How much room is kept free in front of it (and guests keep another metre
+## off that, as off anything: `PartyRoom.GUESTS_KEEP_OFF`).
+const FRONT_ROOM: float = 0.9
 const FRAME: Color = Color(0.17, 0.17, 0.22)
 const BOARD: Color = Color(0.1, 0.1, 0.13)
 const SIGN: Color = Color(1.0, 0.85, 0.3)
