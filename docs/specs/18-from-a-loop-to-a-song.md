@@ -10,21 +10,21 @@ Make a loop in the studio and turn it, on the studio's laptop, into a song of ab
 
 The focus (2026-11-29): "I want to make better sounds, better instruments, and while doing that, we can make better tutorials ... so I can listen to the better songs, but also I can create them, not like now that it's just loops, but also like full songs with arrangements and all."
 
-On the effects, the same day: "I'm not really sure if I like how the sound effects in the song, the automated ones, also make visual effects in the room. I'm thinking on completely splitting that, so if you have automation or effects or anything in the song and it's just playing, nothing in the world should really change. But if you go to the laptop and press a button and run any of the effects, then the world changes. You know what I mean? So we should take that into account."
+On the effects, the same day: "I'm not really sure if I like how the sound effects in the song, the automated ones, also make visual effects in the room. I'm thinking on completely splitting that, so if you have automation or effects or anything in the song and it's just playing, nothing in the world should really change. But if you go to the laptop and press a button and run any of the effects, then the world changes. You know what I mean? So we should take that into account." Then, refined ("I want to able to automate sound effects, and I want to able to automate like world effects separately"), and then taken back, the same afternoon: "Actually, I'm not sure I'm sure about what I'm saying in neither of both things. It's also cool to the world to get affected by the sound effect at the same time. I don't know. Also, I feel they are the same thing. They affect the sound and the world at the same time, or they should be doing that. That's part of the conversation about effects that we archive." So how effects reach the world is left as it is, and parked for the FX rework.
 
 On the instruments, the same day (being talked through, iteration 15): "the instruments as they are pretty much a shit show. The kind of real instrument like the drum machine and the keyboards are great because you can do anything like a real musician. And I still like the idea of having easy instruments, but ... We have the conflict between handmade chords and leads and the ones that follow the progression." And: "Some of the songs in the current list are awesome ... making music with cartridge, it's also fun. And I haven't really tested much of the making music with real instruments besides the drum machine. So that loop's still open to really important changes."
 
 ## Rules
 
-- **Nothing here changes how an instrument writes notes, which track it writes, or how parts follow chords.** That is iteration 15, being talked through with the user. Package D waits for it.
-- **A song's automation is sound only.** What a section's changes do (sweeps, sets, lanes) is heard and never seen; the world reacts to an effect a hand presses live on the laptop (or on foot). New lanes follow this from the start; package B cuts the five existing ones off from the picture.
+- **Nothing here changes how an instrument writes notes, which track it writes, or how parts follow chords.** That is iteration 15.
+- **How effects reach the world stays as it is.** Whether a song's effects show in the world, and how, is the FX rework's (a session of its own, on the user's word); new lanes add no readers in the world.
 - Physical first: a control is a real part of an instrument, pressed or turned with the pointer and the fingers, like every other part.
 - Helping wheels belong to the game, never the engine (the root `CLAUDE.md`).
 - Every package ends with something the user can hear on their phone: a clip (`tools/clip.sh`) and MP3s of renders (`tools/render.sh`) of before and after, named plainly, with the paths in the report.
 
 ## Packages
 
-In this order, one at a time: A, B, C, D here, then iteration 15, then F.
+In this order, one at a time: A, B, C here, then iteration 15, then F. (D, world lanes, was parked the afternoon it was written.)
 
 ### A. A master for the studio, and its levels
 
@@ -121,10 +121,11 @@ The loops are the factory's studio loops as they were made in the studio (the li
 
 **What the engine lacked for a master** (not changed: listed for the lead): a return level for the echo (it is a constant, `ECHO_LEVEL`; the master's echo is TIME and REPEATS); a bus compressor or limiter (only the `tanh` soft ceiling: the tape's drive stands in as glue); an EQ on the master (a high-pass to clean the low end, shelves; the master filter is a low-pass only); stereo width; the reverb's own filter and ducking (techno's "rumble", its walls). And sends cannot come from the master: a room or an echo is heard only as much as each track sends to it, so a studio loop whose sounds send little hears the master's room little.
 
-### B. Any knob into the arrangement, and automation that only sounds
+### B. Any knob into the arrangement
 
 - [ ] ARRANGE's lanes reach a track's own knobs (at least its level, cutoff, resonance, the echo and reverb sends), and the master's echo and reverb (A's), drawn and changed as the five are. The engine plays such changes already (package A of iteration 7); this is the page.
-- [ ] The world reads only what a hand presses: the room's pictures of the effects (`DeckFx`, the filter's fog and darkness, the held effect's glitch) follow the laptop's effects held live, not a song's changes playing them.
+- [ ] Package A's gotcha: a starting point pressed on the master after a FILTER lane was drawn (the agent decides and reports).
+- Parked, not this package: the world reading only what a hand presses (the user took the split back the same afternoon; see "What the user said").
 
 ### C. Arranging without the chores
 
@@ -132,15 +133,13 @@ The loops are the factory's studio loops as they were made in the studio (the li
 - [ ] A mute of a beat (the beat of silence before the drop), not only of a bar.
 - [ ] A riser (a noise sweep up over the build's last bars), as a lane or a sound of its own.
 
-### D. World lanes: the world's effects automated on their own
+### D: parked for the FX rework
 
-The user (2026-11-29), refining the split: "when effects come automatically into a song, I don't like how they change the world ... Actually, I do like it, but I don't want it to be automatic depending on the sound effects. I want to able to automate sound effects, and I want to able to automate like world effects separately. That will be super cool feature to have."
-
-- [ ] On ARRANGE, lanes for the world's effects, apart from the sound's: the pictures of the laptop's effects, the fog, blur and darkness, the glitch, colour split and lens, and whatever else the world can do on cue (the god mode's glitches, the lift-off, the dimmer, the show: the agent lists what exists and offers them). They drive the seam package B leaves (the world's effects read one input of their own, the hand on the laptop today), saved with the song, seen at the party when the song plays there and never heard. Sound lanes and world lanes look different on the page.
+World lanes (the world's effects automated on their own, apart from the sound's) were written as package D when the user asked for them, and parked the same afternoon when they took the split back: "I feel they are the same thing. They affect the sound and the world at the same time, or they should be doing that. That's part of the conversation about effects that we archive." Both ideas wait for the FX rework's session (`docs/vision.md`, "A global FX rework").
 
 ### E: moved to iteration 15
 
-The red button and LENGTH on one track (once D here) are iteration 15's package A, and the recipe that makes a loop a song became iteration 15's package H, the kickoff tutorial (`docs/specs/19-real-instruments-easy-inputs.md`), once the instruments' model was settled with the user.
+The red button and LENGTH on one track are iteration 15's package A, and the recipe that makes a loop a song became iteration 15's package H, the kickoff tutorial (`docs/specs/19-real-instruments-easy-inputs.md`), once the instruments' model was settled with the user.
 
 ### F. Two songs, remade (after iteration 15)
 

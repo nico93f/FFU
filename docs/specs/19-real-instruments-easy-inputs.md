@@ -37,7 +37,7 @@ The studio's instruments stop fighting. The real instruments (the drum machine a
 
 - Physical first: every control a real part pressed with the pointer and the fingers; the cable a real thing.
 - The notes in a real instrument are the truth; nothing rewrites them behind the player's back.
-- A song's automation is sound only; the world reacts to effects pressed live (iteration 14's rule).
+- How effects reach the world stays as it is (parked for the FX rework, on the user's word).
 - Every package keeps the songs already made playing as they do (the factory's songs, the shipped ones, the user's cartridges): songs whose tracks carry a following part (`"part"` in 25 factory files) play as their notes.
 - The guided recipes keep passing, rewritten where a step's instrument changed.
 - In-game text is plain; the user writes the voice.
