@@ -57,7 +57,7 @@ Starts when P1 is merged. Territory: `src/props/` (the kinds and the pool), the 
 
 ## For every package
 
-As in iteration 6 (`docs/specs/08-easy-instruments.md`, "For every package"): the standing rules, physical first, Big Walk for how things move, funny and alive beats correct, critical looks at your own screenshots over several rounds, tests through the real game, `tools/check.sh` (as `TEST_JOBS=4 tools/check.sh` while other agents run), an "As built" section, `CLAUDE.md` and the roadmap updated, the report. The party room and its lighting are not touched.
+As in iteration 6 (`docs/specs/08-easy-instruments.md`, "For every package"): the standing rules, physical first, Big Walk for how things move, funny and alive beats correct, critical looks at your own screenshots over several rounds, tests through the real game, `tools/check.sh` (as `TEST_JOBS=4 tools/check.sh` while other agents run), an "As built" section, `CLAUDE.md` (the `CLAUDE.md` of the area it concerns, the root only for what holds everywhere) and the roadmap updated, the report. The party room and its lighting are not touched.
 
 ## As built by package P1
 
