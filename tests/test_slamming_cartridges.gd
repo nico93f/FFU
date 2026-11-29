@@ -14,8 +14,10 @@ extends TestCase
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const TIMEOUT_FRAMES: int = 900
 const ALIEN_SEED: int = 31
-## Where the player's own cartridges go while these tests run.
-const SAVES: String = "res://.shots/tests/my_cartridges"
+## Where the player's own cartridges go while these tests run: a folder of
+## this process's own, since every test empties it at its start and end and
+## this file's tests may be dealt out to two processes running at once.
+const SAVES_IN: String = "res://.shots/tests/my_cartridges_%d"
 const RHODES: String = "Sunday morning Rhodes"
 const BASS_LINE: String = "Walking home bass"
 
@@ -24,6 +26,7 @@ var _player: Player
 var _sandbox: Sandbox
 var _carts: Cartridges
 var _saved_dir: String = ""
+var _saves: String = SAVES_IN % OS.get_process_id()
 var _heard: Array[int] = []
 
 
@@ -239,7 +242,7 @@ func test_an_empty_one_is_written_named_and_kept() -> void:
 	_key(KEY_ENTER)
 	await _frames(2)
 	check(not drums.slot.naming, "Enter keeps it")
-	var path: String = SAVES.path_join("my-sick-dnb.json")
+	var path: String = _saves.path_join("my-sick-dnb.json")
 	check(FileAccess.file_exists(path), "it is on disk (%s)" % path)
 	var read: Cartridge = Cartridge.load_file(path)
 	check(read != null and read.name == "My sick dnb", "under its name")
@@ -247,7 +250,7 @@ func test_an_empty_one_is_written_named_and_kept() -> void:
 		eq(read.kind, Cartridge.DRUMS, "a drum cartridge")
 		eq(read.author, Cartridge.PLAYER, "the player's")
 		eq(read.parts[&"kick"].notes.size(), 3, "with the hits that were played")
-	eq(Cartridge.library(PackedStringArray([SAVES])).size(), 1, "and only that one file")
+	eq(Cartridge.library(PackedStringArray([_saves])).size(), 1, "and only that one file")
 	# WRITE again saves it onto itself (package H), with no name to type.
 	studio.music.put_note(kick, 4, Note.DRUM_PITCH, 110)
 	_click(drums, GearSlot.WRITE_ID)
@@ -256,7 +259,7 @@ func test_an_empty_one_is_written_named_and_kept() -> void:
 	read = Cartridge.load_file(path)
 	eq(read.parts[&"kick"].notes.size(), 4, "the cartridge holds what is played now")
 	eq(read.name, "My sick dnb", "under its name")
-	eq(Cartridge.library(PackedStringArray([SAVES])).size(), 1, "still the one file")
+	eq(Cartridge.library(PackedStringArray([_saves])).size(), 1, "still the one file")
 	_main.leave()
 	_finish()
 
@@ -413,7 +416,7 @@ func test_pouring_on_the_bar_line_is_pouring() -> void:
 
 func _start() -> void:
 	_saved_dir = Cartridge.save_dir
-	Cartridge.save_dir = SAVES
+	Cartridge.save_dir = _saves
 	_clear_saves()
 	var song: Song = Song.new()
 	song.tempo = 120.0
@@ -440,10 +443,10 @@ func _finish() -> void:
 
 
 func _clear_saves() -> void:
-	if not DirAccess.dir_exists_absolute(SAVES):
+	if not DirAccess.dir_exists_absolute(_saves):
 		return
-	for file: String in DirAccess.get_files_at(SAVES):
-		DirAccess.remove_absolute(SAVES.path_join(file))
+	for file: String in DirAccess.get_files_at(_saves):
+		DirAccess.remove_absolute(_saves.path_join(file))
 
 
 func _on_heard(_id: int, bar: int) -> void:

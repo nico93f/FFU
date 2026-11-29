@@ -828,10 +828,16 @@ impl Engine {
             if self.side_gains[self.side] < 1.0 || self.side_gains[1 - self.side] > 0.0 {
                 self.fade_sides();
             }
+            if playing && self.position as f64 >= self.due {
+                self.run_due();
+            }
+            // Where the song is at the sample being made, which the effects
+            // on the master bus keep time by: before the transport moves on
+            // to the next. (Read after it, a spin-back let go of as the song
+            // starts again from its top found itself a sample past the one,
+            // and waited for the next beat.)
+            let here = self.place(playing);
             if playing {
-                if self.position as f64 >= self.due {
-                    self.run_due();
-                }
                 if self.lead.is_some() {
                     self.follow_on();
                 } else {
@@ -950,7 +956,7 @@ impl Engine {
             };
             let mix = self.tape.tick(mix, &amounts);
             let mix = self.stutter.tick(mix, self.hold, self.stutter_samples);
-            let mix = self.deck.tick(mix, self.place(playing));
+            let mix = self.deck.tick(mix, here);
 
             let set = (
                 self.global(GlobalParam::Cutoff),

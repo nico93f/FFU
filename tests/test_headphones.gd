@@ -197,6 +197,34 @@ func test_a_found_cartridge_changed_in_the_studio_is_saved_as_the_player_s_own()
 	_finish()
 
 
+## Out in the hall the studio cannot be heard and its engine rests; a
+## cartridge poured into its keyboard all the same (thrown in through the
+## door as it swings shut, say) lands, and the engine rests again. (It used
+## to wait in an engine that rendered nothing until the player came in.)
+func test_a_cartridge_poured_into_the_studio_nobody_hears_lands_all_the_same() -> void:
+	await _start()
+	var music: SongPlayer = _studio.music
+	var keyboard: SynthKeyboard = _studio.keyboard
+	var keys: int = music.song.track_index(&"keys")
+	var asleep: Callable = func() -> bool: return music.unheard and music.resting
+	check(await _until(asleep), "out in the hall the studio's engine rests")
+	var found: Cartridge = null
+	for cartridge: Cartridge in Cartridge.found():
+		if cartridge.kind == Cartridge.KEYS and cartridge.parts[&"keys"].notes.size() > 0:
+			found = cartridge
+			break
+	var thing: CartridgeThing = _main.cartridges.pool.take_cartridge(
+		found, Transform3D(Basis.IDENTITY, keyboard.slot.mouth() + Vector3.UP)
+	)
+	check(keyboard.slot.insert(thing), "a found cartridge goes into the studio's keyboard")
+	var poured: Callable = func() -> bool:
+		return not keyboard.slot.is_pouring() and music.song.tracks[keys].notes.size() > 0
+	check(await _until(poured), "and pours in, heard or not")
+	eq(music.song.tracks[keys].notes.size(), found.parts[&"keys"].notes.size(), "every note")
+	check(await _until(func() -> bool: return music.resting), "and the engine rests again")
+	_finish()
+
+
 # --- helpers ---
 
 

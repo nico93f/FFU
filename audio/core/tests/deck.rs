@@ -598,6 +598,29 @@ fn the_spin_back_plays_the_past_backwards_and_the_music_returns_on_the_beat() {
 }
 
 #[test]
+fn let_go_as_the_song_starts_again_the_spin_back_drops_it_in_on_the_one() {
+    // What the laptop does: let go, and start the song again from its top,
+    // at once. The music is back on the song's first beat: it is on a beat
+    // line already.
+    let controls = beats();
+    let mut engine = Engine::new(RATE, Arc::clone(&controls));
+    let _ = render(&mut engine, 2 * BEAT + STEP);
+    set(&controls, "rewind", 1.0);
+    let spun = left(&render(&mut engine, 4 * BEAT));
+    assert!(
+        spun[60_000..].iter().all(|sample| *sample == 0.0),
+        "spun back to a stop"
+    );
+    set(&controls, "rewind", 0.0);
+    controls.set_playing(false);
+    controls.set_playing(true);
+    let back = left(&render(&mut engine, 2 * BEAT));
+    let one = rms(&back[..STEP]);
+    assert!(one > 0.005, "the hit on the one is heard: {one}");
+    assert!(back[0] != 0.0, "from its first sample");
+}
+
+#[test]
 fn the_deck_reports_what_each_effect_is_doing() {
     for (name, value) in [
         ("lows", "lows"),

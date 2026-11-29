@@ -99,6 +99,11 @@ func cancel(id: int) -> bool:
 	return true
 
 
+## Whether any is on its way: not heard taking over yet.
+func waiting() -> bool:
+	return not _flights.is_empty()
+
+
 ## Whether a track is on its way in one.
 func holds(track: int) -> bool:
 	for flight: Flight in _flights:

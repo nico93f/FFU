@@ -435,7 +435,11 @@ func _process(delta: float) -> void:
 	_write_takes(now)
 	_write_rolls(now, 0.0)
 	var still: bool = rests_when_still and not playing and _still_for >= STILL_AFTER
-	var wanted: bool = shares != null or unheard or still
+	# A handover is heard landing only by an engine that renders: one on its
+	# way keeps the engine going until it has, heard by the player or not (a
+	# cartridge poured into the studio while nobody hears it lands, and the
+	# studio's engine rests again).
+	var wanted: bool = shares != null or ((unheard or still) and not _handovers.waiting())
 	if wanted != resting:
 		resting = wanted
 	if (
@@ -2062,7 +2066,9 @@ func hand_over(
 	if shares != null and not _syncing:
 		own()
 	# A player resting because it is still wakes to take it: a handover is
-	# heard landing only by an engine that renders.
+	# heard landing only by an engine that renders. (One resting because it
+	# is unheard wakes in its next frame, and rests again once it has landed:
+	# `_process`.)
 	_stir()
 	var flight: Handovers.Flight = _handovers.begin()
 	if flight == null:

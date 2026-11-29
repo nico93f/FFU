@@ -15,8 +15,10 @@ extends TestCase
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const TIMEOUT_FRAMES: int = 900
 const ALIEN_SEED: int = 31
-## Where the player's own cartridges are while these tests run.
-const SAVES: String = "res://.shots/tests/shelf_cartridges"
+## Where the player's own cartridges are while these tests run: a folder of
+## this process's own, since every test empties it at its start and end and
+## this file's tests may be dealt out to two processes running at once.
+const SAVES_IN: String = "res://.shots/tests/shelf_cartridges_%d"
 const MINE: String = "My shelf test bass"
 
 var _main: Node3D
@@ -25,6 +27,7 @@ var _carts: Cartridges
 var _browser: ShelfFocus
 var _preview: CartridgePreview
 var _saved_dir: String = ""
+var _saves: String = SAVES_IN % OS.get_process_id()
 
 
 func test_walking_up_to_the_shelf_and_looking_through_it() -> void:
@@ -287,7 +290,7 @@ func _overhead(thing: CartridgeThing) -> bool:
 
 func _start() -> void:
 	_saved_dir = Cartridge.save_dir
-	Cartridge.save_dir = SAVES
+	Cartridge.save_dir = _saves
 	_clear_saves()
 	# One of the player's own, for the top board.
 	var own: Cartridge = null
@@ -297,8 +300,8 @@ func _start() -> void:
 			break
 	own.name = MINE
 	own.author = Cartridge.PLAYER
-	DirAccess.make_dir_recursive_absolute(SAVES)
-	own.save_file(Cartridge.free_path(MINE, SAVES))
+	DirAccess.make_dir_recursive_absolute(_saves)
+	own.save_file(Cartridge.free_path(MINE, _saves))
 	var song: Song = Song.new()
 	song.tempo = 120.0
 	for step: int in [0, 4, 8, 12]:
@@ -325,10 +328,10 @@ func _finish() -> void:
 
 
 func _clear_saves() -> void:
-	if not DirAccess.dir_exists_absolute(SAVES):
+	if not DirAccess.dir_exists_absolute(_saves):
 		return
-	for file: String in DirAccess.get_files_at(SAVES):
-		DirAccess.remove_absolute(SAVES.path_join(file))
+	for file: String in DirAccess.get_files_at(_saves):
+		DirAccess.remove_absolute(_saves.path_join(file))
 
 
 ## Stand in front of a bay (the lo-fi one unless told) and look through it,

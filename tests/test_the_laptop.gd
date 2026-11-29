@@ -178,6 +178,9 @@ func test_letting_go_of_the_spin_back_starts_the_song_from_the_top() -> void:
 	check(await _until_heard(spun), "the spin-back takes the music away")
 	var stepped: int = Music.step
 	_key(KEY_MINUS, false)
+	# On the one: the music is back before the first beat is out. (It used
+	# to come back on the second, a sample past the one, and was seen with
+	# the song in its first beat only a whole loop later.)
 	var again: Callable = func() -> bool: return Music.step < 4 and Music.deck(&"rewind") < 0.1
 	check(await _until_heard(again), "let go, it drops in from the top (was on step %d)" % stepped)
 

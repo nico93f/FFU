@@ -9,6 +9,8 @@ extends GearCase
 const CROWD_SEED: int = 3
 ## Fast, so that bars go by quickly.
 const TEMPO: float = 220.0
+## A hand turning the crank: once a second, in radians a second.
+const HAND_SPEED: float = TAU
 
 var _studio: Studio
 var _music: SongPlayer
@@ -54,10 +56,22 @@ func test_turning_plays_the_arpeggio_and_stopping_stops_it() -> void:
 
 func test_dragging_the_handle_round_turns_it() -> void:
 	await _start()
-	_press("crank")
-	for turn: int in 40:
-		_drag_handle(_crank.angle + 0.5)
+	_grab_handle()
+	# A hand that turns it once a second for half a second, by the game's
+	# clock, which is what the crank measures its speed by: however long the
+	# frames take. (A step a frame is a speed only on frames of one length.)
+	var at: float = _crank.angle
+	var turned_for: float = 0.0
+	while turned_for < 0.5:
 		await _frames(1)
+		var delta: float = get_process_delta_time()
+		var going: float = HAND_SPEED * delta
+		# A mouse moved far in one frame sends several motions.
+		var pieces: int = ceili(going / 0.5)
+		for piece: int in pieces:
+			at += going / pieces
+			_drag_handle(at)
+		turned_for += delta
 	check(_crank.turning, "dragged round, it turns")
 	check(absf(_crank.speed) > Crank.TURNING, "fast enough to play")
 	check(_crank.hands.limb_of(_crank.body.handle) == GearHands.RIGHT_HAND, "the right hand has it")
@@ -68,6 +82,21 @@ func test_dragging_the_handle_round_turns_it() -> void:
 	check(await _until(round), "and goes round with the handle")
 	check(await _until(func() -> bool: return not _crank.turning), "held still, it stops")
 	_release("crank")
+
+
+## On a machine that draws 20 frames a second a plucked tooth of the comb
+## still rings down to rest. (Moved on in one step of the frame's length, from
+## about 34 ms it swung wider every frame.)
+func test_a_plucked_tooth_rings_down_on_frames_of_fifty_milliseconds() -> void:
+	await _start()
+	var drum: PinDrum = _crank.body.drum
+	drum._pluck(0, Color.WHITE)
+	var furthest: float = 0.0
+	for frame: int in 60:
+		drum._ring_teeth(0.05)
+		furthest = maxf(furthest, absf(drum._bend[0]))
+	check(furthest < PinDrum.FLICK, "it flicks and rings, no wider than the flick (%s)" % furthest)
+	eq(drum._bend[0], 0.0, "and comes to rest")
 
 
 func test_the_wheel_spins_it() -> void:
@@ -293,13 +322,33 @@ func _physics(count: int) -> void:
 
 
 ## Move the pointer, held down, to where the handle would be at `angle`.
-func _drag_handle(angle: float) -> void:
+## Press the handle where it meets the arm's plane, which is what the crank
+## measures the pointer's angle round its post in: so from the press on the
+## pointer's angle there is the crank's own. (The handle's touch point, on
+## top of the knob, is seen against that plane a good way round the post,
+## and a drag aimed at the crank's angle from there moves a sliver a frame.)
+func _grab_handle() -> void:
+	var at: Vector2 = _handle_point(_crank.angle)
+	check(_crank.part_at(at) == _crank.body.handle, "the handle is under the pointer")
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = at
+	event.global_position = at
+	get_viewport().push_input(event, true)
+
+
+## Where on the screen the arm's end is at an angle round the post.
+func _handle_point(angle: float) -> Vector2:
 	var body: CrankBody = _crank.body
 	var local: Vector3 = Vector3(cos(angle), 0.0, -sin(angle)) * CrankBody.ARM
-	var point: Vector3 = body.to_global(body.arm.position + local)
-	var camera: Camera3D = _main.rig.camera
+	return _main.rig.camera.unproject_position(body.to_global(body.arm.position + local))
+
+
+## Move the pointer, the button held, to the arm's end at an angle.
+func _drag_handle(angle: float) -> void:
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
-	motion.position = camera.unproject_position(point)
+	motion.position = _handle_point(angle)
 	motion.global_position = motion.position
 	motion.relative = Vector2(1.0, 0.0)
 	motion.button_mask = MOUSE_BUTTON_MASK_LEFT

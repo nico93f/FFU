@@ -210,10 +210,18 @@ func test_the_key_the_scale_the_tempo_and_play() -> void:
 	_move("pad", Vector2(50.0, 0.0))
 	_release("pad")
 	near(_music.song.tempo, 114.0, 1.0, "dragging the pad to the right: faster")
+	# The laptop counts taps by the clock on the wall as they come (a click
+	# is handled at once), and so does this: the taps are half a second
+	# apart and a little more, since a wait ends on the first frame after
+	# it, which on a busy machine is a good way after.
+	var tapped: Array[int] = []
 	for tap: int in 4:
 		_click("pad")
+		tapped.append(Time.get_ticks_msec())
 		await wall_seconds(0.5)
-	near(_music.song.tempo, 120.0, 6.0, "tapping it every half second: 120")
+	var tapped_at: float = 60000.0 / ((tapped[3] - tapped[0]) / 3.0)
+	near(_music.song.tempo, tapped_at, 1.0, "tapping it about every half second: the taps' tempo")
+	check(tapped_at <= 120.0, "(no faster than 120)")
 	check(not _music.playing, "the studio's song is stopped")
 	_key(KEY_SPACE)
 	check(_music.playing, "Space plays it")

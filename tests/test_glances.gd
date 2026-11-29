@@ -25,6 +25,13 @@ const SMALL_SHARE: float = 0.35
 const STUCK_FRAMES: int = 45
 const SIDESTEP_FRAMES: int = 25
 const WALK_FRAMES: int = 2400
+## Looking on by the dice alone: for how long, in steps of how long; and the
+## kinds of guest by the mix they choose from.
+const LOOK_ON_SECONDS: float = 600.0
+const LOOK_ON_STEP: float = 0.1
+const FACING: String = "facing the stand"
+const TURNED: String = "turned away"
+const WITH_FRIENDS: String = "with friends"
 
 var _player: Player
 var _crowd: Crowd
@@ -128,9 +135,10 @@ func test_the_eyes_go_to_the_stand_to_friends_and_to_the_lights() -> void:
 			]
 		)
 	)
-	# (0.15 to 0.19 on package D's floor of rings, on main and here alike:
-	# 0.15, its line before package F, was met with nothing to spare.)
-	check(share.call(Gaze.Target.STAGE) > 0.12, "the stand most of all")
+	# Six seconds are a choice or two a guest (a look holds 1 to 7 s, and a
+	# guest come near starts by looking about): enough to see the eyes go
+	# everywhere, not to rank where they go most. That is below, by the dice.
+	check(share.call(Gaze.Target.STAGE) > 0.0, "the stand")
 	check(share.call(Gaze.Target.FRIEND) > 0.1, "friends often")
 	check(share.call(Gaze.Target.LIGHTS) > 0.0, "the lights now and then")
 	check(share.call(Gaze.Target.ABOUT) > 0.05, "and about as they please")
@@ -138,6 +146,23 @@ func test_the_eyes_go_to_the_stand_to_friends_and_to_the_lights() -> void:
 	eq(too_far, 0, "a friend is somebody beside them")
 	eq(outside, 0, "in a ring of friends, one of the ring")
 	check(mutual > 0, "friends look at each other")
+
+	# Where the eyes go most, with time enough for the dice: every guest above
+	# looks on by itself for minutes of the song, in steps of a tenth of a
+	# second, all in this frame (nothing else moves meanwhile, and how long
+	# frames take does not come into it). The packed front is mostly rings of
+	# friends now (package D), with some facing the stand: where each looks
+	# most is what the mix for where it stands says (`Gaze.MIX_FACING`,
+	# `MIX_FRIENDS`).
+	var guests: Array[Alien] = []
+	for alien: Alien in _crowd.split.running:
+		if alien.stage == _crowd.stage and alien.on_its_feet():
+			guests.append(alien)
+	var looked: Dictionary = _look_on(guests, LOOK_ON_SECONDS)
+	print("where the eyes go, minutes on: %s" % _shares_of(looked))
+	check(looked.has(FACING) and looked.has(WITH_FRIENDS), "guests of both kinds are near")
+	eq(_most(looked.get(FACING, {})), Gaze.Target.STAGE, "facing the stand, the stand most of all")
+	eq(_most(looked.get(WITH_FRIENDS, {})), Gaze.Target.FRIEND, "with friends, the friends")
 
 
 func test_the_lobby_looks_at_its_own_ring_and_not_at_the_player() -> void:
@@ -253,6 +278,58 @@ func _count_walking(point: Vector3) -> Dictionary:
 	summary["seconds"] = frames / float(Engine.physics_ticks_per_second)
 	summary["arrived"] = _flat(point - _player.global_position).length() < 0.6
 	return summary
+
+
+## Run the gazes of `guests` on by themselves for `seconds` of the song, at
+## once, and count step by step what each kind of guest looks at: by kind,
+## by target, how many steps.
+func _look_on(guests: Array[Alien], seconds: float) -> Dictionary:
+	var kinds: Array[String] = []
+	for alien: Alien in guests:
+		kinds.append(_kind(alien))
+	var looked: Dictionary = {}
+	for step: int in int(seconds / LOOK_ON_STEP):
+		for index: int in guests.size():
+			var gaze: Gaze = guests[index].gaze
+			gaze.update(guests[index], LOOK_ON_STEP)
+			var counts: Dictionary = looked.get_or_add(kinds[index], {})
+			counts[gaze.target] = int(counts.get(gaze.target, 0)) + 1
+	return looked
+
+
+## Which of the gaze's mixes a guest chooses from, by where it stands and
+## which way it faces (as `Gaze._choose` decides).
+func _kind(alien: Alien) -> String:
+	if alien.gaze.get("_ring") or alien.gaze.get("_friended"):
+		return WITH_FRIENDS
+	var to: Vector3 = alien.stage - alien.home
+	if absf(angle_difference(alien.home_yaw, atan2(-to.x, -to.z))) < Gaze.FACES_STAGE:
+		return FACING
+	return TURNED
+
+
+## The target looked at in the most steps.
+func _most(counts: Dictionary) -> int:
+	var best: int = -1
+	for target: int in counts:
+		if best < 0 or int(counts[target]) > int(counts[best]):
+			best = target
+	return best
+
+
+## The counts as shares, by target's name, for the spec.
+func _shares_of(looked: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for kind: String in looked:
+		var counts: Dictionary = looked[kind]
+		var total: int = 0
+		for target: int in counts:
+			total += int(counts[target])
+		var shares: Dictionary = {}
+		for target: int in counts:
+			shares[Gaze.Target.keys()[target]] = snappedf(int(counts[target]) / float(total), 0.01)
+		out[kind] = shares
+	return out
 
 
 func _tally_start() -> Dictionary:

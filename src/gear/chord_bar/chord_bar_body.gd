@@ -80,6 +80,8 @@ const POINT_GLOW: float = 0.9
 ## back this fast.
 const THUMP: float = 0.16
 const SINK_SPRING: float = 38.0
+## The longest step the springs here are moved on in, in seconds.
+const SPRING_STEP: float = 1.0 / 60.0
 ## The lights on the back, facing the room.
 const BACK_LIGHT: float = 0.034
 
@@ -146,11 +148,17 @@ func thump() -> void:
 	_sink_speed += THUMP
 
 
-func _wobble(step: float) -> void:
+func _wobble(delta: float) -> void:
 	if _sink == 0.0 and _sink_speed == 0.0:
 		return
-	_sink_speed += (-_sink * SINK_SPRING * SINK_SPRING - _sink_speed * 0.5 * SINK_SPRING) * step
-	_sink += _sink_speed * step
+	# A spring this stiff moved on in one long step swings wider each frame
+	# (from about 40 ms a frame): in steps of a 60th of a second at most.
+	var left: float = delta
+	while left > 0.0:
+		var step: float = minf(left, SPRING_STEP)
+		left -= step
+		_sink_speed += (-_sink * SINK_SPRING * SINK_SPRING - _sink_speed * 0.5 * SINK_SPRING) * step
+		_sink += _sink_speed * step
 	if absf(_sink) < 0.0002 and absf(_sink_speed) < 0.002:
 		_sink = 0.0
 		_sink_speed = 0.0

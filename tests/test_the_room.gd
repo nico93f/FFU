@@ -11,6 +11,9 @@ const WALK_FRAMES: int = 900
 ## Walking speed that counts as not held up by anything.
 const FULL_PACE: float = Player.WALK_SPEED * 0.85
 const SETTLE_FRAMES: int = 1500
+## How far into what it lies on the physics engine leaves a body at rest: Jolt
+## pushes nothing out by less than this, so as not to jitter.
+const PENETRATION_SLOP: String = "physics/jolt_physics_3d/simulation/penetration_slop"
 ## How far out from the middle the gap between the inner and the middle
 ## instruments of a side is (the drum machine and the keys, the bass and the
 ## lead: iteration 7, package J), where the walks go through.
@@ -235,10 +238,15 @@ func test_lift_off_from_the_stand_brings_everybody_back_down_in_the_room() -> vo
 	check(await _until_frames(down, SETTLE_FRAMES * 2), "everybody comes down and settles")
 	for alien: Alien in _crowd.aliens:
 		check(alien.at_home(), "every guest is back on its spot")
+	# Asleep where it came down: on what it lies on, no further into it than
+	# the physics engine leaves a body at rest (a pizza box flat on the floor
+	# slept 0.5 to 3 mm into it, a run in fifteen, when this asked for none).
+	var slop: float = ProjectSettings.get_setting(PENETRATION_SLOP)
+	check(slop > 0.0 and slop < 0.05, "(the engine's slop: %s m)" % slop)
 	for thing: Thing in things:
 		var at: Vector3 = thing.global_position
 		check(
-			_inside_the_room(at, 0.0),
+			_inside_the_room(at, slop),
 			"the %s rests on the floor, the stand or a ramp (%s)" % [thing.kind.title, at]
 		)
 	check(wrong.is_empty(), "nobody was ever outside the room or inside the stand: %s" % [wrong])
