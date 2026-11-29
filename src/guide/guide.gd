@@ -20,7 +20,7 @@ const DIR: String = "res://guides"
 const EXTENSION: String = "json"
 ## Every field a recipe's file may have.
 const FIELDS: PackedStringArray = [
-	"format", "title", "book", "genre", "about", "order", "lines", "steps"
+	"format", "title", "book", "genre", "about", "order", "strict", "lines", "steps"
 ]
 
 ## Its file's name without the ending: what `--guide=` and the list call it.
@@ -35,6 +35,11 @@ var genre: String = ""
 var about: String = ""
 ## Where its book stands on the shelf, lowest first.
 var order: int = 0
+## A strict recipe teaches (iteration 11, package B): each step is do it
+## (only what it asks for can be pressed), hear it, then it is yours, and the
+## next step comes when the player says so. A loose one is followed as in
+## package A: never locked, steps ticked by the song.
+var strict: bool = false
 ## What the sidekick says at each kind of moment, where the recipe has lines
 ## of its own (`GuideLines.KINDS`).
 var lines: Dictionary[String, PackedStringArray] = {}
@@ -71,6 +76,7 @@ static func from_json(text: String, called: String = "") -> Guide:
 	guide.genre = str(fields.get("genre", ""))
 	guide.about = str(fields.get("about", ""))
 	guide.order = int(fields.get("order", 0))
+	guide.strict = bool(fields.get("strict", false))
 	if guide.title.is_empty():
 		guide.problems.append('no "title"')
 	guide.book = str(fields.get("book", guide.title))

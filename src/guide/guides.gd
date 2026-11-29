@@ -97,8 +97,10 @@ func _process(delta: float) -> void:
 	voice.hidden = screen_taken.is_valid() and screen_taken.call()
 	follower.at_gear = gear_at()
 	var music: SongPlayer = studio.music
+	follower.bar = music.bar_count
 	follower.look(delta, music.song, music.playing, music.revision)
 	talk.advance(delta)
+	_hold_gear()
 	_keep_time()
 	var took: int = Time.get_ticks_usec() - started
 	cost_usec = lerpf(cost_usec, took, 0.05)
@@ -113,11 +115,18 @@ func _input(event: InputEvent) -> void:
 			start(_last)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(Controls.GUIDE_OK) and follower != null:
-		if not talk.skip():
+		var key: InputEventKey = event as InputEventKey
+		if key != null and key.shift_pressed and guide.strict:
+			# A way out of a step that cannot be done: on, whatever its beat.
+			follower.skip()
+		elif not talk.skip():
 			if talk.is_done():
 				put_away()
 			else:
 				follower.agree()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(Controls.GUIDE_BACK) and follower != null:
+		follower.put_back(studio.music)
 		get_viewport().set_input_as_handled()
 
 
@@ -157,6 +166,7 @@ func put_away() -> void:
 	guide = null
 	follower = null
 	talk = null
+	_hold_gear()
 	following_changed.emit(null)
 
 
@@ -186,6 +196,36 @@ func hint_for(hands: String) -> String:
 
 
 # --- inside ---
+
+
+## A strict recipe holds the studio's instruments to its step: while the
+## step is to be done, only the parts it points at work on each (nothing, on
+## an instrument it does not point at); while it is heard, nothing; once it
+## is the player's, or with no strict recipe followed, everything.
+func _hold_gear() -> void:
+	var holding: bool = (
+		follower != null
+		and guide.strict
+		and follower.current >= 0
+		and follower.beat != GuideFollower.Beat.YOURS
+	)
+	for gear: String in GuideStep.GEAR:
+		var instrument: Instrument = studio.get(gear) as Instrument
+		if instrument == null:
+			continue
+		if not holding:
+			instrument.lock = null
+			continue
+		if instrument.lock == null:
+			instrument.lock = GearLock.new()
+		var lock: GearLock = instrument.lock
+		lock.parts = PackedStringArray()
+		lock.keys = PackedInt32Array()
+		var pointer: GuideStep.Pointer = guide.steps[follower.current].pointer_for(gear)
+		if follower.beat == GuideFollower.Beat.DO and pointer != null:
+			lock.parts = pointer.parts.duplicate()
+			lock.parts.append_array(voice.pad_ids(instrument as DrumMachine, pointer))
+			lock.keys = pointer.keys
 
 
 ## A book was opened: its recipe is followed, or, if it was the one being

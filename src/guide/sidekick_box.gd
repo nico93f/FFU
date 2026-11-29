@@ -164,13 +164,17 @@ func show_line(text: String, mood: StringName) -> void:
 
 ## The step on the table: its title, what to do, why, and what the small
 ## print says about the keys.
-func show_brief(title: String, say: String, why: String, keys: String) -> void:
+func show_brief(
+	title: String, say: String, why: String, keys: String, mood: StringName = &"plain"
+) -> void:
 	_title = title
 	_say = say
 	_why = why
 	_keys = keys
-	_set_mood(&"plain")
-	_face_mark = &""
+	_set_mood(mood)
+	_face_mark = &"" if mood == &"plain" else mood
+	if mood == &"praise":
+		_burst = BURST
 	_begin()
 
 
@@ -352,7 +356,7 @@ func _small(text: String, at: Vector2, color: Color, room: float) -> void:
 
 ## The keys are dim, but the one that answers the sidekick is in its colour.
 func _keys_color(tint: Color, alpha: float) -> Color:
-	if _keys.begins_with("F2  sounds good") or _keys.begins_with("AT "):
+	if not _keys.begins_with("F3"):
 		return Color(tint, 0.95 * alpha)
 	return Color(DIM, DIM.a * alpha)
 

@@ -45,6 +45,15 @@ const KINDS: PackedStringArray = [
 	"fresh",
 	"done",
 	"done_own",
+	"heard",
+	"yours",
+	"small_change",
+	"big_change",
+	"put_back",
+	"still_solo",
+	"still_mute",
+	"soloed",
+	"muted",
 ]
 
 ## What is said when a recipe gives no line of its own.
@@ -113,6 +122,26 @@ const DEFAULTS: Dictionary[String, Array] = {
 	[
 		"That's the end of my recipe, and not quite my recipe. It's yours. Better that way.",
 	],
+	# A strict recipe's beats (iteration 11, package B).
+	"heard": ["That's it. Now listen."],
+	"yours": ["Yours now: tune it, mess with it. Nothing here can break."],
+	"small_change":
+	[
+		"Huh, that's interesting. That might work just fine. Music is all about trying new things.",
+		"A little twist. I wouldn't have. That's probably why you should.",
+	],
+	"big_change":
+	[
+		"Oh okay, you want to make your own stuff, huh. Ruled by no rules. I like it.",
+		"That's not my recipe any more. Good. It was only ever a recipe.",
+	],
+	"put_back": ["Back as the recipe wrote it. No harm done, none ever is."],
+	"still_solo":
+	["You still have something soloed: that's why it's lonely in here. F2 again if you mean it."],
+	"still_mute":
+	["Something is still muted: the song is missing a piece. F2 again if you mean it."],
+	"soloed": ["Solo: just that one, alone. Now you hear what it's really doing."],
+	"muted": ["Muted. That's the song without it. Miss it yet?"],
 }
 
 

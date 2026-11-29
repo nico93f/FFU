@@ -5,12 +5,22 @@
   "genre": "house",
   "about": "From an empty song to a house loop: a beat, a bass, chords and a tune on top.",
   "order": 1,
+  "strict": true,
   "lines": {
     "hello": [
       "Hi. I'm your sidekick. I know all of music and can't feel any of it. You do the feeling."
     ],
-    "drifted": [
-      "Okay, I guess you want to make your own version. That's cool. That's what music is about."
+    "small_change": [
+      "Huh, that's interesting. That might work just fine. Music is all about trying new things.",
+      "A little twist. I wouldn't have. Which is probably why you should."
+    ],
+    "big_change": [
+      "Oh okay, you want to make your own stuff, huh. Ruled by no rules. I like it.",
+      "That's not my recipe any more. Good. It was only ever a recipe."
+    ],
+    "put_back": [
+      "Back as the recipe wrote it. No harm done. None ever is.",
+      "There: by the book again. The book doesn't mind being left."
     ],
     "done": [
       "A beat, a bass, chords, a tune: that's a house loop. You made it. I only read it out."
@@ -26,8 +36,9 @@
       "say": "Go to the drum machine, press E, then SPACE.",
       "why": "The loop goes round and round. What you add, you hear on the next lap.",
       "nailed": ["It's going round. One lap is a bar: four beats, sixteen pads."],
-      "own_way": ["Playing. Any PLAY will do: every instrument in here runs the same loop."],
       "nudge": ["SPACE, at any instrument. I'll wait. I'm very good at waiting."],
+      "hear": 0,
+      "yours": ["Stop it, start it, as you like. It loops whatever you put in. Nothing yet."],
       "at": "drums",
       "point": [{"gear": "drums", "parts": ["play"]}],
       "facts": [{"fact": "playing"}]
@@ -37,20 +48,12 @@
       "title": "Four on the floor",
       "say": "Bottom row, KICK: light up pads 1, 5, 9 and 13.",
       "why": "A kick on every beat is the heartbeat of house. Feet lock onto it.",
-      "nailed": [
-        "Four on the floor. Technically that's house already.",
-        "Boom, boom, boom, boom. Correct."
-      ],
-      "own_way": [
-        "Four on the floor, your way. The floor doesn't mind.",
-        "Every beat has its kick, and then some. Counts."
-      ],
       "nudge": ["See the rings on the bottom row? The first pad of each group of four."],
+      "hear": 2,
+      "heard": ["Four on the floor. Listen: boom, boom, boom, boom. Technically that's house already."],
+      "yours": ["Yours now. Add a kick, take one out, turn the knobs. Hear what breaks."],
       "at": "drums",
-      "point": [
-        {"gear": "drums", "hits": {"track": "kick", "steps": [0, 4, 8, 12]}},
-        {"gear": "pot", "parts": ["style:1"]}
-      ],
+      "point": [{"gear": "drums", "hits": {"track": "kick", "steps": [0, 4, 8, 12]}}],
       "facts": [{"fact": "hits_on", "tracks": ["kick"], "steps": [0, 4, 8, 12]}]
     },
     {
@@ -58,47 +61,40 @@
       "title": "Dancing speed",
       "say": "Drag the TEMPO knob, top right, up to about 124.",
       "why": "House lives between 120 and 128 beats a minute: a fast walk, a slow run.",
-      "nailed": ["That's the speed. People can keep that up all night, I'm told."],
-      "own_way": ["Set from over there? Fine. The number is what counts."],
       "nudge": ["TEMPO, top right of the drum machine: drag it up, or roll the wheel on it."],
+      "hear": 2,
+      "heard": ["That's the speed. Same beat, more hurry. People keep that up all night, I'm told."],
+      "yours": ["Yours now. Faster? Slower? Go and hear why house stays near 124."],
       "at": "drums",
       "point": [
         {"gear": "drums", "parts": ["tempo"]},
-        {"gear": "laptop", "parts": ["tempo:1"]}
+        {"gear": "laptop", "parts": ["tempo:1", "tempo:-1"], "keys": ["Period", "Comma"]}
       ],
-      "facts": [{"fact": "tempo_between", "min": 118, "max": 130}]
+      "facts": [{"fact": "tempo_between", "min": 122, "max": 126}]
     },
     {
       "id": "clap",
       "title": "The backbeat",
       "say": "CLAP row, third from the bottom: pads 5 and 13.",
       "why": "Beats two and four: the backbeat. Now everybody knows where they are.",
-      "nailed": ["That's the backbeat. People are nodding. I assume. I can't nod."],
-      "own_way": ["Not just the claps I asked for, but two and four are there. Counts."],
+      "hear": 2,
+      "heard": ["That's the backbeat: a clap on two and on four. People are nodding. I assume."],
+      "yours": ["Yours now. A clap somewhere odd? A snare under it? Try it. F4 undoes it."],
       "at": "drums",
       "point": [{"gear": "drums", "hits": {"track": "clap", "steps": [4, 12]}}],
-      "facts": [{"fact": "hits_on", "tracks": ["clap", "snare"], "steps": [4, 12]}]
+      "facts": [{"fact": "hits_on", "tracks": ["clap"], "steps": [4, 12]}]
     },
     {
       "id": "hats",
       "title": "Off-beat hats",
       "say": "OPEN HAT row: pads 3, 7, 11 and 15, between the kicks.",
       "why": "Boom, tss, boom, tss. The hat answers the kick and the beat bounces.",
-      "nailed": ["Boom, tss, boom, tss. That is a house beat. Officially."],
-      "own_way": ["Hats between the kicks, and a few of your own. Busy. I like busy."],
+      "hear": 2,
+      "heard": ["Boom, tss, boom, tss. The hat answers the kick. That is a house beat. Officially."],
+      "yours": ["Yours now. Try SWING, beside TEMPO: it drags the hats late. Or add more hats."],
       "at": "drums",
       "point": [{"gear": "drums", "hits": {"track": "open_hat", "steps": [2, 6, 10, 14]}}],
-      "facts": [{"fact": "hits_on", "tracks": ["open_hat", "hat"], "steps": [2, 6, 10, 14]}]
-    },
-    {
-      "id": "swing",
-      "kind": "taste",
-      "title": "A little swing",
-      "say": "Try the SWING knob, beside TEMPO. Stop where it feels right.",
-      "why": "Swing drags the off-beats late, so the beat shuffles. How much is taste.",
-      "at": "drums",
-      "point": [{"gear": "drums", "parts": ["swing"]}],
-      "watch": ["swing"]
+      "facts": [{"fact": "hits_on", "tracks": ["open_hat"], "steps": [2, 6, 10, 14]}]
     },
     {
       "id": "two_bars",
@@ -106,69 +102,72 @@
       "say": "Press LENGTH, then BAR 2: the beat is two bars long now.",
       "why": "The second bar is a copy. It gives you room to change something.",
       "nailed": ["Two bars. Twice the beat for the same work."],
-      "own_way": ["Two bars, your way. Longer is longer."],
+      "hear": 0,
+      "yours": ["Same beat, twice as long. BAR 1 and BAR 2 show each half of it."],
       "at": "drums",
-      "point": [{"gear": "drums", "parts": ["length", "bar:1"]}],
+      "point": [{"gear": "drums", "parts": ["length", "bar:1"], "keys": ["B", "2"]}],
       "facts": [{"fact": "loop_bars", "tracks": ["drums"], "at_least": 2}]
     },
     {
       "id": "variation",
       "title": "A change in bar two",
-      "say": "Press BAR 2 and add one hit near the end. Try CLAP, pad 16.",
+      "say": "Press BAR 2, then CLAP row, pad 16: one extra clap.",
       "why": "A small change at the end tells the dancers: here we go again.",
-      "nailed": ["Hear that stumble at the end? That's a fill. A small one. They count."],
-      "own_way": ["A change of your own. That's the idea: surprise them a little."],
-      "nudge": ["Any change in bar 2 will do: one more hit, or one fewer."],
+      "nudge": ["BAR 2 first, so the pads show the second bar. Then the last pad of the CLAP row."],
+      "hear": 2,
+      "heard": ["Hear the stumble at the end of the second bar? That's a fill. A small one. They count."],
+      "yours": ["Yours now. Change bar 2 some more, or leave it. Small is good here."],
       "at": "drums",
       "point": [
         {"gear": "drums", "parts": ["bar:1"], "hits": {"track": "clap", "steps": [31]}}
       ],
-      "facts": [{"fact": "bars_vary", "tracks": ["drums"]}]
+      "facts": [{"fact": "note_at", "tracks": ["clap"], "steps": [31]}]
     },
     {
       "id": "keys",
       "title": "A chord that jabs",
       "say": "Go to the Chord Bar. Click STAB, then press V: LAZY TWO.",
       "why": "House keys don't hold a chord, they jab it. One chord for now: more soon.",
-      "nailed": ["A chord, jabbing away. Now it's a song and not a drum lesson."],
-      "own_way": ["Another rhythm, or your own hands? The chord is there. Counts."],
+      "hear": 2,
+      "heard": ["One chord, jabbing away. Now it's a song and not a drum lesson."],
+      "yours": ["Yours now. Slide COLOUR with Q and W, try another RHYTHM or SOUND. F4 is mine back."],
       "at": "chord_bar",
-      "point": [{"gear": "chord_bar", "parts": ["sound:4", "rhythm:3"]}],
-      "facts": [{"fact": "chords_every_bar", "tracks": ["keys"], "notes": 3}]
-    },
-    {
-      "id": "keys_colour",
-      "kind": "taste",
-      "title": "Colour the chord",
-      "say": "Slide COLOUR with Q and W: PLAIN, WARM, LUSH, FLOATY.",
-      "why": "Extra notes make a chord richer. How rich is too rich? You tell me.",
-      "at": "chord_bar",
-      "point": [{"gear": "chord_bar", "parts": ["colour:2"]}],
-      "watch": ["notes:keys", "sound:keys"]
+      "point": [{"gear": "chord_bar", "parts": ["sound:4", "rhythm:3"], "keys": ["V"]}],
+      "facts": [
+        {"fact": "patch_is", "track": "keys", "patch": "Deep stab"},
+        {"fact": "rhythm_is", "track": "keys", "rhythm": "LAZY TWO"}
+      ]
     },
     {
       "id": "chords",
       "title": "Four chords",
       "say": "Go to the laptop and press Y: TOP FOUR. Listen to the keys.",
       "why": "One chord gets old. Four in a row is a progression: the song goes somewhere.",
-      "nailed": ["Hear that? Same keys, same jab, and now it travels. That's a progression."],
-      "own_way": ["Chords of your own? Even better. I only know the famous ones."],
       "nudge": ["The laptop is in the back row, in the middle. Y is TOP FOUR."],
+      "hear": 2,
+      "heard": ["Hear that? Same keys, same jab, and now it travels. That's a progression."],
+      "yours": ["Yours now. Click a bar, then 1 to 7 puts another chord in it. F4 if it goes wrong."],
       "at": "laptop",
-      "point": [
-        {"gear": "laptop", "parts": ["preset:5"]},
-        {"gear": "chord_bar", "parts": ["record"]}
-      ],
-      "facts": [{"fact": "chords_change", "bars": 2, "different": 2}]
+      "point": [{"gear": "laptop", "parts": ["preset:5"], "keys": ["Y"]}],
+      "facts": [{"fact": "chords_are", "chords": [0, 5, 3, 6]}]
     },
     {
       "id": "chords_taste",
       "kind": "taste",
       "title": "Try other roads",
-      "say": "Try U, I, O and P while it plays. Stop on the one you like.",
+      "say": "Press U, I, O or P: another set of chords. Any one of them.",
       "why": "Same keys, another journey each time. I can name them all. You pick.",
+      "hear": 2,
+      "heard": ["Same keys, same jab, another road. Listen where this one goes."],
+      "yours": ["Yours now. Try them all: Y, U, I, O, P. Stop on the one you like."],
       "at": "laptop",
-      "point": [{"gear": "laptop", "parts": ["preset:6", "preset:7", "preset:8", "preset:9"]}],
+      "point": [
+        {
+          "gear": "laptop",
+          "parts": ["preset:6", "preset:7", "preset:8", "preset:9"],
+          "keys": ["U", "I", "O", "P"]
+        }
+      ],
       "watch": ["chords"]
     },
     {
@@ -176,43 +175,28 @@
       "title": "The bass",
       "say": "Go to the Lug and press 4: OFFBEAT.",
       "why": "Kick on the beat, bass between. They take turns, so both hit hard.",
-      "nailed": ["There's the low end. The room just got heavier. So I read."],
-      "own_way": ["A bass line of your own. As long as something's down there."],
+      "hear": 2,
+      "heard": ["That's OFFBEAT: the bass ducks the kick and answers it. The room just got heavier."],
+      "yours": ["Yours now. Try grooves 1, 2, 3, and the big knob: SUB to GROWL. F4 brings OFFBEAT back."],
       "at": "lug",
-      "point": [{"gear": "lug", "parts": ["groove:3"]}],
-      "facts": [{"fact": "plays_every_bar", "tracks": ["bass"]}]
-    },
-    {
-      "id": "bass_sound",
-      "kind": "taste",
-      "title": "Your bass",
-      "say": "Drag the big knob from SUB to GROWL. Stop where it feels good.",
-      "why": "Same notes, another animal. I know which is loudest. Not which is best.",
-      "at": "lug",
-      "point": [{"gear": "lug", "parts": ["knob"]}],
-      "watch": ["sound:bass"]
+      "point": [{"gear": "lug", "parts": ["groove:3"], "keys": ["4"]}],
+      "facts": [{"fact": "groove_is", "track": "bass", "groove": "OFFBEAT"}]
     },
     {
       "id": "lead",
       "title": "A tune on top",
       "say": "Go to the Crank. Press R, then hold C for a lap of the chords.",
       "why": "It plays each chord's notes one by one: an arpeggio. It can't be wrong.",
-      "nailed": ["A melody, made of the chords. It cannot clash. My favourite kind."],
-      "own_way": ["A tune of your own. Braver than an arpeggio."],
       "nudge": ["REC first (R), then keep C held while the chords go round once."],
+      "hear": 2,
+      "heard": ["A melody made of the chords' own notes. It cannot clash. My favourite kind."],
+      "yours": ["Yours now. SHAPE, RATE, SOUND, and crank again. Up, down, fast, slow: all correct."],
       "at": "crank",
-      "point": [{"gear": "crank", "parts": ["record", "crank"]}],
-      "facts": [{"fact": "notes_at_least", "tracks": ["lead"], "count": 8, "different": 2}]
-    },
-    {
-      "id": "lead_shape",
-      "kind": "taste",
-      "title": "Make it yours",
-      "say": "Try SHAPE, RATE and SOUND, and crank again. R when it's right.",
-      "why": "Up, down, bouncing, fast, slow: all correct. Only one of them is you.",
-      "at": "crank",
-      "point": [{"gear": "crank", "parts": ["shape:2", "rate:3", "sound:2"]}],
-      "watch": ["notes:lead", "sound:lead"]
+      "point": [{"gear": "crank", "parts": ["record", "crank"], "keys": ["R", "C"]}],
+      "facts": [
+        {"fact": "notes_at_least", "tracks": ["lead"], "count": 8, "different": 2},
+        {"fact": "plays_every_bar", "tracks": ["lead"]}
+      ]
     }
   ]
 }

@@ -54,9 +54,32 @@ signal moved_on(step: int)
 signal finished(own: bool)
 ## The song was replaced: every step is open again.
 signal started_over
+## A strict recipe: the step on the table went on to another beat (`Beat`).
+signal beat_changed(step: int, beat: int)
+## A strict recipe, "it is yours": the player changed what the step wrote, a
+## little or (`big`) into something else. Once each a step.
+signal changed_it(step: int, big: bool)
+## A strict recipe: the step was put back as the recipe wrote it.
+signal was_put_back(step: int)
 
 enum How { NAILED, OWN_WAY, ALREADY, CAME_ROUND, TASTE, SAID_SO }
 enum Mark { OPEN, DONE, ASIDE }
+## The three beats of a step of a strict recipe (`Guide.strict`): do it (only
+## what the step asks for works), hear it (held to listen), it is yours
+## (anything goes, until the player says "next").
+enum Beat { DO, HEAR, YOURS }
+
+## Strict: how far from what the step wrote is a change at all, and how far
+## is something else altogether (`GuideSnapshot.far`).
+const SMALL_CHANGE: float = 0.01
+const BIG_CHANGE: float = 0.5
+## Strict: the song has to be left alone this long before a step counts as
+## done (a knob still being turned), and before a change is remarked on.
+const DONE_SETTLE: float = 0.35
+const REACT_SETTLE: float = 1.2
+## Strict: listening ends by the clock if the song's bars do not come, this
+## many bars late.
+const HEAR_LATE: float = 1.5
 
 ## Gestures elsewhere before it has drifted: with the step on the table
 ## partly done, and with it not begun.
@@ -86,6 +109,25 @@ var current: int = -1
 var at_gear: String = ""
 ## How many steps have been put aside since the start.
 var drifts: int = 0
+## Strict: the beat the step on the table is in; the song's bar count, said
+## by whoever owns the follower (the listening is counted in the song's
+## bars); how many bars have been listened to (-1: waiting for the bar
+## line); and the song as it was when the listening ended.
+var beat: Beat = Beat.DO
+var bar: int = 0
+var heard: int = 0
+var snapshot: GuideSnapshot = null
+
+var _hear_bar: int = 0
+var _hear_clock: float = 0.0
+var _hear_time: float = 0.0
+## Strict, "it is yours": the song changed and has not been looked at, and
+## what has been said about it on this step.
+var _dirty: bool = false
+var _said_small: bool = false
+var _said_big: bool = false
+## Strict: the readings as the step on the table came up.
+var _base: Dictionary[String, int] = {}
 
 var _song: Song = null
 var _revision: int = -1
@@ -129,16 +171,46 @@ func look(delta: float, song: Song, playing: bool, revision: int) -> void:
 		_song = song
 		_revision = revision
 		_playing = playing
-		_read(first)
-	_pass_time()
+		if guide.strict:
+			_read_strict()
+		else:
+			_read(first)
+	if guide.strict:
+		_pass_time_strict(delta)
+	else:
+		_pass_time()
 
 
 ## The player says the taste step on the table is good as it is. Returns
-## whether there was one.
+## whether there was one. In a strict recipe: "next step", which only counts
+## once the step is theirs (done and heard).
 func agree() -> bool:
+	if guide.strict:
+		if current < 0 or beat != Beat.YOURS:
+			return false
+		_land_one(current, How.SAID_SO)
+		return true
 	if current < 0 or not guide.steps[current].is_taste():
 		return false
 	_land_one(current, How.SAID_SO)
+	return true
+
+
+## Strict: leave the step on the table as it is and go on, whatever beat it
+## is in (a way out of a step that cannot be done).
+func skip() -> void:
+	if guide.strict and current >= 0:
+		_land_one(current, How.SAID_SO)
+
+
+## Strict, "it is yours": put the song back as it was when the step had been
+## done and heard, through its song player. Returns whether there was
+## anything to put back.
+func put_back(music: SongPlayer) -> bool:
+	if not guide.strict or current < 0 or beat != Beat.YOURS or snapshot == null:
+		return false
+	snapshot.restore(music)
+	was_put_back.emit(current)
 	return true
 
 
@@ -152,6 +224,11 @@ func progress(step: int) -> float:
 		return 0.0
 	if marks[step] == Mark.DONE:
 		return 1.0
+	if guide.strict and step == current and beat != Beat.DO:
+		var bars: int = maxi(guide.steps[step].hear, 1)
+		return 1.0 if beat == Beat.YOURS else clampf(float(heard) / float(bars), 0.0, 1.0)
+	if guide.strict and guide.steps[step].is_taste():
+		return 0.0
 	if guide.steps[step].is_taste():
 		return 0.5 if step == current and _tasted else 0.0
 	return _progress[step]
@@ -326,3 +403,116 @@ func _come_up(step: int) -> void:
 	_stray_touched = PackedStringArray()
 	_tasted = false
 	_nudged = false
+	beat = Beat.DO
+	snapshot = null
+	_dirty = false
+	_said_small = false
+	_said_big = false
+	_base = _before.duplicate()
+	if guide.strict and step >= 0 and _song != null:
+		_progress[step] = guide.steps[step].progress(_song, _playing)
+
+
+# --- a strict recipe: do it, hear it, it is yours ---
+
+
+## The song changed. Only the step on the table is read: nothing else ticks,
+## and nothing is ever put aside.
+func _read_strict() -> void:
+	if _over or current < 0:
+		return
+	var now: Dictionary[String, int] = SongFacts.readings(_song)
+	var touched: bool = false
+	for reading: String in now:
+		if _before.has(reading) and _before[reading] != now[reading]:
+			touched = true
+	_before = now
+	if _base.is_empty():
+		_base = now.duplicate()
+	if touched:
+		_changed_at = _clock
+	var step: GuideStep = guide.steps[current]
+	match beat:
+		Beat.DO:
+			if step.is_taste():
+				for reading: String in step.watch:
+					if _base.get(reading, 0) != now.get(reading, 0):
+						_tasted = true
+			else:
+				_progress[current] = step.progress(_song, _playing)
+		Beat.YOURS:
+			_dirty = _dirty or touched
+
+
+func _pass_time_strict(delta: float) -> void:
+	if _over or current < 0:
+		return
+	var step: GuideStep = guide.steps[current]
+	var still: float = _clock - _changed_at
+	match beat:
+		Beat.DO:
+			var done: bool = _tasted if step.is_taste() else _progress[current] >= 1.0
+			if done and still >= DONE_SETTLE:
+				_to_hear(step)
+			elif not _nudged and _clock - maxf(_changed_at, _shown_at) >= NUDGE_AFTER:
+				_nudged = true
+				stuck.emit(current)
+		Beat.HEAR:
+			_listen(step, delta)
+		Beat.YOURS:
+			if _dirty and still >= REACT_SETTLE:
+				_dirty = false
+				_remark()
+
+
+## The step is done: the player is held to listen (or, with nothing to hear,
+## it is theirs at once).
+func _to_hear(step: GuideStep) -> void:
+	if step.hear <= 0:
+		_to_yours()
+		return
+	beat = Beat.HEAR
+	# Playing, the count starts on the next bar line; stopped, now.
+	heard = -1 if _playing else 0
+	_hear_bar = bar
+	_hear_clock = 0.0
+	_hear_time = 0.0
+	beat_changed.emit(current, beat)
+
+
+## Listening, counted in the song's bars (or by the clock while it stands).
+func _listen(step: GuideStep, delta: float) -> void:
+	var bar_seconds: float = 240.0 / maxf(_song.tempo if _song != null else 120.0, 30.0)
+	_hear_clock += delta
+	if _playing:
+		if bar != _hear_bar:
+			_hear_bar = bar
+			heard += 1
+	else:
+		_hear_time += delta
+		if _hear_time >= bar_seconds:
+			_hear_time = 0.0
+			heard = maxi(heard, 0) + 1
+	if heard >= step.hear or _hear_clock >= (step.hear + HEAR_LATE) * bar_seconds:
+		_to_yours()
+
+
+func _to_yours() -> void:
+	beat = Beat.YOURS
+	snapshot = GuideSnapshot.new(_song) if _song != null else null
+	_dirty = false
+	beat_changed.emit(current, beat)
+
+
+## "It is yours": the song changed and has been left alone a moment. How far
+## is it from what the step wrote?
+func _remark() -> void:
+	if snapshot == null or _song == null:
+		return
+	var far: float = snapshot.far(_song)
+	if far >= BIG_CHANGE and not _said_big:
+		_said_big = true
+		changed_it.emit(current, true)
+	elif far >= SMALL_CHANGE and far < BIG_CHANGE and not _said_small and not _said_big:
+		_said_small = true
+		changed_it.emit(current, false)

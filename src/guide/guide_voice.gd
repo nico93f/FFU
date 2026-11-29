@@ -17,6 +17,16 @@ const DRIFT: StringName = &"drift"
 const HINT: StringName = &"hint"
 const BYE: StringName = &"bye"
 
+## A strict recipe's beat for the step on the table (`GuideFollower.Beat`:
+## do it, hear it, it is yours), and while it is heard, how many bars have
+## been listened to (-1: waiting for the bar line). The conversation says;
+## the voice shows the step accordingly.
+var beat: int = 0
+var heard: int = 0
+## What the step's "it is yours" suggests, chosen by the conversation.
+var yours_line: String = ""
+var heard_line: String = ""
+
 
 ## A recipe is opened: the voice comes forward.
 func open(_guide: Guide) -> void:

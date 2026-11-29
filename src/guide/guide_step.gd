@@ -33,8 +33,16 @@ const FIELDS: PackedStringArray = [
 	"at",
 	"point",
 	"facts",
-	"watch"
+	"watch",
+	"hear",
+	"heard",
+	"yours",
+	"small",
+	"big"
 ]
+## How many bars the player is held to listen once a step of a strict recipe
+## is done, when the step does not say.
+const HEAR_BARS: int = 1
 ## The studio's gear a step can send the player to: variables of `Studio`.
 const GEAR: PackedStringArray = ["drums", "pot", "laptop", "lug", "chord_bar", "crank", "keyboard"]
 
@@ -50,6 +58,9 @@ class Pointer:
 	## that should have one. A pad is pointed at until its hit is there.
 	var hit_track: StringName = &""
 	var hit_steps: PackedInt32Array = PackedInt32Array()
+	## The keys of the computer keyboard that do the same, by name ("Y", "4"):
+	## the only ones that work while a strict recipe holds the gear to the step.
+	var keys: PackedInt32Array = PackedInt32Array()
 
 
 ## Its name inside its recipe: kept with what is done, so unique there.
@@ -74,6 +85,17 @@ var point: Array[Pointer] = []
 var facts: Array[Dictionary] = []
 ## Taste: readings of the song; one changing is the player at work.
 var watch: PackedStringArray = PackedStringArray()
+## A strict recipe's three beats (iteration 11, package B). Once the step is
+## done the player is held to listen for `hear` bars (0: not at all) while
+## the sidekick says `heard` (what they are hearing); then it is theirs, and
+## the sidekick says `yours` (what to try). `small` and `big` are its words
+## when they change it a little, or into something else (else the recipe's,
+## or the usual ones).
+var hear: int = HEAR_BARS
+var heard: PackedStringArray = PackedStringArray()
+var yours: PackedStringArray = PackedStringArray()
+var small: PackedStringArray = PackedStringArray()
+var big: PackedStringArray = PackedStringArray()
 
 ## What its facts are about, worked out once.
 var _about: PackedStringArray = PackedStringArray()
@@ -143,6 +165,11 @@ static func read(data: Variant, where: String, problems: PackedStringArray) -> G
 	step.own_way = GuideLines.read(fields.get("own_way", []))
 	step.nudge = GuideLines.read(fields.get("nudge", []))
 	step.at = str(fields.get("at", ""))
+	step.hear = int(fields.get("hear", HEAR_BARS))
+	step.heard = GuideLines.read(fields.get("heard", []))
+	step.yours = GuideLines.read(fields.get("yours", []))
+	step.small = GuideLines.read(fields.get("small", []))
+	step.big = GuideLines.read(fields.get("big", []))
 	for needed: String in ["id", "title", "say", "why"]:
 		if str(fields.get(needed, "")).is_empty():
 			problems.append('%s: no "%s"' % [where, needed])
@@ -205,9 +232,16 @@ func _read_point(listed: Variant, where: String, problems: PackedStringArray) ->
 					pointer.hit_steps.append(int(step))
 			if pointer.hit_steps.is_empty() or pointer.hit_track == &"":
 				problems.append('%s: "hits" wants a track and steps' % where)
+		var keys: Variant = fields.get("keys", [])
+		if keys is Array:
+			for key: Variant in keys as Array:
+				var code: int = OS.find_keycode_from_string(str(key))
+				if code == KEY_NONE:
+					problems.append('%s: there is no key "%s"' % [where, key])
+				pointer.keys.append(code)
 		if pointer.parts.is_empty() and pointer.hit_steps.is_empty():
 			problems.append('%s: a pointer wants "parts" or "hits"' % where)
 		for field: String in fields:
-			if not field in ["gear", "parts", "hits"]:
+			if not field in ["gear", "parts", "hits", "keys"]:
 				problems.append('%s: a pointer has no "%s"' % [where, field])
 		point.append(pointer)

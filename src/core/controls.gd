@@ -83,6 +83,8 @@ const SONG_LIST: StringName = &"song_list"
 ## its sidekick (a taste step is fine as it is; or read on). See `Guides`.
 const GUIDE_AWAY: StringName = &"guide_away"
 const GUIDE_OK: StringName = &"guide_ok"
+## Put the step back as the recipe wrote it (F4).
+const GUIDE_BACK: StringName = &"guide_back"
 ## On foot, the sandbox too: another random guest, and the held effect and
 ## the master filter closing, each for as long as its key is held, from
 ## anywhere in the room.
@@ -209,6 +211,7 @@ func _enter_tree() -> void:
 	# everything drawn over the picture, the sidekick's box with it.)
 	_bind(GUIDE_OK, [KEY_F2])
 	_bind(GUIDE_AWAY, [KEY_F3])
+	_bind(GUIDE_BACK, [KEY_F4])
 	# Y beside T: a guest beside a thing. Q and Z are under the left hand on
 	# WASD; at the gear they are other things (the panel's track, the
 	# keyboard's chords and octave, the drum machine's roll), and on foot

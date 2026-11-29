@@ -74,7 +74,7 @@ This replaces rule 4 ("the player is never locked") for a recipe that teaches: a
 - [ ] **Hear it:** then the player is held for a bar or two to listen, and the sidekick says what they are hearing.
 - [ ] **It is yours:** then the instrument is free, and the sidekick reacts to how far the player goes from what the recipe wrote: a small change ("huh, that's interesting, that might work just fine"), something completely different ("oh okay, you want to make your own stuff"), and nothing at all. The next step comes when the player says so, never by a timer; and the recipe's own version of the step can be put back.
 - [ ] The house recipe and the boom bap one rewritten for it; the steps of taste folded into "it is yours" where they were only that.
-- [ ] MUTE and SOLO on every instrument, the same button pair everywhere (if the user confirms it: an idea so far), and the sidekick's tips that use them.
+- [ ] MUTE and SOLO on every instrument, the same button pair everywhere, and the sidekick's tips that use them. Confirmed by the user the same day ("yes add the S and M buttons too"), after their idea: "we could add something like a `S` and `M` button to all instrument as a general rule and we cna say something like, "Solo the instrument to really hear what's doing", or "Mute the instrument to hear how it's the song without it"". In a recipe they are never locked.
 
 ## As built by package A
 
