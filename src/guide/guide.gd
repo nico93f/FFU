@@ -20,8 +20,73 @@ const DIR: String = "res://guides"
 const EXTENSION: String = "json"
 ## Every field a recipe's file may have.
 const FIELDS: PackedStringArray = [
-	"format", "title", "book", "genre", "about", "order", "lines", "steps"
+	"format", "title", "book", "genre", "about", "order", "strict", "lines", "steps", "tries"
 ]
+
+## What a thing to try can be that is not read from the song (`Try.did`): an
+## instrument's SOLO or MUTE going on, the Crank's SHAPE or RATE changed.
+const DEEDS: PackedStringArray = ["solo", "mute", "crank"]
+const TRY_FIELDS: PackedStringArray = ["id", "label", "fact", "more", "watch", "did", "at"]
+
+
+## A thing to try once a strict recipe's loop is built: a few words for the
+## list, and how the game knows it was done: readings of the song
+## (`SongFacts.reading`: `swing`, `sound:bass`, `colour:keys`...) of which
+## one changing is it, or `did`, one of `DEEDS`, which the studio's gear says
+## (`Guides`).
+class Try:
+	extends RefCounted
+	var id: String = ""
+	var label: String = ""
+	## One plain fact, said the first time it is done; and the theory behind
+	## it at more length, for whoever wants to read on (not shown yet).
+	var fact: String = ""
+	var more: String = ""
+	var watch: PackedStringArray = PackedStringArray()
+	var did: String = ""
+	## The studio's gear it is done at (names as a step's `at`), or none for
+	## anywhere: at an instrument the list shows only what can be done there.
+	var at: PackedStringArray = PackedStringArray()
+
+	## Whether it can be done at that piece of gear ("": on foot, where the
+	## whole list is shown).
+	func is_at(gear: String) -> bool:
+		return gear.is_empty() or at.is_empty() or gear in at
+
+	## Read one from a recipe's file; what is wrong with it goes to `problems`.
+	static func read(entry: Variant, problems: PackedStringArray) -> Try:
+		var made: Try = Try.new()
+		if not entry is Dictionary:
+			problems.append("a thing to try is written { ... }")
+			return made
+		var fields: Dictionary = entry
+		made.id = str(fields.get("id", ""))
+		made.label = str(fields.get("label", ""))
+		made.did = str(fields.get("did", ""))
+		made.at = GuideLines.read(fields.get("at", []))
+		for gear: String in made.at:
+			if not gear in GuideStep.GEAR:
+				problems.append('the thing to try "%s": the studio has no "%s"' % [made.id, gear])
+		made.fact = str(fields.get("fact", ""))
+		made.more = str(fields.get("more", ""))
+		var where: String = 'the thing to try "%s"' % made.id
+		for field: String in fields:
+			if not field in TRY_FIELDS:
+				problems.append('%s has no "%s"' % [where, field])
+		if made.id.is_empty() or made.label.is_empty():
+			problems.append('%s needs an "id" and a "label"' % where)
+		var watched: Variant = fields.get("watch", [])
+		if watched is Array:
+			for what: Variant in watched as Array:
+				made.watch.append(str(what))
+				for problem: String in SongFacts.reading_problems(str(what)):
+					problems.append("%s: %s" % [where, problem])
+		if not made.did.is_empty() and not made.did in DEEDS:
+			problems.append('%s: nothing says "%s" was done' % [where, made.did])
+		if made.did.is_empty() == made.watch.is_empty():
+			problems.append('%s wants "watch" or "did", one of them' % where)
+		return made
+
 
 ## Its file's name without the ending: what `--guide=` and the list call it.
 var id: String = ""
@@ -35,6 +100,13 @@ var genre: String = ""
 var about: String = ""
 ## Where its book stands on the shelf, lowest first.
 var order: int = 0
+## A strict recipe has two parts (iteration 11, package B). By the book:
+## its steps in a row, each done only when exactly what it asks is in the
+## song, never put aside. Then, once the last one lands, it is the player's:
+## no steps, a list of things to try (`tries`), none required. A loose one
+## is followed as in package A.
+var strict: bool = false
+var tries: Array[Try] = []
 ## What the sidekick says at each kind of moment, where the recipe has lines
 ## of its own (`GuideLines.KINDS`).
 var lines: Dictionary[String, PackedStringArray] = {}
@@ -71,6 +143,7 @@ static func from_json(text: String, called: String = "") -> Guide:
 	guide.genre = str(fields.get("genre", ""))
 	guide.about = str(fields.get("about", ""))
 	guide.order = int(fields.get("order", 0))
+	guide.strict = bool(fields.get("strict", false))
 	if guide.title.is_empty():
 		guide.problems.append('no "title"')
 	guide.book = str(fields.get("book", guide.title))
@@ -94,6 +167,12 @@ static func from_json(text: String, called: String = "") -> Guide:
 			guide.problems.append('%s: another step is called "%s" already' % [where, step.id])
 		seen[step.id] = true
 		guide.steps.append(step)
+	var offered: Variant = fields.get("tries", [])
+	if offered is Array:
+		for entry: Variant in offered as Array:
+			guide.tries.append(Try.read(entry, guide.problems))
+	if not guide.strict and not guide.tries.is_empty():
+		guide.problems.append("only a strict recipe has things to try")
 	return guide
 
 

@@ -45,74 +45,38 @@ const KINDS: PackedStringArray = [
 	"fresh",
 	"done",
 	"done_own",
+	"hold_on",
+	"turn",
+	"yours",
+	"put_back",
 ]
 
-## What is said when a recipe gives no line of its own.
+## What is said when a recipe gives no line of its own. Plain on purpose
+## (the user, 2026-11-29): instructions and facts, no voice. The user writes
+## the real lines later, in the recipes' files.
 const DEFAULTS: Dictionary[String, Array] = {
-	"hello": ["Hi. I know how this goes on paper. You know how it feels. Let's go."],
-	"nailed":
-	[
-		"Nice.",
-		"Yes. Exactly that.",
-		"Textbook. I should know, I am the textbook.",
-		"That's it.",
-		"Correct. Does it sound good too? I can never tell.",
-	],
-	"own_way":
-	[
-		"Not how I'd have done it. Works though.",
-		"Oh, with extras. I'll allow it.",
-		"That counts. Your way, but it counts.",
-	],
-	"already":
-	[
-		"Oh, you're ahead of me. {step}: done.",
-		"{step} already? I was getting to that.",
-		"Skipping ahead. I like the confidence.",
-	],
-	"came_round":
-	[
-		"Ha. {step} after all.",
-		"Look at that: {step}. No rush, I said. I didn't, but still.",
-	],
-	"several":
-	[
-		"Whoa. That was {count} steps in one go.",
-		"{count} at once. Show-off.",
-	],
-	"drifted":
-	[
-		"Okay, I guess you want to make your own version. That's cool. That's what music is about.",
-	],
-	"drifted_again":
-	[
-		"Your way again. I'm following.",
-		"Off the recipe. Fine by me.",
-		"Noted. Carrying on.",
-	],
-	"taste":
-	[
-		"If you like it, I like it. I think.",
-		"Sounds right to you? Then it's right.",
-		"Good ears. I only have numbers.",
-	],
-	"said_so":
-	[
-		"As it is, then. Your call, always.",
-		"Kept. You're the one with the ears.",
-	],
-	"nudge":
-	[
-		"Still there? No hurry. The step isn't going anywhere.",
-		"Stuck? Look for the rings: they show where to press.",
-	],
-	"back": ["Welcome back. Where were we."],
-	"fresh": ["A clean slate. From the top, then."],
-	"done": ["That's the whole recipe. You made that. I only read it out."],
-	"done_own":
-	[
-		"That's the end of my recipe, and not quite my recipe. It's yours. Better that way.",
-	],
+	"hello": ["A recipe. Follow the steps."],
+	"nailed": ["Done."],
+	"own_way": ["Done."],
+	"already": ["{step}: already done."],
+	"came_round": ["{step}: done."],
+	"several": ["{count} steps done."],
+	"drifted": ["Step skipped."],
+	"drifted_again": ["Step skipped."],
+	"taste": ["Done."],
+	"said_so": ["Done."],
+	"nudge": ["The rings show where to press."],
+	"back": ["The recipe again."],
+	"fresh": ["New song. The recipe starts again."],
+	"done": ["The recipe is done."],
+	"done_own": ["The recipe is done."],
+	# A strict recipe (iteration 11, package B): a press that is not the step's,
+	# the turn once the loop is built (every line of it is said, in order), the
+	# line over the list of things to try, and the loop put back.
+	"hold_on": ["Not this step."],
+	"turn": ["The loop is built. Now change anything you like."],
+	"yours": ["Things to try, in any order:"],
+	"put_back": ["The loop is back as built."],
 }
 
 

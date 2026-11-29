@@ -33,8 +33,13 @@ const FIELDS: PackedStringArray = [
 	"at",
 	"point",
 	"facts",
-	"watch"
+	"watch",
+	"settle",
+	"more"
 ]
+## How long the song has to be left alone before a step of a strict recipe
+## counts as done, when the step does not say: a knob still being turned.
+const SETTLE: float = 0.3
 ## The studio's gear a step can send the player to: variables of `Studio`.
 const GEAR: PackedStringArray = ["drums", "pot", "laptop", "lug", "chord_bar", "crank", "keyboard"]
 
@@ -74,6 +79,13 @@ var point: Array[Pointer] = []
 var facts: Array[Dictionary] = []
 ## Taste: readings of the song; one changing is the player at work.
 var watch: PackedStringArray = PackedStringArray()
+## A strict recipe: seconds the song has to be left alone, with the step's
+## facts holding, before it counts as done (longer for something done by
+## holding a key down, like the Crank).
+var settle: float = SETTLE
+## The theory behind the step at more length, a few plain sentences, for
+## whoever wants to read on. Not shown yet: the game's facts, one day.
+var more: String = ""
 
 ## What its facts are about, worked out once.
 var _about: PackedStringArray = PackedStringArray()
@@ -143,6 +155,8 @@ static func read(data: Variant, where: String, problems: PackedStringArray) -> G
 	step.own_way = GuideLines.read(fields.get("own_way", []))
 	step.nudge = GuideLines.read(fields.get("nudge", []))
 	step.at = str(fields.get("at", ""))
+	step.settle = float(fields.get("settle", SETTLE))
+	step.more = str(fields.get("more", ""))
 	for needed: String in ["id", "title", "say", "why"]:
 		if str(fields.get(needed, "")).is_empty():
 			problems.append('%s: no "%s"' % [where, needed])

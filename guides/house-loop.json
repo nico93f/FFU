@@ -3,31 +3,24 @@
   "title": "House loop",
   "book": "How to Make House Music",
   "genre": "house",
-  "about": "From an empty song to a house loop: a beat, a bass, chords and a tune on top.",
+  "about": "From an empty song to a house loop: drums, chords, a bass and a lead.",
   "order": 1,
+  "strict": true,
   "lines": {
-    "hello": [
-      "Hi. I'm your sidekick. I know all of music and can't feel any of it. You do the feeling."
-    ],
-    "drifted": [
-      "Okay, I guess you want to make your own version. That's cool. That's what music is about."
-    ],
-    "done": [
-      "A beat, a bass, chords, a tune: that's a house loop. You made it. I only read it out."
-    ],
-    "done_own": [
-      "End of my recipe. What you made isn't quite it. It's yours, which is better."
-    ]
+    "hello": ["House loop. 11 steps."],
+    "hold_on": ["Not this step."],
+    "turn": ["The loop is built. Now change anything you like."],
+    "yours": ["Things to try, in any order:"],
+    "put_back": ["The loop is back as built."]
   },
   "steps": [
     {
       "id": "play",
       "title": "Press play",
-      "say": "Go to the drum machine, press E, then SPACE.",
-      "why": "The loop goes round and round. What you add, you hear on the next lap.",
-      "nailed": ["It's going round. One lap is a bar: four beats, sixteen pads."],
-      "own_way": ["Playing. Any PLAY will do: every instrument in here runs the same loop."],
-      "nudge": ["SPACE, at any instrument. I'll wait. I'm very good at waiting."],
+      "say": "Go to the drum machine. Press E, then SPACE.",
+      "why": "The loop repeats. One lap is one bar: 4 beats, 16 steps.",
+      "nailed": ["Playing."],
+      "more": "A loop is a short piece of music that repeats. Here one lap is one bar. A bar in 4/4 time has four beats, and the drum machine divides each beat into four steps, called sixteenth notes, so a bar has 16 steps. Most dance music is built from loops of 1, 2, 4 or 8 bars.",
       "at": "drums",
       "point": [{"gear": "drums", "parts": ["play"]}],
       "facts": [{"fact": "playing"}]
@@ -35,184 +28,218 @@
     {
       "id": "kick",
       "title": "Four on the floor",
-      "say": "Bottom row, KICK: light up pads 1, 5, 9 and 13.",
-      "why": "A kick on every beat is the heartbeat of house. Feet lock onto it.",
-      "nailed": [
-        "Four on the floor. Technically that's house already.",
-        "Boom, boom, boom, boom. Correct."
-      ],
-      "own_way": [
-        "Four on the floor, your way. The floor doesn't mind.",
-        "Every beat has its kick, and then some. Counts."
-      ],
-      "nudge": ["See the rings on the bottom row? The first pad of each group of four."],
+      "say": "KICK row (bottom): pads 1, 5, 9, 13.",
+      "why": "A kick on every beat is called four on the floor.",
+      "nailed": ["Kick on every beat."],
+      "more": "Four on the floor means the bass drum plays on all four beats of the bar. Pads 1, 5, 9 and 13 are the first step of each beat. It is the basic rhythm of disco, of house, which grew out of disco, and of techno. A steady kick on every beat is easy to dance to, because the pulse is never in doubt.",
       "at": "drums",
-      "point": [
-        {"gear": "drums", "hits": {"track": "kick", "steps": [0, 4, 8, 12]}},
-        {"gear": "pot", "parts": ["style:1"]}
-      ],
+      "point": [{"gear": "drums", "hits": {"track": "kick", "steps": [0, 4, 8, 12]}}],
       "facts": [{"fact": "hits_on", "tracks": ["kick"], "steps": [0, 4, 8, 12]}]
     },
     {
       "id": "tempo",
-      "title": "Dancing speed",
-      "say": "Drag the TEMPO knob, top right, up to about 124.",
-      "why": "House lives between 120 and 128 beats a minute: a fast walk, a slow run.",
-      "nailed": ["That's the speed. People can keep that up all night, I'm told."],
-      "own_way": ["Set from over there? Fine. The number is what counts."],
-      "nudge": ["TEMPO, top right of the drum machine: drag it up, or roll the wheel on it."],
+      "title": "Tempo",
+      "say": "TEMPO knob (top right): turn it to about 124.",
+      "why": "House is usually 120 to 128 beats a minute.",
+      "nailed": ["Tempo set."],
+      "more": "Tempo is how fast the beats go, counted in beats per minute (BPM). At 120 BPM there are two beats every second. House is usually between about 120 and 128 BPM. Hip hop is usually slower, and drum and bass much faster, usually around 160 to 180. Tempo changes how the same pattern feels: slower is heavier and more relaxed, faster is more urgent.",
       "at": "drums",
       "point": [
         {"gear": "drums", "parts": ["tempo"]},
-        {"gear": "laptop", "parts": ["tempo:1"]}
+        {"gear": "laptop", "parts": ["tempo:1", "tempo:-1"]}
       ],
-      "facts": [{"fact": "tempo_between", "min": 118, "max": 130}]
+      "facts": [{"fact": "tempo_between", "min": 120, "max": 128}]
     },
     {
       "id": "clap",
-      "title": "The backbeat",
-      "say": "CLAP row, third from the bottom: pads 5 and 13.",
-      "why": "Beats two and four: the backbeat. Now everybody knows where they are.",
-      "nailed": ["That's the backbeat. People are nodding. I assume. I can't nod."],
-      "own_way": ["Not just the claps I asked for, but two and four are there. Counts."],
+      "title": "Backbeat",
+      "say": "CLAP row (third from the bottom): pads 5 and 13.",
+      "why": "A clap on beats 2 and 4 is called the backbeat.",
+      "nailed": ["Clap on beats 2 and 4."],
+      "more": "The backbeat is an accent on beats 2 and 4 of the bar, usually played by a snare drum or a clap. Pads 5 and 13 are the first steps of beats 2 and 4. The backbeat is in most rock, pop, funk and dance music. The kick marks every beat and the clap answers on every second one, which gives the bar a clear shape.",
       "at": "drums",
       "point": [{"gear": "drums", "hits": {"track": "clap", "steps": [4, 12]}}],
-      "facts": [{"fact": "hits_on", "tracks": ["clap", "snare"], "steps": [4, 12]}]
+      "facts": [{"fact": "hits_on", "tracks": ["clap"], "steps": [4, 12]}]
     },
     {
       "id": "hats",
       "title": "Off-beat hats",
-      "say": "OPEN HAT row: pads 3, 7, 11 and 15, between the kicks.",
-      "why": "Boom, tss, boom, tss. The hat answers the kick and the beat bounces.",
-      "nailed": ["Boom, tss, boom, tss. That is a house beat. Officially."],
-      "own_way": ["Hats between the kicks, and a few of your own. Busy. I like busy."],
+      "say": "OPEN HAT row: pads 3, 7, 11, 15.",
+      "why": "The open hat between the kicks is the off-beat.",
+      "nailed": ["Open hat between the kicks."],
+      "more": "Each beat has four steps. The third step of a beat is halfway to the next beat: the off-beat, also counted as the 'and' (one and two and). An open hi-hat on every off-beat, between the kicks, is one of the most recognisable sounds of house. Kick and hat alternate, low then high, and that alternation gives the rhythm its bounce.",
       "at": "drums",
-      "point": [{"gear": "drums", "hits": {"track": "open_hat", "steps": [2, 6, 10, 14]}}],
-      "facts": [{"fact": "hits_on", "tracks": ["open_hat", "hat"], "steps": [2, 6, 10, 14]}]
-    },
-    {
-      "id": "swing",
-      "kind": "taste",
-      "title": "A little swing",
-      "say": "Try the SWING knob, beside TEMPO. Stop where it feels right.",
-      "why": "Swing drags the off-beats late, so the beat shuffles. How much is taste.",
-      "at": "drums",
-      "point": [{"gear": "drums", "parts": ["swing"]}],
-      "watch": ["swing"]
+      "point": [
+        {
+          "gear": "drums",
+          "hits": {"track": "open_hat", "steps": [2, 6, 10, 14]}
+        }
+      ],
+      "facts": [{"fact": "hits_on", "tracks": ["open_hat"], "steps": [2, 6, 10, 14]}]
     },
     {
       "id": "two_bars",
-      "title": "A second bar",
-      "say": "Press LENGTH, then BAR 2: the beat is two bars long now.",
-      "why": "The second bar is a copy. It gives you room to change something.",
-      "nailed": ["Two bars. Twice the beat for the same work."],
-      "own_way": ["Two bars, your way. Longer is longer."],
+      "title": "Two bars",
+      "say": "Press LENGTH, then BAR 2.",
+      "why": "The pattern is now two bars long. Bar 2 is a copy of bar 1.",
+      "nailed": ["Two bars."],
+      "more": "Dance music is usually organised in groups of 2, 4, 8 and 16 bars. A one-bar loop repeats exactly every bar. Making the pattern two bars long leaves room for the second bar to differ a little from the first, so the loop sounds less mechanical while keeping the same rhythm. On this drum machine a pattern made longer is filled by repeating what it had, so bar 2 starts as a copy of bar 1.",
       "at": "drums",
       "point": [{"gear": "drums", "parts": ["length", "bar:1"]}],
       "facts": [{"fact": "loop_bars", "tracks": ["drums"], "at_least": 2}]
     },
     {
       "id": "variation",
-      "title": "A change in bar two",
-      "say": "Press BAR 2 and add one hit near the end. Try CLAP, pad 16.",
-      "why": "A small change at the end tells the dancers: here we go again.",
-      "nailed": ["Hear that stumble at the end? That's a fill. A small one. They count."],
-      "own_way": ["A change of your own. That's the idea: surprise them a little."],
-      "nudge": ["Any change in bar 2 will do: one more hit, or one fewer."],
+      "title": "A fill",
+      "say": "Press BAR 2. CLAP row: pad 16.",
+      "why": "One extra hit at the end of the pattern is a small fill.",
+      "nailed": ["Extra clap at the end of bar 2."],
+      "nudge": ["Press BAR 2 first, so the pads show the second bar."],
+      "more": "A fill is a short change in the drum pattern, usually at the end of a bar or of a group of bars. It marks the end of a phrase and leads into the next repetition. A fill can be a single extra hit, as here, or a whole bar of different drums. Pad 16 is the last sixteenth of the bar, so the extra clap falls just before the loop starts again.",
       "at": "drums",
       "point": [
-        {"gear": "drums", "parts": ["bar:1"], "hits": {"track": "clap", "steps": [31]}}
+        {
+          "gear": "drums",
+          "parts": ["bar:1"],
+          "hits": {"track": "clap", "steps": [31]}
+        }
       ],
-      "facts": [{"fact": "bars_vary", "tracks": ["drums"]}]
+      "facts": [{"fact": "note_at", "tracks": ["clap"], "steps": [31]}]
     },
     {
       "id": "keys",
-      "title": "A chord that jabs",
-      "say": "Go to the Chord Bar. Click STAB, then press V: LAZY TWO.",
-      "why": "House keys don't hold a chord, they jab it. One chord for now: more soon.",
-      "nailed": ["A chord, jabbing away. Now it's a song and not a drum lesson."],
-      "own_way": ["Another rhythm, or your own hands? The chord is there. Counts."],
+      "title": "Chord stabs",
+      "say": "Go to the Chord Bar. Click STAB, then press V (LAZY TWO).",
+      "why": "House chords are often short stabs, not held notes.",
+      "nailed": ["The keys play one chord, in stabs."],
+      "more": "A chord is three or more notes played together. In house the chords are often played as short, rhythmic hits called stabs, instead of being held. Short chords leave space between them for the kick, the bass and the hats. The rhythm of the stabs is part of the groove, as much as the drums are.",
       "at": "chord_bar",
       "point": [{"gear": "chord_bar", "parts": ["sound:4", "rhythm:3"]}],
-      "facts": [{"fact": "chords_every_bar", "tracks": ["keys"], "notes": 3}]
-    },
-    {
-      "id": "keys_colour",
-      "kind": "taste",
-      "title": "Colour the chord",
-      "say": "Slide COLOUR with Q and W: PLAIN, WARM, LUSH, FLOATY.",
-      "why": "Extra notes make a chord richer. How rich is too rich? You tell me.",
-      "at": "chord_bar",
-      "point": [{"gear": "chord_bar", "parts": ["colour:2"]}],
-      "watch": ["notes:keys", "sound:keys"]
+      "facts": [
+        {"fact": "patch_is", "track": "keys", "patch": "Deep stab"},
+        {"fact": "rhythm_is", "track": "keys", "rhythm": "LAZY TWO"}
+      ]
     },
     {
       "id": "chords",
       "title": "Four chords",
-      "say": "Go to the laptop and press Y: TOP FOUR. Listen to the keys.",
-      "why": "One chord gets old. Four in a row is a progression: the song goes somewhere.",
-      "nailed": ["Hear that? Same keys, same jab, and now it travels. That's a progression."],
-      "own_way": ["Chords of your own? Even better. I only know the famous ones."],
-      "nudge": ["The laptop is in the back row, in the middle. Y is TOP FOUR."],
+      "say": "Go to the laptop. Press Y (TOP FOUR).",
+      "why": "Four chords in a row, one a bar: a chord progression.",
+      "nailed": ["Four chords: i, VI, iv, VII."],
+      "more": "A chord progression is a series of chords played in order, here one chord per bar. Chords are often written as roman numerals: the number is the step of the scale the chord is built on, so i is the chord on the first note of the key and iv the chord on the fourth. Small letters mean a minor chord, capitals a major chord. This progression is i, VI, iv, VII in a minor key. Minor keys are common in house and are usually heard as darker than major keys. Because a progression is written in numerals, it can be played in any key.",
       "at": "laptop",
-      "point": [
-        {"gear": "laptop", "parts": ["preset:5"]},
-        {"gear": "chord_bar", "parts": ["record"]}
-      ],
-      "facts": [{"fact": "chords_change", "bars": 2, "different": 2}]
-    },
-    {
-      "id": "chords_taste",
-      "kind": "taste",
-      "title": "Try other roads",
-      "say": "Try U, I, O and P while it plays. Stop on the one you like.",
-      "why": "Same keys, another journey each time. I can name them all. You pick.",
-      "at": "laptop",
-      "point": [{"gear": "laptop", "parts": ["preset:6", "preset:7", "preset:8", "preset:9"]}],
-      "watch": ["chords"]
+      "point": [{"gear": "laptop", "parts": ["preset:5"]}],
+      "facts": [
+        {"fact": "chords_are", "chords": [0, 5, 3, 6]},
+        {"fact": "scale_is", "scales": ["minor"]}
+      ]
     },
     {
       "id": "bass",
-      "title": "The bass",
-      "say": "Go to the Lug and press 4: OFFBEAT.",
-      "why": "Kick on the beat, bass between. They take turns, so both hit hard.",
-      "nailed": ["There's the low end. The room just got heavier. So I read."],
-      "own_way": ["A bass line of your own. As long as something's down there."],
+      "title": "Bass",
+      "say": "Go to the Lug. Press 4 (OFFBEAT).",
+      "why": "The bass plays between the kicks, so the two do not overlap.",
+      "nailed": ["Bass on every off-beat: the root of each chord."],
+      "more": "The kick and the bass both fill the lowest part of the sound. When they play at the same moment they can blur together and the low end gets muddy. An off-beat bass line avoids that: kick on the beat, bass between the beats. OFFBEAT plays the root of the current chord, the note the chord is named after, on every off-beat. Another common tool for the same problem is sidechain compression, which turns the bass down for a moment each time the kick hits.",
       "at": "lug",
       "point": [{"gear": "lug", "parts": ["groove:3"]}],
-      "facts": [{"fact": "plays_every_bar", "tracks": ["bass"]}]
-    },
-    {
-      "id": "bass_sound",
-      "kind": "taste",
-      "title": "Your bass",
-      "say": "Drag the big knob from SUB to GROWL. Stop where it feels good.",
-      "why": "Same notes, another animal. I know which is loudest. Not which is best.",
-      "at": "lug",
-      "point": [{"gear": "lug", "parts": ["knob"]}],
-      "watch": ["sound:bass"]
+      "facts": [{"fact": "groove_is", "track": "bass", "groove": "OFFBEAT"}]
     },
     {
       "id": "lead",
-      "title": "A tune on top",
-      "say": "Go to the Crank. Press R, then hold C for a lap of the chords.",
-      "why": "It plays each chord's notes one by one: an arpeggio. It can't be wrong.",
-      "nailed": ["A melody, made of the chords. It cannot clash. My favourite kind."],
-      "own_way": ["A tune of your own. Braver than an arpeggio."],
-      "nudge": ["REC first (R), then keep C held while the chords go round once."],
+      "title": "Arpeggio",
+      "say": "Go to the Crank. Press R (REC), hold C for one lap of the chords.",
+      "why": "The notes of each chord played one at a time: an arpeggio.",
+      "nailed": ["Arpeggio recorded."],
+      "nudge": ["R first, then keep C held while the chords go round once."],
+      "more": "An arpeggio is a chord played one note at a time instead of all at once. Because it only uses notes of the chord that is playing, it fits the harmony by construction. Arpeggios can go up, down, up and down, or in a set pattern, and at different speeds. They are very common in electronic music, where a device called an arpeggiator plays them from held chords.",
+      "settle": 0.8,
       "at": "crank",
       "point": [{"gear": "crank", "parts": ["record", "crank"]}],
-      "facts": [{"fact": "notes_at_least", "tracks": ["lead"], "count": 8, "different": 2}]
+      "facts": [
+        {
+          "fact": "notes_at_least",
+          "tracks": ["lead"],
+          "count": 8,
+          "different": 2
+        },
+        {"fact": "plays_every_bar", "tracks": ["lead"]}
+      ]
+    }
+  ],
+  "tries": [
+    {
+      "id": "swing",
+      "label": "Swing: SWING knob, drum machine",
+      "fact": "Swing delays every second sixteenth note.",
+      "more": "Swing moves every second sixteenth note a little later. The steps stop being evenly spaced: long, short, long, short. A small amount makes a pattern feel looser and less mechanical; a large amount gives a shuffle. On this drum machine the knob goes from 0% (even) to 100%, where the second note of each pair is a third of a step late: a triplet feel.",
+      "watch": ["swing"],
+      "at": ["drums"]
     },
     {
-      "id": "lead_shape",
-      "kind": "taste",
-      "title": "Make it yours",
-      "say": "Try SHAPE, RATE and SOUND, and crank again. R when it's right.",
-      "why": "Up, down, bouncing, fast, slow: all correct. Only one of them is you.",
-      "at": "crank",
-      "point": [{"gear": "crank", "parts": ["shape:2", "rate:3", "sound:2"]}],
-      "watch": ["notes:lead", "sound:lead"]
+      "id": "bass_sound",
+      "label": "Bass sound: the Lug's big knob",
+      "fact": "Same notes, different sound: that difference is called timbre.",
+      "more": "Timbre is the character of a sound: what makes the same note sound different on different instruments. A synthesizer shapes timbre mainly with its oscillators, which make the raw tone, and its filter, which removes part of it. A bass with few high frequencies sounds round and deep (a sub bass). Adding high frequencies or distortion makes it brighter and more aggressive.",
+      "watch": ["sound:bass"],
+      "at": ["lug"]
+    },
+    {
+      "id": "colour",
+      "label": "Chord colour: Q and W, Chord Bar",
+      "fact": "Extra notes on a chord change its colour.",
+      "more": "A basic chord has three notes: a triad. Adding a fourth note, a seventh above the root, makes a seventh chord; adding more gives ninths and beyond. These extended chords are usually heard as richer or softer than plain triads. They are common in jazz, soul and deep house.",
+      "watch": ["colour:keys"],
+      "at": ["chord_bar"]
+    },
+    {
+      "id": "progression",
+      "label": "Other chords: U I O P, laptop",
+      "fact": "Another progression changes the mood of the same loop.",
+      "more": "The drums and the rhythm stay the same, but a different chord progression changes how the loop feels. Which chords are used, and in what order, creates tension and release: some chords feel like home, others feel as if they need to move on. Many songs share the same few progressions.",
+      "watch": ["chords"],
+      "at": ["laptop"]
+    },
+    {
+      "id": "hits",
+      "label": "Drums: add a hit, or remove one",
+      "fact": "Small changes in the drum pattern change the groove.",
+      "more": "Where the hits fall between the main beats gives a drum pattern its character. Hits on the beat are steady; hits between the beats, called syncopation, push against the pulse. Removing hits matters as much as adding them: space is part of the rhythm.",
+      "watch": [
+        "notes:kick",
+        "notes:snare",
+        "notes:clap",
+        "notes:hat",
+        "notes:open_hat",
+        "notes:tom",
+        "notes:perc",
+        "notes:cymbal"
+      ],
+      "at": ["drums", "pot"]
+    },
+    {
+      "id": "crank",
+      "label": "Crank: SHAPE or RATE, then crank",
+      "fact": "The same chord notes in another order or speed: another melody.",
+      "more": "The shape of an arpeggio is the order of its notes: up, down, up and down, or random. The rate is how fast the notes follow each other, usually given as a note value such as 1/8 or 1/16. Both change the melody a lot without changing the harmony.",
+      "did": "crank",
+      "at": ["crank"]
+    },
+    {
+      "id": "solo",
+      "label": "SOLO an instrument",
+      "fact": "SOLO: only this instrument plays.",
+      "more": "Solo silences everything except the chosen part. It is used to hear exactly what one part is doing, which is hard in a full mix.",
+      "did": "solo",
+      "at": ["drums", "pot", "lug", "chord_bar", "crank", "keyboard"]
+    },
+    {
+      "id": "mute",
+      "label": "MUTE an instrument",
+      "fact": "MUTE: the loop plays without this instrument.",
+      "more": "Mute silences one part and leaves the rest playing. Arrangements are often built this way: the same loop with parts muted and brought back in over time, for example a breakdown without the kick.",
+      "did": "mute",
+      "at": ["drums", "pot", "lug", "chord_bar", "crank", "keyboard"]
     }
   ]
 }

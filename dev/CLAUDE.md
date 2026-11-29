@@ -11,7 +11,7 @@ Loaded when you work under `dev/`, after the root `CLAUDE.md`.
 ## Elsewhere
 
 - `res://dev/rave.tscn`'s arguments (views, places by name, stars, throws, measuring...) and `res://dev/lineup.tscn`'s: `tools/CLAUDE.md`, under `tools/shot.sh` (all of them are listed at the top of `dev/rave.gd` and `dev/lineup.gd`).
-- `res://dev/things.tscn`: `src/props/CLAUDE.md`; `res://dev/chords.tscn`: `src/studio/CLAUDE.md`; `res://dev/crank_songs.tscn`: `src/gear/crank/CLAUDE.md`; `res://dev/guide_cost.tscn` (what a guided recipe costs a frame) and `dev/guide_clip.input` (the presses of a clip of a conversation with the sidekick): `src/guide/CLAUDE.md`.
+- `res://dev/things.tscn`: `src/props/CLAUDE.md`; `res://dev/chords.tscn`: `src/studio/CLAUDE.md`; `res://dev/crank_songs.tscn`: `src/gear/crank/CLAUDE.md`; `res://dev/guide_cost.tscn` (what a guided recipe costs a frame) and `dev/guide_clip.input` (the presses of a clip of the whole house recipe): `src/guide/CLAUDE.md`.
 - `rave-god=FRAME:ID` (an entry of the god mode panel pressed or set at a frame), and `dev/rave.gd` finding the game again after the panel loaded another level (`_adopt`): `src/god/CLAUDE.md`.
 - `Playground` and the rule that nothing in `src/` names a place of the playground: `src/CLAUDE.md`; `level_tool.tscn`, behind `tools/level.sh`: `src/level/CLAUDE.md`.
 - `DevCapture` and Movie Maker (the movie's size from `--shot-size`): `tools/CLAUDE.md`, Gotchas.

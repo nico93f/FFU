@@ -41,10 +41,10 @@ extends RefCounted
 const DRUMS: String = "drums"
 ## What a taste step may watch, before the colon.
 const READINGS: PackedStringArray = [
-	"tempo", "swing", "key", "chords", "sound", "notes", "level", "length"
+	"tempo", "swing", "key", "chords", "sound", "notes", "level", "length", "colour"
 ]
 ## The readings that are about one track: `sound:bass`.
-const TRACK_READINGS: PackedStringArray = ["sound", "notes", "level", "length"]
+const TRACK_READINGS: PackedStringArray = ["sound", "notes", "level", "length", "colour"]
 ## A track's knobs that are its place in the mix, not its sound.
 const MIX_KNOBS: PackedStringArray = ["level", "pan", "mute", "echo", "reverb"]
 
@@ -138,6 +138,78 @@ static func _register() -> void:
 		["different"],
 		_notes_at_least
 	)
+	# The exact ones, for a recipe that asks for just that (iteration 11, B).
+	_add(
+		"note_at",
+		"on each of these steps of the pattern (0 to 63), one of the tracks has a note",
+		["tracks", "steps"],
+		[],
+		_note_at
+	)
+	_add("chords_are", "the chords are exactly these degrees", ["chords"], [], _chords_are)
+	_add(
+		"groove_is", "the track plays that groove of the Lug's", ["track", "groove"], [], _groove_is
+	)
+	_add(
+		"rhythm_is",
+		"the track plays that rhythm of the Chord Bar's",
+		["track", "rhythm"],
+		[],
+		_rhythm_is
+	)
+	_add("patch_is", "the track has the sound of that name", ["track", "patch"], [], _patch_is)
+
+
+static func _note_at(song: Song, fact: Dictionary, _playing: bool) -> float:
+	var tracks: Array[Track] = _tracks(song, fact)
+	var steps: Array = _numbers(fact.get("steps", []))
+	if tracks.is_empty() or steps.is_empty():
+		return 0.0
+	var there: int = 0
+	for step: Variant in steps:
+		for track: Track in tracks:
+			if int(step) < track.length and not track.notes_at(int(step)).is_empty():
+				there += 1
+				break
+	return float(there) / float(steps.size())
+
+
+static func _chords_are(song: Song, fact: Dictionary, _playing: bool) -> float:
+	var wanted: PackedInt32Array = PackedInt32Array()
+	for degree: Variant in _numbers(fact.get("chords", [])):
+		wanted.append(int(degree))
+	return 1.0 if song.progression.chords == wanted else 0.0
+
+
+static func _groove_is(song: Song, fact: Dictionary, _playing: bool) -> float:
+	var track: Track = song.track(StringName(str(fact.get("track", ""))))
+	if track == null or track.chord_part == null or track.is_empty():
+		return 0.0
+	var wanted: int = LugGrooves.NAMES.find(str(fact.get("groove", "")))
+	return 1.0 if wanted >= 0 and LugGrooves.which(track.chord_part) == wanted else 0.0
+
+
+static func _rhythm_is(song: Song, fact: Dictionary, _playing: bool) -> float:
+	var track: Track = song.track(StringName(str(fact.get("track", ""))))
+	if track == null or track.chord_part == null or track.is_empty():
+		return 0.0
+	var wanted: int = ChordBarStyle.RHYTHMS.find(str(fact.get("rhythm", "")))
+	if wanted < 0:
+		return 0.0
+	# The part as the Chord Bar would write it with that rhythm (in the
+	# part's own colour, height and strum) has its hits on the same steps.
+	var style: ChordBarStyle = ChordBarStyle.read(track.chord_part)
+	style.rhythm = wanted
+	var written: ChordPart = style.to_part(track.chord_part)
+	for step: int in Song.MAX_STEPS:
+		if written.hits_at(step).is_empty() != track.chord_part.hits_at(step).is_empty():
+			return 0.0
+	return 1.0
+
+
+static func _patch_is(song: Song, fact: Dictionary, _playing: bool) -> float:
+	var track: Track = song.track(StringName(str(fact.get("track", ""))))
+	return 1.0 if track != null and track.patch == str(fact.get("patch", "")) else 0.0
 
 
 static func _add(fact: String, asks: String, needs: Array, takes: Array, check: Callable) -> void:
@@ -186,6 +258,8 @@ static func problems(fact: Dictionary) -> PackedStringArray:
 		if id != DRUMS and not _has_track(id):
 			found.append('%s: there is no track "%s"' % [fact_name, id])
 	for step: Variant in _numbers(fact.get("steps", [])):
+		if fact_name == "note_at":
+			continue
 		if int(step) < 0 or int(step) >= Song.STEPS_PER_BAR:
 			found.append("%s: step %d is not a step of a bar (0 to 15)" % [fact_name, int(step)])
 	return found
@@ -218,8 +292,10 @@ static func about(fact: Dictionary) -> PackedStringArray:
 			found.append("tempo")
 		"scale_is":
 			found.append("key")
-		"chords_change":
+		"chords_change", "chords_are":
 			found.append_array(["chords", "key"])
+		"patch_is":
+			found.append("sound:%s" % fact.get("track", ""))
 		"param_between":
 			if fact.has("track"):
 				found.append_array(["sound:%s" % fact["track"], "level:%s" % fact["track"]])
@@ -294,6 +370,10 @@ static func _track_reading(track: Track, side: String) -> int:
 			return hash(mix)
 		"length":
 			return hash(track.length)
+		"colour":
+			# The colour of the chords a part plays (`ChordPart.colour`): plain,
+			# warm, lush, floaty. 0 for a track that follows no chords.
+			return hash(String(track.chord_part.colour)) if track.chord_part != null else 0
 	return 0
 
 
