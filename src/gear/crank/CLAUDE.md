@@ -1,0 +1,25 @@
+# `src/gear/crank/`: the Crank
+
+Loaded when you work under `src/gear/crank/`, after `src/gear/CLAUDE.md`.
+
+## What exists
+
+From iteration 6, easy instruments in the studio (`docs/specs/08-easy-instruments.md`):
+Package G built **the Crank** (`src/gear/crank/`, `main.studio.crank`): a music box at `CRANK_AT` whose crank, turned, plays the chord of the moment as an arpeggio on the studio's lead, in a shape, rate and range, or from pins set on its drum; it plays through the engine's **lane** (a second pattern a track plays instead of its own while held, exact to the sample: `SongPlayer.set_lane`, `hold_lane`), and REC writes what is turned into the lead's chord part. See "As built by package G" there.
+
+## Layout
+
+- `gear/crank/` is the Crank (iteration 6, G): `Crank` (the instrument: turning, the lane, REC), `CrankArp` (the arpeggio as data, written as a `ChordPart`), `CrankBody`, `PinDrum` (the drum, its pins and the comb, as MultiMeshes), `CrankLook`.
+
+## Commands
+
+  - The Crank, in the studio, is `crank`: `--realtime --arg rave-place=2.3,0,22.9,0 --input 20:interact,25:key=C+ res://dev/rave.tscn` stands the player at it, focuses and holds C (turning it; `key=C-` lets go). Its ids: `crank` (the handle: press and `move` round, or `wheel=crank/crank*3`), `shape:0` to `shape:5`, `rate:0` to `rate:4`, `range:1` to `range:3`, `sound:0` to `sound:3`, `gate`, `swing`, `play`, `record`, `wipe`, `progression:N`, and `pin:ROW:STEP` (a place for a pin on the drum, found where that step stands now). `res://dev/crank_songs.tscn` (`--frames 2`) writes songs of its arpeggios to `.shots/crank/` for `tools/render.sh`; `--arg rave-studio-song=res://.shots/crank/lofi-up-8.json` gives the studio one.
+
+## Gotchas
+
+- The Crank writes the lead only while REC (`music.recording`) is on and it turns, through `set_part`, a beat at a time: a test waits for `music.follows(lead)` and the steps it needs, never for a time. Its drum shows what turning plays while the player is at it, and the lead's own notes (turning by itself) only from elsewhere.
+
+## Elsewhere
+
+- A track's lane (`SongPlayer.set_lane`, `hold_lane`), which the Crank plays through: `src/music/CLAUDE.md`.
+- The studio's back row it stands in: `src/studio/CLAUDE.md`.
