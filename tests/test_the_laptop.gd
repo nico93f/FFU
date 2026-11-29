@@ -30,14 +30,14 @@ func test_walking_up_to_the_laptop_the_camera_shows_the_whole_party() -> void:
 		return _main.rig.camera.global_position.distance_to(view) < 0.05
 	check(await _until(arrived), "the camera goes behind the player")
 	check(
-		_main.rig.camera.global_position.y > PartyRoom.STAND_HEIGHT + 2.0,
+		_main.rig.camera.global_position.y > Playground.STAND_HEIGHT + 2.0,
 		"over their head, up on the stand"
 	)
 	for point: Vector3 in [
-		PartyRoom.DANCE_FLOOR_CENTER,
-		PartyRoom.DANCE_FLOOR_CENTER + Vector3(-4.0, 0.0, 2.0),
-		PartyRoom.DANCE_FLOOR_CENTER + Vector3(3.0, 0.0, -3.0),
-		PartyRoom.ramp_end(0.0, false),
+		Playground.DANCE_FLOOR_CENTER,
+		Playground.DANCE_FLOOR_CENTER + Vector3(-4.0, 0.0, 2.0),
+		Playground.DANCE_FLOOR_CENTER + Vector3(3.0, 0.0, -3.0),
+		Playground.ramp_end(0.0, false),
 	]:
 		check(
 			_in_picture(point + Vector3(0.0, 1.0, 0.0)), "the party is in the picture: %s" % point
@@ -54,7 +54,7 @@ func test_walking_up_to_the_laptop_the_camera_shows_the_whole_party() -> void:
 	await _frames(3)
 	check(_main.focused == null, "Esc leaves")
 	await _physics(10)
-	near(player.global_position.y, PartyRoom.STAND_HEIGHT, 0.05, "back on their feet on the stand")
+	near(player.global_position.y, Playground.STAND_HEIGHT, 0.05, "back on their feet on the stand")
 
 
 func test_its_keys_hold_the_effects_with_the_pointer_and_the_keyboard() -> void:

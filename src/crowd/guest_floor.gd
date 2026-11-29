@@ -1,6 +1,9 @@
+@tool
 class_name GuestFloor
 extends RefCounted
-## Where a crowd's guests may stand, as the room says it: the dance floor
+## Where a crowd's guests may stand, as the room says it (from the level's
+## facts, `LevelFacts.plan_into`; a `@tool`, so that Godot's editor can show
+## where they will stand while a level is drawn): the dance floor
 ## and the rest of the hall, what is not floor to stand on (walls, a stand,
 ## ramps), ways across that stay free, spots to keep clear, and how high the
 ## floor is where it is not flat. The `Crowd` asks it for spots

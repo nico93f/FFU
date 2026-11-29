@@ -16,7 +16,7 @@ func test_what_is_behind_the_camera_rests_and_wakes_when_turned_to() -> void:
 	var rest: StageRest = _main.stage_rest
 	var behind: SynthKeyboard = _main.lead_keyboard
 	# On the stand's front, looking out over the crowd: the stage is behind.
-	_look_from(Vector3(2.6, PartyRoom.STAND_HEIGHT, -16.0), PI)
+	_look_from(Vector3(2.6, Playground.STAND_HEIGHT, -16.0), PI)
 	check(await _until(func() -> bool: return rest.rests(behind)), "the lead keyboard rests")
 	check(rest.resting >= 6, "most of the stage rests behind the camera (%d)" % rest.resting)
 	eq(behind.process_mode, Node.PROCESS_MODE_DISABLED, "it does nothing")
@@ -51,7 +51,7 @@ func test_seen_from_across_the_hall_it_is_lit_a_frame_in_three() -> void:
 	var rest: StageRest = _main.stage_rest
 	var keys: SynthKeyboard = _main.keyboard
 	# Where the player comes in, facing the stand, 30 m off.
-	_look_from(PartyRoom.SPAWN_POSITION, 0.0)
+	_look_from(Playground.SPAWN_POSITION, 0.0)
 	check(await _until(func() -> bool: return rest.is_slow(keys)), "the keyboard is slow")
 	eq(rest.resting, 0, "nothing on the stage rests: it is all in the picture")
 	var run: int = 0

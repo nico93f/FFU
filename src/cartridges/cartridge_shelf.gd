@@ -16,7 +16,7 @@ extends StaticBody3D
 ## bands of colour from across the room. Its own cartridges that do not fit
 ## stand on the floor in front of it.
 ##
-## It lives in a space of its own (`transform`, in the party room's space):
+## It lives in a space of its own (`transform`, in the studio's own space):
 ## its back is at x 0, its front at `DEEP` (+X, towards the room), and it
 ## runs from `from_z` to `to_z`, left as the player faces it towards +Z.
 
@@ -62,6 +62,9 @@ var length: float = SHORTEST
 var back_x: float = 0.0
 var from_z: float
 var to_z: float
+## Where the library it stands in is, in the world: where the level has the
+## studio (`CartridgeLibrary.stand_at`). Not moved: the playground's.
+var placed: Transform3D = Transform3D.IDENTITY
 
 var _wood: Material
 var _edge: Material
@@ -128,7 +131,7 @@ func homes(cartridges: Array[Cartridge]) -> Dictionary[Cartridge, Transform3D]:
 		var at: Vector3 = Vector3(
 			DEEP + 0.45 + row * 0.35, -kind.bounds.position.y + 0.002, z - wide / 2.0
 		)
-		placed[cartridge] = transform * Transform3D(Basis(Vector3.UP, PI / 2.0), at)
+		placed[cartridge] = room() * Transform3D(Basis(Vector3.UP, PI / 2.0), at)
 		z -= wide + GAP
 	return placed
 
@@ -165,31 +168,37 @@ func holds(point: Vector3) -> bool:
 func place_on(board: int, kind: ThingKind, z: float) -> Transform3D:
 	var top: float = BOARD_TOPS[board]
 	var at: Vector3 = Vector3(DEEP - SET_BACK, top - kind.bounds.position.y + 0.002, z)
-	return transform * Transform3D(Basis(Vector3.UP, PI / 2.0), at)
+	return room() * Transform3D(Basis(Vector3.UP, PI / 2.0), at)
+
+
+## The bay's own space in the world: where it stands in the library, and
+## the library where the level has the studio (`placed`).
+func room() -> Transform3D:
+	return placed * transform
 
 
 ## The middle of the bay's front, on the floor, in the room.
 func middle() -> Vector3:
-	return transform * Vector3(DEEP, 0.0, 0.0)
+	return room() * Vector3(DEEP, 0.0, 0.0)
 
 
 ## A point of the bay's own space in the room, and back.
 func to_room(at: Vector3) -> Vector3:
-	return transform * at
+	return room() * at
 
 
 func to_local_space(point: Vector3) -> Vector3:
-	return transform.affine_inverse() * point
+	return room().affine_inverse() * point
 
 
 ## Which way is out of the bay, into the room.
 func out() -> Vector3:
-	return transform.basis.x
+	return room().basis.x
 
 
 ## How the player faces the bay (yaw, as `CameraRig.yaw` has it).
 func facing_yaw() -> float:
-	return rotation.y + PI / 2.0
+	return rotation.y + placed.basis.get_euler().y + PI / 2.0
 
 
 ## How far a point of the room is from the bay's front.

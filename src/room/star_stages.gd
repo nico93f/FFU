@@ -1,7 +1,7 @@
 class_name StarStages
 extends Node3D
-## The stars' platforms (iteration 9, package D): one for each of the room's
-## star spots (`PartyRoom.star_spots`), built here, and the spotlight over
+## The stars' platforms (iteration 9, package D): one for each of the level's
+## star spots (`LevelFacts.star_spots`), built here, and the spotlight over
 ## each. A platform is a round drum from the floor up to its spot's top,
 ## solid for the player, the things and the guests' bodies, and on
 ## `CameraRig.BLOCKS_VIEW` like the stand, so that the follow camera stays
@@ -48,6 +48,8 @@ const STAR_LIGHT: Color = Color(1.0, 0.93, 0.8)
 var crowd: Crowd
 
 var _spots: Array[StarSpot] = []
+## How high the hall's ceiling is: the spotlights hang under it.
+var _ceiling: float = 9.0
 var _lights: Array[SpotLight3D] = []
 var _drums: Array[ShaderMaterial] = []
 var _tops: Array[ShaderMaterial] = []
@@ -56,9 +58,14 @@ var _flash: PackedFloat32Array = PackedFloat32Array()
 var _lit: PackedFloat32Array = PackedFloat32Array()
 
 
-func _init(of: Crowd) -> void:
+## The platforms of a level's star spots (`facts`; the level of the room
+## made last, if none is given), for the stars of `of`.
+func _init(of: Crowd, facts: LevelFacts = null) -> void:
 	crowd = of
-	_spots = PartyRoom.star_spots()
+	if facts == null:
+		facts = PartyRoom.level_facts()
+	_spots = facts.star_spots
+	_ceiling = facts.hall.end.y
 	for index: int in _spots.size():
 		_build(index)
 	_flash.resize(_spots.size())
@@ -140,7 +147,7 @@ func _build(index: int) -> void:
 	_mesh(torus, rim, spot.at)
 
 	var light: SpotLight3D = SpotLight3D.new()
-	var hung: float = PartyRoom.HEIGHT - HUNG_UNDER
+	var hung: float = _ceiling - HUNG_UNDER
 	var drop: float = hung - spot.at.y
 	light.position = Vector3(spot.at.x, hung, spot.at.z)
 	light.rotation.x = -PI / 2.0

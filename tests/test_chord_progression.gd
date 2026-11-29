@@ -177,7 +177,7 @@ func test_the_way_to_the_back_row_on_the_right() -> void:
 ## instruments standing at the places are in the way of the straight line)
 ## to where its player stands.
 func _walk_round(lane: float, places: Array[Vector3]) -> void:
-	_player.global_position = PartyRoom.SPAWN_POSITION
+	_player.global_position = Playground.SPAWN_POSITION
 	await _physics(5)
 	var arrived: bool = await _walk_to(IN)
 	arrived = arrived and await _walk_to(Vector3(lane, 0.0, IN.z))

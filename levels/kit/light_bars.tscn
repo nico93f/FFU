@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/light_bars.gd" id="1_iilvh"]
+
+[node name="Light Bars" type="Node3D" unique_id=1841463030]
+script = ExtResource("1_iilvh")

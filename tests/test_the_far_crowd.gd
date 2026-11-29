@@ -137,7 +137,7 @@ func test_the_far_crowd_is_told_where_the_moving_spots_land() -> void:
 	await _until(func() -> bool: return ClubShow.pools.size() > 0)
 	check(ClubShow.pools.size() > 0, "the moving spots land somewhere (%d)" % ClubShow.pools.size())
 	for pool: Vector4 in ClubShow.pools:
-		check(PartyRoom.HALL.has_point(Vector3(pool.x, 1.0, pool.y)), "in the hall")
+		check(PartyRoom.hall().has_point(Vector3(pool.x, 1.0, pool.y)), "in the hall")
 		check(pool.z > 0.3 and pool.z < 4.0, "a pool a metre or two across (%.2f)" % pool.z)
 	ClubLook.turn_to(1.0)
 	for frame: int in 3:

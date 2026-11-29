@@ -27,7 +27,7 @@ var _player: Player
 
 func test_from_the_door_to_the_laptop_and_out_through_the_glass() -> void:
 	await _start(false)
-	_player.global_position = PartyRoom.SPAWN_POSITION
+	_player.global_position = Playground.SPAWN_POSITION
 	await _physics(5)
 	var arrived: bool = await _walk_to(IN)
 	arrived = arrived and await _walk_to(Vector3(LANE, 0.0, IN.z))
@@ -55,7 +55,7 @@ func test_from_the_door_to_the_laptop_and_out_through_the_glass() -> void:
 	var out: Callable = func() -> bool: return (-_main.rig.camera.global_transform.basis.z).z < -0.7
 	check(await _until(out), "Tab looks up and out at the party")
 	var party: Callable = func() -> bool:
-		return _in_picture(Vector3(0.0, 1.6, PartyRoom.HALL_END - 3.0))
+		return _in_picture(Vector3(0.0, 1.6, Playground.HALL_END - 3.0))
 	check(await _until(party), "the party is in the picture")
 	_key(KEY_TAB)
 	_key(KEY_ESCAPE)
@@ -292,7 +292,7 @@ func test_a_part_following_the_song_s_chords_moves_with_them() -> void:
 
 func test_it_rests_while_nobody_looks_at_the_studio() -> void:
 	await _start(false)
-	_player.global_position = PartyRoom.SPAWN_POSITION
+	_player.global_position = Playground.SPAWN_POSITION
 	await _physics(5)
 	var resting: Callable = func() -> bool:
 		return _laptop.process_mode == Node.PROCESS_MODE_DISABLED

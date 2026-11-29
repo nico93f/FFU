@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/keep_clear.gd" id="1_fbhov"]
+
+[node name="Keep Clear" type="Node3D" unique_id=815133671]
+script = ExtResource("1_fbhov")

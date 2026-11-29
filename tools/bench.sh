@@ -168,6 +168,8 @@ place_for() {
 	local view="$1" tree="$2" named="" stars="" input="$held"
 	grep -q '"lobby": Vector4' "$tree/dev/rave.gd" 2>/dev/null && named=1
 	grep -q '"star:"' "$tree/dev/rave.gd" 2>/dev/null && stars=1
+	# Since iteration 10 the places are the level's own.
+	[[ -f "$tree/levels/playground.json" ]] && named=1 && stars=1
 	case "$view" in
 		door) echo "" ;;
 		lobby)

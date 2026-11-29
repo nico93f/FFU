@@ -17,7 +17,11 @@ extends Node3D
 ## opens it over the game (`picker`) from anywhere, and a song loaded from
 ## it plays in the party (`play_song`); the studio keeps its own.
 
-## The room, and the guests in it (`room.crowd`).
+## The level the game is in: set it before the game enters the tree (a test
+## of another place does); not set, it is the one the command line asks for
+## (`--level=NAME`), or the game's own, the playground (`Level.chosen`).
+var level: Level = null
+## The room, built from the level, and the guests in it (`room.crowd`).
 var room: PartyRoom
 ## The seed the guests are made from. Set it before the game enters the tree
 ## (a test that depends on who is in the room does); below zero the crowd
@@ -73,9 +77,11 @@ var focused: Focusable = null
 
 
 func _ready() -> void:
-	room = PartyRoom.new()
+	room = PartyRoom.new(level)
+	level = room.level
+	var facts: LevelFacts = room.facts
 	if alien_seed >= 0:
-		room.crowd.populate(Crowd.COUNT, alien_seed)
+		room.crowd.populate(room.crowd.guests, alien_seed)
 	add_child(room)
 
 	hud = Hud.new()
@@ -83,12 +89,16 @@ func _ready() -> void:
 	picker.list = songs
 	picker.load_song = play_song
 	hud.add_child(picker)
-	station = GrooveboxStation.new()
-	station.position = PartyRoom.BOOTH_POSITION
-	station.panel = hud.panel
-	add_child(station)
+	# Every piece of gear stands where the level has a place for it; a level
+	# with no place for one has none of it.
+	if facts.has_place(&"booth"):
+		station = GrooveboxStation.new()
+		station.transform = facts.place(&"booth")
+		station.panel = hud.panel
+		add_child(station)
+		gear.append(station)
 
-	# The stage: the right side, then the left (see `PartyRoom.place`).
+	# The stage: the right side, then the left.
 	var right: int = PartyRoom.RIGHT_SIDE
 	var left: int = PartyRoom.LEFT_SIDE
 	drums = _drums(0, "drums", right, &"drums")
@@ -103,27 +113,27 @@ func _ready() -> void:
 	bass_keyboard_2 = _keyboard(&"bass_2", "bass_keyboard_2", left, &"bass")
 	lead_keyboard_2 = _keyboard(&"lead_2", "lead_keyboard_2", left, &"lead")
 	drums_4 = _drums(3, "drums_4", left, &"drums_2")
+	gear.append_array(stage_gear)
 
 	deck = Deck.new()
-	laptop = Laptop.new()
-	laptop.deck = deck
-	laptop.position = PartyRoom.LAPTOP_POSITION
-	laptop.rotation.y = PartyRoom.LAPTOP_TURN
-	add_child(laptop)
+	if facts.has_place(&"laptop"):
+		laptop = Laptop.new()
+		laptop.deck = deck
+		laptop.transform = facts.place(&"laptop")
+		add_child(laptop)
+		gear.append(laptop)
 
-	rack = Rack.new()
-	rack.position = PartyRoom.RACK_POSITION
-	rack.rotation.y = PartyRoom.RACK_TURN
-	add_child(rack)
+	if facts.has_place(&"rack"):
+		rack = Rack.new()
+		rack.transform = facts.place(&"rack")
+		add_child(rack)
+		gear.append(rack)
 
 	studio = Studio.new()
+	studio.stand_at(facts.studio_door)
 	add_child(studio)
-	gear = [station]
-	gear.append_array(stage_gear)
 	gear.append_array(
 		[
-			laptop,
-			rack,
 			studio.keyboard,
 			studio.drums,
 			studio.pot,
@@ -136,10 +146,11 @@ func _ready() -> void:
 	)
 
 	player = Player.new()
-	player.position = PartyRoom.SPAWN_POSITION
+	player.position = facts.spawn
 	add_child(player)
 	studio.listener = player
-	room.lobby_door.player = player
+	if room.lobby_door != null:
+		room.lobby_door.player = player
 	room.club.follow = player
 	studio.lobby = room.lobby_at
 	deck.player = player
@@ -148,6 +159,7 @@ func _ready() -> void:
 
 	sandbox = Sandbox.new(player)
 	sandbox.crowd = room.crowd
+	sandbox.start = facts.things
 	sandbox.ground = PartyRoom.ground
 	sandbox.songs = songs
 	sandbox.play_song = play_song
@@ -160,13 +172,17 @@ func _ready() -> void:
 
 	cartridges = Cartridges.new(player)
 	cartridges.music_at = music_at
+	cartridges.stand_at(studio.transform)
 	add_child(cartridges)
 	sandbox.cartridges = cartridges
-	rack.join(player, cartridges, deck)
+	if rack != null:
+		rack.join(player, cartridges, deck)
 	_set_up_stage()
 	stage_rest = StageRest.new()
-	var resting: Array[Node3D] = [station, laptop]
-	resting.append_array(stage_gear)
+	var resting: Array[Node3D] = []
+	for instrument: Node3D in [station, laptop] + stage_gear:
+		if instrument != null:
+			resting.append(instrument)
 	stage_rest.instruments = resting
 	add_child(stage_rest)
 	# The shelf is looked through as gear is played; it lets go of the player
@@ -177,6 +193,10 @@ func _ready() -> void:
 	rig = CameraRig.new()
 	rig.target = player
 	add_child(rig)
+	# The player comes in facing the way the level says.
+	if facts.spawn_yaw != 0.0:
+		rig.yaw = facts.spawn_yaw
+		player.body.rotation.y = facts.spawn_yaw
 	studio.camera = rig.camera
 
 	add_child(hud)
@@ -203,7 +223,7 @@ func _process(_delta: float) -> void:
 		not picker.showing
 		and not hud.panel.visible
 		and not studio.contains(rig.camera.global_position)
-		and not (focused == laptop and laptop.daw)
+		and not (laptop != null and focused == laptop and laptop.daw)
 	)
 	# The list of songs over the game says its own keys.
 	if picker.showing:
@@ -303,7 +323,8 @@ func leave() -> void:
 
 
 func sit_down() -> void:
-	focus(station)
+	if station != null:
+		focus(station)
 
 
 func stand_up() -> void:
@@ -311,11 +332,13 @@ func stand_up() -> void:
 
 
 ## A keyboard of the stage that plays one part (`part`, its track), called
-## `called` by the tools, at its place on its side (`place`, a part of
-## `PartyRoom.RIGHT_PLACES`): its slot takes its part's cartridges, or any
-## synth part's for a second keyboard (`synth`). Played live: REC does
-## nothing on it.
+## `called` by the tools, at its place on its side (`place`: the level's
+## `gear` piece for that part and side; null if it has none): its slot takes
+## its part's cartridges, or any synth part's for a second keyboard
+## (`synth`). Played live: REC does nothing on it.
 func _keyboard(part: StringName, called: String, side: int, place: StringName) -> SynthKeyboard:
+	if not room.facts.has_place(place, side):
+		return null
 	var takes: Array[StringName] = []
 	if place == &"synth":
 		takes = [Cartridge.BASS, Cartridge.KEYS, Cartridge.LEAD]
@@ -324,15 +347,17 @@ func _keyboard(part: StringName, called: String, side: int, place: StringName) -
 
 
 ## A drum machine of the stage, playing a set of drum tracks (`of_set`), at
-## its place on its side; its slot pours into that set.
+## its place on its side (null if the level has none for it); its slot pours
+## into that set.
 func _drums(of_set: int, called: String, side: int, place: StringName) -> DrumMachine:
+	if not room.facts.has_place(place, side):
+		return null
 	return _on_stage(DrumMachine.new(null, of_set, true), called, side, place)
 
 
 func _on_stage(made: Instrument, called: String, side: int, place: StringName) -> Instrument:
 	made.gear_name = called
-	made.position = PartyRoom.place(place, side)
-	made.rotation.y = PartyRoom.INSTRUMENT_TURN
+	made.transform = room.facts.place(place, side)
 	made.set(&"live_only", true)
 	add_child(made)
 	made.set_meta(&"stage_side", side)

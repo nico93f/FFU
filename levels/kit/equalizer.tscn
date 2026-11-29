@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/equalizer.gd" id="1_u47yd"]
+
+[node name="Equalizer" type="Node3D" unique_id=687983162]
+script = ExtResource("1_u47yd")

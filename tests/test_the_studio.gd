@@ -297,7 +297,7 @@ func test_lift_off_is_the_party_s_the_studio_keeps_its_weight() -> void:
 		kind, Transform3D(Basis.IDENTITY, Vector3(-3.6, lift, 18.0))
 	)
 	var lobby: Thing = _sandbox.pool.take(
-		kind, Transform3D(Basis.IDENTITY, Vector3(PartyRoom.LOBBY.get_center().x, lift, -16.0))
+		kind, Transform3D(Basis.IDENTITY, Vector3(Playground.LOBBY.get_center().x, lift, -16.0))
 	)
 	var theirs: Thing = _sandbox.pool.take(
 		kind, Transform3D(Basis.IDENTITY, Vector3(0.5, lift, 7.2))
@@ -379,7 +379,7 @@ func test_from_the_door_to_the_studio_gear_and_the_sofa() -> void:
 	await _start()
 	for thing: Focusable in [_studio.keyboard, _studio.drums, _studio.sofa] as Array[Focusable]:
 		var name: String = thing.prompt().trim_prefix("E  ")
-		_player.global_position = PartyRoom.SPAWN_POSITION
+		_player.global_position = Playground.SPAWN_POSITION
 		_aim(0.0)
 		await _physics(5)
 		var arrived: bool = await _walk_to(IN)
@@ -401,7 +401,7 @@ func test_from_the_door_to_the_studio_gear_and_the_sofa() -> void:
 			check(ahead != Vector3.ZERO, "%s: (there is a camera)" % name)
 		else:
 			var out: Callable = func() -> bool:
-				return _in_picture(Vector3(0.0, 1.6, PartyRoom.HALL_END - 3.0))
+				return _in_picture(Vector3(0.0, 1.6, Playground.HALL_END - 3.0))
 			check(await _until(out), "%s: sitting, the party is in the picture" % name)
 			check(_player.seated, "%s: the player sits" % name)
 		_key(KEY_ESCAPE)
@@ -542,7 +542,7 @@ func _note_the_way(frames: int, left: float, start: float) -> void:
 	var eye: Vector3 = _main.rig.camera.global_position
 	var in_party: bool = PartyRoom.indoors(eye) and eye.y > 0.0
 	var in_doorway: bool = (
-		absf(eye.x) < Studio.DOOR_HALF and eye.z >= PartyRoom.HALL_END and eye.y < Studio.DOOR_TOP
+		absf(eye.x) < Studio.DOOR_HALF and eye.z >= Playground.HALL_END and eye.y < Studio.DOOR_TOP
 	)
 	var in_studio: bool = _studio.contains(eye) and eye.z > Studio.FRONT and eye.y > 0.0
 	if not (in_party or in_doorway or in_studio):

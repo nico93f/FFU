@@ -254,7 +254,7 @@ func test_play_and_wipe() -> void:
 
 func test_it_rests_while_nobody_looks_at_the_studio() -> void:
 	await _start(false)
-	_main.player.global_position = PartyRoom.SPAWN_POSITION + Vector3(0.0, 0.0, -6.0)
+	_main.player.global_position = Playground.SPAWN_POSITION + Vector3(0.0, 0.0, -6.0)
 	_main.rig.yaw = 0.0
 	_main.rig.snap()
 	var resting: Callable = func() -> bool: return _crank.process_mode == Node.PROCESS_MODE_DISABLED
