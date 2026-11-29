@@ -349,6 +349,50 @@ static func showing_off(style: DanceStyle, ranges: DanceRanges = null) -> DanceS
 	return star
 
 
+## A star's parade: every show-off move there is, one figure after another
+## (the user, 2026-11-29: "they should do all the dance moves, they should
+## move the best dancers in the world, not how they behave in the floor").
+## Its own first figure, then a figure for every arm move of the star's bag
+## in an order of its own, each with another groove and a head: `Dance`
+## goes through them on bar lines (`place_in`) in place of the star's four.
+## How hard it dances is still the music's: quiet when the music is, still
+## in the silence. The same guest parades the same way every time.
+static func parade_of(star: DanceStyle, ranges: DanceRanges = null) -> Array[Vector3i]:
+	if ranges == null:
+		ranges = DanceRanges.new()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = star.seed * 104729 + 1237
+	var grooves: Array[int] = _shuffled(rng, ranges.star_grooves, star.groove)
+	var arm_moves: Array[int] = _shuffled(rng, ranges.star_arm_moves, star.arms)
+	var parade: Array[Vector3i] = [star.figure(0)]
+	for index: int in arm_moves.size():
+		var groove_of: int = grooves[index % grooves.size()] if not grooves.is_empty() else 0
+		parade.append(Vector3i(groove_of, arm_moves[index], _pick(rng, ranges.star_head_moves)))
+	return parade
+
+
+## Where a star is in a parade of `count` figures at a place in the song:
+## the next one every `change_bars` bars, on the bar line.
+func place_in(beat: float, count: int) -> int:
+	var span: float = maxi(change_bars, 1) * DanceClock.BEATS_A_BAR
+	return posmod(floori(beat / span) + start(), maxi(count, 1))
+
+
+## Each different move of a bag once, but `without`, in an order of the
+## dice's.
+static func _shuffled(rng: RandomNumberGenerator, bag: Array, without: int) -> Array[int]:
+	var found: Array[int] = []
+	for move: int in bag:
+		if move != without and not found.has(move):
+			found.append(move)
+	for index: int in range(found.size() - 1, 0, -1):
+		var other: int = rng.randi_range(0, index)
+		var kept: int = found[index]
+		found[index] = found[other]
+		found[other] = kept
+	return found
+
+
 ## How a guest dances as a star that takes it easy up there (the user: "they
 ## always have the chance to dance pretty calm in the star spot too"): one
 ## figure of the calm moves (`DanceRanges.calm_grooves`...), plain, at half

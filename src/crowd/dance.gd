@@ -167,6 +167,9 @@ var _deep: float
 var _reach: float
 var _leap_time: float
 var _shiver: float
+## A star's parade (`DanceStyle.parade_of`), and the style it was made for.
+var _parade: Array[Vector3i] = []
+var _parade_of: DanceStyle = null
 ## What its skill makes of it: how much bigger, how much quicker a hit
 ## fades, and how far its hands get.
 var _big: float = 1.0
@@ -234,6 +237,13 @@ func apply(pose: CreaturePose, creature: Creature, delta: float) -> void:
 	var quickest: float = lerpf(CALM_QUICKEST, QUICKEST, clock.energy) * clock.beats_a_second
 	figure = style.figure_at(beat)
 	var moves: Vector3i = style.figure(figure)
+	# A star goes through every show-off move there is, not only its four.
+	if style.skill == DanceStyle.Skill.STAR:
+		if _parade_of != style:
+			_parade = DanceStyle.parade_of(style)
+			_parade_of = style
+		figure = style.place_in(beat, _parade.size())
+		moves = _parade[figure]
 
 	_over_pulls.fill(0.0)
 	if style.accent != DanceStyle.Accent.NONE:
