@@ -31,13 +31,13 @@ The studio's instruments stop fighting. The real instruments (the drum machine a
 9. The song's chords are what the easy machines write over: typed on the laptop, or played in on the Chord Bar with its REC. OWN (an easy machine's own chords) goes.
 10. Loops up to 8 bars, each track its own length.
 11. Sections can copy a track's loop or share it, both, with a UX that makes plain which is which.
-12. Cartridges stay with the real instruments, holding plain notes and the sound (as today).
+12. Cartridges go only into the real instruments, never the easy machines: a cartridge holds the notes and every knob (the sound, its preset), plugged in it is exactly what was saved, and an empty one saves anything (all as today). The user: "you can plug one, tweak it, put an empty one and save it and have a new one ... if you save a lead in a chord progression, it will be that chord progression always ... Maybe later we can add something to easily transpose that to a different key. But in the meantime, I think it's a good restriction." Since a synthesizer has no fixed role, any synth cartridge goes into any synthesizer (the lead's decision; the label bass, keys or lead stays for the shelf). A poured cartridge is still moved whole to the song's key, as today (its chords stay its own): the user, "Okay, keep it for now. We will retake this conversation later when the song making process is fun enough."
 
 ## Rules
 
 - Physical first: every control a real part pressed with the pointer and the fingers; the cable a real thing.
 - The notes in a real instrument are the truth; nothing rewrites them behind the player's back.
-- A song's automation is sound only; the world reacts to effects pressed live (iteration 14's rule).
+- How effects reach the world stays as it is (parked for the FX rework, on the user's word).
 - Every package keeps the songs already made playing as they do (the factory's songs, the shipped ones, the user's cartridges): songs whose tracks carry a following part (`"part"` in 25 factory files) play as their notes.
 - The guided recipes keep passing, rewritten where a step's instrument changed.
 - In-game text is plain; the user writes the voice.
@@ -53,6 +53,7 @@ In this order, one at a time.
 - [ ] The red button, LENGTH and REC act on the instrument's own track (iteration 14's package D, folded in).
 - [ ] Loops up to 8 bars, each track its own length (check what the engine and the song format need).
 - [ ] Every real instrument's screen names the section whose loop it writes into.
+- [ ] Any synth cartridge goes into any synthesizer's slot, in the studio and on the stage (decision 12).
 
 ### B. Easy machines write notes
 
