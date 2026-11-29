@@ -208,7 +208,7 @@ func test_gravity_reaches_the_player_and_the_things_and_comes_back() -> void:
 	near(_player.get_gravity().length(), usual * Gravity.LOW, 0.01, "the player is pulled less")
 	var low_fall: float = await _fall_speed()
 	near(low_fall / normal_fall, Gravity.LOW, 0.05, "and a falling thing falls as much slower")
-	check(_main.hud.prompt().contains("gravity: low"), "the hints say which it is")
+	eq(_main.god.says(&"gravity"), "Gravity: low  [G]", "the panel says which it is")
 
 	await _tap(Controls.GRAVITY_NEXT)
 	await _until(func() -> bool: return not Gravity.is_changing())

@@ -1,9 +1,30 @@
 class_name GuideFollower
 extends RefCounted
 ## Follows a guided recipe (`Guide`) on a song: which step the player is on,
-## what is done, what was left behind, and what just happened, worked out
-## from the song's changes and nothing else. It only reads the song; whoever
-## owns it calls `look` every frame with the song as it is.
+## what is done, and what just happened, worked out from the song's changes
+## and nothing else. It only reads the song (the one thing it writes, through
+## the song player, is the loop put back: `put_back`); whoever owns it calls
+## `look` every frame with the song as it is.
+##
+## A recipe is followed in one of two ways.
+##
+## **A strict recipe** (`Guide.strict`: both shipped ones; iteration 11,
+## package B) has two parts. *By the book:* the steps in a row. Each is done
+## when exactly what it asks is in the song and the song has been left alone
+## a moment (`GuideStep.settle`: a knob still being turned), by itself, with
+## no key; a later step whose check already holds is done at once, ahead of
+## its turn (`How.ALREADY`). Nothing is ever put aside or ticked for leaving
+## things alone: a change to something the step is not about, which gets no
+## step anywhere, is told once a step (`strayed`), and that is all. When the
+## last step lands the recipe turns (`turned`, `yours`): the song is kept as
+## it stands (`snapshot`). *Then it is the player's:* no steps; the recipe's
+## things to try (`Guide.tries`) are each ticked the first time they are done
+## (`tried`, `tried_marks`): something they watch changes, or whoever owns
+## the follower says so (`did`). `put_back` gives the song back as it was at
+## the turn, and ticks nothing by it. Nothing ends it.
+##
+## **A loose recipe** (package A's way, kept for a recipe that wants it) is
+## all that follows here: steps done in any order, taste steps, drifting.
 ##
 ## **Steps.** The step on the table (`current`) is the first one still open.
 ## A structure step is done the moment its facts hold, whichever instrument
@@ -54,9 +75,29 @@ signal moved_on(step: int)
 signal finished(own: bool)
 ## The song was replaced: every step is open again.
 signal started_over
+## A strict recipe (`Guide.strict`: by the book, then yours): its last step
+## landed. The loop is the book's, and from here on it is the player's.
+signal turned
+## A strict recipe, part 2: one of the things to try was done for the first
+## time (`Guide.tries`, by index).
+signal tried(index: int)
+## A strict recipe, part 1: something was changed that the step on the table
+## did not ask for. Once a step; nothing is undone or held against anybody.
+signal strayed(step: int)
+## A strict recipe, part 2: the loop was put back as the book wrote it.
+signal was_put_back
 
 enum How { NAILED, OWN_WAY, ALREADY, CAME_ROUND, TASTE, SAID_SO }
 enum Mark { OPEN, DONE, ASIDE }
+## Strict, the loop being put back: not, asked for (the call is being made),
+## on its way to its bar line, landed (the next change to the song is it).
+enum Back { NO, ASKED, ON_ITS_WAY, LANDED }
+
+## Strict: how long a putting back may be on its way before it is given up
+## on (two bars of the slowest song, and some), and how long after landing
+## its change to the song is still waited for.
+const BACK_PATIENCE: float = 12.0
+const BACK_SETTLE: float = 0.5
 
 ## Gestures elsewhere before it has drifted: with the step on the table
 ## partly done, and with it not begun.
@@ -86,6 +127,22 @@ var current: int = -1
 var at_gear: String = ""
 ## How many steps have been put aside since the start.
 var drifts: int = 0
+## Strict: whether the recipe has turned (every step done: part 2, "make it
+## yours"); which of its things to try have been done (a 1 each,
+## `Guide.tries`); and the loop as the book wrote it, taken at the turn.
+var yours: bool = false
+var tried_marks: PackedByteArray = PackedByteArray()
+var snapshot: GuideSnapshot = null
+
+## Strict: whether the one line about pressing something else has been said
+## on the step on the table.
+var _strayed: bool = false
+## Strict: the loop being put back: how far that is, its handover, when it
+## last moved on, and the handovers heard landing while it was asked for.
+var _back: Back = Back.NO
+var _back_id: int = -1
+var _back_at: float = 0.0
+var _landed_ids: PackedInt32Array = PackedInt32Array()
 
 var _song: Song = null
 var _revision: int = -1
@@ -129,17 +186,74 @@ func look(delta: float, song: Song, playing: bool, revision: int) -> void:
 		_song = song
 		_revision = revision
 		_playing = playing
-		_read(first)
-	_pass_time()
+		if guide.strict:
+			_read_book()
+		else:
+			_read(first)
+	if guide.strict:
+		_pass_time_book()
+	else:
+		_pass_time()
 
 
 ## The player says the taste step on the table is good as it is. Returns
-## whether there was one.
+## whether there was one. (A strict recipe has no such step: nothing there
+## waits for a key.)
 func agree() -> bool:
-	if current < 0 or not guide.steps[current].is_taste():
+	if guide.strict or current < 0 or not guide.steps[current].is_taste():
 		return false
 	_land_one(current, How.SAID_SO)
 	return true
+
+
+## Strict: leave the step on the table as it is and go on (a way out of a
+## step whose check cannot come true).
+func skip() -> void:
+	if guide.strict and current >= 0:
+		_land_one(current, How.SAID_SO)
+
+
+## Strict, part 2: one of the things to try that is not read from the song
+## (`Guide.Try.did`: "solo", "mute", "crank") was done.
+func did(what: String) -> void:
+	if not yours:
+		return
+	for index: int in guide.tries.size():
+		if guide.tries[index].did == what:
+			_tick(index)
+
+
+## Strict, part 2: put the song back as the book wrote it (as it was at the
+## turn), through its song player. The putting back is a change to the song
+## like any other, and lands on a bar line: nothing is ticked by it (whoever
+## owns the follower passes the song player's `handed_over` on to `handed`).
+## Returns whether there was anything to put back.
+func put_back(music: SongPlayer) -> bool:
+	if not yours or snapshot == null:
+		return false
+	_back = Back.ASKED
+	_back_id = snapshot.restore(music)
+	# Nothing on its way (it could not be handed over, or it landed at once).
+	if _back_id < 0 or _back_id in _landed_ids:
+		_back = Back.LANDED
+	else:
+		_back = Back.ON_ITS_WAY
+	_back_at = _clock
+	_landed_ids.clear()
+	was_put_back.emit()
+	return true
+
+
+## The song player heard a handover land (`SongPlayer.handed_over`).
+func handed(id: int) -> void:
+	if _back == Back.ASKED:
+		_landed_ids.append(id)
+	elif id == _back_id and id >= 0:
+		# (Also one given up on that lands late: asked for from the hall, with
+		# the studio's song at rest, it lands when the player is back.)
+		_back = Back.LANDED
+		_back_at = _clock
+		_back_id = -1
 
 
 func is_over() -> bool:
@@ -175,6 +289,11 @@ func _reset() -> void:
 	_song = null
 	_over = false
 	drifts = 0
+	yours = false
+	snapshot = null
+	tried_marks = PackedByteArray()
+	tried_marks.resize(guide.tries.size())
+	_back = Back.NO
 	current = -1
 	_come_up(0 if not guide.steps.is_empty() else -1)
 
@@ -314,7 +433,14 @@ func _move_on() -> void:
 		return
 	_come_up(next)
 	moved_on.emit(next)
-	if next < 0 and not _over:
+	if next >= 0 or _over or yours:
+		return
+	if guide.strict:
+		# The book's loop is built: it is kept as it stands, and it is theirs.
+		yours = true
+		snapshot = GuideSnapshot.new(_song) if _song != null else null
+		turned.emit()
+	else:
 		_over = true
 		finished.emit(marks.has(Mark.ASIDE))
 
@@ -326,3 +452,98 @@ func _come_up(step: int) -> void:
 	_stray_touched = PackedStringArray()
 	_tasted = false
 	_nudged = false
+	_strayed = false
+
+
+# --- a strict recipe: by the book, then yours ---
+
+
+## The song changed. Part 1: every open step's check is read (the one on the
+## table lands once the song has been left alone a moment, a later one at
+## once, as "already"); a change to something the step on the table is not
+## about is remarked on once. Nothing is put aside, nothing is undone.
+## Part 2: the things to try are ticked.
+func _read_book() -> void:
+	var now: Dictionary[String, int] = SongFacts.readings(_song)
+	var touched: PackedStringArray = PackedStringArray()
+	for reading: String in now:
+		if _before.has(reading) and _before[reading] != now[reading]:
+			touched.append(reading)
+	_before = now
+	if not touched.is_empty():
+		_changed_at = _clock
+	if yours:
+		# (Turned before any song was seen, every step skipped: the loop as
+		# built is the song as it is first seen.)
+		if snapshot == null:
+			snapshot = GuideSnapshot.new(_song)
+		_read_yours(touched)
+		return
+	if current < 0:
+		return
+	var gained: bool = false
+	var early: Array[int] = []
+	var how: Array[int] = []
+	for index: int in guide.steps.size():
+		if marks[index] == Mark.DONE:
+			continue
+		var reached: float = guide.steps[index].progress(_song, _playing)
+		# (Getting somewhere on a later step is not a wrong press either.)
+		gained = gained or reached > _progress[index] + GAIN
+		_progress[index] = reached
+		if reached >= 1.0 and index != current:
+			early.append(index)
+			how.append(How.ALREADY)
+	if not early.is_empty():
+		_land(early, how)
+	if touched.is_empty() or current < 0 or gained or not early.is_empty():
+		return
+	for reading: String in touched:
+		if reading in guide.steps[current].about():
+			return
+	if not _strayed and _clock - _shown_at >= DRIFT_GRACE:
+		_strayed = true
+		strayed.emit(current)
+
+
+func _pass_time_book() -> void:
+	# A putting back that never lands, or lands without changing anything,
+	# is not waited for for ever.
+	var waited: float = _clock - _back_at
+	if _back == Back.ON_ITS_WAY and waited >= BACK_PATIENCE:
+		_back = Back.NO
+	elif _back == Back.LANDED and waited >= BACK_SETTLE:
+		_back = Back.NO
+	if yours or current < 0:
+		return
+	var step: GuideStep = guide.steps[current]
+	if _progress[current] >= 1.0 and _clock - _changed_at >= step.settle:
+		_land_one(current, How.NAILED)
+	elif not _nudged and _clock - maxf(_changed_at, _shown_at) >= NUDGE_AFTER:
+		_nudged = true
+		stuck.emit(current)
+
+
+## Part 2: a thing to try is done the first time something it watches
+## changes. Not while the loop is being put back: what that changes is the
+## book's doing, not the player's.
+func _read_yours(touched: PackedStringArray) -> void:
+	if touched.is_empty() or _back != Back.NO:
+		# The change that follows the landing is the last of it.
+		if _back == Back.LANDED and not touched.is_empty():
+			_back = Back.NO
+		return
+	for index: int in guide.tries.size():
+		for reading: String in touched:
+			if reading in guide.tries[index].watch:
+				_tick(index)
+				break
+
+
+func _tick(index: int) -> void:
+	if tried_marks.size() != guide.tries.size():
+		tried_marks.resize(guide.tries.size())
+	if tried_marks[index] != 0:
+		return
+	tried_marks[index] = 1
+	tried.emit(index)

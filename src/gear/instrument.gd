@@ -111,6 +111,8 @@ var slot: GearSlot = null
 var write_button: GearButton = null
 ## Its CHORD PROGRESSION parts, if it has any (`GearProgression.attach`).
 var progressions: Array[GearProgression] = []
+## Its MUTE and SOLO pair, beside the red button (`GearMix`), if it has one.
+var mix: GearMix = null
 ## Where the player stands while focused, and where they are put on leaving,
 ## in the instrument's space.
 var stand_at: Vector3 = Vector3(0.0, 0.0, 0.8)
@@ -169,6 +171,8 @@ func add_part(part: GearPart, onto: Node3D, at: Vector3) -> GearPart:
 		wipe = part
 		# A song that came from anywhere else leaves nothing to ask about.
 		music.song_loaded.connect(wipe.disarm)
+		# Every instrument with a red button has MUTE and SOLO beside it.
+		mix = GearMix.attach(self, wipe, onto)
 	return part
 
 
@@ -338,7 +342,8 @@ func press(pressed: GearPart, double_click: bool = false) -> void:
 	if knob == null:
 		var on_strip: Callable = func(strip: GearProgression) -> bool:
 			return strip.press(pressed, shift)
-		if not progressions.any(on_strip):
+		var on_mix: bool = mix != null and mix.press(pressed)
+		if not on_mix and not progressions.any(on_strip):
 			_press(pressed)
 	elif double_click and knob.dial != null:
 		knob.dial.reset()

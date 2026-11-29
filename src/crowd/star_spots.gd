@@ -64,7 +64,7 @@ static var CATCH_ABOVE: float = 2.6
 ## across, or below it) is no longer one.
 static var FALLEN_OFF: float = 0.35
 ## How likely a new star takes it easy up there instead of showing off.
-static var CALM_CHANCE: float = 0.2
+static var CALM_CHANCE: float = 0.0
 ## How far a star steps aside on its spot.
 static var STAR_ELBOW: float = 0.2
 ## Bumped off by a new star: how fast it leaves (across, away from the

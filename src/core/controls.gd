@@ -79,10 +79,12 @@ const SWITCH_SIDES: StringName = &"switch_sides"
 ## Anywhere (on foot, seated, at any instrument): the list of songs over the
 ## game, to load one into the party (`SongPicker`).
 const SONG_LIST: StringName = &"song_list"
-## Anywhere: a guided recipe put away and brought back, and "sounds good" to
-## its sidekick (a taste step is fine as it is; or read on). See `Guides`.
+## Anywhere: a guided recipe put away and brought back (F3), reading on past
+## what its sidekick is saying (F2: it never moves a recipe on), and its loop
+## put back as built once the last step is done (F4). See `Guides`.
 const GUIDE_AWAY: StringName = &"guide_away"
 const GUIDE_OK: StringName = &"guide_ok"
+const GUIDE_BACK: StringName = &"guide_back"
 ## On foot, the sandbox too: another random guest, and the held effect and
 ## the master filter closing, each for as long as its key is held, from
 ## anywhere in the room.
@@ -97,6 +99,8 @@ const LIGHTS_UP: StringName = &"lights_up"
 ## Anywhere: everything drawn over the picture (the hints, the boxes, the
 ## frame rate) hidden, and shown again (`Hud`).
 const HIDE_UI: StringName = &"hide_ui"
+## On foot: the god mode panel, opened and closed (`GodMode`).
+const GOD_MODE: StringName = &"god_mode"
 const FX_ON_FOOT: StringName = &"fx_on_foot"
 const FILTER_ON_FOOT: StringName = &"filter_on_foot"
 ## The laptop's whole-song effects, held: the number keys, then 0 and minus,
@@ -209,6 +213,7 @@ func _enter_tree() -> void:
 	# everything drawn over the picture, the sidekick's box with it.)
 	_bind(GUIDE_OK, [KEY_F2])
 	_bind(GUIDE_AWAY, [KEY_F3])
+	_bind(GUIDE_BACK, [KEY_F4])
 	# Y beside T: a guest beside a thing. Q and Z are under the left hand on
 	# WASD; at the gear they are other things (the panel's track, the
 	# keyboard's chords and octave, the drum machine's roll), and on foot
@@ -226,6 +231,9 @@ func _enter_tree() -> void:
 	# A function key: no instrument, name being typed or note uses one, so it
 	# works on foot and at any gear.
 	_bind(HIDE_UI, [KEY_F1])
+	# Tab, beside WASD: on foot nothing else has it. At an instrument it is
+	# the instrument's (its view, the next track), and the panel stays shut.
+	_bind(GOD_MODE, [KEY_TAB])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 	# The number row holds the laptop's effects: at the laptop, and on foot,

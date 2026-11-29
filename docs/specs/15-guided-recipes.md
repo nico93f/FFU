@@ -44,6 +44,8 @@ On how a recipe starts (a book taken from a shelf):
 6. **Every step says why**, in a line, in plain words for somebody who knows no theory. The words are the product: short, friendly, a little funny, never a lecture.
 7. **The instruments are left as they are.** The guide reads the song and points at things; it changes no instrument's behaviour.
 
+Package B (the user's playtests of 2026-11-29) changed four of these for the recipes that ship: 3 and 4 (a recipe's steps are now done in a row and exactly as the book asks, with nothing locked; taste comes after the loop is built, as a list of things to try), 8 (no reactions to drifting: a press that is not the step's is said once, plainly, and nothing is put aside) and 6 (the words are plain instructions and facts for now; the user writes the real ones). Rule 2 holds more than before: nothing but the song moves a recipe on. See "B" below and "As built by package B".
+
 ## Packages
 
 ### A. The prototype: a house loop in the studio
@@ -57,6 +59,55 @@ On how a recipe starts (a book taken from a shelf):
 - [x] Proof it can be finished: the house recipe played through from start to end with real presses on the instruments, in a test and in a clip; the loop it leaves rendered and looked at.
 
 Not in it: the sidekick as a character; taking the finished loop to the stage (the user thinking aloud: plug the whole loop in, or keep carrying cartridges one by one; an idea, `docs/vision.md`); recording presses and the character making a song by itself (the draft's R1 and R2); rewards, scoring, the party meter.
+
+### B. By the book, then yours (after the user's first playtest, 2026-11-29)
+
+Built in four quick passes at the desk, the user playing each. What they said at each turn, and what came of it, in order. "As built by package B", at the end of this file, is what stands.
+
+**1. Package A played.** The user got lost at the bass:
+
+> "When I opened the bass instrument. I forgot what i was doing and start pression 1 2 3 2 1 4 etc and listening and the tutorial moved on to the next step assuming it was a taste call and not i just wast pu shing buttons, and know i was not sure what was the right groove for house, and the tutorial was already talking about Chord Bar."
+
+> "The fix seems obvious to me: When the tutorial suggested something you need to do exactly that, you can't push any other button or turn any other know, everything is greyed and blocked, once you did what you need to do according to the tutorial it forces you to hear 1 or 2 bars of that and then release you and you are free to mess with the instrument in whenever why you want, if it's a small change the sidekick could go like "huh that's itneresting, that might work just fine, music is all about trying new things" , and if you do something completely different it goes like "oh okay, you want to make your own stuff huh, you are ruled by rules I like it", things like that you know? reactions depending what the player does"
+
+Earlier in the same playtest, on the chords written at the laptop before anything played them: "i press `Y` but nothing plays ... I can't hear the chords" (the lead reordered the recipe: the keys first, then the progression, then "try other roads"); and an idea: "we could add something like a `S` and `M` button to all instrument as a general rule and we cna say something like, "Solo the instrument to really hear what's doing", or "Mute the instrument to hear how it's the song without it"".
+
+And, the same playtest, at the Lug again:
+
+> "I started messing with the LUG knob to make the bass rubber or growl etc and it feels like it understand all those changes like taste in the chords and oither instruments and the tutorial keep progressing in steps but i was just at the lug messing with the bass sound. We need a better loop of, do this, okay now tune it if you like it, or mess around whatever, okay exploration done now to the next step or isntrument you know"
+
+(The cause, in package A's follower: every turn of a knob was a "stray" for the step on the table, two strays put that step aside and brought up the next, and it went on step after step; a taste step counted a change left alone for three seconds as done.)
+
+**2. Three beats a step, tried and dropped.** The first pass built the user's fix as said: "do it" (only the parts the step asks for work, everything else dimmed and dead), "hear it" (held to listen for two bars), "it is yours" (free, two reactions by how far the song went from what the step wrote, F2 for the next step, F4 to put the step back). The user played it:
+
+> "hmm I don't really like the new tutorial, it doesn't feel good or fun to use, the F2 to continue thing is awful but in general my idea too, the blocking grey stuff idk..."
+
+> "or maybe the tutorial should be respected more, build the initial loop and leave it running exactly as the book said, and then encourage the player to give it taste, add stuff, remove, try different sounds, etc.."
+
+So the lock, the dimming, the forced listening and the key to go on are gone, and a recipe has two parts: **by the book** (every step in a row, flowing by itself, each done only when exactly what the book asked is in the song; a press that is not the step's changes nothing in the recipe), then a turn, then **make it yours** (no steps: a list of things to try, any order, none required).
+
+**3. Plain words.** On every line the sidekick said:
+
+> "let's make the text much much simpler, it has this awful AI generic writing style, I prefer a very basic just instruction text, and in a next stage I'll go one by one and give my take and my humour, and my jokes ... I can just give you a text file like, the tutorial should be exactly as this"
+
+So every line is a plain instruction or a plain fact, with no voice, no jokes and no praise variants; the user writes the real lines later, from a text file of each recipe's words (`tools/guide_text.py`).
+
+**4. But keep the facts.**
+
+> "yea we should keep facts and cool things like that that you know way more than me, also I can retrofit facts into jokes or story telling, so add all those music theory facts, we can later conver them to FACTS and the player if interested can go and read the actual music theory behind that"
+
+So every step's why is one true, concrete fact, and every step and every thing to try carries a longer note of the theory behind it (`more`), kept as data and not shown yet.
+
+**MUTE and SOLO**, the user's idea from the first playtest, confirmed the same day ("yes add the S and M buttons too"), were built beside the first pass and stayed as built.
+
+- [x] **By the book:** the steps in a row, each done by itself when exactly what the book asked is in the song (OFFBEAT, not any bass; these four pads, not any kick), with no lock, no dimming, no key to go on and no timer; nothing is ever put aside; a press that is not the step's is said once a step ("Not this step.") and undoes nothing.
+- [x] **The turn:** when the last step lands the loop stands as the book wrote it, and the sidekick says so.
+- [x] **Make it yours:** a list of things to try in the box, each ticked the first time it is done, with its fact; the loop can be put back as built (F4); nothing ends it but putting the sidekick away.
+- [x] Every line plain, a fact a step, a longer note of theory kept as data; a recipe's words out as a text file and back.
+- [x] The house recipe and the boom bap one rewritten for it, and both played from the first step to the last with real presses.
+- [x] MUTE and SOLO on every instrument, the same pair everywhere: in the studio the part the instrument plays, on the stage its strip. Two of the things to try.
+
+Not in it: the sidekick's real lines (the user's, from the text files); the facts shown anywhere in the game (the `more` notes are data only); a recipe that ends, or a second loop built on the first.
 
 ## As built by package A
 
@@ -291,3 +342,189 @@ Today the stand is the studio's, at a constant in the studio's own space, so it 
 ### What nobody has verified
 
 Nobody has played it by hand or heard it. Seen only in stills, a clip's frames and tests: whether the box reads well in motion (the typing, the pulse, the burst), whether the lines are funny or grating the tenth time, whether two strays is the right moment to speak, whether 3 s is the right pause for a taste step, whether the rings are easy to see over lit pads, and whether the book's moment feels like opening a book. The loop was judged by numbers and a spectrogram: whether it sounds like house is the user's to say. The steps at the keyboard were not looked at with a recipe step that points there (none does yet).
+
+## As built by package B
+
+Where this differs from "As built by package A" above, this is what stands. Package A's way of following (steps in any order, taste steps, drifting) is still in the code for a recipe that wants it (`"strict": false`); neither shipped recipe does.
+
+### In short
+
+A recipe has two parts. **By the book:** the sidekick asks for one thing, the player does exactly that, the game sees it at once, says so in a plain line and asks the next thing; and so on to the last step, with no key pressed and nothing locked. A step is done only when exactly what the book asked is in the song, so the loop that stands at the end is the book's. Pressing something else changes nothing in the recipe: the step stays on the table, the rings stay on what is asked, and once a step the box says "Not this step.". **Then the turn:** "The loop is built. Now change anything you like." **Then it is the player's:** the box becomes a short list of things to try (swing, the bass's sound, the chord's colour, other chords, a drum hit, the Crank's shape, SOLO, MUTE), each ticked the first time it is done and answered with one fact. F4 puts the loop back as it was built. Nothing ends it but putting the sidekick away. Every instrument has a MUTE and a SOLO button beside its red one.
+
+### What was added, changed and taken out
+
+| Class | What |
+|---|---|
+| `Guide` | `strict`, and `tries`: the things to try (`Guide.Try`: `id`, `label`, `fact`, `more`, `watch` or `did`, `at`) |
+| `GuideStep` | `settle`, `more`. The pointer's `keys` and the three beats' fields are gone |
+| `SongFacts` | five exact facts, and the reading `colour:<track>` |
+| `GuideFollower` | the strict way of following: `yours`, `tried_marks`, `snapshot`, `turned`, `tried`, `strayed`, `was_put_back`, `did`, `put_back`, `handed`, `skip` |
+| `GuideSnapshot` | new: the song as it stood at the turn, and putting it back |
+| `GuideTalk`, `GuideLines` | the turn, a thing tried, "Not this step.", the list; every usual line plain |
+| `GuideVoice`, `SidekickVoice`, `SidekickBox` | `offer` (the list), `show_list`, `listed`, `right_edge` |
+| `Guides` | F4, the gear's deeds (`_watch_gear`), the god mode panel's entries, `--guide-part=2` |
+| `GearMix` (`src/gear/`) | new: the MUTE and SOLO pair. `Instrument.mix` |
+
+Taken out with the three beats: the lock (`GearLock`, the gate in `Instrument`), the dim sheet (`GuideDim`), the listening count, the two reactions and their measure of "how far".
+
+### The format: what B added
+
+Still format 1. A recipe:
+
+| Field | What it is |
+|---|---|
+| `strict` | `true`: by the book, then yours (below). Left out or `false`: package A's way. |
+| `tries` | A strict recipe's things to try once its loop is built, in the order they are listed. |
+| `lines.hold_on` | Said once a step when something is changed that the step is not about. |
+| `lines.turn` | Said when the last step lands: every line of it, in order. |
+| `lines.yours` | The line over the list of things to try (shown on foot). |
+| `lines.put_back` | Said when the loop is put back as built. |
+
+A step:
+
+| Field | What it is |
+|---|---|
+| `settle` | Seconds the song has to be left alone, with the step's facts holding, before it is done: 0.3 if left out (a knob still being turned); 0.8 for the Crank, which writes a beat at a time while its key is held. |
+| `more` | The theory behind the step at more length: three to six plain sentences. Data only: not shown in the game yet. |
+
+A thing to try:
+
+| Field | What it is |
+|---|---|
+| `id`, `label` | Its name in the recipe; the few words the list shows (34 letters: a column of the box). |
+| `fact` | One plain fact, said the first time it is done (130 letters: two rows). |
+| `more` | The theory at more length, as a step's. |
+| `watch` | Readings of the song: one of them changing is it (`swing`, `sound:bass`, `colour:keys`, `chords`, `notes:kick`...). |
+| `did` | Or something the studio's gear says: `solo` or `mute` (an instrument's pair going on), `crank` (the Crank's SHAPE or RATE moved). One of `watch` and `did`. |
+| `at` | The gear it is done at, if not anywhere: at an instrument the list shows only what can be done there. |
+
+`Guide.problems` knows all of it (a thing to try with neither `watch` nor `did`, an unknown deed, gear the studio has not, things to try in a recipe that is not strict).
+
+### The exact facts
+
+| Fact | Arguments | It holds when |
+|---|---|---|
+| `note_at` | `tracks`, `steps` | on each of those steps of the pattern (0 to 63: 31 is pad 16 of bar 2), one of the tracks has a note |
+| `chords_are` | `chords` | the chords are exactly these degrees |
+| `groove_is` | `track`, `groove` | the track plays that groove of the Lug's (`LugGrooves.which`: HOLD, BOUNCE, WALK, OFFBEAT) |
+| `rhythm_is` | `track`, `rhythm` | the track's part has its hits where that rhythm of the Chord Bar's has them (HOLD, PULSE, STABS, LAZY TWO, ROLL) |
+| `patch_is` | `track`, `patch` | the track has the sound of that name |
+
+The older facts are as loose or as exact as their arguments: the shipped steps name one track where package A named two (a clap, not "a clap or a snare") and the tempo they mean (120 to 128, the range the step's fact gives). A rhythm is where the hits fall, whoever wrote them: the Chord Bar's STABS and the Lug's OFFBEAT are on the same steps, and `rhythm_is` says so.
+
+The reading `colour:<track>` is the colour of the chords a track's part plays (`ChordPart.colour`), 0 for a track that follows none: another rhythm or other chords do not move it.
+
+### Following a strict recipe
+
+- **By the book.** The step on the table is the first one open. Every open step is read each time the song changes. The one on the table is done once its facts hold and the song has been left alone for its `settle` (said as `nailed`); a later one whose facts hold is done at once, ahead of its turn (`already`: "Bass: already done."). Done stays done. Nothing is put aside, and no timer, key or stray ever moves a step: a knob turned twenty times at the Lug while another step is open leaves every step where it was.
+- **A press that is not the step's.** A change to the song that touches nothing the step on the table is about and gets no step anywhere is told once a step (`strayed`, the line `hold_on`), not in the first second and a half after the step came up. Fumbling on the step's own row, or getting somewhere on a later step, is not it. Nothing is undone: what was pressed stays in the song, and so is part of the loop as built.
+- **The turn.** When no step is open the recipe turns (`turned`, `yours`): the song is kept as it stands (`snapshot`, a copy), the lines of `turn` are said, and the list comes up. It does not end (`is_over()` stays false, `finished` is never told).
+- **Yours.** A thing to try is ticked the first time one of its readings changes, or its deed is done (`Guides._watch_gear` tells the follower: `did`). Each once. A new song in the studio starts the recipe over from its first step, the list with it.
+- **Back as built** (`put_back`, F4): the key and the chords at once, every track of the first set (notes, the part it follows, sound, length) with the tempo and the swing by one handover on the next bar line (at once while the loop is stopped). The parts that followed the chords follow them again. This is the one place the guide writes the song, and it goes through the song player. Nothing is ticked by it: from the asking until the handover has landed and its change has been read, changes tick nothing (`Guides` passes `handed_over` on: `handed`).
+- **Skipping** (`skip`): the step on the table left as it is, the next one up. For a step whose check cannot come true; not shown in the box.
+
+### The conversation
+
+| Moment | When | Words (usual) |
+|---|---|---|
+| `nailed` | a step done: the step's own line | "Done." |
+| `already` | a later step done ahead of its turn | "{step}: already done." |
+| `hold_on` | once a step: something else was changed | "Not this step." |
+| `turn` | the last step landed | "The loop is built. Now change anything you like." |
+| a thing tried | its `fact`; of several in a row only the last still waits | |
+| `put_back` | F4 | "The loop is back as built." |
+| `nudge` | 45 s of nothing on a step, once | "The rings show where to press." |
+
+A line stays as long as package A's did, then the next instruction follows by itself. F2 reads on past a line being said and does nothing else.
+
+### The box
+
+- **A step:** as package A's (the title row, the instruction, the fact, the rings), with "F3  put away" or where to go in the small print.
+- **The list:** the title "MAKE IT YOURS" with how many are done ("2/8"), "F4  back as built", and the things to try, a small ring each that fills green when done. On foot all of them in two columns under the line "Things to try, in any order:". **At an instrument only what can be done there** (a thing's `at`), with no line over it: two rows at most, so the box is no higher than a step's, which was placed to cover nothing the hands are on. At the drum machine: swing, a drum hit, SOLO, MUTE; at the laptop: other chords.
+- **Beside the god mode panel:** on foot, with the panel up at the right, the box keeps to the left of it (`SidekickBox.right_edge`).
+
+### MUTE and SOLO (`GearMix`)
+
+Two small buttons beside every instrument's red button, lit while on, pressed with the pointer (no key is free on every instrument). `Instrument.add_part` makes the pair when the red button is put on, so an instrument needs no line of its own; the studio's laptop, which plays no part, has none. Where the pair goes from the red button is `GearMix.places_for`: one over the other at its right (the drum machines, the Chord Bar), at its left (the Crank, the Lug), side by side over it (the Bop Pot, whose wing is narrow), and past the KNOBS pager on the keyboards (the only free spot near it).
+
+- **In the studio** they mute and solo, in the studio's own song (`SongPlayer.set_mute`, `set_solo`), the part the instrument plays: the Lug the bass, the Chord Bar the keys, the Crank the lead, the keyboard the track it is on, the drum machine and the Bop Pot the eight drums as one (their pairs show the same). A drum machine's own M and S for one voice are another thing: one drum let back in and the instrument is no longer muted.
+- **On the stage** they are the instrument's strip (`Music.set_stage_mute`, `set_stage_solo`), so the laptop's DAW and the buttons say the same and each can undo the other. The song's own mutes are not touched.
+
+### Controls
+
+| Key or action | Where | What |
+|---|---|---|
+| F2 (`guide_ok`) | anywhere | read on past what the sidekick is saying. Nothing else: it never moves a recipe on. |
+| F3 (`guide_away`) | anywhere | the sidekick away; again: back, where it was |
+| F4 (`guide_back`) | anywhere, once the loop is built | the loop back as built |
+| Shift+F2 | anywhere | skip the step on the table (hidden) |
+| the god mode panel, MUSIC, "Guided recipe" | on foot | `guide.recipe` (follow one by name, or none), `guide.away`, `guide.skip`, `guide.back` |
+| `--guide=house-loop --guide-part=2` | command line | start at the turn, every step skipped, the song empty: for looking at the list |
+
+### The two recipes
+
+**House loop** (`guides/house-loop.json`), eleven steps: play; KICK pads 1, 5, 9, 13; the tempo to about 124 (120 to 128); CLAP pads 5 and 13; OPEN HAT pads 3, 7, 11, 15; LENGTH then BAR 2; BAR 2 and CLAP pad 16; the Chord Bar's STAB and LAZY TWO; the laptop's TOP FOUR (i, VI, iv, VII in minor); the Lug's OFFBEAT; the Crank with REC for a lap of the chords. Eight things to try: swing, the Lug's big knob, the chord's colour, other chords (U I O P), a drum hit added or removed, the Crank's SHAPE or RATE, SOLO an instrument, MUTE an instrument. Played through by `tests/test_the_house_guide.gd` it leaves the same loop as package A's: four bars at 124 in C minor.
+
+**Boom bap beat** (`guides/boom-bap-beat.json`, its book now "Boom Bap in Four Steps"): the tempo to about 90 (85 to 95); KICK pads 1 and 11; SNARE pads 5 and 13; HAT on every second pad. Four things to try: swing, a drum hit, SOLO, MUTE.
+
+### The words, and where each lives
+
+Every line is plain: an instruction ("KICK row (bottom): pads 1, 5, 9, 13."), one fact ("A kick on every beat is called four on the floor."), what is now there ("Kick on every beat."). The user writes the real ones.
+
+In `guides/<recipe>.json`: `lines.hello`, `lines.hold_on`, `lines.turn`, `lines.yours`, `lines.put_back`; a step's `title`, `say` (68 letters), `why` (84), `nailed`, `nudge`, `more`; a thing to try's `label` (34), `fact` (130), `more`. The usual words for a moment a recipe has no line for: `GuideLines.DEFAULTS` in `src/guide/guide_lines.gd`. Three strings in code: `SidekickVoice.YOURS_TITLE`, `KEYS_YOURS`, `KEYS_STEP`.
+
+**`tools/guide_text.py dump house-loop`** writes `guides/house-loop.txt`: the recipe's lines, then a block a step (`title`, `say`, `why`, `done`, `hint`, `more`) and a block a thing to try (`label`, `fact`, `more`). **`tools/guide_text.py load house-loop`** reads it back into the JSON: a line left empty stays as it was, a dash takes a line away, ` | ` between words makes several lines. It writes words only (no step can be added or moved there) and stops, changing nothing, at a heading or a label it does not know. Both recipes' text files are in the repository beside them.
+
+### The facts in the words
+
+Checked against this game's code and corrected where needed:
+
+- **LENGTH, then BAR 2:** a pattern made longer whose new stretch is empty is filled by repeating what it had (`BarPager`, `SongPlayer.set_track_length` with `repeat`): bar 2 is a copy of bar 1, as the step says.
+- **The Lug's OFFBEAT** plays the root of the bar's chord on steps 3, 7, 11 and 15 of 16 (`LugGrooves.HITS`), each two steps long: every off-beat, between the kicks on 1, 5, 9, 13. The step's words say exactly that now.
+- **Swing** in the engine delays every second sixteenth (`engine.rs`, `swing_delay`: odd steps), by up to a third of a step at full swing, "the last triplet of the pair". The words said "often given as a percentage, where 50% means no swing", which is another convention than this game's knob (0% is even): changed to what the knob does.
+- **TOP FOUR** is degrees 0, 5, 3, 6 in minor (`ChordBook`): i, VI, iv, VII.
+
+Not verified by anything but general knowledge (music theory and history, written with "usually" and "often" where it is a convention): house's tempo range and that it grew out of disco; that four on the floor is the basic rhythm of disco, house and techno; hip hop "usually slower", drum and bass "usually around 160 to 180"; boom bap "associated with East Coast hip hop of the late 1980s and the 1990s", "usually around 85 to 95 BPM", its name imitating kick and snare; the backbeat "in most rock, pop, funk and dance music"; the open hat on the off-beat as "one of the most recognisable sounds of house"; chord stabs "often" in house; roman numerals for chords; minor keys "common in house" and "usually heard as darker"; sidechain compression as the other common tool for kick and bass; arpeggiators; timbre, oscillators and filters; seventh and ninth chords "common in jazz, soul and deep house"; syncopation; fills; solo and mute in arranging. And one thing about this game's gear that was not checked: that the Chord Bar's LAZY TWO leaves the space the keys' step speaks of (its hits were not read).
+
+### Decisions the user might overturn
+
+- **A later step done early ticks itself**, said as "{step}: already done." (the lead left it to this package: it did not look confusing in the tests; nobody has tried it by hand).
+- **"Not this step." once a step**, and not for a change that gets somewhere on a later step.
+- **What was pressed off-recipe stays in the song**, so it is part of the loop as built.
+- **A thing tried is answered with its one fact** (the lead allowed "Tried." or nothing). An empty `fact` says nothing.
+- **At an instrument the list shows only what is done there.** The other ways to keep the box off the instruments were a smaller list of everything or moving the box.
+- **SOLO and MUTE in the list mean the new pair**, not the drum machine's M and S for one voice; and the Crank's item ticks when SHAPE or RATE moves, before anything is cranked.
+- **The tempo step takes 120 to 128**, the range its fact gives (122 to 126 was a few pixels of the knob's travel).
+- **A strict recipe never ends**: opened again it is where it was, list and ticks. A new song in the studio (the laptop's red button, twice) starts it over.
+- **Package A's loose way is kept** in the code, unused by the shipped recipes.
+- **`"strict"`** still names the mode in the file, though it locks nothing.
+- **The pair's places**, and that the keyboards' is not right beside the red button.
+- **F4 puts the whole song back**, not only what was changed last.
+- **F4 from outside the studio** lands when the studio's song is heard again (it rests while the player is out in the hall).
+
+### Tests
+
+- `tests/test_the_house_guide.gd`: the book taken and opened, the eleven steps with real presses in order with no "Not this step." and no key, the turn, each of the eight things ticking for what its label says and for nothing else, F4 twice (in between: it ticks nothing; at the end: the bass, the keys and the lead still follow the chords, proved by changing a chord); a knob turned twenty times at the Lug, then grooves 1, 2, 3, 2, 1 and 4, moving no step; the recipe left, picked up, started over.
+- `tests/test_the_sidekick.gd`: the books; a step done as asked; the user's three kicks and snares (said once, nothing put aside, nothing undone); the boom bap recipe from its book to its list, the drum machine's own M and S not counting, F4, F3; the box's place and the list's contents and height at each of the seven instruments; the marker; F2 a dozen times moving nothing; the god mode panel (the box clear of it, F2, F3, F4 with it up, its four entries); the silent party's tempo; the shady club.
+- `tests/test_guide_follower.gd`: the shipped files (clean, strict, the budgets of every line and label, a fact and a note for every step and thing); the strict way on songs in code (landing after the settle, a longer settle, nothing put aside, the one stray a step, a later step early, the turn, the ticks, a new song, skipping); the conversation; package A's loose way as before.
+- `tests/test_song_facts.gd`: the five exact facts and the colour reading. `tests/test_mute_and_solo.gd`: the pair on every instrument (in the picture, under the pointer, by the red button), the studio's parts, the stage's strips and the DAW. `tests/test_guide_text.gd`: the script run for real on copies of both recipes: out and back unchanged, words changed in the text ending up in the recipe, a wrong text changing nothing.
+
+### The clip
+
+`.shots/clips/guided-house.mp4` (70 s; its command is in `src/guide/CLAUDE.md`, its presses `dev/guide_clip.input`): the house recipe at the drum machine from "press play" through the eleven steps, each landing by itself with its line, the instruments changed between steps as E in front of each would; the turn at the Crank; then the Crank's shape, the Lug's knob, SOLO on and off, the swing, and F4 at the drum machine.
+
+### Edits outside the package's territory
+
+- `src/gear/instrument.gd`: the variable `mix`, one line where the red button is put on and two where a press is handed on. `src/gear/gear_mix.gd` is new. No instrument's own file was touched.
+- `src/core/controls.gd`: one action, `guide_back` (F4).
+- `tools/guide_text.py` (new), and a line in `tools/CLAUDE.md`; `dev/guide_clip.input` rewritten.
+- Nothing in `src/god/`, `src/main.gd`, `src/ui/` or `src/props/`: the god mode panel's entries are the guide's own (`Guides.god_entries`), and the box finds the panel through the game (`Guides._panel_edge`). The panel's own list of sections (`GodMode.CONTENTS`) does not name "Guided recipe", so it comes last on the MUSIC page.
+- The instructions: `src/guide/CLAUDE.md` rewritten; `src/gear/CLAUDE.md` (the pair: what exists, layout, a gotcha); `src/core/`, `tools/` and `dev/` a line each.
+
+### What it costs
+
+`tools/shot.sh --frames 900 res://dev/guide_cost.tscn`, as package A measured it (the house recipe open at the drum machine, the loop running, the song changed six times a second), on a machine shared with other agents: following and talking 0.12 ms a frame (0.06 before; the same machine was not as loaded then, and by the book only the exact facts are new there), finding where to point 0.06 ms, drawing the box 0.11 ms: about 0.3 ms in all, as before. Reading the song once, all eleven steps' facts and every reading, 0.24 ms, in a frame in which the song changed; the dearest frame of following seen was 0.56 ms. Once the loop is built the studio's seven instruments are asked each frame whether their MUTE or SOLO is on and the Crank where its levers stand (`Guides._watch_gear`): not measured apart, a few hundredths of a millisecond by its size. The pair itself is two buttons an instrument, lit once a frame.
+
+### What nobody has verified
+
+Nobody has played this form of it by hand. The user played the three beats and package A; the two parts, the plain words, the list and the pair's final places were seen only in tests, stills and a clip's frames. Whether the flow feels right at the speed of a hand (a step's line stays about two seconds before the next instruction), whether "Not this step." helps or nags, whether the list at an instrument is missed when it shows three things of eight, whether the pair is found at a glance on the keyboards and the Bop Pot, and whether every fact reads true to somebody who knows the music: the user's to say.

@@ -2362,8 +2362,10 @@ func _push_step(track: int, at_step: int) -> void:
 
 func _now() -> float:
 	if _in_movie:
-		# A fixed time a frame (`--fixed-fps`), with the audio mixed in step.
-		return Engine.get_process_frames() * get_process_delta_time()
+		# A fixed time a frame (`--fixed-fps`), with the audio mixed in step:
+		# the frame's own length, whatever the world's speed is (the god mode's
+		# toy, `Engine.time_scale`, which the audio does not follow).
+		return Engine.get_process_frames() * get_process_delta_time() / Engine.time_scale
 	return Time.get_ticks_usec() / 1000000.0
 
 

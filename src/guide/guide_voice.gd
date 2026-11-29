@@ -34,6 +34,13 @@ func brief(_step: GuideStep, _number: int, _total: int) -> void:
 	pass
 
 
+## A strict recipe's loop is built and it is the player's: no step, a list
+## of things to try (`tries`), with the ones done so far (`done`, a 1 each)
+## under a line (`say`).
+func offer(_say: String, _tries: Array[Guide.Try], _done: PackedByteArray) -> void:
+	pass
+
+
 ## How the recipe stands: every step's mark (`GuideFollower.Mark`), which one
 ## is on the table (-1: none) and how far along it is, 0 to 1.
 func show_marks(_marks: PackedInt32Array, _current: int, _progress: float) -> void:

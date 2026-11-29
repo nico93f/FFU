@@ -28,3 +28,4 @@ Loaded when you work under `tests/`, after the root `CLAUDE.md`, whose Gotchas h
 - Raw engine state in a test comes from a `GrooveboxStream` of its own (`get_state()` has one owner, `Music`): `src/music/CLAUDE.md`.
 - Whether a part is in the picture (`_in_picture` in `gear_case.gd`): `src/gear/CLAUDE.md`.
 - A test that follows a guided recipe waits for a step's mark or the sidekick's line, never frames, and waits a frame before it loads the party's song: `src/guide/CLAUDE.md`.
+- What the sandbox's keys do is said by the god mode panel's entries, not the hint line (`main.god.says(&"gravity")`); an entry is pressed from a test with `main.god.press(id)` and `set_value(id, value)`, or with real events at `main.god.panel.capture_point("god/" + id)` (`tests/test_god_mode.gd`): `src/god/CLAUDE.md`.

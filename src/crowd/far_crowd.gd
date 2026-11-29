@@ -116,6 +116,8 @@ var _dyn: PackedFloat32Array = PackedFloat32Array()
 var _dyn_dirty: bool = false
 var _clock: PackedFloat32Array = PackedFloat32Array()
 var _push: float = 0.0
+## How many times the dance is run this frame (see `_tick`).
+var _dances: int = 1
 var _showing: bool = true
 
 
@@ -331,7 +333,11 @@ func _process(delta: float) -> void:
 ## has it.
 func _tick(delta: float) -> void:
 	var clock: DanceClock = DanceClock.now()
-	_clock[2] = delta
+	# The clock's step, which is the frame's unless the god mode holds the
+	# bodies on a few frames (`DanceClock.hold`): then nothing while the beat
+	# is held, and what was missed, in a few steps, as it moves on.
+	_clock[2] = clock.pose_step if clock.hold > 0.0 else delta
+	_dances = clock.pose_steps if clock.hold > 0.0 else 1
 	_clock[3] = clock.beat
 	_clock[4] = clock.beats_a_second
 	_clock[5] = clock.seconds
@@ -433,10 +439,14 @@ func _run() -> void:
 	_rd.compute_list_bind_uniform_set(list, _uniforms, 0)
 	_clock[0] = 0.0
 	_clock[1] = places
-	var bytes_alien: PackedByteArray = _clock.to_byte_array()
-	_rd.compute_list_set_push_constant(list, bytes_alien, bytes_alien.size())
-	_rd.compute_list_dispatch(list, ceili(places / float(GROUP)), 1, 1)
-	_rd.compute_list_add_barrier(list)
+	# Once, but for the god mode's held poses catching up (`_dances`).
+	for dance: int in _dances:
+		var bytes_alien: PackedByteArray = _clock.to_byte_array()
+		_rd.compute_list_set_push_constant(list, bytes_alien, bytes_alien.size())
+		_rd.compute_list_dispatch(list, ceili(places / float(GROUP)), 1, 1)
+		_rd.compute_list_add_barrier(list)
+		# A kick's push is given once.
+		_clock[9] = 0.0
 	_clock[0] = 1.0
 	_clock[1] = _part_count
 	var bytes_part: PackedByteArray = _clock.to_byte_array()

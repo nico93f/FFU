@@ -354,7 +354,7 @@ var star_accents: Array[DanceStyle.Accent] = [
 	DanceStyle.Accent.STRETCH,
 	DanceStyle.Accent.CLAPS,
 ]
-var star_change: Array[int] = [1, 1, 2]
+var star_change: Array[int] = [1, 1, 1]
 var star_accent_bars: Array[int] = [1, 2, 2]
 ## A star dances its groove, arms, head and accent no smaller than this,
 ## and keeps at least this much of its dance while its part is quiet.
