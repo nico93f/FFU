@@ -1,15 +1,17 @@
 class_name GuideTalk
 extends RefCounted
 ## The conversation of a guided recipe: it hears what the follower found
-## (`GuideFollower`: a step done, and how; the player drifting; a long
-## silence) and decides what the sidekick says about it, in what order and
-## for how long, choosing each line from the recipe's own or the usual ones
-## (`GuideLines`) so that it does not say the same thing twice in a row. It
-## hands the lines, and the step on the table, to a `GuideVoice`.
+## (`GuideFollower`: a step done, and how; a press that was not the step's; a
+## strict recipe's turn, a thing tried, the loop put back; a loose one's
+## drifting; a long silence) and decides what the sidekick says about it, in
+## what order and for how long, choosing each line from the recipe's own or
+## the usual ones (`GuideLines`) so that it does not say the same thing twice
+## in a row. It hands the lines, and the step on the table (or, once a strict
+## recipe has turned, its list of things to try), to a `GuideVoice`.
 ##
 ## A line about what happened is said first; the step on the table follows
 ## when it has been read (`READ_BASE`, `READ_PER_LETTER`), or at once when
-## the player asks (`skip`). Lines wait in a short queue: praise that has
+## the player asks (`skip`). Lines wait in a short queue: a "done" that has
 ## been overtaken by the next thing is dropped rather than read out late.
 ##
 ## Whoever owns it calls `advance` every frame.
@@ -67,6 +69,10 @@ func _init(of: Guide, follows: GuideFollower, through: GuideVoice) -> void:
 	follower.moved_on.connect(_on_moved_on)
 	follower.finished.connect(_on_finished)
 	follower.started_over.connect(_on_started_over)
+	follower.turned.connect(_on_turned)
+	follower.tried.connect(_on_tried)
+	follower.strayed.connect(_on_strayed)
+	follower.was_put_back.connect(_on_was_put_back)
 
 
 # --- for whoever owns it ---
@@ -104,6 +110,11 @@ func advance(delta: float) -> void:
 		_saying = null
 	if not _waiting.is_empty():
 		_start(_waiting.pop_front())
+	elif _brief_due and follower.yours:
+		# A strict recipe, its loop built: the list of things to try.
+		_brief_due = false
+		var over: PackedStringArray = GuideLines.of(guide, "yours")
+		voice.offer(over[0] if not over.is_empty() else "", guide.tries, follower.tried_marks)
 	elif _brief_due and follower.current >= 0:
 		_brief_due = false
 		voice.brief(guide.steps[follower.current], follower.current + 1, guide.steps.size())
@@ -128,6 +139,38 @@ func is_done() -> bool:
 
 
 # --- what the follower found ---
+
+
+## A strict recipe's last step landed: the turn. Every line of it is said,
+## in order, and then the list of things to try comes up.
+func _on_turned() -> void:
+	for line: String in GuideLines.of(guide, "turn"):
+		_waiting.append(Line.new("turn", line, GuideVoice.BYE))
+	_brief_due = true
+
+
+## One of the things to try was done: its fact is said, if it has one, and
+## the list shows it ticked.
+func _on_tried(index: int) -> void:
+	var fact: String = guide.tries[index].fact
+	_brief_due = true
+	if fact.is_empty():
+		return
+	# Several done in a row: only the last one's fact is still waited for (the
+	# list shows the others ticked), so the sidekick never runs behind.
+	for at: int in range(_waiting.size() - 1, -1, -1):
+		if _waiting[at].kind == "tried":
+			_waiting.remove_at(at)
+	_waiting.append(Line.new("tried", fact, GuideVoice.PRAISE))
+
+
+## Something was pressed that the step on the table did not ask for.
+func _on_strayed(step: int) -> void:
+	_say("hold_on", GuideVoice.HINT, guide.steps[step])
+
+
+func _on_was_put_back() -> void:
+	_say("put_back", GuideVoice.PLAIN)
 
 
 func _on_landed(steps: PackedInt32Array, how: PackedInt32Array) -> void:

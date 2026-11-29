@@ -1,0 +1,60 @@
+# Boom bap beat
+# Edit the words after the colons. Then: tools/guide_text.py load boom-bap-beat
+
+hello: Boom bap beat. 4 steps.
+hold_on: Not this step.
+turn: The beat is built. Now change anything you like.
+yours: Things to try, in any order:
+put_back: The beat is back as built.
+
+[step slow]
+title: Tempo
+say: Go to the drum machine. TEMPO knob (top right): about 90.
+why: Boom bap is usually around 90 beats a minute.
+done: Tempo set.
+hint: 
+more: Tempo is how fast the beats go, counted in beats per minute (BPM). Boom bap is a style of hip hop drums, usually played at around 85 to 95 BPM: slow enough to nod to. Its name imitates its sound: 'boom' for the kick drum, 'bap' for the snare. It is associated with East Coast hip hop of the late 1980s and the 1990s.
+
+[step boom]
+title: Kick
+say: KICK row (bottom): pads 1 and 11.
+why: The second kick falls between beats: that is syncopation.
+done: Kick on beat 1 and between beats 3 and 4.
+hint: 
+more: Pad 1 is beat 1. Pad 11 is halfway between beat 3 and beat 4. A hit placed between the beats instead of on them is called syncopation. It pushes against the steady pulse and makes the rhythm feel less square. Boom bap kick patterns are usually syncopated, unlike the kick on every beat of house.
+
+[step bap]
+title: Snare
+say: SNARE row (second from the bottom): pads 5 and 13.
+why: A snare on beats 2 and 4 is called the backbeat.
+done: Snare on beats 2 and 4.
+hint: 
+more: The backbeat is an accent on beats 2 and 4 of the bar, usually played by a snare drum or a clap. Pads 5 and 13 are the first steps of beats 2 and 4. The backbeat is in most rock, pop, funk and hip hop. In boom bap the snare is loud and dry, and is the 'bap' of the name.
+
+[step hats]
+title: Hats
+say: HAT row: pads 1, 3, 5, 7, 9, 11, 13, 15.
+why: A hat on every second step: eighth notes.
+done: Hats on eighth notes.
+hint: 
+more: A bar has 16 steps, called sixteenth notes. Every second step is an eighth note: two for each beat. A closed hi-hat on steady eighth notes keeps time between the kick and the snare, so the gaps in the kick pattern are still felt against a regular pulse.
+
+[try swing]
+label: Swing: SWING knob, beside TEMPO
+fact: Swing delays every second sixteenth note.
+more: Swing moves every second sixteenth note a little later. The steps stop being evenly spaced: long, short, long, short. A small amount makes a pattern feel looser and less mechanical; a large amount gives a shuffle. On this drum machine the knob goes from 0% (even) to 100%, where the second note of each pair is a third of a step late: a triplet feel. Boom bap beats are often swung.
+
+[try hits]
+label: Drums: add a hit, or remove one
+fact: Small changes in the drum pattern change the groove.
+more: Where the hits fall between the main beats gives a drum pattern its character. Hits on the beat are steady; hits between the beats, called syncopation, push against the pulse. Removing hits matters as much as adding them: space is part of the rhythm.
+
+[try solo]
+label: SOLO the drum machine
+fact: SOLO: only this instrument plays.
+more: Solo silences everything except the chosen part. It is used to hear exactly what one part is doing, which is hard in a full mix.
+
+[try mute]
+label: MUTE the drum machine
+fact: MUTE: this instrument is silent, the rest plays on.
+more: Mute silences one part and leaves the rest playing. Arrangements are often built this way: the same loop with parts muted and brought back in over time.

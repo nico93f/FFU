@@ -68,7 +68,7 @@ For the user only:
   - `core/` — `Controls` (input actions), `Shapes`, `Layers`, and the autoloads `Gravity` and `Liftoff` (the low-gravity moment).
 - `dev/` — dev-only code inside the engine: the screenshot and input autoload, the test runner, `Playground` (the playground's measures, for tests and tools), and scenes for looking at things (`rave.tscn`, `lineup.tscn`, `things.tscn`, `chords.tscn`, `level_sketch.tscn`).
 - `levels/` — the game's own levels, as data (`playground.json`, the default; `shady_club.json`; `starter.json`, what a new level of the user's begins as), written the kit's way (`tools/level.sh tidy`), and `levels/kit/`, the shelf: a scene for each kind of piece (`tools/level.sh kit`). `my_levels/` — the user's own levels, a scene and its data each: theirs, never edited by an agent. See `docs/level-kit.md`.
-- `guides/` — the guided recipes, a file each, plain data written by hand: a new file is a new recipe and a new book on the stand in the studio (`src/guide/CLAUDE.md`).
+- `guides/` — the guided recipes, a file each, plain data written by hand: a new file is a new recipe and a new book on the stand in the studio (`src/guide/CLAUDE.md`). Beside each, its words alone as a text file (`house-loop.txt`), which the user writes and `tools/guide_text.py load` reads back into the recipe.
 - `tests/` — `test_*.gd` scripts extending `TestCase`; `tests/data/` holds song files that the game's tests and the engine's read.
 - `tools/` — shell entry points. `tools/audition/` is the listening page (plain HTML, CSS and JS, no build), served by `tools/audition.py`.
 - `auditions/` — invisible to Godot: proposals for the user to listen to and rate, a folder a batch, and `feedback.json`, the user's verdicts.

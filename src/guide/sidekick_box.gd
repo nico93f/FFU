@@ -37,6 +37,9 @@ const SAY_SIZE: int = 16
 const WHY_SIZE: int = 13
 const SMALL_SIZE: int = 11
 const LINE_GAP: float = 4.0
+## A row of the list of things to try: two of them are no higher than a
+## step's two rows, so the list covers no more of an instrument than a step.
+const LIST_ROW: float = 17.0
 ## The colours of the lettering.
 const SAY_COLOR: Color = Color(1.0, 1.0, 1.0, 0.96)
 const WHY_COLOR: Color = Color(0.72, 0.84, 0.9, 0.86)
@@ -69,6 +72,15 @@ var place: Place = Place.BOTTOM:
 		if where != place:
 			place = where
 			_wrap_text()
+## How far to the right the screen is the box's to use, on foot: something
+## else stands beyond it (the god mode panel, at the right of the screen).
+## `INF`: all of it.
+var right_edge: float = INF:
+	set(edge):
+		if edge != right_edge:
+			right_edge = edge
+			_wrap_text()
+			queue_redraw()
 ## What drawing it took the last time, in millionths of a second, smoothed
 ## (the script's side of it), and how often it has been drawn: for measuring.
 var cost_usec: float = 0.0
@@ -104,6 +116,9 @@ var _burst: float = 0.0
 var _face_mark: StringName = &""
 var _rings: PackedVector2Array = PackedVector2Array()
 var _numbered: bool = false
+## Things to try, listed under the line, and which of them have been done.
+var _list: PackedStringArray = PackedStringArray()
+var _list_done: PackedByteArray = PackedByteArray()
 
 
 func _init() -> void:
@@ -154,6 +169,7 @@ func show_line(text: String, mood: StringName) -> void:
 	_title = ""
 	_say = text
 	_why = ""
+	_list = PackedStringArray()
 	_keys = "F2  next"
 	_set_mood(mood)
 	_face_mark = mood
@@ -164,14 +180,38 @@ func show_line(text: String, mood: StringName) -> void:
 
 ## The step on the table: its title, what to do, why, and what the small
 ## print says about the keys.
-func show_brief(title: String, say: String, why: String, keys: String) -> void:
+func show_brief(
+	title: String, say: String, why: String, keys: String, mood: StringName = &"plain"
+) -> void:
 	_title = title
 	_say = say
 	_why = why
+	_list = PackedStringArray()
 	_keys = keys
-	_set_mood(&"plain")
-	_face_mark = &""
+	_set_mood(mood)
+	_face_mark = &"" if mood == &"plain" else mood
+	if mood == &"praise":
+		_burst = BURST
 	_begin()
+
+
+## A list of things to try under a line, each with a mark that fills once it
+## has been done (`done`, a 1 for each that has). Given again with the same
+## line, only the marks change: the line is not typed out again.
+func show_list(
+	title: String, say: String, items: PackedStringArray, done: PackedByteArray, keys: String
+) -> void:
+	var again: bool = say == _say and title == _title and not _list.is_empty()
+	_title = title
+	_say = say
+	_why = ""
+	_list = items
+	_list_done = done
+	_keys = keys
+	_set_mood(&"own")
+	_face_mark = &""
+	if not again:
+		_begin()
 
 
 ## Change what the small print says about the keys (or, in their place,
@@ -210,6 +250,16 @@ func says() -> String:
 	return "\n".join(PackedStringArray([_title, _say, _why, _keys]))
 
 
+## The list of things to try as it is shown now (for tests): a row each, a
+## done one with "x " in front.
+func listed() -> PackedStringArray:
+	var rows: PackedStringArray = PackedStringArray()
+	for index: int in _list.size():
+		var done: bool = index < _list_done.size() and _list_done[index] != 0
+		rows.append(("x " if done else "") + _list[index])
+	return rows
+
+
 ## The points of the screen that are ringed now.
 func rings() -> PackedVector2Array:
 	return _rings
@@ -218,7 +268,8 @@ func rings() -> PackedVector2Array:
 ## Where the plate is on the screen.
 func plate() -> Rect2:
 	var narrow: bool = place == Place.LEFT
-	var wide: float = minf(NARROW if narrow else WIDE, size.x - MARGIN * 2.0)
+	var room: float = _room()
+	var wide: float = minf(NARROW if narrow else WIDE, room - MARGIN * 2.0)
 	var rows: float = _rows_height()
 	var high: float = PAD * 2.0 + SMALL_SIZE + 6.0 + rows
 	if narrow:
@@ -232,10 +283,16 @@ func plate() -> Rect2:
 			return Rect2(size.x - wide - MARGIN, UNDER_HINTS, wide, high)
 		Place.LEFT:
 			return Rect2(MARGIN, UNDER_HINTS + 6.0, wide, high)
-	return Rect2((size.x - wide) / 2.0, size.y - high - MARGIN - 6.0, wide, high)
+	return Rect2((room - wide) / 2.0, size.y - high - MARGIN - 6.0, wide, high)
 
 
 # --- inside ---
+
+
+## How much of the screen's width is the box's: all of it, or on foot up to
+## what stands at the right (`right_edge`).
+func _room() -> float:
+	return minf(size.x, right_edge) if place == Place.BOTTOM else size.x
 
 
 func _set_mood(mood: StringName) -> void:
@@ -256,7 +313,7 @@ func _notification(what: int) -> void:
 func _text_width() -> float:
 	if place == Place.LEFT:
 		return NARROW - PAD * 2.0
-	return minf(WIDE, size.x - MARGIN * 2.0) - PAD * 3.0 - FACE * 2.0
+	return minf(WIDE, _room() - MARGIN * 2.0) - PAD * 3.0 - FACE * 2.0
 
 
 func _wrap_text() -> void:
@@ -269,7 +326,14 @@ func _rows_height() -> float:
 	var high: float = _say_rows.size() * (SAY_SIZE + LINE_GAP)
 	if not _why_rows.is_empty():
 		high += 2.0 + _why_rows.size() * (WHY_SIZE + LINE_GAP)
+	if not _list.is_empty():
+		high += 4.0 + ceili(_list.size() / float(_list_columns())) * LIST_ROW
 	return high
+
+
+## The list stands in two columns, or one where the box is narrow.
+func _list_columns() -> int:
+	return 1 if place == Place.LEFT else 2
 
 
 ## Words put into rows no wider than `wide`, so that a line being typed out
@@ -352,7 +416,7 @@ func _small(text: String, at: Vector2, color: Color, room: float) -> void:
 
 ## The keys are dim, but the one that answers the sidekick is in its colour.
 func _keys_color(tint: Color, alpha: float) -> Color:
-	if _keys.begins_with("F2  sounds good") or _keys.begins_with("AT "):
+	if not _keys.begins_with("F3"):
 		return Color(tint, 0.95 * alpha)
 	return Color(DIM, DIM.a * alpha)
 
@@ -548,6 +612,33 @@ func _draw_rows(from: Vector2, alpha: float) -> void:
 			Color(WHY_COLOR, WHY_COLOR.a * alpha)
 		)
 		y += LINE_GAP
+	if _list.is_empty():
+		return
+	# The list: a mark and a few words each, done ones green and dimmed.
+	y += 4.0
+	var columns: int = _list_columns()
+	var column: float = _text_width() / columns
+	for index: int in _list.size():
+		var at: Vector2 = Vector2(
+			from.x + (index % columns) * column,
+			y + floori(index / float(columns)) * LIST_ROW + WHY_SIZE
+		)
+		var done: bool = index < _list_done.size() and _list_done[index] != 0
+		var dot: Vector2 = at + Vector2(MARK, -MARK - 0.5)
+		if done:
+			draw_circle(dot, MARK, Color(DONE_COLOR, 0.95 * alpha))
+		else:
+			draw_arc(dot, MARK - 0.5, 0.0, TAU, 16, Color(1.0, 1.0, 1.0, 0.6 * alpha), 1.5, true)
+		var ink: Color = Color(DONE_COLOR, 0.6 * alpha) if done else Color(SAY_COLOR, 0.92 * alpha)
+		draw_string(
+			font,
+			at + Vector2(MARK * 2.0 + 7.0, 0.0),
+			_list[index],
+			HORIZONTAL_ALIGNMENT_LEFT,
+			column - MARK * 2.0 - 12.0,
+			WHY_SIZE,
+			ink
+		)
 
 
 ## A ring that breathes over each part to press, and its number if they go

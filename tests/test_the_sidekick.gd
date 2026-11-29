@@ -1,19 +1,13 @@
-extends GearCase
+extends GuideCase
 ## The sidekick in the real game: its books on the stand, taken and opened
-## with the real actions; what it says when the player does just as asked,
-## drifts off (the user's own example: three kicks, then a snare), or gets
-## there another way (the Bop Pot instead of the grid), with real presses on
-## the instruments; where its box sits, what it points at; the silent
+## with the real actions; what it says when a step is done as asked and when
+## something else is pressed (once, and nothing is put aside: the user's own
+## example, three kicks and then snares); the boom bap recipe from its book
+## to its turn and its list of things to try, with F4; where its box sits
+## and what the list shows at each instrument; what it points at; the silent
 ## party's tempo; and all of it in another place (the shady club).
 
-const CROWD_SEED: int = 3
 const CLUB: String = "res://levels/shady_club.json"
-const PATIENCE: float = 8.0
-
-var _studio: Studio
-var _music: SongPlayer
-var _guides: Guides
-var _player: Player
 
 
 func test_a_book_for_every_recipe_stands_on_the_stand() -> void:
@@ -56,15 +50,10 @@ func test_a_book_is_taken_opened_closed_and_put_back() -> void:
 	check(await _wait_for(func() -> bool: return book.is_home() and book.visible), "it flies home")
 	check(not books.is_opening(), "and the moment is over")
 	var hello: Callable = func() -> bool: return _guides.voice.box.says().contains("Boom bap")
-	check(await _wait_for(hello), "the sidekick says hello in the box")
+	check(await _wait_for(hello), "the sidekick says which recipe it is, in the box")
 	# One step of it, so that there is something to keep.
 	_music.set_param("tempo", 90.0)
-	check(
-		await _wait_for(
-			func() -> bool: return _guides.follower.marks[0] == GuideFollower.Mark.DONE
-		),
-		"a step done"
-	)
+	check(await _done("slow"), "a step done")
 	# Opened again while it is followed: closed.
 	await _take(book)
 	var closes: Callable = func() -> bool: return _main.hud.prompt().contains("E  close the book")
@@ -112,7 +101,7 @@ func test_a_book_dropped_lies_there_until_everything_is_put_back() -> void:
 	check(_guides.books.held() == null, "and out of them")
 
 
-func test_done_just_as_asked_it_praises_and_goes_on() -> void:
+func test_done_just_as_asked_it_says_so_and_goes_on_by_itself() -> void:
 	await _start()
 	_guides.start("house-loop")
 	await _go(_studio.drums)
@@ -120,11 +109,12 @@ func test_done_just_as_asked_it_praises_and_goes_on() -> void:
 	eq(box.place, SidekickBox.Place.TOP_RIGHT, "at the drum machine the box is over its slot")
 	check(_plate_in_picture(box), "all of it in the picture")
 	_key(KEY_SPACE)
-	check(await _said("nailed"), "SPACE: praise")
+	check(await _said("nailed"), "SPACE: it says the step is done")
 	check(await _briefed("kick"), "then the kicks are on the table")
 	check(box.says().contains("FOUR ON THE FLOOR"), "the box says which step")
-	check(box.says().contains("pads 1, 5, 9 and 13"), "what to do")
-	check(box.says().contains("heartbeat"), "and why")
+	check(box.says().contains("pads 1, 5, 9, 13"), "what to do")
+	check(box.says().contains("four on the floor"), "and one plain fact")
+	check(not box.says().contains("F2"), "and names no key to go on with")
 	# The rings are on the pads that still want a kick.
 	eq(await _rings(), 4, "four pads ringed")
 	await _pad(0, 0)
@@ -133,13 +123,17 @@ func test_done_just_as_asked_it_praises_and_goes_on() -> void:
 	near(_guides.follower.progress(1), 0.5, 0.001, "half way")
 	await _pad(0, 8)
 	await _pad(0, 12)
-	check(await _said("nailed"), "four on the floor: praise")
-	check(_last().text in _guides.guide.steps[1].nailed, "in the step's own words")
-	check(await _briefed("tempo"), "and the next idea")
+	check(await _done("kick"), "four on the floor: done by itself")
+	var done: Callable = func() -> bool:
+		return _guides.talk.said.back().text in _guides.guide.steps[1].nailed
+	check(await _wait_for(done), "and said in the step's own plain words")
+	# The next instruction follows without a key.
+	var next: Callable = func() -> bool: return box.says().contains("TEMPO")
+	check(await _wait_for(next), "then the next instruction, by itself")
 	eq(await _rings(), 1, "the TEMPO knob ringed")
 
 
-func test_the_users_drift_three_kicks_then_a_snare() -> void:
+func test_the_users_example_three_kicks_then_snares_puts_nothing_aside() -> void:
 	await _start()
 	_guides.start("house-loop")
 	await _go(_studio.drums)
@@ -147,62 +141,147 @@ func test_the_users_drift_three_kicks_then_a_snare() -> void:
 	check(await _briefed("kick"), "the kicks are on the table")
 	for pad: int in [0, 4, 8]:
 		await _pad(0, pad)
-	# (A person takes longer than the moment in which nothing counts.)
+	# (A person takes longer than the moment in which nothing is remarked on.)
 	await wall_seconds(GuideFollower.DRIFT_GRACE + 0.3)
 	await _pad(1, 4)
-	await _frames(4)
-	eq(
-		_guides.follower.marks[1],
-		GuideFollower.Mark.OPEN,
-		"one snare: the kicks are still asked for"
-	)
-	for line: GuideTalk.Line in _guides.talk.said:
-		check(line.kind != "drifted", "and nothing is said about it")
+	check(await _said("hold_on"), "a snare with a kick missing: not this step")
+	eq(_guides.talk.said.back().text, "Not this step.", "said plainly")
 	await _pad(1, 12)
-	check(await _said("drifted"), "a second snare: the sidekick notices")
+	await _pad(1, 6)
+	await wall_seconds(1.0)
+	eq(_count_said("hold_on"), 1, "more snares: said once, and no more")
+	var kick: int = _guides.guide.index_of("kick")
+	eq(_guides.follower.marks[kick], GuideFollower.Mark.OPEN, "the kicks are still asked for")
+	eq(_guides.follower.current, kick, "and still on the table")
+	eq(_guides.follower.count(GuideFollower.Mark.ASIDE), 0, "nothing is put aside")
 	eq(
-		_last().text,
-		"Okay, I guess you want to make your own version. That's cool. That's what music is about.",
-		"in the user's words"
+		_guides.follower.marks[_guides.guide.index_of("clap")],
+		GuideFollower.Mark.OPEN,
+		"and a snare is not the clap the book asks for"
 	)
-	eq(_guides.follower.marks[1], GuideFollower.Mark.ASIDE, "the kicks are put aside, not failed")
-	var box_says: Callable = func() -> bool: return _guides.voice.box.says().contains("own version")
-	check(await _wait_for(box_says), "the box says it")
-	check(
-		_guides.follower.marks[3] == GuideFollower.Mark.DONE, "the backbeat counts: a snare will do"
-	)
-	check(await _briefed("tempo"), "and it goes along: the next idea is offered")
-	# The fourth kick, later, is enjoyed.
+	check(_music.song.track(&"snare").has_note(4), "nothing was undone: the snares are there")
+	check(await _briefed("kick"), "the box asks for the kicks again")
+	eq(await _rings(), 1, "with the last pad ringed")
 	await _pad(0, 12)
-	check(await _said("came_round"), "four on the floor after all: it notices")
-	check(_last().text.contains("Four on the floor"), "by name")
-	eq(_guides.follower.marks[1], GuideFollower.Mark.DONE, "and the step is done")
+	check(await _done("kick"), "the fourth kick: done")
+	for line: GuideTalk.Line in _guides.talk.said:
+		check(not line.kind in ["drifted", "drifted_again", "came_round"], "no such line")
 
 
-func test_another_way_there_the_bop_pot_instead_of_the_grid() -> void:
+func test_the_boom_bap_recipe_to_its_turn_and_its_list() -> void:
+	await _start()
+	await _open_the_book("boom-bap-beat")
+	var follower: GuideFollower = _guides.follower
+	var box: SidekickBox = _guides.voice.box
+	await _build_the_boom_bap_beat()
+	check(follower.yours, "four steps, and the beat is built")
+	eq(_count_said("hold_on"), 0, "done as asked, nobody is told otherwise")
+	check(await _said("turn"), "the sidekick says so")
+	check(await _listed(), "and the box becomes the list")
+	eq(box.listed().size(), 4, "four things to try")
+	check(box.says().contains("0/4"), "none done")
+	check(box.says().contains("F4"), "and the key that puts the beat back")
+	check(_plate_in_picture(box), "all of it in the picture")
+	var built: Song = _music.song.copy()
+	# The drum machine's own M and S for one voice are not the instrument's.
+	_click("mute:0")
+	_click("solo:1")
+	await wall_seconds(0.4)
+	eq(_ticks(), 0, "a voice muted and one soloed: neither item")
+	_click("mute:0")
+	_click("solo:1")
+	# The pair is.
+	_click(GearMix.SOLO_ID)
+	check(await _tried("solo"), "SOLO on the drum machine")
+	check("x SOLO the drum machine" in box.listed() or await _ticked_in_box("SOLO"), "ticked")
+	_click(GearMix.SOLO_ID)
+	_wheel("swing", 4)
+	check(await _tried("swing"), "the SWING knob")
+	eq(_ticks(), 2, "two done")
+	check(await _wait_for(func() -> bool: return box.says().contains("2/4")), "and counted")
+	# F4: back as built, and that ticks nothing.
+	check(_music.song.swing > 0.0, "the beat swings now")
+	_key(KEY_F4)
+	check(await _said("put_back"), "F4: it says the beat is back")
+	check(
+		await _wait_for(func() -> bool: return _music.song.swing == built.swing),
+		"and it is: no swing"
+	)
+	await wall_seconds(1.0)
+	eq(_ticks(), 2, "the putting back ticks nothing")
+	check(follower.yours and _guides.is_following(), "and ends nothing")
+	# What is tried after it counts as before.
+	await _pad(4, 5)
+	check(await _tried("hits"), "an open hat added: its item")
+	_click(GearMix.MUTE_ID)
+	check(await _tried("mute"), "MUTE on the drum machine")
+	_click(GearMix.MUTE_ID)
+	eq(_ticks(), 4, "all four")
+	# F3 puts it away; it comes back as it was.
+	_key(KEY_F3)
+	await _frames(2)
+	check(not _guides.is_following(), "F3: put away")
+	_key(KEY_F3)
+	await _frames(3)
+	check(_guides.follower.yours, "F3 again: still theirs")
+	eq(_ticks(), 4, "with what was tried")
+
+
+func test_where_the_box_sits_and_what_the_list_shows_at_each_instrument() -> void:
 	await _start()
 	_guides.start("house-loop")
-	await _go(_studio.pot)
-	eq(_guides.voice.box.place, SidekickBox.Place.TOP, "at the pot the box is under the hints")
-	_click("style:1")
-	await _frames(3)
-	_key(KEY_1)
-	check(await _said("several"), "HOUSE at BUSY 1: several steps at once, and it says so")
-	for id: String in ["kick", "tempo", "clap", "hats", "two_bars"]:
-		eq(
-			_guides.follower.marks[_guides.guide.index_of(id)],
-			GuideFollower.Mark.DONE,
-			"%s came true by the pot" % id
+	var box: SidekickBox = _guides.voice.box
+	var places: Dictionary[String, SidekickBox.Place] = {
+		"drums": SidekickBox.Place.TOP_RIGHT,
+		"pot": SidekickBox.Place.TOP,
+		"lug": SidekickBox.Place.TOP,
+		"chord_bar": SidekickBox.Place.TOP,
+		"crank": SidekickBox.Place.TOP,
+		"keyboard": SidekickBox.Place.TOP,
+		"laptop": SidekickBox.Place.LEFT,
+	}
+	# A step on the table: how high the box is at each instrument.
+	var high: Dictionary[String, float] = {}
+	for gear: String in places:
+		await _go(_guides.gear_called(gear) as Instrument)
+		await _frames(2)
+		eq(box.place, places[gear], "at the %s the box is where it covers nothing" % gear)
+		check(_plate_in_picture(box), "in the picture")
+		check(await _briefed("play"), "the step is shown")
+		high[gear] = box.plate().size.y
+	check(box.plate().end.x < 300.0, "at the laptop, clear of its screen")
+	_main.leave()
+	await _frames(2)
+	eq(box.place, SidekickBox.Place.BOTTOM, "on foot the box is at the bottom")
+	# The loop built (its steps skipped): the list.
+	while _guides.follower.current >= 0:
+		_guides.follower.skip()
+	check(await _listed(), "the list of things to try")
+	eq(box.listed().size(), 8, "on foot, all eight")
+	check(box.says().contains("Things to try"), "under its line")
+	check(_plate_in_picture(box), "in the picture")
+	for gear: String in places:
+		await _go(_guides.gear_called(gear) as Instrument)
+		check(await _listed(), "the list at the %s" % gear)
+		await _frames(2)
+		var shown: PackedStringArray = box.listed()
+		var there: PackedStringArray = PackedStringArray()
+		for each: Guide.Try in _guides.guide.tries:
+			if each.is_at(gear):
+				there.append(each.label)
+		eq(shown, there, "at the %s: what can be done there, and nothing else" % gear)
+		check(not box.says().contains("Things to try"), "with no line over it")
+		check(box.says().contains("0/8"), "and how many of all eight are done")
+		# No bigger than a step's box, which was placed to cover nothing.
+		check(
+			box.plate().size.y <= high[gear] + 1.0,
+			(
+				"at the %s the list is no higher than a step (%.0f, %.0f)"
+				% ([gear, box.plate().size.y, high[gear]])
+			)
 		)
-	eq(_guides.follower.current, 0, "PLAY is still on the table")
-	_key(KEY_SPACE)
-	check(await _said("own_way"), "PLAY at the pot, not at the drum machine: its own way, noticed")
-	check(_last().text in _guides.guide.steps[0].own_way, "in the step's words for that")
-	# A step done with more than was asked.
-	await _go(_studio.laptop)
-	eq(_guides.voice.box.place, SidekickBox.Place.LEFT, "at the laptop the box is at the side")
-	check(_plate_in_picture(_guides.voice.box), "in the picture")
-	check(_guides.voice.box.plate().end.x < 300.0, "clear of the laptop's screen")
+		check(_plate_in_picture(box), "in the picture")
+	eq(box.listed(), PackedStringArray(["Other chords: U I O P, laptop"]), "the laptop: its one")
 
 
 func test_the_marker_shows_where_to_go() -> void:
@@ -247,10 +326,127 @@ func test_the_marker_shows_where_to_go() -> void:
 	check(
 		await _wait_for(func() -> bool: return marker.aimed_at() == _studio.drums), "F1 again: back"
 	)
+	# Once the loop is built there is nowhere to send them.
+	while _guides.follower.current >= 0:
+		_guides.follower.skip()
+	check(
+		await _wait_for(func() -> bool: return marker.aimed_at() == null),
+		"no marker over anything while it is theirs"
+	)
+	eq(await _rings(), 0, "and nothing ringed")
 	_key(KEY_F3)
 	await _frames(2)
 	check(not _guides.is_following(), "F3: the recipe is put away")
 	check(marker.aimed_at() == null, "put away: no marker")
+
+
+func test_f2_only_reads_on_and_never_moves_the_recipe() -> void:
+	await _start()
+	_guides.start("house-loop")
+	await _go(_studio.drums)
+	for press: int in 12:
+		_key(KEY_F2)
+		await _frames(3)
+	eq(_guides.follower.current, 0, "F2 a dozen times: the first step is still on the table")
+	eq(_guides.follower.count(GuideFollower.Mark.OPEN), 11, "and every step is open")
+	check(_guides.is_following(), "the recipe is not put away by it")
+	check(_guides.voice.box.says().contains("PRESS PLAY"), "the box shows the step: it read on")
+	# Nor once the loop is built.
+	while _guides.follower.current >= 0:
+		_guides.follower.skip()
+	check(await _listed(), "the list")
+	for press: int in 6:
+		_key(KEY_F2)
+		await _frames(3)
+	check(_guides.is_following() and _guides.follower.yours, "F2 ends nothing there either")
+
+
+func test_with_the_god_mode_panel_up_the_box_keeps_clear_and_its_keys_work() -> void:
+	await _start()
+	_guides.start("house-loop")
+	var box: SidekickBox = _guides.voice.box
+	var god: GodMode = _main.god
+	await _frames(3)
+	var alone: Rect2 = box.plate()
+	god.open("MUSIC")
+	check(god.is_open(), "the panel is up, on foot")
+	await _frames(3)
+	var panel: Rect2 = god.panel.get_rect()
+	check(panel.position.x > 0.0 and panel.size.x > 100.0, "the panel stands at the right")
+	check(not box.plate().intersects(panel), "the box keeps clear of it")
+	check(box.plate().end.x <= panel.position.x, "to the left of it")
+	eq(box.right_edge, panel.position.x, "it is told where the panel begins")
+	check(_plate_in_picture(box), "all of it in the picture")
+	near(box.plate().size.x, alone.size.x, 0.5, "as wide as it was")
+	# F3, with the panel up.
+	_key(KEY_F3)
+	await _frames(2)
+	check(not _guides.is_following(), "F3 puts the sidekick away with the panel up")
+	check(god.is_open(), "and the panel stays")
+	_key(KEY_F3)
+	await _frames(3)
+	check(_guides.is_following(), "F3 again: back")
+	# F2 reads on.
+	check(await _briefed("play"), "F2 reads on past the hello, with the panel up")
+	# The taller box, with the list, keeps clear too; and F4 works.
+	while _guides.follower.current >= 0:
+		_guides.follower.skip()
+	check(await _listed(), "the list")
+	await _frames(2)
+	eq(box.listed().size(), 8, "all eight on foot")
+	check(not box.plate().intersects(panel), "the list keeps clear of the panel")
+	check(_plate_in_picture(box), "in the picture")
+	_key(KEY_F4)
+	check(await _said("put_back"), "F4 with the panel up: the loop back as built")
+	god.close()
+	await _frames(3)
+	eq(box.right_edge, INF, "the panel shut: the whole width is the box's again")
+	near(box.plate().get_center().x, box.size.x / 2.0, 0.5, "and it is back in the middle")
+
+
+func test_the_god_mode_panel_has_the_guides_entries() -> void:
+	await _start()
+	var god: GodMode = _main.god
+	for id: StringName in [&"guide.recipe", &"guide.away", &"guide.skip", &"guide.back"]:
+		check(god.book.find(id) != null, "%s is in the panel" % id)
+	eq(god.book.find(&"guide.recipe").page, "MUSIC", "on the MUSIC page")
+	eq(god.value(&"guide.recipe"), 0, "no recipe followed")
+	check(not god.book.find(&"guide.skip").blocked().is_empty(), "no step to skip")
+	check(not god.book.find(&"guide.away").blocked().is_empty(), "no sidekick to put away")
+	# A recipe by name: the first of the library is the house loop.
+	check(god.set_value(&"guide.recipe", 1), "the house loop chosen in the panel")
+	check(_guides.is_following(), "is followed")
+	eq(_guides.guide.id, "house-loop", "that one")
+	eq(god.value(&"guide.recipe"), 1, "and the panel says so")
+	check(god.set_value(&"guide.recipe", 2), "the other")
+	eq(_guides.guide.id, "boom-bap-beat", "boom bap")
+	check(not god.book.find(&"guide.back").blocked().is_empty(), "its beat is not built yet")
+	check(god.press(&"guide.skip"), "the step skipped from the panel")
+	eq(_guides.follower.current, 1, "the next one is on the table")
+	while _guides.follower.current >= 0:
+		god.press(&"guide.skip")
+	check(_guides.follower.yours, "all of them skipped: the turn")
+	check(not god.press(&"guide.skip"), "and no step left to skip")
+	# (In the studio: its song rests while the player is out in the hall, and
+	# a putting back lands only once it is heard again.)
+	await _go(_studio.drums)
+	_music.set_param("swing", 0.4)
+	check(await _tried("swing"), "something tried")
+	check(god.press(&"guide.back"), "back as built, from the panel")
+	check(
+		await _wait_for(func() -> bool: return _music.song.swing == 0.0), "the swing is the beat's"
+	)
+	check(god.press(&"guide.away"), "the sidekick put away from the panel")
+	check(not _guides.is_following(), "away")
+	eq(god.value(&"guide.recipe"), 0, "and the panel says none")
+	check(god.press(&"guide.away"), "and brought back")
+	check(_guides.is_following() and _guides.follower.yours, "where it was")
+	check(god.set_value(&"guide.recipe", 0), "none chosen")
+	check(not _guides.is_following(), "puts it away too")
+	# "All as it was" leaves the recipe alone.
+	god.set_value(&"guide.recipe", 1)
+	god.all_as_it_was()
+	check(_guides.is_following(), "all as it was: the recipe is still followed")
 
 
 func test_a_silent_party_takes_the_studios_tempo_while_a_recipe_is_followed() -> void:
@@ -280,7 +476,7 @@ func test_started_from_the_command_line_the_player_is_in_the_studio() -> void:
 	check(not _guides.start("no-such-recipe"), "a recipe there is none of")
 	check(_guides.start_in_the_studio("house-loop"), "the house loop")
 	await _physics(3)
-	check(_studio.contains(_player.global_position), "the player is in the studio")
+	check(_studio.contains(_main.player.global_position), "the player is in the studio")
 	check(_guides.is_following(), "with the recipe open")
 	var ahead: Vector3 = -Basis(Vector3.UP, _main.rig.yaw).z
 	var into: Vector3 = _studio.transform.basis * Vector3(0.0, 0.0, 1.0)
@@ -317,102 +513,18 @@ func test_in_another_place_the_shady_club() -> void:
 # --- helpers ---
 
 
-func _start(level: Level = null) -> void:
-	# (The game of the test before is there for a frame more, and its recipe
-	# would still give the party its tempo.)
-	await get_tree().process_frame
-	# The party as the game starts it: silent, and playing.
-	Music.load_song(Song.load_file(SongPlayer.SILENT_SONG))
-	Music.set_playing(true)
-	_main = MAIN.instantiate()
-	if level != null:
-		_main.set(&"level", level)
-	_main.alien_seed = CROWD_SEED
-	add_child(_main)
-	_studio = _main.studio
-	_music = _studio.music
-	_guides = _main.guides
-	_player = _main.player
-	await get_tree().process_frame
-	await get_tree().physics_frame
-
-
-## Stand in front of a book where it is on the stand and take it (F).
-func _take(book: GuideBook) -> void:
-	if _main.focused != null:
-		_main.leave()
-	var stand: BookStand = _guides.books.stand
-	var at: Vector3 = stand.global_transform.affine_inverse() * book.global_position
-	_player.global_position = stand.global_transform * Vector3(at.x, 0.0, -1.0)
-	var facing: float = stand.global_rotation.y + PI
-	_main.rig.yaw = facing
-	_player.view_yaw = facing
-	_player.body.rotation.y = facing
-	await _physics(8)
-	await _tap(Controls.GRAB)
-	check(
-		await _wait_for(func() -> bool: return _guides.books.held() == book),
-		"F takes %s" % book.called()
-	)
-
-
-func _go(gear: Instrument) -> void:
-	_main.focus(gear)
-	_main.rig.snap()
-	_gear = gear
-	await _frames(3)
-
-
-func _pad(row: int, pad: int) -> void:
-	_click("step:%d:%d" % [row, pad])
-	await _frames(2)
-
-
-## The last line the sidekick said (or began to say).
-func _last() -> GuideTalk.Line:
-	return _guides.talk.said.back()
-
-
-## Wait for the sidekick to say a line of a kind, as the last thing it said.
-func _said(kind: String) -> bool:
-	return await _wait_for(
-		func() -> bool: return not _guides.talk.said.is_empty() and _last().kind == kind
-	)
-
-
-## Wait for a step to be the one on the table, shown in the box: reading on
-## (F2) past whatever the sidekick is saying.
-func _briefed(id: String) -> bool:
-	var title: String = _guides.guide.steps[_guides.guide.index_of(id)].title.to_upper()
+## Wait for the box's list to show a thing ticked, by a word of its label.
+func _ticked_in_box(word: String) -> bool:
 	return await _wait_for(
 		func() -> bool:
-			if _guides.voice.box.says().contains(title):
-				return true
+			for row: String in _guides.voice.box.listed():
+				if row.begins_with("x ") and row.contains(word):
+					return true
 			_key(KEY_F2)
 			return false
 	)
 
 
-## How many rings are drawn, once the voice has looked.
-func _rings() -> int:
-	await _frames(2)
-	return _guides.voice.box.rings().size()
-
-
 ## Whether the whole plate of the box is inside the picture.
 func _plate_in_picture(box: SidekickBox) -> bool:
 	return Rect2(Vector2.ZERO, box.size).encloses(box.plate())
-
-
-func _wait_for(condition: Callable) -> bool:
-	var deadline: int = Time.get_ticks_msec() + int(PATIENCE * 1000.0)
-	while Time.get_ticks_msec() < deadline:
-		if condition.call():
-			return true
-		await get_tree().process_frame
-	return condition.call()
-
-
-func _physics(count: int) -> void:
-	for frame: int in count:
-		await get_tree().physics_frame
