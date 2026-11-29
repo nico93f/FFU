@@ -40,34 +40,36 @@ func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 	var studio: Studio = _main.studio
 	var room: PartyRoom = _main.room
 	var here: Vector3 = _player.global_position
-	check(PartyRoom.HALL.has_point(here + Vector3.UP), "the player comes in in the hall")
+	check(Playground.HALL.has_point(here + Vector3.UP), "the player comes in in the hall")
 	check(
 		not PartyRoom.in_lobby(here) and not studio.contains(here), "not in the lobby or the studio"
 	)
 	check(
-		studio.contains(PartyRoom.SPAWN_POSITION + Vector3(0.0, 1.0, 5.0)),
+		studio.contains(Playground.SPAWN_POSITION + Vector3(0.0, 1.0, 5.0)),
 		"with the studio behind them, through its door"
 	)
 	var outside: Vector3 = Vector3(0.0, 1.0, Studio.WALL_MIDDLE - 0.6)
-	check(PartyRoom.HALL.has_point(outside), "the studio's door opens onto the hall")
-	near(Studio.WALL_MIDDLE, PartyRoom.HALL_END + PartyRoom.WALL / 2.0, 0.001, "in the hall's wall")
+	check(Playground.HALL.has_point(outside), "the studio's door opens onto the hall")
+	near(
+		Studio.WALL_MIDDLE, Playground.HALL_END + PartyRoom.WALL / 2.0, 0.001, "in the hall's wall"
+	)
 	check(room.lobby_door != null, "the lobby has a door")
 	var door: Vector3 = room.lobby_door.global_position
-	near(door.x, PartyRoom.LOBBY_WALL_X, 0.001, "in the wall between it and the hall")
+	near(door.x, Playground.LOBBY_WALL_X, 0.001, "in the wall between it and the hall")
 	check(
-		PartyRoom.in_lobby(Vector3(door.x + 1.0, 0.0, PartyRoom.LOBBY_DOOR_Z)), "the lobby beyond"
+		PartyRoom.in_lobby(Vector3(door.x + 1.0, 0.0, Playground.LOBBY_DOOR_Z)), "the lobby beyond"
 	)
 	# Neither room stands between the other two.
 	var through_lobby: int = 0
 	for step: int in 41:
-		var at: Vector3 = PartyRoom.SPAWN_POSITION.lerp(PartyRoom.LAPTOP_POSITION, step / 40.0)
+		var at: Vector3 = Playground.SPAWN_POSITION.lerp(Playground.LAPTOP_POSITION, step / 40.0)
 		if PartyRoom.in_lobby(at):
 			through_lobby += 1
 	eq(through_lobby, 0, "the way from the studio to the stand does not pass the lobby")
 	check(
 		(
-			PartyRoom.ground(PartyRoom.LAPTOP_POSITION.x, PartyRoom.LAPTOP_POSITION.z)
-			== PartyRoom.STAND_HEIGHT
+			PartyRoom.ground(Playground.LAPTOP_POSITION.x, Playground.LAPTOP_POSITION.z)
+			== Playground.STAND_HEIGHT
 		),
 		"the laptop's place is up on the stand"
 	)
@@ -75,15 +77,19 @@ func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 	# No free way: the guests stand across the dance floor between the
 	# studio's door and the stand; only the ramps' feet are kept clear.
 	eq(PartyRoom.aisles().size(), 0, "nobody keeps a way free")
-	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
+	var foot: Vector3 = Playground.ramp_end(0.0, false)
 	var in_the_way: int = 0
 	for alien: Alien in _crowd.aliens:
 		var at: Vector2 = _flat(alien.home)
 		var on_line: float = clampf(
-			(at.y - foot.z) / (PartyRoom.SPAWN_POSITION.z - foot.z), 0.0, 1.0
+			(at.y - foot.z) / (Playground.SPAWN_POSITION.z - foot.z), 0.0, 1.0
 		)
-		var line: Vector2 = Vector2(0.0, lerpf(foot.z, PartyRoom.SPAWN_POSITION.z, on_line))
-		if at.distance_to(line) < 1.0 and at.y > foot.z + 2.0 and at.y < PartyRoom.SPAWN_POSITION.z:
+		var line: Vector2 = Vector2(0.0, lerpf(foot.z, Playground.SPAWN_POSITION.z, on_line))
+		if (
+			at.distance_to(line) < 1.0
+			and at.y > foot.z + 2.0
+			and at.y < Playground.SPAWN_POSITION.z
+		):
 			in_the_way += 1
 		check(
 			at.distance_to(Vector2(foot.x, foot.z)) > PartyRoom.RAMP_FOOT_CLEAR - 0.7,
@@ -96,12 +102,12 @@ func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 	# its instrument.
 	var places: Array[Vector3] = []
 	for side: int in [PartyRoom.LEFT_SIDE, PartyRoom.RIGHT_SIDE]:
-		for part: StringName in PartyRoom.RIGHT_PLACES:
+		for part: StringName in Playground.RIGHT_PLACES:
 			places.append(PartyRoom.place(part, side))
 	eq(places.size(), 12, "twelve places for instruments")
 	var laptop: Rect2 = Rect2(
 		(
-			Vector2(PartyRoom.LAPTOP_POSITION.x, PartyRoom.LAPTOP_POSITION.z)
+			Vector2(Playground.LAPTOP_POSITION.x, Playground.LAPTOP_POSITION.z)
 			- PartyRoom.LAPTOP_ROOM * 0.5
 		),
 		PartyRoom.LAPTOP_ROOM
@@ -125,12 +131,12 @@ func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 			found.any(func(there: Vector3) -> bool: return there.is_equal_approx(at)),
 			"one at %s" % at
 		)
-	eq(_main.keyboard.global_position, PartyRoom.KEYS_AT[0], "the keys keyboard on the right")
-	eq(_main.drums.global_position, PartyRoom.DRUMS_AT[0], "the drum machine on the right")
-	eq(_main.keyboard_2.global_position, PartyRoom.KEYS_AT[1], "the left's keys keyboard")
-	eq(_main.drums_2.global_position, PartyRoom.DRUMS_AT[1], "the left's drum machine")
+	eq(_main.keyboard.global_position, Playground.KEYS_AT[0], "the keys keyboard on the right")
+	eq(_main.drums.global_position, Playground.DRUMS_AT[0], "the drum machine on the right")
+	eq(_main.keyboard_2.global_position, Playground.KEYS_AT[1], "the left's keys keyboard")
+	eq(_main.drums_2.global_position, Playground.DRUMS_AT[1], "the left's drum machine")
 	check(_main.keyboard.global_position.x > 0.0, "the right side is +X")
-	eq(_main.laptop.global_position, PartyRoom.LAPTOP_POSITION, "the laptop at the centre")
+	eq(_main.laptop.global_position, Playground.LAPTOP_POSITION, "the laptop at the centre")
 
 
 func test_the_lobby_hears_the_party_through_its_wall_and_its_door() -> void:
@@ -143,7 +149,7 @@ func test_the_lobby_hears_the_party_through_its_wall_and_its_door() -> void:
 	check(not AudioServer.is_bus_effect_enabled(party, 0), "and not muffled")
 
 	# In the lobby, its door shut: through the wall.
-	var inside: Vector3 = Vector3(PartyRoom.LOBBY_WALL_X + 3.0, 0.0, PartyRoom.LOBBY_DOOR_Z - 2.5)
+	var inside: Vector3 = Vector3(Playground.LOBBY_WALL_X + 3.0, 0.0, Playground.LOBBY_DOOR_Z - 2.5)
 	_player.stand(inside)
 	var through_wall: Callable = func() -> bool:
 		return absf(sound.party_share - StudioSound.THROUGH_WALL) < 0.01
@@ -160,7 +166,7 @@ func test_the_lobby_hears_the_party_through_its_wall_and_its_door() -> void:
 
 	# A step from the door, the door swung open (out into the hall): louder
 	# and clearer.
-	_player.stand(Vector3(PartyRoom.LOBBY_WALL_X + 1.4, 0.0, PartyRoom.LOBBY_DOOR_Z - 0.6))
+	_player.stand(Vector3(Playground.LOBBY_WALL_X + 1.4, 0.0, Playground.LOBBY_DOOR_Z - 0.6))
 	await _physics(10)
 	room.lobby_door.angle = -1.2
 	room.lobby_door.swing = 0.0
@@ -174,9 +180,9 @@ func test_the_lobby_hears_the_party_through_its_wall_and_its_door() -> void:
 	# Out through the door into the hall: no sudden step on the way.
 	var biggest: float = 0.0
 	var was: float = sound.party_share
-	var out: Vector3 = Vector3(PartyRoom.LOBBY_WALL_X - 3.0, 0.0, PartyRoom.LOBBY_DOOR_Z)
+	var out: Vector3 = Vector3(Playground.LOBBY_WALL_X - 3.0, 0.0, Playground.LOBBY_DOOR_Z)
 	var way: Array[Vector3] = [
-		Vector3(PartyRoom.LOBBY_WALL_X + 2.0, 0.0, PartyRoom.LOBBY_DOOR_Z), out
+		Vector3(Playground.LOBBY_WALL_X + 2.0, 0.0, Playground.LOBBY_DOOR_Z), out
 	]
 	for point: Vector3 in way:
 		var frames: int = 0
@@ -389,19 +395,19 @@ func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	# the foot of the middle ramp, up it, right along the stand's front and
 	# through the gap beyond the drum machine to behind the right side's keys
 	# keyboard.
-	var high: float = PartyRoom.STAND_HEIGHT
-	var top: Vector3 = PartyRoom.ramp_end(0.0, true)
-	var foot: Vector3 = PartyRoom.ramp_end(0.0, false)
+	var high: float = Playground.STAND_HEIGHT
+	var top: Vector3 = Playground.ramp_end(0.0, true)
+	var foot: Vector3 = Playground.ramp_end(0.0, false)
 	var behind: Vector3 = keyboard.global_position + Vector3(0.0, 0.0, -1.0)
-	var gap: float = (PartyRoom.DRUMS_AT[0].x + PartyRoom.KEYS_AT[0].x) / 2.0 + 0.05
+	var gap: float = (Playground.DRUMS_AT[0].x + Playground.KEYS_AT[0].x) / 2.0 + 0.05
 	var out: Array[Vector3] = [
 		Vector3(-1.2, 0.0, Studio.FRONT + 3.0),
 		Vector3(0.0, 0.0, Studio.FRONT + 1.0),
 		Vector3(0.0, 0.0, Studio.WALL_MIDDLE - 1.5),
 	]
 	var onto: Array[Vector3] = [
-		Vector3(top.x, high, PartyRoom.STAND_FRONT - 0.6),
-		Vector3(gap, high, PartyRoom.STAND_FRONT - 0.6),
+		Vector3(top.x, high, Playground.STAND_FRONT - 0.6),
+		Vector3(gap, high, Playground.STAND_FRONT - 0.6),
 		Vector3(gap, high, behind.z),
 		behind,
 	]

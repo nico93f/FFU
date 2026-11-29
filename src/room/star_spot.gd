@@ -1,11 +1,13 @@
+@tool
 class_name StarSpot
 extends RefCounted
 ## One place for a star dancer (iteration 9, package D): the top of a
 ## platform of its own, where a guest the player has put there dances its
 ## heart out under a spotlight (`StarSpots` in the crowd catches it and
 ## makes it a star; `StarStages` in the room builds the platform and lights
-## it). A spot is plain data: the room lists them (`PartyRoom.star_spots`),
-## and everything else follows from the list.
+## it). A spot is plain data: the level lists them (its `star_spot` pieces,
+## `PartyRoom.star_spots`), and everything else follows from the list. (A
+## `@tool`, so that Godot's editor can work out where guests will stand.)
 ##
 ## Its audience stands either in front of it (a spot at the stand's front:
 ## the dance floor is its audience, and its star faces the floor) or all

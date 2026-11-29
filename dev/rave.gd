@@ -8,7 +8,8 @@ extends Node
 ## The crowd reads `--arg alien-seed=N`, `--arg aliens=N` and
 ## `--arg alien-plain` itself, here and in the game (see `Crowd`). This scene
 ## adds:
-## - `rave-view=NAME`: a camera of its own instead of the player's: `top`
+## - `rave-view=NAME`: a camera of its own instead of the player's, one of
+##   the level's (`LevelFacts.views`: its `view` pieces); the playground's: `top`
 ##   (down the hall from over the studio's door), `corner` (the hall from a
 ##   corner),
 ##   `booth` (what the laptop's place sees: the crowd's faces), `floor` (low,
@@ -47,8 +48,10 @@ extends Node
 ## - `rave-place=X,Y,Z,DEGREES` (and `,KIND`): the player starts there,
 ##   facing that way (0 faces the stand, 180 the studio), with a thing of that
 ##   kind on the floor in front of them to grab (`--input 30:grab`). On the
-##   stand Y is `PartyRoom.STAND_HEIGHT`. Or a place by its name (and
-##   `,KIND`), which follows the layout: `door` (where the player comes in,
+##   playground's stand Y is 1.3. Or a place by its name (and `,KIND`), which
+##   is the level's own (`LevelFacts.markers`: its `marker` pieces, its doors,
+##   and where the player of each `gear` piece stands), so it follows the
+##   layout and the level (`--arg level=shady_club`): `door` (where the player comes in,
 ##   at the studio's door), `studio` (facing that door), `shelf` (in front of
 ##   the shelf of cartridges), `lobby`, `lobbydoor` (in the hall facing the
 ##   lobby's door), `floor` (in the thick of the dance floor), `foot` (by the
@@ -56,7 +59,7 @@ extends Node
 ##   looking out over the crowd), and where the player of each piece of gear
 ##   stands (`keys`, `drums`, `synth`, `lead`, `bass`, `drums_3` on the
 ##   stage's right side, `left_keys`, `left_drums` on its left, `booth`,
-##   `laptop`, `rack`): see `PLACES`. `star:N` stands them by star spot N
+##   `laptop`, `rack`). `star:N` stands them by star spot N
 ##   (`PartyRoom.star_spots`: 0 and 1 at the stand's front, left and right,
 ##   up on the stand behind it; 2 and 3 out in the hall, on the floor beside
 ##   it on the studio's side), facing it.
@@ -158,52 +161,6 @@ class Mark:
 		now = Time.get_ticks_usec()
 
 
-const VIEWS: Dictionary[String, Array] = {
-	"top": [Vector3(0.0, 8.4, 12.0), Vector3(0.0, 0.0, -9.0)],
-	"corner": [Vector3(18.6, 8.0, 12.0), Vector3(-2.0, 0.6, -10.0)],
-	"booth": [Vector3(0.0, 3.4, -18.6), Vector3(0.0, 0.7, -5.0)],
-	"floor": [Vector3(3.4, 1.0, 2.0), Vector3(0.0, 0.9, -10.0)],
-	"side": [Vector3(-18.8, 1.8, -5.0), Vector3(0.0, 0.8, -5.0)],
-	"stand": [Vector3(7.0, 5.6, -1.0), Vector3(0.0, 1.8, -19.0)],
-	"plan": [Vector3(7.2, 88.0, -5.99), Vector3(7.2, 0.0, -6.0)],
-	"above": [Vector3(0.0, 21.0, 11.0), Vector3(0.0, 0.0, -5.0)],
-	"studio": [Vector3(1.0, 2.2, 20.0), Vector3(0.0, 1.3, 2.0)],
-	"window": [Vector3(-3.0, 2.0, 7.4), Vector3(0.0, 1.5, 15.0)],
-	"lobby": [Vector3(33.4, 3.2, -23.0), Vector3(21.0, 1.0, -11.5)],
-	"lobbydoor": [Vector3(13.0, 5.0, -3.0), Vector3(20.2, 1.4, -11.5)],
-	"run": [Vector3(0.0, 3.0, 12.2), Vector3(0.0, 1.2, -14.0)],
-	"rack": [Vector3(-8.6, 2.9, -19.2), Vector3(-9.9, 2.75, -23.5)],
-	"rackfloor": [Vector3(-3.0, 2.3, -9.0), Vector3(-9.9, 3.1, -23.5)],
-	"sides": [Vector3(0.0, 6.0, -4.0), Vector3(0.0, 2.6, -19.5)],
-	"right": [Vector3(-1.5, 4.2, -9.0), Vector3(6.0, 1.6, -19.5)],
-	"left": [Vector3(1.5, 4.2, -9.0), Vector3(-6.0, 1.6, -19.5)],
-	"stars": [Vector3(0.0, 7.5, 9.0), Vector3(0.0, 0.8, -7.0)],
-}
-## The places `rave-place` knows by name: where the player stands, facing
-## which way (degrees: 0 faces the stand, 180 the studio, 90 faces -X). The
-## gear's are where its player stands, so that `--input 20:interact` works it.
-const PLACES: Dictionary[String, Vector4] = {
-	"door": Vector4(0.0, 0.0, 10.5, 0.0),
-	"studio": Vector4(0.0, 0.0, 12.2, 180.0),
-	"shelf": Vector4(-4.6, 0.0, 17.7, 90.0),
-	"lobby": Vector4(27.4, 0.0, -16.0, 90.0),
-	"lobbydoor": Vector4(18.4, 0.0, -11.5, -90.0),
-	"floor": Vector4(3.0, 0.0, -7.0, 0.0),
-	"foot": Vector4(0.0, 0.0, -9.0, 0.0),
-	"apron": Vector4(0.0, 1.3, -15.6, 0.0),
-	"stand": Vector4(2.6, 1.3, -16.0, 180.0),
-	"keys": Vector4(5.8, 1.3, -18.4, 180.0),
-	"drums": Vector4(3.0, 1.3, -18.4, 180.0),
-	"synth": Vector4(8.6, 1.3, -18.4, 180.0),
-	"lead": Vector4(5.8, 1.3, -21.9, 180.0),
-	"bass": Vector4(3.0, 1.3, -21.9, 180.0),
-	"drums_3": Vector4(8.6, 1.3, -21.9, 180.0),
-	"left_keys": Vector4(-5.8, 1.3, -18.4, 180.0),
-	"left_drums": Vector4(-3.0, 1.3, -18.4, 180.0),
-	"booth": Vector4(0.0, 1.3, -22.4, 180.0),
-	"laptop": Vector4(0.0, 1.3, -18.4, 180.0),
-	"rack": Vector4(-9.9, 1.3, -22.4, 0.0),
-}
 const OUT: String = "res://.shots/rave_measure.txt"
 ## What `rave-stage=demo` puts into the stage's instruments: by the tools'
 ## names, the right side first.
@@ -267,22 +224,16 @@ func _ready() -> void:
 					var looks: Array[Vector3] = _star_view(value.trim_prefix("star:").to_int())
 					from = looks[0]
 					to = looks[1]
-				elif VIEWS.has(value):
-					from = VIEWS[value][0]
-					to = VIEWS[value][1]
-					if VIEWS[value].size() > 2:
-						up = VIEWS[value][2]
+				elif _facts().views.has(value):
+					# The level's own cameras (its `view` pieces).
+					var view: Array = _facts().views[value]
+					from = view[0]
+					to = view[1]
+					fov = view[2]
+					if view[3]:
+						_take_the_roofs_off(value == "above")
 				else:
-					push_error("rave-view: no view called %s" % value)
-				if value == "plan" or value == "above":
-					fov = 38.0 if value == "plan" else 60.0
-					_room().ceiling.visible = false
-					_room().lobby_ceiling.visible = false
-					(_game.get("studio") as Studio).roof.visible = false
-					# The bars of light under the ceiling, in front of the lens.
-					for child: Node in _room().get_children():
-						if child is LightBars and value == "above":
-							(child as Node3D).visible = false
+					push_error("rave-view: this level has no view called %s" % value)
 			"rave-camera":
 				var numbers: PackedFloat64Array = value.split_floats(",")
 				if numbers.size() == 6:
@@ -507,12 +458,13 @@ func _trace_frame() -> void:
 		_trace
 		. append(
 			(
-				"frame %d: at %.2f, %.2f, %.2f  on floor %s  reach %s  focused %s"
+				"frame %d: at %.2f, %.2f, %.2f  eye %.2v  on floor %s  reach %s  focused %s"
 				% [
 					_frame,
 					player.global_position.x,
 					player.global_position.y,
 					player.global_position.z,
+					get_viewport().get_camera_3d().global_position,
 					player.is_on_floor(),
 					near.name if near != null else "-",
 					(focused as Node).name if focused != null else "-",
@@ -532,8 +484,10 @@ func _place_player(cue: PackedStringArray) -> void:
 		var named: PackedStringArray = [str(by.x), str(by.y), str(by.z), str(by.w)]
 		named.append_array(cue.slice(1))
 		cue = named
-	elif PLACES.has(cue[0]):
-		var place: Vector4 = PLACES[cue[0]]
+	elif _facts().markers.has(cue[0]):
+		# The level's own places: its markers, its doors, where each piece of
+		# gear's player stands.
+		var place: Vector4 = _facts().markers[cue[0]]
 		var named: PackedStringArray = [str(place.x), str(place.y), str(place.z), str(place.w)]
 		named.append_array(cue.slice(1))
 		cue = named
@@ -553,15 +507,18 @@ func _place_player(cue: PackedStringArray) -> void:
 		_sandbox.pool.take(kind, Transform3D(Basis.IDENTITY, at))
 
 
-## Where the player stands by star spot `index`, facing it (degrees, as
-## `PLACES`): on the stand behind one at its front, on the floor on the
-## studio's side of one out in the hall.
+## Where the player stands by star spot `index`, facing it (degrees, as the
+## level's places): behind one whose audience is in front of it (on the
+## stand, at the playground's front spots), on the floor on the +Z side of
+## one out in the hall.
 func _by_the_star(index: int) -> Vector4:
 	var spots: Array[StarSpot] = PartyRoom.star_spots()
 	var spot: StarSpot = spots[clampi(index, 0, spots.size() - 1)]
 	if not spot.round:
-		var behind: float = PartyRoom.STAND_FRONT - 0.45
-		return Vector4(spot.at.x, PartyRoom.STAND_HEIGHT, behind, 180.0)
+		var ahead: Vector3 = Vector3(-sin(spot.facing), 0.0, -cos(spot.facing))
+		var behind: Vector3 = spot.at - ahead * (spot.radius + 0.55)
+		var floor_there: float = PartyRoom.ground(behind.x, behind.z)
+		return Vector4(behind.x, floor_there, behind.z, rad_to_deg(spot.facing))
 	var out: float = spot.radius + Player.RADIUS + 0.35
 	var at: Vector3 = spot.at + Vector3(0.0, 0.0, out)
 	return Vector4(at.x, 0.0, at.z, 0.0)
@@ -619,11 +576,13 @@ func _cartridges_for_measuring(how: String) -> void:
 				var cartridge: Cartridge = found[index % found.size()]
 				var kind: ThingKind = CartridgeKinds.for_cartridge(cartridge)
 				var row: int = index / 14
+				# (In the studio's own space, wherever the level has it.)
 				var at: Vector3 = Vector3(
 					-5.2 + row * 0.3, -kind.bounds.position.y + 0.002, 15.9 + (index % 14) * 0.28
 				)
+				var studio: Transform3D = (_game.get("studio") as Studio).transform
 				var thing: CartridgeThing = cartridges.pool.take_cartridge(
-					cartridge, Transform3D(Basis(Vector3.UP, PI / 2.0), at)
+					cartridge, studio * Transform3D(Basis(Vector3.UP, PI / 2.0), at)
 				)
 				thing.home = thing.global_transform
 			cartridges.settle()
@@ -685,6 +644,24 @@ func _room() -> PartyRoom:
 	return null
 
 
+## What the game knows of the level it is in.
+func _facts() -> LevelFacts:
+	return _room().facts
+
+
+## For a view from above: no ceilings, and (`bars_too`) none of the bars of
+## light under the hall's, in front of the lens.
+func _take_the_roofs_off(bars_too: bool) -> void:
+	for roof: Node3D in [_room().ceiling, _room().lobby_ceiling]:
+		if roof != null:
+			roof.visible = false
+	(_game.get("studio") as Studio).roof.visible = false
+	if bars_too:
+		for piece: LevelPiece in _room().pieces:
+			if piece is LightBarsPiece:
+				piece.visible = false
+
+
 func _list() -> void:
 	var lines: PackedStringArray = PackedStringArray()
 	for index: int in _crowd.aliens.size():
@@ -731,12 +708,14 @@ func _scatter(count: int) -> void:
 	for index: int in count:
 		var kind: ThingKind = ThingKinds.named(ThingKinds.IDS[index % ThingKinds.IDS.size()])
 		var at: Vector3 = Vector3.ZERO
-		# Not inside a guest, if there is room.
+		# Not inside a guest, if there is room: anywhere from the packed floor's
+		# front to the hall's far end.
+		var hall: AABB = _facts().hall
 		for attempt: int in 30:
 			at = Vector3(
-				rng.randf_range(1.5 - PartyRoom.HALF_WIDTH, PartyRoom.HALF_WIDTH - 1.5),
+				rng.randf_range(hall.position.x + 1.5, hall.end.x - 1.5),
 				0.0,
-				rng.randf_range(PartyRoom.STAND_FRONT + 1.0, PartyRoom.HALL_END - 1.5)
+				rng.randf_range(_facts().packed.position.y, hall.end.z - 1.5)
 			)
 			var free: bool = PartyRoom.ground(at.x, at.z) == 0.0
 			for alien: Alien in _crowd.aliens:

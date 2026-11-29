@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/speaker.gd" id="1_fnhij"]
+
+[node name="Speaker" type="Node3D" unique_id=1052284950]
+script = ExtResource("1_fnhij")

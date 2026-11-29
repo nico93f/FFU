@@ -64,6 +64,9 @@ var music_at: Callable = Callable():
 		if preview != null:
 			preview.music_at = to
 
+## The world in the studio's own space, where the library and the crate
+## stand (`stand_at`).
+var _into_studio: Transform3D = Transform3D.IDENTITY
 var _flying: Array[CartridgeThing] = []
 ## Whether the library's cartridges at home are out of the physics world.
 var _library_resting: bool = false
@@ -94,10 +97,7 @@ func _init(of: Player) -> void:
 	labels.favour = _looked_at
 	add_child(browser.pointer)
 	box = BlankBox.new(pool)
-	var table: Array = Studio.TABLES[0]
-	var table_at: Vector3 = table[0]
-	var table_size: Vector3 = table[1]
-	box.position = table_at + Vector3(0.0, table_size.y, 0.0)
+	box.position = _crate_at()
 	add_child(box)
 	if DevCapture.active or DisplayServer.get_name() == "headless":
 		_rng.seed = 3
@@ -105,6 +105,29 @@ func _init(of: Player) -> void:
 			Cartridge.save_dir = LOOKING_DIR
 	else:
 		_rng.randomize()
+
+
+## Put the library and the crate where a level has the studio (`frame`: the
+## studio's own space in the world, `Studio.transform`). Before it enters
+## the tree.
+func stand_at(frame: Transform3D) -> void:
+	_into_studio = frame.affine_inverse()
+	library.stand_at(frame)
+	box.transform = frame * Transform3D(Basis.IDENTITY, _crate_at())
+
+
+## Where the crate of empties stands, in the studio's own space: on its
+## table.
+static func _crate_at() -> Vector3:
+	var table: Array = Studio.TABLES[0]
+	var table_at: Vector3 = table[0]
+	var table_size: Vector3 = table[1]
+	return table_at + Vector3(0.0, table_size.y, 0.0)
+
+
+## Whether the player is in the studio or near its wall on the hall's side.
+func _near_the_studio() -> bool:
+	return (_into_studio * player.global_position).z > LIBRARY_AWAKE_FROM
 
 
 func _ready() -> void:
@@ -128,7 +151,7 @@ func _process(_delta: float) -> void:
 ## moves from home comes back at once, and all of them as the player comes
 ## near the studio, put to sleep again (`settle`).
 func _rest_the_library() -> void:
-	var near: bool = player.global_position.z > LIBRARY_AWAKE_FROM
+	var near: bool = _near_the_studio()
 	if near and not _later.is_empty():
 		for cartridge: Cartridge in _later:
 			var thing: CartridgeThing = pool.take_cartridge(cartridge, _later[cartridge])
@@ -209,7 +232,7 @@ func stock(kept: Array[CartridgeThing] = []) -> void:
 		if thing.cartridge != null:
 			elsewhere[thing.cartridge.path] = true
 	var homes: Dictionary[Cartridge, Transform3D] = library.homes(found, own)
-	var near: bool = player.global_position.z > LIBRARY_AWAKE_FROM and is_inside_tree()
+	var near: bool = _near_the_studio() and is_inside_tree()
 	_later.clear()
 	for cartridge: Cartridge in homes:
 		if elsewhere.has(cartridge.path):

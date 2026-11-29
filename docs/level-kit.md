@@ -1,0 +1,135 @@
+# The level kit: drawing your own place
+
+How to build a party place by hand in Godot's editor, with the kit made for this game, and walk it. Written for somebody who has never used the editor. The design behind it is in `docs/specs/14-level-kit.md`.
+
+## What a level is
+
+A level is a list of **pieces**: the hall, a stage, a ramp, a place for the laptop, a zone where guests dance, a star spot. Each piece is one of the kit's **kinds**.
+
+A level lives in two files with the same name, side by side:
+
+- `NAME.tscn`, a **scene**: what you open and draw in Godot's editor.
+- `NAME.json`, its **data**: what the game loads. It is written for you every time you save the scene. It is plain text, a piece a line, and can be read and compared.
+
+Your levels are in `my_levels/`. They are yours: no agent edits them, and no tool writes over one. The game's own levels are in `levels/` (`playground`, `shady_club`, and `starter`, the small place a new level begins as).
+
+## From nothing to walking your own room
+
+1. **Make a level.** In a terminal, in the project's folder:
+
+       tools/level.sh new my_club
+
+   That writes `my_levels/my_club.tscn` and `my_levels/my_club.json`, a copy of the starter: a small hall with a stage, a ramp, a laptop, four instruments, a dance floor, the studio on its far wall. To begin from the playground instead: `tools/level.sh new my_playground --from playground`.
+
+2. **Open Godot's editor.** `tools/level.sh edit` (or start Godot yourself and open this project's folder). The first time it takes a moment to read the project.
+
+3. **Open your scene.** In the **FileSystem** panel (bottom left) open the folder `my_levels` and double-click `my_club.tscn`. The middle of the window now shows your place in 3D. The hall is drawn without its ceiling so that you can look in.
+
+4. **Look around.** In the 3D view:
+   - hold the **right mouse button** and use **W A S D** to fly, **Q** and **E** to go down and up; the mouse wheel zooms;
+   - hold the **middle mouse button** and drag to turn round what you look at;
+   - press **F** to fly to the piece you have selected;
+   - the small coloured axes at the top right of the view turn it: click the green **Y** to look straight down, like a plan.
+
+5. **Move a piece.** Click a piece in the 3D view, or its name in the **Scene** panel (top left, the list of everything in the level). Press **W** for the move tool and drag one of the arrows (or the small squares between them, to slide along the floor). Pieces land on a grid of half a metre. **E** is the turn tool: pieces turn in steps of 15 degrees and never tip over.
+
+6. **Size a piece.** With a piece selected, the **Inspector** (right) shows what it holds under its kind's name: a platform has `Size`, `Rail`, `Neon`, `Colour`. Type numbers there (metres). You can also press **R** and drag with the scale tool: when you save, the kit turns the scale into the piece's size.
+
+7. **Add a piece.** In the FileSystem panel open `levels/kit`: the shelf, a scene for each kind. Drag one (say `platform.tscn`) into the 3D view and drop it where you want it. In the Scene panel it must sit directly under the top node (the level itself): if it landed inside another piece, drag it onto the top node. Give it a name of its own: select it, press **F2**.
+   - **Ctrl+D** makes another of the selected piece; **Delete** removes it; **Ctrl+Z** undoes.
+
+8. **Read the helpers.** The level draws what the pieces cannot say alone:
+   - a **dot for every guest**, where the crowd will stand: pink in the packed zone, blue the loose ones about the hall, gold round a star spot out in the hall, orange in the lobby. Change the level's `Guests` number (select the top node; it is in the Inspector) and the dots follow;
+   - a **green dotted line**, the way on foot from where the player comes in to the laptop, with its length;
+   - a **yellow warning triangle** in the Scene panel beside any piece something is wrong with (hover over it to read what), and all of them on the top node: no place to come in, a stage no ramp leads up to, a zone that reaches outside the hall, the studio not on a wall.
+
+   They follow a third of a second after you stop changing things.
+
+9. **Save.** **Ctrl+S**. The scene is saved and its data file written beside it; the Output panel (bottom) says `level: ... written` and lists any warnings.
+
+10. **Walk it.** With your scene open, press **F6** (Run Current Scene, the clapperboard button at the top right). The game starts in your level as it is drawn, saved or not. **F8** stops it. From a terminal the same level is `tools/play.sh --level=my_club`, and it is in the launcher's menu (`tools/launch.py`, the line "Level").
+
+## The pieces
+
+Each kind's own page is the comment at the top of its file in `src/level/kinds/`. Sizes are metres; a piece's place is the middle of its foot on the floor unless said.
+
+**Rooms**
+
+| Kind | What it is |
+|---|---|
+| `hall` | The party's room: a box with a floor, four walls and a ceiling, `Size` across, high and along. A level has one. It is what goes dark, what lifts off in the low-gravity moment. Not lower than 4 m: the tallest guests are over three and a half. |
+| `studio` | The whole studio (the cartridges' library, the instruments songs are built on), as it is. Its place is the middle of its doorway **on the hall's inner wall**; it lies outside the hall. Turned 0 it is on the wall at +Z, 90 at +X, 180 at -Z, -90 at -X. Its front is 12.8 m wide. A level has one. |
+| `lobby` | A calm, warm room off the hall behind a swing door, where a share of the guests stands about. Placed like the studio; `Size`, and `Offset` if its door is not in its middle. Optional. |
+
+**Building**
+
+| Kind | What it is |
+|---|---|
+| `platform` | A raised floor, solid down to the ground: a stage. `Rail` and `Neon` run round its open edges and leave a gap where a ramp arrives. |
+| `ramp` | A slope from a platform's edge down to the floor. Its place is under the middle of its **top** edge; it goes down along its own +Z, so turn it to come off a platform's side. Make it as high as the platform. |
+| `wall` | A solid box: a wall, a pillar, a block. |
+| `neon` | One strip of light, anywhere, in pink (0) or cyan (1); it flashes with the snare. |
+| `truss` | A frame on two posts with a row of warm lamps: the stage's sign. The show's blinders flash its lamps. |
+| `dance_floor` | The lit tiles. Light only: where guests dance is the `guests` zones' business. |
+| `speaker` | A speaker stack; its cones face its +Z. |
+| `equalizer` | The wall of bars that stand as high as each track is loud (8 m wide, nearly 5 high). |
+| `light_bars` | Strips under the ceiling that pass every note of the lead down the room. |
+| `house_lights` | The old rig of four spots and two washes, which lights the hall at the top of the dimmer. |
+
+**The party**
+
+| Kind | What it is |
+|---|---|
+| `spawn` | Where the player comes in, facing the way it is turned. A level has one. |
+| `gear` | A place for a piece of the stage's gear: `What` (drums, keys, synth, bass, lead, drums_2; laptop, booth, rack) and, for an instrument, its `Side`. The game makes the gear and stands it there; a level with no place for one has none of it. Instruments and the laptop are played from their +Z side: turn them 180 on a stage at -Z, so that their player faces the crowd. Dropped over a stage, it sits on it. |
+| `stage_side` | The lit floor round one side's instruments (and a wall of light at its far edge), which shows the side that is heard. |
+| `guests` | A zone where guests dance: `packed` (the thick of the crowd before the stage) or `loose`. |
+| `keep_clear` | A circle no guest stands in. (Ramps' feet, doors and the spawn keep their own clear.) |
+| `star_spot` | A star's platform with its spotlight. `Round`: its audience stands all round it. |
+| `thing` | Something lying about to grab and throw (`What`: chair, keg, cone...). |
+| `show_light` | One light of the dark club's show (beams, a fan, washes, blinders, the edge of light on bodies, the light on the player). The numbers are explained in `src/room/show_light.gd`. |
+
+**For the tools**
+
+| Kind | What it is |
+|---|---|
+| `marker` | A named place: `place floor` is the place `floor` for `--arg rave-place=floor`. |
+| `view` | A named camera: `view top` is the view `top` for `--arg rave-view=top` (pictures and clips). |
+
+## Other things worth knowing
+
+- `tools/level.sh list` shows every level; `tools/level.sh check my_club` says what is wrong with one without opening the editor.
+- The level's own settings are on the top node of its scene: its name, how many guests, the grid (`Snap`, `Snap Turn`: 0 switches one off, for a piece that has to stand off the grid), and whether the dots and the way are drawn.
+- The scene is where you draw; the `.json` is what counts. If you ever change the `.json` by hand, the scene does not follow: make a scene from data with `tools/level.sh scene my_levels/x.json my_levels/x2.tscn`.
+- Commit both files of a level.
+- A picture of your level without playing: `tools/shot.sh --arg level=my_club --arg rave-view=top res://dev/rave.tscn` (an agent can do this for you and look).
+
+## If something goes wrong
+
+The kit was built and tested without anybody seeing Godot's editor window (an agent cannot open it): you are the first. So:
+
+- **A piece jumps about or fights the mouse while you drag it:** select the top node and set `Snap` and `Snap Turn` to 0. Tell the agent which tool you were using.
+- **Nothing is drawn, or a piece is missing its looks:** look at the **Output** panel at the bottom of the editor for red lines and copy them to the agent.
+- **F6 starts something that is not your level:** make sure your scene's tab is the one in front; F6 runs the scene you are looking at (F5 runs the game in the playground).
+- **The dots or the green line do not follow a change:** they come a third of a second after you stop; if they still do not, save (Ctrl+S), which works them out again.
+- **You broke your level:** nothing in `my_levels/` is touched by anything but you; `git` has every version you committed, and `tools/level.sh scene my_levels/x.json my_levels/x_again.tscn` makes a fresh scene from the data of the last save.
+
+## Asking an agent for a new piece or a tool
+
+A new kind of piece is one small file. Say what the thing is, what you want to set on it, and what the game should do with it, for example:
+
+> "A new piece for the level kit: a bar. A counter I can size, with stools along one side; guests keep off it. Later aliens will stand at it."
+
+The agent adds `src/level/kinds/bar.gd` (what it holds, how the game builds it, what the game should know of it, what can be wrong with it, how it is drawn in the editor), its line in `src/level/level_kinds.gd`, runs `tools/level.sh kit` so that it is on the shelf, and tests it. Your levels are untouched: they simply have no bar until you drag one in.
+
+For a tool ("show me where the light of each lamp falls", "a button that mirrors the left side to the right"), say what you want to see or do while drawing: helpers are drawn by `src/level/level_scene.gd`.
+
+## What is not there yet
+
+- **One hall.** A level has one hall, a box. No second party room, no L shapes (walls and platforms inside the box, yes).
+- **The studio and the lobby are whole rooms** as they are: you place them, you do not rearrange their insides. One of each.
+- **One packed zone and one loose zone** are used; more are warned about.
+- **A stage that looks along -Z** (its crowd at +Z, like the playground's) is what the show's fan and blinders and a `stage_side`'s wall of light are made for. Other ways work, but those lights do not turn with them yet.
+- **No folders** in the scene: every piece sits directly under the top node.
+- **Lights as things you install**, zones where certain aliens roam, a bar, NPCs, dialogue, cutscenes: later kinds. The format is made for them: a level made with a newer kit opens in an older game with the unknown pieces kept.
+- **Players' levels** (`user://levels/`) are read by `--level=`, but there is no editor inside the game.

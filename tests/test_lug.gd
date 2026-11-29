@@ -323,7 +323,7 @@ func test_the_knob_is_read_back_from_a_song() -> void:
 
 func test_it_rests_while_nobody_looks_at_the_studio() -> void:
 	await _start(false)
-	_player.global_position = PartyRoom.SPAWN_POSITION + Vector3(0.0, 0.0, -14.0)
+	_player.global_position = Playground.SPAWN_POSITION + Vector3(0.0, 0.0, -14.0)
 	_main.rig.snap()
 	var resting: Callable = func() -> bool: return _lug.process_mode == Node.PROCESS_MODE_DISABLED
 	check(await _until(resting), "far off in the party, it rests with the studio")

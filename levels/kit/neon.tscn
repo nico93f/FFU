@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/neon.gd" id="1_vbmt7"]
+
+[node name="Neon" type="Node3D" unique_id=385677026]
+script = ExtResource("1_vbmt7")
