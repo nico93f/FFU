@@ -18,10 +18,11 @@ extends RefCounted
 ## each with a pattern for every track, its own chords, a length in bars,
 ## mutes on bars and changes over time. The tracks (`tracks`) have the
 ## song's sound and show the patterns of the section the song is on
-## (`section`): `song.tracks[i].notes` are that section's. A song of one
-## loop is one section that goes round, and is written as it always was
-## (format 1); a song of sections is written as format 2 (see
-## docs/specs/11-song-structure.md, "As built by package A").
+## (`section`): `song.tracks[i].notes` are that section's. Sections may
+## share a track's loop (`SectionLoops`). A song of one loop is one section
+## that goes round, and is written as it always was (format 1); a song of
+## sections is written as format 2 (see docs/specs/11-song-structure.md,
+## "As built by package A").
 ##
 ## This is the model. The audio engine only plays it. Reading is free; the
 ## running song (`Music.song`) is changed through `Music`, which also tells
@@ -214,16 +215,19 @@ func is_plain() -> bool:
 	return sections.size() == 1 and arrangement == PackedInt32Array([0]) and sections[0].is_plain()
 
 
-## A new section, empty or a copy of section `copy_of`, at the end of
-## `sections` and not yet in the arrangement: for building a song in code.
-## (On the running song, `Music.add_section`.) Its name is made its own
-## (`unique_name`). Returns its index, or -1 if there are `MOST_SECTIONS`.
-func add_section(wanted: String, bar_count: int = 0, copy_of: int = -1) -> int:
+## A new section, empty or a copy of section `copy_of` (with `shared`, one
+## that shares its loops: `SectionLoops`), at the end of `sections` and not
+## yet in the arrangement: for building a song in code. (On the running
+## song, `Music.add_section`.) Its name is made its own (`unique_name`).
+## Returns its index, or -1 if there are `MOST_SECTIONS`.
+func add_section(
+	wanted: String, bar_count: int = 0, copy_of: int = -1, shared: bool = false
+) -> int:
 	if sections.size() >= MOST_SECTIONS:
 		return -1
 	var made: Section
 	if copy_of >= 0 and copy_of < sections.size():
-		made = sections[copy_of].copy()
+		made = sections[copy_of].copy("", shared)
 	else:
 		made = Section.new(tracks, STEPS_PER_BAR)
 	made.name = unique_name(wanted)
@@ -539,7 +543,9 @@ func _section_json(here: Section) -> String:
 	var track_texts: PackedStringArray = PackedStringArray()
 	for item: Track in tracks:
 		var own_length: bool = item.length != length
-		if item.is_empty() and not own_length:
+		# A loop shared with an earlier section says so (its notes in full too).
+		var shares: String = SectionLoops.shared_name(self, section, track_index(item.id))
+		if item.is_empty() and not own_length and shares.is_empty():
 			continue
 		var note_texts: PackedStringArray = PackedStringArray()
 		for note: Note in item.notes:
@@ -548,6 +554,8 @@ func _section_json(here: Section) -> String:
 		var parts: PackedStringArray = PackedStringArray(
 			['"id": %s' % JSON.stringify(String(item.id))]
 		)
+		if not shares.is_empty():
+			parts.append('"%s": %s' % [SectionLoops.KEY, JSON.stringify(shares)])
 		if own_length:
 			parts.append('"length": %d' % item.length)
 		parts.append('"notes": [%s]' % ", ".join(note_texts))
@@ -819,6 +827,8 @@ func _read_section(item: Variant, index: int) -> void:
 		if entry.has("patch") or entry.has("params"):
 			warnings.append("%s%s: a section's tracks have the song's sound" % [where, pair[0].id])
 		_read_pattern(pair[0], entry)
+		var track: int = track_index(pair[0].id)
+		warnings.append_array(SectionLoops.link(self, index, track, entry, where))
 	_read_mutes(here, data.get("mutes"), where)
 	var index_of: Callable = func(id: String) -> int: return track_index(StringName(id))
 	warnings.append_array(SectionRules.read(here, data, index_of, where))

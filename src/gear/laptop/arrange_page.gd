@@ -6,15 +6,22 @@ extends RefCounted
 ## section:
 ##
 ## - NEW (an empty section after it), COPY (a copy after it, its own from
-##   then on), AGAIN (the same section once more after it: change one, both
-##   change), REMOVE, MOVE earlier and later, 8 and 4 bars shorter or longer
-##   (a tap on the length steps through 4, 8, 16 and 32), NAME (from the list
-##   of `Section.NAMES`) and TYPE (a name typed on the computer keyboard).
-## - The grid: a row for each track that plays in the section, a column a
-##   bar. A tap mutes the track on that bar or lets it play; dragging along a
-##   row does the same to every bar passed. A tap on a track's name does the
-##   whole row, on a bar's number the whole bar. The button at a name says
-##   the track plays only on the section's first bar or its last (or of
+##   then on), SHARE (a section after it that shares every loop of it: a
+##   loop changed in one is changed in both, its mutes, lanes and length
+##   its own; iteration 15, package G), AGAIN (the same section once more
+##   after it: change one, both change), REMOVE, MOVE earlier and later, 8
+##   and 4 bars shorter or longer (a tap on the length steps through 4, 8,
+##   16 and 32), NAME (from the list of `Section.NAMES`) and TYPE (a name
+##   typed on the computer keyboard).
+## - The grid: a row for each track the song plays, a column a bar. The
+##   button right after a track's name is its loop: its own, or shared with
+##   another section, and a tap brings up SHARE WITH and COPY FROM another
+##   section, ITS OWN and EMPTY (iteration 15, package G: `loops`,
+##   `ArrangeLoops`). A tap on a cell mutes the track on that bar or lets it
+##   play; dragging along a row does the same to every bar passed. A tap on
+##   a track's name does the whole row, on a bar's number the whole bar. The
+##   next button at a name says the track plays only on the section's first
+##   bar or its last (or of
 ##   every 4, 8, 16), and the switch in the grid's corner turns taps to
 ##   beats, and a bar's number to the whole song silent on a beat
 ##   (iteration 14, package C: `mutes`, `ArrangeMutes`).
@@ -51,6 +58,7 @@ const GENRE_ID: String = "genre"
 const LOOP_ID: String = "loop"
 const NEW_ID: String = "new"
 const COPY_ID: String = "copy"
+const SHARE_ALL_ID: String = "share_all"
 const AGAIN_ID: String = "again"
 const REMOVE_ID: String = "remove"
 const LENGTH_ID: String = "length"
@@ -80,6 +88,7 @@ const CONFIRM_MSEC: int = 3000
 const KEYS: Dictionary[Key, String] = {
 	KEY_N: NEW_ID,
 	KEY_C: COPY_ID,
+	KEY_S: SHARE_ALL_ID,
 	KEY_R: AGAIN_ID,
 	KEY_X: REMOVE_ID,
 	KEY_DELETE: REMOVE_ID,
@@ -103,6 +112,7 @@ const KEY_HINTS: Dictionary[String, String] = {
 	LOOP_ID: "L",
 	NEW_ID: "N",
 	COPY_ID: "C",
+	SHARE_ALL_ID: "S",
 	AGAIN_ID: "R",
 	REMOVE_ID: "X",
 	"move:-1": "[",
@@ -141,6 +151,9 @@ var surface: Node3D
 var knobs: ArrangeKnobs
 ## The grid's mutes: bars, beats, the bars a track plays on.
 var mutes: ArrangeMutes
+## The loops of the chosen section's tracks: shared with another section,
+## copied from one, its own.
+var loops: ArrangeLoops
 
 var _laptop: StudioLaptop
 var _spots: Dictionary[String, ScreenSpot] = {}
@@ -158,6 +171,7 @@ func _init(laptop: StudioLaptop) -> void:
 	_laptop = laptop
 	knobs = ArrangeKnobs.new(laptop)
 	mutes = ArrangeMutes.new(laptop)
+	loops = ArrangeLoops.new(laptop)
 
 
 # --- for the laptop ---
@@ -204,8 +218,12 @@ func press(pressed: GearPart) -> bool:
 		# One chooser at a time in place of the tools.
 		if knobs.choosing != ArrangeKnobs.NONE:
 			mutes.choosing = ArrangeMutes.NONE
-	elif mutes.press(pressed, slid):
+			loops.choosing = ArrangeLoops.NONE
+	elif loops.press(pressed):
 		pass
+	elif mutes.press(pressed, slid):
+		if mutes.choosing != ArrangeMutes.NONE:
+			loops.choosing = ArrangeLoops.NONE
 	elif pressed.kind == FX:
 		_press_lane(pressed.index, pressed.second, slid)
 	else:
@@ -355,8 +373,8 @@ func do(id: String, shift: bool = false) -> void:
 			from_a_loop()
 		"block":
 			choose(number)
-		NEW_ID, COPY_ID:
-			_add(pieces[0] == COPY_ID)
+		NEW_ID, COPY_ID, SHARE_ALL_ID:
+			_add(pieces[0])
 		AGAIN_ID:
 			_again()
 		REMOVE_ID:
@@ -376,6 +394,7 @@ func do(id: String, shift: bool = false) -> void:
 				listing = not listing
 				knobs.choosing = ArrangeKnobs.NONE
 				mutes.choosing = ArrangeMutes.NONE
+				loops.choosing = ArrangeLoops.NONE
 		TYPE_ID:
 			_start_naming()
 		TOP_ID:
@@ -402,6 +421,7 @@ func choose(entry: int) -> void:
 	listing = false
 	knobs.choosing = ArrangeKnobs.NONE
 	mutes.choosing = ArrangeMutes.NONE
+	loops.stop()
 	if not music.playing:
 		music.choose_section(section())
 
@@ -445,7 +465,10 @@ func from_a_loop() -> void:
 		if part.again:
 			order.append(made[part.name])
 			continue
-		var index: int = music.add_section(part.name, part.bars, loop)
+		# Every section shares the loop's loops (iteration 15, package G): the
+		# loop is changed once for the whole song; a section's own is a press
+		# on ARRANGE (ITS OWN, or COPY FROM).
+		var index: int = music.add_section(part.name, part.bars, loop, -1, true)
 		made[part.name] = index
 		names.append(part.name)
 		order.append(index)
@@ -485,6 +508,8 @@ func says(id: String) -> String:
 	var here: Section = song.sections[section()]
 	var words: String = knobs.says(spot)
 	if words.is_empty():
+		words = loops.says(spot)
+	if words.is_empty():
 		words = mutes.says(spot)
 	if not words.is_empty():
 		return words
@@ -497,6 +522,12 @@ func says(id: String) -> String:
 				"%s  %s  FROM %s:  CLICK TO EDIT IT, TWICE TO PLAY IT"
 				% [item.name, ArrangeScreen.bars_text(bars_of(item)), ArrangeScreen.clock(at)]
 			)
+			var shared: String = ArrangeLoops.shared_words(song, section(), song.arrangement[entry])
+			if not shared.is_empty():
+				words = (
+					"%s  %s  SHARES  %s  WITH  %s"
+					% [item.name, ArrangeScreen.bars_text(bars_of(item)), shared, here.name]
+				)
 		MOVE:
 			words = "MOVE  %s  %s" % [here.name, "EARLIER" if spot.index < 0 else "LATER"]
 		LONG:
@@ -561,15 +592,17 @@ func _set_spans(made: Array[SectionLanes.Span]) -> void:
 	)
 
 
-func _add(copy: bool) -> void:
+## NEW, COPY or SHARE (by its id): an empty section after the chosen block,
+## a copy of its section, or a section that shares every loop of it.
+func _add(how: String) -> void:
 	var music: SongPlayer = _laptop.music
 	var here: Section = music.song.sections[section()]
 	var at: int = chosen + 1
 	var index: int = -1
-	if copy:
-		index = music.add_section(here.name, here.bars, section(), at)
-	else:
+	if how == NEW_ID:
 		index = music.add_section(_fresh_name(music.song), NEW_BARS, -1, at)
+	else:
+		index = music.add_section(here.name, here.bars, section(), at, how == SHARE_ALL_ID)
 	if index >= 0:
 		choose(at)
 
@@ -666,6 +699,7 @@ func stop_naming() -> void:
 	drawing = -1
 	mutes.stop()
 	knobs.stop()
+	loops.stop()
 
 
 # --- inside ---
@@ -679,6 +713,7 @@ func _new_song(song: Song) -> void:
 	listing = false
 	drawing = -1
 	mutes.stop()
+	loops.stop()
 	_confirm_until = 0
 	_finish_naming(false)
 	genre = SongShapes.guess(song)
@@ -721,6 +756,7 @@ func _refresh() -> void:
 		knobs.choosing,
 		mutes.choosing,
 		mutes.by_beat,
+		loops.choosing,
 	]
 	if wanted != _laid_for:
 		_laid_for = wanted
@@ -729,7 +765,9 @@ func _refresh() -> void:
 
 ## The spots where the layout says; the others hidden.
 func _lay_out(song: Song) -> void:
-	layout = ArrangeLayout.new(song, chosen, listing, knobs.open, knobs.choosing, mutes.choosing)
+	layout = ArrangeLayout.new(
+		song, chosen, listing, knobs.open, knobs.choosing, mutes.choosing, loops.choosing
+	)
 	var pixels: Vector2 = Vector2(ArrangeLayout.WIDTH, ArrangeLayout.HEIGHT)
 	var size: Vector2 = StudioLaptopBody.SCREEN_SIZE
 	for id: String in _spots:
@@ -780,6 +818,11 @@ func _says_button(id: String, here: Section) -> String:
 		),
 		NEW_ID: "A NEW, EMPTY SECTION AFTER  %s" % here.name,
 		COPY_ID: "A COPY OF  %s  AFTER IT, TO CHANGE ON ITS OWN" % here.name,
+		SHARE_ALL_ID:
+		(
+			"A SECTION AFTER  %s  THAT SHARES ITS LOOPS (ONE CHANGED, BOTH CHANGE), ITS OWN MUTES"
+			% here.name
+		),
 		AGAIN_ID: "%s  ONCE MORE: THE SAME SECTION, CHANGED TOGETHER" % here.name,
 		REMOVE_ID: "TAKE THIS BLOCK OUT OF THE SONG",
 		LENGTH_ID: "TAP FOR 4, 8, 16 OR 32 BARS",

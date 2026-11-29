@@ -32,6 +32,8 @@ const LANE_HINTS: Array[String] = [
 ]
 ## What an empty lane of knobs says, faintly.
 const KNOB_HINT: String = "DRAG: A LINE OVER THE BARS.   TAP: HOLD IT.   DOTS: THE SONG'S OWN"
+## What the first empty row of a section says, faintly.
+const EMPTY_HINT: String = "EMPTY HERE:  PLAY IT, OR ITS BUTTON BRINGS ANOTHER SECTION'S LOOP"
 ## How many points a bent line is drawn with.
 const CURVE_POINTS: int = 18
 
@@ -74,10 +76,18 @@ static func draw(on: CanvasItem, laptop: StudioLaptop) -> void:
 			16,
 			ArrangeScreen.DIM
 		)
+	var hinted: bool = false
 	for row_index: int in layout.tracks.size():
 		var track: int = layout.tracks[row_index]
 		var row: Rect2 = layout.track_rows[row_index]
 		_track(on, here, song.tracks[track], track, row, layout, page.mutes.by_beat)
+		if here.patterns[track].is_empty() and not hinted:
+			# Where another section's loop comes in, said once.
+			hinted = true
+			_empty_hint(on, row, layout, song.tracks[track].color)
+		var link: Rect2 = layout.spots.get("%s:%d" % [ArrangeLoops.LINK, track], Rect2())
+		var linking: bool = layout.linking == track
+		ArrangeLoops.draw_pill(on, song, page.section(), track, link, linking)
 		_only(on, here, layout, track, song.tracks[track].color, page.mutes.choosing == track)
 		_open(on, layout, track, song.tracks[track].color)
 	_master(on, page, layout)
@@ -121,18 +131,16 @@ static func _track(
 	layout: ArrangeLayout,
 	by_beat: bool
 ) -> void:
-	var name_wide: float = (
-		ArrangeLayout.NAMES_WIDE - ArrangeLayout.OPEN_WIDE - ArrangeLayout.ONLY_WIDE - 6.0
-	)
+	var pattern: TrackPattern = here.patterns[index]
+	var named: Color = track.color.lightened(0.2)
 	Gear.text(
 		on,
-		Rect2(row.position + Vector2(4.0, 0.0), Vector2(name_wide, row.size.y)),
+		Rect2(row.position + Vector2(4.0, 0.0), Vector2(ArrangeLayout.NAME_WIDE - 6.0, row.size.y)),
 		track.title.to_upper(),
 		mini(15, int(row.size.y * 0.7)),
-		track.color.lightened(0.2),
+		named if not pattern.is_empty() else Color(named, 0.5),
 		HORIZONTAL_ALIGNMENT_LEFT
 	)
-	var pattern: TrackPattern = here.patterns[index]
 	var hits: PackedByteArray = PackedByteArray()
 	hits.resize(maxi(pattern.length, 1))
 	for note: Note in pattern.notes:
@@ -153,7 +161,8 @@ static func _track(
 			on.draw_rect(cell, RULED)
 			_hatch(on, cell, Color(track.color, 0.22))
 			continue
-		on.draw_rect(cell, track.color.darkened(0.74))
+		# An empty loop's cells darker: nothing plays there.
+		on.draw_rect(cell, track.color.darkened(0.88 if pattern.is_empty() else 0.74))
 		var step_wide: float = cell.size.x / Song.STEPS_PER_BAR
 		for step: int in Song.STEPS_PER_BAR:
 			var beat: int = bar * Section.BEATS_PER_BAR + step / Song.STEPS_PER_BEAT
@@ -171,6 +180,16 @@ static func _track(
 	if not ticks.is_empty():
 		var ink: Color = track.color.lightened(0.45)
 		on.draw_multiline(ticks, ink, maxf(1.5, minf(2.5, layout.bar_wide / 22.0)))
+
+
+## Over the first empty row: what it is for, faintly (iteration 15, package
+## G: a loop shared or copied in from another section by the button at its
+## name).
+static func _empty_hint(on: CanvasItem, row: Rect2, layout: ArrangeLayout, tint: Color) -> void:
+	var box: Rect2 = Rect2(
+		layout.cells_x, row.position.y, layout.bar_wide * layout.bars, row.size.y
+	)
+	Gear.text(on, box, EMPTY_HINT, mini(12, int(row.size.y * 0.66)), Color(tint, 0.55))
 
 
 ## The beats of a bar a track is muted on: their quarter of its cell dark,
