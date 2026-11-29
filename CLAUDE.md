@@ -8,13 +8,14 @@ A Godot 4.7 game, built mostly by agents with the user doing tweaking and taste 
 
 What exists: a party in a level of plain data (the playground: a hall with a dance floor, 400 random alien guests dancing to the song and a raised DJ stand with the stage's two sides of instruments and the laptop; the studio, where you come in, with its easy instruments and a library of cartridges; a lobby), cartridges carried overhead through the crowd into the instruments, things to grab and throw, and a Rust audio engine of 44 tracks behind `Music`. Area by area, and how it came, it is in the area files (`src/CLAUDE.md` first); where the work is now, in `docs/roadmap.md`.
 
-**Iteration 4, characters and how it feels to move** (`docs/specs/04-characters.md`), is built, all six packages (the last, F, the bigger room with the DJ stand), and waits for the user's playtest: nobody has played it by hand beyond a few minutes of walking. What comes next is theirs to say (see `docs/roadmap.md`); do not start it unasked. For anything about how something in the 3D world moves, animates or feels, the first question is "how does Big Walk do it?" (House House's game; see `docs/reference/big-walk.md` when it exists). The room in `src/room/` was left as it was until iteration 8, which lifts that for the playground (`docs/specs/12-playground.md`). The instruments are left as they are while the user keeps using them; the groovebox core (engine, patterns, sounds) is picked up again from their feedback.
+What comes next is the user's to say (see `docs/roadmap.md`); do not start it unasked. The instruments are left as they are while the user keeps using them; the groovebox core (engine, patterns, sounds) is picked up again from their feedback.
 
 ## Rules that hold everywhere
 
 - Never play sound: the user is at this machine (agents hear with `tools/render.sh` and the numbers of `tools/clip.sh`).
 - Never open a visible game window or pass `--visible` unless the user asks to watch. `tools/play.sh`, `tools/lab.sh` and `tools/launch.py` are the user's (an agent may run `tools/launch.py --print` and `--self-test`).
 - `my_levels/` is the user's: an agent never writes there.
+- One plain command per shell call: no chains (`&&`, `;`, a pipe into `tail`), no `rm -rf`, no `cp` or `mv` to outside the checkout, no script fed inline to an interpreter. Anything else makes the user approve a prompt on their phone. Read, Edit and Write for files; the project's tools as single commands; a helper script lives in the repository (`tools/`, `dev/`) or under `.shots/` and is run by its path.
 - How anything in the 3D world moves, animates or feels: first ask "how does Big Walk do it?" (`docs/reference/big-walk.md`).
 - Typed GDScript, art made by code, thin `.tscn`, `.uid` files committed (Conventions); no GPL, LGPL or AGPL under `audio/` (Gotchas).
 
