@@ -382,35 +382,39 @@ func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
 	eq(_studio.music.shares, null, "which keeps its own")
 
 
-func test_from_the_door_to_the_studio_gear_and_the_sofa() -> void:
+func test_from_the_door_to_the_studio_gear_and_the_master() -> void:
 	await _start()
-	for thing: Focusable in [_studio.keyboard, _studio.drums, _studio.sofa] as Array[Focusable]:
+	for thing: Focusable in [_studio.keyboard, _studio.drums, _studio.master] as Array[Focusable]:
 		var name: String = thing.prompt().trim_prefix("E  ")
 		_player.global_position = Playground.SPAWN_POSITION
 		_aim(0.0)
 		await _physics(5)
 		var arrived: bool = await _walk_to(IN)
 		var behind: Vector3 = thing.global_position + Vector3(0.0, 0.0, 1.4)
-		if thing == _studio.sofa:
-			behind = thing.global_position + Vector3(0.0, 0.0, -1.5)
+		if thing == _studio.master:
+			# The master's table stands in front of the sofa: walked up to from
+			# the glass's side, and worked sitting on the sofa.
+			behind = thing.global_position + Vector3(0.0, 0.0, -1.1)
 		arrived = arrived and await _walk_to(Vector3(behind.x, 0.0, IN.z))
 		arrived = arrived and await _walk_to(behind)
 		check(arrived, "%s: the way from the door is open" % name)
 		check(_main.nearest_in_reach() == thing, "%s: is in reach at the end of it" % name)
 		await _tap(Controls.INTERACT)
 		check(_main.focused == thing, "%s: the interact key focuses on it" % name)
-		if thing is Instrument:
-			_key(KEY_TAB)
-			var ahead: Vector3 = -_main.rig.camera.global_transform.basis.z
-			var looking: Callable = func() -> bool:
-				return (-_main.rig.camera.global_transform.basis.z).z < -0.7
-			check(await _until(looking), "%s: Tab looks up and out at the party" % name)
-			check(ahead != Vector3.ZERO, "%s: (there is a camera)" % name)
-		else:
+		_key(KEY_TAB)
+		var ahead: Vector3 = -_main.rig.camera.global_transform.basis.z
+		var looking: Callable = func() -> bool:
+			return (-_main.rig.camera.global_transform.basis.z).z < -0.7
+		check(await _until(looking), "%s: Tab looks up and out at the party" % name)
+		check(ahead != Vector3.ZERO, "%s: (there is a camera)" % name)
+		if thing == _studio.master:
 			var out: Callable = func() -> bool:
 				return _in_picture(Vector3(0.0, 1.6, Playground.HALL_END - 3.0))
-			check(await _until(out), "%s: sitting, the party is in the picture" % name)
+			check(await _until(out), "%s: the party is in the picture" % name)
+			var seat: Vector3 = _studio.sofa.global_transform * StudioSofa.SIT_AT
 			check(_player.seated, "%s: the player sits" % name)
+			var off: Vector3 = _player.global_position - seat
+			near(Vector2(off.x, off.z).length(), 0.0, 0.05, "%s: on the sofa" % name)
 		_key(KEY_ESCAPE)
 		await _frames(3)
 		check(_main.focused == null, "%s: and Esc leaves" % name)

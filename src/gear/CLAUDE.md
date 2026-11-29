@@ -1,6 +1,6 @@
 # `src/gear/`: instruments as objects in the room
 
-Loaded when you work under `src/gear/`, after the root `CLAUDE.md` and `src/CLAUDE.md`. The keyboards (`keyboard/`) and the drum machines (`drums/`) are told here; `laptop/` (the party's laptop and the studio's), `rack/`, `pot/`, `lug/`, `chord_bar/` and `crank/` have a `CLAUDE.md` each, loaded after this one.
+Loaded when you work under `src/gear/`, after the root `CLAUDE.md` and `src/CLAUDE.md`. The keyboards (`keyboard/`) and the drum machines (`drums/`) are told here; `laptop/` (the party's laptop and the studio's), `rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/` and `master/` (the studio song's master, iteration 14) have a `CLAUDE.md` each, loaded after this one.
 
 ## What exists
 

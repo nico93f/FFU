@@ -123,7 +123,10 @@ EMPTY = {
     "kit": "Punchy",
     "tracks": {
         "bass": {"patch": "Round bass", "params": {"duck": 0.4}},
-        "keys": {"patch": "Dusty keys", "params": {"duck": 0.2}},
+        # The keys at the Chord Bar's level for Dusty keys (8 dB under the
+        # sound's own): held chords on the studio's keys came in 10 dB over
+        # the mix (iteration 14, package A; src/gear/chord_bar/chord_bar.gd).
+        "keys": {"patch": "Dusty keys", "params": {"duck": 0.2, "level": 0.12}},
         "lead": {"patch": "Soft lead", "params": {"duck": 0.2}},
     },
 }

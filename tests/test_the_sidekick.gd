@@ -449,15 +449,15 @@ func test_the_god_mode_panel_has_the_guides_entries() -> void:
 	check(_guides.is_following(), "all as it was: the recipe is still followed")
 
 
-func test_a_silent_party_takes_the_studios_tempo_while_a_recipe_is_followed() -> void:
+## Since iteration 14's package A the game's rule, recipe or not (it was the
+## guide's, while a recipe was followed): `Studio._keep_time`.
+func test_a_silent_party_takes_the_studios_tempo_with_a_recipe_too() -> void:
 	await _start()
-	_music.set_param("tempo", 124.0)
-	await _frames(3)
-	eq(Music.song.tempo, 100.0, "no recipe: the party keeps its own tempo, as before")
 	_guides.start("house-loop")
+	_music.set_param("tempo", 124.0)
 	check(
 		await _wait_for(func() -> bool: return Music.song.tempo == 124.0),
-		"a recipe: the silent party follows"
+		"a recipe followed: the silent party follows"
 	)
 	_music.set_param("tempo", 126.0)
 	check(await _wait_for(func() -> bool: return Music.song.tempo == 126.0), "as it changes")

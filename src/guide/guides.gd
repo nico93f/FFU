@@ -18,10 +18,10 @@ extends Node
 ##
 ## It reads the studio's song (`studio.music`). It writes it in one case:
 ## the loop put back as built (F4, `GuideFollower.put_back`), through the
-## song player. And one thing it sets while a recipe is followed: the tempo
-## of a party that is still silent, to the studio's (see `_keep_time`), since
-## the studio plays on the party's clock and its own tempo would not be
-## heard. It also tells the follower what the studio's gear says of the
+## song player. (Until iteration 14 it also gave a party that is still silent
+## the studio's tempo while a recipe was followed; that is the game's rule
+## now, recipe or not: `Studio._keep_time`.) It also tells the follower what
+## the studio's gear says of the
 ## things to try that are not in the song (`_watch_gear`: SOLO, MUTE, the
 ## Crank's shape), and when a handover has landed.
 ##
@@ -128,7 +128,6 @@ func _process(delta: float) -> void:
 	follower.look(delta, music.song, music.playing, music.revision)
 	talk.advance(delta)
 	_watch_gear()
-	_keep_time()
 	var took: int = Time.get_ticks_usec() - started
 	cost_usec = lerpf(cost_usec, took, 0.05)
 	cost_most_usec = maxf(cost_most_usec, took)
@@ -370,16 +369,6 @@ func _on_book_opened(of_book: Guide) -> void:
 ## is about 124" has to be heard. So while one is followed, a party with
 ## nothing in it yet takes the studio's tempo. A party with music in it
 ## keeps its own, as before.
-func _keep_time() -> void:
-	var ours: float = studio.music.song.tempo
-	if Music.song.tempo == ours or not Music.song.is_plain():
-		return
-	for index: int in Music.song.tracks.size():
-		if not Music.song.tracks[index].is_empty():
-			return
-	Music.set_param("tempo", ours)
-
-
 ## Follow a recipe with the player put in the studio, just inside its door,
 ## looking in: how the game starts with `--guide=NAME`. Returns whether
 ## there is such a recipe.

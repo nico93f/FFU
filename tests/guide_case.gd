@@ -16,8 +16,8 @@ var _guides: Guides
 
 ## The game, in the playground or in another level.
 func _start(level: Level = null) -> void:
-	# (The game of the test before is there for a frame more, and its recipe
-	# would still give the party its tempo.)
+	# (The game of the test before is there for a frame more: whatever it
+	# still does is over before the party's song is loaded.)
 	await get_tree().process_frame
 	# The party as the game starts it: silent, and playing.
 	Music.load_song(Song.load_file(SongPlayer.SILENT_SONG))

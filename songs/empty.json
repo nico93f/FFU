@@ -221,7 +221,7 @@
       "id": "keys",
       "patch": "Dusty keys",
       "params": {
-        "level": 0.3,
+        "level": 0.12,
         "echo": 0,
         "reverb": 0.4,
         "vel_amp": 0.7,
