@@ -102,7 +102,9 @@ static var TORCH: Vector3 = Vector3(2.4, 0.5, 0.75)
 ## anywhere, and how long it has been on its way.
 class Flight:
 	extends RefCounted
-	var thing: Thing
+	## (A `Variant`: a guest's body may be freed while it is still followed,
+	## and a freed thing may not be kept as a `Thing`.)
+	var thing: Variant
 	var goal: LightSocket = null
 	var clock: float = 0.0
 	var time: float = 0.0
@@ -210,9 +212,12 @@ func _process(_delta: float) -> void:
 ## there, or caught by luck; and what it knocks out.
 func _physics_process(delta: float) -> void:
 	for flight: Flight in _flying.duplicate():
+		if not _valid(flight.thing):
+			_flying.erase(flight)
+			continue
 		var thing: Thing = flight.thing
-		var light: LightThing = thing as LightThing if _valid(thing) else null
-		if not _valid(thing) or thing.held or (light != null and light.socket != null):
+		var light: LightThing = thing as LightThing
+		if thing.held or (light != null and light.socket != null):
 			_flying.erase(flight)
 			continue
 		flight.clock += delta
