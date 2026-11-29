@@ -38,20 +38,21 @@ const LOOK_EVERY: int = 2
 ## An instrument this near the camera (its middle, in metres) is awake
 ## whichever way the camera looks: the camera is all but inside it.
 const ALWAYS: float = 1.0
-# gdlint: disable=class-variable-name,class-definitions-order
-## Seen from within this (metres) it is awake; from further off, slow.
-static var FULL_WITHIN: float = 9.0
-## A slow instrument is run one frame in this many, and the screen of one
-## nobody is playing is drawn one frame in this many (1: every frame).
-static var SLOW_EVERY: int = 3
-static var SCREEN_EVERY: int = 3
-# gdlint: enable=class-variable-name,class-definitions-order
 ## How much wider than the picture the cone is that counts as seen, in
 ## radians, and how much bigger than its parts the ball round an
 ## instrument is, in metres: whatever is about to come into the picture is
 ## awake before it does.
 const VIEW_MARGIN: float = 0.2
 const BALL_MARGIN: float = 0.5
+
+# gdlint: disable=class-variable-name
+## Seen from within this (metres) it is awake; from further off, slow.
+static var FULL_WITHIN: float = 9.0
+## A slow instrument is run one frame in this many, and the screen of one
+## nobody is playing is drawn one frame in this many (1: every frame).
+static var SLOW_EVERY: int = 3
+static var SCREEN_EVERY: int = 3
+# gdlint: enable=class-variable-name
 
 ## The instruments it looks after.
 var instruments: Array[Node3D] = []:
