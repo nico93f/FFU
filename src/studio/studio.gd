@@ -111,6 +111,11 @@ const CHORD_BAR_NAME: String = "chord_bar"
 const LUG_NAME: String = "lug"
 const CRANK_NAME: String = "crank"
 const POT_NAME: String = "pot"
+## The stand with the books of the guided recipes (`GuideBooks`, iteration
+## 11): in front of the table with the crate, its covers to the door, clear
+## of every way to an instrument. Where it stands and how it is turned.
+const BOOKS_AT: Vector3 = Vector3(2.75, 0.0, 18.75)
+const BOOKS_TURN: float = 0.0
 ## Out of the library's way: in the front corners, by the glass.
 const PLANTS: Array[Vector3] = [Vector3(-5.5, 0.0, 14.0), Vector3(5.5, 0.0, 14.0)]
 

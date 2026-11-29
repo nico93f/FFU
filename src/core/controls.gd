@@ -79,6 +79,10 @@ const SWITCH_SIDES: StringName = &"switch_sides"
 ## Anywhere (on foot, seated, at any instrument): the list of songs over the
 ## game, to load one into the party (`SongPicker`).
 const SONG_LIST: StringName = &"song_list"
+## Anywhere: a guided recipe put away and brought back, and "sounds good" to
+## its sidekick (a taste step is fine as it is; or read on). See `Guides`.
+const GUIDE_AWAY: StringName = &"guide_away"
+const GUIDE_OK: StringName = &"guide_ok"
 ## On foot, the sandbox too: another random guest, and the held effect and
 ## the master filter closing, each for as long as its key is held, from
 ## anywhere in the room.
@@ -197,6 +201,10 @@ func _enter_tree() -> void:
 	# The key left of 1 (backquote on most keyboards): no instrument, the
 	# booth, the sandbox nor the laptop's number row uses it.
 	_bind(SONG_LIST, [KEY_QUOTELEFT])
+	# The function keys: at an instrument every letter, digit and bracket is
+	# taken by something, and the sidekick has to be answered there too.
+	_bind(GUIDE_AWAY, [KEY_F1])
+	_bind(GUIDE_OK, [KEY_F2])
 	# Y beside T: a guest beside a thing. Q and Z are under the left hand on
 	# WASD; at the gear they are other things (the panel's track, the
 	# keyboard's chords and octave, the drum machine's roll), and on foot
