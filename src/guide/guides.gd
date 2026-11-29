@@ -52,6 +52,11 @@ var library: Array[Guide] = []
 var guide: Guide = null
 var follower: GuideFollower = null
 var talk: GuideTalk = null
+## What following a recipe took last frame, in millionths of a second,
+## smoothed, and the most a frame ever took (one in which the song had
+## changed and was read): for measuring (`dev/guide_cost.gd`).
+var cost_usec: float = 0.0
+var cost_most_usec: float = 0.0
 
 ## What has been done of each recipe since the game started, by its id, so
 ## that one put away is picked up where it was.
@@ -80,18 +85,22 @@ func _ready() -> void:
 	books.set_up(studio, Studio.BOOKS_AT, Studio.BOOKS_TURN, library)
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with(OPTION):
-			_start_in_the_studio(arg.trim_prefix(OPTION))
+			start_in_the_studio(arg.trim_prefix(OPTION))
 
 
 func _process(delta: float) -> void:
 	if follower == null:
 		return
+	var started: int = Time.get_ticks_usec()
 	voice.hidden = screen_taken.is_valid() and screen_taken.call()
 	follower.at_gear = gear_at()
 	var music: SongPlayer = studio.music
 	follower.look(delta, music.song, music.playing, music.revision)
 	talk.advance(delta)
 	_keep_time()
+	var took: int = Time.get_ticks_usec() - started
+	cost_usec = lerpf(cost_usec, took, 0.05)
+	cost_most_usec = maxf(cost_most_usec, took)
 
 
 func _input(event: InputEvent) -> void:
@@ -124,7 +133,8 @@ func start(id: String, fresh: bool = false) -> bool:
 		return false
 	if follower != null:
 		put_away()
-	var again: bool = _runs.has(id) and not fresh
+	# One that was followed to its end starts from the top the next time.
+	var again: bool = _runs.has(id) and not fresh and not (_runs[id][0] as GuideFollower).is_over()
 	if not again:
 		var made: GuideFollower = GuideFollower.new(wanted)
 		_runs[id] = [made, GuideTalk.new(wanted, made, voice)]
@@ -201,10 +211,13 @@ func _keep_time() -> void:
 	Music.set_param("tempo", ours)
 
 
-func _start_in_the_studio(id: String) -> void:
+## Follow a recipe with the player put in the studio, just inside its door,
+## looking in: how the game starts with `--guide=NAME`. Returns whether
+## there is such a recipe.
+func start_in_the_studio(id: String) -> bool:
 	if not start(id):
 		push_warning("there is no guided recipe called %s" % id)
-		return
+		return false
 	var inside: Vector3 = Vector3(0.0, 0.0, Studio.FRONT + START_IN)
 	player.global_position = studio.to_global(inside)
 	var facing: float = PI + studio.global_rotation.y
@@ -212,3 +225,4 @@ func _start_in_the_studio(id: String) -> void:
 	player.view_yaw = facing
 	if rig != null:
 		rig.yaw = facing
+	return true

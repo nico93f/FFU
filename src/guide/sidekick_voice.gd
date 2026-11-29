@@ -24,8 +24,18 @@ const PLACES: Dictionary[String, SidekickBox.Place] = {
 	"crank": SidekickBox.Place.TOP,
 }
 ## What the small print says about the keys.
-const KEYS_TASTE: String = "F2  sounds good      F1  put away"
+const KEYS_TASTE: String = "F2  sounds good"
 const KEYS_STEP: String = "F1  put away"
+## What each piece of gear is called where the box says where to go.
+const GEAR_NAMES: Dictionary[String, String] = {
+	"drums": "the drum machine",
+	"keyboard": "the keyboard",
+	"pot": "the Bop Pot",
+	"laptop": "the laptop",
+	"lug": "the Lug",
+	"chord_bar": "the Chord Bar",
+	"crank": "the Crank",
+}
 
 var box: SidekickBox
 var marker: GuideMarker
@@ -37,10 +47,19 @@ var at_gear: Callable = Callable()
 ## Whether the box is out of the picture for now (the list of songs is up,
 ## the player sits at the booth's flat panel).
 var hidden: bool = false
+## What finding where to point took last frame, in millionths of a second,
+## smoothed: for measuring.
+var cost_usec: float = 0.0
 
 ## The step on the table, once it has been put there, and its number.
 var _step: GuideStep = null
 var _number: int = 0
+## Whether the box shows the step (and not a line about something), the
+## keys its small print names then, and what stands there instead while the
+## player is somewhere else: where the step is done.
+var _briefed: bool = false
+var _keys: String = ""
+var _where: String = ""
 var _open: bool = false
 
 
@@ -56,6 +75,7 @@ func _init(into: Node) -> void:
 func _process(_delta: float) -> void:
 	if not _open:
 		return
+	var started: int = Time.get_ticks_usec()
 	var here: String = at_gear.call() if at_gear.is_valid() else ""
 	box.place = PLACES.get(here, SidekickBox.Place.BOTTOM)
 	if hidden and box.is_open():
@@ -63,6 +83,7 @@ func _process(_delta: float) -> void:
 	elif not hidden and not box.is_open():
 		box.open()
 	_point(here)
+	cost_usec = lerpf(cost_usec, Time.get_ticks_usec() - started, 0.05)
 
 
 # --- the voice ---
@@ -75,14 +96,18 @@ func open(_guide: Guide) -> void:
 
 
 func speak(text: String, mood: StringName) -> void:
+	_briefed = false
 	box.show_line(text, mood)
 
 
 func brief(step: GuideStep, number: int, total: int) -> void:
 	_step = step
 	_number = number
-	var title: String = "%d OF %d   %s" % [number, total, step.title.to_upper()]
-	box.show_brief(title, step.say, step.why, KEYS_TASTE if step.is_taste() else KEYS_STEP)
+	_briefed = true
+	_keys = KEYS_TASTE if step.is_taste() else KEYS_STEP
+	_where = ""
+	var title: String = "%d/%d   %s" % [number, total, step.title.to_upper()]
+	box.show_brief(title, step.say, step.why, _keys)
 
 
 func show_marks(marks: PackedInt32Array, current: int, progress: float) -> void:
@@ -119,12 +144,21 @@ func _point(here: String) -> void:
 		gear = find_gear.call(_step.at)
 	var there: bool = _step != null and (here == _step.at or _step.pointer_for(here) != null)
 	marker.aim(null if there or hidden else gear)
+	# Away from where the step is done, the small print says where that is,
+	# in the marker's colour, in place of the keys.
+	var where: String = ""
+	if gear != null and not there:
+		where = "AT %s" % String(GEAR_NAMES.get(_step.at, "")).to_upper()
+	if _briefed and _step != null and where != _where:
+		_where = where
+		box.set_keys(_keys if where.is_empty() else where)
 	var rings: PackedVector2Array = PackedVector2Array()
 	var numbered: bool = false
 	var pointer: GuideStep.Pointer = _step.pointer_for(here) if _step != null else null
 	var at: Instrument = (find_gear.call(here) as Instrument) if pointer != null else null
 	if at != null and at.focused and not at.looking_at_room and not hidden:
-		numbered = not pointer.parts.is_empty()
+		# Parts of a structure step are pressed in order; a taste step's, as liked.
+		numbered = not pointer.parts.is_empty() and not _step.is_taste()
 		for id: String in pointer.parts:
 			var on_screen: Vector2 = at.point_of(id)
 			if on_screen != Vector2.INF:

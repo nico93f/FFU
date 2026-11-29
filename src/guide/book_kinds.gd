@@ -45,7 +45,9 @@ static func thickness(guide: Guide) -> float:
 static func cover_of(guide: Guide) -> Color:
 	if COVERS.has(guide.genre):
 		return COVERS[guide.genre]
-	return OTHERS[absi(hash(guide.genre if not guide.genre.is_empty() else guide.id)) % OTHERS.size()]
+	return OTHERS[
+		absi(hash(guide.genre if not guide.genre.is_empty() else guide.id)) % OTHERS.size()
+	]
 
 
 ## Standing on its bottom edge, its front cover to +Z, its spine at -X.
@@ -103,7 +105,9 @@ static func _build(id: StringName, guide: Guide) -> ThingKind:
 		0.026,
 		0.026,
 		0.002,
-		ThingKind.at(Vector3(0.012, SIZE.y * 0.19, thick / 2.0 + 0.001), Vector3(PI / 2.0, 0.0, 0.0)),
+		ThingKind.at(
+			Vector3(0.012, SIZE.y * 0.19, thick / 2.0 + 0.001), Vector3(PI / 2.0, 0.0, 0.0)
+		),
 		Color(0.3, 1.0, 0.9),
 		false,
 		0.4

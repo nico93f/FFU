@@ -22,12 +22,21 @@ const STRUCTURE: StringName = &"structure"
 const TASTE: StringName = &"taste"
 ## Every field a step may have in a recipe's file.
 const FIELDS: PackedStringArray = [
-	"id", "kind", "title", "say", "why", "nailed", "own_way", "nudge", "at", "point", "facts", "watch"
+	"id",
+	"kind",
+	"title",
+	"say",
+	"why",
+	"nailed",
+	"own_way",
+	"nudge",
+	"at",
+	"point",
+	"facts",
+	"watch"
 ]
 ## The studio's gear a step can send the player to: variables of `Studio`.
-const GEAR: PackedStringArray = [
-	"drums", "pot", "laptop", "lug", "chord_bar", "crank", "keyboard"
-]
+const GEAR: PackedStringArray = ["drums", "pot", "laptop", "lug", "chord_bar", "crank", "keyboard"]
 
 
 ## Something to point at on one piece of gear.
@@ -66,6 +75,9 @@ var facts: Array[Dictionary] = []
 ## Taste: readings of the song; one changing is the player at work.
 var watch: PackedStringArray = PackedStringArray()
 
+## What its facts are about, worked out once.
+var _about: PackedStringArray = PackedStringArray()
+
 
 func is_taste() -> bool:
 	return kind == TASTE
@@ -76,12 +88,12 @@ func is_taste() -> bool:
 func about() -> PackedStringArray:
 	if is_taste():
 		return watch
-	var found: PackedStringArray = PackedStringArray()
-	for fact: Dictionary in facts:
-		for reading: String in SongFacts.about(fact):
-			if not reading in found:
-				found.append(reading)
-	return found
+	if _about.is_empty():
+		for fact: Dictionary in facts:
+			for reading: String in SongFacts.about(fact):
+				if not reading in _about:
+					_about.append(reading)
+	return _about
 
 
 ## How far along it is on a song, 0 to 1: the least of its facts. (A taste

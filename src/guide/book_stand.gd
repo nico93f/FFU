@@ -17,6 +17,8 @@ const LEAN: float = 0.22
 const LEDGE_BACK: Array[float] = [0.12, 0.25]
 const BETWEEN: float = 0.3
 const SIGN: String = "HOW TO"
+## The board the books lean on: lighter than the frame, so they stand out.
+const BACK: Color = Color(0.5, 0.37, 0.24)
 
 
 func _init() -> void:
@@ -27,7 +29,9 @@ func _init() -> void:
 		_board(Vector3(0.03, SIZE.y, SIZE.z), Vector3(side * half, SIZE.y / 2.0, 0.0), dark)
 	# The back leans the way the books do.
 	var back: MeshInstance3D = _board(
-		Vector3(SIZE.x, SIZE.y - 0.2, 0.02), Vector3(0.0, SIZE.y / 2.0 + 0.08, 0.1), wood
+		Vector3(SIZE.x, SIZE.y - 0.2, 0.02),
+		Vector3(0.0, SIZE.y / 2.0 + 0.08, 0.1),
+		Shapes.paint(BACK, 0.0, 0.8)
 	)
 	back.rotation.x = LEAN
 	for index: int in LEDGES.size():
@@ -41,6 +45,14 @@ func _init() -> void:
 	sign.rotation = Vector3(0.0, PI, 0.0)
 	sign.position = Vector3(0.0, SIZE.y + 0.03, 0.122)
 	add_child(sign)
+	# A small lamp under the sign, so that the covers are read from the door.
+	var lamp: OmniLight3D = OmniLight3D.new()
+	lamp.light_color = StudioLook.LAMP
+	lamp.light_energy = 0.45
+	lamp.omni_range = 1.6
+	lamp.omni_attenuation = 1.4
+	lamp.position = Vector3(0.0, SIZE.y - 0.05, -0.45)
+	add_child(lamp)
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = SIZE
 	var collider: CollisionShape3D = CollisionShape3D.new()
@@ -54,10 +66,11 @@ static func room() -> int:
 	return ACROSS * LEDGES.size()
 
 
-## Where book number `index` stands (from the left of the lower ledge, as
-## seen from in front), in the world: leaning back, its cover to the front.
+## Where book number `index` stands (from the left of the upper ledge, as
+## seen from in front; the lower ledge fills after it), in the world: leaning
+## back, its cover to the front.
 func home_of(index: int, thick: float) -> Transform3D:
-	var ledge: int = clampi(index / ACROSS, 0, LEDGES.size() - 1)
+	var ledge: int = LEDGES.size() - 1 - clampi(index / ACROSS, 0, LEDGES.size() - 1)
 	var column: int = index % ACROSS
 	# Seen from in front (from -Z) the left is +X.
 	var x: float = (ACROSS - 1) / 2.0 * BETWEEN - column * BETWEEN

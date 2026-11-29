@@ -30,6 +30,8 @@ const UNDER_HINTS: float = 62.0
 ## The avatar: its radius in a wide box and in a narrow one.
 const FACE: float = 25.0
 const FACE_SMALL: float = 17.0
+## In a narrow box, the room under the face for the step's title.
+const NARROW_TITLE: float = 24.0
 ## Sizes of the lettering: the line said, the reason under it, the small print.
 const SAY_SIZE: int = 16
 const WHY_SIZE: int = 13
@@ -53,7 +55,7 @@ const DONE_COLOR: Color = Color(0.35, 1.0, 0.5)
 const ASIDE_COLOR: Color = Color(1.0, 0.62, 0.38)
 const OPEN_COLOR: Color = Color(1.0, 1.0, 1.0, 0.22)
 const MARK: float = 4.0
-const MARK_GAP: float = 13.0
+const MARK_GAP: float = 11.0
 ## How fast it comes and goes, and how long the burst of a step landing is.
 const APPEAR: float = 7.0
 const BURST: float = 0.7
@@ -67,6 +69,10 @@ var place: Place = Place.BOTTOM:
 		if where != place:
 			place = where
 			_wrap_text()
+## What drawing it took the last time, in millionths of a second, smoothed
+## (the script's side of it), and how often it has been drawn: for measuring.
+var cost_usec: float = 0.0
+var draws: int = 0
 
 ## What it says: a few words over it in small print (the step's title), the
 ## line (bright) and under it the reason (softer), each wrapped into rows.
@@ -90,6 +96,7 @@ var _bar: float = 0.0
 var _there: float = 0.0
 var _wanted: bool = false
 var _clock: float = 0.0
+var _frame: int = 0
 ## The voice in the avatar: jumps as letters come, falls away after.
 var _voice: float = 0.0
 ## Seconds left of the burst when a step lands, and the mark inside the face.
@@ -119,6 +126,11 @@ func _process(delta: float) -> void:
 	_voice = maxf(_voice - delta * 3.2, 0.0)
 	_burst = maxf(_burst - delta, 0.0)
 	_bar = lerpf(_bar, _progress, 1.0 - exp(-10.0 * delta))
+	# At rest it only breathes: drawn every other frame, that is as smooth.
+	_frame += 1
+	var lively: bool = _typed < _letters or _burst > 0.0 or _voice > 0.02 or _there < 1.0
+	if not lively and absf(_bar - _progress) < 0.002 and _frame % 2 == 1:
+		return
 	queue_redraw()
 
 
@@ -162,6 +174,12 @@ func show_brief(title: String, say: String, why: String, keys: String) -> void:
 	_begin()
 
 
+## Change what the small print says about the keys (or, in their place,
+## where to go), without saying the line again.
+func set_keys(keys: String) -> void:
+	_keys = keys
+
+
 func set_marks(marks: PackedInt32Array, current: int, progress: float) -> void:
 	_marks = marks
 	if current != _current:
@@ -186,10 +204,15 @@ func finish_typing() -> void:
 	_typed = _letters
 
 
-## What it says now, all of it (for tests): the title, the line and the
-## reason, a row each.
+## What it says now, all of it (for tests): the title, the line, the reason
+## and the small print (the keys, or where to go), a row each.
 func says() -> String:
-	return "\n".join(PackedStringArray([_title, _say, _why]))
+	return "\n".join(PackedStringArray([_title, _say, _why, _keys]))
+
+
+## The points of the screen that are ringed now.
+func rings() -> PackedVector2Array:
+	return _rings
 
 
 ## Where the plate is on the screen.
@@ -199,7 +222,8 @@ func plate() -> Rect2:
 	var rows: float = _rows_height()
 	var high: float = PAD * 2.0 + SMALL_SIZE + 6.0 + rows
 	if narrow:
-		high += FACE_SMALL * 2.0 - SMALL_SIZE + 4.0
+		# The face and the name over a row for the title, and the keys under it all.
+		high = PAD * 2.0 + FACE_SMALL * 2.0 + NARROW_TITLE + rows + SMALL_SIZE + 6.0
 	high = maxf(high, (FACE_SMALL if narrow else FACE) * 2.0 + PAD * 2.0)
 	match place:
 		Place.TOP:
@@ -271,9 +295,15 @@ static func _wrap(text: String, letter_size: int, wide: float) -> PackedStringAr
 
 
 func _draw() -> void:
+	var started: int = Time.get_ticks_usec()
 	_draw_rings()
-	if _there <= 0.0:
-		return
+	if _there > 0.0:
+		_draw_plate()
+	cost_usec = lerpf(cost_usec, Time.get_ticks_usec() - started, 0.05)
+	draws += 1
+
+
+func _draw_plate() -> void:
 	var ease_in: float = 1.0 - pow(1.0 - _there, 3.0)
 	var box: Rect2 = plate()
 	# It rises into place from a little below (or drops from above).
@@ -281,10 +311,11 @@ func _draw() -> void:
 	box.position.y += from * (1.0 - ease_in)
 	var tint: Color = MOODS[_mood]
 	var flash: float = _burst / BURST
+	# A soft shadow under it lifts it off the picture.
+	var shadow: Rect2 = Rect2(box.position + Vector2(0.0, 4.0), box.size).grow(2.0)
+	Gear.fill(self, shadow, Color(0.0, 0.0, 0.0, 0.28 * ease_in), RADIUS + 2)
 	Gear.fill(self, box, Color(PLATE, PLATE.a * ease_in), RADIUS)
-	Gear.outline(
-		self, box, Color(tint, (0.28 + 0.5 * flash + 0.12 * _voice) * ease_in), RADIUS, 2
-	)
+	Gear.outline(self, box, Color(tint, (0.28 + 0.5 * flash + 0.12 * _voice) * ease_in), RADIUS, 2)
 	var narrow: bool = place == Place.LEFT
 	var face: float = FACE_SMALL if narrow else FACE
 	var middle: Vector2 = box.position + Vector2(PAD + face, PAD + face)
@@ -297,11 +328,33 @@ func _draw() -> void:
 	_draw_head(Rect2(left, top, right - left, SMALL_SIZE + 4.0), tint, ease_in)
 	if narrow:
 		left = box.position.x + PAD
-		top = box.position.y + PAD + face * 2.0 + 6.0
+		top = box.position.y + PAD + face * 2.0 + NARROW_TITLE
+		_small(_title, Vector2(left, top - 8.0), Color(1.0, 1.0, 1.0, 0.62 * ease_in), right - left)
+		_small(_keys, Vector2(left, box.end.y - 9.0), _keys_color(tint, ease_in), right - left)
 	else:
 		top += SMALL_SIZE + 8.0
 	_draw_rows(Vector2(left, top), ease_in)
-	_draw_foot(box, tint, ease_in)
+	if _bar > 0.005 and _current >= 0:
+		var bar: float = (box.size.x - RADIUS * 2.0) * clampf(_bar, 0.0, 1.0)
+		draw_rect(
+			Rect2(box.position.x + RADIUS, box.end.y - 3.0, bar, 2.0),
+			Color(DONE_COLOR, 0.85 * ease_in)
+		)
+
+
+## A row of small print, cut off at `room` wide.
+func _small(text: String, at: Vector2, color: Color, room: float) -> void:
+	if not text.is_empty() and room > 8.0:
+		draw_string(
+			ThemeDB.fallback_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, room, SMALL_SIZE, color
+		)
+
+
+## The keys are dim, but the one that answers the sidekick is in its colour.
+func _keys_color(tint: Color, alpha: float) -> Color:
+	if _keys.begins_with("F2  sounds good") or _keys.begins_with("AT "):
+		return Color(tint, 0.95 * alpha)
+	return Color(DIM, DIM.a * alpha)
 
 
 ## The avatar: an empty circle that is somebody. It breathes, its ring
@@ -331,7 +384,14 @@ func _draw_face(at: Vector2, radius: float, tint: Color, alpha: float) -> void:
 	if _burst > 0.0:
 		var gone: float = 1.0 - _burst / BURST
 		draw_arc(
-			at, swell + gone * 26.0, 0.0, TAU, 48, Color(tint, (1.0 - gone) * 0.8 * alpha), 3.0, true
+			at,
+			swell + gone * 26.0,
+			0.0,
+			TAU,
+			48,
+			Color(tint, (1.0 - gone) * 0.8 * alpha),
+			3.0,
+			true
 		)
 	var ink: Color = Color(tint, 0.95 * alpha)
 	var unit: float = radius * 0.4
@@ -350,17 +410,40 @@ func _draw_face(at: Vector2, radius: float, tint: Color, alpha: float) -> void:
 			for point: int in 13:
 				var along: float = point / 12.0
 				wave.append(
-					at + Vector2((along - 0.5) * unit * 2.4, sin(along * TAU + _clock * 3.0) * unit * 0.4)
+					(
+						at
+						+ Vector2(
+							(along - 0.5) * unit * 2.4, sin(along * TAU + _clock * 3.0) * unit * 0.4
+						)
+					)
 				)
 			draw_polyline(wave, ink, 2.5, true)
 		&"hint":
-			Gear.text(self, Rect2(at - Vector2(radius, radius), Vector2(radius, radius) * 2.0), "?", 20, ink)
+			Gear.text(
+				self,
+				Rect2(at - Vector2(radius, radius), Vector2(radius, radius) * 2.0),
+				"?",
+				20,
+				ink
+			)
 		_:
 			# Nobody's face yet: a level line that stirs as it speaks.
 			var mouth: float = unit * (0.5 + _voice * 0.5)
 			var open: float = _voice * unit * 0.5 * absf(sin(_clock * 19.0))
-			draw_line(at + Vector2(-mouth, open), at + Vector2(mouth, open), Color(ink, 0.5 * alpha), 2.0, true)
-			draw_line(at + Vector2(-mouth, -open), at + Vector2(mouth, -open), Color(ink, 0.5 * alpha), 2.0, true)
+			draw_line(
+				at + Vector2(-mouth, open),
+				at + Vector2(mouth, open),
+				Color(ink, 0.5 * alpha),
+				2.0,
+				true
+			)
+			draw_line(
+				at + Vector2(-mouth, -open),
+				at + Vector2(mouth, -open),
+				Color(ink, 0.5 * alpha),
+				2.0,
+				true
+			)
 
 
 ## The row over the lettering: who speaks, what the step is called, and the
@@ -369,21 +452,34 @@ func _draw_head(row: Rect2, tint: Color, alpha: float) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var baseline: float = row.position.y + SMALL_SIZE
 	draw_string(
-		font, Vector2(row.position.x, baseline), speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL_SIZE,
+		font,
+		Vector2(row.position.x, baseline),
+		speaker,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		SMALL_SIZE,
 		Color(tint, 0.95 * alpha)
 	)
 	var marks_wide: float = _marks.size() * MARK_GAP
 	if place == Place.LEFT:
-		_draw_marks(Vector2(row.position.x, row.position.y + SMALL_SIZE + 12.0), alpha)
-	else:
-		_draw_marks(Vector2(row.end.x - marks_wide + MARK_GAP / 2.0, row.position.y + 6.0), alpha)
-	if _title.is_empty() or place == Place.LEFT:
+		# Beside the face: the name, and the marks under it.
+		_draw_marks(Vector2(row.position.x + MARK, row.position.y + SMALL_SIZE + 13.0), alpha)
 		return
-	var name_wide: float = font.get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL_SIZE).x
-	var room: float = row.size.x - name_wide - marks_wide - 26.0
-	draw_string(
-		font, Vector2(row.position.x + name_wide + 14.0, baseline), _title, HORIZONTAL_ALIGNMENT_LEFT,
-		room, SMALL_SIZE, Color(1.0, 1.0, 1.0, 0.62 * alpha)
+	_draw_marks(Vector2(row.end.x - marks_wide + MARK_GAP / 2.0, row.position.y + 6.0), alpha)
+	# From the right: the marks, the keys beside them, and the title in what
+	# room is left after the name.
+	var keys_wide: float = font.get_string_size(_keys, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL_SIZE).x
+	var keys_at: float = row.end.x - marks_wide - 14.0 - keys_wide
+	_small(_keys, Vector2(keys_at, baseline), _keys_color(tint, alpha), keys_wide + 2.0)
+	var name_wide: float = (
+		font.get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL_SIZE).x
+	)
+	var title_at: float = row.position.x + name_wide + 14.0
+	_small(
+		_title,
+		Vector2(title_at, baseline),
+		Color(1.0, 1.0, 1.0, 0.62 * alpha),
+		keys_at - title_at - 12.0
 	)
 
 
@@ -402,9 +498,20 @@ func _draw_marks(from: Vector2, alpha: float) -> void:
 					draw_circle(at, MARK - 1.0, Color(OPEN_COLOR, OPEN_COLOR.a * alpha))
 					continue
 				var beat: float = 0.5 + 0.5 * sin(_clock * 4.0)
-				draw_arc(at, MARK + 1.0, 0.0, TAU, 20, Color(1.0, 1.0, 1.0, (0.55 + 0.4 * beat) * alpha), 1.5, true)
+				draw_arc(
+					at,
+					MARK + 1.0,
+					0.0,
+					TAU,
+					20,
+					Color(1.0, 1.0, 1.0, (0.55 + 0.4 * beat) * alpha),
+					1.5,
+					true
+				)
 				if _bar > 0.01:
-					draw_circle(at, (MARK - 1.0) * clampf(_bar, 0.25, 1.0), Color(DONE_COLOR, 0.9 * alpha))
+					draw_circle(
+						at, (MARK - 1.0) * clampf(_bar, 0.25, 1.0), Color(DONE_COLOR, 0.9 * alpha)
+					)
 
 
 ## The lettering, as far as it has been typed out.
@@ -417,7 +524,12 @@ func _draw_rows(from: Vector2, alpha: float) -> void:
 		var shown: String = row.substr(0, left)
 		left = maxi(left - row.length() - 1, 0)
 		draw_string(
-			font, Vector2(from.x, y), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, SAY_SIZE,
+			font,
+			Vector2(from.x, y),
+			shown,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			SAY_SIZE,
 			Color(SAY_COLOR, SAY_COLOR.a * alpha)
 		)
 		y += LINE_GAP
@@ -427,30 +539,15 @@ func _draw_rows(from: Vector2, alpha: float) -> void:
 		var shown: String = row.substr(0, left)
 		left = maxi(left - row.length() - 1, 0)
 		draw_string(
-			font, Vector2(from.x, y), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, WHY_SIZE,
+			font,
+			Vector2(from.x, y),
+			shown,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			WHY_SIZE,
 			Color(WHY_COLOR, WHY_COLOR.a * alpha)
 		)
 		y += LINE_GAP
-
-
-## Along the bottom edge: how far the step on the table is, as a line that
-## grows, and the keys in small print.
-func _draw_foot(box: Rect2, tint: Color, alpha: float) -> void:
-	if _bar > 0.005 and _current >= 0:
-		var wide: float = (box.size.x - RADIUS * 2.0) * clampf(_bar, 0.0, 1.0)
-		draw_rect(
-			Rect2(box.position.x + RADIUS, box.end.y - 3.0, wide, 2.0), Color(DONE_COLOR, 0.85 * alpha)
-		)
-	if _keys.is_empty():
-		return
-	var font: Font = ThemeDB.fallback_font
-	var wide: float = font.get_string_size(_keys, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL_SIZE - 1).x
-	var at: Vector2 = Vector2(box.end.x - PAD - wide, box.end.y - 7.0)
-	var tinted: bool = _keys.contains("sounds good")
-	draw_string(
-		font, at, _keys, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL_SIZE - 1,
-		Color(tint, 0.9 * alpha) if tinted else Color(DIM, DIM.a * alpha)
-	)
 
 
 ## A ring that breathes over each part to press, and its number if they go
@@ -463,7 +560,9 @@ func _draw_rings() -> void:
 	for index: int in _rings.size():
 		var at: Vector2 = _rings[index]
 		draw_arc(at, RING + beat * 4.0, 0.0, TAU, 32, Color(tint, 0.9 - beat * 0.35), 2.5, true)
-		draw_arc(at, RING + 7.0 + beat * 7.0, 0.0, TAU, 32, Color(tint, 0.3 * (1.0 - beat)), 1.5, true)
+		draw_arc(
+			at, RING + 7.0 + beat * 7.0, 0.0, TAU, 32, Color(tint, 0.3 * (1.0 - beat)), 1.5, true
+		)
 		if _numbered and _rings.size() > 1:
 			var tag: Rect2 = Rect2(at + Vector2(RING * 0.6, -RING * 1.7), Vector2(18.0, 18.0))
 			Gear.fill(self, tag, tint, 9)

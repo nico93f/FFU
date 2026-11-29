@@ -60,6 +60,8 @@ class Fact:
 
 
 static var _table: Dictionary[String, Fact] = {}
+## The ids of the song's own eight drums, read once.
+static var _drum_ids: PackedStringArray = PackedStringArray()
 
 
 ## Every fact there is, by name.
@@ -138,9 +140,7 @@ static func _register() -> void:
 	)
 
 
-static func _add(
-	fact: String, asks: String, needs: Array, takes: Array, check: Callable
-) -> void:
+static func _add(fact: String, asks: String, needs: Array, takes: Array, check: Callable) -> void:
 	var made: Fact = Fact.new()
 	made.asks = asks
 	made.needs = PackedStringArray(needs)
@@ -230,10 +230,11 @@ static func about(fact: Dictionary) -> PackedStringArray:
 	for id: String in _ids(fact):
 		var ids: PackedStringArray = PackedStringArray([id])
 		if id == DRUMS:
-			ids = PackedStringArray()
-			for entry: Dictionary in Song.layout():
-				if str(entry.get("kind", "")) != String(Track.SYNTH) and not str(entry["id"]).contains("_"):
-					ids.append(str(entry["id"]))
+			if _drum_ids.is_empty():
+				var song: Song = Song.new()
+				for index: int in song.drum_tracks():
+					_drum_ids.append(String(song.tracks[index].id))
+			ids = _drum_ids
 		for each: String in ids:
 			found.append("notes:%s" % each)
 			found.append("length:%s" % each)
@@ -401,7 +402,9 @@ static func _chords_change(song: Song, fact: Dictionary, _playing: bool) -> floa
 
 ## Of the bars of the loop, how many each of the tracks starts a note in.
 static func _plays_every_bar(song: Song, fact: Dictionary, _playing: bool) -> float:
-	return _each_bar(song, fact, func(_bar: int, notes: Array[Note]) -> bool: return notes.size() > 0)
+	return _each_bar(
+		song, fact, func(_bar: int, notes: Array[Note]) -> bool: return notes.size() > 0
+	)
 
 
 static func _roots_under_chords(song: Song, fact: Dictionary, _playing: bool) -> float:

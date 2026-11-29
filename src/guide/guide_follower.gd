@@ -237,7 +237,7 @@ func _sort_change(touched: PackedStringArray, gained: Array[int]) -> void:
 		if on_it:
 			_tasted = true
 			_tasted_at = _clock
-		elif gained.is_empty():
+		elif gained.is_empty() and _clock - _shown_at >= DRIFT_GRACE:
 			_stray(touched)
 		return
 	if gained.has(current):

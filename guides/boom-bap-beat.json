@@ -13,7 +13,7 @@
     {
       "id": "slow",
       "title": "Slow it down",
-      "say": "At the drum machine, drag the TEMPO knob (top right) down to about 90.",
+      "say": "At the drum machine, drag TEMPO (top right) down to about 90.",
       "why": "Boom bap is for nodding, not running. Somewhere from 84 to 96.",
       "nailed": ["That's a nod, not a sprint. Good."],
       "at": "drums",
@@ -23,7 +23,7 @@
     {
       "id": "boom",
       "title": "The boom",
-      "say": "KICK, bottom row: pads 1 and 11. One on the beat, one sneaking in late.",
+      "say": "KICK, bottom row: pads 1 and 11. One on the beat, one late.",
       "why": "The late kick is the lazy one. It makes the beat lean back.",
       "nailed": ["Boom. Then, a bit late: boom. Lazy on purpose."],
       "own_way": ["More booms than I ordered. The lazy one is in there, so: yes."],
@@ -34,8 +34,8 @@
     {
       "id": "bap",
       "title": "The bap",
-      "say": "SNARE, second row from the bottom: pads 5 and 13. Beats two and four.",
-      "why": "The snare is the bap. Two and four, like a clap in a crowd.",
+      "say": "SNARE, second row from the bottom: pads 5 and 13.",
+      "why": "The snare is the bap. Beats two and four, like a clap in a crowd.",
       "nailed": ["Boom, bap. It has a name because it works."],
       "at": "drums",
       "point": [{"gear": "drums", "hits": {"track": "snare", "steps": [4, 12]}}],
@@ -44,9 +44,10 @@
     {
       "id": "hats",
       "title": "Ticking hats",
-      "say": "HAT row: every other pad, 1, 3, 5 and so on to 15. Drag along the row to paint.",
-      "why": "Eight even ticks a bar hold it all together, like a clock in the room.",
+      "say": "HAT row: every other pad, 1, 3, 5 and on to 15.",
+      "why": "Eight even ticks a bar hold it together, like a clock in the room.",
       "nailed": ["Tick, tick, tick. Now it has a clock."],
+      "nudge": ["Drag along the HAT row to paint hits, then take out every second one."],
       "at": "drums",
       "point": [
         {"gear": "drums", "hits": {"track": "hat", "steps": [0, 2, 4, 6, 8, 10, 12, 14]}}
@@ -60,7 +61,7 @@
       "kind": "taste",
       "title": "Make it limp",
       "say": "Turn SWING, beside TEMPO, until the hats limp a little. Or a lot.",
-      "why": "Straight hats are a metronome. Swung hats are a drummer who had a long night.",
+      "why": "Straight hats are a metronome. Swung hats are a drummer after a long night.",
       "at": "drums",
       "point": [{"gear": "drums", "parts": ["swing"]}],
       "watch": ["swing"]

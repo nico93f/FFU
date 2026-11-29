@@ -61,7 +61,9 @@ static func from_json(text: String, called: String = "") -> Guide:
 	var guide: Guide = Guide.new()
 	guide.id = called
 	if int(fields.get("format", 0)) != FORMAT:
-		guide.problems.append("format %s is not one this game reads (%d)" % [fields.get("format"), FORMAT])
+		guide.problems.append(
+			"format %s is not one this game reads (%d)" % [fields.get("format"), FORMAT]
+		)
 	for field: String in fields:
 		if not field in FIELDS:
 			guide.problems.append('a recipe has no "%s"' % field)
@@ -121,7 +123,8 @@ static func library(dir: String = DIR) -> Array[Guide]:
 		var guide: Guide = load_file(dir.path_join(file))
 		if guide != null:
 			found.append(guide)
-	found.sort_custom(func(a: Guide, b: Guide) -> bool:
-		return a.order < b.order if a.order != b.order else a.id < b.id
+	found.sort_custom(
+		func(a: Guide, b: Guide) -> bool:
+			return a.order < b.order if a.order != b.order else a.id < b.id
 	)
 	return found

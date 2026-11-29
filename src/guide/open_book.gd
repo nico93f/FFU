@@ -19,10 +19,15 @@ const HOME: float = 0.5
 ## How far the cover swings, in radians, and how high over the floor and how
 ## far towards the eye it opens.
 const OPEN: float = PI * 0.92
-const UP: float = 2.25
-const TOWARDS: float = 0.3
+const UP: float = 1.95
+const TOWARDS: float = 0.5
 ## How high the way home arcs.
 const ARC: float = 0.5
+## Open, it is this much bigger, its pages shine this much and it lights
+## what is round it this much: enough to be a moment, not enough to blind.
+const GROWS: float = 0.8
+const SHINE: float = 0.22
+const LIGHT: float = 0.7
 const GLOW: Color = Color(1.0, 0.86, 0.55)
 
 ## Seconds into the moment.
@@ -73,7 +78,9 @@ func _half(
 	onto: Node3D, cover: Color, at: Vector3, thick: float, board: float, inside: float
 ) -> void:
 	var size: Vector2 = BookKinds.SIZE
-	var outer: MeshInstance3D = Shapes.box(Vector3(size.x, size.y, board), Shapes.paint(cover, 0.0, 0.6))
+	var outer: MeshInstance3D = Shapes.box(
+		Vector3(size.x, size.y, board), Shapes.paint(cover, 0.0, 0.6)
+	)
 	outer.position = at + Vector3(0.0, 0.0, -inside * (thick - board) / 2.0)
 	onto.add_child(outer)
 	var paper: StandardMaterial3D = Shapes.paint(BookKinds.PAGES, 0.0, 0.9)
@@ -90,10 +97,13 @@ func _half(
 	for row: int in 7:
 		var wide: float = size.x * (0.7 if row % 3 != 2 else 0.45)
 		var line: MeshInstance3D = Shapes.box(Vector3(wide, 0.006, 0.001), ink)
-		line.position = at + Vector3(
-			0.004 - (size.x * 0.7 - wide) / 2.0 * inside,
-			size.y * 0.3 - row * 0.034,
-			inside * (thick / 2.0 + 0.0008)
+		line.position = (
+			at
+			+ Vector3(
+				0.004 - (size.x * 0.7 - wide) / 2.0 * inside,
+				size.y * 0.3 - row * 0.034,
+				inside * (thick / 2.0 + 0.0008)
+			)
 		)
 		onto.add_child(line)
 
@@ -118,7 +128,9 @@ func advance(delta: float, over: Vector3, eye: Vector3) -> bool:
 		spot += towards.normalized() * TOWARDS
 	# Its cover (+Z) to the eye, tipped down towards it as the eye is higher.
 	var facing: Basis = Basis.looking_at(spot - eye, Vector3.UP)
-	var open_place: Transform3D = Transform3D(facing, spot + Vector3(0.0, sin(clock * 5.0) * 0.015, 0.0))
+	var open_place: Transform3D = Transform3D(
+		facing, spot + Vector3(0.0, sin(clock * 5.0) * 0.015, 0.0)
+	)
 	var shut_from: float = RISE + SWING + HELD
 	var home_from: float = shut_from + SHUT
 	var open: float = smoothstep(0.0, 1.0, (clock - RISE) / SWING)
@@ -134,9 +146,11 @@ func advance(delta: float, over: Vector3, eye: Vector3) -> bool:
 		transform = open_place.interpolate_with(_home, eased)
 		global_position.y += sin(way * PI) * ARC
 	_front.rotation.y = -OPEN * open
-	# Open, it sits with its spine in the middle.
-	global_position += global_transform.basis.x * (BookKinds.SIZE.x / 2.0 * open)
-	_light.light_energy = 1.6 * open
+	# Open, it sits with its spine in the middle, and is bigger than life.
+	var grown: float = 1.0 + GROWS * open
+	global_position += global_transform.basis.x * (BookKinds.SIZE.x / 2.0 * open * grown)
+	transform = transform.scaled_local(Vector3.ONE * grown)
+	_light.light_energy = LIGHT * open
 	for paper: StandardMaterial3D in _pages:
-		paper.emission_energy_multiplier = 0.9 * open
+		paper.emission_energy_multiplier = SHINE * open
 	return clock >= length()

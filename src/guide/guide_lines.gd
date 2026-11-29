@@ -140,5 +140,5 @@ static func of(guide: Guide, kind: String) -> PackedStringArray:
 static func fill(line: String, step: GuideStep = null, count: int = 0) -> String:
 	var said: String = line.replace("{count}", str(count))
 	if step != null:
-		said = said.replace("{step}", step.title.capitalize())
+		said = said.replace("{step}", step.title)
 	return said
