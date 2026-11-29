@@ -388,11 +388,19 @@ if budget:
               f" ({limit - p95:+.2f} ms left)")
 
 if note:
-    new = not os.path.exists(history)
+    # The columns' names again whenever they are not the last ones written:
+    # the history outlives the columns of any one version of this script.
+    columns = "\t".join(["date", "commit", "note", "load"] + header)
+    last = ""
+    if os.path.exists(history):
+        with open(history) as file:
+            for line in file:
+                if line.startswith("date\t"):
+                    last = line.rstrip("\n")
     os.makedirs(os.path.dirname(history), exist_ok=True)
     with open(history, "a") as file:
-        if new:
-            file.write("\t".join(["date", "commit", "note", "load"] + header) + "\n")
+        if last != columns:
+            file.write(columns + "\n")
         date = datetime.date.today().isoformat()
         for row in rows:
             which = commit if row[0] == "this" else other_commit

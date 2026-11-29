@@ -30,7 +30,7 @@ A quick pass on 2026-11-28 (club ethnography, crowd and gaze studies, a few game
 ## Rules
 
 - Everything here is the crowd's (`src/crowd/`, and `src/creature/` only if unavoidable: `Creature` is at the linter's limits and the player uses it too). Music making (`src/music/`, `src/gear/`, `src/studio/`, `audio/`) is not touched; reading `Music`'s values is fine.
-- What changes for near aliens and not far ones must not show at the line between them. A change to how aliens dance or look is made in both `Dance` and `shaders/far_crowd.glsl` (see CLAUDE.md); a change to where they stand or face is data and costs nothing on the card.
+- What changes for near aliens and not far ones must not show at the line between them. A change to how aliens dance or look is made in both `Dance` and `shaders/far_crowd.glsl` (see `src/crowd/CLAUDE.md`); a change to where they stand or face is data and costs nothing on the card.
 - Measure the cost (`tools/bench.sh --counts 400,1000 --views floor --rounds 1`, before and after) and write it here.
 - Keep the machine's load modest: the user plays on it. Tests with `TEST_JOBS=3`, a handful of screenshot runs, one bench round.
 
@@ -424,7 +424,7 @@ The user: "There something that really bothers me in the current playground. Lig
 What the user sees: the hall dark, as a club is at its peak; beams and spots of coloured light moving over the crowd with the music; guests as shapes in the dark, caught by a beam, lit from the edges, their glowing and neon things shining; the dance floor and the stand glowing instead of flooding the room with light; haze the beams show in. The house lights (today's look) are what a club turns on at the end of the night.
 
 - [x] The hall is dark by default: ambient and fill light down, the floor's tiles and the neon dimmer and coloured, so that light comes from the show (beams, spots, strobes, the floor's pulse), not from everywhere.
-- [x] Lights that dance: moving beams and spots over the crowd, following the song as the room already does (what follows what is in `CLAUDE.md`, "The music contract"), with haze they show in. More of them, more colour, more contrast.
+- [x] Lights that dance: moving beams and spots over the crowd, following the song as the room already does (what follows what is in `src/room/CLAUDE.md`, "What the room follows"), with haze they show in. More of them, more colour, more contrast.
 - [x] Guests read in the dark: silhouettes with an edge of light, picked out as beams pass; what glows on them (finishes, the keys' glow) carries further. Near and far aliens lit alike (the far shaders are copies: change both).
 - [x] The player, a cartridge overhead, the star spots and the instruments stay readable: nothing the player has to do gets harder to see. The steady picture at an instrument (`PostFx.steady`) still holds.
 - [x] The silent start is dark too, and quieter (lights waiting), not the house lights.

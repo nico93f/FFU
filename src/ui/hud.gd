@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Everything drawn over the 3D view: the one-line prompt telling the player
 ## what the keys do, the box in the corner saying where the party's song is
 ## (`status`), and the flat groovebox's faceplate, shown while seated at the
-## booth.
+## booth. F1 (`Controls.HIDE_UI`) hides all of it and shows it again.
 
 const TEXT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.92)
 const PLATE_COLOR: Color = Color(0.04, 0.03, 0.08, 0.72)
@@ -28,6 +28,14 @@ func _process(delta: float) -> void:
 		return
 	_fps_wait = FPS_EVERY
 	_fps.text = "%d FPS" % roundi(Engine.get_frames_per_second())
+
+
+## F1 hides everything drawn over the picture, and shows it again: the party
+## as a film. In `_input`, so that it works whatever is focused on.
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(Controls.HIDE_UI):
+		visible = not visible
+		get_viewport().set_input_as_handled()
 
 
 func _init() -> void:
