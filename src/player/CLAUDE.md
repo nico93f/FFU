@@ -9,6 +9,7 @@ Loaded when you work under `src/player/`, after the root `CLAUDE.md` (its line i
 
 ## Elsewhere
 
+- `Player`'s and `CameraRig`'s numbers are static variables, tunable live; the walk is `WALK_PACE`, which is `WALK_SPEED` (a constant the tests use) unless tuned: `src/core/CLAUDE.md`.
 - A body moved every frame keeps everything that touches it awake (why the player's is left alone, `Player._resting`), and a held thing's shapes are on the player's body: `src/props/CLAUDE.md`.
 - A body at rest is not told about gravity (`player.get_gravity()`): `src/core/CLAUDE.md`.
 - `PlayerBody` is a `Creature`: `settle()` and how it animates itself, `src/creature/CLAUDE.md`.

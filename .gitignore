@@ -9,6 +9,11 @@
 /audio/target/
 /bin/
 
+# Desk mode's tuning file, read only with --tune (docs/desk-mode.md), and the
+# old one tools/tune.sh new keeps
+/tuning.ini
+/tuning.ini.bak
+
 # Python bytecode from the scripts in tools/
 __pycache__/
 

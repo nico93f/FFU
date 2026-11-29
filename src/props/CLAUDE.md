@@ -23,6 +23,7 @@ Loaded when you work under `src/props/`, after the root `CLAUDE.md` (where thing
 
 ## Elsewhere
 
+- `Grabber`'s timings are static variables, tunable live: `src/core/CLAUDE.md`.
 - A body at rest is not told about gravity, and `Gravity` writes to the physics space only while its level changes: `src/core/CLAUDE.md`.
 - Putting the player somewhere in one frame: `src/player/CLAUDE.md`.
 - The guests' bodies are things too (`AlienBody`, `Thing.loose`): `src/crowd/CLAUDE.md`.

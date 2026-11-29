@@ -8,54 +8,60 @@ extends CharacterBody3D
 ## which works out its steps, its lean and its flailing arms from how this
 ## node moves.
 
+## How fast the player walks, metres a second: `WALK_PACE`, which is
+## `WALK_SPEED` unless it is tuned (`--tune`); the tests are written against
+## the constant, so a pace that is liked is baked into `WALK_SPEED`.
 const WALK_SPEED: float = 4.2
+# gdlint: disable=class-variable-name,class-definitions-order
+static var WALK_PACE: float = WALK_SPEED
 ## How fast the velocity gets to where the keys point, per second: speeding
 ## up, slowing down (a short slide), and in the air.
-const SPEED_UP: float = 11.0
-const SLOW_DOWN: float = 8.0
-const AIR_CONTROL: float = 3.0
-const TURN_SPEED: float = 11.0
+static var SPEED_UP: float = 11.0
+static var SLOW_DOWN: float = 8.0
+static var AIR_CONTROL: float = 3.0
+static var TURN_SPEED: float = 11.0
 ## The world's gravity is the world's (`get_gravity()`, read every physics
 ## frame, so that it can be turned down for everything at once). This is how
 ## much harder than real it pulls on the player, to make a jump snappy.
-const GRAVITY_FEEL: float = 2.25
+static var GRAVITY_FEEL: float = 2.25
 ## However little gravity the world has left, the player is pulled down by at
 ## least this much (m/s2), so that a jump at no gravity at all still ends.
-const LEAST_PULL: float = 1.3
-const JUMP_SPEED: float = 6.5
+static var LEAST_PULL: float = 1.3
+static var JUMP_SPEED: float = 6.5
 ## Letting go of jump on the way up cuts the jump short.
-const JUMP_CUT: float = 0.45
+static var JUMP_CUT: float = 0.45
 ## A jump pressed this long before landing, or this long after walking off
 ## an edge, still counts.
-const JUMP_EARLY: float = 0.12
-const JUMP_LATE: float = 0.1
+static var JUMP_EARLY: float = 0.12
+static var JUMP_LATE: float = 0.1
 const RADIUS: float = 0.32
 const HEIGHT: float = 1.5
 ## Carrying the heaviest thing there is, the player walks and jumps this
 ## much of their usual.
-const LADEN_PACE: float = 0.42
-const LADEN_JUMP: float = 0.5
+static var LADEN_PACE: float = 0.42
+static var LADEN_JUMP: float = 0.5
 ## How hard the player can push a thing they walk into, in newtons, and the
 ## weight that stands on a thing they stand on, in kilograms.
-const PUSH: float = 280.0
-const WEIGHT: float = 45.0
+static var PUSH: float = 280.0
+static var WEIGHT: float = 45.0
 ## How hard a ball underfoot is squeezed out sideways, against that weight.
-const SLIP: float = 0.8
+static var SLIP: float = 0.8
 ## A thing that flies into the player knocks them along: the lightest blow
 ## that is felt (kilograms times metres a second: a thrown chair, not a
 ## beach ball), how much more than the blow alone would (funny first), the
 ## most it may add to their speed, and how long until the next one counts.
-const BUMP_LEAST: float = 6.0
-const BUMP_BOOST: float = 1.6
-const BUMP_MOST: float = 3.4
-const BUMP_AGAIN: float = 0.3
+static var BUMP_LEAST: float = 6.0
+static var BUMP_BOOST: float = 1.6
+static var BUMP_MOST: float = 3.4
+static var BUMP_AGAIN: float = 0.3
 ## While the world is weightless (`Liftoff`): how high the feet float, what
 ## a press of jump adds and the fastest that gets them going up, and how
 ## much of the room's slow turn carries them along.
-const FLOAT_AT: float = 1.5
-const SWIM: float = 2.3
-const SWIM_FASTEST: float = 3.6
-const CARRIED: float = 0.6
+static var FLOAT_AT: float = 1.5
+static var SWIM: float = 2.3
+static var SWIM_FASTEST: float = 3.6
+static var CARRIED: float = 0.6
+# gdlint: enable=class-variable-name,class-definitions-order
 
 ## Direction the camera looks along, as a yaw. Movement input is relative to it.
 var view_yaw: float = 0.0
@@ -134,7 +140,7 @@ func _physics_process(delta: float) -> void:
 		Controls.MOVE_LEFT, Controls.MOVE_RIGHT, Controls.MOVE_FORWARD, Controls.MOVE_BACK
 	)
 	var direction: Vector3 = Basis(Vector3.UP, view_yaw) * Vector3(input.x, 0.0, input.y)
-	var target: Vector3 = direction * WALK_SPEED * lerpf(1.0, LADEN_PACE, burden)
+	var target: Vector3 = direction * WALK_PACE * lerpf(1.0, LADEN_PACE, burden)
 	var middle: Vector3 = global_position + Vector3(0.0, HEIGHT * 0.5, 0.0)
 	# The moment lifts what is in the room's air: through a door out of it
 	# the player comes down, and into it they go up.

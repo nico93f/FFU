@@ -183,9 +183,11 @@ const FIGURES: int = 4
 ## the style's own sizes), how crisp its hits are (how fast a hit fades,
 ## against `Dance.HIT_FADE`), and how far its hands get to the pose its arms
 ## are after (1 is all the way). The shares of each are in `DanceRanges`.
-const SKILL_SIZE: Array[float] = [0.75, 1.0, 1.25, 1.45]
-const SKILL_CRISP: Array[float] = [0.7, 1.0, 1.3, 1.5]
-const SKILL_REACH: Array[float] = [0.75, 0.95, 1.0, 1.0]
+# gdlint: disable=class-variable-name
+static var SKILL_SIZE: Array[float] = [0.75, 1.0, 1.25, 1.45]
+static var SKILL_CRISP: Array[float] = [0.7, 1.0, 1.3, 1.5]
+static var SKILL_REACH: Array[float] = [0.75, 0.95, 1.0, 1.0]
+# gdlint: enable=class-variable-name
 
 ## The seed it was made from.
 var seed: int = 0

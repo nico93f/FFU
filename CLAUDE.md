@@ -26,6 +26,8 @@ Always go through these scripts rather than calling `godot` directly. They refre
 | Command | What it is for |
 | --- | --- |
 | `tools/check.sh` | Format, lint, every script and scene loaded, every test, GDScript and Rust (about a minute and a half). Run after every change; `--fix` reformats first. |
+| `tools/quick.sh` | At the desk: will the game still start? Formats and lints what changed, loads every script and scene, starts the game headless for 3 s (about 10 s). No tests. |
+| `tools/tune.sh diff\|new\|list` | Desk mode's tuning file (`docs/desk-mode.md`): what it changes from the code's defaults, to bake in; a fresh one; every tunable number. |
 | `tools/test.sh [--only FILE] [--test NAME]` | The Godot tests only, headless (`--repeat 20` for a flaky one, `--busy 40` as on a busy machine). |
 | `tools/shot.sh [--frames 10,60] [--input ...] [--arg ...] [--realtime] [res://scene.tscn]` | The game run hidden, PNGs in `.shots/`: verify anything visual, then Read them. |
 | `tools/clip.sh` | A clip with its sound, recorded hidden and silent (MP4), with a frame sheet, a waveform, a spectrogram and loudness to read. |
@@ -40,7 +42,7 @@ Every option, the `--input` and `--arg` reference, and where each instrument's i
 
 For the user only:
 
-- `tools/play.sh` — for the user only: the game in a normal window with sound (`--level=NAME` in another place).
+- `tools/play.sh` — for the user only: the game in a normal window with sound (`--level=NAME` in another place; `--tune` with live tuning, `docs/desk-mode.md`).
 - `tools/launch.py` — for the user only: a menu in the terminal that starts the game or the alien lab with any of its options (aliens, seed, the hall's lights, cosmetics, what the player wears, the lab's seed, recipe or alien, extra options), presets on Tab, settings kept in `.shots/launch.json`, back to the menu when the game closes. It reads the item and finish lists from `src/creature/item.gd`: a new option the game reads should get a line there. An agent may run only `tools/launch.py --print` (the command the saved settings give) and `--self-test`.
 - `tools/lab.sh` — for the user only: the alien lab (making aliens, and recipes for them) in a window with sound. An agent looks at it with `tools/shot.sh res://src/lab/lab.tscn`; its `--arg`s and ids are in `docs/specs/06-alien-lab.md`, "As built".
 
@@ -114,6 +116,7 @@ Read anything, change only through `Music` (or the song player an instrument was
 - gdlint allows a class 20 public functions and 1000 lines. `Creature` and `Alien` have exactly that many functions (an alien dropped in is `alien.place(spot, yaw, coming_from)`, not a function of its own), and `Crowd` is near the line limit (where guests may stand went out into `GuestFloor`, the floor's squares into `CrowdGrid` and the ranking into `NearAndFar` for that): something new to ask of them is a variable (with a setter if it has to act: `creature.fade`, `alien.eyed`) or replaces something.
 - `Instrument` is at the linter's 20 public functions too: see `src/gear/CLAUDE.md`.
 - `gdformat` never settles on a lambda of several lines inside a dictionary literal: every run copies the file's comments into it again, and `--check` fails for ever. Give the dictionary a named function instead.
+- A number that can be tuned live (desk mode, `--tune`) is an UPPER_CASE `static var`, not a `const`, inside `# gdlint: disable=class-variable-name` comments: read it like a constant, never assign it, and do not use it where a constant is needed (another `const`, a default argument, a `match` pattern). The list of what is tunable, and how to add a number: `src/core/CLAUDE.md`.
 - Do not edit scripts while `tools/test.sh` or `tools/check.sh` runs: each test process compiles the scripts as they are when it starts, against the class list the import made, and a class added meanwhile is unknown to them.
 
 ## Index: before you touch an area, read its file

@@ -76,6 +76,9 @@ var focused: Focusable = null
 
 
 func _ready() -> void:
+	# `--tune` (desk mode, docs/desk-mode.md): the tuning file's numbers,
+	# before anything is made of them.
+	var tuner: Tuner = Tuner.wanted(OS.get_cmdline_user_args())
 	room = PartyRoom.new(level)
 	level = room.level
 	var facts: LevelFacts = room.facts
@@ -192,6 +195,8 @@ func _ready() -> void:
 	studio.camera = rig.camera
 
 	add_child(hud)
+	if tuner != null:
+		tuner.join(self)
 
 	# Guided recipes: the sidekick's box is drawn on the HUD, its books stand
 	# in the studio, and it reads the studio's song.
