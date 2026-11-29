@@ -50,12 +50,30 @@ The song's chords are what the easy machines write over: typed on the laptop, or
 6. **The run.** A synthesizer's part written to a cartridge, carried to the stage, slammed in.
 7. **A breakdown.** On ARRANGE a BREAK with new chords: sit at the easy machines again for that section, or rewrite it in the piano roll.
 
+## The composition loop: loops on the instruments, sections on the laptop
+
+The user (2026-11-29, thinking aloud): "the instruments are like a groovebox. So you have up to 4 bars, for example, or maybe more, maybe 8 ... you make 1 bar of drums or 2 bar of drums and then 4 bars of chords and then leads and so on. So basically you make a loop like a groovebox. And then in your Ableton type DAW, You can make a section with it through arrangement of that loop. So you can leave only the drums for a few bars, then bring the bass, then make some automation to make effects or knobs move ... And then you can create a new section. You can reuse some elements of the previous loop or the previous section or not ... through a few loops and a few arrangement of those loops into sections, you have a song. And that's basically the composition loop."
+
+**Grounded: the song is already built this way.** Iteration 7 made a song a list of sections, and a section is exactly "a loop and how it plays out": a pattern per track (its loop, each track with its own length), its chords, mutes per track per bar (the drums alone, then the bass comes in), and changes over time (automation). The ARRANGE page on the studio's laptop makes sections (NEW for an empty one, COPY to reuse the last), plays one again (AGAIN), lengthens, names and orders them; FROM A LOOP makes a whole song from one loop. So the composition loop needs no new foundation. What stands between it and the feel the user describes:
+
+- **Only five effects can be automated, all on the whole mix.** Iteration 14's package B (any knob as a lane) is the answer.
+- **A pattern is 1 to 4 bars.** Proposed: up to 8, each track its own (a bar of drums, eight of chords). Whether the engine needs anything for it is to check.
+- **Which loop am I editing?** At an instrument nothing says which section's loop the presses go into (while stopped, the instruments edit the section chosen on ARRANGE; while playing, the one heard). Proposed: every real instrument's screen names the section it writes into.
+- **Reuse is all or nothing.** COPY takes every track of the last section; there is no "the verse's drums, new chords". Proposed: a per-track "take from" on ARRANGE (this track's loop copied from another section).
+- **The user has never used ARRANGE** on a loop of their own: the first real test is theirs.
+
+**Push back: copies or shared loops.** Grooveboxes share patterns (change the drums once and every section that uses them changes); Ableton's arrangement copies clips (change one, the others stay). Today's sections are copies. The lead's view: keep copies, the simpler rule, with "take from" for reuse; shared patterns are powerful but a beginner changes the chorus and wonders why the verse moved. Question 5.
+
+**Where the stage fits.** The stage's two sides (one heard, the other built, switched on a bar line) are the same loop played live instead of written: a cartridge is one instrument's loop, slammed into a side. The studio's DAW writes a song; the stage performs one. Nothing in this changes the stage.
+
 ## Open questions for the user
 
 1. **When the chords change after an easy machine wrote:** do its notes stay (you press it again), or rewrite themselves as long as nobody has edited them in the synthesizer?
 2. **Sound:** does an easy machine also set the synthesizer's sound (the Lug's SUB to GROWL knob turning its knobs, the Chord Bar's six sounds), or only send notes?
 3. **Which synthesizer it writes into:** fixed pairs (the Lug always into the bass), or chosen, maybe by a real cable plugged from the easy machine into any synthesizer, like a MIDI cable?
 4. **Drums:** does the Bop Pot write over one drum at a time (BUSY on the snare blob rewrites the snare, extra kicks stay), or all eight?
+5. **Copies or shared loops:** when the chorus's drums change, do the verse's change too (shared, as on a groovebox) or stay (copies, as in Ableton's arrangement, and as today)? The lead's recommendation: copies, with a per-track "take from".
+6. **Loop length:** up to 8 bars, each track its own (the lead's proposal), or more?
 
 ## How it could be built (a sketch for iteration 15)
 

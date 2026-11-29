@@ -56,6 +56,14 @@ In this order, one at a time. D waits for iteration 15's talk; E for D and for t
 
 - [ ] The factory remakes two of its full songs with what this iteration added (the studio's master, a track's knobs moving, the first and last bars, a beat of silence, a riser), pressed in the game as before, and puts them on the listening page beside the old ones; the MP3s go to the user's phone.
 
+### G. Proposed: the composition loop's gaps (waiting for the user's read of `docs/instruments.md`)
+
+From the user's "composition loop" (loops on the instruments, sections on the laptop: `docs/instruments.md`); not started until they have read it and answered questions 5 and 6 there.
+
+- [ ] Every real instrument's screen names the section whose loop it writes into.
+- [ ] Loops up to 8 bars, each track its own length.
+- [ ] A per-track "take from" on ARRANGE: this track's loop copied from another section.
+
 ## For every package
 
 Read the root `CLAUDE.md`, the `CLAUDE.md` of every area touched (`src/music/`, `src/gear/`, `src/gear/laptop/`, `src/studio/`, `audio/` if the engine is touched, `tests/`, `tools/`), this spec, and "As built by package B" in `docs/specs/11-song-structure.md`. Never play sound, never open a visible window or pass `--visible`, never run `tools/play.sh`, leave `.claude/worktrees/` alone (above all `play/`), never write in `my_levels/`, all art is code, no GPL. One plain command per shell call. Tests through the real game; `tools/check.sh` passing; an "As built by package X" section here; gotchas in their area's `CLAUDE.md`; a Status line in `docs/roadmap.md`.
