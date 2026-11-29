@@ -3,13 +3,9 @@ extends Control
 ## The studio laptop's screen on the ARRANGE page (see `ArrangePage`): the
 ## song as blocks along it in the colours of their names, the block heard lit
 ## with the playhead moving through it, the chosen one framed and its
-## repeats outlined; the tools (or the chooser of a lane's knob); the chosen
-## section's grid (its tracks' hits a bar, dark where muted, a small knob at
-## the end of each name; under a track its lane of knobs while open, a line
-## over the bars in the track's colour with the song's own value dotted
-## across; the MASTER row) and its lanes of changes as ramps and blocks in
-## the laptop's effects' colours; along the bottom, playing, and what the
-## pointer is on.
+## repeats outlined; the tools (or the chooser of a lane's knob, or of the
+## bars a track plays on); the chosen section's grid (`ArrangeGrid`); along
+## the bottom, playing, and what the pointer is on.
 ##
 ## Two layers: this one draws what changes when the song or the page does,
 ## `live` (a child) what moves with the music and the pointer, so the grid is
@@ -19,7 +15,6 @@ const BACK: Color = Color(0.02, 0.02, 0.04)
 const LINE: Color = Color(1.0, 1.0, 1.0, 0.12)
 const DIM: Color = Color(1.0, 1.0, 1.0, 0.55)
 const FAINT: Color = Color(1.0, 1.0, 1.0, 0.06)
-const MUTED: Color = Color(0.09, 0.09, 0.11)
 ## The colours of sections, by the first word of their names. Others get one
 ## of their own from the name.
 const COLORS: Dictionary[String, Color] = {
@@ -41,22 +36,10 @@ const COLORS: Dictionary[String, Color] = {
 }
 ## How the chosen block is marked.
 const CHOSEN: Color = Color.WHITE
-## What an empty lane says, faintly.
-const LANE_HINTS: Array[String] = [
-	"DRAG ALONG THE BARS IT OPENS OVER: A BUILD",
-	"DRAG ALONG: BASS ONLY, MUFFLED, COMING IN",
-	"DRAG ALONG: HIGHS ONLY, A RISER",
-	"TAP A BAR: AN ECHO THROWN ON ITS LAST BEAT.  DRAG: HELD ON",
-	"DRAG ALONG: THE GATE CHOPS IT IN TIME",
-]
 ## The FROM A LOOP button's colour.
 const LOOP_TINT: Color = Color(1.0, 0.78, 0.3)
 ## The master's colour, on its row and lane.
 const MASTER_TINT: Color = Color(0.82, 0.84, 1.0)
-## What an empty lane of knobs says, faintly.
-const KNOB_HINT: String = "DRAG: A LINE OVER THE BARS.   TAP: HOLD IT.   DOTS: THE SONG'S OWN"
-## How many points a bent line is drawn with.
-const CURVE_POINTS: int = 18
 
 ## What moves: the playhead, the pointer, what is held.
 var live: Live
@@ -163,7 +146,7 @@ func _draw() -> void:
 	_draw_header(music, page, layout)
 	_draw_strip(music.song, page, layout)
 	_draw_tools(music.song, page, layout)
-	_draw_grid(music, page, layout)
+	ArrangeGrid.draw(self, _laptop)
 	_draw_footer(music, layout)
 	cost_usec = Time.get_ticks_usec() - began
 
@@ -183,8 +166,10 @@ func moving() -> Array:
 	var now: int = Time.get_ticks_msec()
 	var knobs: ArrangeKnobs = page.knobs
 	# Over a lane of knobs the line along the bottom says the value under
-	# the pointer.
+	# the pointer; counting beats, the beat under it is outlined.
 	var over_lane: bool = hovered.begins_with("auto:")
+	if page.mutes.by_beat:
+		over_lane = over_lane or hovered.begins_with("mute:") or hovered.begins_with("column:")
 	return [
 		music.playing,
 		music.song_place,
@@ -221,18 +206,19 @@ func draw_live(on: CanvasItem) -> void:
 		if part is ScreenSpot and layout.spots.has(part.id):
 			Gear.fill(on, layout.spots[part.id], Color(1.0, 1.0, 1.0, 0.28), 5)
 	if _laptop.hovered is ScreenSpot and layout.spots.has(_laptop.hovered.id):
-		Gear.outline(
-			on, layout.spots[_laptop.hovered.id].grow(1.0), Color(1.0, 1.0, 1.0, 0.85), 5, 2
-		)
+		var over: Rect2 = page.mutes.beat_under_pointer(_laptop.hovered)
+		if over.size == Vector2.ZERO:
+			over = layout.spots[_laptop.hovered.id]
+		Gear.outline(on, over.grow(1.0), Color(1.0, 1.0, 1.0, 0.85), 5, 2)
 	if page.drawing >= 0 and page.drawing < layout.lane_rows.size():
 		var row: Rect2 = layout.lane_rows[page.drawing]
 		var first: Rect2 = layout.cell(row, mini(page.drawn_from, page.drawn_to))
 		var last: Rect2 = layout.cell(row, maxi(page.drawn_from, page.drawn_to))
 		var span: Rect2 = first.merge(last).grow(-1.0)
-		var tint: Color = Deck.color_of(SectionLanes.EFFECTS[page.drawing])
+		var tint: Color = SectionLanes.tint(page.drawing)
 		Gear.fill(on, span, Color(tint, 0.35), 4)
 		Gear.outline(on, span, tint, 4, 2)
-	_draw_line_drawn(on, page.knobs, layout)
+	ArrangeGrid.draw_line_drawn(on, page.knobs, layout)
 	_draw_help(on, music, page, layout)
 	if page.naming:
 		_draw_naming(on, page)
@@ -296,7 +282,8 @@ func _draw_help(
 		color = DIM
 		var here: Section = music.song.sections[page.section()]
 		words = (
-			"EDITING  %s:  TAP A BAR TO MUTE IT, DRAG ALONG A LANE, THE KNOB BY A NAME" % here.name
+			"EDITING  %s:  TAP A BAR TO MUTE IT (B: A BEAT), DRAG ALONG A LANE, THE BUTTONS BY A NAME"
+			% here.name
 		)
 		if music.playing and music.entry != page.chosen:
 			words = "HEARD:  %s   EDITING:  %s" % [music.section_name(), here.name]
@@ -455,6 +442,9 @@ func _draw_tools(song: Song, page: ArrangePage, layout: ArrangeLayout) -> void:
 	if layout.choosing != ArrangeLayout.NONE:
 		_draw_chooser(song, page, layout)
 		return
+	if layout.ruling != ArrangeLayout.NONE:
+		_draw_only_chooser(song, here, layout)
+		return
 	if page.listing:
 		for index: int in Section.NAMES.size():
 			var id: String = "name:%d" % index
@@ -502,7 +492,7 @@ func _draw_tools(song: Song, page: ArrangePage, layout: ArrangeLayout) -> void:
 ## CLEAR, HIDE and DONE.
 func _draw_chooser(song: Song, page: ArrangePage, layout: ArrangeLayout) -> void:
 	var track: int = layout.choosing
-	var tint: Color = _tint_of(song, track)
+	var tint: Color = ArrangeGrid.tint_of(song, track)
 	var title: Rect2 = layout.shown["chooser"]
 	Gear.fill(self, title, Color(tint, 0.16), 6)
 	var whose: String = "MASTER" if track < 0 else song.tracks[track].title.to_upper()
@@ -534,387 +524,33 @@ func _draw_chooser(song: Song, page: ArrangePage, layout: ArrangeLayout) -> void
 	_button(layout.spots[ArrangeKnobs.DONE_ID], "DONE", Gear.GO, 0.0)
 
 
-func _draw_grid(music: SongPlayer, page: ArrangePage, layout: ArrangeLayout) -> void:
-	var song: Song = music.song
-	var index: int = page.section()
-	var here: Section = song.sections[index]
-	var top: float = layout.numbers.position.y
-	var bottom: float = layout.lane_rows[-1].end.y
-	# Every other group of four bars a shade lighter, for counting.
-	for bar: int in layout.bars:
-		if (bar / 4) % 2 == 1:
-			draw_rect(
-				Rect2(layout.cells_x + bar * layout.bar_wide, top, layout.bar_wide, bottom - top),
-				FAINT
-			)
-		var number: Rect2 = Rect2(
-			layout.cells_x + bar * layout.bar_wide, top, layout.bar_wide, layout.numbers.size.y
-		)
-		var bright: bool = bar % 4 == 0
-		Gear.text(
-			self,
-			number,
-			str(bar + 1),
-			12 if layout.bar_wide > 22.0 else 10,
-			Gear.TEXT if bright else DIM
-		)
-	var caption: Rect2 = Rect2(
-		ArrangeLayout.GRID.position.x, top, ArrangeLayout.NAMES_WIDE, layout.numbers.size.y
+## The bars a track plays on, to choose from in place of the tools: whose,
+## EVERY BAR, FIRST BAR, LAST BAR, "OF", THE SECTION and EVERY 4, 8, 16 (its
+## rule lit), IN EVERY SECTION and DONE.
+func _draw_only_chooser(song: Song, here: Section, layout: ArrangeLayout) -> void:
+	var track: int = layout.ruling
+	var tint: Color = ArrangeGrid.tint_of(song, track)
+	var title: Rect2 = layout.shown["only_title"]
+	Gear.fill(self, title, Color(tint, 0.16), 6)
+	var top: Rect2 = Rect2(title.position, Vector2(title.size.x, title.size.y * 0.62))
+	Gear.text(self, top, song.tracks[track].title.to_upper(), 18, tint.lightened(0.2))
+	var under: Rect2 = Rect2(
+		title.position + Vector2(0.0, title.size.y * 0.55), title.size * Vector2(1.0, 0.45)
 	)
-	Gear.text(self, caption, here.name, 12, color_of(here.name), HORIZONTAL_ALIGNMENT_LEFT)
-	if layout.tracks.is_empty():
-		var row: Rect2 = layout.track_rows[0]
-		Gear.text(
-			self,
-			row,
-			"NOTHING PLAYS IN  %s  YET:  PLAY SOMETHING ON THE INSTRUMENTS" % here.name,
-			16,
-			DIM
-		)
-	for row_index: int in layout.tracks.size():
-		var track: int = layout.tracks[row_index]
-		_draw_track(here, song.tracks[track], track, layout.track_rows[row_index], layout)
-		_draw_open(layout, track, song.tracks[track].color)
-	_draw_master(page, layout)
-	for track: int in layout.knob_rows:
-		_draw_knob_lane(page.knobs, track, layout.knob_rows[track], layout)
-	var spans: Array[SectionLanes.Span] = page.spans()
-	for lane: int in SectionLanes.COUNT:
-		_draw_lane(lane, spans, layout.lane_rows[lane], layout)
-
-
-## A track's row: its name in its colour; a cell a bar, lit with its hits
-## where it plays, dark where it is muted.
-func _draw_track(
-	here: Section, track: Track, index: int, row: Rect2, layout: ArrangeLayout
-) -> void:
-	var name: Rect2 = Rect2(
-		row.position + Vector2(4.0, 0.0),
-		Vector2(ArrangeLayout.NAMES_WIDE - ArrangeLayout.OPEN_WIDE - 6.0, row.size.y)
-	)
-	Gear.text(
-		self,
-		name,
-		track.title.to_upper(),
-		mini(15, int(row.size.y * 0.7)),
-		track.color.lightened(0.2),
-		HORIZONTAL_ALIGNMENT_LEFT
-	)
-	var pattern: TrackPattern = here.patterns[index]
-	var hits: PackedByteArray = PackedByteArray()
-	hits.resize(maxi(pattern.length, 1))
-	for note: Note in pattern.notes:
-		if note.step >= 0 and note.step < hits.size():
-			hits[note.step] = 1
-	var loop: int = maxi(here.loop_steps(), 1)
-	var ticks: PackedVector2Array = PackedVector2Array()
-	for bar: int in layout.bars:
-		var cell: Rect2 = layout.cell(row, bar).grow(-1.0)
-		if here.is_muted(index, bar):
-			draw_rect(cell, MUTED)
-			var mid: float = cell.get_center().y
-			draw_line(
-				Vector2(cell.position.x + cell.size.x * 0.3, mid),
-				Vector2(cell.end.x - cell.size.x * 0.3, mid),
-				Color(1.0, 1.0, 1.0, 0.18),
-				2.0
-			)
-			continue
-		draw_rect(cell, track.color.darkened(0.74))
-		var step_wide: float = cell.size.x / Song.STEPS_PER_BAR
-		for step: int in Song.STEPS_PER_BAR:
-			var at: int = posmod(bar * Song.STEPS_PER_BAR + step, loop) % hits.size()
-			if hits[at] == 1:
-				var x: float = cell.position.x + (step + 0.5) * step_wide
-				ticks.append(Vector2(x, cell.position.y + cell.size.y * 0.22))
-				ticks.append(Vector2(x, cell.end.y - cell.size.y * 0.22))
-	if not ticks.is_empty():
-		var ink: Color = track.color.lightened(0.45)
-		draw_multiline(ticks, ink, maxf(1.5, minf(2.5, layout.bar_wide / 22.0)))
-
-
-## A lane: its name in its effect's colour; its stretches as ramps (a
-## sweep), blocks (a hold) or a slim block on a bar's last beat.
-func _draw_lane(
-	lane: int, spans: Array[SectionLanes.Span], row: Rect2, layout: ArrangeLayout
-) -> void:
-	var tint: Color = Deck.color_of(SectionLanes.EFFECTS[lane])
-	var name: Rect2 = Rect2(
-		row.position + Vector2(4.0, 0.0), Vector2(ArrangeLayout.NAMES_WIDE - 8.0, row.size.y)
-	)
-	Gear.text(
-		self,
-		name,
-		SectionLanes.NAMES[lane],
-		mini(15, int(row.size.y * 0.7)),
-		tint,
-		HORIZONTAL_ALIGNMENT_LEFT
-	)
-	var lane_box: Rect2 = Rect2(
-		layout.cells_x, row.position.y + 1.0, layout.bar_wide * layout.bars, row.size.y - 2.0
-	)
-	draw_rect(lane_box, Color(tint, 0.06))
-	for bar: int in range(1, layout.bars):
-		var x: float = layout.cells_x + bar * layout.bar_wide
-		draw_line(Vector2(x, lane_box.position.y), Vector2(x, lane_box.end.y), FAINT, 1.0)
-	if not spans.any(func(span: SectionLanes.Span) -> bool: return span.lane == lane):
-		# An empty lane says, faintly, what it is for.
-		var letters: int = mini(13, int(row.size.y * 0.62))
-		Gear.text(self, lane_box, LANE_HINTS[lane], letters, Color(tint, 0.4))
-	for span: SectionLanes.Span in spans:
-		if span.lane != lane:
-			continue
-		var x0: float = layout.cells_x + span.start * layout.bar_wide
-		var x1: float = layout.cells_x + minf(span.end, layout.bars) * layout.bar_wide
-		var y0: float = lane_box.end.y
-		var height: float = lane_box.size.y
-		var from: float = SectionLanes.amount(span, span.start)
-		var to: float = SectionLanes.amount(span, span.end)
-		var shape: PackedVector2Array = PackedVector2Array(
-			[
-				Vector2(x0 + 1.0, y0),
-				Vector2(x0 + 1.0, y0 - height * maxf(from, 0.12)),
-				Vector2(x1 - 1.0, y0 - height * maxf(to, 0.12)),
-				Vector2(x1 - 1.0, y0),
-			]
-		)
-		draw_colored_polygon(shape, Color(tint, 0.7))
-		draw_polyline(PackedVector2Array([shape[1], shape[2]]), tint.lightened(0.4), 2.0)
-		# The word where the ramp is low, so that it reads on the dark.
-		var wide: float = x1 - x0
-		var word: String = SectionLanes.word(lane, span.shape)
-		var letters: int = mini(13, int(row.size.y * 0.62))
-		if wide > 34.0:
-			var words: Rect2 = Rect2(x0 + 6.0, lane_box.position.y, wide * 0.5, lane_box.size.y)
-			var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT
-			var ink: Color = Color.WHITE
-			if span.shape == SectionLanes.DOWN:
-				words.position.x = x1 - 6.0 - wide * 0.5
-				align = HORIZONTAL_ALIGNMENT_RIGHT
-			elif span.shape == SectionLanes.HOLD:
-				words = Rect2(x0, lane_box.position.y, wide, lane_box.size.y)
-				align = HORIZONTAL_ALIGNMENT_CENTER
-				ink = Gear.DARK_TEXT
-			Gear.text(self, words, word, letters, ink, align)
-
-
-## The small knob at the end of a row's name that opens its lane: lit in
-## the track's colour while the lane is open.
-func _draw_open(layout: ArrangeLayout, track: int, tint: Color) -> void:
-	var rect: Rect2 = layout.spots.get("open:%d" % track, Rect2())
-	if rect.size == Vector2.ZERO:
-		return
-	var middle: Vector2 = rect.get_center()
-	var radius: float = maxf(minf(rect.size.x, rect.size.y) * 0.34, 3.5)
-	var lit: bool = layout.knob_rows.has(track)
-	if lit:
-		draw_circle(middle, radius, tint)
-	else:
-		draw_circle(middle, radius, Color(tint, 0.18))
-		draw_arc(middle, radius, 0.0, TAU, 20, Color(tint, 0.85), 1.5, true)
-	# Its pointer, as on a knob, turned up and right.
-	var pointer: Vector2 = Vector2.from_angle(-PI * 0.3) * radius * 0.95
-	draw_line(middle, middle + pointer, Gear.DARK_TEXT if lit else tint.lightened(0.3), 2.0, true)
-
-
-## The MASTER row: its name and its knob; closed, what it is for, faintly
-## (open, its lane is drawn over it).
-func _draw_master(page: ArrangePage, layout: ArrangeLayout) -> void:
-	var row: Rect2 = layout.master_row
-	var tall: float = minf(row.size.y, ArrangeLayout.ROW_MOST)
-	var name: Rect2 = Rect2(
-		row.position + Vector2(4.0, 0.0),
-		Vector2(ArrangeLayout.NAMES_WIDE - ArrangeLayout.OPEN_WIDE - 6.0, tall)
-	)
-	if layout.knob_rows.has(KnobLanes.MASTER):
-		name.size.y = row.size.y * 0.45
-	Gear.text(
-		self,
-		name,
-		"MASTER",
-		mini(15, int(name.size.y * 0.7)),
-		MASTER_TINT,
-		HORIZONTAL_ALIGNMENT_LEFT
-	)
-	_draw_open(layout, KnobLanes.MASTER, MASTER_TINT)
-	if not page.knobs.open.has(KnobLanes.MASTER):
-		var box: Rect2 = Rect2(
-			layout.cells_x, row.position.y + 1.0, layout.bar_wide * layout.bars, row.size.y - 2.0
-		)
-		draw_rect(box, Color(MASTER_TINT, 0.04))
-		var hint: String = "THE MASTER'S ECHO, REVERB AND VOLUME OVER THE BARS:  THE KNOB ON THE LEFT"
-		Gear.text(self, box, hint, mini(13, int(row.size.y * 0.62)), Color(MASTER_TINT, 0.4))
-
-
-## A lane of knobs: its knob's name (and the song's own value) down the
-## left, which opens the chooser; along the bars, the song's own value
-## dotted across and the knob's line where the section moves it, filled
-## under in the track's colour, its values at its ends where there is room.
-func _draw_knob_lane(knobs: ArrangeKnobs, track: int, row: Rect2, layout: ArrangeLayout) -> void:
-	var info: Dictionary = knobs.info_of(track)
-	if info.is_empty():
-		return
-	var tint: Color = _tint_of(_laptop.music.song, track)
-	var rest: float = knobs.rest_of(track)
-	var name: Rect2 = layout.spots["knob:%d" % track]
-	Gear.fill(self, name.grow(-1.0), Color(tint, 0.16), 5)
-	var label: String = KnobLanes.label_of(_laptop.music, track, knobs.open[track])
-	var two_lines: bool = name.size.y >= 26.0
-	var upper: Rect2 = Rect2(
-		name.position + Vector2(5.0, 0.0),
-		Vector2(name.size.x - 16.0, name.size.y * (0.6 if two_lines else 1.0))
-	)
-	Gear.text(
-		self,
-		upper,
-		label,
-		mini(13, int(upper.size.y * 0.75)),
-		tint.lightened(0.35),
-		HORIZONTAL_ALIGNMENT_LEFT
-	)
-	if two_lines:
-		var lower: Rect2 = Rect2(
-			upper.position + Vector2(0.0, upper.size.y - 2.0),
-			Vector2(upper.size.x, name.size.y * 0.4)
-		)
-		var own: String = "SONG  %s" % ArrangeKnobs.value_text(info, rest)
-		Gear.text(self, lower, own, 9, DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	# A small mark at its right: a tap chooses another knob.
-	var tip: Vector2 = Vector2(name.end.x - 8.0, name.get_center().y)
-	draw_colored_polygon(
-		PackedVector2Array(
-			[tip + Vector2(-4.0, -2.5), tip + Vector2(4.0, -2.5), tip + Vector2(0.0, 3.0)]
-		),
-		Color(tint, 0.85)
-	)
-	var box: Rect2 = Rect2(
-		layout.cells_x, row.position.y + 1.0, layout.bar_wide * layout.bars, row.size.y - 2.0
-	)
-	draw_rect(box, Color(tint.darkened(0.72), 0.6))
-	for bar: int in range(1, layout.bars):
-		var x: float = layout.cells_x + bar * layout.bar_wide
-		draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y), FAINT, 1.0)
-	var inside: Rect2 = ArrangeLayout.lane_inside(box)
-	var rest_y: float = _y_of(info, rest, inside)
-	draw_dashed_line(
-		Vector2(box.position.x, rest_y),
-		Vector2(box.end.x, rest_y),
-		Color(1.0, 1.0, 1.0, 0.4),
-		1.5,
-		5.0
-	)
-	var pieces: Array[KnobLanes.Piece] = knobs.pieces(track)
-	if pieces.is_empty():
-		# What it is for, in the half away from the dotted line.
-		var half: Rect2 = Rect2(box.position, Vector2(box.size.x, box.size.y * 0.5))
-		if rest_y < box.get_center().y:
-			half.position.y += box.size.y * 0.5
-		Gear.text(self, half, KNOB_HINT, mini(12, int(box.size.y * 0.38)), Color(tint, 0.7))
-		return
-	var ink: Color = tint.lightened(0.4)
-	for index: int in pieces.size():
-		var piece: KnobLanes.Piece = pieces[index]
-		var line: PackedVector2Array = _piece_line(piece, info, inside, layout)
-		var fill: PackedVector2Array = line.duplicate()
-		fill.append(Vector2(line[-1].x, box.end.y))
-		fill.append(Vector2(line[0].x, box.end.y))
-		draw_colored_polygon(fill, Color(tint, 0.42))
-		# Joined to the song's own where it starts and ends away from it.
-		var before: bool = index > 0 and absf(pieces[index - 1].end - piece.start) < KnobLanes.NEAR
-		var after: bool = (
-			index + 1 < pieces.size() and absf(pieces[index + 1].start - piece.end) < KnobLanes.NEAR
-		)
-		if not before:
-			draw_line(Vector2(line[0].x, rest_y), line[0], Color(ink, 0.6), 1.5)
-		if not after and piece.end < layout.bars - KnobLanes.NEAR:
-			draw_line(line[-1], Vector2(line[-1].x, rest_y), Color(ink, 0.6), 1.5)
-		draw_polyline(line, ink, 2.5, true)
-		_draw_piece_values(piece, info, line, box)
-
-
-## A piece's values where there is room: a held one in its middle, a moving
-## one at its end (and its start, if wide).
-func _draw_piece_values(
-	piece: KnobLanes.Piece, info: Dictionary, line: PackedVector2Array, box: Rect2
-) -> void:
-	var wide: float = line[-1].x - line[0].x
-	var size: int = mini(11, int(box.size.y * 0.42))
-	if wide < 56.0 or size < 8:
-		return
-	var ink: Color = Color(1.0, 1.0, 1.0, 0.9)
-	if piece.holds():
-		var at: Rect2 = _beside(line[0].y, box, size)
-		at.position.x = line[0].x
-		at.size.x = wide
-		Gear.text(self, at, ArrangeKnobs.value_text(info, piece.to), size, ink)
-		return
-	var end: Rect2 = _beside(line[-1].y, box, size)
-	end.position.x = line[-1].x - 84.0
-	end.size.x = 80.0
-	Gear.text(
-		self, end, ArrangeKnobs.value_text(info, piece.to), size, ink, HORIZONTAL_ALIGNMENT_RIGHT
-	)
-	if wide >= 200.0:
-		var start: Rect2 = _beside(line[0].y, box, size)
-		start.position.x = line[0].x + 4.0
-		start.size.x = 80.0
-		Gear.text(
-			self,
-			start,
-			ArrangeKnobs.value_text(info, piece.from),
-			size,
-			ink,
-			HORIZONTAL_ALIGNMENT_LEFT
-		)
-
-
-## A line of words `size` tall beside a height of a lane: over it where there
-## is room, else under it.
-static func _beside(y: float, box: Rect2, size: int) -> Rect2:
-	var tall: float = size + 3.0
-	var top: float = y - tall - 1.0 if y - tall - 1.0 >= box.position.y else y + 1.0
-	return Rect2(box.position.x, minf(top, box.end.y - tall), box.size.x, tall)
-
-
-## A piece of a lane as points along it: two for a straight one.
-func _piece_line(
-	piece: KnobLanes.Piece, info: Dictionary, inside: Rect2, layout: ArrangeLayout
-) -> PackedVector2Array:
-	var count: int = 2 if absf(piece.bend) < KnobLanes.BEND_LEAST else CURVE_POINTS
-	var points: PackedVector2Array = PackedVector2Array()
-	for index: int in count:
-		var bar: float = lerpf(piece.start, piece.end, index / float(count - 1))
-		var x: float = layout.cells_x + minf(bar, layout.bars) * layout.bar_wide
-		points.append(Vector2(x, _y_of(info, KnobLanes.value_in(piece, bar, info), inside)))
-	return points
-
-
-## Where a value of a knob is up a lane.
-static func _y_of(info: Dictionary, value: float, inside: Rect2) -> float:
-	return inside.end.y - Param.position(info, value) * inside.size.y
-
-
-## A track's colour, or the master's.
-static func _tint_of(song: Song, track: int) -> Color:
-	if track < 0 or track >= song.tracks.size():
-		return MASTER_TINT
-	return song.tracks[track].color
-
-
-## The line being drawn along a lane of knobs: the bars it covers lit, and
-## the line itself as it will go in.
-func _draw_line_drawn(on: CanvasItem, knobs: ArrangeKnobs, layout: ArrangeLayout) -> void:
-	var ends: PackedVector2Array = knobs.line_drawn()
-	if ends.is_empty():
-		return
-	var row: Rect2 = layout.knob_rows[knobs.drawing]
-	var band: Rect2 = Rect2(
-		ends[0].x, row.position.y + 1.0, ends[1].x - ends[0].x, row.size.y - 2.0
-	)
-	Gear.fill(on, band, Color(1.0, 1.0, 1.0, 0.12), 3)
-	on.draw_line(ends[0], ends[1], Color.WHITE, 3.0, true)
-	for end: Vector2 in ends:
-		on.draw_circle(end, 4.5, Color.WHITE)
+	Gear.text(self, under, "PLAYS ON", 10, DIM)
+	var rule: Vector2i = here.only.get(track, Vector2i.ZERO)
+	for where: int in ArrangeMutes.WHERE_WORDS.size():
+		var lit: bool = rule.x == where
+		var rect: Rect2 = layout.spots["%s:%d" % [ArrangeMutes.WHERE, where]]
+		_button(rect, ArrangeMutes.WHERE_WORDS[where], tint, 0.9 if lit else 0.0)
+	Gear.text(self, layout.shown["only_of"], "OF", 14, DIM if rule.x == 0 else Gear.TEXT)
+	for at: int in ArrangeMutes.EVERIES.size():
+		var every: int = ArrangeMutes.EVERIES[at]
+		var lit: bool = rule.x != Section.EVERY_BAR and rule.y == every
+		var rect: Rect2 = layout.spots["%s:%d" % [ArrangeMutes.EVERY, every]]
+		_button(rect, ArrangeMutes.EVERY_WORDS[at], tint, 0.9 if lit else 0.0)
+	_button(layout.spots[ArrangeMutes.ALL_ID], "IN EVERY SECTION", Color(0.8, 0.84, 0.95), 0.0)
+	_button(layout.spots[ArrangeMutes.DONE_ID], "DONE", Gear.GO, 0.0)
 
 
 func _draw_footer(music: SongPlayer, layout: ArrangeLayout) -> void:

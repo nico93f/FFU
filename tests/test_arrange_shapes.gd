@@ -147,6 +147,106 @@ func test_every_genre_s_song_from_a_loop_is_as_long_as_its_recipe_says() -> void
 	check(techno[0].mutes[tom] & (1 << 14) != 0, "and not before it")
 
 
+func test_a_song_from_a_loop_says_its_crash_fills_riser_and_silence_once() -> void:
+	# Iteration 14, package C. The shipped house loop: its cymbal is a crash
+	# on the first bar of four, its snare a roll in the fourth.
+	var song: Song = Song.load_file("res://songs/house.json")
+	var cymbal: int = song.track_index(&"cymbal")
+	var snare: int = song.track_index(&"snare")
+	eq(SongShapes.tracks_of(song, [SongShapes.CRASH], song.current()), [cymbal], "the crash")
+	eq(SongShapes.tracks_of(song, [SongShapes.FILLS], song.current()), [snare], "the fill")
+	var house: Array[SongShapes.Part] = SongShapes.parts(SongShapes.HOUSE, song, 0)
+	for part: SongShapes.Part in house:
+		if part.again:
+			continue
+		eq(
+			part.only.get(cymbal),
+			Vector2i(Section.FIRST, 16),
+			"%s: the crash on its top" % part.name
+		)
+		eq(part.only.get(snare), Vector2i(Section.LAST, 8), "%s: a fill every eight" % part.name)
+		for muted: Vector2i in part.beats:
+			check(muted.y >= 0 and muted.y < part.bars * 4, "%s: a beat inside it" % part.name)
+	var build: SongShapes.Part = house[1]
+	eq(build.name, "BUILD", "the build")
+	eq(build.beats, [Vector2i(Section.WHOLE, 31)], "silent on its last beat, before the drop")
+	var risers: Array = build.spans.filter(
+		func(span: SectionLanes.Span) -> bool: return span.lane == SectionLanes.RISER
+	)
+	eq(risers.size(), 1, "a riser")
+	if risers.size() == 1:
+		eq(
+			[risers[0].start, risers[0].end, risers[0].shape],
+			[4.0, 8.0, SectionLanes.UP],
+			"over its last four bars"
+		)
+	var techno: Array[SongShapes.Part] = SongShapes.parts(SongShapes.TECHNO, song, 0)
+	eq(techno[1].name, "GROOVE", "techno's groove")
+	eq(techno[1].beats, [Vector2i(song.track_index(&"kick"), 63)], "the kick out on its last beat")
+	# A loop without a crash or a fill gets no rule for one.
+	var plain: Song = Song.new()
+	plain.tracks[cymbal].put(Note.new(0, Note.DRUM_PITCH))
+	plain.tracks[cymbal].put(Note.new(4, Note.DRUM_PITCH))
+	plain.tracks[cymbal].put(Note.new(8, Note.DRUM_PITCH))
+	eq(SongShapes.tracks_of(plain, [SongShapes.CRASH], plain.current()), [], "a ride is no crash")
+	eq(SongShapes.parts(SongShapes.HOUSE, plain, 0)[0].only, {}, "and nothing is said of it")
+
+
+func test_the_riser_lane_rises_falls_and_goes() -> void:
+	var riser: int = SectionLanes.RISER
+	var spans: Array[SectionLanes.Span] = SectionLanes.paint([], riser, 4, 7)
+	eq(SectionLanes.word(riser, spans[0].shape), "RISES", "drawn, it rises")
+	var changes: Array[Section.Change] = SectionLanes.write([], spans, _rest(), 12.0)
+	eq(changes.size(), 2, "a sweep up, and letting go at its end")
+	eq(
+		[changes[0].param, changes[0].from, changes[0].to, changes[0].bar, changes[0].bars],
+		["riser", 0.0, 1.0, 4.0, 4.0],
+		"from nothing to all over bars 5 to 8"
+	)
+	eq([changes[1].bar, changes[1].to], [8.0, 0.0], "gone on bar 9")
+	eq(SectionLanes.read(changes, _rest(), 12.0).size(), 1, "read back as one stretch")
+	spans = SectionLanes.tap(spans, riser, 5)
+	eq(SectionLanes.word(riser, spans[0].shape), "FALLS", "tapped, it falls")
+	eq(SectionLanes.tap(spans, riser, 5).size(), 0, "tapped again, gone")
+
+
+func test_a_section_s_rules_and_beats_round_a_file() -> void:
+	var song: Song = Song.new()
+	song.sections[0].name = "DROP"
+	song.sections[0].bars = 12
+	song.tracks[0].put(Note.new(0, Note.DRUM_PITCH))
+	var here: Section = song.sections[0]
+	here.only[7] = Vector2i(Section.FIRST, 8)
+	here.only[1] = Vector2i(Section.LAST, 0)
+	here.set_beat_muted(0, 47, true)
+	here.set_beat_muted(Section.WHOLE, 47, true)
+	here.set_beat_muted(Section.WHOLE, 46, true)
+	eq(here.heard_mutes(7), 0b111011111110, "the cymbal on bars 1 and 9")
+	eq(here.heard_mutes(1), 0b011111111111, "the snare on the last alone")
+	check(not here.is_plain() and not song.is_plain(), "a song of sections")
+	var text: String = song.to_json()
+	var back: Song = Song.from_json(text)
+	check(back != null and back.warnings.is_empty(), "read back without a word")
+	if back == null:
+		return
+	eq(back.sections[0].only, here.only, "the rules")
+	eq(Array(back.sections[0].muted_beats(0)), [47], "the kick's beat")
+	eq(Array(back.sections[0].muted_beats(Section.WHOLE)), [46, 47], "the silent beats")
+	# Shortened, the beats past its end go; the rules hold for its length.
+	here.bars = 8
+	here.trim()
+	eq(Array(here.muted_beats(Section.WHOLE)), [], "the beats past the end gone")
+	eq(here.heard_mutes(1), 0b01111111, "the snare on the new last bar")
+	# What a file can get wrong is said, and left out.
+	var wrong: Song = Song.from_json(
+		text.replace('"first 8"', '"often"').replace('"silent": [46, 47]', '"silent": [99]')
+	)
+	check(wrong != null and wrong.warnings.size() == 2, "two warnings: %s" % [wrong.warnings])
+	eq(SectionRules.said(Vector2i(Section.LAST, 16)), "last 16", "a rule in a file's words")
+	eq(SectionRules.rule_of("first"), Vector2i(Section.FIRST, 0), "and back")
+	eq(SectionRules.rule_of("last two"), Vector2i.ZERO, "or none")
+
+
 func test_the_genre_is_guessed_from_the_name_or_the_tempo() -> void:
 	var song: Song = Song.new()
 	var cases: Array[Array] = [

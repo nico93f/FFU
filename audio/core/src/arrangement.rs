@@ -8,6 +8,12 @@
 //! of it. An arrangement lists the sections in the order they play, a
 //! section as often as it likes, up to [`ENTRIES`] of them.
 //!
+//! Since iteration 14's package C a track can be muted on a beat as well as
+//! a bar, and the whole song can be silent on a beat (the beat of silence
+//! before a drop): every track muted there, and the master's output with
+//! its echo and room (`Overlay::silent`). A section with none of these is
+//! worked out bar by bar, as before; one with any, beat by beat.
+//!
 //! Nothing here is heard until the arrangement has at least one entry: with
 //! none, the engine plays section 0 as a loop, exactly as a song of one loop
 //! always played. With one, the engine works out from its own step count
@@ -25,6 +31,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering, fence};
 
+use crate::controls::{STEPS_PER_BAR, STEPS_PER_BEAT};
 use crate::params::{Curve, GlobalParam, ParamSpec, TRACK_TABLE, TRACKS, mix};
 
 /// How many sections a song can have.
@@ -35,6 +42,13 @@ pub const ENTRIES: usize = 128;
 pub const SECTION_BARS: usize = 64;
 /// How many changes over time one section can have.
 pub const CHANGES: usize = 64;
+/// A section's beats a track is muted on are kept a bit a beat, in this many
+/// words of 64: four beats a bar, [`SECTION_BARS`] bars.
+pub const BEAT_WORDS: usize = SECTION_BARS * BEATS_PER_BAR / 64;
+/// Where the beats the whole song is silent on are kept, after the tracks':
+/// [`Shared::set_beat_mutes`] with this for a track.
+pub const SILENCE: usize = TRACKS;
+const BEATS_PER_BAR: usize = STEPS_PER_BAR / STEPS_PER_BEAT;
 /// While something sweeps, its value is worked out again this often, in
 /// samples of the song's own clock: about a millisecond and a half, under
 /// the ten milliseconds every parameter glides over anyway.
@@ -242,6 +256,12 @@ pub(crate) struct Shared {
     bars: [AtomicU8; SECTIONS],
     /// For each section and track, a bit for each bar the track is muted on.
     mutes: [[AtomicU64; TRACKS]; SECTIONS],
+    /// For each section and track, a bit for each beat it is muted on; and
+    /// after the tracks' ([`SILENCE`]), the beats the whole song is silent
+    /// on. Whether a section has any of them at all: only then are its
+    /// mutes worked out beat by beat.
+    beats: [[[AtomicU64; BEAT_WORDS]; TRACKS + 1]; SECTIONS],
+    beaten: [AtomicBool; SECTIONS],
     changes: [[ChangeSlot; CHANGES]; SECTIONS],
     change_count: [AtomicU8; SECTIONS],
     changes_guard: [Guarded; SECTIONS],
@@ -265,6 +285,10 @@ impl Shared {
             entries_guard: Guarded::new(),
             bars: std::array::from_fn(|_| AtomicU8::new(0)),
             mutes: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(0))),
+            beats: std::array::from_fn(|_| {
+                std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(0)))
+            }),
+            beaten: std::array::from_fn(|_| AtomicBool::new(false)),
             changes: std::array::from_fn(|_| std::array::from_fn(|_| ChangeSlot::new())),
             change_count: std::array::from_fn(|_| AtomicU8::new(0)),
             changes_guard: std::array::from_fn(|_| Guarded::new()),
@@ -282,6 +306,9 @@ impl Shared {
             self.bars[section].store(0, ORDER);
             for track in 0..TRACKS {
                 self.mutes[section][track].store(0, ORDER);
+            }
+            for track in 0..=SILENCE {
+                self.set_beat_mutes(section, track, [0; BEAT_WORDS]);
             }
             self.set_changes(section, &[]);
         }
@@ -347,6 +374,59 @@ impl Shared {
     /// Whether `track` is muted on bar `bar` of `section`.
     pub fn muted(&self, section: usize, track: usize, bar: u64) -> bool {
         bar < 64 && self.mutes(section, track) >> bar & 1 != 0
+    }
+
+    /// The beats of a section a track is muted on, a bit each from its
+    /// first, in [`BEAT_WORDS`] words; with [`SILENCE`] for a track, the
+    /// beats the whole song is silent on.
+    pub fn set_beat_mutes(&self, section: usize, track: usize, beats: [u64; BEAT_WORDS]) {
+        if section >= SECTIONS || track > SILENCE {
+            return;
+        }
+        for (slot, word) in self.beats[section][track].iter().zip(beats) {
+            slot.store(word, ORDER);
+        }
+        let any = self.beats[section]
+            .iter()
+            .flatten()
+            .any(|word| word.load(ORDER) != 0);
+        self.beaten[section].store(any, ORDER);
+    }
+
+    pub fn beat_mutes(&self, section: usize, track: usize) -> [u64; BEAT_WORDS] {
+        if section >= SECTIONS || track > SILENCE {
+            return [0; BEAT_WORDS];
+        }
+        std::array::from_fn(|word| self.beats[section][track][word].load(ORDER))
+    }
+
+    /// Whether a section has a beat muted anywhere, or silent.
+    pub fn beaten(&self, section: usize) -> bool {
+        section < SECTIONS && self.beaten[section].load(ORDER)
+    }
+
+    /// Whether `track` (or with [`SILENCE`], the whole song) is muted on beat
+    /// `beat` of `section`, from 0 at its top.
+    pub fn beat_muted(&self, section: usize, track: usize, beat: u64) -> bool {
+        let word = (beat / 64) as usize;
+        section < SECTIONS
+            && track <= SILENCE
+            && word < BEAT_WORDS
+            && self.beats[section][track][word].load(ORDER) >> (beat % 64) & 1 != 0
+    }
+
+    /// Whether nothing of `track` that starts on step `into` of `section`
+    /// plays: its bar is muted there, or its beat, or the whole song is
+    /// silent on that beat.
+    pub fn quiet_at(&self, section: usize, track: usize, into: u64) -> bool {
+        if self.muted(section, track, into / STEPS_PER_BAR as u64) {
+            return true;
+        }
+        if !self.beaten(section) {
+            return false;
+        }
+        let beat = into / STEPS_PER_BEAT as u64;
+        self.beat_muted(section, SILENCE, beat) || self.beat_muted(section, track, beat)
     }
 
     /// Replaces a section's changes. False, and nothing changed, if there
@@ -615,12 +695,21 @@ impl Plan {
 pub(crate) struct Overlay {
     pub items: [(Target, f32); OVERLAY],
     pub len: usize,
+    /// The whole song is silent here (a beat of silence): every track is
+    /// muted in `items`, and the master's output, echo and room with it, is
+    /// held at nothing.
+    pub silent: bool,
+    /// Its section has mutes on beats: its tracks come back from them with
+    /// the edge of their downbeat even over a faint tail.
+    pub by_beat: bool,
 }
 
 impl Overlay {
     pub const EMPTY: Overlay = Overlay {
         items: [(Target::Global(GlobalParam::Volume), 0.0); OVERLAY],
         len: 0,
+        silent: false,
+        by_beat: false,
     };
 
     pub fn get(&self, target: Target) -> Option<f32> {
@@ -684,10 +773,12 @@ impl Automation {
     }
 
     /// What the song is held at `into` steps into an entry of `section`,
-    /// `steps` long: the section's mutes on that bar, and the value of every
-    /// change that has started by then. And how far on something next
-    /// changes: the next bar line, the start or end of a change, the end of
-    /// the section, or a tick on while something sweeps.
+    /// `steps` long: the section's mutes on that bar (and beat, and whether
+    /// the whole song is silent there), and the value of every change that
+    /// has started by then. And how far on something next changes: the next
+    /// bar line (or beat line, in a section with mutes on beats), the start
+    /// or end of a change, the end of the section, or a tick on while
+    /// something sweeps.
     pub fn work_out(
         &mut self,
         shared: &Shared,
@@ -708,9 +799,17 @@ impl Automation {
             }
         }
         let mut overlay = Overlay::EMPTY;
-        let bar = (into.max(0.0) / crate::controls::STEPS_PER_BAR as f64).floor();
+        let bar = (into.max(0.0) / STEPS_PER_BAR as f64).floor();
+        // Beat by beat only where there are beats to look at: a section
+        // without is worked out at the same instants as it always was.
+        let beaten = shared.beaten(section);
+        let beat = (into.max(0.0) / STEPS_PER_BEAT as f64).floor();
+        overlay.silent = beaten && shared.beat_muted(section, SILENCE, beat as u64);
+        overlay.by_beat = beaten;
         for track in 0..TRACKS {
-            if shared.muted(section, track, bar as u64) {
+            let muted = shared.muted(section, track, bar as u64)
+                || (beaten && (overlay.silent || shared.beat_muted(section, track, beat as u64)));
+            if muted {
                 overlay.put(
                     Target::Track {
                         track,
@@ -720,8 +819,12 @@ impl Automation {
                 );
             }
         }
-        let bar_steps = crate::controls::STEPS_PER_BAR as f64;
-        let mut next = ((bar + 1.0) * bar_steps).min(steps as f64);
+        let line = if beaten {
+            (beat + 1.0) * STEPS_PER_BEAT as f64
+        } else {
+            (bar + 1.0) * STEPS_PER_BAR as f64
+        };
+        let mut next = line.min(steps as f64);
         for change in &self.changes.items[..self.changes.len] {
             let at = f64::from(change.at);
             if at > into {
@@ -845,6 +948,45 @@ mod tests {
         let worked = automation.work_out(&shared, 3, 61.0, 64, 0.5);
         assert_eq!(worked.overlay.get(throw), Some(1.0));
         assert_eq!(worked.next, 64.0, "the end of the section");
+    }
+
+    #[test]
+    fn mutes_on_beats_and_a_beat_of_silence_are_worked_out_beat_by_beat() {
+        let shared = Shared::new();
+        // Track 2 out on the second beat (steps 4 to 8); the whole song
+        // silent on the last beat of the second bar (beat 7: steps 28 to 32).
+        shared.set_beat_mutes(3, 2, [0b10, 0, 0, 0]);
+        shared.set_beat_mutes(3, SILENCE, [1 << 7, 0, 0, 0]);
+        assert!(shared.beaten(3) && !shared.beaten(2));
+        let muted = |track| Target::Track {
+            track,
+            param: mix::MUTE,
+        };
+        let mut automation = Automation::new();
+        let worked = automation.work_out(&shared, 3, 0.0, 64, 0.5);
+        assert_eq!(worked.overlay.get(muted(2)), None);
+        assert_eq!(worked.next, 4.0, "the next beat line");
+        let worked = automation.work_out(&shared, 3, 5.0, 64, 0.5);
+        assert_eq!(worked.overlay.get(muted(2)), Some(1.0), "beat 2 is muted");
+        assert_eq!(worked.overlay.get(muted(0)), None, "only for that track");
+        assert!(!worked.overlay.silent);
+        let worked = automation.work_out(&shared, 3, 29.0, 64, 0.5);
+        assert!(worked.overlay.silent, "the beat of silence");
+        assert_eq!(worked.overlay.get(muted(0)), Some(1.0), "every track out");
+        assert_eq!(worked.overlay.get(muted(TRACKS - 1)), Some(1.0));
+        let worked = automation.work_out(&shared, 3, 32.0, 64, 0.5);
+        assert!(!worked.overlay.silent && worked.overlay.len == 0);
+        // Notes: a step on a muted beat or a silent one does not start.
+        assert!(shared.quiet_at(3, 2, 4) && shared.quiet_at(3, 2, 7));
+        assert!(!shared.quiet_at(3, 2, 8));
+        assert!(shared.quiet_at(3, 0, 28) && !shared.quiet_at(3, 0, 27));
+        // A section without beats is looked at only on its bar lines.
+        let worked = automation.work_out(&shared, 2, 5.0, 64, 0.5);
+        assert_eq!(worked.next, 16.0);
+        // Cleared, it is again.
+        shared.set_beat_mutes(3, 2, [0; BEAT_WORDS]);
+        shared.set_beat_mutes(3, SILENCE, [0; BEAT_WORDS]);
+        assert!(!shared.beaten(3));
     }
 
     #[test]

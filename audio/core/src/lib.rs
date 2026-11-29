@@ -16,7 +16,9 @@
 //! own level, pan and sends to a shared echo and reverb. Then the whole mix
 //! goes through the tape section, the held stutter, the whole-song effects
 //! of the laptop (`deck`), a low-pass filter and a soft ceiling; and all of
-//! it can be slowed down or stopped like a tape (`speed`).
+//! it can be slowed down or stopped like a tape (`speed`). The riser
+//! (`riser`), a sweep of noise into a drop, joins the mix before the tape,
+//! with some of it in the room.
 //!
 //! Every knob is a named parameter described in [`params`]. [`song`] reads
 //! the song and patch files that set them; the engine itself never touches
@@ -42,6 +44,7 @@ mod fx;
 mod handover;
 pub mod params;
 mod reverb;
+mod riser;
 pub mod song;
 mod speed;
 mod synth;
@@ -49,7 +52,9 @@ mod tape;
 pub mod wav;
 pub mod wavetable;
 
-pub use arrangement::{CHANGES, Change, ENTRIES, FIXED_GLOBALS, SECTION_BARS, SECTIONS, Target};
+pub use arrangement::{
+    BEAT_WORDS, CHANGES, Change, ENTRIES, FIXED_GLOBALS, SECTION_BARS, SECTIONS, SILENCE, Target,
+};
 pub use clock::CLOCKS;
 pub use controls::{
     Controls, LIVE_QUEUE, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH,

@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use groovebox_core::{
     Change, Controls, ENTRIES, Engine, GlobalParam, HandoverId, HandoverState, MAX_STEPS, Note,
-    SECTIONS, STEPS_PER_BAR, TRACK_TABLE, TRACKS, Target,
+    SECTIONS, SILENCE, STEPS_PER_BAR, TRACK_TABLE, TRACKS, Target,
 };
 
 thread_local! {
@@ -211,6 +211,7 @@ fn a_song_of_sections_does_not_allocate() {
     let controls = Arc::new(Controls::new());
     let cutoff = Target::Global(GlobalParam::Cutoff);
     let throw = Target::Global(GlobalParam::Throw);
+    let riser = Target::Global(GlobalParam::Riser);
     let level = Target::Track { track: 9, param: 0 };
     for section in 0..SECTIONS {
         for track in 0..TRACKS {
@@ -220,14 +221,18 @@ fn a_song_of_sections_does_not_allocate() {
                 controls.set_section_notes(section, track, step, &chord);
             }
             controls.set_bar_mutes(section, track, 0b1010 << (track % 4));
+            controls.set_beat_mutes(section, track, [0b0110 << (track % 5), 0, 0, 0]);
         }
+        // A beat of silence now and then, and a riser.
+        controls.set_beat_mutes(section, SILENCE, [1 << (section % 7) | 1 << 11, 0, 0, 0]);
         controls.set_section_bars(section, section % 5);
         let changes = [
             Change::sweep(cutoff, 0.0, 30.0, 100.0, 18_000.0),
+            Change::sweep(riser, 0.0, 40.0, 0.0, 1.0),
             Change::set(throw, 12.0, 1.0),
             Change::sweep(level, 3.0, 9.0, 0.0, 1.0),
         ];
-        controls.set_changes(section, &changes[..section % 4]);
+        controls.set_changes(section, &changes[..section % 5]);
     }
     let entries: Vec<usize> = (0..ENTRIES).map(|entry| entry * 5 % SECTIONS).collect();
     controls.set_arrangement(&entries[..9]);

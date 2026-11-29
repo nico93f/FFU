@@ -151,6 +151,7 @@ var _screen_hands: GearHands
 
 func _init(plays: SongPlayer = null) -> void:
 	super(plays)
+	add_to_group(GodBook.GROUP)
 	gear_name = NAME
 	reach = 2.3
 	var top: float = StudioLaptopBody.TOP
@@ -230,7 +231,7 @@ func hint() -> String:
 		return "Space  play, stop      Tab  back to the keys      right mouse  look      Esc  leave"
 	if page == ARRANGE_PAGE:
 		return (
-			"click a block  edit it      tap a bar  mute      drag along a lane  draw it"
+			"click a block  edit it      tap a bar  mute      B  beats      drag along a lane  draw it"
 			+ "      the knob by a name  its lane      L  from a loop      Space  play"
 			+ "      Esc  leave"
 		)
@@ -271,12 +272,15 @@ func says(part_id: String) -> String:
 
 ## Where a part is on the screen, as for any instrument; and for a lane of
 ## knobs on ARRANGE, a cell at a height: `auto:8:3@0.9` is the bass's lane
-## on bar 4, nine tenths of the way up (`ArrangeKnobs.point_at`).
+## on bar 4, nine tenths of the way up (`ArrangeKnobs.point_at`); and a beat
+## of a cell or a bar's number: `mute:0:7@3` is the kick on bar 8's last
+## beat, `column:7@3` that beat for the whole song (`ArrangeMutes.point_at`).
 func point_of(id: String) -> Vector2:
 	if not "@" in id:
 		return super(id)
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	var at: Vector3 = arrange.knobs.point_at(id)
+	var beat: bool = id.begins_with(ArrangeMutes.MUTE) or id.begins_with(ArrangeMutes.COLUMN)
+	var at: Vector3 = arrange.mutes.point_at(id) if beat else arrange.knobs.point_at(id)
 	if camera == null or at == Vector3.INF or camera.is_position_behind(at):
 		return Vector2.INF
 	return camera.unproject_position(at)
@@ -287,6 +291,20 @@ func press(pressed: GearPart, double_click: bool = false) -> void:
 	super(pressed, double_click)
 	if double_click and pressed is ScreenSpot and pressed.kind == ArrangePage.BLOCK:
 		arrange.listen_here()
+
+
+## Its entry in the god mode panel (iteration 12's registry): the riser that
+## ARRANGE's RISER lane sweeps over a build, turned by hand on the party's
+## song (iteration 14, package C), to hear what it is.
+func god_entries(book: GodBook) -> void:
+	book.page("MUSIC")
+	book.section("Arranging", true, "What ARRANGE on the studio's laptop draws over a section.")
+	(
+		book
+		. slider(&"arrange.riser", "Riser at the party", 0.0, 1.0, _riser, _set_riser)
+		. back_to(0.0)
+		. said("The RISER lane's noise sweep, by hand on the party's song: up is all of it.")
+	)
 
 
 ## Show a page on the screen (`CHORDS_PAGE`, `ARRANGE_PAGE`); the camera
@@ -460,9 +478,10 @@ func _slides(from: GearPart, onto: GearPart) -> bool:
 
 
 ## Dragging on the pad: up or right is faster. Along a lane of knobs on
-## ARRANGE: a line is drawn (the pointer may wander off the lane).
+## ARRANGE: a line is drawn (the pointer may wander off the lane); along
+## the beats of a row, they are muted.
 func _drag(held: GearPart, by: Vector2, fine: bool) -> bool:
-	if arrange.knobs.drag(held):
+	if arrange.drag(held):
 		return true
 	if held.id != PAD_ID:
 		return false
@@ -603,6 +622,14 @@ static func _period(chords: Progression) -> int:
 		if repeats:
 			return period
 	return chords.size()
+
+
+func _riser() -> float:
+	return Music.get_param("riser")
+
+
+func _set_riser(amount: float) -> void:
+	Music.set_param("riser", amount)
 
 
 ## A named progression lands just before the bar line it waits for.

@@ -13,18 +13,22 @@ extends RefCounted
 ## - The grid: a row for each track that plays in the section, a column a
 ##   bar. A tap mutes the track on that bar or lets it play; dragging along a
 ##   row does the same to every bar passed. A tap on a track's name does the
-##   whole row, on a bar's number the whole bar.
+##   whole row, on a bar's number the whole bar. The button at a name says
+##   the track plays only on the section's first bar or its last (or of
+##   every 4, 8, 16), and the switch in the grid's corner turns taps to
+##   beats, and a bar's number to the whole song silent on a beat
+##   (iteration 14, package C: `mutes`, `ArrangeMutes`).
 ## - A lane of knobs under a track's row, opened by the small knob at the end
 ##   of its name, and the MASTER row's (iteration 14, package B: `knobs`,
 ##   `ArrangeKnobs`): a line drawn along the bars, where the track's level,
 ##   cutoff, resonance, echo or reverb send (or the master's echo, reverb or
 ##   volume) goes over the section.
-## - Under them, the five lanes of changes over time (`SectionLanes`): dragged
-##   along, a stretch of bars (the filter opening over them, LOWS or HIGHS
-##   coming in, the echo or the gate held on); tapped, a stretch takes its
-##   next shape (the filter OPENS, CLOSES, is held SHUT, then goes) and an
-##   empty bar gets one (the echo is thrown on its last beat). A tap on a
-##   lane's name clears it.
+## - Under them, the six lanes of changes over time (`SectionLanes`):
+##   dragged along, a stretch of bars (the filter opening over them, LOWS or
+##   HIGHS coming in, the echo or the gate held on, the riser rising into a
+##   drop); tapped, a stretch takes its next shape (the filter OPENS,
+##   CLOSES, is held SHUT, then goes) and an empty bar gets one (the echo is
+##   thrown on its last beat). A tap on a lane's name clears it.
 ## - FROM A LOOP turns the chosen section's loop into a whole song in a
 ##   genre's shape (`SongShapes`): the genre is guessed from the song's name
 ##   or tempo, and GENRE chooses another. Over a song that already has
@@ -59,9 +63,7 @@ const BLOCK: StringName = &"block"
 const MOVE: StringName = &"move"
 const LONG: StringName = &"long"
 const NAME: StringName = &"name"
-const MUTE: StringName = &"mute"
-const ROW: StringName = &"row"
-const COLUMN: StringName = &"column"
+const MUTE: StringName = ArrangeMutes.MUTE
 const FX: StringName = &"fx"
 const LANE: StringName = &"lane"
 
@@ -92,6 +94,7 @@ const KEYS: Dictionary[Key, String] = {
 	KEY_ENTER: HERE_ID,
 	KEY_KP_ENTER: HERE_ID,
 	KEY_H: HOLD_ID,
+	KEY_B: ArrangeMutes.BEATS_ID,
 }
 ## What the keys are printed as, on the screen's buttons.
 const KEY_HINTS: Dictionary[String, String] = {
@@ -136,14 +139,13 @@ var layout: ArrangeLayout = ArrangeLayout.new()
 var surface: Node3D
 ## The lanes of knobs: which are open, their chooser, a line being drawn.
 var knobs: ArrangeKnobs
+## The grid's mutes: bars, beats, the bars a track plays on.
+var mutes: ArrangeMutes
 
 var _laptop: StudioLaptop
 var _spots: Dictionary[String, ScreenSpot] = {}
 ## What the layout was made for, to make it again only when that changes.
 var _laid_for: Array = []
-## A row being painted: its track (or -1), and whether it mutes.
-var _painting: int = -1
-var _paint_mutes: bool = false
 ## A slide from one cell to the next is under way (a release that is not).
 var _sliding: bool = false
 ## Whether the stretch being drawn has been dragged off its first bar.
@@ -155,6 +157,7 @@ var _song: Song = null
 func _init(laptop: StudioLaptop) -> void:
 	_laptop = laptop
 	knobs = ArrangeKnobs.new(laptop)
+	mutes = ArrangeMutes.new(laptop)
 
 
 # --- for the laptop ---
@@ -198,15 +201,15 @@ func press(pressed: GearPart) -> bool:
 	var slid: bool = _sliding
 	_sliding = false
 	if knobs.press(pressed):
+		# One chooser at a time in place of the tools.
+		if knobs.choosing != ArrangeKnobs.NONE:
+			mutes.choosing = ArrangeMutes.NONE
+	elif mutes.press(pressed, slid):
 		pass
+	elif pressed.kind == FX:
+		_press_lane(pressed.index, pressed.second, slid)
 	else:
-		match pressed.kind:
-			MUTE:
-				_press_mute(pressed.index, pressed.second, slid)
-			FX:
-				_press_lane(pressed.index, pressed.second, slid)
-			_:
-				do(pressed.id, _laptop.shift)
+		do(pressed.id, _laptop.shift)
 	# Laid out again at once, so that the next press finds what it sees.
 	_refresh()
 	return true
@@ -220,7 +223,7 @@ func release(released: GearPart) -> void:
 		return
 	if _sliding:
 		return
-	_painting = -1
+	mutes.release()
 	if drawing >= 0 and released.kind == FX:
 		_put_stretch()
 		_refresh()
@@ -240,6 +243,17 @@ func slides(from: GearPart, onto: GearPart) -> bool:
 	return along
 
 
+## The pointer moves holding a spot: a line along a lane of knobs, or a
+## drag along beats. True while there is one (nothing slides then).
+func drag(held: GearPart) -> bool:
+	if knobs.drag(held):
+		return true
+	if mutes.drag(held):
+		_refresh()
+		return true
+	return false
+
+
 ## The wheel over a spot: a block or the length is made longer or shorter
 ## (a bar at a time with Shift), the genre steps. True if it was one.
 func wheel(over: GearPart, notches: int, fine: bool) -> bool:
@@ -253,7 +267,7 @@ func wheel(over: GearPart, notches: int, fine: bool) -> bool:
 			if over.kind == BLOCK:
 				choose(over.index)
 			var song: Song = _laptop.music.song
-			var bars: int = _bars_of(song.sections[section()])
+			var bars: int = bars_of(song.sections[section()])
 			_laptop.music.set_section_bars(
 				section(), clampi(bars + notches * (1 if fine else 4), 1, Section.MOST_BARS)
 			)
@@ -350,7 +364,7 @@ func do(id: String, shift: bool = false) -> void:
 		"move":
 			_move(number)
 		"long":
-			var bars: int = _bars_of(music.song.sections[section()])
+			var bars: int = bars_of(music.song.sections[section()])
 			music.set_section_bars(section(), lengthened(bars, number))
 		LENGTH_ID:
 			_step_length()
@@ -361,6 +375,7 @@ func do(id: String, shift: bool = false) -> void:
 			else:
 				listing = not listing
 				knobs.choosing = ArrangeKnobs.NONE
+				mutes.choosing = ArrangeMutes.NONE
 		TYPE_ID:
 			_start_naming()
 		TOP_ID:
@@ -373,10 +388,8 @@ func do(id: String, shift: bool = false) -> void:
 			listen_here()
 		HOLD_ID:
 			_hold()
-		"row":
-			_mute_row(number)
-		"column":
-			_mute_column(number)
+		ArrangeMutes.BEATS_ID:
+			mutes.by_beat = not mutes.by_beat
 		"lane":
 			_set_spans(SectionLanes.cleared(spans(), number))
 
@@ -388,6 +401,7 @@ func choose(entry: int) -> void:
 	chosen = clampi(entry, 0, music.song.arrangement.size() - 1)
 	listing = false
 	knobs.choosing = ArrangeKnobs.NONE
+	mutes.choosing = ArrangeMutes.NONE
 	if not music.playing:
 		music.choose_section(section())
 
@@ -417,7 +431,7 @@ func from_a_loop() -> void:
 	listing = false
 	var loop: int = section()
 	var rest: PackedFloat32Array = SectionLanes.rests(music)
-	var parts: Array[SongShapes.Part] = SongShapes.parts(genre, song)
+	var parts: Array[SongShapes.Part] = SongShapes.parts(genre, song, loop)
 	music.holds_section = false
 	for index: int in range(song.sections.size() - 1, -1, -1):
 		if index != loop:
@@ -436,6 +450,10 @@ func from_a_loop() -> void:
 		names.append(part.name)
 		order.append(index)
 		music.set_mutes(index, part.mutes)
+		for track: int in part.only:
+			music.set_only(index, track, part.only[track].x, part.only[track].y)
+		for muted: Vector2i in part.beats:
+			music.set_beat_mute(index, muted.x, muted.y, true)
 		var changes: Array[Section.Change] = []
 		music.set_changes(index, SectionLanes.write(changes, part.spans, rest, part.bars))
 	music.set_arrangement(order)
@@ -466,6 +484,8 @@ func says(id: String) -> String:
 	var song: Song = _laptop.music.song
 	var here: Section = song.sections[section()]
 	var words: String = knobs.says(spot)
+	if words.is_empty():
+		words = mutes.says(spot)
 	if not words.is_empty():
 		return words
 	match spot.kind:
@@ -475,26 +495,12 @@ func says(id: String) -> String:
 			var at: float = song.entry_start(entry) * 60.0 / song.tempo / Song.STEPS_PER_BEAT
 			words = (
 				"%s  %s  FROM %s:  CLICK TO EDIT IT, TWICE TO PLAY IT"
-				% [item.name, ArrangeScreen.bars_text(_bars_of(item)), ArrangeScreen.clock(at)]
+				% [item.name, ArrangeScreen.bars_text(bars_of(item)), ArrangeScreen.clock(at)]
 			)
 		MOVE:
 			words = "MOVE  %s  %s" % [here.name, "EARLIER" if spot.index < 0 else "LATER"]
 		LONG:
 			words = "%d BARS %s" % [absi(spot.index), "SHORTER" if spot.index < 0 else "LONGER"]
-		MUTE:
-			var title: String = song.tracks[spot.index].title.to_upper()
-			var muted: bool = here.is_muted(spot.index, spot.second)
-			words = (
-				"%s  BAR %d  %s:  CLICK, OR DRAG ALONG THE ROW"
-				% [title, spot.second + 1, "MUTED" if muted else "PLAYS"]
-			)
-		ROW:
-			words = (
-				"%s:  MUTE OR PLAY IT ALL THROUGH  %s"
-				% [song.tracks[spot.index].title.to_upper(), here.name]
-			)
-		COLUMN:
-			words = "BAR %d:  MUTE OR PLAY EVERY TRACK" % (spot.index + 1)
 		FX:
 			words = _says_lane(spot.index, spot.second)
 		LANE:
@@ -506,7 +512,7 @@ func says(id: String) -> String:
 
 
 ## A section's length in bars, as a whole number (0 bars is its loop's).
-static func _bars_of(here: Section) -> int:
+static func bars_of(here: Section) -> int:
 	return maxi(ceili(here.length_in_bars()), 1)
 
 
@@ -521,16 +527,6 @@ static func lengthened(bars: int, by: int) -> int:
 
 
 # --- the parts ---
-
-
-func _press_mute(track: int, bar: int, slid: bool) -> void:
-	var music: SongPlayer = _laptop.music
-	var here: Section = music.song.sections[section()]
-	if not slid or _painting != track:
-		_painting = track
-		_paint_mutes = not here.is_muted(track, bar)
-	if here.is_muted(track, bar) != _paint_mutes:
-		music.set_bar_mute(section(), track, bar, _paint_mutes)
 
 
 func _press_lane(lane: int, bar: int, slid: bool) -> void:
@@ -563,30 +559,6 @@ func _set_spans(made: Array[SectionLanes.Span]) -> void:
 	music.set_changes(
 		section(), SectionLanes.write(here.changes, made, rest, here.length_in_bars())
 	)
-
-
-func _mute_row(track: int) -> void:
-	var music: SongPlayer = _laptop.music
-	var here: Section = music.song.sections[section()]
-	var bars: int = _bars_of(here)
-	var all: int = (1 << bars) - 1 if bars < 64 else -1
-	var mutes: PackedInt64Array = here.mutes.duplicate()
-	mutes[track] = 0 if mutes[track] & all == all else all
-	music.set_mutes(section(), mutes)
-
-
-func _mute_column(bar: int) -> void:
-	var music: SongPlayer = _laptop.music
-	var here: Section = music.song.sections[section()]
-	var tracks: Array[int] = ArrangeLayout.tracks_of(music.song, section())
-	var all_muted: bool = tracks.all(func(track: int) -> bool: return here.is_muted(track, bar))
-	var mutes: PackedInt64Array = here.mutes.duplicate()
-	for track: int in tracks:
-		if all_muted:
-			mutes[track] = mutes[track] & ~(1 << bar)
-		else:
-			mutes[track] = mutes[track] | (1 << bar)
-	music.set_mutes(section(), mutes)
 
 
 func _add(copy: bool) -> void:
@@ -644,7 +616,7 @@ func _move(by: int) -> void:
 
 func _step_length() -> void:
 	var music: SongPlayer = _laptop.music
-	var bars: int = _bars_of(music.song.sections[section()])
+	var bars: int = bars_of(music.song.sections[section()])
 	var next: int = LENGTHS[0]
 	for length: int in LENGTHS:
 		if length > bars:
@@ -692,7 +664,7 @@ func _finish_naming(keep: bool) -> void:
 func stop_naming() -> void:
 	_finish_naming(true)
 	drawing = -1
-	_painting = -1
+	mutes.stop()
 	knobs.stop()
 
 
@@ -706,6 +678,7 @@ func _new_song(song: Song) -> void:
 		_laptop.music.holds_section = false
 	listing = false
 	drawing = -1
+	mutes.stop()
 	_confirm_until = 0
 	_finish_naming(false)
 	genre = SongShapes.guess(song)
@@ -746,6 +719,8 @@ func _refresh() -> void:
 		song.sections.size(),
 		knobs.open.duplicate(),
 		knobs.choosing,
+		mutes.choosing,
+		mutes.by_beat,
 	]
 	if wanted != _laid_for:
 		_laid_for = wanted
@@ -754,7 +729,7 @@ func _refresh() -> void:
 
 ## The spots where the layout says; the others hidden.
 func _lay_out(song: Song) -> void:
-	layout = ArrangeLayout.new(song, chosen, listing, knobs.open, knobs.choosing)
+	layout = ArrangeLayout.new(song, chosen, listing, knobs.open, knobs.choosing, mutes.choosing)
 	var pixels: Vector2 = Vector2(ArrangeLayout.WIDTH, ArrangeLayout.HEIGHT)
 	var size: Vector2 = StudioLaptopBody.SCREEN_SIZE
 	for id: String in _spots:
