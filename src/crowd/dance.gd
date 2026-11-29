@@ -44,6 +44,11 @@ const QUICKEST: float = 0.3
 const CALM_QUICKEST: float = 0.9
 ## How much of the dance is left while the creature is walking.
 const WALKING: float = 0.35
+## A star on a star spot gives it everything whatever the music does: it
+## dances as if there were at least this much of it, and as if the part it
+## listens to never let up (the user, 2026-11-29: "if they are up they are
+## dancing their asses off"; getting tired is for later).
+const STAR_ENERGY: float = 1.0
 ## How fast a hit fades, per beat (times the dancer's crispness).
 const HIT_FADE: float = 3.5
 ## How long an accent that is held (a drop, a freeze) lasts, in beats, and
@@ -214,7 +219,9 @@ func apply(pose: CreaturePose, creature: Creature, delta: float) -> void:
 		clock.tick(delta)
 	leap = -1.0
 	_skilled()
-	var go: float = clock.energy * amount
+	var star: bool = style.skill == DanceStyle.Skill.STAR
+	var energy: float = maxf(clock.energy, STAR_ENERGY) if star else clock.energy
+	var go: float = energy * amount
 	if go <= 0.0:
 		turn = 0.0
 		return
@@ -226,12 +233,12 @@ func apply(pose: CreaturePose, creature: Creature, delta: float) -> void:
 	var hit: float = 1.0 + style.punch * punch
 	var drive: float = (
 		go
-		* lerpf(style.lazy, 1.0, clock.alive[ear])
+		* (1.0 if star else lerpf(style.lazy, 1.0, clock.alive[ear]))
 		* lerpf(1.0, WALKING, creature.walk)
 		* (0.5 + 0.5 * clock.open)
 	)
 	var beat: float = clock.beat + AHEAD * clock.beats_a_second
-	var quickest: float = lerpf(CALM_QUICKEST, QUICKEST, clock.energy) * clock.beats_a_second
+	var quickest: float = lerpf(CALM_QUICKEST, QUICKEST, energy) * clock.beats_a_second
 	figure = style.figure_at(beat)
 	var moves: Vector3i = style.figure(figure)
 
