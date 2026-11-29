@@ -6,9 +6,11 @@ extends RefCounted
 ## file.
 
 ## Patches that ship with the game, and patches the player saved. Each has a
-## folder per kind of track.
+## folder per kind of track. A screenshot run or a clip keeps the player's
+## in `LOOKING_DIR` instead (`user_dir`), never in their own folder.
 const SHIPPED_DIR: String = "res://patches"
 const USER_DIR: String = "user://patches"
+const LOOKING_DIR: String = "res://.shots/patches"
 ## A patch is a sound, not a place in the mix or in time: it leaves these to
 ## the song.
 const NOT_IN_A_PATCH: Array[String] = ["pan", "duck", "mute", "swing", "offset"]
@@ -25,6 +27,7 @@ const GROUPS: PackedStringArray = [
 	"pluck",
 	"mallet",
 	"lead",
+	"brass",
 	"kick",
 	"snare",
 	"rim",
@@ -40,8 +43,13 @@ const GROUPS: PackedStringArray = [
 	"crash",
 ]
 ## How rare a sound is, commonest first (`"rarity"` in a patch or kit file):
-## within a group the common ones come first. Nothing else uses it yet.
+## within a group the common ones come first, and a synthesizer's SOUNDS
+## page marks the rare ones (iteration 15, package D).
 const RARITIES: PackedStringArray = ["common", "uncommon", "rare"]
+
+## Where the player's own patches are written and read: `USER_DIR`, or
+## another folder (a test's, a screenshot run's `LOOKING_DIR`).
+static var user_dir: String = USER_DIR
 
 var name: String = ""
 ## The kind of track it fits: `synth`, or a kind of drum (`kick`, `snare`,
@@ -80,7 +88,7 @@ static func load_file(file_path: String) -> Patch:
 ## It reads the files each time it is called.
 static func library(for_kind: StringName) -> Array[Patch]:
 	var found: Array[Patch] = []
-	for dir: String in [SHIPPED_DIR, USER_DIR]:
+	for dir: String in [SHIPPED_DIR, user_dir]:
 		var here: Array[Patch] = []
 		for file_path: String in Song.list_files(dir.path_join(for_kind)):
 			var patch: Patch = load_file(file_path)
@@ -127,7 +135,26 @@ static func find(for_kind: StringName, patch_name: String) -> Patch:
 ## Where a patch the player saves under this name goes.
 static func user_path(for_kind: StringName, patch_name: String) -> String:
 	var file: String = "%s.%s" % [Song.file_name(patch_name), Song.EXTENSION]
-	return USER_DIR.path_join(for_kind).path_join(file)
+	return user_dir.path_join(for_kind).path_join(file)
+
+
+## Whether it is one of the player's own: read from their folder.
+func is_mine() -> bool:
+	return not path.is_empty() and path.begins_with(user_dir)
+
+
+## Whether a track's sound is this patch's, knob for knob (what a patch
+## leaves to the song aside, and its level: how loud it sits in the mix,
+## which a song and the easy machines set as they like): false once a knob
+## of it has been turned.
+func sounds_as(params: Dictionary[String, float]) -> bool:
+	for param: String in self.params:
+		if not params.has(param) or param == "level":
+			continue
+		var mine: float = self.params[param]
+		if absf(params[param] - mine) > maxf(absf(mine), 1.0) * 0.0001:
+			return false
+	return true
 
 
 func to_json() -> String:

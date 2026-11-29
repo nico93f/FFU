@@ -123,27 +123,22 @@ func _draw_all() -> void:
 	_draw_lane(mine)
 	_draw_footer()
 	if _keyboard.is_wiping():
-		var warning: Rect2 = Rect2(400.0, 300.0, 800.0, 200.0)
+		var warning: Rect2 = Rect2(400.0, RollLayout.TOP + 300.0, 800.0, 200.0)
 		_keyboard.wipe.draw_warning(self, warning, _keyboard.wipe_question(), BIG, MEDIUM)
 
 
 # --- the top ---
 
 
-func _draw_header(mine: Track) -> void:
+## The section it writes into and the key (its name and its sound are in
+## the row over every page, `ScreenTabs`).
+func _draw_header(_mine: Track) -> void:
 	var line: Rect2 = RollLayout.HEADER
-	var chip: Rect2 = Rect2(line.position, Vector2(150.0, line.size.y))
-	Gear.fill(self, chip, mine.color, 6)
-	Gear.text(self, chip.grow(-5.0), _keyboard.called(), BIG, Gear.DARK_TEXT)
-	var sound: String = mine.patch if not mine.patch.is_empty() else "no name"
-	_left(
-		Rect2(line.position.x + 162.0, line.position.y, 250.0, line.size.y), sound, BIG, mine.color
-	)
-	var section: Rect2 = Rect2(line.position.x + 420.0, line.position.y + 7.0, 250.0, 32.0)
+	var section: Rect2 = Rect2(line.position.x, line.position.y + 7.0, 250.0, 32.0)
 	BarPager.draw_section(self, section, _keyboard.writer.pager.section(), SMALL, MEDIUM)
 	var key: String = _keyboard.music.song.key.upper_label()
 	_left(
-		Rect2(line.position.x + 680.0, line.position.y, 220.0, line.size.y), key, MEDIUM, Gear.TEXT
+		Rect2(line.position.x + 262.0, line.position.y, 200.0, line.size.y), key, MEDIUM, Gear.TEXT
 	)
 	# What it says, where the loop is and its light: `RollOverlay`.
 

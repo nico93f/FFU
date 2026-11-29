@@ -106,7 +106,7 @@ func _draw_all() -> void:
 ## light that says it plays (or records).
 func _draw_header(roll: PianoRoll) -> void:
 	var line: Rect2 = RollLayout.HEADER
-	var says: Rect2 = Rect2(line.position.x + 900.0, line.position.y, 500.0, line.size.y)
+	var says: Rect2 = Rect2(line.position.x + 470.0, line.position.y, 930.0, line.size.y)
 	Gear.fill(self, says, Color(1.0, 1.0, 1.0, 0.05), 6)
 	Gear.text(self, says.grow(-8.0), roll.says(), RollScreen.MEDIUM, Gear.ACCENT)
 	var pager: BarPager = _keyboard.writer.pager

@@ -44,6 +44,11 @@ const PAGE_NEXT: StringName = &"page_next"
 ## At a synthesizer: its piano roll up, and down again (iteration 15,
 ## package C).
 const PIANO_ROLL: StringName = &"piano_roll"
+## At a synthesizer: the same big screen on its SOUNDS page (browsing and
+## taking sounds) and on its SHAPE page (every knob of the sound, as a
+## synthesizer lays them out), and down again (iteration 15, package D).
+const SOUNDS_PAGE: StringName = &"sounds_page"
+const SHAPE_PAGE: StringName = &"shape_page"
 ## At the drum machine: hold a voice as a roll and how fast it rolls, hold the
 ## fill, mute and solo the chosen voice, let the pads follow the song.
 const ROLL_LATCH: StringName = &"roll_latch"
@@ -191,6 +196,9 @@ func _enter_tree() -> void:
 	_bind(PAGE_NEXT, [KEY_PERIOD])
 	# N: no note of the computer keyboard's piano (Ableton's has none on it).
 	_bind(PIANO_ROLL, [KEY_N])
+	# M beside it, and I: no notes of the piano either.
+	_bind(SOUNDS_PAGE, [KEY_M])
+	_bind(SHAPE_PAGE, [KEY_I])
 	# The drum machine plays its voices from A to K, so its other keys are
 	# around those too.
 	_bind(ROLL_LATCH, [KEY_Q])

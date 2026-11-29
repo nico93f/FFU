@@ -15,8 +15,14 @@ extends Node3D
 ## `GearScreen` is (its origin the middle of the picture's bottom edge, the
 ## top of the picture towards -Z); they can be pressed only while it is all
 ## the way up.
+##
+## Since iteration 15's package D the screen has pages (`BigLayout.Page`:
+## NOTES, the piano roll; SOUNDS; SHAPE), each with spots of its own on a
+## node of its own (`page_spots`), shown only while that page is up
+## (`show_page`); the row along the top is on `surface` itself, there on
+## every page. It is a little taller for that row: 1.5 by 0.81 m.
 
-const SIZE: Vector2 = Vector2(1.5, 0.75)
+const SIZE: Vector2 = Vector2(1.5, 1.5 * BigLayout.HEIGHT / BigLayout.WIDTH)
 ## Where the middle of the screen's bottom edge is while it is up, in the
 ## instrument's space (behind the panel and its small screen, and over the
 ## cartridge slot), and how far it leans back from upright, in radians.
@@ -45,6 +51,8 @@ var wanted: bool = false
 var head: Node3D
 ## Where the spots lie.
 var surface: Node3D
+## The spots of each page, on a node of their own under `surface`, by page.
+var page_spots: Dictionary[int, Node3D] = {}
 ## The picture, once it has risen once.
 var screen: GearScreen = null
 
@@ -77,6 +85,11 @@ func _init(face: Control) -> void:
 	surface = Node3D.new()
 	surface.visible = false
 	head.add_child(surface)
+	for page: int in [BigLayout.Page.NOTES, BigLayout.Page.SOUNDS, BigLayout.Page.SHAPE]:
+		var spots: Node3D = Node3D.new()
+		spots.visible = false
+		surface.add_child(spots)
+		page_spots[page] = spots
 	_place()
 
 
@@ -106,6 +119,26 @@ func open(on: bool) -> void:
 	if on and screen != null:
 		screen.shut = false
 	_place()
+
+
+## Only the spots of one page can be pressed (and the row along the top,
+## on every page).
+func show_page(page: int) -> void:
+	for each: int in page_spots:
+		page_spots[each].visible = each == page
+
+
+## Whether a spot is on the screen, and on which page: `BigLayout.Page.KEYS`
+## for the row along the top, -1 for none of its spots.
+func page_of(spot: Node3D) -> int:
+	if spot == null or not spot is ScreenSpot:
+		return -1
+	if spot.get_parent() == surface:
+		return BigLayout.Page.KEYS
+	for page: int in page_spots:
+		if spot.get_parent() == page_spots[page]:
+			return page
+	return -1
 
 
 ## All the way where it is going, at once (for tests and the tools).

@@ -28,6 +28,14 @@ extends Instrument
 ## drawn by `RollScreen`); Esc, N or BACK TO KEYS, and it sinks again.
 ## The keys, the step pads and REC go on writing the same notes.
 ##
+## The same screen has two more pages (iteration 15, package D: `BigScreen`,
+## its tabs along its top): SOUNDS (M, or a click on the sound's name on the
+## small screen), its sounds by family, each heard as the pointer passes and
+## taken with a click (`SoundBrowser`); SHAPE (I, or a click on the knobs'
+## row of the small screen), every knob of the sound as a synthesizer lays
+## them out, with pictures of what they do (`SynthShape`); and from either
+## the sound saved as the player's own (`SoundSaver`).
+##
 ## This class is what the parts do. The object and its lights are
 ## `KeyboardBody`, the screen `KeyboardScreen`, writing by steps `StepWriter`,
 ## the knobs `KnobPages`. Everything that plays or edits goes through its
@@ -55,12 +63,23 @@ const RECORD: StringName = &"record"
 const CLEAR: StringName = &"clear"
 const CHORD: StringName = &"chord"
 const LENGTH: StringName = &"length"
-## The small screen: a click on it opens the piano roll.
+## The small screen: a click on it opens the piano roll; on the sound's name
+## along its top, the SOUNDS page; on the knobs' row along its foot, SHAPE.
 const SCREEN_ID: String = "screen"
+const SCREEN_SOUNDS_ID: String = "screen_sounds"
+const SCREEN_SHAPE_ID: String = "screen_shape"
+## The page each key brings up (and takes down again).
+const PAGE_KEYS: Dictionary[StringName, int] = {
+	Controls.PIANO_ROLL: BigLayout.Page.NOTES,
+	Controls.SOUNDS_PAGE: BigLayout.Page.SOUNDS,
+	Controls.SHAPE_PAGE: BigLayout.Page.SHAPE,
+}
 ## The ids of points on the piano roll's screen that are not parts, for the
 ## tools and tests (`PianoRoll.point`): `cell:0:60`, `end:0:60`,
 ## `vel:4@90`, `pitch:60`, `ruler:2`.
 const ROLL_POINTS: Array[String] = ["cell", "end", "vel", "pitch", "ruler"]
+## A pixel of the big screen's picture, whatever page is up: `pixel:X:Y`.
+const PIXEL_POINT: String = "pixel"
 ## How far the camera is from the piano roll's screen, in metres; how far
 ## above its middle it looks (so that the screen sits a little low in the
 ## picture, clear of the line of hints); where the hands wait, just out of
@@ -122,10 +141,14 @@ var pages: KnobPages
 var live: LiveKeys
 var body: KeyboardBody
 var screen: KeyboardScreen
-## Its piano roll, the big screen it is on, and what that screen shows.
+## Its piano roll, the big screen it is on, and what that screen shows: its
+## pages (`big`: the roll's, the sounds', the knobs'), its picture
+## (`big_face`) and the roll's in it.
 var roll: PianoRoll
 var stand: RollStand
 var roll_face: RollScreen
+var big: BigScreen
+var big_face: BigFace
 
 ## Octaves each track has been moved from its home, by track index.
 var _octaves: Dictionary[int, int] = {}
@@ -232,14 +255,19 @@ func _init(
 
 func _ready() -> void:
 	music.song_loaded.connect(_on_song_loaded)
+	# A screenshot run or a clip keeps the sounds it saves out of the
+	# player's own folder, as it does their cartridges.
+	if DevCapture.active and Patch.user_dir == Patch.USER_DIR:
+		Patch.user_dir = Patch.LOOKING_DIR
 	# (Entering the tree switched it on.)
 	_roll_hands.set_process(false)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	writer.keep_inside()
 	if stand.rise > 0.0:
 		stand.light(music.song.tracks[track].color, 0.4 + music.track_level(track) * 3.0)
+	big.update(delta)
 	if not roll.open:
 		return
 	roll.update()
@@ -286,14 +314,10 @@ func called() -> String:
 func hint() -> String:
 	if slot != null and slot.naming:
 		return GearSlot.NAMING_HINT
-	if looking_at_room:
-		var back: String = "the piano roll" if roll.open else "the keys"
-		return "A-K  play      Tab  back to %s      right mouse  look      Esc  leave" % back
-	if roll.open:
-		return (
-			"click  a note      drag  move      right click  delete      Ctrl Z  undo"
-			+ "      A-K  play      Esc  back to the keys"
-		)
+	# A name typed, the room looked at, a page of the big screen up.
+	var screen: String = big.hint()
+	if not screen.is_empty():
+		return screen
 	if writer.step != StepWriter.NONE:
 		return (
 			"a key  write it on the step      Left Right  step      Backspace  empty the step"
@@ -301,7 +325,8 @@ func hint() -> String:
 		)
 	return (
 		"A-K  play      Z X  octave      C V  velocity      Q  chord      R  record"
-		+ "      Enter  write by steps      N  piano roll      Tab  look up      Esc  leave"
+		+ "      Enter  by steps      N M I  piano roll, sounds, shape"
+		+ "      Tab  look up      Esc  leave"
 	)
 
 
@@ -361,25 +386,32 @@ func is_armed() -> bool:
 ## The piano roll up (its screen rises, the camera leans in to it, the hands
 ## wait either side of it) or down again.
 func show_roll(on: bool) -> void:
-	if on == roll.open:
+	show_page(BigLayout.Page.NOTES if on else BigLayout.Page.KEYS)
+
+
+## The big screen up on a page (`BigLayout.Page`: NOTES, SOUNDS, SHAPE), or
+## down (`KEYS`): from one page to another it stays up, the camera where it
+## is.
+func show_page(wanted: int) -> void:
+	if wanted == big.page:
 		return
-	if on:
-		roll.opened()
-	else:
-		roll.closed()
-	stand.open(on)
-	body.screen_spot.visible = not on
+	big.show(wanted)
+	var up: bool = wanted != BigLayout.Page.KEYS
+	stand.open(up)
+	for id: String in [SCREEN_ID, SCREEN_SOUNDS_ID, SCREEN_SHAPE_ID]:
+		part(id).visible = not up
 	release()
 	_hover(null)
-	close_view = _roll_view if on else _keys_view
+	close_view = _roll_view if up else _keys_view
 	show_room(false)
 
 
 ## The view of the room, or back; the hands go with the view: either side of
-## the piano roll's screen while it is looked at, at the keys otherwise.
+## the big screen while it is looked at, at the keys otherwise.
 func show_room(on: bool) -> void:
 	super(on)
-	var other: GearHands = _roll_hands if roll.open and not on else _keys_hands
+	var up: bool = big != null and big.page != BigLayout.Page.KEYS
+	var other: GearHands = _roll_hands if up and not on else _keys_hands
 	if other == hands:
 		return
 	hands.lift_all()
@@ -393,13 +425,19 @@ func show_room(on: bool) -> void:
 ## Where a part is on the screen, as for any instrument; and on the piano
 ## roll's screen a point that is no part (`ROLL_POINTS`: `cell:0:60` is the
 ## middle of the cell of the loop's first step at middle C, `end:0:60` the
-## end of the note that starts there; `PianoRoll.point`).
+## end of the note that starts there; `PianoRoll.point`); and on any page
+## of the big screen a pixel of its picture (`pixel:335:400`, for a drag on
+## a knob or the filter's curve in a clip: iteration 15, package D).
 func point_of(id: String) -> Vector2:
 	var kind: String = id.get_slice(":", 0).get_slice("@", 0)
-	if not kind in ROLL_POINTS or not roll.open:
+	var pixel: Vector2 = Vector2.INF
+	if kind == PIXEL_POINT and big.page != BigLayout.Page.KEYS:
+		pixel = Vector2(id.get_slice(":", 1).to_float(), id.get_slice(":", 2).to_float())
+	elif kind in ROLL_POINTS and roll.open:
+		pixel = roll.point(id)
+	else:
 		return super(id)
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	var pixel: Vector2 = roll.point(id)
 	if camera == null or pixel == Vector2.INF:
 		return Vector2.INF
 	var at: Vector3 = stand.point_at(pixel)
@@ -424,9 +462,21 @@ func _press(pressed: GearPart) -> void:
 		_follow(pressed, at)
 		roll.press(pressed.id, at, shift, _alt, _double)
 		return
-	if pressed.id == SCREEN_ID:
-		show_roll(true)
+	if stand.page_of(pressed) >= 0:
+		var on: Vector2 = _pixel()
+		_follow(pressed, on)
+		big.press(pressed, on, _mouse_at, shift, _double)
 		return
+	match pressed.id:
+		SCREEN_ID:
+			show_roll(true)
+			return
+		SCREEN_SOUNDS_ID:
+			show_page(BigLayout.Page.SOUNDS)
+			return
+		SCREEN_SHAPE_ID:
+			show_page(BigLayout.Page.SHAPE)
+			return
 	match pressed.kind:
 		KEY:
 			_key_down(POINTER, base + pressed.index)
@@ -460,6 +510,8 @@ func _release(released: GearPart) -> void:
 		live.stop(POINTER)
 	elif _on_roll(released):
 		roll.release()
+	elif stand.page_of(released) >= 0:
+		big.release()
 
 
 ## A finger slides from key to key.
@@ -469,7 +521,9 @@ func _slides(from: GearPart, onto: GearPart) -> bool:
 
 ## On the piano roll's screen the pointer works where it is (a note moved,
 ## a box, a lane painted), whatever part it wanders over.
-func _drag(held: GearPart, _by: Vector2, _fine: bool) -> bool:
+func _drag(held: GearPart, _by: Vector2, fine: bool) -> bool:
+	if stand.page_of(held) > BigLayout.Page.NOTES:
+		return big.drag(_pixel(), _mouse_at, fine)
 	if not _on_roll(held):
 		return false
 	var at: Vector2 = _pixel()
@@ -479,15 +533,22 @@ func _drag(held: GearPart, _by: Vector2, _fine: bool) -> bool:
 
 
 func _wheel(over: GearPart, notches: int, fine: bool) -> void:
+	if stand.page_of(over) > BigLayout.Page.NOTES:
+		if not big.wheel(over, notches, fine):
+			super(over, notches, fine)
+		return
 	if not _on_roll(over) or not roll.wheel(over.id, _pixel(), notches, shift):
 		super(over, notches, fine)
 
 
+## While a sound's name is typed (SAVE AS MINE) every key is the name's,
+## as while a cartridge's is.
+func _name_key(event: InputEvent) -> bool:
+	return super(event) or big.type_key(event)
+
+
 func _key(event: InputEvent) -> bool:
-	if roll.open and roll.key(event):
-		return true
-	if event.is_action_pressed(Controls.PIANO_ROLL) and not looking_at_room:
-		show_roll(true)
+	if _page_key(event) or big.key(event) or (roll.open and roll.key(event)):
 		return true
 	var key: InputEventKey = event as InputEventKey
 	if key != null and _play_from_typing(key):
@@ -500,6 +561,20 @@ func _key(event: InputEvent) -> bool:
 		if event.is_action_pressed(action, action in Controls.REPEATING):
 			_actions[action].call()
 			poke(part(_part_for(action)))
+			return true
+	return false
+
+
+## N, M, I: a page of the big screen up, or down again, or from one page to
+## another. Returns whether the key was one of them.
+func _page_key(event: InputEvent) -> bool:
+	for action: StringName in PAGE_KEYS:
+		if (
+			event.is_action_pressed(action)
+			and (big.page != BigLayout.Page.KEYS or not looking_at_room)
+		):
+			var wanted: int = PAGE_KEYS[action]
+			show_page(BigLayout.Page.KEYS if big.page == wanted else wanted)
 			return true
 	return false
 
@@ -699,21 +774,17 @@ func _step_sound(direction: int) -> void:
 # --- the piano roll ---
 
 
-## The big screen, its spots, its view and its hands.
+## The big screen, its pages and their spots, its view and its hands.
 func _build_roll() -> void:
 	roll = PianoRoll.new(self)
 	roll_face = RollScreen.new(self)
-	stand = RollStand.new(roll_face)
+	big = BigScreen.new(self)
+	big_face = BigFace.new(self, roll_face)
+	stand = RollStand.new(big_face)
 	add_child(stand)
 	if not title.is_empty():
 		stand.name_back(title, music.song.tracks[track].color.lerp(Color.WHITE, 0.25))
-	var size: Vector2 = RollStand.SIZE
-	var pixels: Vector2 = Vector2(RollLayout.PIXELS)
-	var spots: Dictionary[String, Rect2] = RollLayout.spots()
-	for id: String in spots:
-		var spot: ScreenSpot = ScreenSpot.new(id)
-		add_part(spot, stand.surface, Vector3.ZERO)
-		spot.place(spots[id], pixels, size)
+	big.build(stand)
 	# Square on to the screen, near enough that it nearly fills the picture.
 	var middle: Vector3 = RollStand.middle()
 	var facing: Vector3 = RollStand.facing()
@@ -724,9 +795,9 @@ func _build_roll() -> void:
 	_roll_hands = GearHands.new(beside * Vector3(-1.0, 1.0, 1.0), beside, ROLL_SHOULDERS)
 
 
-## Whether a part is on the piano roll's screen.
+## Whether a part is on the piano roll's page of the big screen.
 func _on_roll(found: GearPart) -> bool:
-	return found != null and found is ScreenSpot and found.get_parent() == stand.surface
+	return stand.page_of(found) == BigLayout.Page.NOTES
 
 
 ## Where the pointer is on the piano roll's picture, in its pixels.
@@ -785,6 +856,8 @@ func _home_base() -> int:
 
 
 func _on_song_loaded() -> void:
+	# The song loaded gave the engine its own sounds: nothing heard over them.
+	big.sounds.stop_hearing()
 	_let_go()
 	writer.stop()
 	writer.pager.sets_length = false

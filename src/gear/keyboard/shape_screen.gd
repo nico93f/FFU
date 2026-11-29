@@ -1,0 +1,395 @@
+class_name ShapeScreen
+extends Control
+## What a synthesizer's SHAPE page shows on its big screen (iteration 15,
+## package D), where `ShapeLayout` says: every knob of its sound in the
+## sections a synthesizer has (`SynthSections`), each section a box in its
+## colour with a picture that follows its knobs (`SynthPictures`): the
+## oscillators' waves, the wave they make together, the wavetable's frames,
+## the filter's curve, the envelopes, the LFOs' waves, the level. The
+## section the panel's eight knobs are on is marked KNOBS.
+##
+## In pieces (`ScreenPiece`): a section is drawn again only when a knob it
+## shows (or one its picture follows) turns, or one of its knobs is pointed
+## at; the line over the page when what it says changes; the background and
+## the foot once. What moves by itself (where the LFOs are, where the
+## wavetable is read, the level) is drawn over it every frame by
+## `ShapeOverlay`.
+
+const BACK: Color = Color(0.02, 0.024, 0.04)
+const BOX: Color = Color(0.055, 0.06, 0.085)
+const MEDIUM: int = 19
+const SMALL: int = 14
+const TINY: int = 12
+const DIM: Color = Color(1.0, 1.0, 1.0, 0.55)
+## How many of a wavetable's frames are drawn behind the one read.
+const FRAMES_SHOWN: int = 10
+const FRAME_POINTS: int = 64
+## The sections that act only on the wavetable, and an oscillator's wave
+## that reads it.
+const WAVE_ONLY: Array[String] = ["wave", "wave_env", "wave_lfo"]
+const TABLE: int = SynthPictures.TABLE
+## The knobs a section's picture follows besides its own.
+const FOLLOWS: Dictionary[String, Array] = {
+	"osc1": ["wave_table", "wave_position"],
+	"osc2": ["wave_table", "wave_position"],
+	"colour":
+	[
+		"osc1_shape",
+		"osc1_level",
+		"osc2_shape",
+		"osc2_level",
+		"osc2_semi",
+		"osc2_detune",
+		"wave_table",
+		"wave_position"
+	],
+	"wave": ["osc1_shape", "osc2_shape"],
+	"wave_env": ["osc1_shape", "osc2_shape"],
+	"wave_lfo": ["osc1_shape", "osc2_shape"],
+}
+
+## A wavetable's frames as drawn, by table.
+static var _tables: Dictionary[int, Array] = {}
+
+var over: ShapeOverlay
+
+var _keyboard: SynthKeyboard
+var _pieces: Array[ScreenPiece] = []
+## Every knob of the track, read again when the song changes.
+var _values: Dictionary = {}
+var _read_at: int = -1
+
+
+func _init(keyboard: SynthKeyboard) -> void:
+	_keyboard = keyboard
+	_add(_says_state, _draw_says)
+	for each: Array in SynthSections.SECTIONS:
+		_add(_section_state.bind(each), _draw_section.bind(each))
+	_add(_sound_state, _draw_sound_box)
+	over = ShapeOverlay.new(keyboard)
+	over.size = Vector2(BigLayout.PIXELS)
+	add_child(over)
+
+
+## What drawing it has taken, all told, in millionths of a second, and how
+## many pieces were drawn (for measuring: `dev/chords.gd`); the layer of
+## what moves apart.
+func spent() -> Vector2i:
+	var found: Vector2i = Vector2i.ZERO
+	for piece: ScreenPiece in _pieces:
+		found += Vector2i(piece.spent_usec, piece.draws)
+	return found
+
+
+func _add(state: Callable, paint: Callable) -> void:
+	var piece: ScreenPiece = ScreenPiece.new(state, paint)
+	piece.size = Vector2(BigLayout.PIXELS)
+	_pieces.append(piece)
+	add_child(piece)
+
+
+## The knobs read again, once a frame at most, when the song has changed
+## (before the pieces ask: a node is run before its children).
+func _process(_delta: float) -> void:
+	var music: SongPlayer = _keyboard.music
+	var now: int = hash([music.revision, music.song.get_instance_id(), _keyboard.track])
+	if now == _read_at:
+		return
+	_read_at = now
+	_values.clear()
+	for info: Dictionary in music.describe()["tracks"][_keyboard.track]["params"]:
+		_values[info["name"]] = music.get_param(info["name"], _keyboard.track)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), BACK)
+	_draw_footer()
+
+
+func _ready_to_draw() -> bool:
+	return _keyboard.big.shape.dial("cutoff") != null and not _values.is_empty()
+
+
+# --- the line over the page ---
+
+
+func _says_state() -> int:
+	return hash([_keyboard.big.said(), _keyboard.big.shape.says(_keyboard.hovered)])
+
+
+func _draw_says(on: CanvasItem) -> void:
+	var line: Rect2 = ShapeLayout.SAYS
+	Gear.fill(on, line, Color(1.0, 1.0, 1.0, 0.05), 6)
+	var said: String = _keyboard.big.said()
+	if said.is_empty():
+		said = _keyboard.big.shape.says(_keyboard.hovered)
+	var words: Rect2 = line.grow_individual(-12.0, 0.0, -12.0, 0.0)
+	Gear.text(on, words, said, MEDIUM, Gear.ACCENT, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+# --- a section ---
+
+
+func _section_state(each: Array) -> int:
+	var id: String = each[0]
+	var read: Array = []
+	var shown: Array[String] = []
+	shown.assign(each[2])
+	shown.append_array(FOLLOWS.get(id, []))
+	for param: String in shown:
+		read.append(_values.get(param, 0.0))
+	var shape: SynthShape = _keyboard.big.shape
+	var lit: Array[int] = []
+	for param: String in each[2]:
+		var part: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PARAM_ID, param])
+		var state: int = 0 if part == null else int(part.hovered) + 2 * int(part.held)
+		lit.append(state + 4 * int(shape.touched == param))
+	var picture: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PICTURE_ID, id])
+	if picture != null:
+		lit.append(int(picture.hovered) + 2 * int(picture.held))
+	return hash([read, lit, id in _panel_sections(), shape.dial("cutoff") != null])
+
+
+func _draw_section(on: CanvasItem, each: Array) -> void:
+	if not _ready_to_draw():
+		return
+	var values: Dictionary = _values
+	var id: String = each[0]
+	var box: Rect2 = ShapeLayout.boxes()[id]
+	var tint: Color = SynthSections.tint_of(id)
+	var on_panel: bool = id in _panel_sections()
+	# The wavetable's sections do nothing while no oscillator reads it.
+	var idle: bool = (
+		id in WAVE_ONLY and not TABLE in [int(values["osc1_shape"]), int(values["osc2_shape"])]
+	)
+	if idle:
+		tint = tint.lerp(Color(0.45, 0.47, 0.52), 0.7)
+	Gear.fill(on, box, BOX, 8)
+	Gear.outline(on, box, Color(tint, 0.55 if on_panel else 0.25), 8, 2 if on_panel else 1)
+	var title: Rect2 = Rect2(
+		box.position + Vector2(10.0, 2.0), Vector2(box.size.x - 20.0, ShapeLayout.TITLE)
+	)
+	Gear.text(on, title, each[1], SMALL + 1, tint, HORIZONTAL_ALIGNMENT_LEFT)
+	if on_panel:
+		var tag: Rect2 = Rect2(Vector2(box.end.x - 66.0, box.position.y + 5.0), Vector2(58.0, 20.0))
+		Gear.fill(on, tag, tint, 4)
+		Gear.text(on, tag, "KNOBS", TINY - 1, Gear.DARK_TEXT)
+	var picture: Rect2 = ShapeLayout.picture(id)
+	if picture.has_area():
+		_draw_picture(on, id, each[3], picture, tint)
+	if idle and picture.has_area():
+		on.draw_rect(picture, Color(BOX, 0.72))
+		var words: Rect2 = Rect2(
+			picture.position.x, picture.get_center().y - 30.0, picture.size.x, 20.0
+		)
+		Gear.text(on, words, "OFF", SMALL + 2, Color(Gear.TEXT, 0.8))
+		words.position.y += 24.0
+		Gear.text(on, words, "SET AN OSC WAVE", TINY, Color(Gear.TEXT, 0.6))
+		words.position.y += 18.0
+		Gear.text(on, words, "TO WAVETABLE", TINY, Color(Gear.TEXT, 0.6))
+	for param: String in each[2]:
+		_draw_knob(on, param, tint)
+
+
+func _draw_picture(on: CanvasItem, id: String, kind: int, rect: Rect2, tint: Color) -> void:
+	var values: Dictionary = _values
+	var pointed: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PICTURE_ID, id])
+	if pointed != null and (pointed.hovered or pointed.held):
+		Gear.outline(on, rect.grow(2.0), Color(tint, 0.7), 4, 1)
+	match kind:
+		SynthSections.Picture.WAVE:
+			var osc: String = "osc1" if id == "osc1" else "osc2"
+			var shape: int = int(values[osc + "_shape"])
+			var cycles: float = 2.0
+			if id != "osc1":
+				var semitones: float = values["osc2_semi"] + values["osc2_detune"] / 100.0
+				cycles = 2.0 * pow(2.0, semitones / 12.0)
+			var level: float = maxf(values[osc + "_level"], 0.15)
+			var spread: float = clampf(cycles, 0.25, 16.0)
+			SynthPictures.wave(on, rect, shape, level, tint, spread, _front())
+			_caption(on, rect, Param.choice(_info(osc + "_shape"), shape).to_upper(), tint)
+		SynthSections.Picture.MIX:
+			SynthPictures.mix(on, rect, values, [_osc_frame(1), _osc_frame(2)], tint)
+			_caption(on, rect, "THE TWO TOGETHER", tint)
+		SynthSections.Picture.TABLE:
+			var table: int = int(values["wave_table"])
+			var position: float = values["wave_position"]
+			SynthPictures.table(on, rect, _table(table), _front(), position, -1.0, tint)
+			_caption(on, rect, Param.choice(_info("wave_table"), table).to_upper(), tint)
+		SynthSections.Picture.CURVE:
+			var cutoff: float = values["cutoff"]
+			SynthPictures.curve(on, rect, cutoff, values["resonance"], values["filter_env"], tint)
+			_caption(on, rect, "DRAG: CUTOFF ACROSS, RESONANCE UP", tint)
+		SynthSections.Picture.ENVELOPE:
+			var names: Array = SynthSections.section(id)[2]
+			var travels: Array[float] = [_travel(names[0]), _travel(names[1]), _travel(names[3])]
+			SynthPictures.envelope(on, rect, travels, values[names[2]], tint)
+		SynthSections.Picture.LFO:
+			var shape_param: String = "lfo_shape" if id == "lfo" else "wave_lfo_shape"
+			var lfo_shape: int = int(values[shape_param])
+			SynthPictures.lfo(on, rect, lfo_shape, tint)
+			_caption(on, rect, Param.choice(_info(shape_param), lfo_shape).to_upper(), tint)
+		SynthSections.Picture.METER:
+			SynthPictures.meter(on, rect, 0.0, tint)
+
+
+func _draw_knob(on: CanvasItem, param: String, tint: Color) -> void:
+	var dial: ParamDial = _keyboard.big.shape.dial(param)
+	if dial == null:
+		return
+	var cell: Rect2 = ShapeLayout.cell(param)
+	var part: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PARAM_ID, param])
+	var hot: bool = part != null and (part.hovered or part.held)
+	var touched: bool = _keyboard.big.shape.touched == param
+	if hot or touched:
+		Gear.fill(on, cell.grow(-2.0), Color(tint, 0.14 if hot else 0.07), 6)
+	var label: Rect2 = Rect2(cell.position + Vector2(2.0, 2.0), Vector2(cell.size.x - 4.0, 18.0))
+	Gear.text(on, label, dial.label, TINY, Color(tint, 0.95))
+	var center: Vector2 = ShapeLayout.knob_at(param)
+	Gear.encoder(on, center, ShapeLayout.KNOB_RADIUS, dial.position(), tint, hot)
+	var value: Rect2 = Rect2(Vector2(cell.position.x, center.y + 26.0), Vector2(cell.size.x, 18.0))
+	Gear.text(on, value, dial.text(), TINY + 1, Gear.TEXT if hot or touched else DIM)
+
+
+# --- the sound's own box ---
+
+
+func _sound_state() -> int:
+	var ids: Array[String] = [ShapeLayout.SAVE_ID, ShapeLayout.REVERT_ID, ShapeLayout.SOUNDS_ID]
+	var lit: Array[int] = []
+	for id: String in ids:
+		var part: GearPart = _keyboard.part(id)
+		lit.append(0 if part == null else int(part.hovered) + 2 * int(part.held))
+	return hash(
+		[
+			_keyboard.music.song.tracks[_keyboard.track].patch,
+			_keyboard.big.sounds.shaped(),
+			lit,
+			_keyboard.track,
+		]
+	)
+
+
+## The sound's own box: its name, whether it was shaped, SAVE AS MINE, AS IT
+## WAS, SOUNDS.
+func _draw_sound_box(on: CanvasItem) -> void:
+	var box: Rect2 = ShapeLayout.boxes()[ShapeLayout.SOUND_BOX]
+	var mine: Track = _keyboard.music.song.tracks[_keyboard.track]
+	Gear.fill(on, box, BOX, 8)
+	Gear.outline(on, box, Color(mine.color, 0.5), 8, 1)
+	var inside: float = box.size.x - 20.0
+	var title: Rect2 = Rect2(box.position + Vector2(10.0, 2.0), Vector2(inside, ShapeLayout.TITLE))
+	Gear.text(on, title, "THIS SOUND", SMALL + 1, mine.color, HORIZONTAL_ALIGNMENT_LEFT)
+	var label: String = mine.patch if not mine.patch.is_empty() else "no name"
+	var named: Rect2 = Rect2(box.position + Vector2(10.0, 34.0), Vector2(inside, 34.0))
+	Gear.text(on, named, label, 26, mine.color.lerp(Color.WHITE, 0.2), HORIZONTAL_ALIGNMENT_LEFT)
+	var shaped: bool = _keyboard.big.sounds.shaped()
+	var lines: Array[Array] = [
+		[
+			72.0,
+			"SHAPED: KNOBS TURNED SINCE IT WAS TAKEN" if shaped else "AS IT WAS TAKEN",
+			Gear.WARN if shaped else DIM
+		],
+		[100.0, "KEEP IT AS YOUR OWN: IT GOES", DIM],
+		[118.0, "INTO MINE, ON THE SOUNDS PAGE", DIM],
+	]
+	for line: Array in lines:
+		var at: Rect2 = Rect2(box.position + Vector2(10.0, line[0]), Vector2(inside, 20.0))
+		Gear.text(on, at, line[1], TINY, line[2], HORIZONTAL_ALIGNMENT_LEFT)
+	var buttons: Array[Array] = [
+		[ShapeLayout.SAVE_ID, "SAVE AS MINE", "CTRL S", Gear.ACCENT],
+		[ShapeLayout.REVERT_ID, "AS IT WAS", "", Gear.WARN],
+		[ShapeLayout.SOUNDS_ID, "SOUNDS", "M", mine.color],
+	]
+	for entry: Array in buttons:
+		var rect: Rect2 = ShapeLayout.button(entry[0])
+		var part: GearPart = _keyboard.part(entry[0])
+		var glow: float = 0.0
+		if part != null and part.held:
+			glow = 1.0
+		elif part != null and part.hovered:
+			glow = 0.3
+		var usable: bool = entry[0] != ShapeLayout.REVERT_ID or shaped
+		Gear.fill(on, rect, Gear.BUTTON.lerp(entry[3], glow * 0.85), 6)
+		Gear.outline(on, rect, Color(entry[3], 0.4 + 0.4 * glow), 6, 1)
+		var ink: Color = Gear.DARK_TEXT if glow > Gear.LIT_ENOUGH else Gear.TEXT
+		var name: Rect2 = Rect2(rect.position + Vector2(4.0, 3.0), Vector2(rect.size.x - 8.0, 24.0))
+		Gear.text(on, name, entry[1], SMALL, ink if usable else Color(ink, 0.35))
+		var keys: Rect2 = Rect2(
+			rect.position + Vector2(4.0, 26.0), Vector2(rect.size.x - 8.0, 16.0)
+		)
+		Gear.text(on, keys, entry[2], TINY - 1, Color(RollScreen.HINT, 0.7))
+
+
+# --- the foot, and helpers ---
+
+
+func _draw_footer() -> void:
+	var pairs: Array[Array] = [
+		["DRAG A KNOB", "up or down"],
+		["SHIFT", "fine"],
+		["WHEEL", "a step"],
+		["DOUBLE CLICK", "back to where it starts"],
+		["CLICK A WAVE", "the next one"],
+		["DRAG THE CURVE", "cutoff and resonance"],
+		["ESC", "back"],
+	]
+	var font: Font = ThemeDB.fallback_font
+	var x: float = ShapeLayout.FOOTER.position.x + 6.0
+	var y: float = ShapeLayout.FOOTER.get_center().y + SMALL * 0.36
+	for pair: Array in pairs:
+		var key: String = pair[0]
+		var words: String = pair[1]
+		draw_string(font, Vector2(x, y), key, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, RollScreen.HINT)
+		x += font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL).x + 8.0
+		draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, DIM)
+		x += font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL).x + 28.0
+
+
+static func _caption(on: CanvasItem, rect: Rect2, words: String, tint: Color) -> void:
+	var under: Rect2 = Rect2(rect.position + Vector2(6.0, 4.0), Vector2(rect.size.x - 12.0, 16.0))
+	Gear.text(on, under, words, TINY - 1, Color(tint, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _info(param: String) -> Dictionary:
+	return _keyboard.music.param_info(param, _keyboard.track)
+
+
+func _travel(param: String) -> float:
+	var dial: ParamDial = _keyboard.big.shape.dial(param)
+	return dial.position() if dial != null else 0.5
+
+
+## The sections the panel's knobs are on now.
+func _panel_sections() -> Array[String]:
+	var found: Array[String] = []
+	var page: DialBank.Page = _keyboard.pages.page(_keyboard.track)
+	for dial: Dial in page.dials:
+		var home: String = SynthSections.section_of((dial as ParamDial).name)
+		if not home.is_empty() and not home in found:
+			found.append(home)
+	return found
+
+
+## The frame of the wavetable at the knob's position.
+func _front() -> PackedFloat32Array:
+	var table: int = int(_values["wave_table"])
+	return _keyboard.music.wave_frame(table, _values["wave_position"], FRAME_POINTS)
+
+
+## The frame an oscillator reads if it is the wavetable, else none.
+func _osc_frame(osc: int) -> PackedFloat32Array:
+	if int(_values["osc%d_shape" % osc]) != SynthPictures.TABLE:
+		return PackedFloat32Array()
+	return _front()
+
+
+## Some of a table's frames, first to last, made once.
+func _table(table: int) -> Array:
+	if not _tables.has(table):
+		var frames: Array = []
+		for index: int in FRAMES_SHOWN:
+			var at: float = index / float(FRAMES_SHOWN - 1)
+			frames.append(_keyboard.music.wave_frame(table, at, FRAME_POINTS))
+		_tables[table] = frames
+	return _tables[table]

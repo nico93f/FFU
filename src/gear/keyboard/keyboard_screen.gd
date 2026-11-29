@@ -22,9 +22,12 @@ const STATUS: Rect2 = Rect2(MARGIN, 183.0, WIDTH - MARGIN * 2.0, 30.0)
 const CELLS: Rect2 = Rect2(0.0, 216.0, WIDTH, 84.0)
 ## Where the red button's question is asked, over the notes.
 const WARNING: Rect2 = Rect2(180.0, 60.0, WIDTH - 360.0, 108.0)
-## What a click opens the piano roll from (iteration 15, package C): all
-## but the knobs' places.
-const OPENS_ROLL: Rect2 = Rect2(0.0, 0.0, WIDTH, 214.0)
+## What a click opens the piano roll from (iteration 15, package C): the
+## notes and the lines over and under them; the SOUNDS page from, the
+## sound's name; the SHAPE page, the knobs' places (package D).
+const OPENS_ROLL: Rect2 = Rect2(0.0, 42.0, WIDTH, 172.0)
+const OPENS_SOUNDS: Rect2 = Rect2(140.0, 0.0, 316.0, 42.0)
+const OPENS_SHAPE: Rect2 = Rect2(0.0, 216.0, WIDTH, 84.0)
 ## Where it says so, on the section's line, between the track and the keys'
 ## range.
 const ROLL_HINT: Rect2 = Rect2(470.0, 46.0, 216.0, 20.0)
@@ -58,6 +61,7 @@ func _draw() -> void:
 	_draw_status(mine)
 	for slot: int in KnobPages.SLOTS:
 		_draw_cell(slot, _keyboard.pages.dial(_keyboard.track, slot))
+	_draw_ways()
 	if _keyboard.is_wiping():
 		_keyboard.wipe.draw_warning(self, WARNING, _keyboard.wipe_question(), BIG, MEDIUM)
 	elif _keyboard.slot != null:
@@ -148,7 +152,11 @@ func _draw_header(mine: Track) -> void:
 	Gear.fill(self, chip, mine.color, 6)
 	Gear.text(self, chip.grow(-4.0), _keyboard.called(), BIG, Gear.DARK_TEXT)
 	var sound: String = mine.patch if not mine.patch.is_empty() else "no name"
-	_left(Rect2(150.0, 6.0, 300.0, 34.0), sound, BIG, mine.color)
+	_left(Rect2(150.0, 6.0, 262.0, 34.0), sound, BIG, mine.color)
+	# The way to the SOUNDS page: a click on the name, or M.
+	var key: Rect2 = Rect2(418.0, 10.0, 30.0, 26.0)
+	Gear.outline(self, key, Color(Gear.ACCENT, 0.6), 4, 1)
+	Gear.text(self, key, "M", SMALL, Gear.ACCENT)
 	_left(Rect2(460.0, 6.0, 190.0, 34.0), song.key.label(), MEDIUM, Gear.TEXT)
 	var bar: String = "BAR %d/%d" % [_keyboard.writer.bar() + 1, _keyboard.writer.pager.bars()]
 	var lengthening: bool = _keyboard.writer.pager.sets_length
@@ -240,7 +248,7 @@ func _draw_status(mine: Track) -> void:
 	var page: DialBank.Page = _keyboard.pages.page(_keyboard.track)
 	var count: int = _keyboard.pages.pages(_keyboard.track).size()
 	var knobs: String = (
-		"%s  %d/%d" % [page.title, _keyboard.pages.index(_keyboard.track) + 1, count]
+		"%s  %d/%d   I: SHAPE" % [page.title, _keyboard.pages.index(_keyboard.track) + 1, count]
 	)
 	_left(Rect2(STATUS.position, Vector2(260.0, STATUS.size.y)), knobs, SMALL, DIM)
 	var wiping: bool = _keyboard.is_wiping()
@@ -254,13 +262,33 @@ func _draw_status(mine: Track) -> void:
 	Gear.text(self, line, status(), MEDIUM, tint, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
+## The ways to the big screen's other pages, outlined while the pointer is
+## on them: the sound's name (SOUNDS), the knobs' places (SHAPE).
+func _draw_ways() -> void:
+	var ways: Dictionary[String, Rect2] = {
+		SynthKeyboard.SCREEN_SOUNDS_ID: OPENS_SOUNDS, SynthKeyboard.SCREEN_SHAPE_ID: OPENS_SHAPE
+	}
+	for id: String in ways:
+		var spot: GearPart = _keyboard.part(id)
+		if spot != null and (spot.hovered or spot.held):
+			draw_rect(ways[id].grow(-2.0), Color(Gear.ACCENT, 0.7), false, 2.0)
+			var says: String = (
+				"SOUNDS: CLICK OR M"
+				if id == SynthKeyboard.SCREEN_SOUNDS_ID
+				else "SHAPE: CLICK OR I"
+			)
+			var under: Rect2 = Rect2(ROLL_HINT.position, ROLL_HINT.size)
+			Gear.fill(self, under, Gear.ACCENT, 4)
+			Gear.text(self, under.grow(-3.0), says, SMALL, Gear.DARK_TEXT)
+
+
 ## One knob's place: its name, its value, and a bar that follows it.
 func _draw_cell(slot: int, dial: Dial) -> void:
 	var width: float = CELLS.size.x / KnobPages.SLOTS
 	var cell: Rect2 = Rect2(CELLS.position.x + slot * width, CELLS.position.y, width, CELLS.size.y)
 	draw_line(cell.position, Vector2(cell.position.x, cell.end.y), LINE, 1.0)
 	if dial != null:
-		Gear.dial_cell(self, cell, dial, Gear.group_tint(dial.group), SMALL, MEDIUM)
+		Gear.dial_cell(self, cell, dial, SynthSections.tint_of(dial.group), SMALL, MEDIUM)
 
 
 func _left(rect: Rect2, string: String, font_size: int, color: Color) -> void:

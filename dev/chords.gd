@@ -56,7 +56,9 @@ extends Node
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
 ##   write what one costs to `.shots/chords_measure.txt` (the Crank's and the
 ##   master's own lighting too, while they run, and drawing a synthesizer's
-##   piano roll while one is open: `roll_us`). Run it without `--realtime`.
+##   piano roll while one is open: `roll_us`; its SOUNDS and SHAPE pages:
+##   `sounds_us`, `shape_us`, and how often each was drawn, iteration 15's
+##   package D). Run it without `--realtime`.
 ## - `chords-time=FRAME`: at that frame, change the progression a hundred
 ##   times, write the Lug's groove and the Chord Bar's rhythm a hundred times
 ##   each and ask the Lug's plug how SYNTH 1 stands after an edit, and write
@@ -89,6 +91,8 @@ var _last_usec: int = 0
 ## measured (-1: not yet).
 var _roll_spent: Vector2i = Vector2i(-1, -1)
 var _roll_over: int = 0
+## The big screens' other pages' drawing, all told, as the measuring began.
+var _pages_from: Dictionary[String, float] = {}
 ## The studio's Lug, while it is taken out of it (`chords-lug=none`).
 var _no_lug: Lug = null
 
@@ -385,6 +389,32 @@ func _time_rewrites() -> void:
 		file.store_string(said % [each, groove_ms, rhythm_ms, state_ms, frame_ms, lighting])
 
 
+## What the synthesizers' SOUNDS and SHAPE pages (and the row over every
+## page) have taken to draw, all told, and how often (iteration 15, package
+## D).
+func _pages_drawn() -> Dictionary[String, float]:
+	var found: Dictionary[String, float] = {
+		"sounds_us": 0.0,
+		"sounds_draws": 0.0,
+		"shape_us": 0.0,
+		"shape_draws": 0.0,
+		"shape_over_us": 0.0,
+		"shape_over_draws": 0.0,
+	}
+	for synth: SynthKeyboard in _studio.synths:
+		var face: BigFace = synth.big_face
+		# Its pieces, each drawn again only when what it shows changes.
+		var sounds: Vector2i = face.sounds.spent()
+		var shape: Vector2i = face.shape.spent()
+		found["sounds_us"] += sounds.x
+		found["sounds_draws"] += sounds.y
+		found["shape_us"] += shape.x
+		found["shape_draws"] += shape.y
+		found["shape_over_us"] += face.shape.over.spent_usec
+		found["shape_over_draws"] += face.shape.over.draws
+	return found
+
+
 func _measure() -> void:
 	if _frame < _measure_from:
 		return
@@ -424,8 +454,13 @@ func _measure() -> void:
 				_measured["roll_draw_us"] = face.cost_usec * (_measure_frames + 1)
 			_roll_spent = Vector2i(spent, face.draws)
 			_roll_over = face.over.draws
+	if _pages_from.is_empty():
+		_pages_from = _pages_drawn()
 	if _frame < _measure_from + _measure_frames:
 		return
+	var pages: Dictionary[String, float] = _pages_drawn()
+	for name: String in pages:
+		_measured[name] = pages[name] - _pages_from[name]
 	var lines: PackedStringArray = PackedStringArray()
 	for name: String in _measured:
 		var value: float = _measured[name]

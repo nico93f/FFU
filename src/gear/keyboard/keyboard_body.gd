@@ -152,7 +152,7 @@ func _process(_delta: float) -> void:
 		var dial: Dial = _keyboard.pages.dial(_keyboard.track, slot)
 		knobs[slot].dial = dial
 		if dial != null:
-			knobs[slot].tint = Gear.group_tint(dial.group)
+			knobs[slot].tint = SynthSections.tint_of(dial.group)
 	for index: int in note_knobs.size():
 		var dial: Dial = note_knobs[index].dial
 		if dial != null:
@@ -487,10 +487,19 @@ func _build_screen(face: Control) -> void:
 	screen.translate_object_local(Vector3(0.0, GearScreen.THICKNESS + 0.001, 0.0))
 	panel.add_child(screen)
 	# Its top, over the knobs' places, is a button: the piano roll
-	# (iteration 15, package C).
+	# (iteration 15, package C); the sound's name, the SOUNDS page; the
+	# knobs' places, the SHAPE page (package D).
 	screen_spot = ScreenSpot.new(SynthKeyboard.SCREEN_ID)
 	_keyboard.add_part(screen_spot, screen, Vector3.ZERO)
 	screen_spot.place(KeyboardScreen.OPENS_ROLL, Vector2(SCREEN_PIXELS), SCREEN_SIZE)
+	var opens: Dictionary[String, Rect2] = {
+		SynthKeyboard.SCREEN_SOUNDS_ID: KeyboardScreen.OPENS_SOUNDS,
+		SynthKeyboard.SCREEN_SHAPE_ID: KeyboardScreen.OPENS_SHAPE,
+	}
+	for id: String in opens:
+		var spot: ScreenSpot = ScreenSpot.new(id)
+		_keyboard.add_part(spot, screen, Vector3.ZERO)
+		spot.place(opens[id], Vector2(SCREEN_PIXELS), SCREEN_SIZE)
 
 
 ## Two small buttons side by side that step something down and up:

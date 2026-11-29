@@ -352,6 +352,8 @@ var _side: int = Track.RIGHT
 var _ceilings: PackedFloat32Array = PackedFloat32Array()
 var _notes: PackedInt32Array = PackedInt32Array()
 var _voices: PackedInt32Array = PackedInt32Array()
+## Where each track reads its wavetable, or -1 (`wave_position`).
+var _wave_positions: PackedFloat32Array = PackedFloat32Array()
 ## Engine reports waiting to be published, oldest first.
 var _reports: Array[Dictionary] = []
 ## How many frames the engine had made when the song was last loaded: a
@@ -1713,15 +1715,77 @@ func apply_kit(kit: Kit, of_set: int = 0) -> bool:
 	return complete
 
 
+## Have the engine play a sound on a track for now, without the song taking
+## it: a sound heard as the pointer passes over it on a synthesizer's SOUNDS
+## page (iteration 15, package D). The song keeps its own sound, saved and
+## shown (`get_param`); `hear_own` gives it back to the ears, as does any
+## `set_param` of a knob of it (that knob only), `apply_patch` or a song
+## loaded. What the engine plays is `heard_param`. What a patch leaves to
+## the song (`Patch.NOT_IN_A_PATCH`: the pan, the mute...) is not touched.
+func hear_sound(track: int, params: Dictionary[String, float]) -> void:
+	if not _has_track(track):
+		return
+	_stir()
+	for param: String in params:
+		var info: Dictionary = param_info(param, track)
+		if info.is_empty() or param in Patch.NOT_IN_A_PATCH:
+			continue
+		_stream.set_track_param(track, param, Param.fit(info, params[param]))
+
+
+## The engine plays a track's own sound again, every knob as the song has
+## it: the end of `hear_sound`.
+func hear_own(track: int) -> void:
+	if not _has_track(track):
+		return
+	for param: String in _track_params[track]:
+		if param != MUTE:
+			_stream.set_track_param(track, param, get_param(param, track))
+
+
+## What the engine plays a track's knob at right now: the song's own
+## (`get_param`), unless a sound is being heard over it (`hear_sound`). NaN
+## if there is no such knob.
+func heard_param(param: String, track: int) -> float:
+	if param_info(param, track).is_empty():
+		return NAN
+	return _stream.get_track_param(track, param)
+
+
+## Where a track reads its wavetable right now, 0 to 1 (as the engine
+## reports it a mix ago: its envelope, velocity and LFO included), or -1
+## while none of its voices reads one. For a picture on a synthesizer's
+## SHAPE page.
+func wave_position(track: int) -> float:
+	if resting or track < 0 or track >= _wave_positions.size():
+		return -1.0
+	return _wave_positions[track]
+
+
+## The shape of a wavetable's frame at a position (0 to 1): `points` values
+## over one cycle, about -1 to 1, blended between the frames either side as
+## the oscillator reads it; empty for an unknown table. Read from the tables
+## every engine shares: anything may ask, as often as it draws.
+func wave_frame(table: int, position: float, points: int) -> PackedFloat32Array:
+	return _stream.wave_frame(table, position, points)
+
+
+## How many frames a wavetable has (0 for an unknown one).
+func wave_frames(table: int) -> int:
+	return _stream.wave_frames(table)
+
+
 ## Keep a track's sound as a patch under a name: every parameter of the sound,
 ## but not its place in the mix. It is written to the player's own patches
-## unless a path is given. Returns the patch, or null if it could not be
-## written.
-func save_patch(track: int, patch_name: String, path: String = "") -> Patch:
+## unless a path is given; `group` is the sort of sound it is (the family it
+## was made from: `Patch.GROUPS`), or none. Returns the patch, or null if it
+## could not be written.
+func save_patch(track: int, patch_name: String, path: String = "", group: String = "") -> Patch:
 	if not _has_track(track):
 		return null
 	var patch: Patch = Patch.new()
 	patch.name = patch_name
+	patch.group = group
 	patch.kind = song.tracks[track].kind
 	for param: String in _track_params[track]:
 		if not param in Patch.NOT_IN_A_PATCH:
@@ -2700,6 +2764,7 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 		_levels[index] = clampf(heard / _ceilings[index], 0.0, 1.0)
 	_notes = state["notes"]
 	_voices = state["voices"]
+	_wave_positions = state.get("wave_positions", PackedFloat32Array())
 	_publish_sections(state, engine_step >= 0)
 	if new_step != step:
 		step = new_step

@@ -13,23 +13,26 @@ extends RefCounted
 ## shown, `low` the lowest, scrolled to any of the 128.
 ##
 ## Everything here is a number or a static function: the roll and its screen
-## ask it the same things.
+## ask it the same things. Since iteration 15's package D the roll is the
+## NOTES page of the big screen, under the row every page has
+## (`BigLayout.TOP`): everything is that much further down.
 
-const WIDTH: float = 1600.0
-const HEIGHT: float = 800.0
-const PIXELS: Vector2i = Vector2i(1600, 800)
+const WIDTH: float = BigLayout.WIDTH
+const HEIGHT: float = BigLayout.HEIGHT
+const PIXELS: Vector2i = BigLayout.PIXELS
 ## How many pitches are shown, and how tall each row is.
 const ROWS: int = 25
 const ROW: float = 20.0
-const HEADER: Rect2 = Rect2(12.0, 6.0, 1576.0, 46.0)
-const TOOLS: Rect2 = Rect2(12.0, 56.0, 1576.0, 44.0)
-const RULER: Rect2 = Rect2(128.0, 104.0, 1432.0, 42.0)
-const NOTES: Rect2 = Rect2(128.0, 150.0, 1432.0, ROWS * ROW)
-const PIANO: Rect2 = Rect2(12.0, 150.0, 110.0, ROWS * ROW)
-const SCROLL: Rect2 = Rect2(1566.0, 150.0, 22.0, ROWS * ROW)
-const LANE: Rect2 = Rect2(128.0, 658.0, 1432.0, 90.0)
-const LANE_LABEL: Rect2 = Rect2(12.0, 658.0, 110.0, 90.0)
-const FOOTER: Rect2 = Rect2(12.0, 754.0, 1576.0, 40.0)
+const TOP: float = BigLayout.TOP
+const HEADER: Rect2 = Rect2(12.0, TOP + 6.0, 1576.0, 46.0)
+const TOOLS: Rect2 = Rect2(12.0, TOP + 56.0, 1576.0, 44.0)
+const RULER: Rect2 = Rect2(128.0, TOP + 104.0, 1432.0, 42.0)
+const NOTES: Rect2 = Rect2(128.0, TOP + 150.0, 1432.0, ROWS * ROW)
+const PIANO: Rect2 = Rect2(12.0, TOP + 150.0, 110.0, ROWS * ROW)
+const SCROLL: Rect2 = Rect2(1566.0, TOP + 150.0, 22.0, ROWS * ROW)
+const LANE: Rect2 = Rect2(128.0, TOP + 658.0, 1432.0, 90.0)
+const LANE_LABEL: Rect2 = Rect2(12.0, TOP + 658.0, 110.0, 90.0)
+const FOOTER: Rect2 = Rect2(12.0, TOP + 754.0, 1576.0, 40.0)
 ## The ruler: the bars' numbers along its top, their chords along its foot.
 const RULER_NUMBERS: float = 22.0
 ## How far inside the lane of velocities its top (127) and foot (1) are.
