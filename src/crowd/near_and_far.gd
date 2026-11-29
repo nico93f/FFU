@@ -196,8 +196,9 @@ func look_at_some(crowd: Crowd, camera: Camera3D, who: Vector3) -> void:
 				every = Crowd.FAR_EVERY
 			elif away > Crowd.NEAR:
 				every = Crowd.MIDDLE_EVERY
-		# Near or far: by how far it is from the camera or the player, and
-		# further out of the picture.
+		# Near or far: by how far it is from the camera (further, out of the
+		# picture) or from the player, whichever is less: whoever stands by the
+		# player is near, in the picture or not.
 		var close: float = minf(away, alien.position.distance_to(who) if player else away)
 		rank(alien, close if seen else close * UNSEEN_COUNTS)
 		var noticed: bool = (

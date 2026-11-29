@@ -6,7 +6,7 @@ A Godot 4.7 game, built mostly by agents with the user doing tweaking and taste 
 
 **How these instructions are kept.** This file holds only what holds wherever you work. Each area has a `CLAUDE.md` of its own (the index is at the end) with what is true there: what exists, its layout, commands and gotchas. Claude Code loads one by itself the first time you read or edit a file under its directory, with every `CLAUDE.md` between there and here (a file in `src/gear/pot/` brings `src/CLAUDE.md`, `src/gear/CLAUDE.md` and `src/gear/pot/CLAUDE.md`). Running a tool loads nothing: before you run `tools/shot.sh` or `tools/clip.sh` beyond the plain options, or plan, brief or review work in an area whose files you have not opened, read its file from the index. A new gotcha goes into the `CLAUDE.md` of the area whose code it is about, with a one-line pointer in any other area it bites; into this file only if it bites whatever you work on. Keep this file under 20 KB (30 KB at most) and each area's file under 40,000 characters: past that, a file loaded on demand is cut off.
 
-What exists: a party in a level of plain data (the playground: a hall with a dance floor, 400 random alien guests dancing to the song and a raised DJ stand with the stage's two sides of instruments and the laptop; the studio, where you come in, with its easy instruments and a library of cartridges; a lobby), cartridges carried overhead through the crowd into the instruments, things to grab and throw, and a Rust audio engine of 44 tracks behind `Music`. Area by area, and how it came, it is in the area files (`src/CLAUDE.md` first); where the work is now, in `docs/roadmap.md`.
+What exists: a party in a level of plain data (the playground: a hall with a dance floor, 400 random alien guests dancing to the song and a raised DJ stand with the stage's two sides of instruments and the laptop; the studio, where you come in, with its easy instruments and a library of cartridges; a lobby), cartridges carried overhead through the crowd into the instruments, lights that are things carried from a store and hung in sockets where each joins the show on a bar line, things to grab and throw, and a Rust audio engine of 44 tracks behind `Music`. Area by area, and how it came, it is in the area files (`src/CLAUDE.md` first); where the work is now, in `docs/roadmap.md`.
 
 What comes next is the user's to say (see `docs/roadmap.md`); do not start it unasked. The instruments are left as they are while the user keeps using them; the groovebox core (engine, patterns, sounds) is picked up again from their feedback.
 
@@ -59,6 +59,7 @@ For the user only:
   - `lab/` — the alien lab: `AlienLab` (the scene's script), `LabPanel`, `LabStage`, `LabAlien`, `ValueEditor`, `RuleRow`, `LabSlider`, `LabChips`, `LabHistory`, `LabList`, `LabTheme`. See `docs/specs/06-alien-lab.md`.
   - `player/` — `Player` (steering, the jump, pushing what it walks into, being knocked along by what flies into it, floating; `player.grabber` is its `Grabber`), `PlayerBody` (a `Creature` from one hand-written recipe), `CameraRig`.
   - `props/` — things lying about that can be grabbed (`Thing`, `ThingPool`, `Grabber`), and the sandbox.
+  - `lights/` — lights as things (iteration 13): the kinds of light, the store's stock, the sockets they are hung in, what each does in the show once it hangs.
   - `studio/` — the studio: its room, its song player, its door, its sound.
   - `guide/` — guided recipes (iteration 11): the sidekick walking the player through making music in the studio; a recipe as data, the facts it asks of the song, following it, the sidekick's dialogue box, the books a recipe starts from.
   - `level/` — the level kit (iteration 10): a level as data, its kinds of piece, the facts the game asks of it.
@@ -137,6 +138,7 @@ Read anything, change only through `Music` (or the song player an instrument was
 | The studio | `src/studio/CLAUDE.md` |
 | Cartridges as things, the library | `src/cartridges/CLAUDE.md` |
 | Things, the hands, the sandbox, physics | `src/props/CLAUDE.md` |
+| Lights as things: the kinds, the store, the sockets, hanging one | `src/lights/CLAUDE.md` |
 | The player, the camera | `src/player/CLAUDE.md` |
 | The alien lab | `src/lab/CLAUDE.md` |
 | Input actions, gravity, the lift-off | `src/core/CLAUDE.md` |

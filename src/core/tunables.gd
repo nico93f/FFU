@@ -231,6 +231,29 @@ static func groups() -> Array:
 					+ " show_light pieces): the edge of light on bodies is `edge`."
 				)
 			),
+			numbers(
+				LightRig,
+				(
+					"The lights that are things, once they hang: how strong each kind is at"
+					+ " rest and on a hit of its part, how its beams swing and how big they"
+					+ " are, every how many bars a blinder and a laser fire."
+				)
+			),
+			numbers(
+				Lights,
+				(
+					"Hanging a light: how near a socket a light let go of goes in, the cone"
+					+ " a throw is aimed in and how far it reaches, the flight, the catch;"
+					+ " knocking one out; its lens in the store and in the hands."
+				)
+			),
+			numbers(
+				LightSocket,
+				(
+					"A socket: the snap and the swing of a catch, the least wait before the"
+					+ " bar line it lights on, its ring, the lens of the light in it."
+				)
+			),
 			numbers(Grabber, "The hands: reach, the lift over the head, throwing and kicking."),
 			numbers(Player, "Walking, jumping, pushing, being knocked along, floating."),
 			numbers(CameraRig, "The camera behind you: how far, how high, how it follows."),

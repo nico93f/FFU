@@ -99,51 +99,23 @@ static var HEAT_FULL: float = 2.4
 ## the heat follows (a second's share).
 static var HEAT_HOLD: float = 2.5
 static var HEAT_EASE: float = 0.9
-## The moving spots over the floor: how many (in rows of `MOVERS_ACROSS`),
-## how far from the middle of the floor they hang (x and z), how bright a
-## beam's light on what it hits is at rest and on a note of the lead, how
-## far out they swing, and how much the fog shows of them (the cones drawn
-## round them are what is seen, `ClubBeams`).
-const MOVERS: int = 8
-const MOVERS_ACROSS: int = 4
-const MOVERS_SPREAD: Vector3 = Vector3(13.0, 0.0, 6.5)
-const MOVER_REST: float = 5.0
-const MOVER_LEAD: float = 9.0
-## How wide a moving spot's light is (degrees from its middle).
-const MOVER_ANGLE: float = 9.0
-const MOVER_SWING: float = 0.8
-const MOVER_FOG: float = 2.0
-## The washes over the floor: how many, how far from the middle, how bright
-## at rest and on a kick, and how far their light reaches.
-const WASHES: int = 2
-const WASH_SPREAD: Vector3 = Vector3(8.0, 0.0, 0.0)
-const WASH_REST: float = 0.3
-const WASH_KICK: float = 2.2
-const WASH_RANGE: float = 15.0
-## The cones of light drawn round the beams: how bright, how wide at the far
-## end (metres), and how long.
-const CONE_GLOW: float = 0.8
-const CONE_WIDE: float = 1.2
-const CONE_LONG: float = 13.0
-## The beams from the stand's truss out over the crowd (cones only: they
-## light nothing): how many, how far they fan out and tip up and down, how
-## bright at rest and on a hat.
-const TRUSS_BEAMS: int = 8
-const TRUSS_FAN: float = 0.95
+## (The moving heads, par cans, blinders and the rest are things since
+## iteration 13: what each does once it hangs, and its numbers, are
+## `LightRig`'s.)
+## A fan of beams of a level's own rig (`ShowLight.Kind.FAN`): how far its
+## beams tip up and down.
 static var TRUSS_TILT: float = 0.3
-const TRUSS_REST: float = 0.3
-const TRUSS_HAT: float = 0.75
-const TRUSS_LONG: float = 26.0
-const TRUSS_WIDE: float = 0.55
-## The blinders (the row of warm lamps on the truss): how bright the lamps
-## are at rest and in a flash, the light a flash throws down the hall, how
-## quickly it fades (a second's share), and every how many bars the first
-## kick of a bar fires them.
+## A truss's row of warm lamps: how bright they are at rest, and in the
+## flash of a blinder.
 static var BLINDER_REST: float = 0.8
 static var BLINDER_FLASH: float = 16.0
-const BLINDER_LIGHT: float = 14.0
-const BLINDER_FADES: float = 2.6
-const BLINDER_BARS: int = 4
+## A moving head's lamp is turned once in this many frames (its cone every
+## frame): 1, every frame.
+static var LAMPS_TURN_EVERY: int = 2
+## While a line of light is on (a red laser's bar), the edge of light on
+## every body takes this much of its colour, and is this much stronger.
+static var LINE_TINT: float = 0.9
+static var LINE_EDGE: float = 1.1
 ## The light that stays on the player in the hall (a follow spot from
 ## above): how bright, and how wide its pool is on the floor.
 const FOLLOW_LIGHT: float = 1.4

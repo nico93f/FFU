@@ -107,6 +107,13 @@ var show: Array = []
 ## What lies about at the start: a kind, where, how turned (radians), as
 ## `Sandbox.start` has it.
 var things: Array[Array] = []
+## The places for lights (the level's `light_socket` pieces, in its order):
+## where each holds its light, and the kind of light each is meant for. And
+## the stores of lights: how many, and each one's space.
+var sockets: PackedVector3Array = PackedVector3Array()
+var socket_suits: PackedStringArray = PackedStringArray()
+var light_stores: int = 0
+var light_store_frames: Array[Transform3D] = []
 ## The tools' named places (x, y, z and the yaw in degrees) and cameras
 ## (from, to, the lens in degrees, and whether the ceilings are taken away).
 var markers: Dictionary[String, Vector4] = {}
@@ -337,6 +344,10 @@ func finish() -> void:
 		packed = loose
 	if stage == Vector3.INF and has_place(&"laptop"):
 		stage = place(&"laptop").origin + Vector3(0.0, 1.4, 0.0)
+	# A store of lights is as wide as the level has sockets: guests keep off
+	# it and out of the way in front of it.
+	for frame: Transform3D in light_store_frames:
+		keep_out.append(footprint(frame, LightStorePiece.foot_for(sockets.size())))
 	_file_floors()
 
 

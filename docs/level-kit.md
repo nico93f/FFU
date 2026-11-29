@@ -87,7 +87,9 @@ Each kind's own page is the comment at the top of its file in `src/level/kinds/`
 | `keep_clear` | A circle no guest stands in. (Ramps' feet, doors and the spawn keep their own clear.) |
 | `star_spot` | A star's platform with its spotlight. `Round`: its audience stands all round it. |
 | `thing` | Something lying about to grab and throw (`What`: chair, keg, cone...). |
-| `show_light` | One light of the dark club's show (beams, a fan, washes, blinders, the edge of light on bodies, the light on the player). The numbers are explained in `src/room/show_light.gd`. |
+| `show_light` | One light of the level's own rig, always there: the edge of light on bodies and the light on the player (and, in a level without sockets, beams, a fan, washes, blinders). The numbers are explained in `src/room/show_light.gd`. |
+| `light_socket` | A place where you hang a light in the game. `Form` is what holds it: `stand` (a pole on the floor, low enough to hang a light by hand), `wall` (an arm from the wall behind it: put the piece on the wall's face), `truss` (a clamp, for under a truss's beam), `ceiling` (a rod down from the ceiling). `Height` is how high the light hangs; the way the piece is turned is the way the light looks, tipped `Tilt` degrees down (90: straight down). `Suits` is the kind of light it is meant for (`mover` a moving head, `wash` a par can, `blinder`, `laser`, `dancer` a disco fan, `ball` a mirror ball): the store stocks one for it, though any light fits any socket. `Starts`: its light hangs when the game starts (the level's default show). |
+| `light_store` | The rack where the lights that are not hung wait: one for every socket, so it grows as wide as the level has sockets (a light takes 0.95 m, four shelves high). It is taken from its -Z side: stand it with its back to a wall, near the stage. A level has one. |
 
 **For the tools**
 
@@ -95,6 +97,17 @@ Each kind's own page is the comment at the top of its file in `src/level/kinds/`
 |---|---|
 | `marker` | A named place: `place floor` is the place `floor` for `--arg rave-place=floor`. |
 | `view` | A named camera: `view top` is the view `top` for `--arg rave-view=top` (pictures and clips). |
+
+## Lights you hang in the game
+
+A level's lights are things: they wait in the `light_store` and you carry them to the `light_socket`s while the party plays (take one with F; let go of it with R beside a stand, or look at a socket that is out of reach and hold R to throw it up there; it comes on at the next bar line).
+
+- Drag in **one `light_store`** and stand it with its back to a wall near the stage. It needs no settings: it grows a place for every socket.
+- Drag in a **`light_socket`** wherever a light should be able to hang, and set its `Form`, `Height`, `Tilt` and what it `Suits`. The piece's arrow in the editor shows the way the light will look. A `stand` is the only form a light is hung on (and taken off) by hand, so put some by the dance floor; the others are thrown at from up to 13 m away, so anywhere in the hall's air works.
+- Tick `Starts` on the few that should be lit when the game begins: that is your level's default show. The rest of the lights start in the store.
+- A level has room for **28 sockets**, of them at most 12 meant for moving heads, 20 for lamps in all (moving heads, par cans, blinders) and 2 for mirror balls: lamps are what a light costs the frame, lasers and disco fans cost next to nothing. The socket past the limit gets a yellow warning.
+- The `show_light` pieces `edge` (the edge of light on every body) and `follow` (the light on the player) stay as they are: they are not things. A level may also keep fixed lights of its own as `show_light` pieces (the shady club has four beams and two washes that are always on).
+- To see every light hung without carrying them: `tools/play.sh --all-lights`, or "Lights hung: every light" in the launcher.
 
 ## Other things worth knowing
 
@@ -131,5 +144,5 @@ For a tool ("show me where the light of each lamp falls", "a button that mirrors
 - **One packed zone and one loose zone** are used; more are warned about.
 - **A stage that looks along -Z** (its crowd at +Z, like the playground's) is what the show's fan and blinders and a `stage_side`'s wall of light are made for. Other ways work, but those lights do not turn with them yet.
 - **No folders** in the scene: every piece sits directly under the top node.
-- **Lights as things you install**, zones where certain aliens roam, a bar, NPCs, dialogue, cutscenes: later kinds. The format is made for them: a level made with a newer kit opens in an older game with the unknown pieces kept.
+- **Zones where certain aliens roam**, a bar, NPCs, dialogue, cutscenes: later kinds. The format is made for them: a level made with a newer kit opens in an older game with the unknown pieces kept.
 - **Players' levels** (`user://levels/`) are read by `--level=`, but there is no editor inside the game.

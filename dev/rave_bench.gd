@@ -41,6 +41,13 @@ const PARTS: PackedStringArray = [
 	"floor",
 	"lights",
 	"cartridges",
+	"hung",
+	"hung-mover",
+	"hung-wash",
+	"hung-blinder",
+	"hung-laser",
+	"hung-dancer",
+	"hung-ball",
 ]
 const TRICKS: PackedStringArray = ["rest", "screen-turns", "fewer-near", "far-cull", "far-rough"]
 
@@ -216,6 +223,16 @@ static func switch_off(
 				var cartridges: Cartridges = game.get("cartridges")
 				cartridges.visible = false
 				cartridges.process_mode = Node.PROCESS_MODE_DISABLED
+			_:
+				# The lights that are things: every hung one taken down (`hung`),
+				# or those of one kind (`hung-mover`...): what they cost.
+				var lights: Lights = game.get("lights")
+				for socket: LightSocket in lights.sockets:
+					var thing: LightThing = socket.docked
+					if thing == null or (name != "hung" and name != "hung-" + thing.light.id):
+						continue
+					socket.let_out(thing)
+					thing.go_home()
 
 
 ## Every frame `near` is switched off, the built aliens are hidden.

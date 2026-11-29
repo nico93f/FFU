@@ -30,6 +30,7 @@ func _init(most: int) -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
+	multimesh.use_custom_data = true
 	multimesh.mesh = cone
 	multimesh.instance_count = maxi(most, 1)
 	multimesh.visible_instance_count = 0
@@ -44,9 +45,16 @@ func begin() -> void:
 
 ## A cone from `from` (in this node's space) along `aim` (a unit vector),
 ## `length` long and `wide` in radius at its far end, in `colour`, `bright`
-## from 0 to 1.
+## from 0 to 1. `even` 1 is a line of light, as bright at its far end as at
+## the lamp (a beam thins out along its length).
 func add(
-	from: Vector3, aim: Vector3, length: float, wide: float, colour: Color, bright: float
+	from: Vector3,
+	aim: Vector3,
+	length: float,
+	wide: float,
+	colour: Color,
+	bright: float,
+	even: float = 0.0
 ) -> void:
 	if _next >= multimesh.instance_count or bright <= 0.002 or length <= 0.05:
 		return
@@ -62,6 +70,7 @@ func add(
 	multimesh.set_instance_transform(_next, Transform3D(shape, from + aim * length * 0.5))
 	colour.a = clampf(bright, 0.0, 1.0)
 	multimesh.set_instance_color(_next, colour)
+	multimesh.set_instance_custom_data(_next, Color(even, 0.0, 0.0, 0.0))
 	_next += 1
 
 
