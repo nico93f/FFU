@@ -55,7 +55,8 @@ extends Node
 ##   itself is skipped (package H's sessions, `auditions/2026-11-27-studio-loops/`).
 ## - `chords-measure=FROM:FRAMES`: from frame FROM, measure FRAMES frames and
 ##   write what one costs to `.shots/chords_measure.txt` (the Crank's and the
-##   master's own lighting too, while they run). Run it without `--realtime`.
+##   master's own lighting too, while they run, and drawing a synthesizer's
+##   piano roll while one is open: `roll_us`). Run it without `--realtime`.
 ## - `chords-time=FRAME`: at that frame, change the progression a hundred
 ##   times, write the Lug's groove and the Chord Bar's rhythm a hundred times
 ##   each and ask the Lug's plug how SYNTH 1 stands after an edit, and write
@@ -84,6 +85,10 @@ var _measure_from: int = -1
 var _measure_frames: int = 0
 var _measured: Dictionary[String, float] = {}
 var _last_usec: int = 0
+## An open piano roll's drawing, all told, and its drawings, when last
+## measured (-1: not yet).
+var _roll_spent: Vector2i = Vector2i(-1, -1)
+var _roll_over: int = 0
 ## The studio's Lug, while it is taken out of it (`chords-lug=none`).
 var _no_lug: Lug = null
 
@@ -401,6 +406,24 @@ func _measure() -> void:
 	var master: MasterBox = _studio.master
 	if master.visible and master.can_process():
 		_measured["master_us"] = _measured.get("master_us", 0.0) + master.body.cost_usec
+	# A synthesizer's piano roll, open (iteration 15, package C): what drawing
+	# its picture took a frame, on average, and how often it was drawn.
+	for synth: SynthKeyboard in _studio.synths:
+		if synth.roll.open:
+			var face: RollScreen = synth.roll_face
+			var spent: int = face.spent_usec + face.over.spent_usec
+			if _roll_spent.x >= 0:
+				# Both layers, and how often the picture under and the layer of
+				# what moves were drawn.
+				_measured["roll_us"] = _measured.get("roll_us", 0.0) + spent - _roll_spent.x
+				var drawn: int = face.draws - _roll_spent.y
+				_measured["roll_draws"] = _measured.get("roll_draws", 0.0) + drawn
+				var over: int = face.over.draws - _roll_over
+				_measured["roll_over_draws"] = _measured.get("roll_over_draws", 0.0) + over
+				# (Divided by the frames with the rest: what one drawing took.)
+				_measured["roll_draw_us"] = face.cost_usec * (_measure_frames + 1)
+			_roll_spent = Vector2i(spent, face.draws)
+			_roll_over = face.over.draws
 	if _frame < _measure_from + _measure_frames:
 		return
 	var lines: PackedStringArray = PackedStringArray()

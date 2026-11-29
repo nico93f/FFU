@@ -38,6 +38,18 @@ var every: int = 1:
 			_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			face.process_mode = Node.PROCESS_MODE_INHERIT
 var turn: int = 0
+## Not drawn at all, whoever is near: a screen put away (a synthesizer's
+## piano roll sunk into its body, iteration 15's package C). Its `face` is
+## not run meanwhile, and it shows what it last showed.
+var shut: bool = false:
+	set(to):
+		shut = to
+		if to:
+			_hold_shut()
+		else:
+			# Drawn again at once if the camera is near.
+			_drawing = false
+			_look()
 
 var _viewport: SubViewport
 var _drawing: bool = true
@@ -77,6 +89,10 @@ func _init(size: Vector2, pixels: Vector2i, drawn_by: Control) -> void:
 
 func _process(_delta: float) -> void:
 	_frames += 1
+	if shut:
+		# Whatever else woke it this frame (a room that wakes its screens).
+		_hold_shut()
+		return
 	if _frames % LOOK_EVERY == 0:
 		_look()
 	if _drawing and every > 1:
@@ -87,8 +103,16 @@ func _process(_delta: float) -> void:
 		face.process_mode = Node.PROCESS_MODE_INHERIT if now else Node.PROCESS_MODE_DISABLED
 
 
+func _hold_shut() -> void:
+	if _viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	face.process_mode = Node.PROCESS_MODE_DISABLED
+
+
 ## Whether the camera is near enough for the picture to be drawn.
 func _look() -> void:
+	if shut or not is_inside_tree():
+		return
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var near: bool = camera == null
 	if camera != null:

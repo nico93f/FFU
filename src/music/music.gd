@@ -12,7 +12,8 @@ extends Node
 ## values each frame. Anything that plays or edits (a panel, an instrument
 ## lying in the room) calls the functions here: play a note, release a note,
 ## edit the song, turn a parameter, load, save. Nothing else touches the
-## engine.
+## engine. A synthesizer's piano roll changes many notes at once
+## (`change_notes`: iteration 15, package C).
 ##
 ## What is published here is what is being heard. The engine reports sound a
 ## little before it reaches the speakers, so its reports are held back by the
@@ -1113,6 +1114,38 @@ func write_notes(
 	for at_step: int in touched:
 		_push_step(track, at_step)
 	song_changed.emit()
+
+
+## Change some notes of a track at once, in the section shown, as the piano
+## roll edits (iteration 15, package C): the notes that start at each of
+## `taken` (as step and pitch) go, then each of `notes` is put, replacing
+## the one that starts on its step at its pitch. One change, heard from the
+## next step the engine reads (each step that changed given to it by
+## itself), and `song_changed` once. A note on a step past the track's own
+## length, or on a step that already starts as many notes as it can, is not
+## put. Notes past the track's length that are left alone stay as they are
+## (kept, unplayed, as a shorter loop keeps them). Returns how many of
+## `notes` were put.
+func change_notes(track: int, taken: Array[Vector2i], notes: Array[Note]) -> int:
+	if not _has_track(track):
+		_warn("there is no track %d" % track)
+		return 0
+	var item: Track = song.tracks[track]
+	var touched: Dictionary[int, bool] = {}
+	for at: Vector2i in taken:
+		if item.remove(at.x, at.y):
+			touched[at.x] = true
+	var put: int = 0
+	for note: Note in notes:
+		if note.step < 0 or note.step >= item.length or item.put(note) == null:
+			continue
+		touched[note.step] = true
+		put += 1
+	for at_step: int in touched:
+		_push_step(track, at_step)
+	if not touched.is_empty():
+		song_changed.emit()
+	return put
 
 
 ## The step of a track a note played now belongs on, as recording writes

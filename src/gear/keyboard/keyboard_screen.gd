@@ -22,6 +22,12 @@ const STATUS: Rect2 = Rect2(MARGIN, 183.0, WIDTH - MARGIN * 2.0, 30.0)
 const CELLS: Rect2 = Rect2(0.0, 216.0, WIDTH, 84.0)
 ## Where the red button's question is asked, over the notes.
 const WARNING: Rect2 = Rect2(180.0, 60.0, WIDTH - 360.0, 108.0)
+## What a click opens the piano roll from (iteration 15, package C): all
+## but the knobs' places.
+const OPENS_ROLL: Rect2 = Rect2(0.0, 0.0, WIDTH, 214.0)
+## Where it says so, on the section's line, between the track and the keys'
+## range.
+const ROLL_HINT: Rect2 = Rect2(470.0, 46.0, 216.0, 20.0)
 const BIG: int = 26
 const MEDIUM: int = 21
 const SMALL: int = 17
@@ -198,6 +204,19 @@ func _draw_roll(mine: Track) -> void:
 	if _keyboard.music.playing:
 		var head: float = ROLL.position.x + (writer.pager.step() + 0.5) * column
 		draw_line(Vector2(head, ROLL.position.y), Vector2(head, ROLL.end.y), Color.WHITE, 2.0)
+	# The way to the piano roll: a click here, or N.
+	var spot: ScreenSpot = _keyboard.body.screen_spot if _keyboard.body != null else null
+	var lit: bool = spot != null and (spot.hovered or spot.held)
+	Gear.fill(self, ROLL_HINT, Color(Gear.ACCENT, 0.85 if lit else 0.22), 4)
+	Gear.text(
+		self,
+		ROLL_HINT.grow(-3.0),
+		"PIANO ROLL: CLICK OR N",
+		SMALL,
+		Gear.DARK_TEXT if lit else Gear.ACCENT
+	)
+	if lit:
+		draw_rect(OPENS_ROLL.grow(-2.0), Color(Gear.ACCENT, 0.6), false, 2.0)
 
 
 func _draw_note(note: Note, tint: Color, column: float) -> void:

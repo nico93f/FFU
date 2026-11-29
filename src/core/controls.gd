@@ -41,6 +41,9 @@ const SOUND_PREV: StringName = &"sound_prev"
 const SOUND_NEXT: StringName = &"sound_next"
 const PAGE_PREV: StringName = &"page_prev"
 const PAGE_NEXT: StringName = &"page_next"
+## At a synthesizer: its piano roll up, and down again (iteration 15,
+## package C).
+const PIANO_ROLL: StringName = &"piano_roll"
 ## At the drum machine: hold a voice as a roll and how fast it rolls, hold the
 ## fill, mute and solo the chosen voice, let the pads follow the song.
 const ROLL_LATCH: StringName = &"roll_latch"
@@ -186,6 +189,8 @@ func _enter_tree() -> void:
 	_bind(SOUND_NEXT, [KEY_BRACKETRIGHT])
 	_bind(PAGE_PREV, [KEY_COMMA])
 	_bind(PAGE_NEXT, [KEY_PERIOD])
+	# N: no note of the computer keyboard's piano (Ableton's has none on it).
+	_bind(PIANO_ROLL, [KEY_N])
 	# The drum machine plays its voices from A to K, so its other keys are
 	# around those too.
 	_bind(ROLL_LATCH, [KEY_Q])

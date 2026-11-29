@@ -21,13 +21,21 @@ extends Instrument
 ## track; the cartridge keeps its label (bass, keys or lead) for the shelf.
 ## Its REC, LENGTH and red button are its track's alone.
 ##
+## Its piano roll (iteration 15, package C): a click on its screen, or N,
+## and a big touchscreen rises out of its back as the camera leans in to it
+## (`RollStand`): its track's loop, every note drawn, moved, stretched,
+## deleted, copied and pasted with the pointer, as in Ableton (`PianoRoll`,
+## drawn by `RollScreen`); Esc, N or BACK TO KEYS, and it sinks again.
+## The keys, the step pads and REC go on writing the same notes.
+##
 ## This class is what the parts do. The object and its lights are
 ## `KeyboardBody`, the screen `KeyboardScreen`, writing by steps `StepWriter`,
 ## the knobs `KnobPages`. Everything that plays or edits goes through its
 ## song player (`music`: `Music` in the party, the studio's in the studio);
 ## the keyboard keeps only what it is showing.
 ##
-## Docs: "How the keyboard works" in docs/specs/03-gear-in-the-world.md.
+## Docs: "How the keyboard works" in docs/specs/03-gear-in-the-world.md, and
+## "As built by package C" in docs/specs/19-real-instruments-easy-inputs.md.
 
 const NAME: String = "keyboard"
 ## The track it plays unless told.
@@ -47,6 +55,22 @@ const RECORD: StringName = &"record"
 const CLEAR: StringName = &"clear"
 const CHORD: StringName = &"chord"
 const LENGTH: StringName = &"length"
+## The small screen: a click on it opens the piano roll.
+const SCREEN_ID: String = "screen"
+## The ids of points on the piano roll's screen that are not parts, for the
+## tools and tests (`PianoRoll.point`): `cell:0:60`, `end:0:60`,
+## `vel:4@90`, `pitch:60`, `ruler:2`.
+const ROLL_POINTS: Array[String] = ["cell", "end", "vel", "pitch", "ruler"]
+## How far the camera is from the piano roll's screen, in metres; how far
+## above its middle it looks (so that the screen sits a little low in the
+## picture, clear of the line of hints); where the hands wait, just out of
+## the picture either side of it (out from its middle, down, and towards
+## the player), so that an arm reaches in from the side; and how far behind
+## them, towards the player, the shoulders are.
+const ROLL_DISTANCE: float = 0.98
+const ROLL_LOOK_UP: float = 0.035
+const ROLL_HANDS: Vector3 = Vector3(1.0, -0.1, 0.24)
+const ROLL_SHOULDERS: float = 0.3
 ## Semitones from the lowest key to the one the A of the computer keyboard
 ## plays: the computer keyboard is the middle octave.
 const TYPING_FROM: int = 12
@@ -98,12 +122,29 @@ var pages: KnobPages
 var live: LiveKeys
 var body: KeyboardBody
 var screen: KeyboardScreen
+## Its piano roll, the big screen it is on, and what that screen shows.
+var roll: PianoRoll
+var stand: RollStand
+var roll_face: RollScreen
 
 ## Octaves each track has been moved from its home, by track index.
 var _octaves: Dictionary[int, int] = {}
 var _armed_until: int = 0
 ## What each input action does when its key goes down.
 var _actions: Dictionary[StringName, Callable] = {}
+## The close view of the keys and of the piano roll, and the hands of each
+## (at the keys' near edge, or waiting either side of the big screen).
+var _keys_view: View
+var _roll_view: View
+var _keys_hands: GearHands
+var _roll_hands: GearHands
+## Where the pointer last was on the game's screen, and whether Alt is
+## down (as its own key left it, or as a mouse event says); whether the
+## press being made is a double click.
+var _mouse_at: Vector2 = Vector2.INF
+var _alt: bool = false
+var _alt_key: bool = false
+var _double: bool = false
 
 
 ## `plays` is the song player it plays: `Music` if none is given. `plays_part`
@@ -170,9 +211,12 @@ func _init(
 	for index: int in dials.size():
 		body.note_knobs[index].dial = dials[index]
 
-	hands = GearHands.new(Vector3(-0.52, top, near + 0.01), Vector3(0.52, top, near + 0.01))
-	hands.visible = false
-	add_child(hands)
+	_keys_hands = GearHands.new(Vector3(-0.52, top, near + 0.01), Vector3(0.52, top, near + 0.01))
+	hands = _keys_hands
+	_build_roll()
+	for pair: GearHands in [_keys_hands, _roll_hands]:
+		pair.visible = false
+		add_child(pair)
 	_build_actions()
 	if not slotted:
 		return
@@ -188,10 +232,33 @@ func _init(
 
 func _ready() -> void:
 	music.song_loaded.connect(_on_song_loaded)
+	# (Entering the tree switched it on.)
+	_roll_hands.set_process(false)
 
 
 func _process(_delta: float) -> void:
 	writer.keep_inside()
+	if stand.rise > 0.0:
+		stand.light(music.song.tracks[track].color, 0.4 + music.track_level(track) * 3.0)
+	if not roll.open:
+		return
+	roll.update()
+	if focused and roll.gesture == PianoRoll.Gesture.NONE and _mouse_at != Vector2.INF:
+		roll.pointer = _pixel()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var mouse: InputEventMouse = event as InputEventMouse
+	var key: InputEventKey = event as InputEventKey
+	if key != null and key.physical_keycode == KEY_ALT:
+		_alt_key = key.pressed
+	if focused and mouse != null:
+		_mouse_at = mouse.position
+	_alt = _alt_key or (mouse != null and mouse.alt_pressed)
+	if focused and roll.open and not looking_at_room and _right_button(event):
+		get_viewport().set_input_as_handled()
+		return
+	super(event)
 
 
 # --- for the rest of the game, tests and the screenshot tool ---
@@ -220,7 +287,13 @@ func hint() -> String:
 	if slot != null and slot.naming:
 		return GearSlot.NAMING_HINT
 	if looking_at_room:
-		return "A-K  play      Tab  back to the keys      right mouse  look      Esc  leave"
+		var back: String = "the piano roll" if roll.open else "the keys"
+		return "A-K  play      Tab  back to %s      right mouse  look      Esc  leave" % back
+	if roll.open:
+		return (
+			"click  a note      drag  move      right click  delete      Ctrl Z  undo"
+			+ "      A-K  play      Esc  back to the keys"
+		)
 	if writer.step != StepWriter.NONE:
 		return (
 			"a key  write it on the step      Left Right  step      Backspace  empty the step"
@@ -228,7 +301,7 @@ func hint() -> String:
 		)
 	return (
 		"A-K  play      Z X  octave      C V  velocity      Q  chord      R  record"
-		+ "      Enter  write by steps      Tab  look up      Esc  leave"
+		+ "      Enter  write by steps      N  piano roll      Tab  look up      Esc  leave"
 	)
 
 
@@ -285,12 +358,75 @@ func is_armed() -> bool:
 	return Time.get_ticks_msec() < _armed_until
 
 
+## The piano roll up (its screen rises, the camera leans in to it, the hands
+## wait either side of it) or down again.
+func show_roll(on: bool) -> void:
+	if on == roll.open:
+		return
+	if on:
+		roll.opened()
+	else:
+		roll.closed()
+	stand.open(on)
+	body.screen_spot.visible = not on
+	release()
+	_hover(null)
+	close_view = _roll_view if on else _keys_view
+	show_room(false)
+
+
+## The view of the room, or back; the hands go with the view: either side of
+## the piano roll's screen while it is looked at, at the keys otherwise.
+func show_room(on: bool) -> void:
+	super(on)
+	var other: GearHands = _roll_hands if roll.open and not on else _keys_hands
+	if other == hands:
+		return
+	hands.lift_all()
+	hands.visible = false
+	hands.set_process(false)
+	hands = other
+	hands.visible = focused
+	hands.set_process(true)
+
+
+## Where a part is on the screen, as for any instrument; and on the piano
+## roll's screen a point that is no part (`ROLL_POINTS`: `cell:0:60` is the
+## middle of the cell of the loop's first step at middle C, `end:0:60` the
+## end of the note that starts there; `PianoRoll.point`).
+func point_of(id: String) -> Vector2:
+	var kind: String = id.get_slice(":", 0).get_slice("@", 0)
+	if not kind in ROLL_POINTS or not roll.open:
+		return super(id)
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var pixel: Vector2 = roll.point(id)
+	if camera == null or pixel == Vector2.INF:
+		return Vector2.INF
+	var at: Vector3 = stand.point_at(pixel)
+	return Vector2.INF if camera.is_position_behind(at) else camera.unproject_position(at)
+
+
+## A double click on the piano roll's notes deletes one.
+func press(pressed: GearPart, double_click: bool = false) -> void:
+	_double = double_click
+	super(pressed, double_click)
+	_double = false
+
+
 # --- the parts ---
 
 
 func _press(pressed: GearPart) -> void:
 	if pressed.kind != CLEAR:
 		_armed_until = 0
+	if _on_roll(pressed):
+		var at: Vector2 = _pixel()
+		_follow(pressed, at)
+		roll.press(pressed.id, at, shift, _alt, _double)
+		return
+	if pressed.id == SCREEN_ID:
+		show_roll(true)
+		return
 	match pressed.kind:
 		KEY:
 			_key_down(POINTER, base + pressed.index)
@@ -322,6 +458,8 @@ func _press(pressed: GearPart) -> void:
 func _release(released: GearPart) -> void:
 	if released.kind == KEY:
 		live.stop(POINTER)
+	elif _on_roll(released):
+		roll.release()
 
 
 ## A finger slides from key to key.
@@ -329,7 +467,28 @@ func _slides(from: GearPart, onto: GearPart) -> bool:
 	return from.kind == KEY and onto.kind == KEY
 
 
+## On the piano roll's screen the pointer works where it is (a note moved,
+## a box, a lane painted), whatever part it wanders over.
+func _drag(held: GearPart, _by: Vector2, _fine: bool) -> bool:
+	if not _on_roll(held):
+		return false
+	var at: Vector2 = _pixel()
+	_follow(held, at)
+	roll.drag(at, ctrl, _alt)
+	return true
+
+
+func _wheel(over: GearPart, notches: int, fine: bool) -> void:
+	if not _on_roll(over) or not roll.wheel(over.id, _pixel(), notches, shift):
+		super(over, notches, fine)
+
+
 func _key(event: InputEvent) -> bool:
+	if roll.open and roll.key(event):
+		return true
+	if event.is_action_pressed(Controls.PIANO_ROLL) and not looking_at_room:
+		show_roll(true)
+		return true
 	var key: InputEventKey = event as InputEventKey
 	if key != null and _play_from_typing(key):
 		return true
@@ -381,6 +540,10 @@ func _focus_changed() -> void:
 		_let_go()
 		writer.stop()
 		writer.pager.sets_length = false
+		show_roll(false)
+		_mouse_at = Vector2.INF
+		_alt_key = false
+		roll.pointer = Vector2.INF
 
 
 # --- playing ---
@@ -531,6 +694,80 @@ func _step_sound(direction: int) -> void:
 	if not music.playing:
 		var pitch: int = base + TYPING_FROM
 		music.preview_note(track, pitch, writer.velocity, Song.STEPS_PER_BEAT)
+
+
+# --- the piano roll ---
+
+
+## The big screen, its spots, its view and its hands.
+func _build_roll() -> void:
+	roll = PianoRoll.new(self)
+	roll_face = RollScreen.new(self)
+	stand = RollStand.new(roll_face)
+	add_child(stand)
+	if not title.is_empty():
+		stand.name_back(title, music.song.tracks[track].color.lerp(Color.WHITE, 0.25))
+	var size: Vector2 = RollStand.SIZE
+	var pixels: Vector2 = Vector2(RollLayout.PIXELS)
+	var spots: Dictionary[String, Rect2] = RollLayout.spots()
+	for id: String in spots:
+		var spot: ScreenSpot = ScreenSpot.new(id)
+		add_part(spot, stand.surface, Vector3.ZERO)
+		spot.place(spots[id], pixels, size)
+	# Square on to the screen, near enough that it nearly fills the picture.
+	var middle: Vector3 = RollStand.middle()
+	var facing: Vector3 = RollStand.facing()
+	_keys_view = close_view
+	var lifted: Vector3 = middle + Vector3.UP * ROLL_LOOK_UP
+	_roll_view = View.new(lifted + facing * ROLL_DISTANCE, lifted - facing * 0.02, 50.0, 1.0)
+	var beside: Vector3 = middle + ROLL_HANDS
+	_roll_hands = GearHands.new(beside * Vector3(-1.0, 1.0, 1.0), beside, ROLL_SHOULDERS)
+
+
+## Whether a part is on the piano roll's screen.
+func _on_roll(found: GearPart) -> bool:
+	return found != null and found is ScreenSpot and found.get_parent() == stand.surface
+
+
+## Where the pointer is on the piano roll's picture, in its pixels.
+func _pixel() -> Vector2:
+	if _mouse_at == Vector2.INF:
+		return Vector2.INF
+	return stand.pixel_at(get_viewport().get_camera_3d(), _mouse_at)
+
+
+## The finger on a spot of the big screen goes where the pointer is on it.
+func _follow(spot: GearPart, at: Vector2) -> void:
+	if at != Vector2.INF:
+		spot.touch = spot.to_local(stand.point_at(at))
+
+
+## The right button on the piano roll: on a note it deletes it, and held,
+## every note it passes; elsewhere it looks round, as it does at every
+## instrument. Returns whether the event was the roll's.
+func _right_button(event: InputEvent) -> bool:
+	var button: InputEventMouseButton = event as InputEventMouseButton
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if button != null and button.button_index == MOUSE_BUTTON_RIGHT:
+		if button.pressed:
+			var at: Vector2 = _pixel()
+			if at == Vector2.INF or not roll.right_press(at):
+				return false
+			var spot: GearPart = part(RollLayout.NOTES_ID)
+			_follow(spot, at)
+			hold(MOUSE_BUTTON_RIGHT, [spot])
+			return true
+		if roll.gesture == PianoRoll.Gesture.ERASE:
+			roll.right_release()
+			let_go(MOUSE_BUTTON_RIGHT)
+			return true
+		return false
+	if motion != null and roll.gesture == PianoRoll.Gesture.ERASE:
+		var at: Vector2 = _pixel()
+		_follow(part(RollLayout.NOTES_ID), at)
+		roll.right_drag(at)
+		return true
+	return false
 
 
 # --- housekeeping ---
