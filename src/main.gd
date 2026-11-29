@@ -54,6 +54,9 @@ var laptop: Laptop
 var deck: Deck
 ## The rack where the song is built from cartridges, section by section.
 var rack: Rack
+## The hall's instruments rest while nobody can see them (iteration 9,
+## package F).
+var stage_rest: StageRest
 ## The quiet room behind the glass, with its own song (`studio.music`).
 var studio: Studio
 var player: Player
@@ -180,6 +183,13 @@ func _ready() -> void:
 	if rack != null:
 		rack.join(player, cartridges, deck)
 	_set_up_stage()
+	stage_rest = StageRest.new()
+	var resting: Array[Node3D] = []
+	for instrument: Node3D in [station, laptop] + stage_gear:
+		if instrument != null:
+			resting.append(instrument)
+	stage_rest.instruments = resting
+	add_child(stage_rest)
 	# The shelf is looked through as gear is played; it lets go of the player
 	# itself once they have taken a cartridge.
 	gear.append(cartridges.browser)
@@ -312,6 +322,8 @@ func focus(thing: Focusable) -> void:
 	if not is_instance_valid(held) or not thing.takes_from_hands(held as Thing):
 		player.grabber.clear_hands()
 	focused = thing
+	# Awake before the first key or click reaches it, whatever the camera saw.
+	stage_rest.wake(thing)
 	thing.enter(player, rig)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

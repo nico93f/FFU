@@ -82,13 +82,33 @@ extends Node
 ##   FRAMES frames and write what they cost, split as far as it goes (the
 ##   frame and its spread, scripts, the crowd, physics, the renderer on the
 ##   processor and on the graphics card, draw calls, nodes), to
-##   `.shots/rave_bench.txt`, one `name value` a line. This is what
-##   `tools/bench.sh` runs and reads; run it without `--realtime`.
-## - `rave-near=N`: no more than N aliens dance as themselves; the rest are
-##   danced by the graphics card (`NearAndFar`). 0 puts everybody on the
-##   card and a thousand nobody: the same crowd both ways, side by side.
-## - `rave-mark-far`: whatever the graphics card draws is tinted red, to see
-##   where near ends and far begins.
+##   `.shots/rave_bench.txt`, one `name value` a line (`RaveBench`). This is
+##   what `tools/bench.sh` runs and reads; run it without `--realtime`.
+## - `rave-off=NAME,NAME`: parts of the party switched off from frame 3, to
+##   measure what each costs (`tools/bench.sh --off`): `far` (the card's
+##   crowd neither danced nor drawn), `near` (the built aliens not drawn,
+##   still run), `crowd` (the crowd's script stopped, the card's with it),
+##   `show` (every light of the hall's show), `movers` (the show's eight
+##   moving spots and their cones), `shadows` (every lamp's shadow),
+##   `screens` (no instrument's screen drawn again), `gear` (every instrument
+##   hidden and stopped; `gear-hidden` only hidden, `gear-stopped` only
+##   stopped), `fog` (the volumetric fog), `glow`, `post` (the
+##   room's full-screen pass), `hud`, `stars` (the star spots' platforms and
+##   lights), `studio` (hidden and stopped), `floor` (the dance floor's
+##   tiles), `lights` (every lamp in the hall but the show's), `cartridges`
+##   (hidden and stopped). And package F's tricks, each taken back alone, to
+##   measure what it saves: `rest` (the hall's instruments always awake, as
+##   before `StageRest`), `screen-turns` (the screens of instruments nobody
+##   plays drawn every frame), `fewer-near` (as many near in the dark as at
+##   the house lights), `far-cull` (the card draws far aliens out of the
+##   picture too), `far-rough` (and every far alien in full).
+## - `rave-near=N`: no more than N aliens dance as themselves, whatever the
+##   light; the rest are danced by the graphics card (`NearAndFar`). 0 puts
+##   everybody on the card and a thousand nobody: the same crowd both ways,
+##   side by side.
+## - `rave-mark-far`: whatever the graphics card draws is tinted red, and
+##   what it draws rough blue, to see where near ends and far begins, and
+##   where full detail ends.
 ## - `rave-gaze`: a line from every near guest's head to what it looks at,
 ##   coloured by what that is (`GazeLines`: red the player, yellow the stand,
 ##   green a friend, blue the lights).
@@ -139,28 +159,6 @@ extends Node
 ## The player is driven with `--input` as in the game.
 
 const MAIN: PackedScene = preload("res://src/main.tscn")
-## Before everything else, and after: for `rave-bench`, which splits a frame
-## into the physics frame, the process frame and what comes after (drawing).
-const FIRST: int = -2000000000
-const LAST: int = 2000000000
-
-
-## A stopwatch that notes when its turn in the frame came: the physics
-## frame's first, or the process frame's first or last.
-class Mark:
-	extends Node
-	var now: int = 0
-	var before: int = 0
-
-	func _process(_delta: float) -> void:
-		before = now
-		now = Time.get_ticks_usec()
-
-	func _physics_process(_delta: float) -> void:
-		before = now
-		now = Time.get_ticks_usec()
-
-
 const OUT: String = "res://.shots/rave_measure.txt"
 ## What `rave-stage=demo` puts into the stage's instruments: by the tools'
 ## names, the right side first.
@@ -192,15 +190,8 @@ var _spent_physics: int = 0
 var _history: PackedStringArray = PackedStringArray()
 var _trace_every: int = 0
 var _trace: PackedStringArray = PackedStringArray()
-## For `rave-bench`: from which frame, for how many, and what each frame
-## cost, by name (milliseconds, or counts).
-var _bench_from: int = -1
-var _bench_frames: int = 0
-var _bench: Dictionary[String, PackedFloat32Array] = {}
-var _bench_last: int = 0
-var _physics_starts: Mark = null
-var _process_starts: Mark = null
-var _process_ends: Mark = null
+## What `rave-off` switched off (`RaveBench`).
+var _off: PackedStringArray = PackedStringArray()
 
 
 func _ready() -> void:
@@ -298,21 +289,23 @@ func _ready() -> void:
 			"rave-measure":
 				_measure = true
 				_since = Time.get_ticks_usec()
-				_time_the_renderer()
+				RaveBench.time_the_renderer(get_viewport())
 			"rave-bench":
 				var cue: PackedStringArray = value.split(":")
-				_bench_from = maxi(cue[0].to_int(), 1)
-				_bench_frames = maxi(cue[1].to_int() if cue.size() > 1 else 300, 1)
-				_time_the_renderer()
-				_physics_starts = _mark(true, FIRST)
-				_process_starts = _mark(false, FIRST)
-				_process_ends = _mark(false, LAST)
+				var frames: int = cue[1].to_int() if cue.size() > 1 else 300
+				add_child(RaveBench.new(_game, _crowd, cue[0].to_int(), frames))
 			"rave-trace":
 				_trace_every = maxi(value.to_int(), 1)
+			"rave-off":
+				_off = value.split(",", false)
+				_cues.append([3, "rave-off", value, 0.0])
+				RaveBench.take_back(_game, _crowd, _off)
 			"rave-near":
 				_crowd.split.near_most = value.to_int()
+				_crowd.split.near_dark = value.to_int()
 			"rave-mark-far":
 				_crowd.far.mark = Color(1.0, 0.25, 0.2)
+				_crowd.far.mark_rough = Color(0.15, 0.45, 1.0)
 			"rave-gaze":
 				var lines: GazeLines = GazeLines.new()
 				lines.crowd = _crowd
@@ -432,6 +425,8 @@ func _process(_delta: float) -> void:
 				Music.switch_side()
 			"rave-pot":
 				(_game.get("studio") as Studio).pot.visible = cue[2] != "hidden"
+			"rave-off":
+				RaveBench.switch_off(_game, _crowd, _room(), _off)
 			"rave-rack-song":
 				var file: FileAccess = FileAccess.open(cue[2], FileAccess.WRITE)
 				if file != null:
@@ -442,10 +437,10 @@ func _process(_delta: float) -> void:
 						sin(alien.home.x * 7.0), 0.0, cos(alien.home.z * 5.0)
 					)
 					_crowd.knock(alien, away * 2.5 + Vector3.UP * 2.5, Vector3.UP.cross(away) * 6.0)
+	if _off.has("near") and _crowd != null:
+		RaveBench.hide_the_near(_crowd)
 	if _measure and _crowd != null:
 		_measure_frame()
-	if _bench_from > 0 and _crowd != null:
-		_bench_frame()
 	if _trace_every > 0 and _frame % _trace_every == 0:
 		_trace_frame()
 
@@ -728,104 +723,6 @@ func _scatter(count: int) -> void:
 		_sandbox.pool.take(kind, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at))
 
 
-## A stopwatch at the start or end of the physics or the process frame.
-func _mark(physics: bool, priority: int) -> Mark:
-	var mark: Mark = Mark.new()
-	mark.process_priority = priority
-	mark.process_physics_priority = priority
-	add_child(mark)
-	mark.set_process(not physics)
-	mark.set_physics_process(physics)
-	return mark
-
-
-## Ask the renderer to time itself, on the processor and on the card.
-func _time_the_renderer() -> void:
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-
-
-## What the renderer took last frame on the processor and on the graphics
-## card, in milliseconds.
-func _render_times() -> Vector2:
-	var rid: RID = get_viewport().get_viewport_rid()
-	return Vector2(
-		(
-			RenderingServer.viewport_get_measured_render_time_cpu(rid)
-			+ RenderingServer.get_frame_setup_time_cpu()
-		),
-		RenderingServer.viewport_get_measured_render_time_gpu(rid)
-	)
-
-
-## One frame of `rave-bench`: what it cost, kept until there are enough.
-func _bench_frame() -> void:
-	var now: int = Time.get_ticks_usec()
-	var took: float = (now - _bench_last) / 1000.0
-	_bench_last = now
-	if _frame <= _bench_from:
-		return
-	var render: Vector2 = _render_times()
-	# Who is built and run, and who is danced by the graphics card (a crowd
-	# from before package N2 has every alien built).
-	var split: Variant = _crowd.get("split")
-	var tiers: Dictionary = split.counts() if split != null else {}
-	var near: int = 0
-	for alien: Alien in split.running if split != null else _crowd.aliens:
-		near += 1 if alien.interval == 0.0 else 0
-	# The stopwatches have seen all of the frame before this one: its physics
-	# frame, its process frame, and what came after them (drawing it) until
-	# this frame's physics began.
-	var physics_took: float = (_process_starts.before - _physics_starts.before) / 1000.0
-	var process_took: float = (_process_ends.now - _process_starts.before) / 1000.0
-	var after: float = (_physics_starts.now - _process_ends.now) / 1000.0
-	var numbers: Dictionary[String, float] = {
-		"frame_ms": took,
-		"process_ms": process_took,
-		"physics_ms": physics_took,
-		"after_ms": after,
-		"crowd_ms": _crowd.spent / 1000.0,
-		"crowd_physics_ms": _crowd.spent_on_physics / 1000.0,
-		"render_cpu_ms": render.x,
-		"render_gpu_ms": render.y,
-		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
-		"objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
-		"triangles": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-		"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
-		"aliens_run": _crowd.ran,
-		"bodies": _crowd.bodies_lent(),
-		"loose": _crowd.bodies_loose(),
-		"full": tiers.get("full", _crowd.aliens.size()),
-		"every_frame": near,
-		"far": tiers.get("far", 0),
-	}
-	for name: String in numbers:
-		if not _bench.has(name):
-			_bench[name] = PackedFloat32Array()
-		_bench[name].append(numbers[name])
-	if _bench["frame_ms"].size() == _bench_frames:
-		_write_bench()
-
-
-## The averages, and the frame's middle, worst twentieth and worst, as
-## `name value` lines.
-func _write_bench() -> void:
-	var lines: PackedStringArray = ["aliens %d" % _crowd.aliens.size()]
-	for name: String in _bench:
-		var values: PackedFloat32Array = _bench[name]
-		var total: float = 0.0
-		for value: float in values:
-			total += value
-		lines.append("%s %.3f" % [name, total / values.size()])
-	var sorted: PackedFloat32Array = _bench["frame_ms"].duplicate()
-	sorted.sort()
-	lines.append("frame_p50_ms %.3f" % sorted[sorted.size() / 2])
-	lines.append("frame_p95_ms %.3f" % sorted[mini(int(sorted.size() * 0.95), sorted.size() - 1)])
-	lines.append("frame_max_ms %.3f" % sorted[-1])
-	var file: FileAccess = FileAccess.open(OUT.replace("measure", "bench"), FileAccess.WRITE)
-	if file != null:
-		file.store_string("\n".join(lines) + "\n")
-
-
 ## Average over a second what a frame costs, and write it down.
 func _measure_frame() -> void:
 	_frames += 1
@@ -852,7 +749,7 @@ func _measure_frame() -> void:
 		),
 		(
 			"renderer, last frame: %.2f ms on the processor, %.2f ms on the card"
-			% [_render_times().x, _render_times().y]
+			% [RaveBench.render_times(get_viewport()).x, RaveBench.render_times(get_viewport()).y]
 		),
 		"bodies lent: %d, of them loose: %d" % [_crowd.bodies_lent(), _crowd.bodies_loose()],
 		"things: %d, awake: %d" % [_sandbox.pool.things.size(), _awake()],

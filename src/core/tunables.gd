@@ -196,6 +196,28 @@ static func groups() -> Array:
 				"Catching a guest you throw or drop onto a star spot (the aim, the pull), and the stars."
 			),
 			numbers(
+				NearAndFar,
+				(
+					"How many guests dance as themselves in the darkest club (the rest are"
+					+ " danced by the card; at the house lights 48, between by the dimmer)."
+				)
+			),
+			numbers(
+				FarCrowd,
+				(
+					"How far off the card draws a guest in full in the darkest club"
+					+ " (metres; further as the lights come up, rough beyond)."
+				)
+			),
+			numbers(
+				StageRest,
+				(
+					"The stage's instruments: seen from further than FULL_WITHIN (metres)"
+					+ " they are run a frame in SLOW_EVERY; a screen nobody plays is drawn"
+					+ " a frame in SCREEN_EVERY (1: every frame)."
+				)
+			),
+			numbers(
 				ClubLook,
 				(
 					"The dark club: what is left of the light on bodies, things, the"

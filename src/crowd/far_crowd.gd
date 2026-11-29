@@ -20,6 +20,17 @@ extends Node3D
 ## Needs a graphics card: with none (the tests run headless) nothing is drawn
 ## here and `available` is false; the crowd goes on deciding who is far all
 ## the same.
+##
+## Iteration 9, package F: only what is seen is drawn, and roughly from
+## across the hall in the dark. The card leaves out every far alien whose
+## ball is out of the picture (behind the camera, beside it), draws in full
+## those within `full_within()` of the eye or in the pool of a moving spot
+## (`ClubShow.pools`), and the rest with the rough copies of the shapes
+## (`CreatureParts.rough_blob`, fewer sides). It packs what it draws at the
+## front of fourteen MultiMeshes (seven kinds, full and rough) and tells
+## their draw commands how many there are (`use_indirect`): nothing left out
+## costs the card anything. How far "in full" reaches follows the hall's
+## dimmer, and at the house lights it is the whole hall.
 
 const SHADER: RDShaderFile = preload("res://src/crowd/shaders/far_crowd.glsl")
 const BLOB: Shader = preload("res://src/crowd/shaders/far_blob.gdshader")
@@ -37,16 +48,41 @@ const ENERGY_AT: int = 6
 ## Room enough for the parts wherever they go, in the crowd's space: the
 ## MultiMeshes are drawn as a whole, never culled part by part.
 const BOUNDS: AABB = AABB(Vector3(-60.0, -2.0, -60.0), Vector3(120.0, 16.0, 120.0))
+## Each kind of part has a MultiMesh in full and one rough: the rough ones'
+## are `KINDS` on.
+const MESHES: int = FarAlien.KINDS * 2
+## How far off a far alien is drawn in full in the darkest club, in metres;
+## it reaches further as the lights come up (`full_within`; tunable:
+## `Tunables`).
+# gdlint: disable=class-variable-name,class-definitions-order
+static var FULL_DARK: float = 14.0
+# gdlint: enable=class-variable-name,class-definitions-order
+## What the card is told of the view each frame: vec4s (see `far_crowd.glsl`,
+## `view`), and how many pools of light it can take.
+const VIEW_VEC4: int = 16
+const POOLS_MOST: int = 8
 
 ## Whether there is a graphics card to do it.
 var available: bool = false
 ## Tints whatever the card draws (`--arg rave-mark-far` in `dev/rave.tscn`
-## makes it red): to see where the line between near and far is.
+## makes it red), and what it draws rough (orange there): to see where the
+## line between near and far is, and between full and rough.
 var mark: Color = Color.WHITE:
 	set(colour):
 		mark = colour
 		for material: ShaderMaterial in _materials:
 			material.set_shader_parameter(&"mark", colour)
+		mark_rough = colour
+var mark_rough: Color = Color.WHITE:
+	set(colour):
+		mark_rough = colour
+		for material: ShaderMaterial in _rough_materials:
+			material.set_shader_parameter(&"mark", colour)
+## Whether it leaves out who is out of the picture, and draws the far ones
+## rough (both off for measuring what they save: `rave-off=far-cull`,
+## `far-rough`).
+var culls: bool = true
+var roughens: bool = true
 ## How many aliens it has a place for, and how many it draws right now.
 var places: int = 0
 var drawn: int = 0
@@ -60,10 +96,18 @@ var _dyn_buffer: RID
 var _state_buffer: RID
 var _pose_buffer: RID
 var _part_buffer: RID
+var _counts_buffer: RID
+var _view_buffer: RID
 var _multimeshes: Array[RID] = []
+## Each MultiMesh's draw command, which the card is told how many to draw.
+var _commands: Array[RID] = []
 var _instances: Array[RID] = []
 var _materials: Array[ShaderMaterial] = []
+var _rough_materials: Array[ShaderMaterial] = []
 var _part_count: int = 0
+## How many triangles each MultiMesh's mesh has, for measuring.
+var _triangles: PackedInt32Array = PackedInt32Array()
+var _view: PackedFloat32Array = PackedFloat32Array()
 ## Each alien's place, by its instance id (an alien may be freed while it
 ## is still remembered here).
 var _index: Dictionary[int, int] = {}
@@ -76,6 +120,8 @@ var _showing: bool = true
 
 func _init() -> void:
 	_clock.resize(32)
+	_view.resize(VIEW_VEC4 * 4)
+	_view.fill(0.0)
 	_rd = RenderingServer.get_rendering_device()
 	available = _rd != null
 	if not available:
@@ -83,9 +129,12 @@ func _init() -> void:
 	_shader = _rd.shader_create_from_spirv(SHADER.get_spirv())
 	_pipeline = _rd.compute_pipeline_create(_shader)
 	for shader: Shader in [BLOB, NOODLE, EYE]:
-		var material: ShaderMaterial = ShaderMaterial.new()
-		material.shader = shader
-		_materials.append(material)
+		for those: Array[ShaderMaterial] in [_materials, _rough_materials]:
+			var material: ShaderMaterial = ShaderMaterial.new()
+			material.shader = shader
+			those.append(material)
+	_counts_buffer = _rd.storage_buffer_create(MESHES * 4)
+	_view_buffer = _rd.storage_buffer_create(VIEW_VEC4 * 16)
 
 
 func _ready() -> void:
@@ -97,6 +146,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_PREDELETE:
 			_free_all()
 			if available:
+				_rd.free_rid(_counts_buffer)
+				_rd.free_rid(_view_buffer)
 				_rd.free_rid(_pipeline)
 				_rd.free_rid(_shader)
 		NOTIFICATION_ENTER_WORLD, NOTIFICATION_TRANSFORM_CHANGED:
@@ -143,7 +194,8 @@ func layout(aliens: Array[Alien], read: Callable) -> void:
 			var kind: int = far.kinds[part]
 			var at: int = part * FarAlien.PART_VEC4 * 4 + (FarAlien.PART_VEC4 - 1) * 4
 			parts[at] = index
-			parts[at + 3] = counts[kind]
+			# (Where in its MultiMesh is the card's to say each frame: it packs
+			# what it draws. This is only how many there may be.)
 			counts[kind] += 1
 		all_parts.append_array(parts)
 	_part_count = all_parts.size() / (FarAlien.PART_VEC4 * 4)
@@ -172,6 +224,8 @@ func layout(aliens: Array[Alien], read: Callable) -> void:
 	]
 	for multimesh: RID in _multimeshes:
 		buffers.append(RenderingServer.multimesh_get_buffer_rd_rid(multimesh))
+	buffers.append(_counts_buffer)
+	buffers.append(_view_buffer)
 	var uniforms: Array[RDUniform] = []
 	for binding: int in buffers.size():
 		var uniform: RDUniform = RDUniform.new()
@@ -292,6 +346,72 @@ func _tick(delta: float) -> void:
 	_clock[25] = clock.pitch[DanceClock.Ear.KEYS]
 	_clock[26] = clock.pitch[DanceClock.Ear.LEAD]
 	_push = 0.0
+	_look(get_viewport().get_camera_3d())
+
+
+## How far off a far alien is drawn in full: `FULL_DARK` in the darkest
+## club, further as the lights come up, the whole hall at the house lights.
+static func full_within() -> float:
+	return FULL_DARK / maxf(1.0 - ClubLook.lit(), 0.02)
+
+
+## What the card is told of the view (`far_crowd.glsl`, `view`), in the
+## crowd's space: the eye, how far is in full, the picture's six sides
+## (inside where the distance is not below zero), the pools of light.
+func _look(camera: Camera3D) -> void:
+	_view.fill(0.0)
+	var back: Transform3D = global_transform.affine_inverse()
+	var eye: Vector3 = Vector3.ZERO
+	if camera != null:
+		eye = back * camera.global_position
+	_view[0] = eye.x
+	_view[1] = eye.y
+	_view[2] = eye.z
+	_view[3] = full_within() if roughens else INF
+	var sides: Array[Plane] = []
+	var inside: Vector3 = Vector3.ZERO
+	if camera != null and culls:
+		sides = camera.get_frustum()
+		inside = camera.global_position - camera.global_transform.basis.z * 2.0
+	for side: int in 6:
+		var at: int = (1 + side) * 4
+		if side >= sides.size():
+			# Nothing left out: every point is a long way inside.
+			_view[at + 3] = 1.0e9
+			continue
+		var plane: Plane = sides[side]
+		if plane.distance_to(inside) < 0.0:
+			plane = -plane
+		plane = back * plane
+		_view[at] = plane.normal.x
+		_view[at + 1] = plane.normal.y
+		_view[at + 2] = plane.normal.z
+		_view[at + 3] = -plane.d
+	var pools: PackedVector4Array = ClubShow.pools
+	var count: int = mini(pools.size(), POOLS_MOST)
+	_view[7 * 4] = count
+	for pool: int in count:
+		var on_floor: Vector3 = back * Vector3(pools[pool].x, 0.0, pools[pool].y)
+		var at: int = (8 + pool) * 4
+		_view[at] = on_floor.x
+		_view[at + 1] = on_floor.z
+		_view[at + 2] = pools[pool].z
+
+
+## How many parts each MultiMesh drew last frame, full then rough (read back
+## from the card: for measuring only, it waits for the card), and how many
+## triangles that was.
+func drawn_parts() -> PackedInt32Array:
+	var counts: PackedInt32Array = PackedInt32Array()
+	counts.resize(MESHES + 1)
+	counts.fill(0)
+	if not available or not _uniforms.is_valid():
+		return counts
+	var read: PackedInt32Array = _rd.buffer_get_data(_counts_buffer).to_int32_array()
+	for mesh: int in mini(MESHES, read.size()):
+		counts[mesh] = read[mesh]
+		counts[MESHES] += read[mesh] * _triangles[mesh]
+	return counts
 
 
 func _run() -> void:
@@ -301,6 +421,12 @@ func _run() -> void:
 		var bytes: PackedByteArray = _dyn.to_byte_array()
 		_rd.buffer_update(_dyn_buffer, 0, bytes.size(), bytes)
 		_dyn_dirty = false
+	var seen: PackedByteArray = _view.to_byte_array()
+	_rd.buffer_update(_view_buffer, 0, seen.size(), seen)
+	_rd.buffer_clear(_counts_buffer, 0, MESHES * 4)
+	# What it takes the card, among the renderer's passes (`tools/bench.sh
+	# --gpu`; a name starting with ">" ends the one before).
+	_rd.capture_timestamp("Far Crowd Dance")
 	var list: int = _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _pipeline)
 	_rd.compute_list_bind_uniform_set(list, _uniforms, 0)
@@ -316,6 +442,12 @@ func _run() -> void:
 	_rd.compute_list_set_push_constant(list, bytes_part, bytes_part.size())
 	_rd.compute_list_dispatch(list, ceili(_part_count / float(GROUP)), 1, 1)
 	_rd.compute_list_end()
+	# How many each MultiMesh draws: into its draw command (the second of its
+	# five numbers: how many instances).
+	for mesh: int in _commands.size():
+		if _commands[mesh].is_valid():
+			_rd.buffer_copy(_counts_buffer, _commands[mesh], mesh * 4, 4, 4)
+	_rd.capture_timestamp("> Far Crowd Dance")
 
 
 func _make_multimeshes(counts: PackedInt32Array) -> void:
@@ -324,31 +456,48 @@ func _make_multimeshes(counts: PackedInt32Array) -> void:
 		CreatureParts._blob_mesh(CreatureRecipe.Shape.PILL),
 		CreatureParts._blob_mesh(CreatureRecipe.Shape.BOX),
 		CreatureParts._blob_mesh(CreatureRecipe.Shape.DRUM),
-		null,
+		CreatureParts.noodle_mesh(),
 		CreatureParts._blob_mesh(CreatureRecipe.Shape.BALL),
 		CreatureParts.ring_mesh(),
+		CreatureParts.rough_blob(CreatureRecipe.Shape.BALL),
+		CreatureParts.rough_blob(CreatureRecipe.Shape.PILL),
+		CreatureParts.rough_blob(CreatureRecipe.Shape.BOX),
+		CreatureParts.rough_blob(CreatureRecipe.Shape.DRUM),
+		CreatureParts.rough_noodle(),
+		CreatureParts.rough_blob(CreatureRecipe.Shape.BALL),
+		CreatureParts.rough_ring(),
 	]
-	# The noodle's mesh is made with the first noodle.
-	if CreatureParts._noodle_mesh == null:
-		CreatureParts.noodle(Color.WHITE, 0.0).free()
-	meshes[FarAlien.Kind.NOODLE] = CreatureParts._noodle_mesh
 	var scenario: RID = get_world_3d().scenario if is_inside_tree() else RID()
-	for kind: int in FarAlien.KINDS:
+	_triangles.clear()
+	for mesh: int in MESHES:
+		var kind: int = mesh % FarAlien.KINDS
+		_triangles.append(meshes[mesh].get_faces().size() / 3)
 		var multimesh: RID = RenderingServer.multimesh_create()
-		RenderingServer.multimesh_set_mesh(multimesh, meshes[kind].get_rid())
+		# Drawn by a command whose count the card writes (`_run`): made when
+		# the mesh is given to a MultiMesh that is drawn that way, so after.
 		RenderingServer.multimesh_allocate_data(
-			multimesh, maxi(counts[kind], 1), RenderingServer.MULTIMESH_TRANSFORM_3D, true, true
+			multimesh,
+			maxi(counts[kind], 1),
+			RenderingServer.MULTIMESH_TRANSFORM_3D,
+			true,
+			true,
+			true
 		)
+		RenderingServer.multimesh_set_mesh(multimesh, meshes[mesh].get_rid())
 		RenderingServer.multimesh_set_custom_aabb(multimesh, BOUNDS)
+		_commands.append(RenderingServer.multimesh_get_command_buffer_rd_rid(multimesh))
 		var instance: RID = RenderingServer.instance_create2(multimesh, scenario)
 		RenderingServer.instance_set_transform(
 			instance, global_transform if is_inside_tree() else transform
 		)
-		var material: ShaderMaterial = _materials[0]
+		var paints: Array[ShaderMaterial] = (
+			_materials if mesh < FarAlien.KINDS else _rough_materials
+		)
+		var material: ShaderMaterial = paints[0]
 		if kind == FarAlien.Kind.NOODLE:
-			material = _materials[1]
+			material = paints[1]
 		elif kind == FarAlien.Kind.EYE:
-			material = _materials[2]
+			material = paints[2]
 		RenderingServer.instance_geometry_set_material_override(instance, material.get_rid())
 		# No shadows: the only lamps that cast them hang over the gear on the
 		# stand, where no far alien ever stands, and a MultiMesh as big as
@@ -377,6 +526,13 @@ func _free_all() -> void:
 	_state_buffer = RID()
 	_pose_buffer = RID()
 	_part_buffer = RID()
+	# A MultiMesh drawn by command leaves its command behind when it is freed
+	# (Godot 4.7): freed here first.
+	if available:
+		for command: RID in _commands:
+			if command.is_valid():
+				_rd.free_rid(command)
+	_commands.clear()
 	for multimesh: RID in _multimeshes:
 		RenderingServer.free_rid(multimesh)
 	_multimeshes.clear()
