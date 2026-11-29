@@ -31,23 +31,27 @@ Your levels are in `my_levels/`. They are yours: no agent edits them, and no too
    - press **F** to fly to the piece you have selected;
    - the small coloured axes at the top right of the view turn it: click the green **Y** to look straight down, like a plan.
 
-5. **Move a piece.** Click a piece in the 3D view, or its name in the **Scene** panel (top left, the list of everything in the level). Press **W** for the move tool and drag one of the arrows (or the small squares between them, to slide along the floor). Pieces land on a grid of half a metre. **E** is the turn tool: pieces turn in steps of 15 degrees and never tip over.
+5. **Select a piece.** Two ways:
+   - **In the Scene panel** (top left, the list of everything in the level): click the piece's name. This always works, also for a piece hidden behind another.
+   - **In the 3D view**: click on any part of the piece. The nearest piece under the pointer is selected and gets an orange box round it; its name lights up in the Scene panel and the Inspector (right) shows it. A click on the hall's bare floor selects nothing (it is how to select nothing); the hall itself is selected by a click on one of its walls. Where pieces lie on top of each other (the guests' zone lies over the dance floor, the dance floor over the hall's floor), **Alt + right-click** lists everything under the pointer to choose from.
 
-6. **Size a piece.** With a piece selected, the **Inspector** (right) shows what it holds under its kind's name: a platform has `Size`, `Rail`, `Neon`, `Colour`. Type numbers there (metres). You can also press **R** and drag with the scale tool: when you save, the kit turns the scale into the piece's size.
+6. **Move a piece.** With it selected, press **W** for the move tool and drag one of the arrows (or the small squares between them, to slide along the floor). Pieces land on a grid of half a metre, so a small drag does nothing until it reaches the next half metre. **E** is the turn tool: pieces turn in steps of 15 degrees and never tip over. **Q** goes back to selecting.
 
-7. **Add a piece.** In the FileSystem panel open `levels/kit`: the shelf, a scene for each kind. Drag one (say `platform.tscn`) into the 3D view and drop it where you want it. In the Scene panel it must sit directly under the top node (the level itself): if it landed inside another piece, drag it onto the top node. Give it a name of its own: select it, press **F2**.
-   - **Ctrl+D** makes another of the selected piece; **Delete** removes it; **Ctrl+Z** undoes.
+7. **Size a piece.** With a piece selected, the Inspector shows what it holds under its kind's name: a platform has `Size`, `Rail`, `Neon`, `Colour`. Type numbers there (metres). You can also press **R** and drag with the scale tool: when you save, the kit turns the scale into the piece's size. (After a save, Ctrl+Z does not take back a scale made before it: type the size back instead.)
 
-8. **Read the helpers.** The level draws what the pieces cannot say alone:
+8. **Add a piece.** In the FileSystem panel open `levels/kit`: the shelf, a scene for each kind. First click the hall's bare floor so that nothing is selected (then the new piece goes straight under the level's top node; with a piece selected Godot puts it beside that one, or inside it if you hold Shift), then drag one (say `platform.tscn`) into the 3D view and drop it where you want it. In the Scene panel it must sit directly under the top node (the level itself): if it landed inside another piece (a yellow warning says so), drag it onto the top node. Give it a name of its own: select it, press **F2**.
+   - **Ctrl+D** makes a copy of the selected piece, in the same place (so you see nothing new in the 3D view), selected, with a 2 after its name: drag it away with the move tool. **Delete** removes the selected piece; **Ctrl+Z** undoes.
+
+9. **Read the helpers.** The level draws what the pieces cannot say alone:
    - a **dot for every guest**, where the crowd will stand: pink in the packed zone, blue the loose ones about the hall, gold round a star spot out in the hall, orange in the lobby. Change the level's `Guests` number (select the top node; it is in the Inspector) and the dots follow;
    - a **green dotted line**, the way on foot from where the player comes in to the laptop, with its length;
-   - a **yellow warning triangle** in the Scene panel beside any piece something is wrong with (hover over it to read what), and all of them on the top node: no place to come in, a stage no ramp leads up to, a zone that reaches outside the hall, the studio not on a wall.
+   - a **yellow warning triangle** in the Scene panel beside any piece something is wrong with (hover over it to read what), and all of them on the top node: no place to come in, a stage no ramp leads up to, a zone that reaches outside the hall, the studio not on a wall, guests with no room where they are to stand (a stage or a star spot over their whole zone: their dots are put anywhere in it).
 
-   They follow a third of a second after you stop changing things.
+   They follow a third of a second after you stop changing things. The dots and the line are only drawn: a click on one selects what lies under it.
 
-9. **Save.** **Ctrl+S**. The scene is saved and its data file written beside it; the Output panel (bottom) says `level: ... written` and lists any warnings.
+10. **Save.** **Ctrl+S**. The scene is saved and its data file written beside it; the Output panel (bottom) says `level: ... written` and lists any warnings.
 
-10. **Walk it.** With your scene open, press **F6** (Run Current Scene, the clapperboard button at the top right). The game starts in your level as it is drawn, saved or not. **F8** stops it. From a terminal the same level is `tools/play.sh --level=my_club`, and it is in the launcher's menu (`tools/launch.py`, the line "Level").
+11. **Walk it.** With your scene open, press **F6** (Run Current Scene, the clapperboard button at the top right). The game starts in your level as it is drawn, saved or not. **F8** stops it. From a terminal the same level is `tools/play.sh --level=my_club`, and it is in the launcher's menu (`tools/launch.py`, the line "Level").
 
 ## The pieces
 
@@ -108,6 +112,8 @@ Each kind's own page is the comment at the top of its file in `src/level/kinds/`
 
 The kit was built and tested without anybody seeing Godot's editor window (an agent cannot open it): you are the first. So:
 
+- **The editor stops answering** (it did three times on 2026-11-29; one way the kit could do that was found and fixed: a stage or a star spot over the whole of a guests' zone left no room for the dots, and the kit looked for room for ever; and every search the kit does in the editor now gives up in good time): press **Ctrl+C** in the terminal you started it from, and copy the last lines that terminal shows to the agent, with what you were doing just before. The scene is as you last saved it.
+- **A click in the 3D view selects nothing, or the wrong piece:** select it by its name in the Scene panel, which always works, and tell the agent which piece and where you clicked.
 - **A piece jumps about or fights the mouse while you drag it:** select the top node and set `Snap` and `Snap Turn` to 0. Tell the agent which tool you were using.
 - **Nothing is drawn, or a piece is missing its looks:** look at the **Output** panel at the bottom of the editor for red lines and copy them to the agent.
 - **F6 starts something that is not your level:** make sure your scene's tab is the one in front; F6 runs the scene you are looking at (F5 runs the game in the playground).

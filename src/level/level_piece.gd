@@ -142,10 +142,10 @@ func check(facts: LevelFacts) -> PackedStringArray:
 func fold_scale() -> void:
 	if scale.is_equal_approx(Vector3.ONE):
 		return
-	_scaled(scale)
-	var turn: Basis = basis.orthonormalized()
-	basis = turn
-	scale = Vector3.ONE
+	# Dragged through nothing, the scale tool mirrors a piece: its size is
+	# never less than nothing, and a piece is only ever turned.
+	_scaled(scale.abs())
+	basis = Level.turned(Level.turn_of(basis.orthonormalized()))
 
 
 ## Put it on its level's grid (`LevelScene.snap`, `snap_turn`): its place

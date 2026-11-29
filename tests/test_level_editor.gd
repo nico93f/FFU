@@ -71,6 +71,37 @@ func test_silly_arrangements_do_not_hang_the_helpers() -> void:
 	root.queue_free()
 
 
+## Random silly changes, as a user trying things might make them: moves near
+## and kilometres off, sizes times nothing to sixty, scales, turns, copies,
+## pieces taken away, counts times ten: such a run on the user's level found
+## the hang (its 26th change). `LEVEL_FUZZ_SEED` and `LEVEL_FUZZ_ROUNDS` run
+## others.
+func test_random_silly_changes_never_hang_the_helpers() -> void:
+	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+	var seed_text: String = OS.get_environment("LEVEL_FUZZ_SEED")
+	dice.seed = int(seed_text) if seed_text.is_valid_int() else 1
+	var rounds_text: String = OS.get_environment("LEVEL_FUZZ_ROUNDS")
+	var rounds: int = int(rounds_text) if rounds_text.is_valid_int() else 120
+	var root: LevelScene = _drawing(Level.open(STARTER))
+	var slowest: int = 0
+	for round: int in rounds:
+		if round % 40 == 39:
+			root.from_level(Level.open(STARTER))
+		var pieces: Array[LevelPiece] = root.pieces()
+		if pieces.is_empty():
+			root.from_level(Level.open(STARTER))
+			continue
+		var what: String = _silly(root, pieces[dice.randi_range(0, pieces.size() - 1)], dice)
+		var started: int = Time.get_ticks_msec()
+		root.refresh()
+		var took: int = Time.get_ticks_msec() - started
+		slowest = maxi(slowest, took)
+		if took >= LONGEST:
+			check(false, "change %d (%s): the helpers took %d ms" % [round, what, took])
+	check(slowest < LONGEST, "%d silly changes, the slowest drawn in %d ms" % [rounds, slowest])
+	root.queue_free()
+
+
 func test_a_click_on_any_part_of_a_piece_selects_the_piece() -> void:
 	var root: LevelScene = _drawing(Level.open(CLUB))
 	var hall: HallPiece = root.get_node("hall")
@@ -132,6 +163,19 @@ func test_what_a_piece_is_drawn_with_is_never_saved_nor_copied() -> void:
 	root.queue_free()
 
 
+func test_a_piece_scaled_through_nothing_is_not_mirrored() -> void:
+	var root: LevelScene = _drawing(Level.open(STARTER))
+	var stage: PlatformPiece = root.get_node("stage")
+	stage.rotation.y = deg_to_rad(90.0)
+	# The scale tool dragged past the piece's middle: a scale below nothing.
+	stage.scale = Vector3(-2.0, 1.0, 1.0)
+	root.to_level()
+	check(stage.size.is_equal_approx(Vector3(28.0, 1.0, 5.0)), "its size is %s" % stage.size)
+	check(stage.basis.is_equal_approx(Level.turned(Level.turn_of(stage.basis))), "only turned")
+	near(stage.basis.determinant(), 1.0, 0.0001, "never mirrored")
+	root.queue_free()
+
+
 ## What Godot's editor selects for a click on `shape`, as its source has it
 ## (4.7: `Node3DEditor::_request_gizmo`, `Node3DEditorViewport::_select_ray`
 ## and `_select_clicked`): only a node with an owner gets a gizmo, which is
@@ -152,6 +196,59 @@ func _picked(root: Node, shape: Node) -> Node:
 			return node
 		node = node.get_parent()
 	return null
+
+
+## One silly change to `piece`, at random; what it was, in words.
+func _silly(root: LevelScene, piece: LevelPiece, dice: RandomNumberGenerator) -> String:
+	var called: String = String(piece.name)
+	var what: String = ""
+	match dice.randi_range(0, 8):
+		0:
+			piece.position = Vector3(
+				dice.randf_range(-15.0, 15.0), 0.0, dice.randf_range(-12.0, 12.0)
+			)
+			what = "%s moved to %s" % [called, piece.position]
+		1:
+			piece.position = Vector3(
+				dice.randf_range(-3000.0, 3000.0), 0.0, dice.randf_range(-3000.0, 3000.0)
+			)
+			what = "%s dragged off to %s" % [called, piece.position]
+		2:
+			_twin(root, piece)
+			what = "%s copied" % called
+		3:
+			root.remove_child(piece)
+			piece.free()
+			what = "%s taken away" % called
+		4, 5:
+			var by: float = [0.0, 0.01, 0.5, 2.0, 10.0, 60.0][dice.randi_range(0, 5)]
+			for field: String in LevelKinds.fields_of(piece):
+				var value: Variant = piece.get(field)
+				if value is Vector3 or value is Vector2 or value is float:
+					piece.set(field, value * by)
+					what = "%s's %s times %s" % [called, field, by]
+					break
+		6:
+			piece.rotation.y = dice.randf_range(-PI, PI)
+			what = "%s turned" % called
+		7:
+			piece.scale = Vector3(
+				[0.01, 1.0, 5.0, 50.0][dice.randi_range(0, 3)],
+				[1.0, 5.0][dice.randi_range(0, 1)],
+				[0.01, 1.0, 5.0, 50.0][dice.randi_range(0, 3)]
+			)
+			what = "%s scaled by %s" % [called, piece.scale]
+		8:
+			for field: String in LevelKinds.fields_of(piece):
+				var value: Variant = piece.get(field)
+				if value is int or value is Vector2i:
+					piece.set(field, value * [0, 3, 10][dice.randi_range(0, 2)])
+					what = "%s's %s now %s" % [called, field, piece.get(field)]
+					break
+	if what.is_empty():
+		root.guests = [0, 1, 50, 400, 1000][dice.randi_range(0, 4)]
+		what = "%d guests" % root.guests
+	return what
 
 
 ## A copy of a piece at its place, as Ctrl+D makes it.
