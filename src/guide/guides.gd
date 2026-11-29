@@ -2,30 +2,38 @@ class_name Guides
 extends Node
 ## Guided recipes in the game (`main.guides`): the sidekick walks the player
 ## through making music in the studio, a step at a time, notices by itself
-## when each step is done, and goes along when they do it their own way. See
-## docs/specs/15-guided-recipes.md.
+## when each step is done, and once the loop is built offers things to try.
+## See docs/specs/15-guided-recipes.md.
 ##
 ## This is the hook-up. The parts, each on its own:
 ## - `Guide`, `GuideStep`: a recipe as data, a file in `guides/`;
 ## - `SongFacts`: the named checks a step asks of the song;
-## - `GuideFollower`: which step the player is on, what is done, drifting;
+## - `GuideFollower`: which step the player is on, what is done; a strict
+##   recipe's turn and its things to try;
 ## - `GuideTalk`: what the sidekick says about it (`GuideLines`);
 ## - `GuideVoice`: who says it. Today `SidekickVoice`: a dialogue box, a
 ##   marker over the instrument to go to, rings over the parts to press;
 ## - `GuideBooks`: a recipe is started by taking its book from the stand in
 ##   the studio and opening it (E with the book in the hands).
 ##
-## It reads the studio's song (`studio.music`) and never writes it. One
-## thing it does set, while a recipe is followed: the tempo of a party that
-## is still silent, to the studio's (see `_keep_time`), since the studio
-## plays on the party's clock and its own tempo would not be heard.
+## It reads the studio's song (`studio.music`). It writes it in one case:
+## the loop put back as built (F4, `GuideFollower.put_back`), through the
+## song player. And one thing it sets while a recipe is followed: the tempo
+## of a party that is still silent, to the studio's (see `_keep_time`), since
+## the studio plays on the party's clock and its own tempo would not be
+## heard. It also tells the follower what the studio's gear says of the
+## things to try that are not in the song (`_watch_gear`: SOLO, MUTE, the
+## Crank's shape), and when a handover has landed.
 ##
 ## Keys, from anywhere: `Controls.GUIDE_AWAY` (F3) puts the recipe away and
-## brings it back; `Controls.GUIDE_OK` (F2) says a taste step is good as it
-## is, or reads on. (F1, `Controls.HIDE_UI`, hides everything drawn over the
-## picture: the box is the HUD's child, and the marker goes with it.)
-## `--guide=NAME` on the command line starts the game in the studio with
-## that recipe open.
+## brings it back; `Controls.GUIDE_OK` (F2) reads on past what the sidekick is
+## saying (in a loose recipe it also says a taste step is good as it is; with
+## Shift, in a strict one, it skips the step on the table); and
+## `Controls.GUIDE_BACK` (F4) puts a strict recipe's loop back as built. (F1,
+## `Controls.HIDE_UI`, hides everything drawn over the picture: the box is
+## the HUD's child, and the marker goes with it.) The same are in the god
+## mode panel (`god_entries`). `--guide=NAME` on the command line starts the
+## game in the studio with that recipe open.
 
 ## The recipe that is followed changed: `guide` is null when it is put away.
 signal following_changed(guide: Guide)
@@ -69,10 +77,13 @@ var _runs: Dictionary[String, Array] = {}
 ## The recipe last put away: what the key brings back.
 var _last: String = ""
 ## Whether an instrument of the studio is soloed or muted, and the Crank's
-## shape and rate, as of the last frame a recipe was followed (-1: never).
+## shape and rate, as of the last frame they were looked at; and whether
+## that was the frame before (they are looked at only while a strict
+## recipe's loop is built, and the first look ticks nothing).
 var _was_solo: bool = false
 var _was_mute: bool = false
-var _was_arp: Vector2i = Vector2i(-1, -1)
+var _was_arp: Vector2i = Vector2i.ZERO
+var _watching: bool = false
 
 
 ## `into`: where the dialogue box is drawn (the HUD). The rest is set by
@@ -84,11 +95,13 @@ func _init(into: Node, of: Player, in_studio: Studio) -> void:
 	voice = SidekickVoice.new(into)
 	voice.find_gear = gear_called
 	voice.at_gear = gear_at
+	voice.right_taken = _panel_edge
 	add_child(voice)
 	books = GuideBooks.new(player)
 	books.verb = func(of_book: Guide) -> String: return "close" if of_book == guide else "open"
 	books.opened.connect(_on_book_opened)
 	add_child(books)
+	add_to_group(GodBook.GROUP)
 
 
 func _ready() -> void:
@@ -123,10 +136,7 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(Controls.GUIDE_AWAY):
-		if follower != null:
-			put_away()
-		elif not _last.is_empty():
-			start(_last)
+		_away_or_back()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(Controls.GUIDE_OK) and follower != null:
 		var key: InputEventKey = event as InputEventKey
@@ -180,6 +190,7 @@ func put_away() -> void:
 	guide = null
 	follower = null
 	talk = null
+	_watching = false
 	following_changed.emit(null)
 
 
@@ -203,6 +214,45 @@ func gear_at() -> String:
 	return ""
 
 
+## In the god mode panel (`GodBook`): which recipe is followed (any of them
+## by name, or none), the sidekick put away and brought back (F3), the step
+## on the table skipped, and the loop back as built (F4).
+func god_entries(book: GodBook) -> void:
+	book.page("MUSIC")
+	book.section("Guided recipe")
+	var names: PackedStringArray = PackedStringArray(["NONE"])
+	for each: Guide in library:
+		names.append(each.title.to_upper())
+	(
+		book
+		. choice(&"guide.recipe", "Recipe followed", names, _recipe_index, _follow_index)
+		. stays()
+		. said("Follow a guided recipe from where you are: the same as opening its book.")
+	)
+	(
+		book
+		. button(&"guide.away", "Put the sidekick away, or bring it back", _away_or_back)
+		. on_action(Controls.GUIDE_AWAY)
+		. called("AWAY")
+		. when(_why_no_recipe)
+	)
+	(
+		book
+		. button(&"guide.skip", "Skip the step on the table", _skip_step)
+		. called("SKIP")
+		. when(_why_no_step)
+		. said("For a step whose check cannot come true. The song is left as it is.")
+	)
+	(
+		book
+		. button(&"guide.back", "The loop back as built", _put_back)
+		. on_action(Controls.GUIDE_BACK)
+		. called("BACK")
+		. when(_why_not_built)
+		. said("Once a recipe's loop is built: the song as it was then, on the next bar line.")
+	)
+
+
 ## The hint line for the hands, with what a book in them does.
 func hint_for(hands: String) -> String:
 	return books.hint_for(hands)
@@ -217,6 +267,11 @@ func hint_for(hands: String) -> String:
 ## voice are not it), and the Crank's SHAPE or RATE moved. The follower is
 ## told when one happens (it ticks them only once the loop is built).
 func _watch_gear() -> void:
+	# Only once the loop is built; what was on or set before that is how the
+	# list finds things, not something tried.
+	if not follower.yours:
+		_watching = false
+		return
 	var solo: bool = false
 	var mute: bool = false
 	for gear: String in GuideStep.GEAR:
@@ -224,19 +279,75 @@ func _watch_gear() -> void:
 		if instrument != null and instrument.mix != null:
 			solo = solo or instrument.mix.is_soloed()
 			mute = mute or instrument.mix.is_muted()
-	if solo and not _was_solo:
-		follower.did("solo")
-	if mute and not _was_mute:
-		follower.did("mute")
-	_was_solo = solo
-	_was_mute = mute
 	var crank: Crank = studio.crank
 	var arp: Vector2i = (
 		Vector2i(crank.arp.shape, crank.arp.rate) if crank != null else Vector2i.ZERO
 	)
-	if arp != _was_arp and _was_arp.x >= 0:
-		follower.did("crank")
+	if _watching:
+		if solo and not _was_solo:
+			follower.did("solo")
+		if mute and not _was_mute:
+			follower.did("mute")
+		if arp != _was_arp:
+			follower.did("crank")
+	_watching = true
+	_was_solo = solo
+	_was_mute = mute
 	_was_arp = arp
+
+
+## Where the god mode panel begins, at the right of the screen, while it is
+## up (it is the game's, `main.god`): the sidekick's box keeps clear of it.
+func _panel_edge() -> float:
+	var god: GodMode = get_parent().get(&"god") as GodMode
+	if god == null or not god.is_open() or god.panel == null:
+		return INF
+	return god.panel.position.x
+
+
+## Which recipe is followed, for the god mode panel: 0 for none, then the
+## library's in order.
+func _recipe_index() -> int:
+	return library.find(guide) + 1
+
+
+func _follow_index(index: int) -> void:
+	if index <= 0 or index > library.size():
+		put_away()
+	else:
+		start(library[index - 1].id)
+
+
+## What F3 does.
+func _away_or_back() -> void:
+	if follower != null:
+		put_away()
+	elif not _last.is_empty():
+		start(_last)
+
+
+func _skip_step() -> void:
+	if follower != null:
+		follower.skip()
+
+
+func _put_back() -> void:
+	if follower != null:
+		follower.put_back(studio.music)
+
+
+func _why_no_recipe() -> String:
+	return "" if follower != null or not _last.is_empty() else "no recipe yet"
+
+
+func _why_no_step() -> String:
+	if follower == null or not guide.strict or follower.current < 0:
+		return "no step on the table"
+	return ""
+
+
+func _why_not_built() -> String:
+	return "" if follower != null and follower.yours else "the loop is not built yet"
 
 
 func _on_handed_over(id: int, _bar: int) -> void:

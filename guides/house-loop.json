@@ -69,7 +69,12 @@
       "nailed": ["Open hat between the kicks."],
       "more": "Each beat has four steps. The third step of a beat is halfway to the next beat: the off-beat, also counted as the 'and' (one and two and). An open hi-hat on every off-beat, between the kicks, is one of the most recognisable sounds of house. Kick and hat alternate, low then high, and that alternation gives the rhythm its bounce.",
       "at": "drums",
-      "point": [{"gear": "drums", "hits": {"track": "open_hat", "steps": [2, 6, 10, 14]}}],
+      "point": [
+        {
+          "gear": "drums",
+          "hits": {"track": "open_hat", "steps": [2, 6, 10, 14]}
+        }
+      ],
       "facts": [{"fact": "hits_on", "tracks": ["open_hat"], "steps": [2, 6, 10, 14]}]
     },
     {
@@ -92,7 +97,13 @@
       "nudge": ["Press BAR 2 first, so the pads show the second bar."],
       "more": "A fill is a short change in the drum pattern, usually at the end of a bar or of a group of bars. It marks the end of a phrase and leads into the next repetition. A fill can be a single extra hit, as here, or a whole bar of different drums. Pad 16 is the last sixteenth of the bar, so the extra clap falls just before the loop starts again.",
       "at": "drums",
-      "point": [{"gear": "drums", "parts": ["bar:1"], "hits": {"track": "clap", "steps": [31]}}],
+      "point": [
+        {
+          "gear": "drums",
+          "parts": ["bar:1"],
+          "hits": {"track": "clap", "steps": [31]}
+        }
+      ],
       "facts": [{"fact": "note_at", "tracks": ["clap"], "steps": [31]}]
     },
     {
@@ -146,7 +157,12 @@
       "at": "crank",
       "point": [{"gear": "crank", "parts": ["record", "crank"]}],
       "facts": [
-        {"fact": "notes_at_least", "tracks": ["lead"], "count": 8, "different": 2},
+        {
+          "fact": "notes_at_least",
+          "tracks": ["lead"],
+          "count": 8,
+          "different": 2
+        },
         {"fact": "plays_every_bar", "tracks": ["lead"]}
       ]
     }

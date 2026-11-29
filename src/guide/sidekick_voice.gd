@@ -48,6 +48,10 @@ var marker: GuideMarker
 var find_gear: Callable = Callable()
 ## A function that returns the name of the gear the player is at, or "".
 var at_gear: Callable = Callable()
+## A function that returns where something else begins at the right of the
+## screen (the god mode panel while it is up), or `INF`: on foot the box
+## keeps to the left of it.
+var right_taken: Callable = Callable()
 ## Whether the box is out of the picture for now (the list of songs is up,
 ## the player sits at the booth's flat panel).
 var hidden: bool = false
@@ -94,6 +98,7 @@ func _process(_delta: float) -> void:
 	var started: int = Time.get_ticks_usec()
 	var here: String = at_gear.call() if at_gear.is_valid() else ""
 	box.place = PLACES.get(here, SidekickBox.Place.BOTTOM)
+	box.right_edge = right_taken.call() if right_taken.is_valid() else INF
 	if hidden and box.is_open():
 		box.close()
 	elif not hidden and not box.is_open():

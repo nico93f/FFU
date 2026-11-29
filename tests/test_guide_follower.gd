@@ -114,7 +114,9 @@ func test_every_recipe_that_ships_reads_clean() -> void:
 				check(line.length() <= 130, "%s: a line of its own fits two rows" % where)
 			check(not step.is_taste(), "%s is checked by the song, not left to a key" % where)
 			eq(step.nailed.size(), 1, "%s: one plain line for when it is done" % where)
-			check(step.more.length() > 80, "%s: the theory behind it is kept, at more length" % where)
+			check(
+				step.more.length() > 80, "%s: the theory behind it is kept, at more length" % where
+			)
 			check(not step.at.is_empty(), "%s says where it is done" % where)
 			check(step.pointer_for(step.at) != null, "%s points at something there" % where)
 		for each: Guide.Try in guide.tries:
@@ -142,7 +144,9 @@ func test_every_recipe_that_ships_reads_clean() -> void:
 			var there: int = 0
 			for each: Guide.Try in guide.tries:
 				there += 1 if each.is_at(gear) else 0
-			check(there <= 4, "%s at the %s: no more than four to list (%d)" % [guide.id, gear, there])
+			check(
+				there <= 4, "%s at the %s: no more than four to list (%d)" % [guide.id, gear, there]
+			)
 	check(Guide.find("no-such-recipe") == null, "a recipe there is none of")
 
 
@@ -226,7 +230,9 @@ func test_by_the_book_the_steps_land_in_a_row_once_the_song_is_left_alone() -> v
 	eq(_follower.current, 2, "its own settle is longer than the usual")
 	_wait(0.4)
 	eq(
-		_heard.slice(-2), ["landed tempo NAILED", "turned"], "left alone: the last step, and the turn"
+		_heard.slice(-2),
+		["landed tempo NAILED", "turned"],
+		"left alone: the last step, and the turn"
 	)
 	check(_follower.yours, "it is the player's now")
 	eq(_follower.current, -1, "no step on the table")
@@ -299,7 +305,11 @@ func test_by_the_book_a_later_step_done_early_is_already_done() -> void:
 	_changed()
 	eq(_heard, ["landed clap ALREADY tempo ALREADY"], "the later ones at once")
 	_wait(GuideStep.SETTLE + 0.05)
-	eq(_heard.slice(-2), ["landed kick NAILED", "turned"], "then the one on the table, and the turn")
+	eq(
+		_heard.slice(-2),
+		["landed kick NAILED", "turned"],
+		"then the one on the table, and the turn"
+	)
 
 
 func test_then_it_is_yours_the_things_to_try_tick_once_each() -> void:
@@ -385,7 +395,9 @@ func test_what_the_sidekick_says_by_the_book_and_after() -> void:
 	for frame: int in 8:
 		talk.advance(30.0)
 	eq(
-		voice.spoken.slice(-3), ["CLAP DONE", "BUILT", "YOURS NOW"], "every line of the turn, in order"
+		voice.spoken.slice(-3),
+		["CLAP DONE", "BUILT", "YOURS NOW"],
+		"every line of the turn, in order"
 	)
 	eq(voice.offers, ["TRY THESE 0/3"], "then the list of things to try")
 	check(not talk.is_done(), "and that is not the end of it")
@@ -405,7 +417,6 @@ func test_what_the_sidekick_says_by_the_book_and_after() -> void:
 	eq(voice.spoken.count("SWING FACT"), 1, "nothing said twice")
 	talk.close()
 	voice.free()
-
 
 
 func test_the_steps_tick_in_order_and_the_recipe_ends() -> void:

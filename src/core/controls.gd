@@ -79,11 +79,11 @@ const SWITCH_SIDES: StringName = &"switch_sides"
 ## Anywhere (on foot, seated, at any instrument): the list of songs over the
 ## game, to load one into the party (`SongPicker`).
 const SONG_LIST: StringName = &"song_list"
-## Anywhere: a guided recipe put away and brought back, and "sounds good" to
-## its sidekick (a taste step is fine as it is; or read on). See `Guides`.
+## Anywhere: a guided recipe put away and brought back (F3), reading on past
+## what its sidekick is saying (F2: it never moves a recipe on), and its loop
+## put back as built once the last step is done (F4). See `Guides`.
 const GUIDE_AWAY: StringName = &"guide_away"
 const GUIDE_OK: StringName = &"guide_ok"
-## Put the step back as the recipe wrote it (F4).
 const GUIDE_BACK: StringName = &"guide_back"
 ## On foot, the sandbox too: another random guest, and the held effect and
 ## the master filter closing, each for as long as its key is held, from

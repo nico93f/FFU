@@ -6,7 +6,6 @@ hold_on: Not this step.
 turn: The loop is built. Now change anything you like.
 yours: Things to try, in any order:
 put_back: The loop is back as built.
-done: 
 
 [step play]
 title: Press play
@@ -54,7 +53,7 @@ say: Press LENGTH, then BAR 2.
 why: The pattern is now two bars long. Bar 2 is a copy of bar 1.
 done: Two bars.
 hint: 
-more: Dance music is usually organised in groups of 2, 4, 8 and 16 bars. A one-bar loop repeats exactly every bar. Making the pattern two bars long leaves room for the second bar to differ a little from the first, so the loop sounds less mechanical while keeping the same rhythm.
+more: Dance music is usually organised in groups of 2, 4, 8 and 16 bars. A one-bar loop repeats exactly every bar. Making the pattern two bars long leaves room for the second bar to differ a little from the first, so the loop sounds less mechanical while keeping the same rhythm. On this drum machine a pattern made longer is filled by repeating what it had, so bar 2 starts as a copy of bar 1.
 
 [step variation]
 title: A fill
@@ -84,9 +83,9 @@ more: A chord progression is a series of chords played in order, here one chord 
 title: Bass
 say: Go to the Lug. Press 4 (OFFBEAT).
 why: The bass plays between the kicks, so the two do not overlap.
-done: Bass between the kicks.
+done: Bass on every off-beat: the root of each chord.
 hint: 
-more: The kick and the bass both fill the lowest part of the sound. When they play at the same moment they can blur together and the low end gets muddy. An off-beat bass line avoids that: kick on the beat, bass between the beats. Another common tool for the same problem is sidechain compression, which turns the bass down for a moment each time the kick hits. A bass line usually centres on the root of the current chord, the note the chord is named after, so that bass and chords agree.
+more: The kick and the bass both fill the lowest part of the sound. When they play at the same moment they can blur together and the low end gets muddy. An off-beat bass line avoids that: kick on the beat, bass between the beats. OFFBEAT plays the root of the current chord, the note the chord is named after, on every off-beat. Another common tool for the same problem is sidechain compression, which turns the bass down for a moment each time the kick hits.
 
 [step lead]
 title: Arpeggio
@@ -99,7 +98,7 @@ more: An arpeggio is a chord played one note at a time instead of all at once. B
 [try swing]
 label: Swing: SWING knob, drum machine
 fact: Swing delays every second sixteenth note.
-more: Swing moves every second sixteenth note a little later. The steps stop being evenly spaced: long, short, long, short. A small amount makes a pattern feel looser and less mechanical; a large amount gives a shuffle. Swing is often given as a percentage, where 50% means no swing.
+more: Swing moves every second sixteenth note a little later. The steps stop being evenly spaced: long, short, long, short. A small amount makes a pattern feel looser and less mechanical; a large amount gives a shuffle. On this drum machine the knob goes from 0% (even) to 100%, where the second note of each pair is a third of a step late: a triplet feel.
 
 [try bass_sound]
 label: Bass sound: the Lug's big knob
@@ -122,16 +121,16 @@ fact: Small changes in the drum pattern change the groove.
 more: Where the hits fall between the main beats gives a drum pattern its character. Hits on the beat are steady; hits between the beats, called syncopation, push against the pulse. Removing hits matters as much as adding them: space is part of the rhythm.
 
 [try crank]
-label: Crank: SHAPE or RATE, crank again
+label: Crank: SHAPE or RATE, then crank
 fact: The same chord notes in another order or speed: another melody.
 more: The shape of an arpeggio is the order of its notes: up, down, up and down, or random. The rate is how fast the notes follow each other, usually given as a note value such as 1/8 or 1/16. Both change the melody a lot without changing the harmony.
 
 [try solo]
-label: SOLO a part
-fact: SOLO: only this part plays.
+label: SOLO an instrument
+fact: SOLO: only this instrument plays.
 more: Solo silences everything except the chosen part. It is used to hear exactly what one part is doing, which is hard in a full mix.
 
 [try mute]
-label: MUTE a part
-fact: MUTE: the loop plays without this part.
+label: MUTE an instrument
+fact: MUTE: the loop plays without this instrument.
 more: Mute silences one part and leaves the rest playing. Arrangements are often built this way: the same loop with parts muted and brought back in over time, for example a breakdown without the kick.

@@ -6,7 +6,6 @@ hold_on: Not this step.
 turn: The beat is built. Now change anything you like.
 yours: Things to try, in any order:
 put_back: The beat is back as built.
-done: 
 
 [step slow]
 title: Tempo
@@ -43,7 +42,7 @@ more: A bar has 16 steps, called sixteenth notes. Every second step is an eighth
 [try swing]
 label: Swing: SWING knob, beside TEMPO
 fact: Swing delays every second sixteenth note.
-more: Swing moves every second sixteenth note a little later. The steps stop being evenly spaced: long, short, long, short. A small amount makes a pattern feel looser and less mechanical; a large amount gives a shuffle. Swing is often given as a percentage, where 50% means no swing. Boom bap beats are often swung.
+more: Swing moves every second sixteenth note a little later. The steps stop being evenly spaced: long, short, long, short. A small amount makes a pattern feel looser and less mechanical; a large amount gives a shuffle. On this drum machine the knob goes from 0% (even) to 100%, where the second note of each pair is a third of a step late: a triplet feel. Boom bap beats are often swung.
 
 [try hits]
 label: Drums: add a hit, or remove one
@@ -51,11 +50,11 @@ fact: Small changes in the drum pattern change the groove.
 more: Where the hits fall between the main beats gives a drum pattern its character. Hits on the beat are steady; hits between the beats, called syncopation, push against the pulse. Removing hits matters as much as adding them: space is part of the rhythm.
 
 [try solo]
-label: SOLO a part
-fact: SOLO: only this part plays.
+label: SOLO the drum machine
+fact: SOLO: only this instrument plays.
 more: Solo silences everything except the chosen part. It is used to hear exactly what one part is doing, which is hard in a full mix.
 
 [try mute]
-label: MUTE a part
-fact: MUTE: the beat plays without this part.
+label: MUTE the drum machine
+fact: MUTE: this instrument is silent, the rest plays on.
 more: Mute silences one part and leaves the rest playing. Arrangements are often built this way: the same loop with parts muted and brought back in over time.

@@ -56,10 +56,17 @@
       "more": "A bar has 16 steps, called sixteenth notes. Every second step is an eighth note: two for each beat. A closed hi-hat on steady eighth notes keeps time between the kick and the snare, so the gaps in the kick pattern are still felt against a regular pulse.",
       "at": "drums",
       "point": [
-        {"gear": "drums", "hits": {"track": "hat", "steps": [0, 2, 4, 6, 8, 10, 12, 14]}}
+        {
+          "gear": "drums",
+          "hits": {"track": "hat", "steps": [0, 2, 4, 6, 8, 10, 12, 14]}
+        }
       ],
       "facts": [
-        {"fact": "hits_on", "tracks": ["hat"], "steps": [0, 2, 4, 6, 8, 10, 12, 14]}
+        {
+          "fact": "hits_on",
+          "tracks": ["hat"],
+          "steps": [0, 2, 4, 6, 8, 10, 12, 14]
+        }
       ]
     }
   ],
@@ -77,8 +84,14 @@
       "fact": "Small changes in the drum pattern change the groove.",
       "more": "Where the hits fall between the main beats gives a drum pattern its character. Hits on the beat are steady; hits between the beats, called syncopation, push against the pulse. Removing hits matters as much as adding them: space is part of the rhythm.",
       "watch": [
-        "notes:kick", "notes:snare", "notes:clap", "notes:hat",
-        "notes:open_hat", "notes:tom", "notes:perc", "notes:cymbal"
+        "notes:kick",
+        "notes:snare",
+        "notes:clap",
+        "notes:hat",
+        "notes:open_hat",
+        "notes:tom",
+        "notes:perc",
+        "notes:cymbal"
       ]
     },
     {

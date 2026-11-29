@@ -248,9 +248,12 @@ func put_back(music: SongPlayer) -> bool:
 func handed(id: int) -> void:
 	if _back == Back.ASKED:
 		_landed_ids.append(id)
-	elif _back == Back.ON_ITS_WAY and id == _back_id:
+	elif id == _back_id and id >= 0:
+		# (Also one given up on that lands late: asked for from the hall, with
+		# the studio's song at rest, it lands when the player is back.)
 		_back = Back.LANDED
 		_back_at = _clock
+		_back_id = -1
 
 
 func is_over() -> bool:
@@ -470,6 +473,10 @@ func _read_book() -> void:
 	if not touched.is_empty():
 		_changed_at = _clock
 	if yours:
+		# (Turned before any song was seen, every step skipped: the loop as
+		# built is the song as it is first seen.)
+		if snapshot == null:
+			snapshot = GuideSnapshot.new(_song)
 		_read_yours(touched)
 		return
 	if current < 0:

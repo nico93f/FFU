@@ -72,6 +72,15 @@ var place: Place = Place.BOTTOM:
 		if where != place:
 			place = where
 			_wrap_text()
+## How far to the right the screen is the box's to use, on foot: something
+## else stands beyond it (the god mode panel, at the right of the screen).
+## `INF`: all of it.
+var right_edge: float = INF:
+	set(edge):
+		if edge != right_edge:
+			right_edge = edge
+			_wrap_text()
+			queue_redraw()
 ## What drawing it took the last time, in millionths of a second, smoothed
 ## (the script's side of it), and how often it has been drawn: for measuring.
 var cost_usec: float = 0.0
@@ -259,7 +268,8 @@ func rings() -> PackedVector2Array:
 ## Where the plate is on the screen.
 func plate() -> Rect2:
 	var narrow: bool = place == Place.LEFT
-	var wide: float = minf(NARROW if narrow else WIDE, size.x - MARGIN * 2.0)
+	var room: float = _room()
+	var wide: float = minf(NARROW if narrow else WIDE, room - MARGIN * 2.0)
 	var rows: float = _rows_height()
 	var high: float = PAD * 2.0 + SMALL_SIZE + 6.0 + rows
 	if narrow:
@@ -273,10 +283,16 @@ func plate() -> Rect2:
 			return Rect2(size.x - wide - MARGIN, UNDER_HINTS, wide, high)
 		Place.LEFT:
 			return Rect2(MARGIN, UNDER_HINTS + 6.0, wide, high)
-	return Rect2((size.x - wide) / 2.0, size.y - high - MARGIN - 6.0, wide, high)
+	return Rect2((room - wide) / 2.0, size.y - high - MARGIN - 6.0, wide, high)
 
 
 # --- inside ---
+
+
+## How much of the screen's width is the box's: all of it, or on foot up to
+## what stands at the right (`right_edge`).
+func _room() -> float:
+	return minf(size.x, right_edge) if place == Place.BOTTOM else size.x
 
 
 func _set_mood(mood: StringName) -> void:
@@ -297,7 +313,7 @@ func _notification(what: int) -> void:
 func _text_width() -> float:
 	if place == Place.LEFT:
 		return NARROW - PAD * 2.0
-	return minf(WIDE, size.x - MARGIN * 2.0) - PAD * 3.0 - FACE * 2.0
+	return minf(WIDE, _room() - MARGIN * 2.0) - PAD * 3.0 - FACE * 2.0
 
 
 func _wrap_text() -> void:

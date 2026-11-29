@@ -4,6 +4,9 @@
     tools/guide_text.py dump house-loop     writes guides/house-loop.txt
     tools/guide_text.py load house-loop     reads it back into guides/house-loop.json
 
+(A folder after the name is where the two files are, if not guides/: the
+game's test of this script works in one of its own.)
+
 The text file has every line the sidekick says in that recipe and nothing
 else: edit the words there, keep the labels in front of the colons and the
 [step ...] and [try ...] headings as they are, then load it. What a block
@@ -35,7 +38,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "guides"
-LINES = ["hello", "hold_on", "turn", "yours", "put_back", "done"]
+LINES = ["hello", "hold_on", "turn", "yours", "put_back"]
 # The label in the text file, and the field it is in the JSON.
 STEP = [("title", "title"), ("say", "say"), ("why", "why"), ("done", "nailed"), ("hint", "nudge"), ("more", "more")]
 TRY = [("label", "label"), ("fact", "fact"), ("more", "more")]
@@ -118,6 +121,10 @@ def load(name):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("dump", "load"):
+    if len(sys.argv) not in (3, 4) or sys.argv[1] not in ("dump", "load"):
         sys.exit(__doc__)
+    if len(sys.argv) == 4:
+        ROOT = Path(sys.argv[3])
+    if not (ROOT / f"{sys.argv[2]}.json").exists():
+        sys.exit(f"there is no recipe {ROOT / sys.argv[2]}.json")
     (dump if sys.argv[1] == "dump" else load)(sys.argv[2])

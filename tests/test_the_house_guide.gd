@@ -55,7 +55,9 @@ func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 	check(await _said("turn"), "the sidekick says the loop is built")
 	eq(_count_said("hold_on"), 0, "done as asked, nobody is told it was not the step")
 	for line: GuideTalk.Line in talk.said:
-		check(not line.kind in ["drifted", "drifted_again", "already"], "no such line: %s" % line.text)
+		check(
+			not line.kind in ["drifted", "drifted_again", "already"], "no such line: %s" % line.text
+		)
 	check(_count_said("nailed") > 0, "steps done are said to be done")
 
 	# What it left: a house loop.
@@ -97,6 +99,18 @@ func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 	_key(KEY_W)
 	check(await _tried("colour"), "W: the chord's colour")
 	eq(_ticks(), 2, "and no other")
+	# F4 in between, while the loop plays: the colour and the rhythm go back
+	# on the next bar line, and that ticks nothing (what it writes into every
+	# track is the book's doing, not the player's).
+	var keys: Track = song.track(&"keys")
+	check(keys.chord_part.colour != built.track(&"keys").chord_part.colour, "another colour now")
+	_key(KEY_F4)
+	var colour_back: Callable = func() -> bool:
+		return keys.chord_part.colour == built.track(&"keys").chord_part.colour
+	check(await _wait_for(colour_back), "F4: the keys' colour is the book's again")
+	check(await _wait_for(func() -> bool: return _same_notes(song, built)), "and every note")
+	await wall_seconds(1.5)
+	eq(_ticks(), 2, "the putting back ticked nothing")
 	await _go(_studio.lug)
 	_wheel("knob", 6)
 	check(await _tried("bass_sound"), "the Lug's big knob: the bass's sound")

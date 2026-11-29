@@ -1,15 +1,17 @@
 class_name GuideTalk
 extends RefCounted
 ## The conversation of a guided recipe: it hears what the follower found
-## (`GuideFollower`: a step done, and how; the player drifting; a long
-## silence) and decides what the sidekick says about it, in what order and
-## for how long, choosing each line from the recipe's own or the usual ones
-## (`GuideLines`) so that it does not say the same thing twice in a row. It
-## hands the lines, and the step on the table, to a `GuideVoice`.
+## (`GuideFollower`: a step done, and how; a press that was not the step's; a
+## strict recipe's turn, a thing tried, the loop put back; a loose one's
+## drifting; a long silence) and decides what the sidekick says about it, in
+## what order and for how long, choosing each line from the recipe's own or
+## the usual ones (`GuideLines`) so that it does not say the same thing twice
+## in a row. It hands the lines, and the step on the table (or, once a strict
+## recipe has turned, its list of things to try), to a `GuideVoice`.
 ##
 ## A line about what happened is said first; the step on the table follows
 ## when it has been read (`READ_BASE`, `READ_PER_LETTER`), or at once when
-## the player asks (`skip`). Lines wait in a short queue: praise that has
+## the player asks (`skip`). Lines wait in a short queue: a "done" that has
 ## been overtaken by the next thing is dropped rather than read out late.
 ##
 ## Whoever owns it calls `advance` every frame.

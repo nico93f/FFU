@@ -275,8 +275,9 @@ func test_where_the_box_sits_and_what_the_list_shows_at_each_instrument() -> voi
 		# No bigger than a step's box, which was placed to cover nothing.
 		check(
 			box.plate().size.y <= high[gear] + 1.0,
-			"at the %s the list is no higher than a step (%.0f, %.0f)" % (
-				[gear, box.plate().size.y, high[gear]]
+			(
+				"at the %s the list is no higher than a step (%.0f, %.0f)"
+				% ([gear, box.plate().size.y, high[gear]])
 			)
 		)
 		check(_plate_in_picture(box), "in the picture")
@@ -358,6 +359,94 @@ func test_f2_only_reads_on_and_never_moves_the_recipe() -> void:
 		_key(KEY_F2)
 		await _frames(3)
 	check(_guides.is_following() and _guides.follower.yours, "F2 ends nothing there either")
+
+
+func test_with_the_god_mode_panel_up_the_box_keeps_clear_and_its_keys_work() -> void:
+	await _start()
+	_guides.start("house-loop")
+	var box: SidekickBox = _guides.voice.box
+	var god: GodMode = _main.god
+	await _frames(3)
+	var alone: Rect2 = box.plate()
+	god.open("MUSIC")
+	check(god.is_open(), "the panel is up, on foot")
+	await _frames(3)
+	var panel: Rect2 = god.panel.get_rect()
+	check(panel.position.x > 0.0 and panel.size.x > 100.0, "the panel stands at the right")
+	check(not box.plate().intersects(panel), "the box keeps clear of it")
+	check(box.plate().end.x <= panel.position.x, "to the left of it")
+	eq(box.right_edge, panel.position.x, "it is told where the panel begins")
+	check(_plate_in_picture(box), "all of it in the picture")
+	near(box.plate().size.x, alone.size.x, 0.5, "as wide as it was")
+	# F3, with the panel up.
+	_key(KEY_F3)
+	await _frames(2)
+	check(not _guides.is_following(), "F3 puts the sidekick away with the panel up")
+	check(god.is_open(), "and the panel stays")
+	_key(KEY_F3)
+	await _frames(3)
+	check(_guides.is_following(), "F3 again: back")
+	# F2 reads on.
+	check(await _briefed("play"), "F2 reads on past the hello, with the panel up")
+	# The taller box, with the list, keeps clear too; and F4 works.
+	while _guides.follower.current >= 0:
+		_guides.follower.skip()
+	check(await _listed(), "the list")
+	await _frames(2)
+	eq(box.listed().size(), 8, "all eight on foot")
+	check(not box.plate().intersects(panel), "the list keeps clear of the panel")
+	check(_plate_in_picture(box), "in the picture")
+	_key(KEY_F4)
+	check(await _said("put_back"), "F4 with the panel up: the loop back as built")
+	god.close()
+	await _frames(3)
+	eq(box.right_edge, INF, "the panel shut: the whole width is the box's again")
+	near(box.plate().get_center().x, box.size.x / 2.0, 0.5, "and it is back in the middle")
+
+
+func test_the_god_mode_panel_has_the_guides_entries() -> void:
+	await _start()
+	var god: GodMode = _main.god
+	for id: StringName in [&"guide.recipe", &"guide.away", &"guide.skip", &"guide.back"]:
+		check(god.book.find(id) != null, "%s is in the panel" % id)
+	eq(god.book.find(&"guide.recipe").page, "MUSIC", "on the MUSIC page")
+	eq(god.value(&"guide.recipe"), 0, "no recipe followed")
+	check(not god.book.find(&"guide.skip").blocked().is_empty(), "no step to skip")
+	check(not god.book.find(&"guide.away").blocked().is_empty(), "no sidekick to put away")
+	# A recipe by name: the first of the library is the house loop.
+	check(god.set_value(&"guide.recipe", 1), "the house loop chosen in the panel")
+	check(_guides.is_following(), "is followed")
+	eq(_guides.guide.id, "house-loop", "that one")
+	eq(god.value(&"guide.recipe"), 1, "and the panel says so")
+	check(god.set_value(&"guide.recipe", 2), "the other")
+	eq(_guides.guide.id, "boom-bap-beat", "boom bap")
+	check(not god.book.find(&"guide.back").blocked().is_empty(), "its beat is not built yet")
+	check(god.press(&"guide.skip"), "the step skipped from the panel")
+	eq(_guides.follower.current, 1, "the next one is on the table")
+	while _guides.follower.current >= 0:
+		god.press(&"guide.skip")
+	check(_guides.follower.yours, "all of them skipped: the turn")
+	check(not god.press(&"guide.skip"), "and no step left to skip")
+	# (In the studio: its song rests while the player is out in the hall, and
+	# a putting back lands only once it is heard again.)
+	await _go(_studio.drums)
+	_music.set_param("swing", 0.4)
+	check(await _tried("swing"), "something tried")
+	check(god.press(&"guide.back"), "back as built, from the panel")
+	check(
+		await _wait_for(func() -> bool: return _music.song.swing == 0.0), "the swing is the beat's"
+	)
+	check(god.press(&"guide.away"), "the sidekick put away from the panel")
+	check(not _guides.is_following(), "away")
+	eq(god.value(&"guide.recipe"), 0, "and the panel says none")
+	check(god.press(&"guide.away"), "and brought back")
+	check(_guides.is_following() and _guides.follower.yours, "where it was")
+	check(god.set_value(&"guide.recipe", 0), "none chosen")
+	check(not _guides.is_following(), "puts it away too")
+	# "All as it was" leaves the recipe alone.
+	god.set_value(&"guide.recipe", 1)
+	god.all_as_it_was()
+	check(_guides.is_following(), "all as it was: the recipe is still followed")
 
 
 func test_a_silent_party_takes_the_studios_tempo_while_a_recipe_is_followed() -> void:
