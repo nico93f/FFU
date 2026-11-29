@@ -115,36 +115,39 @@ func _init(keyboard: SynthKeyboard) -> void:
 # --- for the synthesizer ---
 
 
-## Once a frame while it is open: a song loaded or another section shown
-## forgets what was chosen; a loop made shorter lets go of the notes past it.
+## Once a frame while it is open: another section shown forgets what was
+## chosen (and a drag going on); another song, the undo history too.
 func update() -> void:
 	var song: Song = _keyboard.music.song
 	if song != _song or song.section != _section:
+		if song != _song:
+			edits.forget()
+		elif gesture != Gesture.NONE:
+			edits.end()
 		_song = song
 		_section = song.section
 		picks.forget()
-		if gesture != Gesture.NONE:
-			edits.end()
 		gesture = Gesture.NONE
 	low = RollLayout.fit_low(low)
 
 
-## Opened: the pitches scrolled to the track's notes (or to where the A of
-## the computer keyboard plays on the synthesizer's keys), and nothing
-## chosen.
+## Opened: the pitches scrolled to the track's notes, or for an empty track
+## two octaves up from where the A of the computer keyboard plays on the
+## synthesizer's keys (its home register: C3 to C5 on the keys track); and
+## nothing chosen.
 func opened() -> void:
 	open = true
 	gesture = Gesture.NONE
 	var notes: Array[Note] = edits.notes()
-	var middle: int = _keyboard.base + SynthKeyboard.TYPING_FROM
-	if not notes.is_empty():
-		var lowest: int = Note.MAX_PITCH
-		var highest: int = 0
-		for note: Note in notes:
-			lowest = mini(lowest, note.pitch)
-			highest = maxi(highest, note.pitch)
-		middle = (lowest + highest + 1) / 2
-	low = RollLayout.fit_low(middle - RollLayout.ROWS / 2)
+	if notes.is_empty():
+		low = RollLayout.fit_low(_keyboard.base + SynthKeyboard.TYPING_FROM)
+		return
+	var lowest: int = Note.MAX_PITCH
+	var highest: int = 0
+	for note: Note in notes:
+		lowest = mini(lowest, note.pitch)
+		highest = maxi(highest, note.pitch)
+	low = RollLayout.fit_low((lowest + highest + 1) / 2 - RollLayout.ROWS / 2)
 
 
 func closed() -> void:
@@ -622,8 +625,10 @@ func _paint(at: Vector2) -> void:
 	var from: int = to if _lane_at == Vector2.INF else floori(RollLayout.step_at(_lane_at.x, loop))
 	var from_y: float = at.y if _lane_at == Vector2.INF else _lane_at.y
 	_lane_at = at
-	var places: Array[Vector2i] = []
-	var heights: Array[int] = []
+	# The places of each velocity: one change for each (the whole drag is
+	# one edit).
+	var by_velocity: Dictionary[int, Array] = {}
+	var last: int = -1
 	var count: int = absi(to - from)
 	for index: int in count + 1:
 		var column: int = from + index * signi(to - from)
@@ -632,14 +637,16 @@ func _paint(at: Vector2) -> void:
 		var share: float = 1.0 if count == 0 else index / float(count)
 		var velocity: int = RollLayout.velocity_at(lerpf(from_y, at.y, share))
 		for place: Vector2i in _column(column):
-			places.append(place)
-			heights.append(velocity)
-	if places.is_empty():
-		return
-	# One velocity a step: the whole drag is one edit.
-	for index: int in places.size():
-		edits.set_velocity([places[index]], heights[index])
-	edits.say("VELOCITY %d" % heights[heights.size() - 1])
+			if not by_velocity.has(velocity):
+				by_velocity[velocity] = []
+			by_velocity[velocity].append(place)
+			last = velocity
+	for velocity: int in by_velocity:
+		var places: Array[Vector2i] = []
+		places.assign(by_velocity[velocity])
+		edits.set_velocity(places, velocity)
+	if last >= 0:
+		edits.say("VELOCITY %d" % last)
 
 
 ## The notes that start on a step of the loop (a chord's, together).

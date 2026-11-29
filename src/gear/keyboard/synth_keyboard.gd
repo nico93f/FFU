@@ -63,12 +63,14 @@ const SCREEN_ID: String = "screen"
 const ROLL_POINTS: Array[String] = ["cell", "end", "vel", "pitch", "ruler"]
 ## How far the camera is from the piano roll's screen, in metres; how far
 ## above its middle it looks (so that the screen sits a little low in the
-## picture, clear of the line of hints); and where the hands wait, out of
-## the picture below it (either side of its middle, at the height of the
-## keys, towards the player), to reach up to it.
+## picture, clear of the line of hints); where the hands wait, just out of
+## the picture either side of it (out from its middle, down, and towards
+## the player), so that an arm reaches in from the side; and how far behind
+## them, towards the player, the shoulders are.
 const ROLL_DISTANCE: float = 0.98
 const ROLL_LOOK_UP: float = 0.035
-const ROLL_HANDS: Vector3 = Vector3(0.9, 0.12, 0.3)
+const ROLL_HANDS: Vector3 = Vector3(1.0, -0.1, 0.24)
+const ROLL_SHOULDERS: float = 0.3
 ## Semitones from the lowest key to the one the A of the computer keyboard
 ## plays: the computer keyboard is the middle octave.
 const TYPING_FROM: int = 12
@@ -136,10 +138,12 @@ var _keys_view: View
 var _roll_view: View
 var _keys_hands: GearHands
 var _roll_hands: GearHands
-## Where the pointer last was on the game's screen, and whether Alt was
-## down; whether the press being made is a double click.
+## Where the pointer last was on the game's screen, and whether Alt is
+## down (as its own key left it, or as a mouse event says); whether the
+## press being made is a double click.
 var _mouse_at: Vector2 = Vector2.INF
 var _alt: bool = false
+var _alt_key: bool = false
 var _double: bool = false
 
 
@@ -245,13 +249,13 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var mouse: InputEventMouse = event as InputEventMouse
-	if focused and mouse != null:
-		_mouse_at = mouse.position
-		_alt = mouse.alt_pressed
 	var key: InputEventKey = event as InputEventKey
 	if key != null and key.physical_keycode == KEY_ALT:
-		_alt = key.pressed
-	if focused and roll.open and _right_button(event):
+		_alt_key = key.pressed
+	if focused and mouse != null:
+		_mouse_at = mouse.position
+	_alt = _alt_key or (mouse != null and mouse.alt_pressed)
+	if focused and roll.open and not looking_at_room and _right_button(event):
 		get_viewport().set_input_as_handled()
 		return
 	super(event)
@@ -368,15 +372,22 @@ func show_roll(on: bool) -> void:
 	release()
 	_hover(null)
 	close_view = _roll_view if on else _keys_view
-	var other: GearHands = _roll_hands if on else _keys_hands
-	if other != hands:
-		hands.lift_all()
-		hands.visible = false
-		hands.set_process(false)
-		hands = other
-		hands.visible = focused
-		hands.set_process(true)
 	show_room(false)
+
+
+## The view of the room, or back; the hands go with the view: either side of
+## the piano roll's screen while it is looked at, at the keys otherwise.
+func show_room(on: bool) -> void:
+	super(on)
+	var other: GearHands = _roll_hands if roll.open and not on else _keys_hands
+	if other == hands:
+		return
+	hands.lift_all()
+	hands.visible = false
+	hands.set_process(false)
+	hands = other
+	hands.visible = focused
+	hands.set_process(true)
 
 
 ## Where a part is on the screen, as for any instrument; and on the piano
@@ -531,6 +542,7 @@ func _focus_changed() -> void:
 		writer.pager.sets_length = false
 		show_roll(false)
 		_mouse_at = Vector2.INF
+		_alt_key = false
 		roll.pointer = Vector2.INF
 
 
@@ -693,6 +705,8 @@ func _build_roll() -> void:
 	roll_face = RollScreen.new(self)
 	stand = RollStand.new(roll_face)
 	add_child(stand)
+	if not title.is_empty():
+		stand.name_back(title, music.song.tracks[track].color.lerp(Color.WHITE, 0.25))
 	var size: Vector2 = RollStand.SIZE
 	var pixels: Vector2 = Vector2(RollLayout.PIXELS)
 	var spots: Dictionary[String, Rect2] = RollLayout.spots()
@@ -706,10 +720,8 @@ func _build_roll() -> void:
 	_keys_view = close_view
 	var lifted: Vector3 = middle + Vector3.UP * ROLL_LOOK_UP
 	_roll_view = View.new(lifted + facing * ROLL_DISTANCE, lifted - facing * 0.02, 50.0, 1.0)
-	var beside: Vector3 = Vector3(
-		ROLL_HANDS.x, KeyboardBody.TOP + ROLL_HANDS.y, middle.z + ROLL_HANDS.z
-	)
-	_roll_hands = GearHands.new(beside * Vector3(-1.0, 1.0, 1.0), beside, 0.0)
+	var beside: Vector3 = middle + ROLL_HANDS
+	_roll_hands = GearHands.new(beside * Vector3(-1.0, 1.0, 1.0), beside, ROLL_SHOULDERS)
 
 
 ## Whether a part is on the piano roll's screen.

@@ -25,8 +25,9 @@ const WARNING: Rect2 = Rect2(180.0, 60.0, WIDTH - 360.0, 108.0)
 ## What a click opens the piano roll from (iteration 15, package C): all
 ## but the knobs' places.
 const OPENS_ROLL: Rect2 = Rect2(0.0, 0.0, WIDTH, 214.0)
-## Where it says so, in the notes' top right corner.
-const ROLL_HINT: Rect2 = Rect2(WIDTH - 300.0, 74.0, 288.0, 20.0)
+## Where it says so, on the section's line, between the track and the keys'
+## range.
+const ROLL_HINT: Rect2 = Rect2(470.0, 46.0, 216.0, 20.0)
 const BIG: int = 26
 const MEDIUM: int = 21
 const SMALL: int = 17

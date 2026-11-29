@@ -88,6 +88,7 @@ const GAP: float = 8.0
 const GROUP_GAP: float = 26.0
 
 static var _buttons: Dictionary[String, Rect2] = {}
+static var _spots: Dictionary[String, Rect2] = {}
 
 
 ## Every button's rectangle by its id, and the place between - and + where
@@ -114,13 +115,13 @@ static func buttons() -> Dictionary[String, Rect2]:
 ## Every part pressed on the screen, by id: the notes, the lane, the
 ## keyboard, the ruler, the strip and the buttons.
 static func spots() -> Dictionary[String, Rect2]:
-	var found: Dictionary[String, Rect2] = {
-		NOTES_ID: NOTES, LANE_ID: LANE, PIANO_ID: PIANO, RULER_ID: RULER, SCROLL_ID: SCROLL
-	}
+	if not _spots.is_empty():
+		return _spots
+	_spots = {NOTES_ID: NOTES, LANE_ID: LANE, PIANO_ID: PIANO, RULER_ID: RULER, SCROLL_ID: SCROLL}
 	for id: String in buttons():
 		if id != LOOP_SAYS_ID:
-			found[id] = buttons()[id]
-	return found
+			_spots[id] = buttons()[id]
+	return _spots
 
 
 # --- time, across ---

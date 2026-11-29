@@ -32,8 +32,10 @@ const SINK_TIME: float = 0.22
 ## and how deep its back is.
 const MAST: Vector3 = Vector3(0.1, 0.6, 0.05)
 const BACK_DEPTH: float = 0.04
-## The strip of light along its top edge, in the track's colour.
+## The strip of light along its top edge, in the track's colour, and how
+## tall the synthesizer's name is across its back.
 const STRIP: Vector3 = Vector3(1.46, 0.012, 0.016)
+const NAME_LETTERS: float = 0.12
 
 ## 0 down, 1 up, and on its way between.
 var rise: float = 0.0
@@ -120,6 +122,17 @@ func is_up() -> bool:
 ## Its strip of light in a colour, as bright as `energy`.
 func light(color: Color, energy: float) -> void:
 	GearLook.light(_strip, color, energy)
+
+
+## The synthesizer's name in big letters across its back, for the room and
+## the party through the window while it is up.
+func name_back(title: String, ink: Color) -> void:
+	var name: Label3D = GearLook.print_on(title, NAME_LETTERS, ink)
+	# The back faces -Y in the head's space; the letters read upright there.
+	name.rotation = Vector3(PI / 2.0, PI, 0.0)
+	name.double_sided = false
+	name.position = Vector3(0.0, -GearScreen.THICKNESS - BACK_DEPTH - 0.002, -SIZE.y * 0.62)
+	head.add_child(name)
 
 
 ## Where a point of the game's screen falls on the picture, in its pixels,

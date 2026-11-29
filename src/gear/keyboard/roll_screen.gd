@@ -10,8 +10,9 @@ extends Control
 ## notes in the track's colour, brighter the harder they are hit, named
 ## when there is room, white-edged when selected; what is off the rows
 ## shown marked at their edges and along the strip at the right; the
-## velocities under them; the playhead; and a line that says what a press
-## would do, or what was just done.
+## velocities under them. Over it, drawn by itself, what moves
+## (`RollOverlay`): the playhead, the pointer's marks, and a line that says
+## what a press would do, or what was just done.
 
 const BACK: Color = Color(0.02, 0.024, 0.04)
 const FIELD: Color = Color(0.045, 0.05, 0.075)
@@ -30,19 +31,83 @@ const MEDIUM: int = 20
 const SMALL: int = 15
 const TINY: int = 12
 
+## How long drawing the picture took, in millionths of a second: smoothed
+## over the frames it was drawn in, and all told; and how many times it was
+## drawn. For whoever measures what the roll costs (`dev/chords.gd`).
+var cost_usec: float = 0.0
+var spent_usec: int = 0
+var draws: int = 0
+## What moves, drawn over it.
+var over: RollOverlay
+
 var _keyboard: SynthKeyboard
 var _roll: PianoRoll
+## What the picture showed when it was last drawn (`_state`).
+var _drawn_for: int = 0
 
 
 func _init(keyboard: SynthKeyboard) -> void:
 	_keyboard = keyboard
+	# What moves (the playhead, the pointer's marks, what it says) is drawn
+	# over this, by itself.
+	over = RollOverlay.new(keyboard)
+	over.size = Vector2(RollLayout.PIXELS)
+	add_child(over)
 
 
+## Drawn again only when something it shows has changed: an edit, what is
+## chosen, the rows shown, a button pointed at (drawing it all costs a
+## couple of milliseconds; what moves every step or with the pointer is
+## `RollOverlay`'s).
 func _process(_delta: float) -> void:
-	queue_redraw()
+	var now: int = _state()
+	if now != _drawn_for:
+		_drawn_for = now
+		queue_redraw()
+
+
+func _state() -> int:
+	var roll: PianoRoll = _keyboard.roll
+	var music: SongPlayer = _keyboard.music
+	var picks: RollPicks = roll.picks
+	var hovered: GearPart = _keyboard.hovered
+	var ruler_bar: int = -1
+	if hovered != null and hovered.id == RollLayout.RULER_ID and roll.pointer != Vector2.INF:
+		ruler_bar = RollLayout.bar_at(roll.pointer.x, roll.steps())
+	return hash(
+		[
+			music.revision,
+			music.song.get_instance_id(),
+			music.song.section,
+			roll.low,
+			roll.grid,
+			roll.keyed,
+			ruler_bar,
+			picks.selected.keys(),
+			picks.bars,
+			picks.paste_at,
+			PianoRoll.hears,
+			RollClipboard.says(),
+			roll.edits.can_undo(),
+			roll.edits.can_redo(),
+			hovered.id if hovered != null else "",
+			_keyboard.held_parts(),
+			_keyboard.is_wiping(),
+			_keyboard.writer.step,
+		]
+	)
 
 
 func _draw() -> void:
+	var started: int = Time.get_ticks_usec()
+	_draw_all()
+	var took: int = Time.get_ticks_usec() - started
+	cost_usec = lerpf(cost_usec, took, 0.1)
+	spent_usec += took
+	draws += 1
+
+
+func _draw_all() -> void:
 	_roll = _keyboard.roll
 	var music: SongPlayer = _keyboard.music
 	var mine: Track = music.song.tracks[_keyboard.track]
@@ -80,20 +145,7 @@ func _draw_header(mine: Track) -> void:
 	_left(
 		Rect2(line.position.x + 680.0, line.position.y, 220.0, line.size.y), key, MEDIUM, Gear.TEXT
 	)
-	# What a press would do here, or what was just done.
-	var says: Rect2 = Rect2(line.position.x + 900.0, line.position.y, 500.0, line.size.y)
-	Gear.fill(self, says, Color(1.0, 1.0, 1.0, 0.05), 6)
-	Gear.text(self, says.grow(-8.0), _roll.says(), MEDIUM, Gear.ACCENT)
-	var pager: BarPager = _keyboard.writer.pager
-	var bar: String = "BAR %d/%d" % [pager.playing_bar() + 1, pager.bars()]
-	var at: Rect2 = Rect2(line.end.x - 170.0, line.position.y, 130.0, line.size.y)
-	Gear.text(self, at, bar if _keyboard.music.playing else "%d BARS" % pager.bars(), MEDIUM)
-	var light: Color = Gear.RING
-	if _keyboard.is_recording():
-		light = Gear.RECORD
-	elif _keyboard.music.playing:
-		light = Color(Gear.GO, 1.0 - 0.6 * _keyboard.music.beat_phase)
-	draw_circle(Vector2(line.end.x - 18.0, line.get_center().y), 9.0, light)
+	# What it says, where the loop is and its light: `RollOverlay`.
 
 
 func _draw_tools(mine: Track) -> void:
@@ -222,18 +274,9 @@ func _draw_ruler(mine: Track) -> void:
 				[Vector2(x, top + 14.0), Vector2(x - 8.0, top), Vector2(x + 8.0, top)]
 			)
 			draw_colored_polygon(mark, Gear.WARN)
-			var words: String = "PASTE" if paste < bars else "PASTE: BAR %d" % (paste + 1)
-			_left(Rect2(x + 10.0, top, 140.0, 14.0), words, TINY, Gear.WARN)
-	if _keyboard.music.playing:
-		var head: float = RollLayout.x_of(_keyboard.writer.pager.step() + 0.5, steps)
-		var tip: PackedVector2Array = PackedVector2Array(
-			[
-				Vector2(head, ruler.position.y + numbers),
-				Vector2(head - 7.0, ruler.position.y + 4.0),
-				Vector2(head + 7.0, ruler.position.y + 4.0)
-			]
-		)
-		draw_colored_polygon(tip, Color.WHITE)
+			var words: String = "PASTE HERE" if paste < bars else "PASTE: BAR %d" % (paste + 1)
+			var after: float = 34.0 if paste < bars else -150.0
+			_left(Rect2(x + after, top + 2.0, 140.0, 16.0), words, TINY, Gear.WARN)
 	Gear.text(
 		self,
 		Rect2(RollLayout.PIANO.position.x, ruler.position.y, RollLayout.PIANO.size.x, numbers),
@@ -308,12 +351,8 @@ func _draw_notes(mine: Track) -> void:
 	var notes: Rect2 = RollLayout.NOTES
 	var steps: int = _roll.steps()
 	var low: int = _roll.low
-	var playing: int = _keyboard.writer.pager.step() if _keyboard.music.playing else -1
 	var above: Dictionary[int, bool] = {}
 	var below: Dictionary[int, bool] = {}
-	var hovered: Note = null
-	if _roll.gesture == PianoRoll.Gesture.NONE and _keyboard.part(RollLayout.NOTES_ID).hovered:
-		hovered = _roll.note_under(_roll.pointer)
 	for note: Note in _roll.edits.notes():
 		var rect: Rect2 = RollLayout.note_rect(note, steps, low)
 		if not rect.has_area():
@@ -328,8 +367,6 @@ func _draw_notes(mine: Track) -> void:
 		var fill: Color = mine.color.lerp(Color.WHITE, 0.12) * strength
 		if picked:
 			fill = mine.color.lerp(Color.WHITE, 0.6)
-		if playing >= 0 and note.covers(playing, steps):
-			fill = fill.lerp(Color.WHITE, 0.4)
 		fill.a = 1.0 if note.chance >= Note.MAX_CHANCE else 0.6
 		draw_rect(rect, fill)
 		draw_rect(rect, Color(0.0, 0.0, 0.0, 0.55), false, 1.0)
@@ -340,45 +377,12 @@ func _draw_notes(mine: Track) -> void:
 				rect.position + Vector2(4.0, 0.0), rect.size - Vector2(8.0, 0.0)
 			)
 			_left(named, _roll.name_of(note.pitch), TINY + 1, Color(0.04, 0.03, 0.08, 0.85))
-		if note == hovered and RollLayout.on_end(rect, _roll.pointer):
-			var handle: float = RollLayout.end_width(rect)
-			draw_rect(
-				Rect2(rect.end.x - handle, rect.position.y, handle, rect.size.y),
-				Color(1.0, 1.0, 1.0, 0.75)
-			)
-		elif note == hovered:
-			draw_rect(rect.grow(1.0), Color(1.0, 1.0, 1.0, 0.5), false, 1.0)
-	_draw_ghost(mine, hovered)
 	# Notes off the rows shown: marks on the edge they are beyond.
 	for step: int in above:
 		_edge_mark(RollLayout.x_of(step, steps), notes.position.y, 1.0, mine.color)
 	for step: int in below:
 		_edge_mark(RollLayout.x_of(step, steps), notes.end.y, -1.0, mine.color)
-	if _roll.gesture == PianoRoll.Gesture.BOX:
-		draw_rect(_roll.box, Color(1.0, 1.0, 1.0, 0.08))
-		draw_rect(_roll.box, Color(1.0, 1.0, 1.0, 0.7), false, 1.0)
-	if playing >= 0:
-		var head: float = RollLayout.x_of(playing + 0.5, steps)
-		draw_line(Vector2(head, notes.position.y), Vector2(head, notes.end.y), Color.WHITE, 2.0)
 	draw_rect(notes, Color(mine.color, 0.3), false, 1.0)
-
-
-## Where a click on empty space would draw a note: its outline.
-func _draw_ghost(mine: Track, hovered: Note) -> void:
-	var at: Vector2 = _roll.pointer
-	if hovered != null or _roll.gesture != PianoRoll.Gesture.NONE:
-		return
-	if not _keyboard.part(RollLayout.NOTES_ID).hovered or not RollLayout.NOTES.has_point(at):
-		return
-	var steps: int = _roll.steps()
-	var size: int = PianoRoll.GRIDS[_roll.grid]
-	var step: int = floori(RollLayout.step_at(at.x, steps) / size) * size
-	var pitch: int = RollLayout.pitch_at(at.y, _roll.low)
-	var ghost: Note = Note.new(step, pitch, Note.DEFAULT_VELOCITY, mini(size, steps - step))
-	var rect: Rect2 = RollLayout.note_rect(ghost, steps, _roll.low)
-	if rect.has_area():
-		draw_rect(rect, Color(mine.color, 0.18))
-		draw_rect(rect, Color(mine.color, 0.8), false, 1.0)
 
 
 func _edge_mark(x: float, y: float, up: float, color: Color) -> void:
@@ -472,23 +476,8 @@ func _draw_lane(mine: Track) -> void:
 		var color: Color = Color.WHITE if picked else mine.color
 		draw_line(Vector2(x, foot), Vector2(x, y), color, 2.0)
 		draw_circle(Vector2(x, y), 4.0, color)
-	if _roll.gesture == PianoRoll.Gesture.LANE or _keyboard.part(RollLayout.LANE_ID).hovered:
-		var at: Vector2 = _roll.pointer
-		if lane.has_point(at):
-			draw_line(
-				Vector2(lane.position.x, at.y), Vector2(lane.end.x, at.y), Color(HINT, 0.4), 1.0
-			)
 	var label: Rect2 = RollLayout.LANE_LABEL
 	Gear.text(self, Rect2(label.position, Vector2(label.size.x, 30.0)), "VELOCITY", SMALL, DIM)
-	if _roll.pointer != Vector2.INF and lane.has_point(_roll.pointer):
-		var under: String = "%d" % RollLayout.velocity_at(_roll.pointer.y)
-		Gear.text(
-			self,
-			Rect2(label.position + Vector2(0.0, 34.0), Vector2(label.size.x, 30.0)),
-			under,
-			MEDIUM,
-			HINT
-		)
 	draw_rect(lane, Color(mine.color, 0.3), false, 1.0)
 
 

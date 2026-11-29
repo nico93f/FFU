@@ -214,6 +214,35 @@ func test_a_box_selects_and_the_keys_move_copy_and_undo() -> void:
 	_finish()
 
 
+func test_a_finger_reaches_where_the_pointer_presses_and_alt_leaves_the_grid() -> void:
+	await _start()
+	await _open(-1)
+	var track: Track = _music.song.tracks[_keys]
+	eq(_roll.low, _synth.base + SynthKeyboard.TYPING_FROM, "an empty track opens on its home rows")
+	_roll.low = LOW
+	# A finger goes where the pointer presses on the big screen.
+	_press("cell:10:66")
+	var spot: GearPart = _synth.part(RollLayout.NOTES_ID)
+	var landed: Callable = func() -> bool:
+		var tip: Vector3 = _synth.hands.tip_on(spot)
+		var aimed: Vector3 = _synth.stand.point_at(_roll.point("cell:10:66"))
+		return tip != Vector3.INF and tip.distance_to(aimed) < 0.03
+	check(await _until(landed), "a finger lands where the pointer pressed")
+	_release("cell:10:66")
+	# GRID 1/4: a note four steps long; dragged with Alt held, a step at a time.
+	_click(RollLayout.SNAP_ID)
+	_click(RollLayout.SNAP_ID)
+	_click("cell:4:60")
+	eq(track.note_at(4, 60).length, 4, "GRID 1/4 draws a note a beat long")
+	_drag("cell:4:60", "cell:5:60")
+	check(track.has_note(4, 60), "dragged a step: it stays on the grid's beat")
+	_key(KEY_ALT, true)
+	_drag("cell:4:60", "cell:5:60")
+	_key(KEY_ALT, false)
+	check(track.has_note(5, 60) and not track.has_note(4, 60), "with Alt: a single step")
+	_finish()
+
+
 func test_the_lane_sets_velocities_and_the_little_keyboard_sounds_and_selects() -> void:
 	await _start()
 	await _open()
@@ -407,14 +436,15 @@ func _sit(gear: Instrument) -> void:
 
 
 ## At a synthesizer (SYNTH 2 unless told), its piano roll open with N, up
-## at once, showing the pitches from `low` up.
+## at once, showing the pitches from `low` up (-1: as it opens).
 func _open(low: int = LOW, synth: SynthKeyboard = null) -> void:
 	_synth = synth if synth != null else _studio.synth_2
 	if _main.focused != _synth:
 		await _sit(_synth)
 	_key(KEY_N)
 	_roll = _synth.roll
-	_roll.low = low
+	if low >= 0:
+		_roll.low = low
 	_synth.stand.settle()
 	_main.rig.snap()
 	await _frames(3)

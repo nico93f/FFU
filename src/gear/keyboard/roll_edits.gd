@@ -244,6 +244,13 @@ func set_velocity(places: Array[Vector2i], velocity: int) -> void:
 # --- undo ---
 
 
+## Another song: nothing to take back, and no edit going on.
+func forget() -> void:
+	_undo.clear()
+	_redo.clear()
+	_held = null
+
+
 func can_undo() -> bool:
 	return _latest(_undo) >= 0
 

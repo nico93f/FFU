@@ -18,7 +18,7 @@ The user: "the easy machines are just an interface to override whatever is in th
 ## The real instruments
 
 - **The drum machine.** Eight drums, steps, velocities, the kit and every voice's knobs. "Something that any player can pick up."
-- **The synthesizer** (today's keyboard, grown). No fixed role: its sound makes it a bass, keys, a pad, a lead, a trumpet. Presets by family, quick to browse; every knob, on pages that read like a synth; a piano roll; the keys and step pads. One synthesizer is one track; as many as the studio holds.
+- **The synthesizer** (today's keyboard, grown). No fixed role: its sound makes it a bass, keys, a pad, a lead, a trumpet. Presets by family, quick to browse; every knob, on pages that read like a synth; a piano roll (since iteration 15's package C: a touchscreen that rises out of it, worked as Ableton's is); the keys and step pads. One synthesizer is one track; as many as the studio holds.
 - **The Tank** (designed on paper, `auditions/2026-11-27-instruments/`): the deep synth where a sound is made. Serum, beside the synthesizer's piano roll.
 
 "Just with that they can make hundreds of songs."
