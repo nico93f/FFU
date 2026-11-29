@@ -41,6 +41,19 @@ What they have asked to keep:
 
 And one thing that follows from how the work is done: they judge by playing, while you and the agents cannot hear and see only still frames. Say what nobody has heard, played or seen in motion.
 
+## Two ways of working: away and at the desk
+
+The user asked for both (2026-11-28), and which one a session is in is theirs to say; ask at the start if it is not clear. Without a word from them it is the unattended way.
+
+- **Away (unattended).** The rest of this skill: specs, briefed agents in worktrees, tests through the real game, screenshots and clips read by the agent, docs, the full check, a merge, the safe play copy. "I know the agents are working hard and safe. That's awesome." The work comes before tokens here: spend what the feature needs.
+- **At the desk (fast).** The user is playing and wants to iterate on taste in minutes: "I would love to ask it and get something to try really fast, and I can iterate on the taste really fast, even if it's buggy or whatever, and once it works like I want it, I can even do some quick manual test ... I want to have fun while working on the project, not asking something and waiting 40 minutes because the agent take a screenshot and play test it and makes videos." So:
+  - Small things (a dance move, a number, a colour, a variation of something that exists) you change yourself, directly, with no agent and no brief. A bigger first pass goes to one agent with a short brief that says: the roughest thing that can be tried, no tests, no screenshots, no clips, no docs, stop and hand back.
+  - Before saying "try it", only make sure the game still loads (formatting and loading the scripts, not the test suite). The user is the test.
+  - The work happens on a branch of its own in a checkout the user plays from directly, so that `main` and the safe play copy stay sound. Tell them exactly what to run and which keys.
+  - Their reaction goes straight back into the next change. No spec is written first; note their words in `docs/vision.md` as you go.
+  - When they say it is how they want it: a hardening pass (tests, the full check, docs, measuring, merge) as unattended work, by an agent, while they move on to the next idea. Nothing from the desk reaches `main` without it.
+  - It fits tweaks and small features. Say so when something asked for at the desk is really a foundation (a kit, an engine feature): offer a rough fake to play with now and the real thing unattended.
+
 ## From their words to a spec
 
 An iteration is one file, `docs/specs/NN-name.md`: the goal, what the user said (quoted, because their wording carries the taste), rules, and packages as checklists. A package is what one agent can build and verify alone. Agents add an "As built by package X" section; that section is the documentation the next agent reads.
