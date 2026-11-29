@@ -105,6 +105,15 @@ func test_a_found_cartridge_changed_in_the_studio_is_saved_as_the_player_s_own()
 	var music: SongPlayer = _studio.music
 	var keyboard: SynthKeyboard = _studio.keyboard
 	var keys: int = music.song.track_index(&"keys")
+	# In the studio, where its song can be heard. Out in the hall, where the
+	# player comes in, the studio's engine rests once it has been out of
+	# hearing for 0.4 s of game time, which one long frame is as the game boots
+	# on a busy machine; a cartridge on its way into an engine that rests
+	# lands only when the player comes in.
+	_player.stand(IN_HERE)
+	var in_hearing: Callable = func() -> bool:
+		return not music.unheard and _studio.sound.studio_share > 0.5
+	check(await _until(in_hearing), "in the studio its song can be heard")
 	var found: Cartridge = null
 	for cartridge: Cartridge in Cartridge.found():
 		if cartridge.kind == Cartridge.KEYS and cartridge.parts[&"keys"].notes.size() > 0:

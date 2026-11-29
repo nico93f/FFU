@@ -360,7 +360,7 @@ func test_the_sandbox_key_drops_found_cartridges() -> void:
 		func() -> bool:
 			return dropped.all(func(thing: CartridgeThing) -> bool: return thing.sleeping)
 	)
-	check(_main.hud.prompt().contains("C  cartridges"), "the hints say so")
+	eq(_main.god.says(&"cartridges.drop"), "Found cartridges:   [C]", "the panel names the key")
 	# Put everything back: they go.
 	await _tap(Controls.PUT_BACK)
 	await _physics(2)

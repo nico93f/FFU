@@ -47,7 +47,7 @@ Your levels are in `my_levels/`. They are yours: no agent edits them, and no too
 
 9. **Save.** **Ctrl+S**. The scene is saved and its data file written beside it; the Output panel (bottom) says `level: ... written` and lists any warnings.
 
-10. **Walk it.** With your scene open, press **F6** (Run Current Scene, the clapperboard button at the top right). The game starts in your level as it is drawn, saved or not. **F8** stops it. From a terminal the same level is `tools/play.sh --level=my_club`, and it is in the launcher's menu (`tools/launch.py`, the line "Level").
+10. **Walk it.** With your scene open, press **F6** (Run Current Scene, the clapperboard button at the top right). The game starts in your level as it is drawn, saved or not. **F8** stops it. From a terminal the same level is `tools/play.sh --level=my_club`, and it is in the launcher's menu (`tools/launch.py`, the line "Level"). In a game that is already running, the god mode panel goes there too: Tab, the WORLD page, "Level", then LOAD (the saved level; the party's song plays on).
 
 ## The pieces
 

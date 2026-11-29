@@ -193,13 +193,20 @@ func test_lift_off_lifts_everybody_and_everything_and_brings_them_back() -> void
 	var pushes: Array[int] = [0]
 	var count_push: Callable = func(_strength: float) -> void: pushes[0] += 1
 	Liftoff.pushed.connect(count_push)
-	check(_main.hud.prompt().contains("L  lift off"), "the hints name the key")
+	# (In the god mode panel since iteration 12, beside its key.)
+	eq(_main.god.says(&"liftoff"), "Lift off: OFF  [L]", "the panel names the key")
 	await _tap(Controls.LIFT_OFF)
 	check(Liftoff.active, "the key starts the moment")
 	await _until(func() -> bool: return Liftoff.up)
 	check(Liftoff.up, "it lifts off on a kick")
 	near(Gravity.level, 0.0, 0.001, "the world has no weight")
-	check(_main.hud.prompt().contains("come down"), "and the hints say how to end it")
+	check(_main.god.says(&"liftoff").contains("come down ("), "and the panel says how to end it")
+	check(_main.god.says(&"liftoff").contains("bars left)"), "and how long it still lasts")
+	eq(
+		_main.god.says(&"gravity").get_slice("  ", 0),
+		"Gravity: none",
+		"the gravity is the moment's"
+	)
 
 	# Everybody up, and nobody out of the room.
 	var everybody_up: Callable = func() -> bool:
@@ -320,7 +327,7 @@ func test_the_next_song_key_goes_round_the_songs() -> void:
 	_sandbox.songs.shipped_dir = SONGS
 	_sandbox.songs.factory_dir = SONGS.path_join("none")
 	_sandbox.songs.own_dir = SONGS.path_join("none")
-	check(_main.hud.prompt().contains("N  next song"), "the hints name the key")
+	eq(_main.god.says(&"song.next"), "Next song:   [N]", "the panel names the key")
 	var heard: Array[String] = []
 	for press: int in 4:
 		await _tap(Controls.NEXT_SONG)

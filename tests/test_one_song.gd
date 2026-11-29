@@ -80,8 +80,12 @@ func test_one_list_has_the_shipped_the_factory_s_and_the_player_s_songs() -> voi
 func test_n_and_the_list_over_the_game_load_a_song_into_the_party() -> void:
 	await _start()
 	var studio_song: String = _studio.music.song.to_json()
-	check(_main.hud.prompt().contains("N  next song"), "the hints name N")
-	check(_main.hud.prompt().contains("`  pick a song"), "and the key for the list")
+	# The keys are named in the god mode panel since iteration 12, each beside
+	# its entry; the hint line names the panel's key.
+	var hinted: Callable = func() -> bool: return _main.hud.prompt().contains("TAB  god mode")
+	check(await _until(hinted), "the hints name the panel's key")
+	eq(_main.god.says(&"song.next"), "Next song:   [N]", "the panel names N")
+	eq(_main.god.says(&"song.list"), "Pick a song:   [`]", "and the key for the list")
 	await _tap(Controls.NEXT_SONG)
 	eq(Music.song.name, "Song A", "N loads the first song of the list into the party")
 	eq(_studio.music.song.to_json(), studio_song, "and not into the studio, which keeps its own")

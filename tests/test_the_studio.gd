@@ -285,7 +285,12 @@ func test_guests_stay_out() -> void:
 	await _frames(3)
 	check(_sandbox.new_alien() == null, "in the studio no alien is dropped in")
 	eq(crowd.invited(), 0, "nobody came")
-	check(_main.hud.prompt().contains("Y  no aliens in here"), "and the hints say so")
+	# (In the god mode panel since iteration 12, beside the key.)
+	eq(
+		_main.god.says(&"guests.drop"),
+		"Drop a guest in: 0 of 40  [Y]  (no aliens in here)",
+		"and the panel says so"
+	)
 
 
 func test_lift_off_is_the_party_s_the_studio_keeps_its_weight() -> void:
@@ -363,7 +368,9 @@ func test_in_the_studio_the_picture_and_the_keys_are_the_studio_s() -> void:
 	check(_main.deck.held().is_empty(), "Q and the number keys hold nothing in here")
 	near(Music.get_param("fx"), 0.0, 0.001, "the party's glitch stays off")
 	near(_studio.music.get_param("fx"), 0.0, 0.001, "and so does the studio's")
-	check(_main.hud.prompt().contains("not in here"), "and the hints say so")
+	check(_main.god.says(&"fx.glitch").contains("not in here"), "and the panel says so")
+	check(not _main.god.press(&"fx.glitch"), "nor does the panel latch one in here")
+	check(_main.deck.held().is_empty(), "nothing is held")
 	Input.action_release(Controls.FX_ON_FOOT)
 	Input.action_release(Controls.DECK[0])
 	var party: String = Music.song.name

@@ -184,9 +184,12 @@ func test_letting_go_of_the_spin_back_starts_the_song_from_the_top() -> void:
 
 func test_on_foot_the_number_keys_hold_the_effects() -> void:
 	await _start()
-	var hinted: Callable = func() -> bool: return _main.hud.prompt().contains("9 slow")
-	check(await _until(hinted), "the hints name the keys")
-	check(_main.hud.prompt().contains("hold Q  effect"), "and still Q and Z")
+	# The keys are named in the god mode panel since iteration 12, each
+	# beside its effect.
+	eq(_main.god.says(&"fx.slow"), "Slow: OFF  [9]", "the panel names the keys")
+	eq(_main.god.says(&"fx.rewind"), "Rewind: OFF  [-]", "all of them")
+	eq(_main.god.says(&"fx.glitch"), "Glitch: OFF  [5  Q]", "and still Q")
+	eq(_main.god.says(&"fx.filter"), "Filter: OFF  [3  Z]", "and Z")
 	for index: int in Deck.IDS.size():
 		var effect: StringName = Deck.IDS[index]
 		var param: String = Deck.PARAMS[index]
