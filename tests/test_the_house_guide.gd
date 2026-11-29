@@ -177,6 +177,9 @@ func test_the_recipe_can_be_left_and_picked_up_where_it_was() -> void:
 
 
 func _start() -> void:
+	# (The game of the test before is there for a frame more, and its recipe
+	# would still give the party its tempo.)
+	await get_tree().process_frame
 	# The party as the game starts it: silent, and playing.
 	Music.load_song(Song.load_file(SongPlayer.SILENT_SONG))
 	Music.set_playing(true)

@@ -305,6 +305,9 @@ func test_in_another_place_the_shady_club() -> void:
 
 
 func _start(level: Level = null) -> void:
+	# (The game of the test before is there for a frame more, and its recipe
+	# would still give the party its tempo.)
+	await get_tree().process_frame
 	# The party as the game starts it: silent, and playing.
 	Music.load_song(Song.load_file(SongPlayer.SILENT_SONG))
 	Music.set_playing(true)

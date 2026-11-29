@@ -206,7 +206,7 @@ A line about what happened is said first and stays 1.1 s and 0.03 s a letter onc
 
 ### The voice: the box, the marker, the rings
 
-- **The box** (`SidekickBox`, drawn in code in the game's flat look): a round avatar (an empty circle that breathes, swells with every letter it says, sends rings out while it speaks, and shows a tick, a wave or a question mark for the moment), SIDEKICK, the step's number and title, the keys, a mark for every step of the recipe (filled green: done; a hollow amber ring: put aside; a white ring that fills: on the table), then what to do (bright) and why (softer), typed out; and along the bottom edge a line that grows with the step (three kicks of four: three quarters).
+- **The box** (`SidekickBox`, drawn in code in the game's flat look): a round avatar (an empty circle that breathes, swells with every letter it says, sends rings out while it speaks, and shows a tick, a wave or a question mark for the moment), SIDEKICK, the step's number and title ("2/15  FOUR ON THE FLOOR"), the keys (or, while the player is somewhere else, where the step is done: "AT THE DRUM MACHINE", in the marker's colour), a mark for every step of the recipe (filled green: done; a hollow amber ring: put aside; a white ring that fills: on the table), then what to do (bright) and why (softer), typed out; and along the bottom edge a line that grows with the step (three kicks of four: three quarters).
 - **Where it sits** (`SidekickVoice.PLACES`), so that it covers nothing the hands are on: at the bottom on foot; under the hints at the Bop Pot, the Lug, the Chord Bar, the Crank and the keyboard (where the top of the picture is floor, or at the keyboard its screen's header); at the top right at the drum machine, over its cartridge slot and clear of its screen and knobs; and narrow, at the left, at the laptop, whose screen fills the top.
 - **The marker** (`GuideMarker`): a glowing cone and ring bobbing 2 m over the instrument the step is at, gone while the player is at that instrument.
 - **The rings**: on the parts of the step's pointer for the instrument the player is at (`Instrument.point_of(id)`, asked every frame), numbered when they go in order; on a drum machine, on the pads of the bar on show that still lack their hit, so they go out one by one as the kicks go in.
@@ -244,9 +244,17 @@ The studio's song plays on the party's clock, at the party's tempo (iteration 7,
 
 ### What it costs
 
-Measured with `tools/shot.sh --frames 900 res://dev/guide_cost.tscn` (the house recipe open at the drum machine, the loop running, a ring on a pad, and the song changed six times a second), on a machine busy with two other agents: COST_NUMBERS.
+Measured with `tools/shot.sh --frames 900 res://dev/guide_cost.tscn` (the house recipe open at the drum machine, the loop running, a ring on a pad, and the song changed six times a second), on a machine shared with two other agents (load about 7):
 
-The song is read only when it has changed (`SongPlayer.revision`); a frame in which nothing changed compares three values.
+| What | A frame |
+|---|---|
+| Following and talking (`Guides._process`: the follower's look, the conversation, the tempo), with the song read six times a second | 0.06 ms |
+| Finding where to point (`SidekickVoice`: the marker, the rings' places through the camera) | 0.04 ms |
+| Drawing the box and the rings (the script's side; every other frame while it only breathes) | 0.19 ms |
+| **All of it** | **about 0.3 ms** |
+| Reading the song once (every reading of it and all fifteen steps' facts) | 0.32 ms, only in a frame in which the song changed; the dearest frame of following seen was 0.67 ms |
+
+The song is read only when it has changed (`SongPlayer.revision`); a frame in which nothing changed compares three values. Most of the cost is the box drawing itself (rounded plates and smooth arcs, drawn anew): if it ever matters, it can be drawn into a texture and only the avatar redrawn. With no recipe open its nodes' `_process` return at once. Under a load of 35 the same run gave about 0.5 ms.
 
 ### Decisions the user might overturn
 
