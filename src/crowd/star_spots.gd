@@ -39,48 +39,50 @@ extends Node
 signal crowned(alien: Alien, spot: int)
 signal dethroned(alien: Alien, spot: int)
 
+# gdlint: disable=class-variable-name
 ## A guest the player has let go of is watched for this long (seconds) for
 ## a spot to come down on.
-const WATCH_FOR: float = 3.0
+static var WATCH_FOR: float = 3.0
 ## As it leaves the hands: a path that would come down within this many
 ## metres of a spot's top's edge is aimed at its middle instead, if that asks
 ## no more than `ASSIST_SPEED` metres a second of change of it.
-const ASSIST_REACH: float = 1.6
-const ASSIST_SPEED: float = 4.0
+static var ASSIST_REACH: float = 1.6
+static var ASSIST_SPEED: float = 4.0
 ## How high over the top its middle clears the edge, on a path made to land.
-const ASSIST_CLEARS: float = 0.3
+static var ASSIST_CLEARS: float = 0.3
 ## In the air over a spot (within `PULL_REACH` of its top's edge, its middle
 ## above the top), it is drawn to the middle: this much a second squared for
 ## every metre off, damped by this much, never more than `PULL_MOST`.
-const PULL_REACH: float = 0.6
-const PULL: float = 14.0
-const PULL_DAMP: float = 3.0
-const PULL_MOST: float = 16.0
+static var PULL_REACH: float = 0.6
+static var PULL: float = 14.0
+static var PULL_DAMP: float = 3.0
+static var PULL_MOST: float = 16.0
 ## Over a spot's top, coming down, with its middle no higher than this over
 ## it: caught.
-const CATCH_ABOVE: float = 2.6
+static var CATCH_ABOVE: float = 2.6
 ## A star whose body is further than this off its spot's top (past its edge
 ## across, or below it) is no longer one.
-const FALLEN_OFF: float = 0.35
+static var FALLEN_OFF: float = 0.35
 ## How likely a new star takes it easy up there instead of showing off.
-const CALM_CHANCE: float = 0.2
+static var CALM_CHANCE: float = 0.2
 ## How far a star steps aside on its spot.
-const STAR_ELBOW: float = 0.2
+static var STAR_ELBOW: float = 0.2
 ## Bumped off by a new star: how fast it leaves (across, away from the
 ## middle; and up), how fast it spins, how long it lies there (0 to 1).
-const BUMP: Vector2 = Vector2(3.4, 4.4)
-const BUMP_SPIN: float = 8.0
-const BUMP_DAZE: float = 0.8
+static var BUMP: Vector2 = Vector2(3.4, 4.4)
+static var BUMP_SPIN: float = 8.0
+static var BUMP_DAZE: float = 0.8
 ## How far (radians, either way) the way it is flung strays from straight
 ## out into its audience.
-const BUMP_WIDE: float = 0.6
+static var BUMP_WIDE: float = 0.6
 ## A star out in the hall turns to the next side of its crowd, a quarter
 ## turn, every this many bars.
-const TURN_BARS: int = 2
+static var TURN_BARS: int = 2
 ## The guests this near a star as it lands look at it, this many of them in
 ## ten.
-const CHEER_WITHIN: float = 7.0
-const CHEERS: float = 0.75
+static var CHEER_WITHIN: float = 7.0
+static var CHEERS: float = 0.75
+# gdlint: enable=class-variable-name
 
 ## The spots, as the room gives them.
 var spots: Array[StarSpot] = []:

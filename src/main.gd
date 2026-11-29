@@ -72,11 +72,16 @@ var gear: Array[Focusable] = []
 ## The one list of songs, and the list over the game that loads one.
 var songs: SongList = SongList.new()
 var picker: SongPicker
+## The guided recipes: the sidekick, its books in the studio (iteration 11).
+var guides: Guides
 ## What the player is focused on, or null while they walk.
 var focused: Focusable = null
 
 
 func _ready() -> void:
+	# `--tune` (desk mode, docs/desk-mode.md): the tuning file's numbers,
+	# before anything is made of them.
+	var tuner: Tuner = Tuner.wanted(OS.get_cmdline_user_args())
 	room = PartyRoom.new(level)
 	level = room.level
 	var facts: LevelFacts = room.facts
@@ -200,6 +205,16 @@ func _ready() -> void:
 	studio.camera = rig.camera
 
 	add_child(hud)
+	if tuner != null:
+		tuner.join(self)
+
+	# Guided recipes: the sidekick's box is drawn on the HUD, its books stand
+	# in the studio, and it reads the studio's song.
+	guides = Guides.new(hud, player, studio)
+	guides.rig = rig
+	guides.focused = func() -> Focusable: return focused
+	guides.screen_taken = func() -> bool: return picker.showing or hud.panel.visible
+	add_child(guides)
 
 
 func _exit_tree() -> void:
@@ -233,7 +248,7 @@ func _process(_delta: float) -> void:
 		hud.set_prompt(focused.hint())
 		return
 	# On foot: what the hands can do, and under it the sandbox's keys.
-	var hands: String = cartridges.hint_for(player.grabber.hint())
+	var hands: String = guides.hint_for(cartridges.hint_for(player.grabber.hint()))
 	if near != null:
 		hands = "%s      %s" % [near.prompt(), hands]
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:

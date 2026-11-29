@@ -38,102 +38,104 @@ extends CreatureMotion
 enum Target { ABOUT, STAGE, FRIEND, LIGHTS, PLAYER, BLOW, STAR }
 enum Gesture { NONE, TILT, NOD, GASP }
 
+# gdlint: disable=class-variable-name
 # --- the player ---
 ## Glances at the player a second, at most: with them right in front of it,
 ## as close as `GLANCE_CLOSE` (metres, from its middle) or closer, walking
 ## past at `GLANCE_FAST` (metres a second) or faster.
-const GLANCE_RATE: float = 1.5
-const GLANCE_CLOSE: float = 0.8
-const GLANCE_FAST: float = 3.0
+static var GLANCE_RATE: float = 1.5
+static var GLANCE_CLOSE: float = 0.8
+static var GLANCE_FAST: float = 3.0
 ## How much of that is left with the player behind it, at the edge of what it
 ## notices (`Alien.LOOKS_WITHIN`), and standing still. In between, the
 ## nearness counts squared: the ones right beside them glance, a few metres
 ## off hardly.
-const GLANCE_BEHIND: float = 0.08
-const GLANCE_FAR: float = 0.06
-const GLANCE_STILL: float = 0.5
+static var GLANCE_BEHIND: float = 0.08
+static var GLANCE_FAR: float = 0.06
+static var GLANCE_STILL: float = 0.5
 ## How long a glance holds, and how long before the next may come, seconds.
-const GLANCE_FOR: Vector2 = Vector2(0.3, 1.0)
-const GLANCE_AGAIN: Vector2 = Vector2(20.0, 45.0)
+static var GLANCE_FOR: Vector2 = Vector2(0.3, 1.0)
+static var GLANCE_AGAIN: Vector2 = Vector2(20.0, 45.0)
 ## Just come near, or put somewhere: no glance for this long.
-const GLANCE_SETTLE: float = 1.0
+static var GLANCE_SETTLE: float = 1.0
 ## What a glance does with the head (the chances of a cock and a nod; the
 ## rest neither), how far it cocks it, and how far the chin comes up.
-const GESTURES: Vector2 = Vector2(0.35, 0.3)
-const GLANCE_TILT: float = 0.22
-const GLANCE_NOD: float = 0.3
-const NOD_TIME: float = 0.35
+static var GESTURES: Vector2 = Vector2(0.35, 0.3)
+static var GLANCE_TILT: float = 0.22
+static var GLANCE_NOD: float = 0.3
+static var NOD_TIME: float = 0.35
 ## Pushed aside by the player: how likely that it looks at them, for how
 ## long, and how long before another push counts. How far its mouth drops.
-const BUMP_LOOKS: float = 0.75
-const BUMP_FOR: Vector2 = Vector2(1.0, 2.0)
-const BUMP_AGAIN: float = 6.0
-const BUMP_MOUTH: float = 0.5
+static var BUMP_LOOKS: float = 0.75
+static var BUMP_FOR: Vector2 = Vector2(1.0, 2.0)
+static var BUMP_AGAIN: float = 6.0
+static var BUMP_MOUTH: float = 0.5
 ## Hit by something with the player near: how likely it blames them (looks at
 ## them); otherwise it looks where the blow came from, for this long.
-const BLAMES: float = 0.7
-const BLOW_FOR: Vector2 = Vector2(0.6, 1.3)
+static var BLAMES: float = 0.7
+static var BLOW_FOR: Vector2 = Vector2(0.6, 1.3)
 ## How fast a gesture comes and goes (of all of it, a second), how likely a
 ## blink as the eyes leave the player, and how long one takes.
-const GESTURE_IN: float = 9.0
-const GESTURE_OUT: float = 5.0
-const BLINKS_AWAY: float = 0.5
-const BLINK_TIME: float = 0.14
+static var GESTURE_IN: float = 9.0
+static var GESTURE_OUT: float = 5.0
+static var BLINKS_AWAY: float = 0.5
+static var BLINK_TIME: float = 0.14
 
 # --- everything else ---
 ## What it looks at otherwise, as shares of (the stand, its friends, the
 ## lights, about as it pleases): for one that faces the stand (within
 ## `FACES_STAGE` radians), for one turned another way, and for one standing
 ## in a ring in the lobby (whose "stand" is the middle of its ring).
-const FACES_STAGE: float = 0.9
-const MIX_FACING: Vector4 = Vector4(0.45, 0.25, 0.08, 0.22)
-const MIX_TURNED: Vector4 = Vector4(0.08, 0.45, 0.12, 0.35)
-const MIX_RING: Vector4 = Vector4(0.08, 0.72, 0.0, 0.2)
+static var FACES_STAGE: float = 0.9
+static var MIX_FACING: Vector4 = Vector4(0.45, 0.25, 0.08, 0.22)
+static var MIX_TURNED: Vector4 = Vector4(0.08, 0.45, 0.12, 0.35)
+static var MIX_RING: Vector4 = Vector4(0.08, 0.72, 0.0, 0.2)
 ## For one dancing in a ring of friends in the hall (or a pair in the dance
 ## floor's back rows), facing the ring's middle.
-const MIX_FRIENDS: Vector4 = Vector4(0.1, 0.55, 0.1, 0.25)
+static var MIX_FRIENDS: Vector4 = Vector4(0.1, 0.55, 0.1, 0.25)
 ## A star (package D): how likely a look goes to the nearest star within
 ## `STAR_SEEN` metres, if it is in front of the guest (within `STAR_FRONT`
 ## radians of where it faces): from `STAR_LOOKS.x` at that distance to
 ## `STAR_LOOKS.y` right by its platform; and how long such a look holds, and
 ## one as it lands (`cheer`).
-const STAR_SEEN: float = 11.0
-const STAR_FRONT: float = 1.4
-const STAR_LOOKS: Vector2 = Vector2(0.12, 0.55)
-const STAR_FOR: Vector2 = Vector2(1.5, 4.0)
-const CHEER_FOR: Vector2 = Vector2(1.2, 2.6)
+static var STAR_SEEN: float = 11.0
+static var STAR_FRONT: float = 1.4
+static var STAR_LOOKS: Vector2 = Vector2(0.12, 0.55)
+static var STAR_FOR: Vector2 = Vector2(1.5, 4.0)
+static var CHEER_FOR: Vector2 = Vector2(1.2, 2.6)
 ## What a star looks at up there: (out over its audience, the guests below
 ## it, the lights), as shares.
-const MIX_STAR: Vector3 = Vector3(0.55, 0.25, 0.2)
+static var MIX_STAR: Vector3 = Vector3(0.55, 0.25, 0.2)
 ## How long each holds, seconds; and the first look about of one just come
 ## near.
-const STAGE_FOR: Vector2 = Vector2(2.5, 7.0)
-const FRIEND_FOR: Vector2 = Vector2(2.0, 5.0)
-const LIGHTS_FOR: Vector2 = Vector2(1.2, 3.0)
-const ABOUT_FOR: Vector2 = Vector2(1.5, 4.0)
-const CALM_FOR: Vector2 = Vector2(0.5, 2.5)
+static var STAGE_FOR: Vector2 = Vector2(2.5, 7.0)
+static var FRIEND_FOR: Vector2 = Vector2(2.0, 5.0)
+static var LIGHTS_FOR: Vector2 = Vector2(1.2, 3.0)
+static var ABOUT_FOR: Vector2 = Vector2(1.5, 4.0)
+static var CALM_FOR: Vector2 = Vector2(0.5, 2.5)
 ## How likely a friend looked at looks back, and holds it as long.
-const LOOK_BACK: float = 0.5
+static var LOOK_BACK: float = 0.5
 ## Who its friends are: the nearest so many within so many metres of its
 ## spot, or of its ring (`RING_WITHIN`: a ring of friends in the hall, a
 ## group in the lobby), and where on them a face is, of their height.
-const FRIENDS: int = 3
-const FRIENDS_WITHIN: float = 2.4
-const RING_WITHIN: float = 4.0
-const FACE: float = 0.85
+static var FRIENDS: int = 3
+static var FRIENDS_WITHIN: float = 2.4
+static var RING_WITHIN: float = 4.0
+static var FACE: float = 0.85
 ## Within one thing, the eyes move on every so often (seconds), by up to so
 ## far: along the stand (metres across, up, deep), over a face, round the
 ## lights.
-const DRIFT_EVERY: Vector2 = Vector2(0.6, 2.0)
-const STAGE_DRIFT: Vector3 = Vector3(3.0, 0.5, 0.5)
-const RING_DRIFT: Vector3 = Vector3(0.4, 0.2, 0.4)
-const FACE_DRIFT: float = 0.12
-const LIGHTS_DRIFT: float = 1.5
+static var DRIFT_EVERY: Vector2 = Vector2(0.6, 2.0)
+static var STAGE_DRIFT: Vector3 = Vector3(3.0, 0.5, 0.5)
+static var RING_DRIFT: Vector3 = Vector3(0.4, 0.2, 0.4)
+static var FACE_DRIFT: float = 0.12
+static var LIGHTS_DRIFT: float = 1.5
 ## The lights: this high over its feet and this far ahead, swinging from
 ## side to side this far (radians) once a bar, with the moving lights.
-const LIGHTS_UP: float = 7.0
-const LIGHTS_AHEAD: float = 3.0
-const LIGHTS_SWEEP: float = 0.8
+static var LIGHTS_UP: float = 7.0
+static var LIGHTS_AHEAD: float = 3.0
+static var LIGHTS_SWEEP: float = 0.8
+# gdlint: enable=class-variable-name
 
 ## What it is looking at right now.
 var target: Target = Target.ABOUT

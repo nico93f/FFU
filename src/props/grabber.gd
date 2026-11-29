@@ -35,66 +35,68 @@ enum Way { DROP, PUT_DOWN, THROW, KICK, HEAVE, TOSS_BACK }
 
 const OUTLINE: Shader = preload("res://src/props/shaders/outline.gdshader")
 
+# gdlint: disable=class-variable-name
 # --- reaching ---
 ## How far away a thing may be, from the player's chest to its surface.
-const REACH: float = 1.7
+static var REACH: float = 1.7
 ## How far off to the side it may be: the cosine of the angle from where the
 ## body faces.
-const REACH_SIDE: float = 0.1
+static var REACH_SIDE: float = 0.1
 ## From the press to the hands being on it.
-const REACH_TIME: float = 0.07
+static var REACH_TIME: float = 0.07
 ## Grabbing at nothing: the arms shoot out, and come back after this long.
-const MISS_TIME: float = 0.12
-const MISS_AT: Vector3 = Vector3(0.2, 1.0, -1.3)
+static var MISS_TIME: float = 0.12
+static var MISS_AT: Vector3 = Vector3(0.2, 1.0, -1.3)
 
 # --- lifting ---
 ## From the hands being on it to it being over the head, and back down to
 ## the chest.
-const LIFT_TIME: float = 0.1
-const LOWER_TIME: float = 0.07
+static var LIFT_TIME: float = 0.1
+static var LOWER_TIME: float = 0.07
 ## It arrives tilted by this much and is level one film frame later.
-const TILT: float = 0.17
-const TILT_TIME: float = 0.033
+static var TILT: float = 0.17
+static var TILT_TIME: float = 0.033
 ## How far out to the side its path bows, and the turn it makes on the way.
-const ARC: float = 0.38
-const TURN: float = PI
+static var ARC: float = 0.38
+static var TURN: float = PI
 ## How far its underside floats above the head, and how far in front of the
 ## player a thing at the chest or hanging low is.
-const HEAD_ROOM: float = 0.2
-const FRONT_ROOM: float = 0.1
-const LOW_ROOM: float = 0.07
+static var HEAD_ROOM: float = 0.2
+static var FRONT_ROOM: float = 0.1
+static var LOW_ROOM: float = 0.07
 ## Trying to lift what is too heavy: how far it comes up, and how long it
 ## takes to sink back.
-const STRAIN: float = 0.2
-const STRAIN_TIME: float = 0.3
+static var STRAIN: float = 0.2
+static var STRAIN_TIME: float = 0.3
 ## From this weight a thing over the head rests on the head.
-const ON_THE_HEAD: float = 10.0
+static var ON_THE_HEAD: float = 10.0
 
 # --- letting go ---
 ## A press of LET_GO shorter than this is a tap.
-const TAP_TIME: float = 0.18
+static var TAP_TIME: float = 0.18
 ## How long the wind-up takes to reach full strength, and what a throw let
 ## go of at once has of it.
-const CHARGE_TIME: float = 0.45
-const LEAST_STRENGTH: float = 0.55
+static var CHARGE_TIME: float = 0.45
+static var LEAST_STRENGTH: float = 0.55
 ## How fast the arms could throw nothing at all, and the weight that halves
 ## it: a thing leaves at `SPEED / (1 + mass / ARMS)`.
-const THROW_SPEED: float = 9.5
-const KICK_SPEED: float = 11.5
-const ARMS: float = 7.0
+static var THROW_SPEED: float = 9.5
+static var KICK_SPEED: float = 11.5
+static var ARMS: float = 7.0
 ## How steeply it leaves, in radians above level.
-const THROW_RISE: float = 0.56
-const KICK_RISE: float = 0.78
-const HEAVE_RISE: float = 0.5
+static var THROW_RISE: float = 0.56
+static var KICK_RISE: float = 0.78
+static var HEAVE_RISE: float = 0.5
 ## The push of the arms before a throw leaves them, and how long they stay
 ## stretched after it.
-const STROKE_TIME: float = 0.034
-const FOLLOW_TIME: float = 0.16
+static var STROKE_TIME: float = 0.034
+static var FOLLOW_TIME: float = 0.16
 ## The arms that let go fly out to a T for this long before they relax: the
 ## one spring in all of this.
-const FLING_TIME: float = 0.1
+static var FLING_TIME: float = 0.1
 ## For this long after it left, a thing passes through the player.
-const FORGIVE_TIME: float = 0.3
+static var FORGIVE_TIME: float = 0.3
+# gdlint: enable=class-variable-name
 
 
 ## What carrying does to the body. Heavy things squash it and close its eyes

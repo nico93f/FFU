@@ -37,6 +37,7 @@ Where the guests stand in the playground (the front row, the packed floor, the r
 
 ## Elsewhere
 
+- The numbers of `Gaze`, `DanceStyle` (the skills' sizes), `GuestFloor` and `StarSpots` are static variables, tunable live (and `DanceRanges` is filled from the tuning file as it is made): `src/core/CLAUDE.md`.
 - How hard the crowd dances (`DanceClock.energy`) and what each thing follows: `src/room/CLAUDE.md`, "What the room follows".
 - The dark club on bodies (`club.gdshaderinc`, which the far shaders include too): `src/room/CLAUDE.md`.
 - A field added to `DanceStyle` changes the recorded fingerprints: `src/creature/CLAUDE.md`.

@@ -11,48 +11,50 @@ extends Node3D
 
 enum Mode { FOLLOW, SEATED }
 
-const MOUSE_SENSITIVITY: float = 0.0028
-const FOLLOW_DISTANCE: float = 3.0
-const FOLLOW_HEIGHT: float = 1.25
-const FOLLOW_PITCH: float = -0.2
-const FOLLOW_PITCH_MIN: float = -1.2
-const FOLLOW_PITCH_MAX: float = 0.35
+# gdlint: disable=class-variable-name,class-definitions-order
+static var MOUSE_SENSITIVITY: float = 0.0028
+static var FOLLOW_DISTANCE: float = 3.0
+static var FOLLOW_HEIGHT: float = 1.25
+static var FOLLOW_PITCH: float = -0.2
+static var FOLLOW_PITCH_MIN: float = -1.2
+static var FOLLOW_PITCH_MAX: float = 0.35
 ## How fast the camera catches up with the player, per second: across the
 ## floor, up and down while they are in the air (slowly, so a jump is seen),
 ## and up and down while their feet are on something (a ramp, a stand: it
 ## keeps up, so they never walk out of the picture).
-const FOLLOW_CATCH_UP: float = 9.0
-const FOLLOW_CATCH_UP_HEIGHT: float = 2.6
-const FOLLOW_CATCH_UP_CLIMB: float = 9.0
+static var FOLLOW_CATCH_UP: float = 9.0
+static var FOLLOW_CATCH_UP_HEIGHT: float = 2.6
+static var FOLLOW_CATCH_UP_CLIMB: float = 9.0
 ## It never falls further behind than this, however they got away.
-const FOLLOW_SLACK: float = 1.1
+static var FOLLOW_SLACK: float = 1.1
 ## How fast it comes back out after a wall pushed it in, metres a second.
-const REACH_BACK: float = 5.0
-const SEATED_YAW_LIMIT: float = 2.3
-const SEATED_PITCH_LIMIT: float = 0.7
-const WALL_MARGIN: float = 0.25
+static var REACH_BACK: float = 5.0
+static var SEATED_YAW_LIMIT: float = 2.3
+static var SEATED_PITCH_LIMIT: float = 0.7
+static var WALL_MARGIN: float = 0.25
 ## The physics layer of what the camera may not go behind: the room's walls,
 ## not the people and the things in it.
 const BLOCKS_VIEW: int = 1 << 4
 ## How fast the camera glides to a new view (sitting down, getting up), and
 ## how tightly it holds the view while following, per second.
-const SMOOTHING: float = 9.0
-const FOLLOW_HOLD: float = 38.0
+static var SMOOTHING: float = 9.0
+static var FOLLOW_HOLD: float = 38.0
 const BASE_FOV: float = 70.0
-const KICK_FOV: float = 0.9
-const FX_FOV: float = 7.0
+static var KICK_FOV: float = 0.9
+static var FX_FOV: float = 7.0
 ## Degrees the lens opens at full walking speed.
-const SPEED_FOV: float = 3.0
+static var SPEED_FOV: float = 3.0
 ## How far it dips for each m/s of a landing, and the spring it comes back
 ## on.
-const LAND_DIP: float = 0.022
-const DIP_FAST: float = 15.0
-const DIP_RING: float = 0.45
+static var LAND_DIP: float = 0.022
+static var DIP_FAST: float = 15.0
+static var DIP_RING: float = 0.45
 ## A wall behind the player pushes the camera in on them. Nearer their head
 ## than the second of these they start to turn see-through, and at the first
 ## this much of them is left: the camera looks through them, not into them.
-const TOO_CLOSE: Vector2 = Vector2(0.5, 1.25)
-const SEEN_THROUGH: float = 0.16
+static var TOO_CLOSE: Vector2 = Vector2(0.5, 1.25)
+static var SEEN_THROUGH: float = 0.16
+# gdlint: enable=class-variable-name,class-definitions-order
 
 var mode: Mode = Mode.FOLLOW
 var target: Player
@@ -173,7 +175,7 @@ func _follow_pivot(delta: float) -> void:
 	_fall = target.velocity.y
 	_dip_speed += (-_dip * DIP_FAST * DIP_FAST - _dip_speed * 2.0 * DIP_RING * DIP_FAST) * delta
 	_dip += _dip_speed * delta
-	var pace: float = Vector2(target.velocity.x, target.velocity.z).length() / Player.WALK_SPEED
+	var pace: float = Vector2(target.velocity.x, target.velocity.z).length() / Player.WALK_PACE
 	var wide: float = clampf(pace, 0.0, 1.2) * SPEED_FOV if mode == Mode.FOLLOW else 0.0
 	_speed_fov = lerpf(_speed_fov, wide, 1.0 - exp(-3.0 * delta))
 
