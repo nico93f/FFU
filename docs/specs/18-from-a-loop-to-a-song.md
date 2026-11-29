@@ -24,7 +24,7 @@ On the instruments, the same day (being talked through, iteration 15): "the inst
 
 ## Packages
 
-In this order, one at a time: A, B, C here, then iteration 15, then F.
+In this order, one at a time: A, B, C, D here, then iteration 15, then F.
 
 ### A. A master for the studio, and its levels
 
@@ -132,9 +132,15 @@ The loops are the factory's studio loops as they were made in the studio (the li
 - [ ] A mute of a beat (the beat of silence before the drop), not only of a bar.
 - [ ] A riser (a noise sweep up over the build's last bars), as a lane or a sound of its own.
 
-### D and E: moved to iteration 15
+### D. World lanes: the world's effects automated on their own
 
-The red button and LENGTH on one track (D) are iteration 15's package A, and the recipe that makes a loop a song (E) became iteration 15's package H, the kickoff tutorial (`docs/specs/19-real-instruments-easy-inputs.md`), once the instruments' model was settled with the user.
+The user (2026-11-29), refining the split: "when effects come automatically into a song, I don't like how they change the world ... Actually, I do like it, but I don't want it to be automatic depending on the sound effects. I want to able to automate sound effects, and I want to able to automate like world effects separately. That will be super cool feature to have."
+
+- [ ] On ARRANGE, lanes for the world's effects, apart from the sound's: the pictures of the laptop's effects, the fog, blur and darkness, the glitch, colour split and lens, and whatever else the world can do on cue (the god mode's glitches, the lift-off, the dimmer, the show: the agent lists what exists and offers them). They drive the seam package B leaves (the world's effects read one input of their own, the hand on the laptop today), saved with the song, seen at the party when the song plays there and never heard. Sound lanes and world lanes look different on the page.
+
+### E: moved to iteration 15
+
+The red button and LENGTH on one track (once D here) are iteration 15's package A, and the recipe that makes a loop a song became iteration 15's package H, the kickoff tutorial (`docs/specs/19-real-instruments-easy-inputs.md`), once the instruments' model was settled with the user.
 
 ### F. Two songs, remade (after iteration 15)
 
