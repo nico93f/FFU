@@ -6,6 +6,8 @@ Loaded when you work under `dev/`, after the root `CLAUDE.md`.
 
 - `dev/` — dev-only code that runs inside the engine: screenshot and scripted-input autoload, test base class, test runner, and three scenes for looking at things: the line-up of creatures in plain light (`lineup.tscn`), `things.tscn` for the things that can be grabbed, the grab itself and what a heap costs, the game with cameras, a stopwatch and cues (throw this at that alien, lift off) for looking at the crowd (`rave.tscn`), and the game with a test bench for the song's chords in the studio (`chords.tscn`, `chord_bench.gd`). `playground.gd` (`Playground`) is the playground level's measures by name, for tests and tools only (a test holds them against the level); `level_tool.tscn` is what `tools/level.sh` runs; `level_sketch.tscn` is a level as Godot's editor draws it while it is built (its pieces sketched, the guests' dots, the way), for a picture: `tools/shot.sh --arg level=shady_club res://dev/level_sketch.tscn` (`--arg sketch-view=side` from over a corner).
 
+`boot.gd` is what `tools/quick.sh` runs (the main scene headless for a few seconds), and `tune.gd` what `tools/tune.sh` runs (`Tunables` against a tuning file).
+
 ## Elsewhere
 
 - `res://dev/rave.tscn`'s arguments (views, places by name, stars, throws, measuring...) and `res://dev/lineup.tscn`'s: `tools/CLAUDE.md`, under `tools/shot.sh` (all of them are listed at the top of `dev/rave.gd` and `dev/lineup.gd`).

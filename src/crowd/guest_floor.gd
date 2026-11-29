@@ -31,27 +31,28 @@ extends RefCounted
 ## never fewer than `Crowd.FLOOR_HOLDS`, while there are that many), unless
 ## the room says otherwise (`floor_share`).
 const FLOOR_SHARE: float = 0.75
+# gdlint: disable=class-variable-name,class-definitions-order
 ## The dance floor's front rows face the stand: a point `FRONT_FOCUS` metres
 ## behind the stage they are given, away from the floor, so that the ends of
 ## the rows turn in less than they would to the stage itself; give or take
 ## `FRONT_SPREAD` radians in the front row, widening to `BACK_SPREAD` at the
 ## back of the floor. They are the first `FRONT_ROWS` metres of it.
-const FRONT_FOCUS: float = 8.0
-const FRONT_SPREAD: float = 0.15
-const BACK_SPREAD: float = 0.4
-const FRONT_ROWS: float = 2.8
+static var FRONT_FOCUS: float = 8.0
+static var FRONT_SPREAD: float = 0.15
+static var BACK_SPREAD: float = 0.4
+static var FRONT_ROWS: float = 2.8
 ## Behind the front rows, the packed floor dances in rings of friends, made
 ## of neighbours as they stand: how likely a ring of one (on its own), two,
 ## three and four is, as weights; a ring's friends are found within
 ## `FLOOR_RING_REACH` times the floor's spacing of each other.
-const FLOOR_RING_SIZES: PackedFloat32Array = [0.34, 0.33, 0.2, 0.13]
-const FLOOR_RING_REACH: float = 1.7
+static var FLOOR_RING_SIZES: PackedFloat32Array = [0.34, 0.33, 0.2, 0.13]
+static var FLOOR_RING_REACH: float = 1.7
 ## Of those on their own there, this share faces the stage, give or take
 ## `ALONE_SPREAD`, and this share the nearest star's platform within
 ## `ALONE_PODIUM_WITHIN` metres; the others any way at all.
-const ALONE_TO_STAGE: float = 0.3
-const ALONE_TO_PODIUM: float = 0.3
-const ALONE_PODIUM_WITHIN: float = 10.0
+static var ALONE_TO_STAGE: float = 0.3
+static var ALONE_TO_PODIUM: float = 0.3
+static var ALONE_PODIUM_WITHIN: float = 10.0
 ## Nobody stands nearer a star's platform (`podiums`) than this from its
 ## edge. Round one whose audience stands all round it (`StarSpot.round`) its
 ## crowd packs in `AUDIENCE_RINGS` rings, as close as the dance floor's
@@ -59,46 +60,47 @@ const ALONE_PODIUM_WITHIN: float = 10.0
 ## and so does anybody else whose spot is within `AUDIENCE_REACH` of a
 ## platform's edge; the rings behind dance as the packed floor does, in
 ## rings of friends and on their own.
-const PODIUM_GAP: float = 0.8
-const AUDIENCE_RINGS: int = 2
-const AUDIENCE_SPREAD: float = 0.3
-const AUDIENCE_REACH: float = 1.3
+static var PODIUM_GAP: float = 0.8
+static var AUDIENCE_RINGS: int = 2
+static var AUDIENCE_SPREAD: float = 0.3
+static var AUDIENCE_REACH: float = 1.3
 ## The rest of the hall's dancers stand in rings of friends, each facing the
 ## middle of its ring (`friends`), or on their own: how likely a ring of one
 ## (on its own), two, three and four is, as weights.
-const RING_SIZES: PackedFloat32Array = [0.16, 0.36, 0.28, 0.2]
+static var RING_SIZES: PackedFloat32Array = [0.16, 0.36, 0.28, 0.2]
 ## How far from a ring's middle its friends stand, by how many there are
 ## (two, three, four), and up to how much further; how far each strays from
 ## its even share of the ring, and turns from its middle (radians).
-const RING_RADIUS: PackedFloat32Array = [0.0, 0.0, 0.55, 0.62, 0.78]
-const RING_LOOSE: float = 0.15
-const RING_WOBBLE: float = 0.2
-const RING_TURN: float = 0.12
+static var RING_RADIUS: PackedFloat32Array = [0.0, 0.0, 0.55, 0.62, 0.78]
+static var RING_LOOSE: float = 0.15
+static var RING_WOBBLE: float = 0.2
+static var RING_TURN: float = 0.12
 ## The middles of two rings (one on its own is a ring of one) are this far
 ## apart at the least, and a ring's friends keep `Crowd.ELBOW_ROOM` from
 ## everybody else.
-const RINGS_APART: float = 2.6
+static var RINGS_APART: float = 2.6
 ## How many rings are tried before the rest are left to dance on their own.
 const RING_TRIES: int = 6000
 ## Someone dancing on their own, off the dance floor, faces the stage, give
 ## or take this much.
-const ALONE_SPREAD: float = 0.6
+static var ALONE_SPREAD: float = 0.6
 ## A group in the lobby: how many stand in it, how far from its middle, and
 ## how far apart the middles of two groups are at the least.
-const GROUP_SIZE: Vector2i = Vector2i(2, 5)
-const GROUP_RADIUS: Vector2 = Vector2(0.55, 0.8)
-const GROUPS_APART: float = 3.2
+static var GROUP_SIZE: Vector2i = Vector2i(2, 5)
+static var GROUP_RADIUS: Vector2 = Vector2(0.55, 0.8)
+static var GROUPS_APART: float = 3.2
 ## Two in the lobby stand at least this far apart (a group drawn tighter,
 ## or too near another, is drawn again).
-const GROUP_LEAST: float = 0.65
+static var GROUP_LEAST: float = 0.65
 ## How far a guest of a packed dance floor may step aside, as a share of how
 ## far apart they stand there (`elbow`).
-const PACKED_ASIDE: float = 0.3
+static var PACKED_ASIDE: float = 0.3
 ## A guest who comes in late looks for a spot this far round where it lands
 ## first (metres).
-const FIND_NEAR: float = 6.0
+static var FIND_NEAR: float = 6.0
 ## How many groups are tried before the lobby is given up as full.
 const GATHER_TRIES: int = 6000
+# gdlint: enable=class-variable-name,class-definitions-order
 
 ## Where they stand: most on the dance floor, the rest anywhere in the hall
 ## (`counts`); and, if there is one, some in the lobby.

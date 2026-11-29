@@ -29,6 +29,7 @@ What each thing in the room follows today (each part the louder of its two instr
 
 ## Elsewhere
 
+- `ClubLook`'s club-side numbers are static variables, tunable live, and so are the show lights' `rest`, `hit`... by name (`RIM_REST` and `RIM_KICK` are read by nothing: the edge of light is the level's `edge` light): `src/core/CLAUDE.md`.
 - The level kit the room is built from, and its gotchas: `src/level/CLAUDE.md`; asking the level, never constants, and `PartyRoom.ground(x, z)`: `src/CLAUDE.md`.
 - A new wall goes on `CameraRig.BLOCKS_VIEW`: `src/player/CLAUDE.md`.
 - A new floor that things can land on fast needs the party's depth (`PartyRoom.GROUND_DEPTH`): `src/props/CLAUDE.md`.

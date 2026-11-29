@@ -127,6 +127,9 @@ LIGHTS = {
     "70%": "--lights=0.7",
     "house lights": "--house-lights",
 }
+# Desk mode's live tuning (`Tuner` in the game, docs/desk-mode.md).
+TUNE_OFF = "off"
+TUNE_ON = "on: tuning.ini"
 
 
 # --- the lines of the menu --------------------------------------------------
@@ -149,6 +152,8 @@ def lines() -> list[tuple]:
          "empty: new aliens each time; a number brings the same crowd back"),
         ("lights", "The hall's lights", "choice", list(LIGHTS),
          "the dimmer: the dark club up to the house lights ([ and ] change it while playing)"),
+        ("tune", "Live tuning", "choice", [TUNE_OFF, TUNE_ON],
+         "on: the numbers in tuning.ini are the game's, changed while it runs (docs/desk-mode.md)"),
         ("items", "Cosmetics", "choice", ["normal", "everybody", "nobody"],
          "normal: the party's own odds (most are dressed)"),
         ("item_kind", "Only this item", "choice", [ANY] + items,
@@ -168,6 +173,7 @@ def lines() -> list[tuple]:
 
 PRESETS = [
     ("Plain party", {}),
+    ("At the desk: live tuning", {"tune": TUNE_ON}),
     ("Show it off: Neon coast", {"song": "Neon coast"}),
     ("The shady club", {"level": "The shady club: shady_club"}),
     ("Disco: everyone in lights", {"items": "everybody", "item_finish": "lights"}),
@@ -238,6 +244,8 @@ def command(settings: dict) -> list[str]:
         lights = LIGHTS.get(settings.get("lights") or "")
         if lights:
             run.append(lights)
+        if settings.get("tune") == TUNE_ON:
+            run.append("--tune")
         worn = [w for w in (settings.get(k) for k in ("wear1", "wear2", "wear3")) if w]
         if worn:
             run.append("--player-wear=" + ",".join(worn))
@@ -458,6 +466,11 @@ def self_test() -> int:
     dark = command({**defaults(), "lights": "darkest"})
     if "--lights=0" not in dark:
         problems.append(f"the darkest chosen: {dark}")
+    # Live tuning: off unless chosen.
+    if "--tune" in silent:
+        problems.append(f"no tuning by default: {silent}")
+    if "--tune" not in command({**defaults(), "tune": TUNE_ON}):
+        problems.append("live tuning chosen")
     for problem in problems:
         print("launch:", problem)
     print(f"launch: {len(LISTS['items'])} items, {len(LISTS['finishes'])} finishes, "

@@ -9,6 +9,9 @@
 #                                              name (tools/level.sh list) or
 #                                              its file; yours are in
 #                                              my_levels/ (docs/level-kit.md)
+#   tools/play.sh --tune                       live tuning: the numbers in
+#                                              tuning.ini, changed while it
+#                                              runs (docs/desk-mode.md)
 #
 # Agents must not run this. It opens a window on the user's desktop and plays
 # through their speakers. To look, use tools/shot.sh; to check sound, use
@@ -17,7 +20,7 @@ set -uo pipefail
 source "$(dirname "$0")/_lib.sh"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-	sed -n '2,15p' "$0"
+	sed -n '2,18p' "$0"
 	exit 0
 fi
 

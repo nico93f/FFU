@@ -43,34 +43,35 @@ const SHOW_FADES_FROM: float = 0.45
 ## how much of the room's light from everywhere (the ambient) reaches it,
 ## how much its open eyes shine, and how much of their own glow the things
 ## lying about and the cartridges keep (more than a body: to be found).
-const BODY_GLOW: float = 0.05
+# gdlint: disable=class-variable-name,class-definitions-order
+static var BODY_GLOW: float = 0.05
 ## How much of the glow the crowd takes from the keys is left (at the house
 ## lights a chord lights everybody up more than three times over, so a
 ## little of it is the house lights again: it comes up later on the
 ## dimmer's travel than the rest, its share `lit()` to `KEYS_STEEP`).
-const KEYS_GLOW: float = 0.05
-const KEYS_STEEP: float = 2.0
-const BODY_AMBIENT: float = 0.1
-const EYE_GLOW: float = 0.45
-const THING_GLOW: float = 0.3
+static var KEYS_GLOW: float = 0.05
+static var KEYS_STEEP: float = 2.0
+static var BODY_AMBIENT: float = 0.1
+static var EYE_GLOW: float = 0.45
+static var THING_GLOW: float = 0.3
 ## The metal and shiny finishes of what guests wear shine by lights that are
 ## not in the room: how much of that is left. (Glowing, neon and lights
 ## finishes keep all of theirs: they are what glows in the dark.)
-const WEAR_SHINE: float = 0.55
+static var WEAR_SHINE: float = 0.55
 ## The dance floor's tiles: at rest, on a kick, and under the sweep.
-const FLOOR_IDLE: float = 0.012
-const FLOOR_KICK: float = 0.09
-const FLOOR_SWEEP: float = 0.05
+static var FLOOR_IDLE: float = 0.012
+static var FLOOR_KICK: float = 0.09
+static var FLOOR_SWEEP: float = 0.05
 ## The tiles are so bright at the house lights that a little of that is a
 ## lot: they come up later on the dimmer's travel than the rest (their
 ## share of the house lights is `lit()` to this power).
-const FLOOR_STEEP: float = 2.0
+static var FLOOR_STEEP: float = 2.0
 ## The neon strips on the walls and round the stand: at rest and on a snare.
-const NEON_REST: float = 0.9
-const NEON_SNARE: float = 4.0
+static var NEON_REST: float = 0.9
+static var NEON_SNARE: float = 4.0
 ## The strips on the ceiling: at rest and on a note of the lead.
-const BARS_REST: float = 0.04
-const BARS_LEAD: float = 3.2
+static var BARS_REST: float = 0.04
+static var BARS_LEAD: float = 3.2
 
 ## --- The show: full in the dark, gone at the house lights. ---
 ## The edge of light on every body in the hall: how strong at rest and on a
@@ -91,13 +92,13 @@ const WAITING: Color = Color(0.2, 0.25, 1.0)
 ## How much of the show is there in the silence, how slowly it breathes
 ## there (seconds a breath), and how much of the music brings all of it
 ## (parts sounding, of six: the drums and a bass are enough).
-const WAITING_SHARE: float = 0.22
-const BREATH_SECONDS: float = 7.0
-const HEAT_FULL: float = 2.4
+static var WAITING_SHARE: float = 0.22
+static var BREATH_SECONDS: float = 7.0
+static var HEAT_FULL: float = 2.4
 ## How long a part counts as sounding after its last hit, and how quickly
 ## the heat follows (a second's share).
-const HEAT_HOLD: float = 2.5
-const HEAT_EASE: float = 0.9
+static var HEAT_HOLD: float = 2.5
+static var HEAT_EASE: float = 0.9
 ## The moving spots over the floor: how many (in rows of `MOVERS_ACROSS`),
 ## how far from the middle of the floor they hang (x and z), how bright a
 ## beam's light on what it hits is at rest and on a note of the lead, how
@@ -129,7 +130,7 @@ const CONE_LONG: float = 13.0
 ## bright at rest and on a hat.
 const TRUSS_BEAMS: int = 8
 const TRUSS_FAN: float = 0.95
-const TRUSS_TILT: float = 0.3
+static var TRUSS_TILT: float = 0.3
 const TRUSS_REST: float = 0.3
 const TRUSS_HAT: float = 0.75
 const TRUSS_LONG: float = 26.0
@@ -138,8 +139,8 @@ const TRUSS_WIDE: float = 0.55
 ## are at rest and in a flash, the light a flash throws down the hall, how
 ## quickly it fades (a second's share), and every how many bars the first
 ## kick of a bar fires them.
-const BLINDER_REST: float = 0.8
-const BLINDER_FLASH: float = 16.0
+static var BLINDER_REST: float = 0.8
+static var BLINDER_FLASH: float = 16.0
 const BLINDER_LIGHT: float = 14.0
 const BLINDER_FADES: float = 2.6
 const BLINDER_BARS: int = 4
@@ -151,10 +152,11 @@ const FOLLOW_HEIGHT: float = 6.0
 const FOLLOW_COLOUR: Color = Color(1.0, 0.92, 0.82)
 ## More haze in the hall's air than the house lights have, for the beams to
 ## show in.
-const HAZE: float = 0.012
+static var HAZE: float = 0.012
 ## How much of the show is left while the picture is held steady over an
 ## instrument, as `StageLights.STEADY_SHARE`.
-const STEADY_SHARE: float = 0.2
+static var STEADY_SHARE: float = 0.2
+# gdlint: enable=class-variable-name,class-definitions-order
 
 ## Where the dimmer is wanted: 0 the darkest club, 1 the house lights.
 static var dimmer: float = DEFAULT:

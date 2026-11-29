@@ -381,6 +381,11 @@ var calm_head_moves: Array[DanceStyle.Head] = [
 var calm_size: float = 0.55
 
 
+## With `--tune` (desk mode), what the tuning file says of these (`Tunables`).
+func _init() -> void:
+	Tuning.fill(self)
+
+
 ## Limits for guests who do not dance (the lobby's, iteration 8): plain,
 ## one figure, no groove, no crouch, arms hanging, head still, no accent,
 ## mouth shut. They stand about on their own springs, look round and look at
