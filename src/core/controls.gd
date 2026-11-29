@@ -90,6 +90,9 @@ const NEW_CARTRIDGES: StringName = &"new_cartridges"
 ## (`ClubLook`).
 const LIGHTS_DOWN: StringName = &"lights_down"
 const LIGHTS_UP: StringName = &"lights_up"
+## Anywhere: everything drawn over the picture (the hints, the boxes, the
+## frame rate) hidden, and shown again (`Hud`).
+const HIDE_UI: StringName = &"hide_ui"
 const FX_ON_FOOT: StringName = &"fx_on_foot"
 const FILTER_ON_FOOT: StringName = &"filter_on_foot"
 ## The laptop's whole-song effects, held: the number keys, then 0 and minus,
@@ -211,6 +214,9 @@ func _enter_tree() -> void:
 	_bind(NEW_CARTRIDGES, [KEY_C])
 	_bind(FX_ON_FOOT, [KEY_Q])
 	_bind(FILTER_ON_FOOT, [KEY_Z])
+	# A function key: no instrument, name being typed or note uses one, so it
+	# works on foot and at any gear.
+	_bind(HIDE_UI, [KEY_F1])
 	for index: int in TRACKS.size():
 		_bind(TRACKS[index], [TRACK_KEYS[index]])
 	# The number row holds the laptop's effects: at the laptop, and on foot,
