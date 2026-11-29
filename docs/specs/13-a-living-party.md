@@ -598,7 +598,7 @@ On this machine, at the user's 3440 by 1440, a song playing, at the default dimm
 - **Of that, the party as it stands today takes at most 12 ms with 400 guests and 14 ms with 1000** (the worst twentieth), which keeps **4.7 ms and 2.7 ms for the lights and effects to come**. On the user's 100 Hz screen (10 ms a frame) the party alone does not fit at 100 today anywhere: 60 is the line this proposes, 100 a later one.
 - **The card takes at most 8 ms with 1000 guests at 3440 by 1440** (half a 60th of a second), so that a card half as fast still makes 60 there, and one a third as fast at 1920 by 1080.
 
-`tools/bench.sh --budget 400:12,1000:14` prints a line for each run saying whether its worst twentieth is inside (and by how much): the record above ran with it. Where it stands today, at 1280 by 720: inside at the door (11.9, 12.2), on the floor with 1000 (12.5) and at a star spot with 1000 (13.6); just over on the floor with 400 (14.1), at a star spot with 400 (14.0) and on the stand (13.5, 15.5); over at the laptop (16.6, 17.2), by 4.6 and 3.2 ms. Main was over everywhere by 3 to 15 ms. FILL_SIZE_BUDGET
+`tools/bench.sh --budget 400:12,1000:14` prints a line for each run saying whether its worst twentieth is inside (and by how much): the record above ran with it. Where it stands today, at 1280 by 720: inside at the door (11.9, 12.2), on the floor with 1000 (12.5) and at a star spot with 1000 (13.6); just over on the floor with 400 (14.1), at a star spot with 400 (14.0) and on the stand (13.5, 15.5); over at the laptop (16.6, 17.2), by 4.6 and 3.2 ms. Main was over everywhere by 3 to 15 ms. At 3440 by 1440 with 400 guests it is the same picture: inside at the door (10.75), just over on the floor (12.65) and on the stand (14.17), over at the laptop (15.94); the card at 5.5 to 7.2 ms with 400 and 6.6 to 8.3 with 1000, inside its 8 ms but for the stand with 1000. The budget also says what is free for the lights and effects to come: today about 4 ms at 400 guests under 60 frames a second at the door and on the floor, 1 to 2 on the stand, nearly nothing playing the laptop.
 
 What would bring the stand and the laptop in, measured: the laptop's own big screen, drawn every frame while it is played, is most of the laptop's "drawing" (with every screen off, playing the laptop drops from 15.6 to 12.5 ms in the run that measured it); the instruments' parts that set their transforms and materials every frame though nothing changed (`GearKey`, `GearButton`, `GearKnob`) are about 2.6 ms for the five or six awake on the stand; both are in `src/gear/`, which this package left alone. Drawing a screen only when what it shows has changed, and those parts only when they move, would be the next step, with the music side's agreement.
 
@@ -623,9 +623,27 @@ What would bring the stand and the laptop in, measured: the laptop's own big scr
 
 The stand went from the slowest view to among the quickest (23 to 11 ms); playing the laptop is now the slowest (15 ms, of it 8.6 ms "drawing": its own big screen drawn every frame, see below). Built near: 34 to 41 against 48 to 58; draw calls 2,170 to 2,790 against 2,560 to 3,440; the far crowd's triangles as the card drew them 0.9 M to 6.3 M (the renderer's own count, which adds up every slot of the far crowd's MultiMeshes, says 6.6 M to 16.7 M: not what was drawn).
 
-FILL_SIZE
+At the user's 3440 by 1440, 400 guests, one round against main (after the last merge, the machine quiet), and 1000 guests from the far crowd's bench (this branch alone):
 
-FILL_VARIANTS
+| View | Guests | Frame, main / F | p95, main / F | The card, main / F |
+|---|---|---|---|---|
+| The door | 400 | 14.31 / 9.15 ms | 16.40 / 10.75 | 6.14 / 5.53 |
+| The floor | 400 | 16.98 / 11.01 | 19.11 / 12.65 | 6.72 / 5.96 |
+| The stand | 400 | 22.04 / 11.38 | 24.48 / 14.17 | 7.82 / 6.91 |
+| Playing the laptop | 400 | 21.98 / 13.73 | 23.96 / 15.94 | 7.85 / 7.17 |
+| The door | 1000 | (8.25 on the card before the far crowd's tricks) / 9.41 | — / 11.34 | 6.62 |
+| The floor | 1000 | — / 10.45 | — / 11.85 | 6.61 |
+| The stand | 1000 | — / 13.20 | — / 15.56 | 8.29 |
+
+The frames are about what they are at 1280 by 720: the processor's, still.
+
+#### The song, the effects, the dimmer
+
+This branch, 400 guests, the floor unless said, one run each, the machine quiet:
+
+- **The song.** Silent, the floor takes 9.58 ms and the stand 9.69; with the house song 10.84 and 10.59: about a millisecond, of it 0.6 ms the crowd's script (dancing harder than in the silence) and the rest the show coming up with the music and the instruments lighting. The audio engine itself renders on Godot's audio thread, not the main one: the house song at five times real time offline (`tools/render.sh`: 6.3 s for 31 s of it, with the machine at a load of 20), about a fifth of one of the twelve threads.
+- **The laptop's effects held** (the glitch, the echo and the crush, on foot, at 3440 by 1440, two rounds each): the frame 10.71 ms against 10.73 without; the card 5.95 against 6.90 (while the crush and the glitch fill the picture the room's own pass costs the card less; nothing of them costs more). Not a cost to plan for today.
+- **The dimmer.** The darkest club 10.87 ms (34 near, the far crowd in full within 14 m), the default 10.84 (34 near), the house lights 12.37 (57 near: everybody near the camera, all of the far crowd in full) and 11.60 with 1000. The detail comes back at the house lights, and costs about a millisecond and a half there.
 
 #### Clips
 
