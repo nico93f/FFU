@@ -111,10 +111,6 @@ var slot: GearSlot = null
 var write_button: GearButton = null
 ## Its CHORD PROGRESSION parts, if it has any (`GearProgression.attach`).
 var progressions: Array[GearProgression] = []
-## What may be pressed on it just now, or null for everything: a guided
-## recipe's step holds the instrument to the parts it asks for (`GearLock`).
-## The pointer, the wheel and the keys are stopped here.
-var lock: GearLock = null
 ## Its MUTE and SOLO pair, beside the red button (`GearMix`), if it has one.
 var mix: GearMix = null
 ## Where the player stands while focused, and where they are put on leaving,
@@ -154,14 +150,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# A name being typed takes every key; then the red button's key, which
 		# no instrument uses; then the instrument, which may use the key for
 		# something of its own.
-		# A lock (a guided recipe's step) stops every key it does not let through.
-		var verdict: GearLock.Verdict = GearLock.Verdict.PASS
-		if lock != null:
-			verdict = lock.verdict(event)
-		if verdict == GearLock.Verdict.PASS:
-			handled = _name_key(event) or _wipe_key(event) or _key(event)
-		else:
-			handled = verdict == GearLock.Verdict.SWALLOW
+		handled = _name_key(event) or _wipe_key(event) or _key(event)
 		if not handled and event.is_action_pressed(Controls.GEAR_VIEW):
 			show_room(not looking_at_room)
 			handled = true
@@ -338,8 +327,6 @@ func poke(poked: GearPart) -> void:
 
 ## The pointer, or anything standing in for it, goes down on a part.
 func press(pressed: GearPart, double_click: bool = false) -> void:
-	if lock != null and not lock.allows(pressed):
-		return
 	release()
 	active = pressed
 	hold(POINTER, [pressed])
@@ -537,8 +524,6 @@ func _mouse_button(button: InputEventMouseButton) -> bool:
 	if notches == 0 or not button.pressed:
 		return false
 	var over: GearPart = part_at(button.position)
-	if over != null and lock != null and not lock.allows(over):
-		return true
 	if over != null:
 		var on_strip: Callable = func(strip: GearProgression) -> bool:
 			return strip.wheel(over, notches)

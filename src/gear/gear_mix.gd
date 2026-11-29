@@ -18,16 +18,18 @@ extends Node
 
 const MUTE_ID: String = "all_mute"
 const SOLO_ID: String = "all_solo"
-const SIZE: Vector3 = Vector3(0.05, 0.012, 0.028)
-const LETTERS: float = 0.0115
+const SIZE: Vector3 = Vector3(0.058, 0.012, 0.03)
+const LETTERS: float = 0.0125
 const MUTE_COLOR: Color = Color(1.0, 0.38, 0.2)
 const SOLO_COLOR: Color = Color(1.0, 0.86, 0.25)
+## How brightly each glows off and on: on is lit, not blooming, so that its
+## lettering (dark on a lit cap) stays readable.
 const IDLE: float = 0.12
-const LIT: float = 1.5
+const LIT: float = 0.95
 ## From the red button's middle to the pair's, across, and from the pair's
 ## middle to each of the two, up and down the instrument.
-const BESIDE: float = 0.075
-const STACK: float = 0.017
+const BESIDE: float = 0.078
+const STACK: float = 0.018
 
 var mute: GearButton
 var solo: GearButton
@@ -57,12 +59,12 @@ static func attach(instrument: Instrument, wipe: WipeButton, onto: Node3D) -> Ge
 static func places_for(instrument: Instrument) -> Array[Vector3]:
 	if instrument is BopPot:
 		# Side by side over it: its wing is narrow, and its captions are beside it.
-		return [Vector3(-0.028, 0.0, -0.058), Vector3(0.028, 0.0, -0.058)]
+		return [Vector3(-0.031, 0.0, -0.06), Vector3(0.031, 0.0, -0.06)]
 	var across: float = BESIDE
 	if instrument is Crank:
 		across = -BESIDE
 	elif instrument is Lug:
-		across = -0.066
+		across = -0.069
 	elif instrument is SynthKeyboard:
 		# Past the knobs' pager, which stands right beside the red button.
 		across = 0.245

@@ -111,11 +111,8 @@ func advance(delta: float) -> void:
 	elif _brief_due and follower.yours:
 		# A strict recipe, its loop built: the list of things to try.
 		_brief_due = false
-		var labels: PackedStringArray = PackedStringArray()
-		for each: Guide.Try in guide.tries:
-			labels.append(each.label)
 		var over: PackedStringArray = GuideLines.of(guide, "yours")
-		voice.offer(over[0] if not over.is_empty() else "", labels, follower.tried_marks)
+		voice.offer(over[0] if not over.is_empty() else "", guide.tries, follower.tried_marks)
 	elif _brief_due and follower.current >= 0:
 		_brief_due = false
 		voice.brief(guide.steps[follower.current], follower.current + 1, guide.steps.size())
@@ -154,9 +151,15 @@ func _on_turned() -> void:
 ## the list shows it ticked.
 func _on_tried(index: int) -> void:
 	var fact: String = guide.tries[index].fact
-	if not fact.is_empty():
-		_waiting.append(Line.new("tried", fact, GuideVoice.PRAISE))
 	_brief_due = true
+	if fact.is_empty():
+		return
+	# Several done in a row: only the last one's fact is still waited for (the
+	# list shows the others ticked), so the sidekick never runs behind.
+	for at: int in range(_waiting.size() - 1, -1, -1):
+		if _waiting[at].kind == "tried":
+			_waiting.remove_at(at)
+	_waiting.append(Line.new("tried", fact, GuideVoice.PRAISE))
 
 
 ## Something was pressed that the step on the table did not ask for.

@@ -65,6 +65,14 @@ var _briefed: bool = false
 var _keys: String = ""
 var _where: String = ""
 var _open: bool = false
+## A strict recipe's list of things to try, while the box shows it: its
+## line, the things, which are done, and where the player was when it was
+## last laid out (it is laid out again as they sit down somewhere else).
+var _offered: bool = false
+var _offer_say: String = ""
+var _tries: Array[Guide.Try] = []
+var _tried: PackedByteArray = PackedByteArray()
+var _offered_here: String = ""
 ## The layer the box is drawn on, if it is one (the HUD): hidden, the marker
 ## in the room is hidden with it.
 var _layer: CanvasLayer = null
@@ -90,6 +98,8 @@ func _process(_delta: float) -> void:
 		box.close()
 	elif not hidden and not box.is_open():
 		box.open()
+	if _offered and here != _offered_here:
+		_show_offer(here)
 	_point(here)
 	cost_usec = lerpf(cost_usec, Time.get_ticks_usec() - started, 0.05)
 
@@ -105,10 +115,12 @@ func open(_guide: Guide) -> void:
 
 func speak(text: String, mood: StringName) -> void:
 	_briefed = false
+	_offered = false
 	box.show_line(text, mood)
 
 
 func brief(step: GuideStep, number: int, total: int) -> void:
+	_offered = false
 	_step = step
 	_number = number
 	_briefed = true
@@ -118,11 +130,34 @@ func brief(step: GuideStep, number: int, total: int) -> void:
 	box.show_brief(title, step.say, step.why, _keys)
 
 
-func offer(say: String, labels: PackedStringArray, done: PackedByteArray) -> void:
+func offer(say: String, tries: Array[Guide.Try], done: PackedByteArray) -> void:
 	_step = null
 	_briefed = false
 	_keys = KEYS_YOURS
-	box.show_list(YOURS_TITLE, say, labels, done, _keys)
+	_offered = true
+	_offer_say = say
+	_tries = tries
+	_tried = done
+	_show_offer(at_gear.call() if at_gear.is_valid() else "")
+
+
+## The list of things to try, as it is shown where the player is: on foot
+## all of it under its line; at an instrument only what can be done there,
+## and no line, so that the box stays as small as a step's and covers
+## nothing the hands are on. The title counts how many have been done.
+func _show_offer(here: String) -> void:
+	_offered_here = here
+	var labels: PackedStringArray = PackedStringArray()
+	var done: PackedByteArray = PackedByteArray()
+	var tried: int = 0
+	for index: int in _tries.size():
+		var ticked: bool = index < _tried.size() and _tried[index] != 0
+		tried += 1 if ticked else 0
+		if _tries[index].is_at(here):
+			labels.append(_tries[index].label)
+			done.append(1 if ticked else 0)
+	var title: String = "%s   %d/%d" % [YOURS_TITLE, tried, _tries.size()]
+	box.show_list(title, _offer_say if here.is_empty() else "", labels, done, _keys)
 
 
 func show_marks(marks: PackedInt32Array, current: int, progress: float) -> void:
@@ -143,6 +178,7 @@ func hurry() -> void:
 func close() -> void:
 	_open = false
 	_step = null
+	_offered = false
 	box.close()
 	box.set_rings(PackedVector2Array(), false)
 	marker.aim(null)

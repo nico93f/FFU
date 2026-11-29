@@ -31,6 +31,9 @@ extends Node
 signal following_changed(guide: Guide)
 
 const OPTION: String = "--guide="
+## With `--guide=NAME`: start a strict recipe at its turn, its steps skipped
+## (the song as it is: empty), to look at "make it yours".
+const PART_TWO: String = "--guide-part=2"
 ## Where the player stands when the game starts straight into a recipe: in
 ## the studio, this far in from its door.
 const START_IN: float = 2.6
@@ -65,9 +68,11 @@ var cost_most_usec: float = 0.0
 var _runs: Dictionary[String, Array] = {}
 ## The recipe last put away: what the key brings back.
 var _last: String = ""
-## Whether a track of the studio's song is soloed or muted, as of last frame.
+## Whether an instrument of the studio is soloed or muted, and the Crank's
+## shape and rate, as of the last frame a recipe was followed (-1: never).
 var _was_solo: bool = false
 var _was_mute: bool = false
+var _was_arp: Vector2i = Vector2i(-1, -1)
 
 
 ## `into`: where the dialogue box is drawn (the HUD). The rest is set by
@@ -88,9 +93,16 @@ func _init(into: Node, of: Player, in_studio: Studio) -> void:
 
 func _ready() -> void:
 	books.set_up(studio, Studio.BOOKS_AT, Studio.BOOKS_TURN, library)
-	for arg: String in OS.get_cmdline_user_args():
+	# The follower is told when a handover lands: its putting back is one.
+	studio.music.handed_over.connect(_on_handed_over)
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	for arg: String in args:
 		if arg.begins_with(OPTION):
 			start_in_the_studio(arg.trim_prefix(OPTION))
+	# For looking at part 2 without building the loop: every step skipped.
+	if follower != null and PART_TWO in args:
+		while follower.current >= 0:
+			follower.skip()
 
 
 func _process(delta: float) -> void:
@@ -102,7 +114,7 @@ func _process(delta: float) -> void:
 	var music: SongPlayer = studio.music
 	follower.look(delta, music.song, music.playing, music.revision)
 	talk.advance(delta)
-	_watch_mix()
+	_watch_gear()
 	_keep_time()
 	var took: int = Time.get_ticks_usec() - started
 	cost_usec = lerpf(cost_usec, took, 0.05)
@@ -199,22 +211,37 @@ func hint_for(hands: String) -> String:
 # --- inside ---
 
 
-## A strict recipe's things to try have two that are not in the song's notes
-## or knobs: SOLO something, MUTE something. The follower is told the first
-## time either goes on (it ticks them only once the loop is built).
-func _watch_mix() -> void:
-	var music: SongPlayer = studio.music
+## A strict recipe's things to try have some that are not in the song's notes
+## or knobs (`Guide.DEEDS`): an instrument's SOLO or its MUTE going on (the
+## pair beside its red button, `GearMix`; a drum machine's M and S for one
+## voice are not it), and the Crank's SHAPE or RATE moved. The follower is
+## told when one happens (it ticks them only once the loop is built).
+func _watch_gear() -> void:
 	var solo: bool = false
 	var mute: bool = false
-	for index: int in music.song.set_tracks():
-		solo = solo or music.is_solo(index)
-		mute = mute or music.is_muted(index)
+	for gear: String in GuideStep.GEAR:
+		var instrument: Instrument = studio.get(gear) as Instrument
+		if instrument != null and instrument.mix != null:
+			solo = solo or instrument.mix.is_soloed()
+			mute = mute or instrument.mix.is_muted()
 	if solo and not _was_solo:
 		follower.did("solo")
 	if mute and not _was_mute:
 		follower.did("mute")
 	_was_solo = solo
 	_was_mute = mute
+	var crank: Crank = studio.crank
+	var arp: Vector2i = (
+		Vector2i(crank.arp.shape, crank.arp.rate) if crank != null else Vector2i.ZERO
+	)
+	if arp != _was_arp and _was_arp.x >= 0:
+		follower.did("crank")
+	_was_arp = arp
+
+
+func _on_handed_over(id: int, _bar: int) -> void:
+	if follower != null:
+		follower.handed(id)
 
 
 ## A book was opened: its recipe is followed, or, if it was the one being

@@ -43,6 +43,22 @@ LISTS = {"nailed", "nudge"}
 JOIN = " | "
 
 
+def lay_out(value, depth=0, room=96):
+    """JSON as the recipes are written: whatever fits on a line stays on one."""
+    flat = json.dumps(value, ensure_ascii=False)
+    if not isinstance(value, (dict, list)) or len(flat) <= room - 2 * depth:
+        return flat
+    pad, inner = "  " * depth, "  " * (depth + 1)
+    if isinstance(value, dict):
+        rows = [
+            f"{inner}{json.dumps(key)}: {lay_out(item, depth + 1, room - len(key) - 4)}"
+            for key, item in value.items()
+        ]
+        return "{\n" + ",\n".join(rows) + f"\n{pad}}}"
+    rows = [inner + lay_out(item, depth + 1, room) for item in value]
+    return "[\n" + ",\n".join(rows) + f"\n{pad}]"
+
+
 def text_of(value):
     if isinstance(value, list):
         return JOIN.join(str(line) for line in value)
@@ -97,7 +113,7 @@ def load(name):
         if block.get(field, [] if as_list else "") != new:
             block[field] = new
             changed += 1
-    path.write_text(json.dumps(recipe, indent=2, ensure_ascii=False) + "\n")
+    path.write_text(lay_out(recipe) + "\n")
     print(f"{changed} lines changed in {path}")
 
 

@@ -37,8 +37,9 @@ const SAY_SIZE: int = 16
 const WHY_SIZE: int = 13
 const SMALL_SIZE: int = 11
 const LINE_GAP: float = 4.0
-## A row of the list of things to try.
-const LIST_ROW: float = 19.0
+## A row of the list of things to try: two of them are no higher than a
+## step's two rows, so the list covers no more of an instrument than a step.
+const LIST_ROW: float = 17.0
 ## The colours of the lettering.
 const SAY_COLOR: Color = Color(1.0, 1.0, 1.0, 0.96)
 const WHY_COLOR: Color = Color(0.72, 0.84, 0.9, 0.86)
@@ -238,6 +239,16 @@ func finish_typing() -> void:
 ## and the small print (the keys, or where to go), a row each.
 func says() -> String:
 	return "\n".join(PackedStringArray([_title, _say, _why, _keys]))
+
+
+## The list of things to try as it is shown now (for tests): a row each, a
+## done one with "x " in front.
+func listed() -> PackedStringArray:
+	var rows: PackedStringArray = PackedStringArray()
+	for index: int in _list.size():
+		var done: bool = index < _list_done.size() and _list_done[index] != 0
+		rows.append(("x " if done else "") + _list[index])
+	return rows
 
 
 ## The points of the screen that are ringed now.

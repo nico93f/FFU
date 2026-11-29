@@ -23,11 +23,17 @@ const FIELDS: PackedStringArray = [
 	"format", "title", "book", "genre", "about", "order", "strict", "lines", "steps", "tries"
 ]
 
+## What a thing to try can be that is not read from the song (`Try.did`): an
+## instrument's SOLO or MUTE going on, the Crank's SHAPE or RATE changed.
+const DEEDS: PackedStringArray = ["solo", "mute", "crank"]
+const TRY_FIELDS: PackedStringArray = ["id", "label", "fact", "more", "watch", "did", "at"]
+
 
 ## A thing to try once a strict recipe's loop is built: a few words for the
 ## list, and how the game knows it was done: readings of the song
-## (`SongFacts.reading`) of which one changing is it, or `mix`: "solo" or
-## "mute" (an instrument's SOLO or MUTE).
+## (`SongFacts.reading`: `swing`, `sound:bass`, `colour:keys`...) of which
+## one changing is it, or `did`, one of `DEEDS`, which the studio's gear says
+## (`Guides`).
 class Try:
 	extends RefCounted
 	var id: String = ""
@@ -37,7 +43,49 @@ class Try:
 	var fact: String = ""
 	var more: String = ""
 	var watch: PackedStringArray = PackedStringArray()
-	var mix: String = ""
+	var did: String = ""
+	## The studio's gear it is done at (names as a step's `at`), or none for
+	## anywhere: at an instrument the list shows only what can be done there.
+	var at: PackedStringArray = PackedStringArray()
+
+	## Whether it can be done at that piece of gear ("": on foot, where the
+	## whole list is shown).
+	func is_at(gear: String) -> bool:
+		return gear.is_empty() or at.is_empty() or gear in at
+
+	## Read one from a recipe's file; what is wrong with it goes to `problems`.
+	static func read(entry: Variant, problems: PackedStringArray) -> Try:
+		var made: Try = Try.new()
+		if not entry is Dictionary:
+			problems.append("a thing to try is written { ... }")
+			return made
+		var fields: Dictionary = entry
+		made.id = str(fields.get("id", ""))
+		made.label = str(fields.get("label", ""))
+		made.did = str(fields.get("did", ""))
+		made.at = GuideLines.read(fields.get("at", []))
+		for gear: String in made.at:
+			if not gear in GuideStep.GEAR:
+				problems.append('the thing to try "%s": the studio has no "%s"' % [made.id, gear])
+		made.fact = str(fields.get("fact", ""))
+		made.more = str(fields.get("more", ""))
+		var where: String = 'the thing to try "%s"' % made.id
+		for field: String in fields:
+			if not field in TRY_FIELDS:
+				problems.append('%s has no "%s"' % [where, field])
+		if made.id.is_empty() or made.label.is_empty():
+			problems.append('%s needs an "id" and a "label"' % where)
+		var watched: Variant = fields.get("watch", [])
+		if watched is Array:
+			for what: Variant in watched as Array:
+				made.watch.append(str(what))
+				for problem: String in SongFacts.reading_problems(str(what)):
+					problems.append("%s: %s" % [where, problem])
+		if not made.did.is_empty() and not made.did in DEEDS:
+			problems.append('%s: nothing says "%s" was done' % [where, made.did])
+		if made.did.is_empty() == made.watch.is_empty():
+			problems.append('%s wants "watch" or "did", one of them' % where)
+		return made
 
 
 ## Its file's name without the ending: what `--guide=` and the list call it.
@@ -122,22 +170,9 @@ static func from_json(text: String, called: String = "") -> Guide:
 	var offered: Variant = fields.get("tries", [])
 	if offered is Array:
 		for entry: Variant in offered as Array:
-			if not entry is Dictionary:
-				guide.problems.append("a thing to try is written { ... }")
-				continue
-			var made: Try = Try.new()
-			made.id = str((entry as Dictionary).get("id", ""))
-			made.label = str((entry as Dictionary).get("label", ""))
-			made.mix = str((entry as Dictionary).get("mix", ""))
-			made.fact = str((entry as Dictionary).get("fact", ""))
-			made.more = str((entry as Dictionary).get("more", ""))
-			var watched: Variant = (entry as Dictionary).get("watch", [])
-			if watched is Array:
-				for what: Variant in watched as Array:
-					made.watch.append(str(what))
-					for problem: String in SongFacts.reading_problems(str(what)):
-						guide.problems.append("try %s: %s" % [made.id, problem])
-			guide.tries.append(made)
+			guide.tries.append(Try.read(entry, guide.problems))
+	if not guide.strict and not guide.tries.is_empty():
+		guide.problems.append("only a strict recipe has things to try")
 	return guide
 
 

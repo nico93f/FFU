@@ -1,133 +1,62 @@
-extends GearCase
-## The proof that the house recipe can be finished: the book taken from the
-## stand and opened, and then every step done as the sidekick asks, with
-## real presses on the studio's real instruments, from the empty song to a
-## house loop. Every step has to tick in the recipe's order, as asked or as
-## the player's taste, and the recipe has to end. The loop it leaves is
-## written to `res://.shots/tests/guide/house-loop.json` for
-## `tools/render.sh`.
+extends GuideCase
+## The proof that the house recipe can be finished, and what comes after.
+## The book taken from the stand and opened, then every step done exactly as
+## the book asks, with real presses on the studio's real instruments, from
+## the empty song to a house loop: every step lands in the recipe's order,
+## by itself, with no key to go on and no "Not this step.". Then the turn,
+## and part 2: each thing to try ticks for what its label says and for
+## nothing else, and F4 puts the loop back as built, with the bass, the keys
+## and the lead still following the chords. The loop is written to
+## `res://.shots/tests/guide/house-loop.json` for `tools/render.sh`.
 
-const CROWD_SEED: int = 3
 const OUT: String = "res://.shots/tests/guide/house-loop.json"
-## Longer than a taste step takes to settle, and than the crank takes to
-## write a bar.
-const PATIENCE: float = 12.0
 
-var _studio: Studio
-var _music: SongPlayer
-var _guides: Guides
-## Every step that landed, in order, and how.
+## Every step that landed, in order, and how; and how often it turned.
 var _landed: Array[String] = []
 var _how: Array[int] = []
-var _finished: Array[bool] = []
+var _turns: Array[bool] = []
 
 
-func test_the_house_recipe_from_the_book_to_the_last_step() -> void:
+func test_the_house_recipe_by_the_book_and_then_it_is_yours() -> void:
 	await _start()
 	check(not _guides.is_following(), "no recipe to begin with")
 	await _open_the_book("house-loop")
 	var follower: GuideFollower = _guides.follower
 	var talk: GuideTalk = _guides.talk
 	var steps: Array[GuideStep] = _guides.guide.steps
+	_landed = []
+	_how = []
+	_turns = []
 	follower.landed.connect(
 		func(landed: PackedInt32Array, how: PackedInt32Array) -> void:
 			for index: int in landed.size():
 				_landed.append(steps[landed[index]].id)
 				_how.append(how[index])
 	)
-	follower.finished.connect(func(own: bool) -> void: _finished.append(own))
+	follower.turned.connect(func() -> void: _turns.append(true))
+	follower.finished.connect(func(_own: bool) -> void: _turns.append(false))
+	check(_guides.guide.strict, "a recipe by the book")
 	eq(follower.current, 0, "the first step is on the table")
 	eq(_music.song.tempo, 100.0, "the studio's song is the empty one")
 
-	# The drums, by hand, on the drum machine.
-	await _go(_studio.drums)
-	_key(KEY_SPACE)
-	check(await _done("play"), "SPACE: the loop goes round")
-	for pad: int in [0, 4, 8, 12]:
-		await _pad(0, pad)
-	check(await _done("kick"), "a kick on every beat: four on the floor")
-	_wheel("tempo", 24)
-	check(await _done("tempo"), "the tempo up to 124")
-	eq(_music.song.tempo, 124.0, "124 beats a minute")
-	check(
-		await _wait_for(func() -> bool: return Music.song.tempo == 124.0), "and it is heard at that"
-	)
-	for pad: int in [4, 12]:
-		await _pad(2, pad)
-	check(await _done("clap"), "claps on two and four")
-	for pad: int in [2, 6, 10, 14]:
-		await _pad(4, pad)
-	check(await _done("hats"), "open hats between the kicks")
-	_wheel("swing", 3)
-	check(_music.song.swing > 0.0, "some swing")
-	check(await _done("swing"), "left alone a moment, the swing is how they like it")
-	_click("length")
-	await _frames(2)
-	_click("bar:1")
-	check(await _done("two_bars"), "LENGTH, BAR 2: two bars")
-	eq(_music.song.track(&"kick").length, 32, "the drums are two bars long")
-	_click("bar:1")
-	await _frames(2)
-	eq(_studio.drums.pager.bar(), 1, "the pads show the second bar")
-	await _pad(2, 15)
-	check(await _done("variation"), "one more clap at the end of bar two")
-
-	# The keys, the chords, the bass, the tune: each at its instrument. The
-	# keys come first, on the one chord an empty song has, so that the
-	# progression is heard the moment it is chosen (the user's playtest).
-	await _go(_studio.chord_bar)
-	_click("sound:4")
-	await _frames(2)
-	eq(_music.song.track(&"keys").patch, "Deep stab", "STAB: the keys' sound")
-	_key(KEY_V)
-	check(await _done("keys"), "V: a chord, LAZY TWO")
-	_key(KEY_W)
-	check(await _done("keys_colour"), "the colour changed, and left: their chord")
-	await _go(_studio.laptop)
-	_key(KEY_Y)
-	check(await _done("chords"), "Y: Top four")
-	eq(_music.song.progression.chords, PackedInt32Array([0, 5, 3, 6]), "four chords")
-	check(_music.follows(_music.song.track_index(&"keys")), "which the keys follow")
-	_key(KEY_U)
-	check(await _done("chords_taste"), "another progression tried, and left: theirs")
-	await _go(_studio.lug)
-	_key(KEY_4)
-	check(await _done("bass"), "4: the bass plays OFFBEAT")
-	_wheel("knob", 6)
-	check(await _done("bass_sound"), "the knob turned, and left: their bass")
-	await _go(_studio.crank)
-	_key(KEY_R)
-	_key(KEY_C, true)
-	check(await _done("lead"), "REC and the crank turned: a tune")
-	# Held for a whole lap of the chords, as the sidekick asked.
-	var lap: Dictionary = {"fact": "plays_every_bar", "tracks": ["lead"]}
-	var all_round: Callable = func() -> bool: return SongFacts.holds(_music.song, lap)
-	check(await _wait_for(all_round), "the tune goes all the way round the four chords")
-	_key(KEY_C, false)
-	_key(KEY_R)
-	check(await _wait_for(func() -> bool: return not _studio.crank.turning), "the crank let go")
-	# The last one is theirs to call: F2, once the sidekick has had its say.
-	var said_so: Callable = func() -> bool:
-		_key(KEY_F2)
-		return follower.is_over()
-	check(await _wait_for(said_so), "F2: it sounds good")
-
+	# Part 1: by the book.
+	await _build_the_house_loop()
 	var order: Array[String] = []
 	for step: GuideStep in steps:
 		order.append(step.id)
-	eq(_landed, order, "every step ticked, in the recipe's order")
-	var fine: Array[int] = [
-		GuideFollower.How.NAILED, GuideFollower.How.TASTE, GuideFollower.How.SAID_SO
-	]
+	eq(_landed, order, "every step landed, in the recipe's order")
 	for index: int in _how.size():
-		check(_how[index] in fine, "%s was done as asked" % _landed[index])
-	eq(_finished, [false], "and the recipe ended, with nothing left behind")
+		eq(_how[index], GuideFollower.How.NAILED, "%s was done as asked" % _landed[index])
+	eq(_turns, [true], "and the recipe turned, once: it does not end")
+	check(follower.yours, "it is theirs now")
+	eq(follower.current, -1, "no step on the table")
+	check(not follower.is_over(), "and nothing is over")
 	eq(follower.count(GuideFollower.Mark.DONE), steps.size(), "all of it done")
-	var last: Callable = func() -> bool:
-		return not talk.said.is_empty() and talk.said.back().kind == "done"
-	check(await _wait_for(last), "the sidekick says so")
+	check(await _said("turn"), "the sidekick says the loop is built")
+	eq(_count_said("hold_on"), 0, "done as asked, nobody is told it was not the step")
 	for line: GuideTalk.Line in talk.said:
-		check(not line.kind in ["drifted", "drifted_again"], "nobody drifted: %s" % line.text)
+		check(not line.kind in ["drifted", "drifted_again", "already"], "no such line: %s" % line.text)
+	check(_count_said("nailed") > 0, "steps done are said to be done")
 
 	# What it left: a house loop.
 	var song: Song = _music.song
@@ -135,13 +64,121 @@ func test_the_house_recipe_from_the_book_to_the_last_step() -> void:
 		SongFacts.holds(song, {"fact": "hits_on", "tracks": ["kick"], "steps": [0, 4, 8, 12]}),
 		"kicks"
 	)
+	eq(song.track(&"kick").length, 32, "the drums are two bars long")
 	for id: StringName in [&"bass", &"keys", &"lead"]:
 		check(not song.track(id).is_empty(), "the %s plays" % id)
 		eq(song.track(id).length, 64, "over four bars")
-	check(song.tempo >= 118.0 and song.tempo <= 130.0, "at house's tempo")
+		check(_music.follows(song.track_index(id)), "following the chords")
+	eq(song.tempo, 124.0, "at house's tempo")
+	check(
+		await _wait_for(func() -> bool: return Music.song.tempo == 124.0), "and it is heard at that"
+	)
 	eq(song.key.scale, "minor", "in a minor key")
+	eq(song.progression.chords, PackedInt32Array([0, 5, 3, 6]), "four chords")
+	eq(song.track(&"keys").patch, "Deep stab", "the keys stab")
+	eq(LugGrooves.which(song.track(&"bass").chord_part), LugGrooves.OFFBEAT, "the bass is OFFBEAT")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT.get_base_dir()))
 	eq(_music.save_song(OUT), OUT, "kept, to be rendered")
+	var built: Song = song.copy()
+
+	# Part 2: make it yours. Each thing ticks for what it says, and only it.
+	var listed: Callable = func() -> bool:
+		return _guides.voice.box.says().contains(SidekickVoice.YOURS_TITLE)
+	check(await _wait_for(listed), "the box becomes the list of things to try")
+	eq(_ticks(), 0, "none of them done yet")
+	await _go(_studio.crank)
+	_key(KEY_W)
+	check(await _tried("crank"), "the Crank's SHAPE moved: its item")
+	eq(_ticks(), 1, "and no other")
+	await _go(_studio.chord_bar)
+	_key(KEY_C)
+	await wall_seconds(0.4)
+	eq(_ticks(), 1, "another rhythm at the Chord Bar is not its colour")
+	_key(KEY_W)
+	check(await _tried("colour"), "W: the chord's colour")
+	eq(_ticks(), 2, "and no other")
+	await _go(_studio.lug)
+	_wheel("knob", 6)
+	check(await _tried("bass_sound"), "the Lug's big knob: the bass's sound")
+	eq(_ticks(), 3, "and no other")
+	_click(GearMix.SOLO_ID)
+	check(await _tried("solo"), "SOLO on the Lug")
+	_click(GearMix.SOLO_ID)
+	_click(GearMix.MUTE_ID)
+	check(await _tried("mute"), "MUTE on the Lug")
+	_click(GearMix.MUTE_ID)
+	eq(_ticks(), 5, "the pair, and no other")
+	await _go(_studio.laptop)
+	_key(KEY_U)
+	check(await _tried("progression"), "U: another progression")
+	eq(_ticks(), 6, "and no other, though the parts that follow were written again")
+	await _go(_studio.drums)
+	_wheel("swing", 3)
+	check(await _tried("swing"), "the SWING knob")
+	eq(_ticks(), 7, "and no other")
+	await _pad(1, 3)
+	check(await _tried("hits"), "a snare hit added")
+	eq(_ticks(), 8, "all eight")
+	check(follower.yours and not follower.is_over(), "and still nothing ends it")
+	var over: Callable = func() -> bool:
+		return _guides.voice.box.says().contains("%s   8/8" % SidekickVoice.YOURS_TITLE)
+	check(await _wait_for(over), "the list says all eight are done")
+
+	# F4: back as built, and the parts still follow the chords.
+	check(song.progression.chords != built.progression.chords, "the loop is not the book's now")
+	_key(KEY_F4)
+	check(await _said("put_back"), "F4: the sidekick says it is back")
+	var back: Callable = func() -> bool:
+		return (
+			song.progression.chords == built.progression.chords
+			and _same_notes(song, built)
+			and song.swing == built.swing
+		)
+	check(await _wait_for(back), "the song is the loop as built again: chords, notes, swing")
+	eq(song.track(&"bass").patch, built.track(&"bass").patch, "and the bass's sound")
+	for id: StringName in [&"bass", &"keys", &"lead"]:
+		check(_music.follows(song.track_index(id)), "the %s still follows the chords" % id)
+	eq(LugGrooves.which(song.track(&"bass").chord_part), LugGrooves.OFFBEAT, "OFFBEAT again")
+	# Following for real: another chord in bar 1 moves the bass's first note.
+	var bass: Track = song.track(&"bass")
+	var first: int = bass.notes[0].pitch
+	_music.set_chord(0, 3)
+	check(
+		await _wait_for(func() -> bool: return bass.notes[0].pitch != first),
+		"a chord changed after the putting back: the bass goes with it"
+	)
+
+
+func test_a_knob_turned_twenty_times_at_the_lug_moves_no_step() -> void:
+	await _start()
+	check(_guides.start("house-loop"), "started")
+	var follower: GuideFollower = _guides.follower
+	await _go(_studio.lug)
+	# Past the moment after a step comes up in which nothing is remarked on.
+	await wall_seconds(GuideFollower.DRIFT_GRACE + 0.3)
+	for turn: int in 20:
+		_wheel("knob", 1 if turn % 2 == 0 else -1)
+		await wall_seconds(0.2)
+	await wall_seconds(1.0)
+	eq(follower.current, 0, "the first step is still on the table")
+	eq(follower.count(GuideFollower.Mark.OPEN), _guides.guide.steps.size(), "every step is open")
+	eq(follower.count(GuideFollower.Mark.ASIDE), 0, "none put aside")
+	check(await _said("hold_on"), "it is said that this is not the step")
+	await wall_seconds(1.0)
+	eq(_count_said("hold_on"), 1, "once")
+	for line: GuideTalk.Line in _guides.talk.said:
+		check(line.kind in ["hello", "hold_on"], "and nothing else is said: %s" % line.text)
+	# The grooves tried one after another, as the user did: the step waits for
+	# the one the book asks for, whenever it comes.
+	for key: Key in [KEY_1, KEY_2, KEY_3, KEY_2, KEY_1]:
+		_key(key)
+		await wall_seconds(0.3)
+	eq(follower.current, 0, "still the first step")
+	eq(follower.marks[_guides.guide.index_of("bass")], GuideFollower.Mark.OPEN, "the bass is open")
+	_key(KEY_4)
+	check(await _done("bass"), "OFFBEAT: that one is the book's, done ahead of its turn")
+	check(await _said("already"), "and said as already done")
+	eq(follower.current, 0, "the step on the table stays where it was")
 
 
 func test_the_recipe_can_be_left_and_picked_up_where_it_was() -> void:
@@ -163,7 +200,7 @@ func test_the_recipe_can_be_left_and_picked_up_where_it_was() -> void:
 	await _frames(3)
 	check(_guides.is_following(), "F3 again: picked up")
 	eq(_guides.guide.id, "house-loop", "the same recipe")
-	eq(_guides.talk.said.back().kind, "back", "welcomed back")
+	eq(_guides.talk.said.back().kind, "back", "said so")
 	check(await _done("kick"), "what was done while it was away is seen")
 	eq(_guides.follower.marks[0], GuideFollower.Mark.DONE, "and what was done before is kept")
 	# The red button on the laptop, twice: a new song, and the recipe from the top.
@@ -181,87 +218,14 @@ func test_the_recipe_can_be_left_and_picked_up_where_it_was() -> void:
 # --- helpers ---
 
 
-func _start() -> void:
-	# (The game of the test before is there for a frame more, and its recipe
-	# would still give the party its tempo.)
-	await get_tree().process_frame
-	# The party as the game starts it: silent, and playing.
-	Music.load_song(Song.load_file(SongPlayer.SILENT_SONG))
-	Music.set_playing(true)
-	_landed = []
-	_how = []
-	_finished = []
-	_main = MAIN.instantiate()
-	_main.alien_seed = CROWD_SEED
-	add_child(_main)
-	_studio = _main.studio
-	_music = _studio.music
-	_guides = _main.guides
-	await get_tree().process_frame
-	await get_tree().physics_frame
-
-
-## Stand in front of a recipe's book on the stand, take it (F) and open it
-## (E): the real way a recipe starts.
-func _open_the_book(id: String) -> void:
-	var book: GuideBook = _guides.books.book_of(id)
-	check(book != null and book.is_home(), "its book stands on the stand")
-	var stand: BookStand = _guides.books.stand
-	var player: Player = _main.player
-	var before: Vector3 = stand.global_transform.affine_inverse() * book.global_position
-	player.global_position = stand.global_transform * Vector3(before.x, 0.0, -1.0)
-	var facing: float = stand.global_rotation.y + PI
-	_main.rig.yaw = facing
-	player.view_yaw = facing
-	player.body.rotation.y = facing
-	await _physics(6)
-	await _tap(Controls.GRAB)
-	var held: Callable = func() -> bool: return _guides.books.held() == book
-	check(await _wait_for(held), "F: the book is in the hands")
-	var hinted: Callable = func() -> bool: return _main.hud.prompt().contains("E  open the book")
-	check(await _wait_for(hinted), "and the hint says what E does now")
-	await _tap(Controls.INTERACT)
-	check(_guides.books.is_opening(), "E: it opens")
-	check(_guides.books.held() == null, "out of the hands")
-	check(await _wait_for(_guides.is_following), "and its recipe begins")
-	eq(_guides.guide.id, id, "the recipe of that book")
-	var home: Callable = func() -> bool: return book.is_home() and book.visible
-	check(await _wait_for(home), "the book goes back to its place by itself")
-	check(_guides.voice.box.is_open(), "the sidekick's box is there")
-
-
-## Walk up to a piece of the studio's gear and focus on it (the walk itself
-## skipped, as `E` in front of it would).
-func _go(gear: Instrument) -> void:
-	_main.focus(gear)
-	_main.rig.snap()
-	_gear = gear
-	await _frames(3)
-
-
-## Press a step pad of the drum machine: a row, and a pad of the bar on show.
-func _pad(row: int, pad: int) -> void:
-	_click("step:%d:%d" % [row, pad])
-	await _frames(2)
-
-
-## Wait for a step of the recipe to be done.
-func _done(id: String) -> bool:
-	var index: int = _guides.guide.index_of(id)
-	return await _wait_for(
-		func() -> bool: return _guides.follower.marks[index] == GuideFollower.Mark.DONE
-	)
-
-
-func _wait_for(condition: Callable) -> bool:
-	var deadline: int = Time.get_ticks_msec() + int(PATIENCE * 1000.0)
-	while Time.get_ticks_msec() < deadline:
-		if condition.call():
-			return true
-		await get_tree().process_frame
-	return condition.call()
-
-
-func _physics(count: int) -> void:
-	for frame: int in count:
-		await get_tree().physics_frame
+## Whether two songs have the same notes on every track of the first set.
+func _same_notes(one: Song, other: Song) -> bool:
+	for index: int in one.set_tracks():
+		var ours: Array[Note] = one.tracks[index].notes
+		var theirs: Array[Note] = other.tracks[index].notes
+		if ours.size() != theirs.size() or one.tracks[index].length != other.tracks[index].length:
+			return false
+		for at: int in ours.size():
+			if ours[at].to_array() != theirs[at].to_array():
+				return false
+	return true

@@ -41,10 +41,10 @@ extends RefCounted
 const DRUMS: String = "drums"
 ## What a taste step may watch, before the colon.
 const READINGS: PackedStringArray = [
-	"tempo", "swing", "key", "chords", "sound", "notes", "level", "length"
+	"tempo", "swing", "key", "chords", "sound", "notes", "level", "length", "colour"
 ]
 ## The readings that are about one track: `sound:bass`.
-const TRACK_READINGS: PackedStringArray = ["sound", "notes", "level", "length"]
+const TRACK_READINGS: PackedStringArray = ["sound", "notes", "level", "length", "colour"]
 ## A track's knobs that are its place in the mix, not its sound.
 const MIX_KNOBS: PackedStringArray = ["level", "pan", "mute", "echo", "reverb"]
 
@@ -194,10 +194,17 @@ static func _rhythm_is(song: Song, fact: Dictionary, _playing: bool) -> float:
 	if track == null or track.chord_part == null or track.is_empty():
 		return 0.0
 	var wanted: int = ChordBarStyle.RHYTHMS.find(str(fact.get("rhythm", "")))
-	# (A part the Chord Bar did not write reads as HOLD, its first rhythm:
-	# rough, until the style can say "none of mine".)
+	if wanted < 0:
+		return 0.0
+	# The part as the Chord Bar would write it with that rhythm (in the
+	# part's own colour, height and strum) has its hits on the same steps.
 	var style: ChordBarStyle = ChordBarStyle.read(track.chord_part)
-	return 1.0 if wanted >= 0 and style.rhythm == wanted else 0.0
+	style.rhythm = wanted
+	var written: ChordPart = style.to_part(track.chord_part)
+	for step: int in Song.MAX_STEPS:
+		if written.hits_at(step).is_empty() != track.chord_part.hits_at(step).is_empty():
+			return 0.0
+	return 1.0
 
 
 static func _patch_is(song: Song, fact: Dictionary, _playing: bool) -> float:
@@ -363,6 +370,10 @@ static func _track_reading(track: Track, side: String) -> int:
 			return hash(mix)
 		"length":
 			return hash(track.length)
+		"colour":
+			# The colour of the chords a part plays (`ChordPart.colour`): plain,
+			# warm, lush, floaty. 0 for a track that follows no chords.
+			return hash(String(track.chord_part.colour)) if track.chord_part != null else 0
 	return 0
 
 

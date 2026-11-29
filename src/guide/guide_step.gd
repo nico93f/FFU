@@ -55,9 +55,6 @@ class Pointer:
 	## that should have one. A pad is pointed at until its hit is there.
 	var hit_track: StringName = &""
 	var hit_steps: PackedInt32Array = PackedInt32Array()
-	## The keys of the computer keyboard that do the same, by name ("Y", "4"):
-	## the only ones that work while a strict recipe holds the gear to the step.
-	var keys: PackedInt32Array = PackedInt32Array()
 
 
 ## Its name inside its recipe: kept with what is done, so unique there.
@@ -222,16 +219,9 @@ func _read_point(listed: Variant, where: String, problems: PackedStringArray) ->
 					pointer.hit_steps.append(int(step))
 			if pointer.hit_steps.is_empty() or pointer.hit_track == &"":
 				problems.append('%s: "hits" wants a track and steps' % where)
-		var keys: Variant = fields.get("keys", [])
-		if keys is Array:
-			for key: Variant in keys as Array:
-				var code: int = OS.find_keycode_from_string(str(key))
-				if code == KEY_NONE:
-					problems.append('%s: there is no key "%s"' % [where, key])
-				pointer.keys.append(code)
 		if pointer.parts.is_empty() and pointer.hit_steps.is_empty():
 			problems.append('%s: a pointer wants "parts" or "hits"' % where)
 		for field: String in fields:
-			if not field in ["gear", "parts", "hits", "keys"]:
+			if not field in ["gear", "parts", "hits"]:
 				problems.append('%s: a pointer has no "%s"' % [where, field])
 		point.append(pointer)

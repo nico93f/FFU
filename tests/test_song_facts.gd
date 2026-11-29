@@ -214,6 +214,114 @@ func test_what_a_fact_is_about_and_what_a_change_touched() -> void:
 	)
 
 
+func test_the_exact_facts_a_note_on_a_step_and_these_very_chords() -> void:
+	var song: Song = Song.new()
+	var fill: Dictionary = {"fact": "note_at", "tracks": ["clap"], "steps": [31]}
+	eq(SongFacts.problems(fill).size(), 0, "a step of the pattern past the first bar is fine here")
+	_hit(song, &"clap", [15])
+	check(not SongFacts.holds(song, fill), "pad 16 of bar 1 is not pad 16 of bar 2")
+	song.set_track_length(song.track_index(&"clap"), 32)
+	_hit(song, &"clap", [31])
+	check(SongFacts.holds(song, fill), "a clap on the last step of bar 2")
+	var top: Dictionary = {"fact": "chords_are", "chords": [0, 5, 3, 6]}
+	song.progression = Progression.new([0, 5, 3])
+	check(not SongFacts.holds(song, top), "three of the four are not the progression")
+	song.progression = Progression.new([0, 6, 5, 6])
+	check(not SongFacts.holds(song, top), "nor are four others")
+	song.progression = Progression.new([0, 5, 3, 6])
+	check(SongFacts.holds(song, top), "exactly these")
+	check("chords" in SongFacts.about(top), "and it is about the chords")
+	var stab: Dictionary = {"fact": "patch_is", "track": "keys", "patch": "Deep stab"}
+	check(not SongFacts.holds(song, stab), "another sound")
+	song.track(&"keys").patch = "Deep stab"
+	check(SongFacts.holds(song, stab), "the sound of that name")
+	check("sound:keys" in SongFacts.about(stab), "about the keys' sound")
+
+
+func test_the_exact_facts_this_groove_and_this_rhythm() -> void:
+	var song: Song = Song.new()
+	song.progression = Progression.new([0, 5, 3, 6])
+	var offbeat: Dictionary = {"fact": "groove_is", "track": "bass", "groove": "OFFBEAT"}
+	var bass: Track = song.track(&"bass")
+	check(not SongFacts.holds(song, offbeat), "no bass at all")
+	# A bass line by hand, a note in every bar: any bass is not the groove.
+	for step: int in [0, 16, 32, 48]:
+		bass.put(Note.new(step, 36))
+	check(not SongFacts.holds(song, offbeat), "notes of one's own are not OFFBEAT")
+	for groove: int in LugGrooves.NAMES.size():
+		bass.chord_part = LugGrooves.write(groove)
+		bass.rewrite(bass.chord_part.render(song))
+		eq(
+			SongFacts.holds(song, offbeat),
+			groove == LugGrooves.OFFBEAT,
+			"%s is OFFBEAT, or is not" % LugGrooves.NAMES[groove]
+		)
+	check(
+		not SongFacts.holds(song, {"fact": "groove_is", "track": "bass", "groove": "POLKA"}),
+		"a groove there is none of"
+	)
+	var lazy: Dictionary = {"fact": "rhythm_is", "track": "keys", "rhythm": "LAZY TWO"}
+	var keys: Track = song.track(&"keys")
+	check(not SongFacts.holds(song, lazy), "no keys at all")
+	var style: ChordBarStyle = ChordBarStyle.new()
+	for rhythm: int in ChordBarStyle.RHYTHMS.size():
+		style.rhythm = rhythm
+		keys.chord_part = style.to_part()
+		keys.rewrite(keys.chord_part.render(song))
+		for asked: int in ChordBarStyle.RHYTHMS.size():
+			var fact: Dictionary = {
+				"fact": "rhythm_is", "track": "keys", "rhythm": ChordBarStyle.RHYTHMS[asked]
+			}
+			eq(
+				SongFacts.holds(song, fact),
+				asked == rhythm,
+				"%s read as %s" % [ChordBarStyle.RHYTHMS[rhythm], ChordBarStyle.RHYTHMS[asked]]
+			)
+	# A part with its hits where no rhythm of the Chord Bar's has them is none
+	# of them (the rhythm is where the hits fall, whoever wrote them).
+	var odd: ChordPart = ChordPart.new()
+	odd.add(1, ChordPart.ROOT, 100, 1)
+	odd.add(7, ChordPart.ROOT, 100, 1)
+	keys.chord_part = odd
+	keys.rewrite(odd.render(song))
+	for asked: String in ChordBarStyle.RHYTHMS:
+		check(
+			not SongFacts.holds(song, {"fact": "rhythm_is", "track": "keys", "rhythm": asked}),
+			"hits on steps 2 and 8 are not the Chord Bar's %s" % asked
+		)
+
+
+func test_the_colour_of_a_parts_chords_is_a_reading_of_its_own() -> void:
+	var song: Song = Song.new()
+	var keys: Track = song.track(&"keys")
+	eq(SongFacts.reading(song, "colour:keys"), 0, "no part, no colour")
+	eq(SongFacts.reading_problems("colour:keys").size(), 0, "a reading that is fine")
+	var style: ChordBarStyle = ChordBarStyle.new()
+	keys.chord_part = style.to_part()
+	keys.rewrite(keys.chord_part.render(song))
+	var before: Dictionary[String, int] = SongFacts.readings(song)
+	# Another rhythm changes the notes and not the colour.
+	style.rhythm = ChordBarStyle.STABS
+	keys.chord_part = style.to_part()
+	keys.rewrite(keys.chord_part.render(song))
+	var rhythm: Dictionary[String, int] = SongFacts.readings(song)
+	check(rhythm["notes:keys"] != before["notes:keys"], "another rhythm: other notes")
+	eq(rhythm["colour:keys"], before["colour:keys"], "the same colour")
+	# Another colour changes it.
+	style.colour = Chord.LUSH
+	keys.chord_part = style.to_part()
+	keys.rewrite(keys.chord_part.render(song))
+	check(
+		SongFacts.reading(song, "colour:keys") != before["colour:keys"],
+		"another colour: the reading moves"
+	)
+	# Other chords change neither.
+	var lush: int = SongFacts.reading(song, "colour:keys")
+	song.progression = Progression.new([0, 3])
+	keys.rewrite(keys.chord_part.render(song))
+	eq(SongFacts.reading(song, "colour:keys"), lush, "other chords: the same colour")
+
+
 func _hit(song: Song, id: StringName, steps: Array) -> void:
 	for step: int in steps:
 		song.track(id).put(Note.new(step))
