@@ -41,6 +41,21 @@ const TORCHES: int = 6
 ## How often the lights that hang take the kinds' numbers again (frames):
 ## they may have been tuned.
 const DRESS_EVERY: int = 30
+## Where a light the god mode panel gives drops from: this far in front of
+## the player, this high.
+const GIVE_AHEAD: float = 1.7
+const GIVE_HEIGHT: float = 2.4
+## The kinds' strengths in the god mode panel: each kind's number of
+## `LightRig` (its group in `Tunables`) and how far its slider goes.
+const GROUP: String = "LightRig"
+const STRENGTHS: Array[Array] = [
+	[&"mover", "MOVER_LEAD", 24.0],
+	[&"wash", "WASH_KICK", 6.0],
+	[&"blinder", "BLINDER_FLASH", 36.0],
+	[&"laser", "LINE_GLOW", 2.0],
+	[&"dancer", "FAN_HAT", 2.5],
+	[&"ball", "BALL_KEYS", 4.0],
+]
 
 # gdlint: disable=class-variable-name
 ## Let go of this near a socket across the floor (metres), the socket no
@@ -113,6 +128,8 @@ var eye: Camera3D = null
 var _flying: Array[Flight] = []
 var _torch: ClubBeams
 var _frame: int = 0
+## Which kind the god mode panel's "give me a light" gives (in `LightKinds.IDS`).
+var _give: int = 0
 
 
 func _init(of: Player, room: PartyRoom) -> void:
@@ -131,6 +148,7 @@ func _init(of: Player, room: PartyRoom) -> void:
 	_torch = ClubBeams.new(TORCHES)
 	add_child(_torch)
 	full = OS.get_cmdline_user_args().has(ALL_OPTION)
+	add_to_group(GodBook.GROUP)
 
 
 func _ready() -> void:
@@ -327,9 +345,101 @@ func hint_for(hands: String) -> String:
 	if target != null:
 		hands = hands.replace("hold R  throw it", "hold R  throw it into the socket")
 		hands = hands.replace("hold R  kick it", "hold R  kick it into the socket")
-	else:
-		hands += "      look at a socket to throw it there"
 	return hands
+
+
+## In the god mode panel (`GodBook`): every light hung or taken down at
+## once, a light of a kind dropped in front of the player, and how strong
+## each kind is (the kinds' numbers of `LightRig`, which the TUNE page has in
+## full).
+func god_entries(book: GodBook) -> void:
+	if sockets.is_empty():
+		return
+	book.page("WORLD")
+	book.section("Lights to hang")
+	(
+		book
+		. button(&"lights.hang", "Hang every light", install_all)
+		. called("HANG")
+		. shown(_hung_says)
+		. said("Every socket gets its light at once: the whole show.")
+	)
+	book.button(&"lights.down", "Take every light down", take_all_down).called("DOWN").said(
+		"Every light out of its socket and back in the store."
+	)
+	book.button(&"lights.give", "Give me a light", give).called("GIVE").when(_give_why).said(
+		"A light of the kind chosen below drops in front of you, out of the store."
+	)
+	book.choice(&"lights.kind", "Which", _kind_names(), _kind, _set_kind).back_to(0).under().said(
+		"The kind of light the button above gives."
+	)
+	for strength: Array in STRENGTHS:
+		var kind: LightKind = LightKinds.named(strength[0])
+		(
+			book
+			. slider(
+				StringName("lights.strength.%s" % kind.id),
+				"How strong: %s" % kind.title,
+				0.0,
+				strength[2],
+				_strength.bind(strength[1]),
+				_set_strength.bind(strength[1])
+			)
+			. apart()
+			. said("%s (%s on the TUNE page, with its other numbers)." % [kind.says, strength[1]])
+		)
+
+
+## A light of the kind the god mode panel has chosen (or of `kind`) drops in
+## front of the player: one out of the store, or one lying about. Null if
+## every one of that kind hangs.
+func give(kind: StringName = &"") -> LightThing:
+	var thing: LightThing = spare(kind if kind != &"" else LightKinds.IDS[_give])
+	if thing == null:
+		return null
+	var facing: Basis = player.body.global_transform.basis
+	var at: Vector3 = player.global_position - facing.z * GIVE_AHEAD + Vector3.UP * GIVE_HEIGHT
+	# Out of the world and back in where it drops from: a body that is simply
+	# moved sweeps what is on its way along.
+	pool.remove_child(thing)
+	thing.freeze = false
+	thing.put(Transform3D(facing, at), Vector3.ZERO, Vector3(1.5, 0.0, 0.8))
+	pool.add_child(thing)
+	return thing
+
+
+func _hung_says() -> String:
+	return "%d of %d hung" % [lit(), sockets.size()]
+
+
+func _give_why() -> String:
+	var kind: LightKind = LightKinds.named(LightKinds.IDS[_give])
+	return "" if spare(kind.id) != null else "every %s hangs" % kind.title
+
+
+func _kind_names() -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray()
+	for kind: LightKind in LightKinds.all():
+		names.append(kind.title)
+	return names
+
+
+func _kind() -> int:
+	return _give
+
+
+func _set_kind(which: int) -> void:
+	_give = clampi(which, 0, LightKinds.IDS.size() - 1)
+
+
+## One of `LightRig`'s numbers, read and set as the tuning file would
+## (`Tunables`), so that the TUNE page's slider of it agrees.
+static func _strength(number: String) -> float:
+	return float(Tunables.value(GROUP, number))
+
+
+static func _set_strength(to: float, number: String) -> void:
+	Tunables.set_value(GROUP, number, to)
 
 
 # --- the hands ---

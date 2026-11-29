@@ -116,14 +116,14 @@ func test_the_studio_and_the_lobby_keep_their_light() -> void:
 
 func test_the_keys_move_the_dimmer_and_the_light_follows_eased() -> void:
 	await _start(_silence())
-	check(_main.hud.prompt().contains("lights: 30%"), "the hints say where it is")
+	# (In the god mode panel since iteration 12, beside its keys.)
+	eq(_main.god.says(&"lights"), "The dimmer: 30%  [[ ]]", "the panel says where it is")
 	await _tap(Controls.LIGHTS_DOWN)
 	near(ClubLook.dimmer, ClubLook.DEFAULT - ClubLook.STEP, 0.0001, "a step down")
 	check(ClubLook.level > ClubLook.dimmer, "the light follows, not at once")
 	await _until(func() -> bool: return is_equal_approx(ClubLook.level, ClubLook.dimmer))
 	near(ClubLook.level, ClubLook.dimmer, 0.0001, "and gets there")
-	await _until(func() -> bool: return _main.hud.prompt().contains("lights: 20%"))
-	check(_main.hud.prompt().contains("lights: 20%"), "the hints follow")
+	eq(_main.god.says(&"lights"), "The dimmer: 20%  [[ ]]", "the panel follows")
 	for press: int in 5:
 		await _tap(Controls.LIGHTS_DOWN)
 	near(ClubLook.dimmer, 0.0, 0.0001, "it stops at the darkest")

@@ -154,6 +154,14 @@ HUNG_ALL = "every light"
 # Desk mode's live tuning (`Tuner` in the game, docs/desk-mode.md).
 TUNE_OFF = "off"
 TUNE_ON = "on: tuning.ini"
+# The god mode panel (`GodMode` in the game): Tab opens it while playing;
+# what the menu calls starting with it up, and the option that does.
+GOD = {
+    "shut (Tab opens it)": "",
+    "open": "--god=open",
+    "open on its glitches": "--god=open:GLITCH",
+    "open on the tuned numbers": "--god=open:TUNE",
+}
 
 
 # --- the lines of the menu --------------------------------------------------
@@ -182,6 +190,8 @@ def lines() -> list[tuple]:
          "the party's own: a few, the rest wait in the store for you to hang; or every light hung from the start"),
         ("tune", "Live tuning", "choice", [TUNE_OFF, TUNE_ON],
          "on: the numbers in tuning.ini are the game's, changed while it runs (docs/desk-mode.md)"),
+        ("god", "God mode panel", "choice", list(GOD),
+         "a switch, a button or a slider for everything the playground can do: Tab while playing"),
         ("items", "Cosmetics", "choice", ["normal", "everybody", "nobody"],
          "normal: the party's own odds (most are dressed)"),
         ("item_kind", "Only this item", "choice", [ANY] + items,
@@ -202,6 +212,8 @@ def lines() -> list[tuple]:
 PRESETS = [
     ("Plain party", {}),
     ("At the desk: live tuning", {"tune": TUNE_ON}),
+    ("Play god: the panel open, Neon coast playing", {"god": "open", "song": "Neon coast"}),
+    ("Glitch the world", {"god": "open on its glitches", "song": "Neon coast"}),
     ("Show it off: Neon coast", {"song": "Neon coast"}),
     ("The shady club", {"level": "The shady club: shady_club"}),
     ("Learn house: the sidekick's first recipe", {"guide": "How to Make House Music"}),
@@ -281,7 +293,10 @@ def command(settings: dict) -> list[str]:
             run.append("--all-lights")
         if settings.get("tune") == TUNE_ON:
             run.append("--tune")
-        worn = [w for w in (settings.get(k) for k in ("wear1", "wear2", "wear3")) if w]
+        god = GOD.get(settings.get("god") or "")
+        if god:
+            run.append(god)
+        worn =[w for w in (settings.get(k) for k in ("wear1", "wear2", "wear3")) if w]
         if worn:
             run.append("--player-wear=" + ",".join(worn))
     # Cosmetics apply in both: the lab's aliens and the party's guests.
@@ -520,6 +535,11 @@ def self_test() -> int:
         problems.append(f"no tuning by default: {silent}")
     if "--tune" not in command({**defaults(), "tune": TUNE_ON}):
         problems.append("live tuning chosen")
+    # The god mode panel: shut unless chosen.
+    if any(part.startswith("--god") for part in silent):
+        problems.append(f"the god mode panel shut by default: {silent}")
+    if "--god=open:GLITCH" not in command({**defaults(), "god": "open on its glitches"}):
+        problems.append("the god mode panel open on its glitches chosen")
     for problem in problems:
         print("launch:", problem)
     print(f"launch: {len(LISTS['items'])} items, {len(LISTS['finishes'])} finishes, "

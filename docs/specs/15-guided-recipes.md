@@ -58,6 +58,24 @@ On how a recipe starts (a book taken from a shelf):
 
 Not in it: the sidekick as a character; taking the finished loop to the stage (the user thinking aloud: plug the whole loop in, or keep carrying cartridges one by one; an idea, `docs/vision.md`); recording presses and the character making a song by itself (the draft's R1 and R2); rewards, scoring, the party meter.
 
+### B. Do it, hear it, then it is yours (after the user's first playtest, 2026-11-29)
+
+The user played package A and got lost at the bass:
+
+> "When I opened the bass instrument. I forgot what i was doing and start pression 1 2 3 2 1 4 etc and listening and the tutorial moved on to the next step assuming it was a taste call and not i just wast pu shing buttons, and know i was not sure what was the right groove for house, and the tutorial was already talking about Chord Bar."
+
+> "The fix seems obvious to me: When the tutorial suggested something you need to do exactly that, you can't push any other button or turn any other know, everything is greyed and blocked, once you did what you need to do according to the tutorial it forces you to hear 1 or 2 bars of that and then release you and you are free to mess with the instrument in whenever why you want, if it's a small change the sidekick could go like "huh that's itneresting, that might work just fine, music is all about trying new things" , and if you do something completely different it goes like "oh okay, you want to make your own stuff huh, you are ruled by rules I like it", things like that you know? reactions depending what the player does"
+
+Earlier in the same playtest, on the chords written at the laptop before anything played them: "i press `Y` but nothing plays ... I can't hear the chords" (the lead reordered the recipe: the keys first, then the progression, then "try other roads"); and an idea: "we could add something like a `S` and `M` button to all instrument as a general rule and we cna say something like, "Solo the instrument to really hear what's doing", or "Mute the instrument to hear how it's the song without it"".
+
+This replaces rule 4 ("the player is never locked") for a recipe that teaches: a step now has three beats.
+
+- [ ] **Do it:** while a step asks for something, only what it asks for can be pressed or turned on the instruments; everything else is dimmed and does nothing (walking, looking, play and stop, leaving the instrument and putting the sidekick away stay free). The step is done when exactly what was asked is there.
+- [ ] **Hear it:** then the player is held for a bar or two to listen, and the sidekick says what they are hearing.
+- [ ] **It is yours:** then the instrument is free, and the sidekick reacts to how far the player goes from what the recipe wrote: a small change ("huh, that's interesting, that might work just fine"), something completely different ("oh okay, you want to make your own stuff"), and nothing at all. The next step comes when the player says so, never by a timer; and the recipe's own version of the step can be put back.
+- [ ] The house recipe and the boom bap one rewritten for it; the steps of taste folded into "it is yours" where they were only that.
+- [ ] MUTE and SOLO on every instrument, the same button pair everywhere (if the user confirms it: an idea so far), and the sidekick's tips that use them.
+
 ## As built by package A
 
 ### In short

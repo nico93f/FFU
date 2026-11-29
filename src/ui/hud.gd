@@ -40,6 +40,7 @@ func _input(event: InputEvent) -> void:
 
 func _init() -> void:
 	layer = LAYER
+	add_to_group(GodBook.GROUP)
 	_prompt = Label.new()
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt.add_theme_font_size_override("font_size", FONT_SIZE)
@@ -89,3 +90,25 @@ func set_prompt(text: String) -> void:
 ## The hint that is showing.
 func prompt() -> String:
 	return _prompt.text
+
+
+## In the god mode panel (`GodBook`): what F1 does. Switched on from the
+## panel it hides the panel too; F1 brings everything back.
+func god_entries(book: GodBook) -> void:
+	book.page("WORLD")
+	book.section("The screen")
+	(
+		book
+		. switch(&"hide_ui", "Hide everything over the picture", _is_hidden, _hide)
+		. on_action(Controls.HIDE_UI)
+		. back_to(false)
+		. said("The party as a film: no hints, no boxes, and no panel. F1 brings them back.")
+	)
+
+
+func _is_hidden() -> bool:
+	return not visible
+
+
+func _hide(on: bool) -> void:
+	visible = not on

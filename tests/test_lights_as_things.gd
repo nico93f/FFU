@@ -44,6 +44,8 @@ func test_a_light_is_taken_from_the_store_carried_to_a_socket_and_lit_on_the_bar
 	await _frames(6)
 	eq(_lights.near, socket, "the socket by the player is the one it would go into")
 	eq(socket.calling, LightSocket.Call.HOT, "and its ring says so")
+	await _until(func() -> bool: return _main.hud.prompt().contains("R  hang it up"))
+	check(_main.hud.prompt().contains("R  hang it up"), "and so does the hint for the hands")
 	var caught: Array[bool] = _flag(socket.caught)
 	var lit: Array[float] = [-1.0]
 	socket.lit.connect(func(_thing: LightThing) -> void: lit[0] = Music.bar_phase)
@@ -99,6 +101,11 @@ func test_a_light_thrown_at_a_socket_out_of_reach_flies_there() -> void:
 	eq(_lights.near, null, "no socket is beside the player")
 	eq(_lights.target, socket, "the one in the middle of the picture is where a throw goes")
 	eq(socket.calling, LightSocket.Call.HOT, "and its ring says so")
+	await _until(func() -> bool: return _main.hud.prompt().contains("into the socket"))
+	check(
+		_main.hud.prompt().contains("hold R  throw it into the socket"),
+		"and so does the hint for the hands"
+	)
 	var caught: Array[bool] = _flag(socket.caught)
 	var lit: Array[bool] = _flag(socket.lit)
 	# Wound up and thrown, with the real key.
@@ -283,6 +290,60 @@ func test_the_default_show_and_every_light_hung() -> void:
 	eq(_cones(), 0, "no beam is left")
 	for thing: LightThing in _lights.pool.lights():
 		check(thing.is_home(), "the %s is back in the store" % thing.light.title)
+
+
+func test_the_god_mode_panel_hangs_takes_down_and_gives_lights() -> void:
+	await _start()
+	var god: GodMode = _main.god
+	check(god.book.find(&"lights.hang") != null, "the panel has the lights' entries")
+	check(god.says(&"lights.hang").contains("4 of 25 hung"), "and says how many hang")
+	check(god.press(&"lights.hang"), "its button hangs every light")
+	eq(_lights.lit(), 25, "every one, at once")
+	check(god.says(&"lights.hang").contains("25 of 25 hung"))
+	check(god.says(&"lights.give").contains("every moving head hangs"), "none is left to give")
+	check(god.press(&"lights.down"), "and its other button takes them all down")
+	eq(_lights.lit(), 0, "every one")
+
+	# A light of a kind, dropped in front of the player.
+	_player.stand(Vector3(0.0, 0.0, 6.0))
+	await _physics(6)
+	check(god.set_value(&"lights.kind", LightKinds.IDS.find(&"laser")), "a kind is chosen")
+	check(god.press(&"lights.give"), "and given")
+	var given: LightThing = null
+	for thing: LightThing in _lights.pool.lights():
+		if thing.light.id == &"laser" and not thing.is_home():
+			given = thing
+	check(given != null, "a laser has left the store")
+	if given == null:
+		return
+	check(not given.freeze and given.socket == null, "a thing, falling")
+	var off: Vector3 = given.global_position - _player.global_position
+	check(Vector2(off.x, off.z).length() < 3.0, "in front of the player (%s)" % off)
+	await _until(func() -> bool: return given.global_position.y < 0.6)
+	check(given.global_position.y < 0.6, "down to the floor")
+
+	# How strong a kind is: the same number the TUNE page has.
+	var before: float = LightRig.MOVER_LEAD
+	check(god.set_value(&"lights.strength.mover", 12.0), "a kind's strength is a slider")
+	near(LightRig.MOVER_LEAD, 12.0, 0.0001, "which sets the kind's number")
+	near(float(god.value(&"tune.LightRig.MOVER_LEAD")), 12.0, 0.0001, "the TUNE page's too")
+	_lights.install_all()
+	await _until(func() -> bool: return is_equal_approx(_club.find(&"front beam 1").hit, 12.0))
+	near(_club.find(&"front beam 1").hit, 12.0, 0.0001, "and the lights that hang take it")
+	Tunables.reset_number("LightRig", "MOVER_LEAD")
+	near(LightRig.MOVER_LEAD, before, 0.0001, "put back")
+
+	# A level with no place for a light has no such entries.
+	var bare: Level = Level.open(STARTER)
+	var kept: Array[Dictionary] = []
+	for piece: Dictionary in bare.pieces:
+		if not str(piece["kind"]).begins_with("light_"):
+			kept.append(piece)
+	bare.pieces = kept
+	_main.queue_free()
+	await _frames(2)
+	await _start(bare)
+	check(_main.god.book.find(&"lights.hang") == null, "a level with no sockets has no entries")
 
 
 func test_a_level_with_no_sockets_and_no_store_works() -> void:

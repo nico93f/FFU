@@ -83,6 +83,14 @@ const WEAR_CLOCK: StringName = &"wear_clock"
 const WHIRL_IDLE: float = 5.0
 const WHIRL_PLAYING: float = 9.0
 const WHIRL_KICK: float = 14.0
+## A held pose catching up (the god mode's glitch, `hold`): the longest step
+## the bodies' springs take, and the most of them at once (a tenth of a
+## second of springs: a body is all but in its new pose, and the frame the
+## beat moves on in costs no more than three frames' worth of bodies). The
+## near bodies snap over this many frames, by turns, for the same reason.
+const POSE_STEP: float = 1.0 / 30.0
+const POSE_STEPS: int = 3
+const POSE_TURNS: int = 3
 
 static var _shared: DanceClock = null
 
@@ -119,6 +127,28 @@ var fx: float = 0.0
 ## An angle that turns faster while the music plays and jumps on the kick.
 var whirl: float = 0.0
 
+## --- The god mode's glitches (`Glitches`, docs/specs/16-god-mode.md) set
+## these two, and nothing else does. At rest (both 0) the bodies are given
+## the song's own place, as ever. ---
+## Bodies on a few frames: the beat (and the hits) the bodies are given move
+## on only every so many seconds, and stand still between. 0: every frame.
+var hold: float = 0.0
+## Lag: how many beats behind the song the bodies are given their beat.
+var behind: float = 0.0
+## The song's own place, in beats, whatever the bodies are given (`beat`).
+var song_beat: float = 0.0
+## How many times the held beat has moved on: a near alien snaps to its new
+## pose when this changes (`Alien.update`).
+var steps: int = 0
+## For whatever moves the bodies' springs on a time step of its own (the far
+## crowd, on the card): the step to take this frame, and how many of them.
+## The frame's own, once, unless the beat is held: then none while it is
+## held, and what was missed, in a few steps, as it moves on.
+var pose_step: float = 0.0
+var pose_steps: int = 1
+## How many frames ago the held beat last moved on (0 in that frame).
+var frames_held: int = 0
+
 var _bars: int = 0
 var _last_phase: float = 0.0
 ## Beats since each was last heard. They start as not heard for a long time.
@@ -127,6 +157,12 @@ var _quiet: PackedFloat32Array = _filled(1000.0)
 ## has fallen off it), and the lowest it has fallen to since.
 var _top: PackedFloat32Array = _filled(-1.0)
 var _low: PackedFloat32Array = _filled(0.0)
+## Each part's hit as it is heard (`punch` is what the bodies are given of
+## it), the loudest of it since the held beat last moved on, and how long
+## the beat has been held.
+var _heard: PackedFloat32Array = _filled(0.0)
+var _peak: PackedFloat32Array = _filled(0.0)
+var _held: float = 0.0
 
 
 ## The one clock everybody reads.
@@ -144,13 +180,47 @@ func tick(delta: float) -> void:
 		_tick_fixed(delta)
 	else:
 		_tick_song(delta)
+	_give(delta)
+	# What is worn moves with the song itself, whatever the bodies are given.
 	whirl = fposmod(
-		whirl + delta * (WHIRL_IDLE + WHIRL_PLAYING * energy + WHIRL_KICK * punch[Ear.KICK]),
+		whirl + delta * (WHIRL_IDLE + WHIRL_PLAYING * energy + WHIRL_KICK * _heard[Ear.KICK]),
 		TAU * 1000.0
 	)
 	RenderingServer.global_shader_parameter_set(
-		WEAR_CLOCK, Vector4(beat, seconds, punch[Ear.KICK], whirl)
+		WEAR_CLOCK, Vector4(song_beat, seconds, _heard[Ear.KICK], whirl)
 	)
+
+
+## What the bodies are given of the song: its own place and hits, or (the god
+## mode's glitches) a beat that lags `behind` and moves on every `hold`
+## seconds only, with the loudest of each part's hit since it last did.
+func _give(delta: float) -> void:
+	var wanted: float = song_beat - behind
+	pose_step = delta
+	pose_steps = 1
+	if hold <= 0.0:
+		beat = wanted
+		for ear: int in EARS:
+			punch[ear] = _heard[ear]
+		_held = 0.0
+		return
+	_held += delta
+	frames_held += 1
+	for ear: int in EARS:
+		_peak[ear] = maxf(_peak[ear], _heard[ear])
+	if _held < hold:
+		pose_step = 0.0
+		return
+	frames_held = 0
+	# The springs catch up what they stood still for, in steps they can take.
+	pose_steps = clampi(ceili(_held / POSE_STEP), 1, POSE_STEPS)
+	pose_step = minf(_held / pose_steps, POSE_STEP)
+	_held = 0.0
+	steps += 1
+	beat = wanted
+	for ear: int in EARS:
+		punch[ear] = _peak[ear]
+		_peak[ear] = 0.0
 
 
 func _tick_song(delta: float) -> void:
@@ -171,9 +241,9 @@ func _tick_song(delta: float) -> void:
 	if Music.deck(&"freeze") > 0.5:
 		pass
 	elif Music.deck(&"rewind") > 0.5:
-		beat -= Music.deck(&"spin") * SPUN_BACK * beats_a_second * delta
+		song_beat -= Music.deck(&"spin") * SPUN_BACK * beats_a_second * delta
 	else:
-		beat = (_bars + phase) * BEATS_A_BAR
+		song_beat = (_bars + phase) * BEATS_A_BAR
 	open = Music.filter_open
 	fx = Music.fx
 	var fade: float = exp(-PUNCH_FADE * delta)
@@ -184,7 +254,7 @@ func _tick_song(delta: float) -> void:
 		for track: StringName in TRACKS[ear]:
 			loud = maxf(loud, Music.level(track))
 		level[ear] = loud
-		punch[ear] = maxf(loud, punch[ear] * fade)
+		_heard[ear] = maxf(loud, _heard[ear] * fade)
 		_quiet[ear] = 0.0 if loud > HEARD else _quiet[ear] + delta * beats_a_second
 		if _quiet[ear] < QUIET_AFTER and playing:
 			alive[ear] = minf(alive[ear] + delta * WARM, 1.0)
@@ -211,22 +281,22 @@ func _tick_song(delta: float) -> void:
 func _tick_fixed(delta: float) -> void:
 	playing = true
 	beats_a_second = FIXED_TEMPO
-	beat += delta * FIXED_TEMPO
+	song_beat += delta * FIXED_TEMPO
 	density = 1.0
 	_ease(1.0, delta)
 	open = 1.0
 	fx = 0.0
 	var fade: float = exp(-PUNCH_FADE * delta)
-	var since: float = fposmod(beat, 1.0)
+	var since: float = fposmod(song_beat, 1.0)
 	for ear: int in EARS:
 		var loud: float = exp(-since * 5.0)
-		if ear == Ear.SNARE and posmod(floori(beat), 2) == 0:
+		if ear == Ear.SNARE and posmod(floori(song_beat), 2) == 0:
 			loud = 0.0
 		level[ear] = loud
-		punch[ear] = maxf(loud, punch[ear] * fade)
+		_heard[ear] = maxf(loud, _heard[ear] * fade)
 		alive[ear] = minf(alive[ear] + delta * WARM, 1.0)
 	for ear: int in [Ear.BASS, Ear.KEYS, Ear.LEAD]:
-		pitch[ear] = 0.5 + 0.35 * sin(beat * 0.9 + ear)
+		pitch[ear] = 0.5 + 0.35 * sin(song_beat * 0.9 + ear)
 
 
 ## Whether a part has just hit: risen far enough from the lowest it fell to

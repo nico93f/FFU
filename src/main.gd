@@ -77,6 +77,9 @@ var songs: SongList = SongList.new()
 var picker: SongPicker
 ## The guided recipes: the sidekick, its books in the studio (iteration 11).
 var guides: Guides
+## The god mode panel (iteration 12): Tab on foot. Everything the sandbox
+## can do, the toys, the glitches and the numbers tuned by taste.
+var god: GodMode
 ## What the player is focused on, or null while they walk.
 var focused: Focusable = null
 
@@ -221,6 +224,11 @@ func _ready() -> void:
 	guides.screen_taken = func() -> bool: return picker.showing or hud.panel.visible
 	add_child(guides)
 
+	# The god mode panel, last: everything that has entries for it is there.
+	add_to_group(GodBook.GROUP)
+	god = GodMode.new(self)
+	add_child(god)
+
 
 func _exit_tree() -> void:
 	Music.stage.take_down(self)
@@ -252,13 +260,22 @@ func _process(_delta: float) -> void:
 	if focused != null:
 		hud.set_prompt(focused.hint())
 		return
-	# On foot: what the hands can do, and under it the sandbox's keys.
-	var hands: String = guides.hint_for(cartridges.hint_for(player.grabber.hint()))
+	# On foot: what the hands can do, and the key of the god mode panel, where
+	# every other key of the playground is listed (iteration 12).
+	# While the panel is up it says its own keys, and the line stays short
+	# enough to stand beside it.
+	var parts: PackedStringArray = PackedStringArray()
 	if near != null:
-		hands = "%s      %s" % [near.prompt(), hands]
-	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		hands = "click to look around      WASD  move      %s" % hands
-	hud.set_prompt("%s\n%s\n%s" % [hands, sandbox.hint(), deck.hint()])
+		parts.append(near.prompt())
+	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not god.is_open():
+		parts.append("click to look around      WASD  move")
+	var hands: String = cartridges.hint_for(player.grabber.hint())
+	hands = guides.hint_for(lights.hint_for(hands))
+	if not hands.is_empty():
+		parts.append(hands)
+	if not god.is_open():
+		parts.append(god.hint())
+	hud.set_prompt("      ".join(parts))
 
 
 ## What is focused on sees keys first and takes the ones it uses: at the
@@ -275,7 +292,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.is_pressed() and focused == null:
-		_grab_mouse()
+		# While the god mode panel is up the pointer is the panel's.
+		if not god.is_open():
+			_grab_mouse()
 
 
 ## The song that is heard at a point of the world: the studio's in the
@@ -283,6 +302,50 @@ func _unhandled_input(event: InputEvent) -> void:
 ## where the player is (the shelf's cartridge pointed at) asks this.
 func music_at(point: Vector3) -> SongPlayer:
 	return studio.music_at(point)
+
+
+## In the god mode panel (`GodBook`): the list of songs, and the stage's
+## side.
+func god_entries(book: GodBook) -> void:
+	book.page("MUSIC")
+	book.section("The song")
+	(
+		book
+		. button(&"song.list", "Pick a song", _open_the_list)
+		. on_action(Controls.SONG_LIST)
+		. called("LIST")
+		. said("The list of songs over the game; the one chosen plays in the party.")
+	)
+	(
+		book
+		. choice(&"stage.side", "The stage's side heard", ["LEFT", "RIGHT"], _side, _hear_side)
+		. on_action(Controls.SWITCH_SIDES)
+		. stays()
+		. shown(_side_says)
+		. when(deck.why_not)
+		. said("Both sides of the stage play in time; one is heard. It switches on a bar line.")
+	)
+
+
+func _open_the_list() -> void:
+	god.close()
+	picker.open()
+
+
+## The side asked for: the one heard, or the one a switch is on its way to.
+func _side() -> int:
+	return int(Music.get_param("side"))
+
+
+## The other side on the next bar line, as X does (again: called off).
+func _hear_side(which: int) -> void:
+	if which != _side():
+		Music.switch_side()
+
+
+func _side_says(which: int) -> String:
+	var side: String = "left" if which == Track.LEFT else "right"
+	return "%s, on the bar line" % side if Music.switch_waiting() else side
 
 
 ## Load a song of the list into the party: it plays from its top

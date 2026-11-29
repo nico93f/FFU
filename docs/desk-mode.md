@@ -64,6 +64,14 @@ WALK_PACE = 4.2                         # default 4.2
 
 Most numbers are used the moment they change. A few only matter when the crowd is made: where the guests stand (`GuestFloor`), how their dances are drawn (`DanceRanges`), and the dancers' sizes (`DanceStyle`: the ones near you would change at once, the far ones keep what they had). Saving a change to one of those makes the crowd again by itself, and the corner says `THE CROWD WAS MADE AGAIN (the same guests)`. It is the same guests from the same seed, standing and dancing by the new numbers; anybody you had thrown, made a star or dropped in is back where they started.
 
+## The same numbers as sliders
+
+Every number of the file is also a slider in the god mode panel: **Tab** while playing, then the **TUNE** page (or `/` and part of a name: `/glance`). You need no `--tune` for that. Each group is folded away until you click its heading; the small tick on a slider's track is the code's default, a changed number is marked orange, and Backspace (or a right click) puts it back. The numbers that need the crowd made again make it again when you let go of the slider.
+
+- With `--tune` on as well, the file and the sliders set the same numbers and the last one to speak wins: a slider holds until you save the file again (or press F5).
+- **KEEP** (top of the TUNE page) writes every number that is not its default to `tuning.ini` (your old file is kept as `tuning.ini.bak`). That is how something found with a slider gets to an agent: KEEP, then "When you like it" below.
+- Without `--tune` the numbers go back to the code's when you close the game, unless you KEEP them.
+
 ## When you like it
 
 Tell the agent you are working with. It runs

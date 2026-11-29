@@ -71,7 +71,11 @@ Hung lights come down again: F takes one off a stand; anything thrown at one tha
 | Take one down | F at one in reach (a stand) |
 | Knock one down | throw anything at it: look at it and hold R (a chair, a guest); a light thrown at a taken socket takes its place |
 | Put the loose ones back | H: every light that is not hung goes back to the store; hung ones stay |
-| Every light at once | `--all-lights` (the launcher's "Lights hung: every light"; from code `main.lights.install_all()`, and `take_all_down()` for none) |
+| Every light at once | the god mode panel (Tab), WORLD, "Lights to hang": HANG and DOWN; or from the start, `--all-lights` (the launcher's "Lights hung: every light"; from code `main.lights.install_all()`, and `take_all_down()` for none) |
+| A light, here, now | the same section: "Give me a light" and which kind; it drops in front of the player out of the store |
+| How strong a kind is | the same section: a slider a kind (the same numbers as the TUNE page's `LightRig`) |
+
+The hint for the hands says it when it applies: `R  hang it up` beside a socket in reach, `hold R  throw it into the socket` while a socket is aimed at.
 
 ### The kinds
 
@@ -137,7 +141,17 @@ The decision the user will feel most. **At the start:** the level's own rig, whi
 
 Measured inside one run, so that a busy machine does not hide it (`dev/light_cost.gd`, `--arg rave-light-cost=90:3`: for each kind, 90 frames with no light hung and 90 with only that kind hung, three times over, the means compared), 400 guests, crowd seed 3, the house song, the default dimmer, 1280 by 720. Milliseconds a frame more with the lights than without; the runs differ by about 0.2 ms between them, so the small ones are "under 0.1":
 
-COST_TABLE
+| Hung | Lights | The frame | Of it the renderer on the processor | On the card |
+|---|---|---|---|---|
+| every one | 25 | +1.5 to +1.9 | +0.9 to +1.3 | +0.6 to +1.0 |
+| moving heads | 12 | +0.9 to +1.1 (0.08 each) | +0.5 to +0.9 | under 0.1 |
+| par cans | 4 | +0.2 to +0.7 (0.05 to 0.17 each) | +0.1 to +0.4 | +0.2 to +0.5 |
+| blinders | 2 | under 0.2 | under 0.1 | under 0.1 (they are lit a third of a second in sixteen beats) |
+| red lasers | 2 | under 0.3 | about 0.1 | under 0.1 |
+| disco fans | 4 | +0.1 to +0.3 | +0.1 to +0.2 | none |
+| mirror ball | 1 | under 0.3 | under 0.1 | about 0.1 |
+
+Five runs from the dance floor, none on a quiet machine: other agents' test suites ran all night (the load went from 3 to 17 within single runs), which is why they are ranges; the frame without any light hung was 12 to 16 ms in the quiet stretches. The renderer's own timing of itself (the two columns on the right) moved least and is what to trust. Not measured apart: the view from the stand (one bench round, under load, had the frame at 16.6 ms with every light and 13.7 with none there, so no cheaper than on the floor), 3440 by 1440 (the card's share will be more: the par cans' light and the ball's dots are worked out a pixel), and `tools/bench.sh --calm`, which never found the machine calm enough to start. The default show (two moving heads, two par cans) is about 0.3 to 0.5 ms by these numbers.
 
 **The budget.** Iteration 9's package F proposed 12 ms for the party with 400 guests under a 16.7 ms frame, which keeps 4.7 ms for lights and effects; its show of sixteen lights cost 1.1 to 1.3 ms. A lamp that moves is what costs (0.08 ms each: the renderer works out again what it lights every time it turns; since this package a moving head's lamp is turned every second frame and its cone every frame, `ClubLook.LAMPS_TURN_EVERY`, which took a quarter off), then a lamp that reaches far (a par can under the ceiling), then nothing much: cones and the decal are next to free. So a level has room for (`LightSocketPiece`, held by its `_check`, in the editor too):
 
@@ -164,23 +178,33 @@ That is about 2 ms with every socket filled at the worst mix, under half of what
 - **The mirror ball follows the keys**, which a song may not have: it is at a third of its brightness then. The snare and the bass drive no light that is a thing (they have the neon and the floor's colour).
 - **H leaves hung lights hung.** Taking them all down is `take_all_down()`, which nothing in the game calls yet.
 - **The store is one rack on the wall by the stage's left end**, 6.8 m wide. Lights in a cage, a van at a door, a store on the stand: all one piece of the level kit to move or redraw.
-- **No hint line** says any of this yet (the hint lines are the god mode package's): what one should say is in the report.
+- **Nothing on the screen says "look at a ring and hold R"** until a socket is aimed at (then the hint for the hands changes, and the ring is bright). Somebody who never looks up with a light in the hands is not told.
 - **The rings glow all the time**, low: 25 small rings in the dark hall, there to be found. They could show only while a light is in the hands.
 
 ### Edits outside `src/lights/`, the two level kinds and the room's show
 
-- `src/main.gd`: `var lights: Lights`, made after the cartridges (`Lights.new(player, room)`), 5 lines.
+- `src/main.gd`: `var lights: Lights`, made after the cartridges (`Lights.new(player, room)`), and the hint for the hands goes through `lights.hint_for` as it goes through the cartridges' (7 lines).
+- The god mode panel (iteration 12, merged while this was built): `Lights` joins `GodBook.GROUP` and adds the section "Lights to hang" to the WORLD page itself (`lights.hang`, `lights.down`, `lights.give`, `lights.kind`, `lights.strength.mover` ... `.ball`); nothing in `src/god/` was changed but a line of its `CLAUDE.md`.
 - `src/crowd/near_and_far.gd`, `look_at_some`: a guest out of the picture counts as two and a half times as far as it stands, and that was so even for one standing beside the player; now the sixteen nearest the player (`Crowd.BODIES`: how far the sixteenth stands is worked out once each time the whole crowd has been looked at) count as far as they stand, in the picture or not (a dozen lines). The store and the stands moved the spots of the hall's looser guests (their dice fall differently once a spot is refused), and with the new crowd `test_the_far_crowd.gd`'s "the sixteen nearest the player are built in the darkest club" failed at the door: a guest beside the player, out of the picture, was among them, drawn by the card, with no body to bump into. Package F promised those sixteen; the code now keeps the promise whatever the crowd. (Counting every guest by its distance from the player, the first fix tried, kept it too, but put more of the guests behind the player near and fewer of those in front, and `test_glances.gd`'s share of eyes on the stand fell to its line: taken back.)
 - `src/level/level_facts.gd` (the sockets and the stores among the facts; what guests keep off round a store), `src/level/level_kinds.gd` (two lines in the table).
 - `src/core/tunables.gd` (three groups), `tools/launch.py` (the line "Lights hung", a preset, its self-test).
 - `dev/rave.gd` (the cues' arguments), `dev/rave_lights.gd`, `dev/light_cost.gd`, `dev/rave_bench.gd` (`rave-off=hung`, `hung-mover`...), `dev/light_run.input`.
 - `src/room/club_look.gd`: the numbers of the lights that became things are `LightRig`'s now (`MOVERS`, `MOVER_*`, `WASH*`, `CONE_*`, `TRUSS_BEAMS`... are gone from it).
 - Tests: `tests/test_lights_as_things.gd` (new), `tests/test_club_lights.gd` (starts with every light hung, and finds lights by their sockets' names), `tests/test_levels.gd` (the playground's facts, the shady club's 48 pieces).
-- `sandbox.gd` and the hint lines were not touched.
+- `src/props/sandbox.gd` was not touched: H is heard by `Lights` itself.
 
 ### Tests
 
-`tests/test_lights_as_things.gd`, seven, through the real game with the real `grab`, `let_go` and `put_back` actions: a light taken off the store's shelf, carried to a stand, let go of, caught, lit on the bar line (waiting for `lit`; the bar's phase then is under a third), one more entry in the show under the socket's name, following its part; a light thrown at the truss's socket from 10 m with the camera turned to it, caught and lit, and a second one thrown there taking its place; a light taken off a stand by hand and one knocked out from under the truss by a thrown chair, which falls; H; the default show (four hung, 21 at home in the store) and every light hung (25 lit, the kinds each socket is meant for, more lamps and beams than at the start, the lead, the kick, the hat, the keys and the bars all followed, the laser on the last bar of four and out in between, everybody's edge red meanwhile, the blinder on the first, the ball's dots) and all down again; a level with no sockets and no store (and one with sockets and no store saying so); what the two pieces say is wrong (outside the hall, too low, in the ceiling, a kind there is not, one socket and one moving head too many, an empty store), that they are drawn in the editor, and that a socket's data comes back the same. `tests/test_club_lights.gd`'s five run with every light hung.
+`tests/test_lights_as_things.gd`, eight, through the real game with the real `grab`, `let_go` and `put_back` actions: a light taken off the store's shelf, carried to a stand, let go of, caught, lit on the bar line (waiting for `lit`; the bar's phase then is under a third), one more entry in the show under the socket's name, following its part; a light thrown at the truss's socket from 10 m with the camera turned to it, caught and lit, and a second one thrown there taking its place; a light taken off a stand by hand and one knocked out from under the truss by a thrown chair, which falls; H; the default show (four hung, 21 at home in the store) and every light hung (25 lit, the kinds each socket is meant for, more lamps and beams than at the start, the lead, the kick, the hat, the keys and the bars all followed, the laser on the last bar of four and out in between, everybody's edge red meanwhile, the blinder on the first, the ball's dots) and all down again; a level with no sockets and no store (and one with sockets and no store saying so); what the two pieces say is wrong (outside the hall, too low, in the ceiling, a kind there is not, one socket and one moving head too many, an empty store), that they are drawn in the editor, and that a socket's data comes back the same; and the god mode panel's entries (every light hung and down, a laser given, a kind's strength set and read back on the TUNE page and by the lights that hang, no entries in a level with no sockets). The hints for the hands are read in the first two. `tests/test_club_lights.gd`'s five run with every light hung.
+
+### Clips and pictures
+
+In this worktree, under `.shots/` (not in git):
+
+- `clips/light-run.mp4` (14.5 s; sheet `light-run.sheet.png`): the whole loop with the house song and the full crowd: the mirror ball taken off the store's shelf, carried into the crowd, the camera turned up to its socket, the throw, the catch, the bar line, the dots over the floor and a turn of the camera to look at them. Made with `dev/light_run.input` (the command is in `src/lights/CLAUDE.md`).
+- `clips/show-grows.mp4` (61 s; sheet `show-grows.sheet.png`): the hall from the back, starting with the default show; a light is hung every two bars for the first of each kind (the mirror ball, a laser, a fan, the blinder, a par can on a stand, a moving head), then one a bar until all 25 hang.
+- `clips/lights-all.mp4` (16 s): every light hung, from the same place.
+- `lights/default-30/`, `lights/all-dimmer-0/`, `all-dimmer-30/`, `all-dimmer-100/`: the default show, and every light hung at the darkest, the default and the house lights; `lights/store/`: the store; `lights/truss-close/`, `stand-close/`: lights hanging under the truss and on a stand; `lights/kind-mover/`: the moving heads alone; `lights/throw/`: a light in flight from the store to the truss; `lights/god/`: the panel's section; `lights/sketch/`: the playground as the editor draws it, with its sockets and its store.
 
 ### What nobody has verified
 

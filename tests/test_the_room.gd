@@ -250,17 +250,19 @@ func test_a_new_alien_drops_in_finds_a_spot_and_leaves_when_all_is_put_back() ->
 	# Not in the lobby: the party is in the hall.
 	_player.stand(Playground.LOBBY.get_center() * Vector3(1.0, 0.0, 1.0))
 	await _physics(5)
-	var refused: Callable = func() -> bool:
-		return _main.hud.prompt().contains("Y  no aliens in here")
-	check(await _until_frames(refused, 60), "in the lobby the hints say nobody drops in here")
+	# (In the god mode panel since iteration 12, beside the key.)
+	eq(
+		_main.god.says(&"guests.drop"),
+		"Drop a guest in: 0 of 40  [Y]  (no aliens in here)",
+		"in the lobby the panel says nobody drops in here"
+	)
 	await _tap(Controls.NEW_ALIEN)
 	eq(_crowd.aliens.size(), before, "and nobody does")
 	_player.stand(Vector3(2.0, 0.0, Playground.HALL_END - 2.0))
 	await _physics(5)
 	# Where the player stood for each: it comes in a step in front of them.
 	var dropped: Array[Vector3] = [_player.global_position, _player.global_position]
-	var hinted: Callable = func() -> bool: return _main.hud.prompt().contains("Y  new alien")
-	check(await _until_frames(hinted, 60), "in the hall the hints name the key")
+	eq(_main.god.says(&"guests.drop"), "Drop a guest in: 0 of 40  [Y]", "in the hall one may")
 	await _tap(Controls.NEW_ALIEN)
 	eq(_crowd.aliens.size(), before + 1, "the key brings one more guest")
 	var guest: Alien = _crowd.aliens[-1]
@@ -312,9 +314,11 @@ func test_a_new_alien_drops_in_finds_a_spot_and_leaves_when_all_is_put_back() ->
 
 func test_the_effect_and_the_filter_are_held_from_anywhere_on_foot() -> void:
 	await _start()
-	var hinted: Callable = func() -> bool: return _main.hud.prompt().contains("hold Q  effect")
-	check(await _until_frames(hinted, 60), "the hints name the keys")
-	check(_main.hud.prompt().contains("hold Z  filter"), "both")
+	# (In the god mode panel since iteration 12, each beside its effect.)
+	eq(_main.god.says(&"fx.glitch"), "Glitch: OFF  [5  Q]", "the panel names the keys")
+	eq(_main.god.says(&"fx.filter"), "Filter: OFF  [3  Z]", "both")
+	var hinted: Callable = func() -> bool: return _main.hud.prompt().contains("TAB  god mode")
+	check(await _until_frames(hinted, 60), "and the hints name the panel's key")
 	# The engine reads it once a mix block, and says so a moment later.
 	var on: Callable = func() -> bool: return Music.get_param("fx") == 1.0
 	var off: Callable = func() -> bool: return Music.get_param("fx") == 0.0

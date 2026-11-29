@@ -126,11 +126,32 @@
       "facts": [{"fact": "bars_vary", "tracks": ["drums"]}]
     },
     {
+      "id": "keys",
+      "title": "A chord that jabs",
+      "say": "Go to the Chord Bar. Click STAB, then press V: LAZY TWO.",
+      "why": "House keys don't hold a chord, they jab it. One chord for now: more soon.",
+      "nailed": ["A chord, jabbing away. Now it's a song and not a drum lesson."],
+      "own_way": ["Another rhythm, or your own hands? The chord is there. Counts."],
+      "at": "chord_bar",
+      "point": [{"gear": "chord_bar", "parts": ["sound:4", "rhythm:3"]}],
+      "facts": [{"fact": "chords_every_bar", "tracks": ["keys"], "notes": 3}]
+    },
+    {
+      "id": "keys_colour",
+      "kind": "taste",
+      "title": "Colour the chord",
+      "say": "Slide COLOUR with Q and W: PLAIN, WARM, LUSH, FLOATY.",
+      "why": "Extra notes make a chord richer. How rich is too rich? You tell me.",
+      "at": "chord_bar",
+      "point": [{"gear": "chord_bar", "parts": ["colour:2"]}],
+      "watch": ["notes:keys", "sound:keys"]
+    },
+    {
       "id": "chords",
       "title": "Four chords",
-      "say": "Go to the laptop and press Y: TOP FOUR.",
-      "why": "Chords are the mood. These four are minor: a bit moody, very house.",
-      "nailed": ["Four chords, going round. That's the mood sorted."],
+      "say": "Go to the laptop and press Y: TOP FOUR. Listen to the keys.",
+      "why": "One chord gets old. Four in a row is a progression: the song goes somewhere.",
+      "nailed": ["Hear that? Same keys, same jab, and now it travels. That's a progression."],
       "own_way": ["Chords of your own? Even better. I only know the famous ones."],
       "nudge": ["The laptop is in the back row, in the middle. Y is TOP FOUR."],
       "at": "laptop",
@@ -139,6 +160,16 @@
         {"gear": "chord_bar", "parts": ["record"]}
       ],
       "facts": [{"fact": "chords_change", "bars": 2, "different": 2}]
+    },
+    {
+      "id": "chords_taste",
+      "kind": "taste",
+      "title": "Try other roads",
+      "say": "Try U, I, O and P while it plays. Stop on the one you like.",
+      "why": "Same keys, another journey each time. I can name them all. You pick.",
+      "at": "laptop",
+      "point": [{"gear": "laptop", "parts": ["preset:6", "preset:7", "preset:8", "preset:9"]}],
+      "watch": ["chords"]
     },
     {
       "id": "bass",
@@ -160,27 +191,6 @@
       "at": "lug",
       "point": [{"gear": "lug", "parts": ["knob"]}],
       "watch": ["sound:bass"]
-    },
-    {
-      "id": "keys",
-      "title": "Chords that jab",
-      "say": "Go to the Chord Bar. Click STAB, then press V: LAZY TWO.",
-      "why": "House keys don't hold chords, they jab them. The gaps are for the bass.",
-      "nailed": ["Chords in. Now it's a song and not a drum lesson."],
-      "own_way": ["Another rhythm, or your own hands? The chords are there. Counts."],
-      "at": "chord_bar",
-      "point": [{"gear": "chord_bar", "parts": ["sound:4", "rhythm:3"]}],
-      "facts": [{"fact": "chords_every_bar", "tracks": ["keys"], "notes": 3}]
-    },
-    {
-      "id": "keys_colour",
-      "kind": "taste",
-      "title": "Colour the chords",
-      "say": "Slide COLOUR with Q and W: PLAIN, WARM, LUSH, FLOATY.",
-      "why": "Extra notes make a chord richer. How rich is too rich? You tell me.",
-      "at": "chord_bar",
-      "point": [{"gear": "chord_bar", "parts": ["colour:2"]}],
-      "watch": ["notes:keys", "sound:keys"]
     },
     {
       "id": "lead",
