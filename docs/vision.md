@@ -86,6 +86,8 @@ Where it stands on 2026-11-28 (details in `docs/roadmap.md`, "Where the work is 
 - **The audio core is a separate Rust project**, bound into Godot (2026-11-25).
 - **It is our own code, and it may be sold** (2026-11-25). A Steam release is possible if the game turns out good enough. No GPL code, ports of GPL code, or GPL presets. Dependencies must allow a closed-source commercial release (MIT, Apache-2.0, BSD, CC0, MPL-2.0 are fine). Other products are studied for ideas only.
 
+- **The party let into the studio by a fader, not headphones** (2026-11-29, replacing iteration 7's headphones, under "The simple core loop for now" above): "I don't like what we did about the "headphones approach" to be in the studio and when you focus an instrument you can hear a bit of the party music, that's dumb, counter intuitive and not immersive. Instead I want a simple control close to the door, like a slider, of how much music you want to let it enter, so completely closed, the studio is silent. completely open you have the same volume as the party, and anything in between." Iteration 15, package S.
+
 ## Ideas, not decisions
 
 ### The game and its music

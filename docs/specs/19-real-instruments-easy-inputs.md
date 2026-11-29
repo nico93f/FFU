@@ -275,6 +275,13 @@ The roll's view costs what the view of the room costs: the camera, square to the
 
 D (running), G and F's design pass (pictures only, no game code) side by side, each in its territory; then D2 after D and G (it touches the synthesizers and ARRANGE); then E; then F's build, once the user has seen F's pictures; then H.
 
+### S. The party let in by a fader by the door (beside D and G; the user)
+
+The user (2026-11-29): "I don't like what we did about the "headphones approach" to be in the studio and when you focus an instrument you can hear a bit of the party music, that's dumb, counter intuitive and not immersive. Instead I want a simple control close to the door, like a slider, of how much music you want to let it enter, so completely closed, the studio is silent. completely open you have the same volume as the party, and anything in between."
+
+- [ ] The headphones go: focusing a studio instrument no longer changes what is heard of the party.
+- [ ] A fader by the studio's door, a real part pressed and dragged with the pointer: at the bottom the party is not heard in the studio at all, at the top as loud as in the hall, anything between. The door swinging open still lets the party in as it does.
+
 ### D2. A fourth synthesizer, and more (after D and G, before E)
 
 The user (2026-11-29): "we will need at least 3 or 4 keyboards in the studio and the stage right?" The stage has four keyboards a side already (bass, keys, lead and a second synth, any part since package A). The studio has three: package A left a fourth as a seam, because the studio laptop's chords page (`_fit_empty_tracks`), ARRANGE, FROM A LOOP (`SongShapes`), the guides' facts and the easy machines know only the first set's three synth tracks, and the studio's engine hears only the sets of the side heard (see "As built by package A").
