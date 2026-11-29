@@ -2,7 +2,19 @@
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
-GODOT="${GODOT:-godot}"
+# Godot: $GODOT if set, else `godot` on the PATH; on a Mac without either, the
+# app where Godot installs itself.
+if [[ -z "${GODOT:-}" ]]; then
+	GODOT=godot
+	if [[ "$(uname -s)" == Darwin ]] && ! command -v godot >/dev/null; then
+		for app in /Applications/Godot.app "$HOME/Applications/Godot.app"; do
+			if [[ -x "$app/Contents/MacOS/Godot" ]]; then
+				GODOT="$app/Contents/MacOS/Godot"
+				break
+			fi
+		done
+	fi
+fi
 GD_DIRS=(src dev tests)
 
 # Lines Godot prints for script and engine errors. Its exit code is 0 for most
@@ -18,8 +30,11 @@ without_exit_leak_warning() {
 }
 
 CARGO_MANIFEST="audio/Cargo.toml"
-EXTENSION_BUILT="audio/target/release/libgroovebox_godot.so"
-EXTENSION_INSTALLED="bin/libgroovebox_godot.so"
+# A Mac builds the extension as a .dylib (groovebox.gdextension names both).
+EXTENSION_SUFFIX=so
+[[ "$(uname -s)" == Darwin ]] && EXTENSION_SUFFIX=dylib
+EXTENSION_BUILT="audio/target/release/libgroovebox_godot.$EXTENSION_SUFFIX"
+EXTENSION_INSTALLED="bin/libgroovebox_godot.$EXTENSION_SUFFIX"
 
 # Build the Rust audio extension and install it into bin/, where
 # groovebox.gdextension points. Always a release build: unoptimised DSP is too
