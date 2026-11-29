@@ -274,6 +274,45 @@ func test_a_song_is_heard_from_a_section_and_held_there() -> void:
 	eq(_laptop.arrange.chosen, 1, "and chooses it")
 
 
+## Iteration 14, package B: the studio's song plays on the party's clock,
+## where it would start wherever the party's count put it and take no jump;
+## the page's starts play it on its own, from where they say.
+func test_from_here_plays_from_the_block_while_the_party_plays() -> void:
+	var song: Song = _loop(240.0)
+	song.sections[0].name = "INTRO"
+	song.sections[0].bars = 2
+	song.add_section("VERSE", 2, 0)
+	song.add_section("DROP", 2, 0)
+	song.arrangement = PackedInt32Array([0, 1, 2])
+	await _start(song)
+	var party: Song = _loop(240.0)
+	party.name = "Party"
+	Music.load_song(party)
+	Music.set_playing(true)
+	await _arrange()
+	_click("block:2")
+	_click("here")
+	check(_music.plays_alone, "FROM HERE plays on the studio's own clock")
+	# The first step heard sounding says where it started.
+	var sounding: Callable = func() -> bool: return _music.section_step > 0
+	check(await _until(sounding), "it plays")
+	eq([_music.entry, _music.section_bar], [2, 0], "from the drop's top")
+	check(not _music.is_following(), "not on the party's clock")
+	_key(KEY_SPACE)
+	check(not _music.playing and not _music.plays_alone, "stopped, it is the party's again")
+	await _frames(2)
+	_click("top")
+	# Two mixes after the press (headless, 4096 frames each), the song's
+	# first bar is still heard.
+	var pressed_at: int = _music.frames_heard
+	var heard_since: Callable = func() -> bool:
+		return _music.frames_heard > pressed_at + 8192 and _music.section_step > 0
+	check(await _until(heard_since), "PLAY plays")
+	eq([_music.entry, _music.song_bar], [0, 0], "from the song's top")
+	Music.set_playing(false)
+	_music.set_playing(false)
+
+
 # --- helpers ---
 
 
