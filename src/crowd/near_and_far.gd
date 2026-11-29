@@ -30,9 +30,11 @@ extends RefCounted
 ## glance at them and step aside.
 
 ## How many aliens dance as themselves while nothing happens to them, at the
-## house lights, and in the darkest club.
+## house lights, and in the darkest club (tunable: `Tunables`).
 const NEAR_MOST: int = 48
-const NEAR_DARK: int = 32
+# gdlint: disable=class-variable-name,class-definitions-order
+static var NEAR_DARK: int = 32
+# gdlint: enable=class-variable-name,class-definitions-order
 ## How many far aliens may come near in one frame of their own accord.
 const BUILDS_A_FRAME: int = 4
 ## An alien out of the picture counts as this many times as far as it is.
@@ -45,12 +47,12 @@ const LINE_EVERY: float = 0.1
 const WARM_STEPS: int = 6
 
 ## How many dance as themselves while nothing happens to them, at the house
-## lights and in the darkest club: `NEAR_MOST` and `NEAR_DARK` unless
-## somebody says otherwise (`--arg rave-near=N` in `dev/rave.tscn` sets both:
-## 0 puts everybody on the card, a thousand nobody). How many now is
-## `wanted()`.
+## lights and in the darkest club: `NEAR_MOST` and `NEAR_DARK` (as it is
+## now: below 0 here) unless somebody says otherwise (`--arg rave-near=N` in
+## `dev/rave.tscn` sets both: 0 puts everybody on the card, a thousand
+## nobody). How many now is `wanted()`.
 var near_most: int = NEAR_MOST
-var near_dark: int = NEAR_DARK
+var near_dark: int = -1
 ## The aliens that are built: the crowd runs these, and no others.
 var running: Array[Alien] = []
 ## The aliens near enough to the player to be told about them (built ones
@@ -265,7 +267,8 @@ func tick(delta: float) -> void:
 ## club, 1 at the house lights). A crowd no bigger than `near_most` is all
 ## near whatever the light.
 func wanted() -> int:
-	return clampi(roundi(lerpf(near_dark, near_most, ClubLook.lit())), 0, near_most)
+	var dark: int = near_dark if near_dark >= 0 else NEAR_DARK
+	return clampi(roundi(lerpf(dark, near_most, ClubLook.lit())), 0, near_most)
 
 
 ## How many are near and far right now, for measuring.

@@ -641,6 +641,7 @@ New: `tests/test_stage_rest.gd` (what is behind the camera rests, its slot and i
 - **Fewer built near in the dark**: 32 at the darkest, 34 at the default, 48 at the house lights. Guests 3 to 4 m off are danced by the card then: the same dance, but they do not glance at the player or look where the gaze sends them. Fewer still would save more and might start to show (bodies are lent only to built guests, and the player pushes through about 16 of them).
 - **Full detail within 14 m in the darkest club, 16.4 m at the default**, further with the lights, everywhere at the house lights; rough beyond, unless in a moving spot's pool. The rough shapes have a half to a third of the sides.
 - **Nothing was taken from the show, the full-screen passes, the eyes or what is worn**: they cost little where the time was, and they are what the dark is for.
+- **To tune by feel in desk mode** (`--tune`, `Tunables`): `[NearAndFar] NEAR_DARK` (how many built near in the darkest club), `[FarCrowd] FULL_DARK` (where full detail ends in the darkest club), `[StageRest] FULL_WITHIN`, `SLOW_EVERY`, `SCREEN_EVERY` (how far an instrument is run every frame, and a frame in how many from further off or for a screen nobody plays). Each is read where it is used, every frame or look, so a change shows at once; none needs the crowd made again.
 
 #### What nobody has verified
 

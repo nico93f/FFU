@@ -38,12 +38,14 @@ const LOOK_EVERY: int = 2
 ## An instrument this near the camera (its middle, in metres) is awake
 ## whichever way the camera looks: the camera is all but inside it.
 const ALWAYS: float = 1.0
+# gdlint: disable=class-variable-name,class-definitions-order
 ## Seen from within this (metres) it is awake; from further off, slow.
-const FULL_WITHIN: float = 9.0
+static var FULL_WITHIN: float = 9.0
 ## A slow instrument is run one frame in this many, and the screen of one
-## nobody is playing is drawn one frame in this many.
-const SLOW_EVERY: int = 3
-const SCREEN_EVERY: int = 3
+## nobody is playing is drawn one frame in this many (1: every frame).
+static var SLOW_EVERY: int = 3
+static var SCREEN_EVERY: int = 3
+# gdlint: enable=class-variable-name,class-definitions-order
 ## How much wider than the picture the cone is that counts as seen, in
 ## radians, and how much bigger than its parts the ball round an
 ## instrument is, in metres: whatever is about to come into the picture is
@@ -92,7 +94,7 @@ func _process(_delta: float) -> void:
 			continue
 		# The slow ones take turns.
 		if _states[index] == State.SLOW:
-			var turn: bool = (_frames + index) % SLOW_EVERY == 0
+			var turn: bool = (_frames + index) % maxi(SLOW_EVERY, 1) == 0
 			instrument.process_mode = (
 				Node.PROCESS_MODE_INHERIT if turn else Node.PROCESS_MODE_DISABLED
 			)
@@ -149,7 +151,7 @@ func _state_of(instrument: Node3D) -> int:
 ## frame in `SCREEN_EVERY` otherwise (by turns), as near as `GearScreen`
 ## draws them at all (further off it has them off itself).
 func _draw_screens(index: int, played: bool, camera: Camera3D) -> void:
-	var turn: bool = played or (_frames + index) % SCREEN_EVERY == 0
+	var turn: bool = played or (_frames + index) % maxi(SCREEN_EVERY, 1) == 0
 	var eye: Vector3 = camera.global_position
 	for viewport: Variant in _screens[index]:
 		if not is_instance_valid(viewport):
