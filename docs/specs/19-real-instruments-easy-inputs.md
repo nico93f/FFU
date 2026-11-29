@@ -271,6 +271,12 @@ The roll's view costs what the view of the room costs: the camera, square to the
 
 - [ ] Presets by family (bass, keys, pads, leads, plucks, brass and more), browsed fast, heard as they are browsed; every knob on pages that read like a synthesizer's; big screens and knobs, dream hardware ("we're not limited by real hardware limitations").
 
+### D2. A fourth synthesizer, and more (after D, before E)
+
+The user (2026-11-29): "we will need at least 3 or 4 keyboards in the studio and the stage right?" The stage has four keyboards a side already (bass, keys, lead and a second synth, any part since package A). The studio has three: package A left a fourth as a seam, because the studio laptop's chords page (`_fit_empty_tracks`), ARRANGE, FROM A LOOP (`SongShapes`), the guides' facts and the easy machines know only the first set's three synth tracks, and the studio's engine hears only the sets of the side heard (see "As built by package A").
+
+- [ ] A fourth synthesizer in the studio on a track of its own, and the laptop, ARRANGE (its rows, mutes, lanes, rules), FROM A LOOP, the facts and the plugs knowing every synth track a song uses, so a fifth or sixth is a line in a list. Old songs unchanged.
+
 ### E. The cable
 
 - [ ] A real cable from each easy machine to the real instrument it writes into, carried and plugged into any of them; plugged into its usual one at the start; what an easy machine is plugged into always readable.
