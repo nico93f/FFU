@@ -23,6 +23,8 @@ var _keyboard: SynthKeyboard
 ## What was just done, said over the page for a moment.
 var _said: String = ""
 var _said_until: int = 0
+## The pages whose spots are on the stand.
+var _built: Dictionary[int, bool] = {}
 
 
 func _init(keyboard: SynthKeyboard) -> void:
@@ -32,23 +34,32 @@ func _init(keyboard: SynthKeyboard) -> void:
 	saver = SoundSaver.new(keyboard)
 
 
-## Every page's spots on the stand: the row along the top on its surface,
-## each page's on its own node.
+## The row along the top's spots on the stand's surface, and the piano
+## roll's on its page's node. SOUNDS' and SHAPE's (a hundred and more) are
+## made the first time their page comes up: eleven keyboards stand in the
+## game, and one that is never opened costs no more than it did.
 func build(stand: RollStand) -> void:
+	_place(BigLayout.spots(), stand.surface)
+	_place(RollLayout.spots(), stand.page_spots[BigLayout.Page.NOTES])
+	_built[BigLayout.Page.NOTES] = true
+
+
+func _place(spots: Dictionary[String, Rect2], onto: Node3D) -> void:
 	var size: Vector2 = RollStand.SIZE
 	var pixels: Vector2 = Vector2(BigLayout.PIXELS)
-	var placing: Array[Array] = [
-		[BigLayout.spots(), stand.surface],
-		[RollLayout.spots(), stand.page_spots[BigLayout.Page.NOTES]],
-		[SoundsLayout.spots(), stand.page_spots[BigLayout.Page.SOUNDS]],
-		[ShapeLayout.spots(), stand.page_spots[BigLayout.Page.SHAPE]],
-	]
-	for each: Array in placing:
-		var spots: Dictionary[String, Rect2] = each[0]
-		for id: String in spots:
-			var spot: ScreenSpot = ScreenSpot.new(id)
-			_keyboard.add_part(spot, each[1], Vector3.ZERO)
-			spot.place(spots[id], pixels, size)
+	for id: String in spots:
+		var spot: ScreenSpot = ScreenSpot.new(id)
+		_keyboard.add_part(spot, onto, Vector3.ZERO)
+		spot.place(spots[id], pixels, size)
+
+
+## A page's spots on the stand, the first time it comes up.
+func _build(wanted: int) -> void:
+	if _built.has(wanted) or wanted == BigLayout.Page.KEYS:
+		return
+	_built[wanted] = true
+	var onto: Node3D = _keyboard.stand.page_spots[wanted]
+	_place(SoundsLayout.spots() if wanted == BigLayout.Page.SOUNDS else ShapeLayout.spots(), onto)
 
 
 ## Up on a page, or down (`Page.KEYS`): what each page does as it comes up
@@ -57,6 +68,7 @@ func show(wanted: int) -> void:
 	if wanted == page:
 		return
 	saver.cancel()
+	_build(wanted)
 	match page:
 		BigLayout.Page.NOTES:
 			_keyboard.roll.closed()
