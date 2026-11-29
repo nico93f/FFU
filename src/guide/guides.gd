@@ -65,14 +65,9 @@ var cost_most_usec: float = 0.0
 var _runs: Dictionary[String, Array] = {}
 ## The recipe last put away: what the key brings back.
 var _last: String = ""
-## Whether a track of the studio's song is soloed or muted, as of last frame;
-## whether the sidekick has remarked on the first solo and the first mute;
-## and the step on which it has said one is still on.
+## Whether a track of the studio's song is soloed or muted, as of last frame.
 var _was_solo: bool = false
 var _was_mute: bool = false
-var _said_solo: bool = false
-var _said_mute: bool = false
-var _warned_step: int = -1
 
 
 ## `into`: where the dialogue box is drawn (the HUD). The rest is set by
@@ -105,10 +100,8 @@ func _process(delta: float) -> void:
 	voice.hidden = screen_taken.is_valid() and screen_taken.call()
 	follower.at_gear = gear_at()
 	var music: SongPlayer = studio.music
-	follower.bar = music.bar_count
 	follower.look(delta, music.song, music.playing, music.revision)
 	talk.advance(delta)
-	_hold_gear()
 	_watch_mix()
 	_keep_time()
 	var took: int = Time.get_ticks_usec() - started
@@ -126,15 +119,11 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(Controls.GUIDE_OK) and follower != null:
 		var key: InputEventKey = event as InputEventKey
 		if key != null and key.shift_pressed and guide.strict:
-			# A way out of a step that cannot be done: on, whatever its beat.
+			# A way out of a step whose check cannot come true (not shown).
 			follower.skip()
 		elif not talk.skip():
 			if talk.is_done():
 				put_away()
-			elif _left_on():
-				# Once a step: something is still soloed or muted. F2 again goes on.
-				_warned_step = follower.current
-				talk.remark("still_solo" if _was_solo else "still_mute")
 			else:
 				follower.agree()
 		get_viewport().set_input_as_handled()
@@ -179,7 +168,6 @@ func put_away() -> void:
 	guide = null
 	follower = null
 	talk = null
-	_hold_gear()
 	following_changed.emit(null)
 
 
@@ -211,39 +199,9 @@ func hint_for(hands: String) -> String:
 # --- inside ---
 
 
-## A strict recipe holds the studio's instruments to its step: while the
-## step is to be done, only the parts it points at work on each (nothing, on
-## an instrument it does not point at); while it is heard, nothing; once it
-## is the player's, or with no strict recipe followed, everything.
-func _hold_gear() -> void:
-	var holding: bool = (
-		follower != null
-		and guide.strict
-		and follower.current >= 0
-		and follower.beat != GuideFollower.Beat.YOURS
-	)
-	for gear: String in GuideStep.GEAR:
-		var instrument: Instrument = studio.get(gear) as Instrument
-		if instrument == null:
-			continue
-		if not holding:
-			instrument.lock = null
-			continue
-		if instrument.lock == null:
-			instrument.lock = GearLock.new()
-		var lock: GearLock = instrument.lock
-		lock.parts = PackedStringArray()
-		lock.keys = PackedInt32Array()
-		var pointer: GuideStep.Pointer = guide.steps[follower.current].pointer_for(gear)
-		if follower.beat == GuideFollower.Beat.DO and pointer != null:
-			lock.parts = pointer.parts.duplicate()
-			lock.parts.append_array(voice.pad_ids(instrument as DrumMachine, pointer))
-			lock.keys = pointer.keys
-
-
-## MUTE and SOLO are never locked. In "it is yours" the sidekick notices the
-## first solo and the first mute (once each), and `_left_on` holds the next
-## step back once while one is still on.
+## A strict recipe's things to try have two that are not in the song's notes
+## or knobs: SOLO something, MUTE something. The follower is told the first
+## time either goes on (it ticks them only once the loop is built).
 func _watch_mix() -> void:
 	var music: SongPlayer = studio.music
 	var solo: bool = false
@@ -251,26 +209,12 @@ func _watch_mix() -> void:
 	for index: int in music.song.set_tracks():
 		solo = solo or music.is_solo(index)
 		mute = mute or music.is_muted(index)
-	if guide.strict and follower.beat == GuideFollower.Beat.YOURS:
-		if solo and not _was_solo and not _said_solo:
-			_said_solo = true
-			talk.remark("soloed", GuideVoice.OWN)
-		if mute and not _was_mute and not _said_mute:
-			_said_mute = true
-			talk.remark("muted", GuideVoice.OWN)
+	if solo and not _was_solo:
+		follower.did("solo")
+	if mute and not _was_mute:
+		follower.did("mute")
 	_was_solo = solo
 	_was_mute = mute
-
-
-## Whether the player asks for the next step with something still soloed or
-## muted, and has not been told so on this step.
-func _left_on() -> bool:
-	return (
-		guide.strict
-		and follower.beat == GuideFollower.Beat.YOURS
-		and (_was_solo or _was_mute)
-		and _warned_step != follower.current
-	)
 
 
 ## A book was opened: its recipe is followed, or, if it was the one being

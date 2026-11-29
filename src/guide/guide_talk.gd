@@ -67,8 +67,9 @@ func _init(of: Guide, follows: GuideFollower, through: GuideVoice) -> void:
 	follower.moved_on.connect(_on_moved_on)
 	follower.finished.connect(_on_finished)
 	follower.started_over.connect(_on_started_over)
-	follower.beat_changed.connect(_on_beat_changed)
-	follower.changed_it.connect(_on_changed_it)
+	follower.turned.connect(_on_turned)
+	follower.tried.connect(_on_tried)
+	follower.strayed.connect(_on_strayed)
 	follower.was_put_back.connect(_on_was_put_back)
 
 
@@ -107,14 +108,16 @@ func advance(delta: float) -> void:
 		_saying = null
 	if not _waiting.is_empty():
 		_start(_waiting.pop_front())
+	elif _brief_due and follower.yours:
+		# A strict recipe, its loop built: the list of things to try.
+		_brief_due = false
+		var labels: PackedStringArray = PackedStringArray()
+		for each: Guide.Try in guide.tries:
+			labels.append(each.label)
+		var over: PackedStringArray = GuideLines.of(guide, "yours")
+		voice.offer(over[0] if not over.is_empty() else "", labels, follower.tried_marks)
 	elif _brief_due and follower.current >= 0:
 		_brief_due = false
-		var step: GuideStep = guide.steps[follower.current]
-		voice.beat = follower.beat
-		voice.heard_line = _line_for(
-			step, "heard", step.heard if not step.heard.is_empty() else step.nailed
-		)
-		voice.yours_line = _line_for(step, "yours", step.yours)
 		voice.brief(guide.steps[follower.current], follower.current + 1, guide.steps.size())
 
 
@@ -139,43 +142,33 @@ func is_done() -> bool:
 # --- what the follower found ---
 
 
-## Say something outside the recipe's own flow (a tip, a warning): a kind of
-## line, or the words themselves.
-func remark(kind: String, mood: StringName = GuideVoice.HINT) -> void:
-	_say(kind, mood)
-
-
-## A strict recipe's step went on a beat: listening, or the player's.
-func _on_beat_changed(step: int, beat: int) -> void:
-	var done: GuideStep = guide.steps[step]
-	# With nothing to listen to, the praise is said on the way to "yours".
-	if beat == GuideFollower.Beat.YOURS and done.hear <= 0:
-		_say("nailed", GuideVoice.PRAISE, done, 1, done.nailed)
+## A strict recipe's last step landed: the turn. Every line of it is said,
+## in order, and then the list of things to try comes up.
+func _on_turned() -> void:
+	for line: String in GuideLines.of(guide, "turn"):
+		_waiting.append(Line.new("turn", line, GuideVoice.BYE))
 	_brief_due = true
 
 
-func _on_changed_it(step: int, big: bool) -> void:
-	var changed: GuideStep = guide.steps[step]
-	if big:
-		_say("big_change", GuideVoice.DRIFT, changed, 1, changed.big)
-	else:
-		_say("small_change", GuideVoice.OWN, changed, 1, changed.small)
+## One of the things to try was done: its fact is said, if it has one, and
+## the list shows it ticked.
+func _on_tried(index: int) -> void:
+	var fact: String = guide.tries[index].fact
+	if not fact.is_empty():
+		_waiting.append(Line.new("tried", fact, GuideVoice.PRAISE))
+	_brief_due = true
 
 
-func _on_was_put_back(_step: int) -> void:
+## Something was pressed that the step on the table did not ask for.
+func _on_strayed(step: int) -> void:
+	_say("hold_on", GuideVoice.HINT, guide.steps[step])
+
+
+func _on_was_put_back() -> void:
 	_say("put_back", GuideVoice.PLAIN)
 
 
-## The line of a kind for a step: its own, or the recipe's or the usual one.
-func _line_for(step: GuideStep, kind: String, own: PackedStringArray) -> String:
-	var lines: PackedStringArray = own if not own.is_empty() else GuideLines.of(guide, kind)
-	return GuideLines.fill(lines[0], step) if not lines.is_empty() else ""
-
-
 func _on_landed(steps: PackedInt32Array, how: PackedInt32Array) -> void:
-	# In a strict recipe a step lands when the player says "next": no remark.
-	if guide.strict:
-		return
 	if steps.size() > 1:
 		_say("several", GuideVoice.PRAISE, guide.steps[steps[0]], steps.size())
 		return
@@ -270,6 +263,4 @@ func _show_marks() -> void:
 	var marks: PackedInt32Array = PackedInt32Array()
 	for mark: GuideFollower.Mark in follower.marks:
 		marks.append(mark)
-	voice.heard = follower.heard
-	voice.beat = follower.beat
 	voice.show_marks(marks, follower.current, follower.progress(follower.current))

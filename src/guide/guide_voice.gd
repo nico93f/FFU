@@ -17,16 +17,6 @@ const DRIFT: StringName = &"drift"
 const HINT: StringName = &"hint"
 const BYE: StringName = &"bye"
 
-## A strict recipe's beat for the step on the table (`GuideFollower.Beat`:
-## do it, hear it, it is yours), and while it is heard, how many bars have
-## been listened to (-1: waiting for the bar line). The conversation says;
-## the voice shows the step accordingly.
-var beat: int = 0
-var heard: int = 0
-## What the step's "it is yours" suggests, chosen by the conversation.
-var yours_line: String = ""
-var heard_line: String = ""
-
 
 ## A recipe is opened: the voice comes forward.
 func open(_guide: Guide) -> void:
@@ -41,6 +31,13 @@ func speak(_text: String, _mood: StringName) -> void:
 ## The step on the table: what to do, why, where and what to press. `number`
 ## of `total`.
 func brief(_step: GuideStep, _number: int, _total: int) -> void:
+	pass
+
+
+## A strict recipe's loop is built and it is the player's: no step, a list
+## of things to try (`labels`), with the ones done so far (`done`, a 1 each)
+## under a line (`say`).
+func offer(_say: String, _labels: PackedStringArray, _done: PackedByteArray) -> void:
 	pass
 
 

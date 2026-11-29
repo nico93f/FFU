@@ -20,8 +20,25 @@ const DIR: String = "res://guides"
 const EXTENSION: String = "json"
 ## Every field a recipe's file may have.
 const FIELDS: PackedStringArray = [
-	"format", "title", "book", "genre", "about", "order", "strict", "lines", "steps"
+	"format", "title", "book", "genre", "about", "order", "strict", "lines", "steps", "tries"
 ]
+
+
+## A thing to try once a strict recipe's loop is built: a few words for the
+## list, and how the game knows it was done: readings of the song
+## (`SongFacts.reading`) of which one changing is it, or `mix`: "solo" or
+## "mute" (an instrument's SOLO or MUTE).
+class Try:
+	extends RefCounted
+	var id: String = ""
+	var label: String = ""
+	## One plain fact, said the first time it is done; and the theory behind
+	## it at more length, for whoever wants to read on (not shown yet).
+	var fact: String = ""
+	var more: String = ""
+	var watch: PackedStringArray = PackedStringArray()
+	var mix: String = ""
+
 
 ## Its file's name without the ending: what `--guide=` and the list call it.
 var id: String = ""
@@ -35,11 +52,13 @@ var genre: String = ""
 var about: String = ""
 ## Where its book stands on the shelf, lowest first.
 var order: int = 0
-## A strict recipe teaches (iteration 11, package B): each step is do it
-## (only what it asks for can be pressed), hear it, then it is yours, and the
-## next step comes when the player says so. A loose one is followed as in
-## package A: never locked, steps ticked by the song.
+## A strict recipe has two parts (iteration 11, package B). By the book:
+## its steps in a row, each done only when exactly what it asks is in the
+## song, never put aside. Then, once the last one lands, it is the player's:
+## no steps, a list of things to try (`tries`), none required. A loose one
+## is followed as in package A.
 var strict: bool = false
+var tries: Array[Try] = []
 ## What the sidekick says at each kind of moment, where the recipe has lines
 ## of its own (`GuideLines.KINDS`).
 var lines: Dictionary[String, PackedStringArray] = {}
@@ -100,6 +119,25 @@ static func from_json(text: String, called: String = "") -> Guide:
 			guide.problems.append('%s: another step is called "%s" already' % [where, step.id])
 		seen[step.id] = true
 		guide.steps.append(step)
+	var offered: Variant = fields.get("tries", [])
+	if offered is Array:
+		for entry: Variant in offered as Array:
+			if not entry is Dictionary:
+				guide.problems.append("a thing to try is written { ... }")
+				continue
+			var made: Try = Try.new()
+			made.id = str((entry as Dictionary).get("id", ""))
+			made.label = str((entry as Dictionary).get("label", ""))
+			made.mix = str((entry as Dictionary).get("mix", ""))
+			made.fact = str((entry as Dictionary).get("fact", ""))
+			made.more = str((entry as Dictionary).get("more", ""))
+			var watched: Variant = (entry as Dictionary).get("watch", [])
+			if watched is Array:
+				for what: Variant in watched as Array:
+					made.watch.append(str(what))
+					for problem: String in SongFacts.reading_problems(str(what)):
+						guide.problems.append("try %s: %s" % [made.id, problem])
+			guide.tries.append(made)
 	return guide
 
 

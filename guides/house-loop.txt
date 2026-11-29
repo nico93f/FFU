@@ -1,0 +1,137 @@
+# House loop
+# Edit the words after the colons. Then: tools/guide_text.py load house-loop
+
+hello: House loop. 11 steps.
+hold_on: Not this step.
+turn: The loop is built. Now change anything you like.
+yours: Things to try, in any order:
+put_back: The loop is back as built.
+done: 
+
+[step play]
+title: Press play
+say: Go to the drum machine. Press E, then SPACE.
+why: The loop repeats. One lap is one bar: 4 beats, 16 steps.
+done: Playing.
+hint: 
+more: A loop is a short piece of music that repeats. Here one lap is one bar. A bar in 4/4 time has four beats, and the drum machine divides each beat into four steps, called sixteenth notes, so a bar has 16 steps. Most dance music is built from loops of 1, 2, 4 or 8 bars.
+
+[step kick]
+title: Four on the floor
+say: KICK row (bottom): pads 1, 5, 9, 13.
+why: A kick on every beat is called four on the floor.
+done: Kick on every beat.
+hint: 
+more: Four on the floor means the bass drum plays on all four beats of the bar. Pads 1, 5, 9 and 13 are the first step of each beat. It is the basic rhythm of disco, of house, which grew out of disco, and of techno. A steady kick on every beat is easy to dance to, because the pulse is never in doubt.
+
+[step tempo]
+title: Tempo
+say: TEMPO knob (top right): turn it to about 124.
+why: House is usually 120 to 128 beats a minute.
+done: Tempo set.
+hint: 
+more: Tempo is how fast the beats go, counted in beats per minute (BPM). At 120 BPM there are two beats every second. House is usually between about 120 and 128 BPM. Hip hop is usually slower, and drum and bass much faster, usually around 160 to 180. Tempo changes how the same pattern feels: slower is heavier and more relaxed, faster is more urgent.
+
+[step clap]
+title: Backbeat
+say: CLAP row (third from the bottom): pads 5 and 13.
+why: A clap on beats 2 and 4 is called the backbeat.
+done: Clap on beats 2 and 4.
+hint: 
+more: The backbeat is an accent on beats 2 and 4 of the bar, usually played by a snare drum or a clap. Pads 5 and 13 are the first steps of beats 2 and 4. The backbeat is in most rock, pop, funk and dance music. The kick marks every beat and the clap answers on every second one, which gives the bar a clear shape.
+
+[step hats]
+title: Off-beat hats
+say: OPEN HAT row: pads 3, 7, 11, 15.
+why: The open hat between the kicks is the off-beat.
+done: Open hat between the kicks.
+hint: 
+more: Each beat has four steps. The third step of a beat is halfway to the next beat: the off-beat, also counted as the 'and' (one and two and). An open hi-hat on every off-beat, between the kicks, is one of the most recognisable sounds of house. Kick and hat alternate, low then high, and that alternation gives the rhythm its bounce.
+
+[step two_bars]
+title: Two bars
+say: Press LENGTH, then BAR 2.
+why: The pattern is now two bars long. Bar 2 is a copy of bar 1.
+done: Two bars.
+hint: 
+more: Dance music is usually organised in groups of 2, 4, 8 and 16 bars. A one-bar loop repeats exactly every bar. Making the pattern two bars long leaves room for the second bar to differ a little from the first, so the loop sounds less mechanical while keeping the same rhythm.
+
+[step variation]
+title: A fill
+say: Press BAR 2. CLAP row: pad 16.
+why: One extra hit at the end of the pattern is a small fill.
+done: Extra clap at the end of bar 2.
+hint: Press BAR 2 first, so the pads show the second bar.
+more: A fill is a short change in the drum pattern, usually at the end of a bar or of a group of bars. It marks the end of a phrase and leads into the next repetition. A fill can be a single extra hit, as here, or a whole bar of different drums. Pad 16 is the last sixteenth of the bar, so the extra clap falls just before the loop starts again.
+
+[step keys]
+title: Chord stabs
+say: Go to the Chord Bar. Click STAB, then press V (LAZY TWO).
+why: House chords are often short stabs, not held notes.
+done: The keys play one chord, in stabs.
+hint: 
+more: A chord is three or more notes played together. In house the chords are often played as short, rhythmic hits called stabs, instead of being held. Short chords leave space between them for the kick, the bass and the hats. The rhythm of the stabs is part of the groove, as much as the drums are.
+
+[step chords]
+title: Four chords
+say: Go to the laptop. Press Y (TOP FOUR).
+why: Four chords in a row, one a bar: a chord progression.
+done: Four chords: i, VI, iv, VII.
+hint: 
+more: A chord progression is a series of chords played in order, here one chord per bar. Chords are often written as roman numerals: the number is the step of the scale the chord is built on, so i is the chord on the first note of the key and iv the chord on the fourth. Small letters mean a minor chord, capitals a major chord. This progression is i, VI, iv, VII in a minor key. Minor keys are common in house and are usually heard as darker than major keys. Because a progression is written in numerals, it can be played in any key.
+
+[step bass]
+title: Bass
+say: Go to the Lug. Press 4 (OFFBEAT).
+why: The bass plays between the kicks, so the two do not overlap.
+done: Bass between the kicks.
+hint: 
+more: The kick and the bass both fill the lowest part of the sound. When they play at the same moment they can blur together and the low end gets muddy. An off-beat bass line avoids that: kick on the beat, bass between the beats. Another common tool for the same problem is sidechain compression, which turns the bass down for a moment each time the kick hits. A bass line usually centres on the root of the current chord, the note the chord is named after, so that bass and chords agree.
+
+[step lead]
+title: Arpeggio
+say: Go to the Crank. Press R (REC), hold C for one lap of the chords.
+why: The notes of each chord played one at a time: an arpeggio.
+done: Arpeggio recorded.
+hint: R first, then keep C held while the chords go round once.
+more: An arpeggio is a chord played one note at a time instead of all at once. Because it only uses notes of the chord that is playing, it fits the harmony by construction. Arpeggios can go up, down, up and down, or in a set pattern, and at different speeds. They are very common in electronic music, where a device called an arpeggiator plays them from held chords.
+
+[try swing]
+label: Swing: SWING knob, drum machine
+fact: Swing delays every second sixteenth note.
+more: Swing moves every second sixteenth note a little later. The steps stop being evenly spaced: long, short, long, short. A small amount makes a pattern feel looser and less mechanical; a large amount gives a shuffle. Swing is often given as a percentage, where 50% means no swing.
+
+[try bass_sound]
+label: Bass sound: the Lug's big knob
+fact: Same notes, different sound: that difference is called timbre.
+more: Timbre is the character of a sound: what makes the same note sound different on different instruments. A synthesizer shapes timbre mainly with its oscillators, which make the raw tone, and its filter, which removes part of it. A bass with few high frequencies sounds round and deep (a sub bass). Adding high frequencies or distortion makes it brighter and more aggressive.
+
+[try colour]
+label: Chord colour: Q and W, Chord Bar
+fact: Extra notes on a chord change its colour.
+more: A basic chord has three notes: a triad. Adding a fourth note, a seventh above the root, makes a seventh chord; adding more gives ninths and beyond. These extended chords are usually heard as richer or softer than plain triads. They are common in jazz, soul and deep house.
+
+[try progression]
+label: Other chords: U I O P, laptop
+fact: Another progression changes the mood of the same loop.
+more: The drums and the rhythm stay the same, but a different chord progression changes how the loop feels. Which chords are used, and in what order, creates tension and release: some chords feel like home, others feel as if they need to move on. Many songs share the same few progressions.
+
+[try hits]
+label: Drums: add a hit, or remove one
+fact: Small changes in the drum pattern change the groove.
+more: Where the hits fall between the main beats gives a drum pattern its character. Hits on the beat are steady; hits between the beats, called syncopation, push against the pulse. Removing hits matters as much as adding them: space is part of the rhythm.
+
+[try crank]
+label: Crank: SHAPE or RATE, crank again
+fact: The same chord notes in another order or speed: another melody.
+more: The shape of an arpeggio is the order of its notes: up, down, up and down, or random. The rate is how fast the notes follow each other, usually given as a note value such as 1/8 or 1/16. Both change the melody a lot without changing the harmony.
+
+[try solo]
+label: SOLO a part
+fact: SOLO: only this part plays.
+more: Solo silences everything except the chosen part. It is used to hear exactly what one part is doing, which is hard in a full mix.
+
+[try mute]
+label: MUTE a part
+fact: MUTE: the loop plays without this part.
+more: Mute silences one part and leaves the rest playing. Arrangements are often built this way: the same loop with parts muted and brought back in over time, for example a breakdown without the kick.
