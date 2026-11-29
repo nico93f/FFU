@@ -160,6 +160,9 @@ var _arrange_view: View
 ## from behind the camera.
 var _keys_hands: GearHands
 var _screen_hands: GearHands
+## The god mode panel's line of shared loops, and what it was worked out for.
+var _loops_asked: Array = []
+var _loops_said: String = ""
 
 
 func _init(plays: SongPlayer = null) -> void:
@@ -244,7 +247,7 @@ func hint() -> String:
 	if page == ARRANGE_PAGE:
 		return (
 			"click a block  edit it      tap a bar  mute      B  beats      drag along a lane  draw it"
-			+ "      the knob by a name  its lane      L  from a loop      Space  play"
+			+ "      by a name  its loop, bars, lane      C  copy   S  share      Space  play"
 			+ "      Esc  leave"
 		)
 	return (
@@ -298,11 +301,15 @@ func point_of(id: String) -> Vector2:
 	return camera.unproject_position(at)
 
 
-## A double click on a block of the ARRANGE page plays from it.
+## A double click on a block of the ARRANGE page plays from it; on a track's
+## loop button, it makes a shared loop the section's own (iteration 15,
+## package G: one gesture, its chooser showing it).
 func press(pressed: GearPart, double_click: bool = false) -> void:
 	super(pressed, double_click)
 	if double_click and pressed is ScreenSpot and pressed.kind == ArrangePage.BLOCK:
 		arrange.listen_here()
+	if double_click and pressed is ScreenSpot and pressed.kind == ArrangeLoops.LINK:
+		arrange.loops.make_own(pressed.index)
 
 
 ## Its entry in the god mode panel (iteration 12's registry): the riser that
@@ -316,6 +323,11 @@ func god_entries(book: GodBook) -> void:
 		. slider(&"arrange.riser", "Riser at the party", 0.0, 1.0, _riser, _set_riser)
 		. back_to(0.0)
 		. said("The RISER lane's noise sweep, by hand on the party's song: up is all of it.")
+	)
+	# Iteration 15, package G: loops shared between sections.
+	book.info(&"arrange.loops", "Shared loops", _shared_loops)
+	book.button(&"arrange.own_all", "Every loop its own", _own_every_loop).said(
+		"The studio's song: every loop shared between sections made a copy of its own."
 	)
 
 
@@ -642,6 +654,28 @@ func _riser() -> float:
 
 func _set_riser(amount: float) -> void:
 	Music.set_param("riser", amount)
+
+
+## The loops shared between the studio song's sections, in words (worked
+## out again only when the song has changed: the panel asks every frame).
+func _shared_loops() -> String:
+	var asked: Array = [music.song, music.revision]
+	if asked != _loops_asked:
+		_loops_asked = asked
+		_loops_said = SectionLoops.summary(music.song)
+	return _loops_said
+
+
+## Every loop of the studio's song that is shared made a copy of its own.
+func _own_every_loop() -> void:
+	var song: Song = music.song
+	for index: int in song.sections.size():
+		var shared: Array[int] = []
+		for track: int in song.tracks.size():
+			if SectionLoops.is_shared(song, index, track):
+				shared.append(track)
+		if not shared.is_empty():
+			music.own_loops(index, shared)
 
 
 ## A named progression lands just before the bar line it waits for.

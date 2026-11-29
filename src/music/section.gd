@@ -50,6 +50,26 @@ const WHOLE: int = -1
 const BEATS_PER_BAR: int = 4
 ## Beats are kept a bit each, in this many words of 64 a track.
 const BEAT_WORDS: int = 4
+## The colours of sections, by the first word of their names, on the studio
+## laptop's ARRANGE and wherever a section is named (`color_of`). Others get
+## one of their own from the name.
+const COLORS: Dictionary[String, Color] = {
+	"INTRO": Color(0.2, 0.78, 0.86),
+	"VERSE": Color(0.33, 0.52, 1.0),
+	"RIDDIM": Color(0.33, 0.52, 1.0),
+	"GROOVE": Color(0.33, 0.52, 1.0),
+	"CHORUS": Color(1.0, 0.76, 0.2),
+	"HOOK": Color(1.0, 0.76, 0.2),
+	"MELODY": Color(1.0, 0.76, 0.2),
+	"BUILD": Color(1.0, 0.5, 0.16),
+	"DROP": Color(1.0, 0.24, 0.42),
+	"BREAK": Color(0.64, 0.4, 1.0),
+	"DUB": Color(0.64, 0.4, 1.0),
+	"BRIDGE": Color(0.36, 0.88, 0.42),
+	"THIN": Color(0.36, 0.88, 0.42),
+	"OUTRO": Color(0.46, 0.6, 0.72),
+	"LOOP": Color(0.62, 0.62, 0.68),
+}
 
 
 ## A parameter set at a place in the section, or swept from one value to
@@ -106,7 +126,9 @@ var name: String = DEFAULT_NAME
 ## How many bars it plays for: 0 is as long as its loop (its longest
 ## pattern), which is what a song of one loop has.
 var bars: int = 0
-## What each track plays here, in the engine's order of tracks.
+## What each track plays here, in the engine's order of tracks: its loop. A
+## loop may be another section's too, the same object (shared, iteration
+## 15's package G: `SectionLoops`); one of its own is a copy.
 var patterns: Array[TrackPattern] = []
 ## Its chords: what the easy instruments follow here.
 var progression: Progression = Progression.new()
@@ -168,6 +190,14 @@ static func sweep(
 	change.from = from
 	change.to = to
 	return change
+
+
+## The colour of a section by its name: DROP and DROP 2 alike.
+static func color_of(called: String) -> Color:
+	var first: String = called.get_slice(" ", 0)
+	if COLORS.has(first):
+		return COLORS[first]
+	return Color.from_hsv(float(hash(first) % 360) / 360.0, 0.55, 0.95)
 
 
 ## How long its loop is, in steps: its longest pattern.
@@ -306,13 +336,17 @@ func trim() -> void:
 			beats[at] = beats[at] & ((1 << keep) - 1)
 
 
-## An independent copy, under another name if one is given.
-func copy(new_name: String = "") -> Section:
+## An independent copy, under another name if one is given. With `shared`
+## its loops are this one's (iteration 15, package G: every pattern the same
+## object, so that a loop changed in one is changed in the other:
+## `SectionLoops`); its chords, length, mutes and changes its own all the
+## same.
+func copy(new_name: String = "", shared: bool = false) -> Section:
 	var twin: Section = Section.new()
 	twin.name = name if new_name.is_empty() else new_name
 	twin.bars = bars
 	for pattern: TrackPattern in patterns:
-		twin.patterns.append(pattern.copy())
+		twin.patterns.append(pattern if shared else pattern.copy())
 	twin.progression = progression.copy()
 	twin.mutes = mutes.duplicate()
 	for change: Change in changes:

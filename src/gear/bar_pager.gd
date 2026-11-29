@@ -31,6 +31,11 @@ const LENGTH_COLOR: Color = Color(1.0, 0.35, 0.8)
 const SHOWN: float = 1.0
 const OTHER: float = 0.12
 const BEAT: float = 0.5
+## How the sections that share the loop follow its section's name
+## (`section`), the words for more of them, and the colour of sharing.
+const SHARED: String = " + "
+const MORE: String = "%d MORE"
+const SHARED_TINT: Color = Color(1.0, 0.7, 0.2)
 
 ## Whether the page follows the bar that is playing.
 var follow: bool = true
@@ -49,6 +54,9 @@ var music: SongPlayer
 var tracks: Callable = Callable()
 
 var _bar: int = 0
+## What `section` said last, and what it was asked about.
+var _asked: Array = []
+var _said: String = ""
 
 
 func _init(plays: SongPlayer) -> void:
@@ -195,29 +203,69 @@ func light(buttons: Array[GearButton], length_button: GearButton, shown: int) ->
 ## The name of the section whose loop the pages are of, and which the
 ## instrument writes into (iteration 15, package A): the one heard while the
 ## song plays, the one chosen on the studio laptop's ARRANGE while it is
-## stopped (`Song.section`). "LOOP" for a song of one loop.
+## stopped (`Song.section`). "LOOP" for a song of one loop. Since package G,
+## where the loop of the instrument's tracks is shared with other sections,
+## they follow it, joined by `SHARED`: "VERSE + CHORUS" (what is written
+## here is heard in both), "INTRO + BUILD + 3 MORE".
 func section() -> String:
-	return music.song.current().name
+	var song: Song = music.song
+	# Worked out again only when the song, or the section shown, changes: it
+	# is asked for every frame a screen is drawn.
+	var asked: Array = [song, music.revision, song.section, song.sections.size()]
+	if asked == _asked:
+		return _said
+	_asked = asked
+	_said = song.current().name
+	var others: PackedInt32Array = SectionLoops.others_of(song, song.section, own_tracks())
+	if others.is_empty():
+		return _said
+	var names: PackedStringArray = PackedStringArray([_said])
+	var named: int = others.size() if others.size() <= 2 else 1
+	for at: int in named:
+		names.append(song.sections[others[at]].name)
+	if others.size() > named:
+		names.append(MORE % (others.size() - named))
+	_said = SHARED.join(names)
+	return _said
 
 
 ## How an instrument's screen says which section it writes into: SECTION in
 ## small and dim, then the section's name, in a box, from the left of
-## `rect`.
+## `rect`; the sections that share its loop after it (`section`), each in
+## its colour on ARRANGE, the box edged in the colour of sharing.
 static func draw_section(
 	on: CanvasItem, rect: Rect2, called: String, small: int, big: int, color: Color = Color.WHITE
 ) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var word: String = "SECTION"
+	var pieces: PackedStringArray = called.split(SHARED)
 	var word_width: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
-	var name_width: float = font.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	var size: int = big
+	var name_width: float = font.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	if pieces.size() > 1 and word_width + name_width + 26.0 > rect.size.x:
+		# The sections that share the loop come first: the word goes.
+		word = ""
+		word_width = -10.0
+	while size > Gear.SMALLEST and word_width + name_width + 26.0 > rect.size.x:
+		size -= 1
+		name_width = font.get_string_size(called, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var box: Rect2 = Rect2(rect.position, Vector2(word_width + name_width + 26.0, rect.size.y))
 	box.size.x = minf(box.size.x, rect.size.x)
-	Gear.fill(on, box, Color(color, 0.12), 5)
-	Gear.outline(on, box, Color(color, 0.55), 5, 2)
+	var edge: Color = color if pieces.size() == 1 else SHARED_TINT
+	Gear.fill(on, box, Color(edge, 0.12), 5)
+	Gear.outline(on, box, Color(edge, 0.55), 5, 2)
 	var inner: Rect2 = box.grow_individual(-8.0, 0.0, -8.0, 0.0)
 	Gear.text(on, inner, word, small, Color(color, 0.6), HORIZONTAL_ALIGNMENT_LEFT)
-	var named: Rect2 = inner.grow_individual(-word_width - 10.0, 0.0, 0.0, 0.0)
-	Gear.text(on, named, called, big, color, HORIZONTAL_ALIGNMENT_LEFT)
+	var baseline: float = inner.position.y + inner.size.y / 2.0 + size * 0.36
+	var x: float = inner.position.x + word_width + 10.0
+	for at: int in pieces.size():
+		var piece: String = pieces[at] if at == 0 else SHARED + pieces[at]
+		var ink: Color = color
+		if at > 0:
+			var more: bool = piece.ends_with(MORE.trim_prefix("%d"))
+			ink = SHARED_TINT if more else Section.color_of(pieces[at]).lightened(0.25)
+		on.draw_string(font, Vector2(x, baseline), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+		x += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
 ## Show a bar without changing whether the page follows.

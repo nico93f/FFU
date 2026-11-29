@@ -9,10 +9,11 @@ extends RefCounted
 ## and FROM A LOOP); the song as blocks along it, one an entry of its
 ## arrangement, as wide as its bars (with a smallest width); the tools for
 ## the chosen section (or the names to choose from, or a lane's knobs, or
-## the bars a track plays on); the chosen section's grid, the BARS / BEATS
-## switch in its corner over the names, a row for each track that plays in
-## it (each with the button for the bars it plays on and the button for its
-## knobs' lane at its name's end, and that lane under it while it is open:
+## the bars a track plays on, or a track's loop to share or copy); the
+## chosen section's grid, the BARS / BEATS switch in its corner over the
+## names, a row for each track the song plays (each with the button for its
+## loop, the button for the bars it plays on and the button for its knobs'
+## lane after its name, and that lane under it while it is open:
 ## `KnobLanes`), the MASTER row (its own lane, opened the same way) and one
 ## for each lane of the six effects, a column a bar; along the bottom,
 ## playing.
@@ -26,9 +27,10 @@ const UNDER_STRIP: Rect2 = Rect2(12.0, 120.0, WIDTH - 24.0, 16.0)
 const TOOLS: Rect2 = Rect2(12.0, 142.0, WIDTH - 24.0, 38.0)
 const GRID: Rect2 = Rect2(12.0, 185.0, WIDTH - 24.0, 247.0)
 const FOOTER: Rect2 = Rect2(12.0, 436.0, WIDTH - 24.0, 30.0)
-## The grid: the names down its left, the bar numbers along its top, the
-## gap between the tracks and the lanes, how tall a row may be.
-const NAMES_WIDE: float = 124.0
+## The grid: the names down its left (with the buttons at a track's name),
+## the bar numbers along its top, the gap between the tracks and the lanes,
+## how tall a row may be.
+const NAMES_WIDE: float = 170.0
 const NUMBERS_TALL: float = 18.0
 const LANES_GAP: float = 6.0
 const ROW_MOST: float = 26.0
@@ -46,6 +48,19 @@ const OPEN_WIDE: float = 22.0
 ## The button at a row's name, before its knob, for the bars the track plays
 ## on (`ArrangeMutes`: only its first, its last...).
 const ONLY_WIDE: float = 30.0
+## The button right after a row's name for its loop: its own, or shared with
+## another section (`ArrangeLoops`, iteration 15's package G); and what is
+## left of the names column for the name.
+const LINK_WIDE: float = 46.0
+const NAME_WIDE: float = NAMES_WIDE - OPEN_WIDE - ONLY_WIDE - LINK_WIDE
+## The chooser of a row's loop, in place of the tools: its title, the words
+## before the two rows of sections, the widest a section's button is, its
+## ends, and ALL 8 DRUMS (a drum's only).
+const LINK_TITLE: float = 118.0
+const LINK_LABEL: float = 80.0
+const LINK_MOST: float = 150.0
+const LINK_ENDS: Array[Array] = [["own", 78.0], ["empty", 66.0], ["link_done", 64.0]]
+const DRUMS_WIDE: float = 104.0
 ## The chooser of the bars a track plays on, in place of the tools: its
 ## title, the word between the two halves, and its ends.
 const ONLY_TITLE: float = 112.0
@@ -66,22 +81,23 @@ const GROUP_GAP: float = 18.0
 ## The tools for the chosen section, and the header's and footer's buttons,
 ## by id: their widths in order, a gap of `GROUP_GAP` before an empty id.
 const TOOL_ROW: Array[Array] = [
-	["new", 72.0],
-	["copy", 72.0],
-	["again", 84.0],
-	["remove", 90.0],
+	["new", 66.0],
+	["copy", 66.0],
+	["share_all", 72.0],
+	["again", 76.0],
+	["remove", 80.0],
 	["", 0.0],
-	["move:-1", 66.0],
-	["move:1", 66.0],
+	["move:-1", 60.0],
+	["move:1", 60.0],
 	["", 0.0],
 	["long:-8", 44.0],
 	["long:-4", 44.0],
-	["length", 98.0],
+	["length", 88.0],
 	["long:4", 44.0],
 	["long:8", 44.0],
 	["", 0.0],
-	["name", 140.0],
-	["type", 66.0],
+	["name", 116.0],
+	["type", 62.0],
 ]
 const FOOTER_ROW: Array[Array] = [["top", 108.0], ["here", 136.0], ["hold", 118.0]]
 
@@ -111,6 +127,10 @@ var choosing: int = NONE
 var choices: Array[Array] = []
 ## The track whose bars the chooser of `only` shows, or `NONE`.
 var ruling: int = NONE
+## The track whose loop the chooser of loops shows, or `NONE`; the sections
+## it offers (every other, in the order they first play).
+var linking: int = NONE
+var link_sections: PackedInt32Array = PackedInt32Array()
 ## The cells: where the first bar starts, how wide a bar is, how many.
 var cells_x: float = 0.0
 var bar_wide: float = 0.0
@@ -121,29 +141,34 @@ var numbers: Rect2 = Rect2()
 ## The page's layout for `song`, with entry `chosen` chosen, the list of
 ## names showing in place of the tools or not, the lanes of knobs `open`
 ## (by track, `KnobLanes.MASTER` the master: see `knob_rows`), the chooser
-## of a lane's knob for track `chooser` showing (or `NONE`), and the
-## chooser of the bars track `rules` plays on (or `NONE`).
+## of a lane's knob for track `chooser` showing (or `NONE`), the chooser of
+## the bars track `rules` plays on (or `NONE`), and the chooser of track
+## `links`'s loop (or `NONE`), with ALL 8 DRUMS if it is a drum.
 func _init(
 	song: Song = null,
 	chosen: int = 0,
 	naming: bool = false,
 	open: Dictionary[int, String] = {},
 	chooser: int = NONE,
-	rules: int = NONE
+	rules: int = NONE,
+	links: int = NONE
 ) -> void:
 	if song == null:
 		return
 	_header()
 	_strip(song)
+	var index: int = song.arrangement[clampi(chosen, 0, song.arrangement.size() - 1)]
 	if chooser != NONE:
 		_chooser(song, chooser)
 	elif rules != NONE:
 		_only_chooser(rules)
+	elif links != NONE and links < song.tracks.size():
+		_link_chooser(song, index, links)
 	elif naming:
 		_names()
 	else:
 		_tools()
-	_grid(song, song.arrangement[clampi(chosen, 0, song.arrangement.size() - 1)], open)
+	_grid(song, index, open)
 	_footer()
 
 
@@ -165,15 +190,29 @@ static func lane_inside(row: Rect2) -> Rect2:
 	return row.grow_individual(0.0, -margin, 0.0, -margin)
 
 
-## The tracks that have a row for section `index`: those with notes there,
-## or muted on any bar or beat of it, or with a rule, in the engine's order.
+## The tracks that have a row for section `index`: those with notes there or
+## in any other section of the song (an empty row is where another
+## section's loop is shared or copied in: iteration 15, package G), or muted
+## on any bar or beat of it, or with a rule, in the engine's order.
 static func tracks_of(song: Song, index: int) -> Array[int]:
 	var here: Section = song.sections[index]
+	var used: Array[int] = used_tracks(song)
 	var found: Array[int] = []
 	for track: int in song.tracks.size():
 		var held: bool = here.mutes[track] != 0 or here.only.has(track)
-		if not here.patterns[track].is_empty() or held or _beaten(here, track):
+		if track in used or held or _beaten(here, track):
 			found.append(track)
+	return found
+
+
+## The tracks that have notes in any section of the song, in order.
+static func used_tracks(song: Song) -> Array[int]:
+	var found: Array[int] = []
+	for track: int in song.tracks.size():
+		for here: Section in song.sections:
+			if not here.patterns[track].is_empty():
+				found.append(track)
+				break
 	return found
 
 
@@ -331,6 +370,45 @@ func _only_chooser(track: int) -> void:
 		x += item[1] + GAP
 
 
+## A track's loop to share or copy, in place of the tools: whose it is, then
+## two rows, SHARE WITH a button for every other section (`share:S`, S its
+## index in `song.sections`) and COPY FROM the same (`take:S`), then ITS
+## OWN, EMPTY, ALL 8 DRUMS (a drum's only) and DONE.
+func _link_chooser(song: Song, index: int, track: int) -> void:
+	linking = track
+	shown["link_title"] = Rect2(TOOLS.position, Vector2(LINK_TITLE, TOOLS.size.y))
+	var right: float = TOOLS.end.x
+	var ends: Array[Array] = LINK_ENDS.duplicate()
+	if song.tracks[track].is_drum():
+		ends.insert(2, [ArrangeLoops.DRUMS_ID, DRUMS_WIDE])
+	for item: Array in ends:
+		right -= item[1] + GAP
+	var x: float = TOOLS.position.x + LINK_TITLE + GAP
+	var room: Rect2 = Rect2(x, TOOLS.position.y, right - GROUP_GAP - x, TOOLS.size.y)
+	for other: int in SectionLoops.in_song_order(song):
+		if other != index:
+			link_sections.append(other)
+	if link_sections.is_empty():
+		shown["link_none"] = room
+	else:
+		var half: float = (TOOLS.size.y - 2.0) / 2.0
+		var upper: float = TOOLS.position.y
+		var lower: float = TOOLS.position.y + half + 2.0
+		shown["share_label"] = Rect2(x, upper, LINK_LABEL, half)
+		shown["take_label"] = Rect2(x, lower, LINK_LABEL, half)
+		x += LINK_LABEL + 4.0
+		var count: int = link_sections.size()
+		var wide: float = minf((room.end.x - x - 4.0 * (count - 1)) / count, LINK_MOST)
+		for other: int in link_sections:
+			spots["%s:%d" % [ArrangeLoops.SHARE, other]] = Rect2(x, upper, wide, half)
+			spots["%s:%d" % [ArrangeLoops.TAKE, other]] = Rect2(x, lower, wide, half)
+			x += wide + 4.0
+	x = right + GAP
+	for item: Array in ends:
+		spots[item[0]] = Rect2(x, TOOLS.position.y, item[1], TOOLS.size.y)
+		x += item[1] + GAP
+
+
 func _grid(song: Song, index: int, open: Dictionary[int, String]) -> void:
 	var here: Section = song.sections[index]
 	bars = maxi(ceili(here.length_in_bars()), 1)
@@ -366,13 +444,15 @@ func _grid(song: Song, index: int, open: Dictionary[int, String]) -> void:
 		# Room for a line saying the section has nothing in it yet.
 		track_rows.append(Rect2(GRID.position.x, y, GRID.size.x, tall))
 		y += tall
-	var name_wide: float = NAMES_WIDE - OPEN_WIDE - ONLY_WIDE
 	for track: int in tracks:
 		var row: Rect2 = Rect2(GRID.position.x, y, GRID.size.x, tall)
 		track_rows.append(row)
-		spots["row:%d" % track] = Rect2(row.position, Vector2(name_wide, tall))
+		spots["row:%d" % track] = Rect2(row.position, Vector2(NAME_WIDE, tall))
+		spots["%s:%d" % [ArrangeLoops.LINK, track]] = Rect2(
+			row.position + Vector2(NAME_WIDE, 0.0), Vector2(LINK_WIDE, tall)
+		)
 		spots["only:%d" % track] = Rect2(
-			row.position + Vector2(name_wide, 0.0), Vector2(ONLY_WIDE, tall)
+			row.position + Vector2(NAME_WIDE + LINK_WIDE, 0.0), Vector2(ONLY_WIDE, tall)
 		)
 		spots["open:%d" % track] = Rect2(
 			row.position + Vector2(NAMES_WIDE - OPEN_WIDE, 0.0), Vector2(OPEN_WIDE, tall)

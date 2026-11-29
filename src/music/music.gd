@@ -960,7 +960,9 @@ func clear_tracks(tracks: Array[int]) -> void:
 	for track: int in tracks:
 		if _has_track(track):
 			song.tracks[track].clear()
-			_stream.clear_section_track(song.section, track)
+			# In every section that shares the loop (iteration 15, package G).
+			for index: int in _loop_sections(track):
+				_stream.clear_section_track(index, track)
 			cleared = true
 	if cleared:
 		song_changed.emit()
@@ -983,7 +985,8 @@ func put_patterns(index: int, source: Song, tracks: Array[int]) -> void:
 			continue
 		song.tracks[track].pattern.take(source.tracks[track].pattern)
 		_push_notes(track)
-		_stream.set_section_length(index, track, song.tracks[track].length)
+		for sharer: int in _loop_sections(track):
+			_stream.set_section_length(sharer, track, song.tracks[track].length)
 		changed = true
 	song.section = shown
 	if changed:
@@ -1235,12 +1238,15 @@ func set_arrangement(entries: PackedInt32Array) -> void:
 
 
 ## A new section: empty (every track one bar long), or a copy of section
-## `copy_of`, `bars` long (0: as long as its loop), called `wanted` or with a
-## number after it (`Song.unique_name`). Put into the arrangement at entry
-## `at_entry`, or at its end with -1. Returns its index in `song.sections`,
-## or -1 if the song has `Song.MOST_SECTIONS`.
-func add_section(wanted: String, bars: int = 0, copy_of: int = -1, at_entry: int = -1) -> int:
-	var index: int = song.add_section(wanted, bars, copy_of)
+## `copy_of` (with `shared`, one that shares every loop of it: iteration 15,
+## package G, `SectionLoops`), `bars` long (0: as long as its loop), called
+## `wanted` or with a number after it (`Song.unique_name`). Put into the
+## arrangement at entry `at_entry`, or at its end with -1. Returns its index
+## in `song.sections`, or -1 if the song has `Song.MOST_SECTIONS`.
+func add_section(
+	wanted: String, bars: int = 0, copy_of: int = -1, at_entry: int = -1, shared: bool = false
+) -> int:
+	var index: int = song.add_section(wanted, bars, copy_of, shared)
 	if index < 0:
 		_warn("a song has at most %d sections" % Song.MOST_SECTIONS)
 		return -1
@@ -1276,6 +1282,61 @@ func remove_section(index: int) -> bool:
 		chords_changed.emit()
 		_switching = false
 	return true
+
+
+## Section `index`'s loops of `tracks` become section `from`'s: shared with
+## it (the same loop: an edit in either, by any instrument, the piano roll,
+## an easy machine or a cartridge poured, is heard in both and in every
+## other section that shares it), or with `copied` a copy of it, the
+## section's own from then on (iteration 15, package G: `SectionLoops`).
+## What the section had of those tracks goes. Heard from the next step the
+## engine reads; its mutes, chords and changes stay as they are.
+func take_loops(index: int, tracks: Array[int], from: int, copied: bool = false) -> void:
+	if not _has_section(index) or not _has_section(from) or index == from:
+		return
+	var here: Section = song.sections[index]
+	for track: int in tracks:
+		if _has_track(track):
+			var loop: TrackPattern = song.sections[from].patterns[track]
+			here.patterns[track] = loop.copy() if copied else loop
+	_loops_changed(index, tracks)
+
+
+## Section `index`'s loops of `tracks` made its own: a copy of the loop it
+## shares, so that nothing heard changes and it is changed with no other
+## section from then on (FL Studio's "make unique"); or with `emptied` a new,
+## empty loop as long as it was.
+func own_loops(index: int, tracks: Array[int], emptied: bool = false) -> void:
+	if not _has_section(index):
+		return
+	var here: Section = song.sections[index]
+	for track: int in tracks:
+		if not _has_track(track):
+			continue
+		var made: TrackPattern = here.patterns[track].copy()
+		if emptied:
+			made.clear()
+		here.patterns[track] = made
+	_loops_changed(index, tracks)
+
+
+func _has_section(index: int) -> bool:
+	return index >= 0 and index < song.sections.size()
+
+
+## A section's loops of some tracks are other objects: the song shows them,
+## the engine is given their notes and lengths in that section (the others
+## that share them have them already), and whoever listens hears of it.
+func _loops_changed(index: int, tracks: Array[int]) -> void:
+	if song.section == index:
+		# The tracks show the section's patterns: these are new ones.
+		song.section = index
+	for track: int in tracks:
+		if _has_track(track):
+			_push_notes_into(index, track)
+			_stream.set_section_length(index, track, song.sections[index].patterns[track].length)
+	_stream.set_global("length", song.length)
+	song_changed.emit()
 
 
 ## Gives a section another name (in capitals, made its own: "DROP 2").
@@ -2283,7 +2344,13 @@ func _take(flight: Handovers.Flight) -> void:
 	for index: int in flight.tracks.size():
 		var track: int = flight.tracks[index]
 		song.tracks[track].take_sound(flight.copies[index])
-		song.sections[into].patterns[track].take(flight.copies[index].pattern)
+		var loop: TrackPattern = song.sections[into].patterns[track]
+		loop.take(flight.copies[index].pattern)
+		# The engine took it into one section: the others that share the loop
+		# are given it now (none of them is playing: `into` is).
+		for other: int in SectionLoops.others(song, into, track):
+			_push_notes_into(other, track)
+			_stream.set_section_length(other, track, loop.length)
 	song.update_length()
 	for setting: String in flight.settings:
 		match setting:
@@ -2373,15 +2440,15 @@ func _push_song() -> void:
 	_push_mutes()
 
 
-## Gives the engine the patterns of the section shown: every track's notes
-## and length.
+## Gives the engine the patterns of the section shown, in that section only:
+## every track's notes and length.
 func _push_patterns() -> void:
 	for track: Track in song.tracks:
 		track.length = int(_load_value(_globals["length"], track.length, track.id))
 	song.update_length()
-	_push_lengths()
+	_push_lengths(true)
 	for index: int in song.tracks.size():
-		_push_notes(index)
+		_push_notes_into(song.section, index)
 
 
 ## Tell the engine whether a track is to be heard: its own mute, and solo.
@@ -2422,13 +2489,18 @@ func _load_value(info: Dictionary, value: float, where: String) -> float:
 	return fitted
 
 
-## Give the engine every track's length in the section shown, and the
-## song's (the longest), which the engine needs for none of them but keeps
-## in step.
-func _push_lengths() -> void:
+## Give the engine every track's length in the section shown (and in every
+## section that shares its loop, unless `only_shown`), and the song's (the
+## longest), which the engine needs for none of them but keeps in step.
+func _push_lengths(only_shown: bool = false) -> void:
 	_stream.set_global("length", song.length)
 	for index: int in song.tracks.size():
-		_stream.set_section_length(song.section, index, song.tracks[index].length)
+		var length: int = song.tracks[index].length
+		if only_shown:
+			_stream.set_section_length(song.section, index, length)
+			continue
+		for sharer: int in _loop_sections(index):
+			_stream.set_section_length(sharer, index, length)
 
 
 ## Make one track `steps` long, filling what is new by repeating what was
@@ -2447,33 +2519,47 @@ func _resize(index: int, steps: int, repeat: bool) -> void:
 	_push_notes(index)
 
 
-## Give the engine every note of a track, in the section shown.
+## Give the engine every note of a track, in the section shown and in every
+## section that shares its loop.
 func _push_notes(track: int) -> void:
-	_stream.clear_section_track(song.section, track)
+	for index: int in _loop_sections(track):
+		_push_notes_into(index, track)
+
+
+## Give the engine every note of a track's loop in one section.
+func _push_notes_into(index: int, track: int) -> void:
+	_stream.clear_section_track(index, track)
+	var loop: TrackPattern = song.sections[index].patterns[track]
 	var last: int = -1
-	for note: Note in song.tracks[track].notes:
+	for note: Note in loop.notes:
 		if note.step != last:
 			last = note.step
-			_push_step(track, last)
+			_push_step_into(index, track, last)
 
 
 ## Give the engine the notes that start on one step of a track, in the
-## section shown.
+## section shown and in every section that shares its loop.
 func _push_step(track: int, at_step: int) -> void:
+	for index: int in _loop_sections(track):
+		_push_step_into(index, track, at_step)
+
+
+func _push_step_into(index: int, track: int, at_step: int) -> void:
 	var arrays: Array[PackedInt32Array] = Handovers.note_fields(
-		song.tracks[track].notes_at(at_step)
+		song.sections[index].patterns[track].notes_at(at_step)
 	)
 	_stream.set_section_notes(
-		song.section,
-		track,
-		at_step,
-		arrays[0],
-		arrays[1],
-		arrays[2],
-		arrays[3],
-		arrays[4],
-		arrays[5]
+		index, track, at_step, arrays[0], arrays[1], arrays[2], arrays[3], arrays[4], arrays[5]
 	)
+
+
+## The sections an edit of the shown section's loop of a track is heard in:
+## it, and every section that shares the loop (iteration 15, package G). The
+## engine keeps each section's patterns apart, so each is told.
+func _loop_sections(track: int) -> PackedInt32Array:
+	if song.sections.size() == 1:
+		return PackedInt32Array([song.section])
+	return SectionLoops.sharers(song, song.section, track)
 
 
 # --- recording ---
@@ -2577,18 +2663,8 @@ func _put_take(take: Take) -> void:
 	var note: Note = Note.new(take.step, take.pitch, take.velocity, take.length)
 	if take.step >= pattern.length or pattern.put(note) == null:
 		return
-	var arrays: Array[PackedInt32Array] = Handovers.note_fields(pattern.notes_at(take.step))
-	_stream.set_section_notes(
-		take.section,
-		take.track,
-		take.step,
-		arrays[0],
-		arrays[1],
-		arrays[2],
-		arrays[3],
-		arrays[4],
-		arrays[5]
-	)
+	for index: int in SectionLoops.sharers(song, take.section, take.track):
+		_push_step_into(index, take.track, take.step)
 	song_changed.emit()
 
 

@@ -15,25 +15,6 @@ const BACK: Color = Color(0.02, 0.02, 0.04)
 const LINE: Color = Color(1.0, 1.0, 1.0, 0.12)
 const DIM: Color = Color(1.0, 1.0, 1.0, 0.55)
 const FAINT: Color = Color(1.0, 1.0, 1.0, 0.06)
-## The colours of sections, by the first word of their names. Others get one
-## of their own from the name.
-const COLORS: Dictionary[String, Color] = {
-	"INTRO": Color(0.2, 0.78, 0.86),
-	"VERSE": Color(0.33, 0.52, 1.0),
-	"RIDDIM": Color(0.33, 0.52, 1.0),
-	"GROOVE": Color(0.33, 0.52, 1.0),
-	"CHORUS": Color(1.0, 0.76, 0.2),
-	"HOOK": Color(1.0, 0.76, 0.2),
-	"MELODY": Color(1.0, 0.76, 0.2),
-	"BUILD": Color(1.0, 0.5, 0.16),
-	"DROP": Color(1.0, 0.24, 0.42),
-	"BREAK": Color(0.64, 0.4, 1.0),
-	"DUB": Color(0.64, 0.4, 1.0),
-	"BRIDGE": Color(0.36, 0.88, 0.42),
-	"THIN": Color(0.36, 0.88, 0.42),
-	"OUTRO": Color(0.46, 0.6, 0.72),
-	"LOOP": Color(0.62, 0.62, 0.68),
-}
 ## How the chosen block is marked.
 const CHOSEN: Color = Color.WHITE
 ## The FROM A LOOP button's colour.
@@ -94,18 +75,18 @@ func _process(_delta: float) -> void:
 		music.playing,
 		music.holds_section,
 		music.shares != null,
+		page.loops.all_drums,
 	]
 	if wanted != _shown:
 		_shown = wanted
 		queue_redraw()
 
 
-## The colour of a section by its name: DROP and DROP 2 alike.
+## The colour of a section by its name: DROP and DROP 2 alike
+## (`Section.color_of`, where the colours are since iteration 15's package
+## G: the instruments' screens name sections in them too).
 static func color_of(name: String) -> Color:
-	var first: String = name.get_slice(" ", 0)
-	if COLORS.has(first):
-		return COLORS[first]
-	return Color.from_hsv(float(hash(first) % 360) / 360.0, 0.55, 0.95)
+	return Section.color_of(name)
 
 
 ## What the strip and the header say, for tests: every block's name and
@@ -414,6 +395,8 @@ func _draw_strip(song: Song, page: ArrangePage, layout: ArrangeLayout) -> void:
 			Gear.text(self, tab, "EDITING", 12, Gear.DARK_TEXT)
 		elif song.arrangement[entry] == chosen_section:
 			Gear.outline(self, block.grow(1.0), Color(1.0, 1.0, 1.0, 0.55), 9, 2)
+	# Which other blocks share loops with the chosen one, and which.
+	ArrangeLoops.draw_marks(self, song, layout, chosen_section)
 
 
 ## A tick a quarter of a minute along under the strip, its time every half.
@@ -445,6 +428,9 @@ func _draw_tools(song: Song, page: ArrangePage, layout: ArrangeLayout) -> void:
 	if layout.ruling != ArrangeLayout.NONE:
 		_draw_only_chooser(song, here, layout)
 		return
+	if layout.linking != ArrangeLayout.NONE:
+		ArrangeLoops.draw_chooser(self, _laptop)
+		return
 	if page.listing:
 		for index: int in Section.NAMES.size():
 			var id: String = "name:%d" % index
@@ -457,6 +443,8 @@ func _draw_tools(song: Song, page: ArrangePage, layout: ArrangeLayout) -> void:
 	var plain: Color = Color(0.8, 0.84, 0.95)
 	_button(layout.spots["new"], "NEW", plain, 0.0, ArrangePage.KEY_HINTS["new"])
 	_button(layout.spots["copy"], "COPY", plain, 0.0, ArrangePage.KEY_HINTS["copy"])
+	var share: Rect2 = layout.spots[ArrangePage.SHARE_ALL_ID]
+	_button(share, "SHARE", plain, 0.0, ArrangePage.KEY_HINTS[ArrangePage.SHARE_ALL_ID])
 	_button(layout.spots["again"], "AGAIN", plain, 0.0, ArrangePage.KEY_HINTS["again"])
 	_button(
 		layout.spots["remove"],
