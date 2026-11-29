@@ -65,6 +65,14 @@ var cost_most_usec: float = 0.0
 var _runs: Dictionary[String, Array] = {}
 ## The recipe last put away: what the key brings back.
 var _last: String = ""
+## Whether a track of the studio's song is soloed or muted, as of last frame;
+## whether the sidekick has remarked on the first solo and the first mute;
+## and the step on which it has said one is still on.
+var _was_solo: bool = false
+var _was_mute: bool = false
+var _said_solo: bool = false
+var _said_mute: bool = false
+var _warned_step: int = -1
 
 
 ## `into`: where the dialogue box is drawn (the HUD). The rest is set by
@@ -101,6 +109,7 @@ func _process(delta: float) -> void:
 	follower.look(delta, music.song, music.playing, music.revision)
 	talk.advance(delta)
 	_hold_gear()
+	_watch_mix()
 	_keep_time()
 	var took: int = Time.get_ticks_usec() - started
 	cost_usec = lerpf(cost_usec, took, 0.05)
@@ -122,6 +131,10 @@ func _input(event: InputEvent) -> void:
 		elif not talk.skip():
 			if talk.is_done():
 				put_away()
+			elif _left_on():
+				# Once a step: something is still soloed or muted. F2 again goes on.
+				_warned_step = follower.current
+				talk.remark("still_solo" if _was_solo else "still_mute")
 			else:
 				follower.agree()
 		get_viewport().set_input_as_handled()
@@ -226,6 +239,38 @@ func _hold_gear() -> void:
 			lock.parts = pointer.parts.duplicate()
 			lock.parts.append_array(voice.pad_ids(instrument as DrumMachine, pointer))
 			lock.keys = pointer.keys
+
+
+## MUTE and SOLO are never locked. In "it is yours" the sidekick notices the
+## first solo and the first mute (once each), and `_left_on` holds the next
+## step back once while one is still on.
+func _watch_mix() -> void:
+	var music: SongPlayer = studio.music
+	var solo: bool = false
+	var mute: bool = false
+	for index: int in music.song.set_tracks():
+		solo = solo or music.is_solo(index)
+		mute = mute or music.is_muted(index)
+	if guide.strict and follower.beat == GuideFollower.Beat.YOURS:
+		if solo and not _was_solo and not _said_solo:
+			_said_solo = true
+			talk.remark("soloed", GuideVoice.OWN)
+		if mute and not _was_mute and not _said_mute:
+			_said_mute = true
+			talk.remark("muted", GuideVoice.OWN)
+	_was_solo = solo
+	_was_mute = mute
+
+
+## Whether the player asks for the next step with something still soloed or
+## muted, and has not been told so on this step.
+func _left_on() -> bool:
+	return (
+		guide.strict
+		and follower.beat == GuideFollower.Beat.YOURS
+		and (_was_solo or _was_mute)
+		and _warned_step != follower.current
+	)
 
 
 ## A book was opened: its recipe is followed, or, if it was the one being

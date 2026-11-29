@@ -130,7 +130,7 @@
       "why": "House keys don't hold a chord, they jab it. One chord for now: more soon.",
       "hear": 2,
       "heard": ["One chord, jabbing away. Now it's a song and not a drum lesson."],
-      "yours": ["Yours now. Slide COLOUR with Q and W, try another RHYTHM or SOUND. F4 is mine back."],
+      "yours": ["Yours now. COLOUR with Q and W, another RHYTHM or SOUND. Or MUTE it: that's the song without it."],
       "at": "chord_bar",
       "point": [{"gear": "chord_bar", "parts": ["sound:4", "rhythm:3"], "keys": ["V"]}],
       "facts": [
@@ -177,7 +177,7 @@
       "why": "Kick on the beat, bass between. They take turns, so both hit hard.",
       "hear": 2,
       "heard": ["That's OFFBEAT: the bass ducks the kick and answers it. The room just got heavier."],
-      "yours": ["Yours now. Try grooves 1, 2, 3, and the big knob: SUB to GROWL. F4 brings OFFBEAT back."],
+      "yours": ["Yours now. Grooves 1, 2, 3, the big knob: SUB to GROWL. Hit SOLO to hear what it's really doing."],
       "at": "lug",
       "point": [{"gear": "lug", "parts": ["groove:3"], "keys": ["4"]}],
       "facts": [{"fact": "groove_is", "track": "bass", "groove": "OFFBEAT"}]
