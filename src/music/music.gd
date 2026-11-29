@@ -130,6 +130,14 @@ const STRIP_GROUP: String = "strip"
 const PLAYED_GROUPS: PackedStringArray = [PERFORM_GROUP, STRIP_GROUP]
 ## The track parameter that silences a track.
 const MUTE: String = "mute"
+## What `set_param` takes no changes over time along for
+## (`lanes_follow_knobs`): what cannot change over time.
+const FOLLOWS_NOT: PackedStringArray = ["tempo", "swing", "length", MUTE]
+## How near a change's value must be to a knob's old value to go with it,
+## as a share of the knob's range: the same number (a lane writes the
+## song's value as it is, and a file writes both alike), give or take the
+## last digits.
+const FOLLOW_NEAR: float = 0.0000001
 ## A recorded note is written a moment after its step has gone by, so the
 ## pattern does not play it on top of the hand that is still playing it.
 const RECORD_MARGIN: float = 0.05
@@ -208,6 +216,15 @@ var bar_phase: float = 0.0
 var filter_open: float = 1.0
 ## How much the held effect has taken over, 0 to 1.
 var fx: float = 0.0
+## Whether a knob of the song's sound set to another value takes along the
+## changes over time that let go of it, or open up to it, where the song had
+## it (`_follow_knob`; iteration 14, package B): so a lane drawn on the
+## studio laptop's ARRANGE page goes back to where the song has the knob
+## now, after a starting point pressed on the master or a knob turned on an
+## instrument. The studio's song player has it on (`StudioLaptop`); the
+## party's has not, where the laptop's FILTER sets the song's cutoff every
+## frame while it closes.
+var lanes_follow_knobs: bool = false
 ## Whether the step being heard is part of a fill (see `set_fill`).
 var filling: bool = false
 ## How loud the engine's output peaked in the block heard, 0 to 1, after the
@@ -241,6 +258,19 @@ var shares: SongPlayer = null
 ## time this one's engine wakes; while that one is stopped this one plays
 ## alone. Its notes, its sounds and whether it plays at all stay its own.
 var locked_to: SongPlayer = null
+## While on, it keeps a clock of its own though `locked_to` plays: a song of
+## sections heard from where it was asked for (its top, a section), which on
+## the other's clock would start wherever that one's count put it (an
+## engine that follows is at its leader's steps since its top, and takes no
+## jump). The studio laptop's ARRANGE page sets it as its PLAY, FROM HERE
+## and LOOP IT start the song (iteration 14, package B); stopping puts it
+## back on the clock it is locked to.
+var plays_alone: bool = false:
+	set(on):
+		plays_alone = on
+		if _stream != null and locked_to != null and shares == null and not resting:
+			if _locks_now() != _stream.is_following():
+				_lock(_locks_now())
 ## Counts the changes to the song (every `song_changed`): a player that
 ## shares this one's song knows by it when its copy is old.
 var revision: int = 0
@@ -670,6 +700,8 @@ func set_playing(on: bool) -> void:
 	if starting and resting:
 		_rest.restart(_now(), _frames_rendered())
 	if not on:
+		# Started again, it is on the clock it is locked to, unless asked.
+		plays_alone = false
 		_finish_takes()
 		for roll: Roll in _rolls.values():
 			roll.written_to = NAN
@@ -1457,6 +1489,10 @@ func param_info(param: String, track: int = GLOBAL) -> Dictionary:
 ## (`tempo`, `swing`, `length`: the length of every track), and so is the
 ## held effect (`fx`), which is played and not remembered. Returns false, and
 ## warns, if there is no such parameter.
+##
+## With `lanes_follow_knobs` on, a knob of the song's sound moved from one
+## value to another takes along the changes over time that let go of it, or
+## open up to it, where the song had it (`_follow_knob`).
 func set_param(param: String, value: float, track: int = GLOBAL) -> bool:
 	var info: Dictionary = param_info(param, track)
 	if info.is_empty():
@@ -1464,6 +1500,8 @@ func set_param(param: String, value: float, track: int = GLOBAL) -> bool:
 		_warn('%s has no parameter "%s"' % [where, param])
 		return false
 	var fitted: float = Param.fit(info, value)
+	if lanes_follow_knobs and not info["group"] in PLAYED_GROUPS and not param in FOLLOWS_NOT:
+		_follow_knob(param, track, get_param(param, track), fitted, info)
 	if track != GLOBAL:
 		song.tracks[track].params[param] = fitted
 		if param == MUTE:
@@ -1488,6 +1526,42 @@ func set_param(param: String, value: float, track: int = GLOBAL) -> bool:
 		_stream.set_global(param, fitted)
 	song_changed.emit()
 	return true
+
+
+## The song's knob `param` (of `track`, or of the whole song) goes from `old`
+## to `now`: in every section, the changes over time that were the song's
+## own value of it go with it (and the engine is told). That is a set to
+## `old` after an earlier change of the knob in the section (a lane letting
+## go of it where the song has it: `SectionLanes`, `KnobLanes`), and either
+## end of a sweep at `old` (the FILTER lane opening up to the song's
+## cutoff, a lane drawn from the song's own). A first change of the knob in
+## a section that happens to be at `old` (a hold of its own, a factory's) is
+## left where it is. Without this a starting point pressed on the studio's
+## master, or a knob turned on an instrument, left every lane going back to
+## the old value (iteration 14, package B; package A's gotcha).
+func _follow_knob(param: String, track: int, old: float, now: float, info: Dictionary) -> void:
+	if is_nan(old) or old == now:
+		return
+	var near: float = maxf(float(info["max"]) - float(info["min"]), 1.0) * FOLLOW_NEAR
+	for index: int in song.sections.size():
+		var moved: bool = false
+		var earlier: float = INF
+		for change: Section.Change in song.sections[index].changes:
+			if change.track == track and change.param == param:
+				earlier = minf(earlier, change.bar)
+		for change: Section.Change in song.sections[index].changes:
+			if change.track != track or change.param != param:
+				continue
+			if not change.is_sweep() and change.bar <= earlier:
+				continue
+			if absf(change.to - old) <= near:
+				change.to = now
+				moved = true
+			if absf(change.from - old) <= near:
+				change.from = now
+				moved = true
+		if moved and not song.is_plain():
+			_push_changes(index)
 
 
 ## The value of a parameter of the whole song, or of a track if one is given.
@@ -1857,9 +1931,9 @@ func _rest_engine(on: bool) -> void:
 
 
 ## Whether a player locked to another's clock (`locked_to`) follows it now:
-## while that one plays and its engine runs.
+## while that one plays and its engine runs, unless it `plays_alone`.
 func _locks_now() -> bool:
-	return locked_to != null and locked_to.playing and not locked_to.resting
+	return locked_to != null and locked_to.playing and not locked_to.resting and not plays_alone
 
 
 ## Follow the clock this player is locked to, or play alone. (A paused

@@ -14,7 +14,12 @@ extends RefCounted
 ##   bar. A tap mutes the track on that bar or lets it play; dragging along a
 ##   row does the same to every bar passed. A tap on a track's name does the
 ##   whole row, on a bar's number the whole bar.
-## - Under it, the five lanes of changes over time (`SectionLanes`): dragged
+## - A lane of knobs under a track's row, opened by the small knob at the end
+##   of its name, and the MASTER row's (iteration 14, package B: `knobs`,
+##   `ArrangeKnobs`): a line drawn along the bars, where the track's level,
+##   cutoff, resonance, echo or reverb send (or the master's echo, reverb or
+##   volume) goes over the section.
+## - Under them, the five lanes of changes over time (`SectionLanes`): dragged
 ##   along, a stretch of bars (the filter opening over them, LOWS or HIGHS
 ##   coming in, the echo or the gate held on); tapped, a stretch takes its
 ##   next shape (the filter OPENS, CLOSES, is held SHUT, then goes) and an
@@ -129,6 +134,8 @@ var drawn_to: int = 0
 var layout: ArrangeLayout = ArrangeLayout.new()
 ## The node the spots lie on: on the screen, in its space.
 var surface: Node3D
+## The lanes of knobs: which are open, their chooser, a line being drawn.
+var knobs: ArrangeKnobs
 
 var _laptop: StudioLaptop
 var _spots: Dictionary[String, ScreenSpot] = {}
@@ -147,6 +154,7 @@ var _song: Song = null
 
 func _init(laptop: StudioLaptop) -> void:
 	_laptop = laptop
+	knobs = ArrangeKnobs.new(laptop)
 
 
 # --- for the laptop ---
@@ -164,6 +172,7 @@ func update() -> void:
 		music.choose_section(section())
 	if _confirm_until > 0 and Time.get_ticks_msec() > _confirm_until:
 		_confirm_until = 0
+	knobs.update()
 	_refresh()
 
 
@@ -188,20 +197,27 @@ func press(pressed: GearPart) -> bool:
 		_confirm_until = 0
 	var slid: bool = _sliding
 	_sliding = false
-	match pressed.kind:
-		MUTE:
-			_press_mute(pressed.index, pressed.second, slid)
-		FX:
-			_press_lane(pressed.index, pressed.second, slid)
-		_:
-			do(pressed.id, _laptop.shift)
+	if knobs.press(pressed):
+		pass
+	else:
+		match pressed.kind:
+			MUTE:
+				_press_mute(pressed.index, pressed.second, slid)
+			FX:
+				_press_lane(pressed.index, pressed.second, slid)
+			_:
+				do(pressed.id, _laptop.shift)
 	# Laid out again at once, so that the next press finds what it sees.
 	_refresh()
 	return true
 
 
-## The pointer came up from a spot: a stretch drawn along a lane is put in.
+## The pointer came up from a spot: a stretch drawn along a lane, or a line
+## along a lane of knobs, is put in.
 func release(released: GearPart) -> void:
+	if knobs.release():
+		_refresh()
+		return
 	if _sliding:
 		return
 	_painting = -1
@@ -229,6 +245,9 @@ func slides(from: GearPart, onto: GearPart) -> bool:
 func wheel(over: GearPart, notches: int, fine: bool) -> bool:
 	if not over is ScreenSpot or _spots.get(over.id) != over:
 		return false
+	if knobs.wheel(over, notches, fine):
+		_refresh()
+		return true
 	match over.kind:
 		BLOCK, &"length", LONG:
 			if over.kind == BLOCK:
@@ -341,9 +360,14 @@ func do(id: String, shift: bool = false) -> void:
 				music.rename_section(section(), Section.NAMES[number])
 			else:
 				listing = not listing
+				knobs.choosing = ArrangeKnobs.NONE
 		TYPE_ID:
 			_start_naming()
 		TOP_ID:
+			if not music.playing:
+				# From its top: on the party's clock it would start wherever
+				# the party's count put it.
+				music.plays_alone = true
 			music.set_playing(not music.playing)
 		HERE_ID:
 			listen_here()
@@ -363,14 +387,18 @@ func choose(entry: int) -> void:
 	var music: SongPlayer = _laptop.music
 	chosen = clampi(entry, 0, music.song.arrangement.size() - 1)
 	listing = false
+	knobs.choosing = ArrangeKnobs.NONE
 	if not music.playing:
 		music.choose_section(section())
 
 
 ## Play from the chosen block: from its top, or on the next bar line while
-## the song plays.
+## the song plays. On a clock of its own (`SongPlayer.plays_alone`): on the
+## party's, which the studio's song keeps otherwise, it would be wherever
+## the party's count put it, and take no jump.
 func listen_here() -> void:
 	var music: SongPlayer = _laptop.music
+	music.plays_alone = true
 	music.jump_to(chosen)
 	if not music.playing:
 		music.set_playing(true)
@@ -437,7 +465,9 @@ func says(id: String) -> String:
 		return ""
 	var song: Song = _laptop.music.song
 	var here: Section = song.sections[section()]
-	var words: String = ""
+	var words: String = knobs.says(spot)
+	if not words.is_empty():
+		return words
 	match spot.kind:
 		BLOCK:
 			var entry: int = clampi(spot.index, 0, song.arrangement.size() - 1)
@@ -631,6 +661,9 @@ func _hold() -> void:
 		# What the studio hears changes: the song is its own from here.
 		music.own()
 	music.holds_section = not music.holds_section
+	if music.holds_section:
+		# Held round on its own clock: the party's would not hold it.
+		music.plays_alone = true
 	if music.holds_section and (not music.playing or music.entry != chosen):
 		listen_here()
 
@@ -660,6 +693,7 @@ func stop_naming() -> void:
 	_finish_naming(true)
 	drawing = -1
 	_painting = -1
+	knobs.stop()
 
 
 # --- inside ---
@@ -704,7 +738,14 @@ func _refresh() -> void:
 	var song: Song = _laptop.music.song
 	chosen = clampi(chosen, 0, song.arrangement.size() - 1)
 	var wanted: Array = [
-		_laptop.music.revision, song, song.arrangement, chosen, listing, song.sections.size()
+		_laptop.music.revision,
+		song,
+		song.arrangement,
+		chosen,
+		listing,
+		song.sections.size(),
+		knobs.open.duplicate(),
+		knobs.choosing,
 	]
 	if wanted != _laid_for:
 		_laid_for = wanted
@@ -713,7 +754,7 @@ func _refresh() -> void:
 
 ## The spots where the layout says; the others hidden.
 func _lay_out(song: Song) -> void:
-	layout = ArrangeLayout.new(song, chosen, listing)
+	layout = ArrangeLayout.new(song, chosen, listing, knobs.open, knobs.choosing)
 	var pixels: Vector2 = Vector2(ArrangeLayout.WIDTH, ArrangeLayout.HEIGHT)
 	var size: Vector2 = StudioLaptopBody.SCREEN_SIZE
 	for id: String in _spots:

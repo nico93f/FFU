@@ -126,6 +126,9 @@ var strip: GearProgression
 var page: int = CHORDS_PAGE
 ## The ARRANGE page.
 var arrange: ArrangePage
+## Where the pointer last was on the game's screen, for a line drawn along
+## a lane of knobs (`ArrangeKnobs.screen_pixel`).
+var pointer: Vector2 = Vector2.ZERO
 
 ## The progression as it was before BARS - cut it, to give back what was
 ## cut when it is made longer again; null if nothing was.
@@ -182,7 +185,17 @@ func _init(plays: SongPlayer = null) -> void:
 	hands = _keys_hands
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	var mouse: InputEventMouse = event as InputEventMouse
+	if focused and mouse != null:
+		pointer = mouse.position
+	super(event)
+
+
 func _ready() -> void:
+	# The lanes drawn on ARRANGE go back to where the song has a knob now,
+	# after it was turned (a starting point on the master, a knob turned).
+	music.lanes_follow_knobs = true
 	# (Entering the tree switched it on.)
 	_screen_hands.set_process(false)
 	music.step_started.connect(_on_step)
@@ -217,8 +230,9 @@ func hint() -> String:
 		return "Space  play, stop      Tab  back to the keys      right mouse  look      Esc  leave"
 	if page == ARRANGE_PAGE:
 		return (
-			"click a block  edit it      tap a bar  mute      drag a lane  an effect"
-			+ "      L  from a loop      A  chords      Space  play      Esc  leave"
+			"click a block  edit it      tap a bar  mute      drag along a lane  draw it"
+			+ "      the knob by a name  its lane      L  from a loop      Space  play"
+			+ "      Esc  leave"
 		)
 	return (
 		"1-7  a chord      click a bar  where it goes      Q-T  lo-fi   Y-P  house"
@@ -253,6 +267,19 @@ func says(part_id: String) -> String:
 	elif part_id == PAGE_ID:
 		words = "THE SCREEN: ARRANGE THE SONG IN SECTIONS"
 	return words
+
+
+## Where a part is on the screen, as for any instrument; and for a lane of
+## knobs on ARRANGE, a cell at a height: `auto:8:3@0.9` is the bass's lane
+## on bar 4, nine tenths of the way up (`ArrangeKnobs.point_at`).
+func point_of(id: String) -> Vector2:
+	if not "@" in id:
+		return super(id)
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var at: Vector3 = arrange.knobs.point_at(id)
+	if camera == null or at == Vector3.INF or camera.is_position_behind(at):
+		return Vector2.INF
+	return camera.unproject_position(at)
 
 
 ## A double click on a block of the ARRANGE page plays from it.
@@ -432,8 +459,11 @@ func _slides(from: GearPart, onto: GearPart) -> bool:
 	return arrange.slides(from, onto)
 
 
-## Dragging on the pad: up or right is faster.
+## Dragging on the pad: up or right is faster. Along a lane of knobs on
+## ARRANGE: a line is drawn (the pointer may wander off the lane).
 func _drag(held: GearPart, by: Vector2, fine: bool) -> bool:
+	if arrange.knobs.drag(held):
+		return true
 	if held.id != PAD_ID:
 		return false
 	_dragged = true
@@ -461,7 +491,11 @@ func _wheel(over: GearPart, notches: int, fine: bool) -> void:
 func _key(event: InputEvent) -> bool:
 	if event.is_action(Controls.PLAY_TOGGLE):
 		if event.is_action_pressed(Controls.PLAY_TOGGLE):
-			music.set_playing(not music.playing)
+			if page == ARRANGE_PAGE:
+				# The song from its top, as the page's PLAY.
+				arrange.do(ArrangePage.TOP_ID)
+			else:
+				music.set_playing(not music.playing)
 			poke(part(PLAY_ID) if page == CHORDS_PAGE else part(ArrangePage.TOP_ID))
 		return true
 	var key: InputEventKey = event as InputEventKey
