@@ -32,4 +32,4 @@ func _build() -> void:
 func _sketch() -> void:
 	var tint: Color = Color(0.7, 0.8, 1.0, 0.8)
 	ghost_box(Vector3(0.4, 0.3, 0.3), Vector3.ZERO, tint)
-	ghost_words("view: %s" % name, Vector3(0.0, 0.5, 0.0), Color(0.8, 0.9, 1.0))
+	ghost_words(String(name), Vector3(0.0, 0.5, 0.0), Color(0.8, 0.9, 1.0))

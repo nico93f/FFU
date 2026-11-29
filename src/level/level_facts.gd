@@ -331,6 +331,10 @@ func finish() -> void:
 		center = Vector3(hall.get_center().x, hall.position.y, hall.get_center().z)
 	if not loose.has_area():
 		loose = Rect2(hall.position.x, hall.position.z, hall.size.x, hall.size.z)
+	# A level with no packed zone (which is said, `check`) still has guests:
+	# they dance wherever the others do.
+	if packed_zones == 0:
+		packed = loose
 	if stage == Vector3.INF and has_place(&"laptop"):
 		stage = place(&"laptop").origin + Vector3(0.0, 1.4, 0.0)
 	_file_floors()

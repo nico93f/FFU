@@ -223,6 +223,12 @@ func _look_again() -> void:
 		facts = LevelFacts.from(all, level_name, guests, false)
 	problems = facts.problems.duplicate()
 	for piece: LevelPiece in all:
+		# A piece dropped onto another is not one of the level's.
+		for inside: Node in piece.get_children():
+			if inside is LevelPiece:
+				problems.append("%s: %s" % [inside.name, LevelPiece.INSIDE_ANOTHER])
+				(inside as LevelPiece).update_configuration_warnings()
+	for piece: LevelPiece in all:
 		piece.facts = facts
 		if piece.built_by_others():
 			piece.sketch()
@@ -354,8 +360,7 @@ func _draw_way() -> void:
 	words.text = "the run: %d m" % roundi(run_length)
 	words.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	words.no_depth_test = true
-	words.fixed_size = true
-	words.pixel_size = 0.0016
+	words.pixel_size = LevelPiece.WORDS * 1.5
 	words.modulate = WAY_COLOR
 	words.outline_size = 6
 	words.position = way[way.size() / 2] + Vector3(0.0, 1.2, 0.0)

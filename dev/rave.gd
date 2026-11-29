@@ -458,12 +458,13 @@ func _trace_frame() -> void:
 		_trace
 		. append(
 			(
-				"frame %d: at %.2f, %.2f, %.2f  on floor %s  reach %s  focused %s"
+				"frame %d: at %.2f, %.2f, %.2f  eye %.2v  on floor %s  reach %s  focused %s"
 				% [
 					_frame,
 					player.global_position.x,
 					player.global_position.y,
 					player.global_position.z,
+					get_viewport().get_camera_3d().global_position,
 					player.is_on_floor(),
 					near.name if near != null else "-",
 					(focused as Node).name if focused != null else "-",

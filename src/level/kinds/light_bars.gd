@@ -17,10 +17,11 @@ func _build() -> void:
 	add_part(LightBars.new(count, length))
 
 
+## In the editor: faint, so that the floor under them is seen from above.
 func _sketch() -> void:
-	var paint: StandardMaterial3D = Shapes.paint(Color.WHITE, 0.6, 0.3)
 	for index: int in count:
-		add_part(
-			Shapes.box(Vector3(length, LightBars.BAR_SIZE.y, LightBars.BAR_SIZE.z), paint),
-			Vector3(0.0, 0.0, (index - (count - 1) / 2.0) * LightBars.SPACING)
+		ghost_box(
+			Vector3(length, LightBars.BAR_SIZE.y, LightBars.BAR_SIZE.z),
+			Vector3(0.0, 0.0, (index - (count - 1) / 2.0) * LightBars.SPACING),
+			Color(1.0, 1.0, 1.0, 0.22)
 		)

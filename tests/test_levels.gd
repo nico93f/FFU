@@ -135,39 +135,7 @@ func test_what_this_game_does_not_know_is_kept() -> void:
 func test_an_old_level_is_brought_up_to_date() -> void:
 	# A format before this game's, as a later one would have to read this
 	# one's: here, one whose pieces said `where` for `at`.
-	var steps: Dictionary[int, Callable] = {
-		0:
-		## The level kit (iteration 10, package A): a level as plain data, the kit's
-		## kinds, what the game knows of a level (its facts), the round trips that
-		## lose nothing (a file, its pieces as nodes, a scene), and the editor's side
-		## of a level's scene: its helpers, its warnings, its grid, saving its data.
-		## The game in a level that is not the playground is `test_another_place.gd`.
-		# A format before this game's, as a later one would have to read this
-		# one's: here, one whose pieces said `where` for `at`.
-		func(data: Dictionary) -> Dictionary:
-## The level kit (iteration 10, package A): a level as plain data, the kit's
-## kinds, what the game knows of a level (its facts), the round trips that
-## lose nothing (a file, its pieces as nodes, a scene), and the editor's side
-## of a level's scene: its helpers, its warnings, its grid, saving its data.
-## The game in a level that is not the playground is `test_another_place.gd`.
-
-			# A format before this game's, as a later one would have to read this
-			# one's: here, one whose pieces said `where` for `at`.
-
-## The level kit (iteration 10, package A): a level as plain data, the kit's
-## kinds, what the game knows of a level (its facts), the round trips that
-## lose nothing (a file, its pieces as nodes, a scene), and the editor's side
-## of a level's scene: its helpers, its warnings, its grid, saving its data.
-## The game in a level that is not the playground is `test_another_place.gd`.
-
-			# A format before this game's, as a later one would have to read this
-			# one's: here, one whose pieces said `where` for `at`.
-
-			for piece: Dictionary in data["pieces"]:
-				piece["at"] = piece["where"]
-				piece.erase("where")
-			return data
-	}
+	var steps: Dictionary[int, Callable] = {0: _where_to_at}
 	var old: Dictionary = {
 		"format": 0,
 		"name": "Old",
@@ -187,23 +155,27 @@ func test_an_old_level_is_brought_up_to_date() -> void:
 	eq(newer.problems.size(), 1, "and says that it is from one")
 
 
+## A step of a level's format, as `Level.STEPS` would hold it: the data of
+## an old level, one format on.
+func _where_to_at(data: Dictionary) -> Dictionary:
+	for piece: Dictionary in data["pieces"]:
+		piece["at"] = piece["where"]
+		piece.erase("where")
+	return data
+
+
 func test_nothing_in_a_level_can_run() -> void:
 	var problems: PackedStringArray = PackedStringArray()
-	var piece: LevelPiece = (
-		LevelKinds
-		. piece_of(
-			{
-				"kind": "platform",
-				"name": "sneaky",
-				"at": [0.0, 0.0, 0.0],
-				"script": "res://dev/rave.gd",
-				"process_mode": 4.0,
-				"size": "huge",
-				"rail": false,
-			},
-			problems
-		)
-	)
+	var sneaky: Dictionary = {
+		"kind": "platform",
+		"name": "sneaky",
+		"at": [0.0, 0.0, 0.0],
+		"script": "res://dev/rave.gd",
+		"process_mode": 4.0,
+		"size": "huge",
+		"rail": false,
+	}
+	var piece: LevelPiece = LevelKinds.piece_of(sneaky, problems)
 	eq(piece.get_script(), LevelKinds.script_of(&"platform"), "its script is its kind's own")
 	eq(piece.process_mode, Node.PROCESS_MODE_INHERIT, "what is not the kind's is not set")
 	eq(piece.extra.get("script"), "res://dev/rave.gd", "it is kept as words, no more")
@@ -246,14 +218,13 @@ func test_the_playground_is_what_the_tests_take_it_for() -> void:
 	)
 	for part: StringName in Playground.RIGHT_PLACES:
 		var right: Vector3 = Playground.RIGHT_PLACES[part]
+		var left: Vector3 = Vector3(-right.x, right.y, right.z)
 		check(
 			facts.place(part, PartyRoom.RIGHT_SIDE).origin.is_equal_approx(right),
 			"the right side's %s" % part
 		)
 		check(
-			facts.place(part, PartyRoom.LEFT_SIDE).origin.is_equal_approx(
-				Vector3(-right.x, right.y, right.z)
-			),
+			facts.place(part, PartyRoom.LEFT_SIDE).origin.is_equal_approx(left),
 			"the left side's %s" % part
 		)
 		near(
@@ -292,12 +263,11 @@ func test_the_floor_is_as_high_as_the_playground_is_built() -> void:
 		while z < 27.0:
 			asked += 1
 			var high: float = facts.ground(x, z)
-			if absf(high - _playground_floor(x, z)) > 0.0001:
+			var built: float = _playground_floor(x, z)
+			if absf(high - built) > 0.0001:
 				wrong += 1
 				if wrong < 4:
-					check(
-						false, "at %.2f, %.2f: %f, not %f" % [x, z, high, _playground_floor(x, z)]
-					)
+					check(false, "at %.2f, %.2f: %f, not %f" % [x, z, high, built])
 			z += 0.37
 		x += 0.41
 	eq(wrong, 0, "the floor is as high as it was built, at %d points" % asked)
@@ -338,18 +308,13 @@ func _playground_floor(x: float, z: float) -> float:
 	if z <= Playground.STAND_FRONT and z >= Playground.HALL_BACK:
 		if out <= 0.0:
 			return Playground.STAND_HEIGHT
-		if (
-			out < Playground.RAMP_LENGTH
-			and absf(z - Playground.SIDE_RAMP_Z) <= Playground.RAMP_WIDTH * 0.5
-		):
+		var beside: bool = absf(z - Playground.SIDE_RAMP_Z) <= Playground.RAMP_WIDTH * 0.5
+		if out < Playground.RAMP_LENGTH and beside:
 			return Playground.STAND_HEIGHT * (1.0 - out / Playground.RAMP_LENGTH)
 		return 0.0
 	var down: float = z - Playground.STAND_FRONT
-	if (
-		down > 0.0
-		and down < Playground.RAMP_LENGTH
-		and absf(x) <= Playground.MIDDLE_RAMP_WIDTH * 0.5
-	):
+	var before: bool = absf(x) <= Playground.MIDDLE_RAMP_WIDTH * 0.5
+	if down > 0.0 and down < Playground.RAMP_LENGTH and before:
 		return Playground.STAND_HEIGHT * (1.0 - down / Playground.RAMP_LENGTH)
 	return 0.0
 
@@ -396,6 +361,18 @@ func test_a_scene_says_what_is_missing_or_wrong() -> void:
 	await _frames(3)
 	eq(root.problems.size(), 0, "nothing is wrong with the club (%s)" % ", ".join(root.problems))
 	eq(root.dots, 60, "a dot for each of its sixty guests")
+	# A piece dropped onto another piece (as the editor does with a scene
+	# dragged in while something is selected) is not one of the level's.
+	var stray: LevelPiece = LevelKinds.make(&"wall")
+	stray.sketching = true
+	root.get_node("stage").add_child(stray)
+	root.refresh()
+	check(_says(root.problems, "inside another piece"), "a piece inside another says so")
+	eq(root.to_level().pieces.size(), 41, "and is not written with the level")
+	root.get_node("stage").remove_child(stray)
+	stray.free()
+	root.refresh()
+	eq(root.problems.size(), 0, "taken out, all is well again")
 	# No place to come in.
 	var spawn: LevelPiece = root.get_node("spawn")
 	var spawn_at: Vector3 = spawn.position

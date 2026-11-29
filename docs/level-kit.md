@@ -104,6 +104,16 @@ Each kind's own page is the comment at the top of its file in `src/level/kinds/`
 - Commit both files of a level.
 - A picture of your level without playing: `tools/shot.sh --arg level=my_club --arg rave-view=top res://dev/rave.tscn` (an agent can do this for you and look).
 
+## If something goes wrong
+
+The kit was built and tested without anybody seeing Godot's editor window (an agent cannot open it): you are the first. So:
+
+- **A piece jumps about or fights the mouse while you drag it:** select the top node and set `Snap` and `Snap Turn` to 0. Tell the agent which tool you were using.
+- **Nothing is drawn, or a piece is missing its looks:** look at the **Output** panel at the bottom of the editor for red lines and copy them to the agent.
+- **F6 starts something that is not your level:** make sure your scene's tab is the one in front; F6 runs the scene you are looking at (F5 runs the game in the playground).
+- **The dots or the green line do not follow a change:** they come a third of a second after you stop; if they still do not, save (Ctrl+S), which works them out again.
+- **You broke your level:** nothing in `my_levels/` is touched by anything but you; `git` has every version you committed, and `tools/level.sh scene my_levels/x.json my_levels/x_again.tscn` makes a fresh scene from the data of the last save.
+
 ## Asking an agent for a new piece or a tool
 
 A new kind of piece is one small file. Say what the thing is, what you want to set on it, and what the game should do with it, for example:

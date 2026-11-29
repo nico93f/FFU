@@ -30,8 +30,17 @@ extends Node3D
 
 ## The colour of an editor stand-in for something that is not a solid thing.
 const GHOST: Color = Color(0.3, 0.9, 1.0, 0.35)
+## How big the words over a piece are in the editor: metres a pixel of the
+## font (its letters are about a third of a metre high).
+const WORDS: float = 0.011
 ## How often a piece in the editor looks whether it was changed (frames).
 const LOOKS_EVERY: int = 8
+## What a piece dropped onto another piece says (the editor puts a scene
+## dragged into the view under whatever is selected).
+const INSIDE_ANOTHER: String = (
+	"it is inside another piece: drag it onto the level's top node,"
+	+ " or it is not part of the level"
+)
 
 ## What the level says of this piece that its kind does not know (fields from
 ## a newer game): kept, and written back.
@@ -88,7 +97,10 @@ func _process(_delta: float) -> void:
 
 
 func _get_configuration_warnings() -> PackedStringArray:
-	return problems
+	var found: PackedStringArray = problems.duplicate()
+	if get_parent() is LevelPiece:
+		found.append(INSIDE_ANOTHER)
+	return found
 
 
 ## What the kit calls this piece's kind (`KIND` in its script).
@@ -206,8 +218,9 @@ func ghost_words(text: String, at: Vector3, color: Color = Color.WHITE) -> Label
 	words.text = text
 	words.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	words.no_depth_test = true
-	words.fixed_size = true
-	words.pixel_size = 0.0016
+	# A size in the world, not on the screen: from far away, with the whole
+	# level in view, the words are small and do not cover it.
+	words.pixel_size = WORDS
 	words.modulate = color
 	words.outline_size = 6
 	add_part(words, at)

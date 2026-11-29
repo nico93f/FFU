@@ -41,7 +41,7 @@ Later packages (not started): lights as things on the kit's sockets (iteration 9
 
 ### The format
 
-A level is one JSON file: a format number, a name, how many guests, and a list of **pieces**, a piece a line. Metres; `turn` is degrees about the vertical, left out when 0. `levels/playground.json` is 78 lines of this:
+A level is one JSON file: a format number, a name, how many guests, and a list of **pieces**, a piece a line. Metres; `turn` is degrees about the vertical, left out when 0. `levels/playground.json` is 78 pieces of this (some left out here):
 
     {
     	"format": 1,
@@ -58,7 +58,7 @@ A level is one JSON file: a format number, a name, how many guests, and a list o
     	]
     }
 
-- Every piece has `kind`, `name` (its node's name in the scene: one of a kind per level), `at` and maybe `turn`; the rest is its kind's own fields, every one written (so that a default changed in the code later changes no level). Numbers are written to four decimals, a turn to three.
+- Every piece has `kind`, `name` (its node's name in the scene: no two pieces of a level are called the same), `at` and maybe `turn`; the rest is its kind's own fields, every one written (so that a default changed in the code later changes no level). Numbers are written to four decimals, a turn to three.
 - **Nothing in it can run** (rule 1). A kind is a name looked up in the game's own table; only the fields the kind declares are set, each read by its type (a number, a whole number, yes or no, words, `[x, y]`, `[x, y, z]`, a colour as `[r, g, b]`). A `"script"` in a piece is words that are kept and never used. A test holds this.
 - **Versions** (rule 3): `Level.FORMAT` is 1. `Level.STEPS` is where a later format adds a function that brings a level's data one format on; opening runs them in turn. A file from a newer game opens with a warning.
 - **Nothing is lost by opening and saving**: a kind this game does not know becomes an `unknown` piece that carries its data whole; a field a kind does not know is kept on the piece (`LevelPiece.extra`); what the top of the file says besides its four keys is kept on the level. A test opens a level "from later" and writes it back.
@@ -99,8 +99,8 @@ Both are whole rooms a level places: the middle of the doorway on the hall's inn
 
 - **The lobby** is built by its piece in its own space (its door at the origin), so it goes wherever the piece does: walls, lining, door, lamps, fog, its own weight. `lobby_at` and `in_lobby` ask the facts in the door's space. A level without a lobby has none (`room.lobby_door` is null; the shady club).
 - **The studio** builds itself as before, in its own space, which is the playground's (its door at z 13: `Studio.HALL_FACE`, `DOOR_AT`). `Studio.stand_at(door)` moves the whole room; `contains`, `inside`, `music_at` and what wakes its instruments answer in its own space (`own(point)`). The library and the crate go with it (`Cartridges.stand_at`, `CartridgeLibrary.stand_at`, `CartridgeShelf.placed`). Nothing of what its instruments do was touched. In the playground the two spaces are the same, which is why its tests still read `Studio.KEYBOARD_AT` as a place in the world.
-- Tested in the shady club, whose studio is five metres nearer: its gear and bays are in it, the player is heard to be inside, a cartridge off its shelf is slammed into a keyboard on the club's stage and plays.
-- Not done: a studio or lobby turned 90 or 180 has not been run (the quarter turns are exact, and the lobby already stands at 90 in the playground; the studio has only been moved). A room inside the hall, or two of one kind, is warned about.
+- Tested in the shady club, whose studio is five metres nearer: its gear and bays are in it, the player is heard to be inside, a cartridge off its shelf is slammed into a keyboard on the club's stage and plays. And with that studio moved to the club's +X wall, a quarter turn round: the same, and the player walks out of its swing door into the hall with the cartridge overhead.
+- Not done: a studio at 180 or -90, and a lobby anywhere but the playground's (at 90), have not been run; the quarter turns are exact and the code is the same for all four. A room inside the hall, or two of one kind, is warned about.
 
 ### The editor's side
 
@@ -110,11 +110,19 @@ Both are whole rooms a level places: the middle of the doorway on the hall's inn
 - **The grid**: a piece moved lands on `snap` (0.5 m; x and z), turns in steps of `snap_turn` (15 degrees) and is never tipped; gear, the spawn and a stage's lit floor are put on the floor under them.
 - **Helpers**, drawn a third of a second after the last change: a dot for every guest from the crowd's own plan (`GuestFloor` and `StarSpot` are `@tool` for this), coloured by where it stands; the way on foot from the spawn to the laptop (`LevelWay`, a search over half-metre squares that takes ramps and refuses edges) with its length; warnings on the piece (`_get_configuration_warnings`) and all of them on the root.
 - **Walking it**: run the scene itself (F6): a `LevelScene` that is the running scene starts the game in the level as drawn (`walk()`). Or `tools/play.sh --level=NAME`; the launcher has a "Level" line.
-- `tools/level.sh` does the rest without the editor: `list`, `new`, `check`, `save`, `scene`, `tidy`, `kit`, `edit`.
+- `tools/level.sh` does the rest without the editor: `list`, `new`, `check`, `save`, `scene`, `tidy`, `kit`, `edit`, and `editor-check` (the editor without a window, for an agent).
 
 ### Never seen working
 
-No agent can open the editor's window. Everything above runs in tests with the editor's side switched on in the game (`sketching`): pieces draw, the helpers count 400 dots and measure the run, warnings come and go, the grid snaps, the pre-save notification writes the file, a scene run by itself is the game in it. The editor was also started headless on the project with a level's scene open and reported no error. What nobody has seen: the pieces under the editor's own gizmos (dragging, the scale tool, undo), the inspector's button, the dots and warnings as they look, F6 from the editor. If the grid fights a drag, set `Snap` to 0 on the level's top node.
+No agent can open the editor's window. Everything above runs in tests with the editor's side switched on in the game (`sketching`): pieces draw, the helpers count 400 dots and measure the run, warnings come and go, the grid snaps, the pre-save notification writes the file, a scene run by itself is the game in it. Godot's editor itself was run without a window on the project with a level's scene open (`tools/level.sh editor-check SCENE.tscn`, which has the scene say what it drew): the shady club's scene drew 41 of 41 pieces (133 parts), 60 dots and a run of 24 m; the playground's 78 of 78 (293 parts), 400 dots and 29 m; no error, no warning. And a level's scene run by itself in a hidden window is the game in it (`.shots/club/f6/frame_0060.png`). `dev/level_sketch.tscn` draws a level in a window the way the editor does, by the same code, for a picture (`.shots/sketch/shady_club/frame_0040.png` from above, `.shots/sketch/playground/frame_0040.png` from over a corner). What nobody has seen: the pieces under the editor's own gizmos (dragging, the scale tool, undo), the inspector's button, the dots and warnings as they look, F6 from the editor. If the grid fights a drag, set `Snap` to 0 on the level's top node.
+
+### Nothing lost (rule 7), as measured
+
+- **The crowd**: `rave-list` (every alien's seed, size, spot and dance, seed 3) is the same file before and after, byte for byte.
+- **The pictures**: eight views with `dance-clock=fixed`, `rave-stop=1`, seed 3 (top, stand, corner, lobby, plan, window, studio, the stage's sides at the house lights), before and after: 0 to 84 pixels of 921,600 differ, where two runs of the same code differ by 62 (the frame counter, a glint).
+- **The cost** (400 guests, against `main`, on a machine other agents were loading): the same draw calls (2,818 against 2,815 at the door), triangles and aliens near and far; 158 more nodes (a node and a holder a piece). A frame from the dance floor, the middle of three rounds: 18.19 ms against 17.97; from the door 20.87 against 21.31. Within the noise of the day (rounds of the same checkout spread from 18 to 23 ms).
+- **The tests**: all of them, with the playground's measures read from `Playground`; `test_club_lights.gd` finds the lobby's lamps, the tiles and the house lights' rig under their pieces now.
+- Clips (15 s, `tools/clip.sh --clean`, the house song): `.shots/clips/level-kit-playground.mp4` and `.shots/clips/level-kit-shady-club.mp4`, each with its sheet.
 
 ### What is left
 

@@ -136,6 +136,72 @@ func test_a_cartridge_from_the_shelf_plays_on_the_small_stage() -> void:
 	_main.leave()
 
 
+func test_the_studio_on_another_wall_a_quarter_turn_round() -> void:
+	# The club with its studio off the +X wall: the middle of its doorway on
+	# that wall, turned 90.
+	var level: Level = Level.open(CLUB)
+	for piece: Dictionary in level.pieces:
+		if piece["kind"] == "studio":
+			piece["at"] = [10.0, 0.0, 0.0]
+			piece["turn"] = 90.0
+	var facts: LevelFacts = LevelFacts.of(level)
+	eq(facts.problems.size(), 0, "a studio on the +X wall is well (%s)" % ", ".join(facts.problems))
+	await _start(level)
+	var studio: Studio = _main.studio
+	check(studio.contains(Vector3(15.0, 1.0, 0.0)), "the studio lies beyond the +X wall")
+	check(studio.contains(Vector3(20.0, 1.0, 5.0)), "all of it")
+	check(not studio.contains(Vector3(8.0, 1.0, 0.0)), "the hall is not the studio")
+	check(not studio.contains(Vector3(0.0, 1.0, 10.0)), "nor where it was")
+	near(studio.inside(Vector3(10.2, 0.0, 0.0)), 0.5, 0.01, "its doorway is in the +X wall")
+	near(studio.door.global_position.x, 10.2, 0.01, "its door hangs in that wall")
+	for gear: Node3D in [studio.keyboard, studio.drums, studio.pot, studio.lug, studio.sofa]:
+		check(studio.contains(gear.global_position + Vector3.UP * 0.5), "%s is in it" % gear.name)
+	for bay: CartridgeShelf in _main.cartridges.library.bays:
+		check(studio.contains(bay.middle() + Vector3.UP), "a bay of the library is in it")
+		check(studio.contains(bay.middle() + bay.out() * 0.9 + Vector3.UP), "facing into the room")
+	# A cartridge off its shelf, out of its door and into the keys on the stage.
+	var keyboard: SynthKeyboard = _main.keyboard
+	var keys: int = Music.song.track_index(&"keys")
+	var before: int = Music.song.tracks[keys].notes.size()
+	_player.stand(_in_studio(AT_THE_SHELF))
+	await _physics(5)
+	var inside: Callable = func() -> bool: return studio.heard_inside > 0.99
+	check(await _until(inside), "the player at its shelf is heard to be in the studio")
+	var rhodes: CartridgeThing = _main.cartridges.named(RHODES)[0]
+	check(
+		rhodes.global_position.distance_to(_player.global_position) < 2.5,
+		"the cartridge is on the shelf beside them"
+	)
+	_player.grabber.reach_for(rhodes)
+	var up: Callable = func() -> bool:
+		return rhodes.held and _player.grabber.stance == Grabber.Stance.OVERHEAD
+	check(await _until(up), "taken off the shelf, it goes up over the head")
+	# Through its door on foot: from inside the studio out into the hall.
+	_player.stand(_in_studio(Vector3(0.0, 0.0, Studio.FRONT + 1.0)))
+	_aim(PI / 2.0)
+	await _physics(5)
+	Input.action_press(Controls.MOVE_FORWARD)
+	var out_in_the_hall: Callable = func() -> bool: return _player.global_position.x < 9.0
+	check(await _until(out_in_the_hall), "walking out of its door, the player is in the hall")
+	Input.action_release(Controls.MOVE_FORWARD)
+	check(rhodes.held, "with the cartridge still in the hands")
+	_player.stand(keyboard.global_transform * Vector3(0.0, 0.0, 1.0))
+	_player.body.rotation.y = PI
+	_aim(PI)
+	await _physics(20)
+	check(
+		rhodes.held and _player.grabber.stance == Grabber.Stance.OVERHEAD,
+		"over the head behind the keys (stance %d)" % _player.grabber.stance
+	)
+	check(keyboard.slot.beckoning, "the keys keyboard's slot beckons")
+	await _tap(Controls.LET_GO)
+	var in_slot: Callable = func() -> bool: return rhodes.slot == keyboard.slot
+	check(await _until(in_slot), "dropped by its slot, it is slammed in")
+	var poured: Callable = func() -> bool:
+		return not keyboard.slot.is_pouring() and Music.song.tracks[keys].notes.size() != before
+	check(await _until(poured), "and it plays on the stage")
+
+
 func test_a_star_dances_on_its_one_spot() -> void:
 	await _start()
 	var spot: StarSpot = PartyRoom.star_spots()[0]
@@ -176,10 +242,18 @@ func test_a_level_s_scene_run_by_itself_is_the_game_in_it() -> void:
 	await _frames(2)
 
 
-func _start() -> void:
+func _start(level: Level = null) -> void:
 	Cartridge.save_dir = SAVES
+	# The party's song outlives a game: each test starts from its own, four
+	# kicks to a bar.
+	var song: Song = Song.new()
+	song.tempo = 120.0
+	for step: int in [0, 4, 8, 12]:
+		song.tracks[0].put(Note.new(step))
+	Music.load_song(song)
+	Music.set_playing(true)
 	_main = MAIN.instantiate()
-	_main.set(&"level", Level.open(CLUB))
+	_main.set(&"level", level if level != null else Level.open(CLUB))
 	_main.set(&"alien_seed", CROWD_SEED)
 	add_child(_main)
 	_player = _main.get(&"player")
