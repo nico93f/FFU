@@ -24,6 +24,14 @@ extends Node3D
 ## the -X wall, lo-fi by the window; the player's own, house, techno and drum
 ## and bass along the +X wall). A studio with no run has no bays.
 ##
+## Since package F2 the runs decide which cartridges a studio has: a genre
+## no run names is on no shelf there (a bedroom with a lo-fi bay holds the
+## lo-fi ones and the player's own), unless a run says `rest`, which takes
+## every genre no run names. The player's own are always all in YOURS,
+## whatever their genre; a studio with no YOURS has them on no shelf (they
+## stay saved, and are on the next studio's). Which genres have no bay is
+## said by the editor and `tools/level.sh check` (`StudioFacts.shelves`).
+##
 ## Everything here is in the studio's own space (`stand_at` puts it where
 ## the level has the studio).
 
@@ -40,13 +48,14 @@ var bays: Array[CartridgeShelf] = []
 var own_bay: CartridgeShelf = null
 ## What did not fit, in words (the game says it as it starts).
 var problems: PackedStringArray = PackedStringArray()
+## The genres no run names, with no `rest` to take them: on no shelf here.
+var unshelved: PackedStringArray = PackedStringArray()
 
 
 ## A library for the found cartridges (`found`, read once as the game
 ## starts), in the studio's runs of bays (`runs`: the `library` pieces of
 ## its file, `StudioFacts`); a genre with none has no bay, and one no run
-## names goes on the run that says `rest`, or else on the one with the most
-## room.
+## names goes on the run that says `rest`, or on none.
 func _init(found: Array[Cartridge], runs: Array[StudioFacts.Placed] = []) -> void:
 	name = "Library"
 	var by_genre: Dictionary[String, Array] = {}
@@ -63,18 +72,18 @@ func _init(found: Array[Cartridge], runs: Array[StudioFacts.Placed] = []) -> voi
 		lists.append(genres)
 		for genre: String in genres:
 			named[genre] = true
+	var into: int = -1
+	for index: int in lists.size():
+		if lists[index].has(REST):
+			into = index
 	for genre: String in by_genre:
 		if named.has(genre):
 			continue
-		var into: int = -1
-		for index: int in lists.size():
-			if lists[index].has(REST):
-				into = index
 		if into < 0:
-			into = _roomiest(runs, lists, by_genre)
+			unshelved.append(genre)
+			continue
 		# Left of the rest: laid after them.
-		var at: int = maxi(lists[into].find(REST), 0)
-		lists[into].insert(at, genre)
+		lists[into].insert(lists[into].find(REST), genre)
 	for index: int in runs.size():
 		_line_run(runs[index], lists[index], by_genre, named)
 
@@ -207,22 +216,3 @@ static func _of(genre: String, by_genre: Dictionary[String, Array]) -> Array[Car
 	var cartridges: Array[Cartridge] = []
 	cartridges.assign(by_genre.get(genre, []))
 	return cartridges
-
-
-## The run with the most room left for another genre.
-func _roomiest(
-	runs: Array[StudioFacts.Placed],
-	lists: Array[PackedStringArray],
-	by_genre: Dictionary[String, Array]
-) -> int:
-	var best: int = 0
-	var most: float = -INF
-	for index: int in runs.size():
-		var left: float = float(runs[index].fields.get("length", 0.0))
-		for genre: String in lists[index]:
-			if by_genre.has(genre):
-				left -= CartridgeShelf.length_for(_of(genre, by_genre)) + BETWEEN
-		if left > most:
-			most = left
-			best = index
-	return best

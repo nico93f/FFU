@@ -43,7 +43,7 @@
 		{"kind": "furniture", "name": "plant back left", "at": [-9.3, 0, 11.8], "what": "plant", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},
 		{"kind": "furniture", "name": "plant back right", "at": [9.3, 0, 11.8], "what": "plant", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},
 		{"kind": "library", "name": "shelves left", "at": [-10, 0, 4.845], "turn": 90, "genres": "synthwave, dub, boom-bap, lofi", "length": 6.69},
-		{"kind": "library", "name": "shelves right", "at": [10, 0, 4.845], "turn": -90, "genres": "yours, house, techno, drum-and-bass", "length": 6.69},
+		{"kind": "library", "name": "shelves right", "at": [10, 0, 4.845], "turn": -90, "genres": "yours, house, techno, rest", "length": 6.69},
 		{"kind": "marker", "name": "place studio", "at": [0, 0, -0.8], "turn": 180},
 		{"kind": "marker", "name": "place shelf", "at": [-8.6, 0, 4.7], "turn": 90}
 	]

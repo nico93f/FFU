@@ -168,6 +168,9 @@ var holes: Array[StudioBox.Hole] = []
 var placed: Array[Placed] = []
 ## What is wrong with each piece, by its name.
 var said: Dictionary[String, PackedStringArray] = {}
+## Every genre of the found cartridges (`LibraryPiece.genres_found`), as of
+## the last `finish`: what the library's runs are held against.
+var genres: PackedStringArray = PackedStringArray()
 
 
 ## A piece tells what it is.
@@ -226,6 +229,46 @@ func finish() -> void:
 	_seat()
 	_windows()
 	_where()
+	_name_genres()
+
+
+## The genres that have no bay here (package F2): those no library run names,
+## when none says `rest`. (One named but on a run too short is said by the
+## game as it lays the run: `CartridgeLibrary`.)
+func unshelved() -> PackedStringArray:
+	var named: Dictionary[String, bool] = {}
+	for run: Placed in of_kind(LIBRARY):
+		for genre: String in LibraryPiece.list_of(str(run.fields.get("genres", ""))):
+			named[genre] = true
+	var found: PackedStringArray = PackedStringArray()
+	if named.has(LibraryPiece.REST):
+		return found
+	for genre: String in genres:
+		if not named.has(genre):
+			found.append(genre)
+	return found
+
+
+## What the library's shelves hold, in words for the editor's top node and
+## the tools: "every genre on a shelf, and yours", or "no bay for boom bap,
+## dub: on no shelf here" (and for the player's own, with no YOURS).
+func shelves() -> String:
+	var runs: Array[Placed] = of_kind(LIBRARY)
+	if runs.is_empty():
+		return "no shelves: no cartridges here"
+	var yours: bool = false
+	for run: Placed in runs:
+		yours = (
+			yours or LibraryPiece.YOURS in LibraryPiece.list_of(str(run.fields.get("genres", "")))
+		)
+	var missing: PackedStringArray = PackedStringArray()
+	for genre: String in unshelved():
+		missing.append(str(CartridgeShelf.GENRE_NAMES.get(genre, genre.to_upper())).to_lower())
+	if not yours:
+		missing.append("your own (yours)")
+	if missing.is_empty():
+		return "every genre on a shelf, and yours"
+	return "no bay for %s: on no shelf here" % ", ".join(missing)
 
 
 ## How many of each kind of instrument the studio has against its limits,
@@ -298,6 +341,23 @@ func _say(called: String, what: String) -> void:
 	var list: PackedStringArray = said.get(called, PackedStringArray())
 	list.append(what)
 	said[called] = list
+
+
+## A library run that names a genre no cartridge is of (a word mistyped) says
+## so (package F2).
+func _name_genres() -> void:
+	genres = LibraryPiece.genres_found()
+	for run: Placed in of_kind(LIBRARY):
+		for genre: String in LibraryPiece.list_of(str(run.fields.get("genres", ""))):
+			if genre in [LibraryPiece.YOURS, LibraryPiece.REST] or genre in genres:
+				continue
+			_say(
+				run.name,
+				(
+					"no cartridge is of the genre %s: the genres are %s, and yours and rest"
+					% [genre, ", ".join(genres)]
+				)
+			)
 
 
 func _not_built(piece: Placed, why: String) -> void:

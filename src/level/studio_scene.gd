@@ -53,6 +53,9 @@ const AIR_IN_IT: Color = Color(1.0, 0.25, 0.25, 0.35)
 ## How many of each kind of instrument it has, against the limits (worked
 ## out as it is drawn; shown, never saved).
 @export var counts: String = ""
+## Which genres of cartridges have no bay here (package F2: the runs decide
+## what the studio holds; shown, never saved).
+@export var shelves: String = ""
 
 ## The way each cable lies, by its machine's name (the studio's own space).
 var cable_ways: Dictionary[String, PackedVector3Array] = {}
@@ -84,7 +87,7 @@ static func for_studio(level: Level, called: String, grid: float = 0.05) -> Stud
 func _validate_property(property: Dictionary) -> void:
 	if property["name"] in ["guests", "show_guests", "show_way"]:
 		property["usage"] = PROPERTY_USAGE_STORAGE
-	elif property["name"] == "counts":
+	elif property["name"] in ["counts", "shelves"]:
 		property["usage"] = PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY
 
 
@@ -99,7 +102,7 @@ func _said_more() -> String:
 			"; %d of %d players reached from the door, %d airs drawn, %d with something in them"
 			% [walks.reached(), walks.reaches.size(), airs.size(), StudioAir.blocked(airs)]
 		)
-	return more
+	return more + "; " + shelves
 
 
 ## The game, in the starter's hall with this studio on its wall as it is
@@ -130,7 +133,7 @@ func _draw_helpers() -> void:
 	var studio: StudioFacts = facts.studio
 	if studio == null:
 		return
-	_draw_counts(studio.counts())
+	_draw_counts(studio.counts(), studio.shelves())
 	_draw_walks(studio)
 	_draw_airs()
 	var floor_way: CableWay = studio.cable_floor(CABLE_GROW)
@@ -161,17 +164,19 @@ func _draw_helpers() -> void:
 		_draw_cable(way, tint, "%.1f m" % long)
 
 
-## The counts against the limits: on the top node, and in words over the
-## room's back wall.
-func _draw_counts(said: String) -> void:
-	if said != counts:
+## The counts against the limits, and what has no bay on the shelves: on the
+## top node, and in words over the room's back wall.
+func _draw_counts(said: String, shelved: String) -> void:
+	if said != counts or shelved != shelves:
 		counts = said
+		shelves = shelved
 		notify_property_list_changed()
 	# Two counts a line.
 	var parts: PackedStringArray = said.split(", ")
 	var lines: PackedStringArray = PackedStringArray()
 	for index: int in range(0, parts.size(), 2):
 		lines.append(", ".join(parts.slice(index, index + 2)))
+	lines.append(shelved)
 	var words: Label3D = Label3D.new()
 	words.text = "\n".join(lines)
 	words.billboard = BaseMaterial3D.BILLBOARD_ENABLED

@@ -314,7 +314,9 @@ func _process(_delta: float) -> void:
 		parts.append(hands)
 	if not god.is_open():
 		parts.append(god.hint())
-	hud.set_prompt("      ".join(parts))
+	# A recipe's book that stays shut here says what it needs, over the line.
+	var shut: String = guides.books.shut_line()
+	hud.set_prompt("      ".join(parts) if shut.is_empty() else shut + "\n" + "      ".join(parts))
 
 
 ## What is focused on sees keys first and takes the ones it uses: at the
