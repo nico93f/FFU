@@ -68,8 +68,10 @@ var _page: ArrangePage:
 		return _laptop.arrange
 ## The lanes in the order they were opened, the first to close for room.
 var _order: Array[int] = []
-## The song and the section the lanes were last opened for.
+## The song, the section and its revision the lanes were last opened for,
+## and the knobs that section moved then.
 var _seen: Array = []
+var _moved_seen: Array[Array] = []
 var _full_until: int = 0
 
 
@@ -78,23 +80,32 @@ func _init(laptop: StudioLaptop) -> void:
 
 
 ## Once a frame, before the page is laid out: lanes open by themselves for
-## the knobs a section moves, the first time it is chosen.
+## the knobs a section moves, the first time it is chosen, and for a knob it
+## comes to move later (a knob recorded at an instrument with REC on,
+## iteration 16's package E), unless that one's lane was hidden.
 func update() -> void:
 	var song: Song = _laptop.music.song
 	var index: int = _page.section()
-	if _seen.size() == 2 and _seen[0] == song and _seen[1] == index:
+	var revision: int = _laptop.music.revision
+	if _seen.size() == 3 and _seen[0] == song and _seen[1] == index and _seen[2] == revision:
 		return
+	var chosen: bool = _seen.size() != 3 or _seen[0] != song or _seen[1] != index
 	if _seen.is_empty() or _seen[0] != song:
 		open.clear()
 		_order.clear()
 		choosing = NONE
 		drawing = NONE
-	_seen = [song, index]
+	_seen = [song, index, revision]
+	var moved: Array[Array] = KnobLanes.moved(song.sections[index].changes)
+	if not chosen and moved == _moved_seen:
+		return
 	var rows: Array[int] = ArrangeLayout.tracks_of(song, index)
-	for pair: Array in KnobLanes.moved(song.sections[index].changes):
+	for pair: Array in moved:
 		var track: int = pair[0]
-		if not open.has(track) and (track == KnobLanes.MASTER or rows.has(track)):
+		var new: bool = chosen or not _moved_seen.has(pair)
+		if new and not open.has(track) and (track == KnobLanes.MASTER or rows.has(track)):
 			_open(track, pair[1])
+	_moved_seen = moved
 	_fit(NONE)
 
 

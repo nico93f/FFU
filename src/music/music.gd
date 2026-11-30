@@ -127,6 +127,12 @@ const PERFORM_GROUP: String = "perform"
 ## the laptop's effects and never written into the song either.
 const STRIP_GROUP: String = "strip"
 const PLAYED_GROUPS: PackedStringArray = [PERFORM_GROUP, STRIP_GROUP]
+## The groups of the song's own knobs that are its master (the studio's
+## master box, the booth's MASTER page): of the whole song's knobs, the ones
+## a hand records (`turn_knob`).
+const MASTER_GROUPS: PackedStringArray = ["master", "echo", "reverb", "tape"]
+## No knob moving (`moving_knobs`): one empty dictionary, never written to.
+const NOTHING: Dictionary = {}
 ## The track parameter that silences a track.
 const MUTE: String = "mute"
 ## What `set_param` takes no changes over time along for
@@ -179,6 +185,11 @@ class Roll:
 	var written_to: float = NAN
 
 
+## Whether REC records knobs turned by hand as well as notes (iteration 16,
+## package E: `turn_knob`), on every song player: the god mode panel's
+## switch. Off, a knob turned with REC on is turned as with REC off.
+static var records_knobs: bool = true
+
 ## The song that is playing. Read anything; change it through the functions
 ## below.
 var song: Song = Song.new()
@@ -198,6 +209,7 @@ var recording: bool = false:
 		recording = on
 		if not on:
 			_finish_takes([], true)
+		_let_go_of_knobs()
 ## The tracks an instrument's own REC is on for (iteration 15, package A):
 ## each real instrument (a synthesizer, the drum machine) arms its own
 ## track or tracks with `arm`, and a note played by hand on one of them is
@@ -415,6 +427,17 @@ var _switching: bool = false
 ## The entry the song starts from when the loop starts, asked for while it
 ## was stopped (`jump_to`), or -1 for its top.
 var _start_entry: int = -1
+## Knobs in a hand, and what they record (iteration 16, package E:
+## `turn_knob`).
+var _knobs: KnobTakes = KnobTakes.new()
+## Where the section heard holds each knob its changes move, as worked out
+## for the frame `_moved_at` (`moving_knobs`): by track, then parameter.
+var _moved: Dictionary[int, Dictionary] = {}
+var _moved_at: int = -1
+## The section heard's changes in order of where they start, for the song's
+## `revision` and section `_moved_of`.
+var _moved_order: Array[Section.Change] = []
+var _moved_of: int = -1
 
 
 func _init() -> void:
@@ -485,6 +508,7 @@ func _process(delta: float) -> void:
 			_hear(state, now, delta)
 	_write_takes(now)
 	_write_rolls(now, 0.0)
+	_knob_frame(now)
 	var still: bool = rests_when_still and not playing and _still_for >= STILL_AFTER
 	# A handover is heard landing only by an engine that renders: one on its
 	# way keeps the engine going until it has, heard by the player or not (a
@@ -746,6 +770,7 @@ func set_playing(on: bool) -> void:
 		# Started again, it is on the clock it is locked to, unless asked.
 		plays_alone = false
 		_finish_takes()
+		_let_go_of_knobs()
 		for roll: Roll in _rolls.values():
 			roll.written_to = NAN
 
@@ -762,6 +787,9 @@ func arm(tracks: Array[int], on: bool) -> void:
 			armed.erase(track)
 	if not on:
 		_finish_takes(tracks, true)
+	# A knob in the hand on them goes on as it was taken, recording or not:
+	# it is let go of, and the next turn takes it as REC is now.
+	_let_go_of_knobs(tracks)
 
 
 ## Whether a note played by hand on a track is written while the loop plays:
@@ -1539,7 +1567,9 @@ func _push_changes(index: int) -> void:
 	var tos: PackedFloat32Array = PackedFloat32Array()
 	for change: Section.Change in song.sections[index].changes:
 		var fitted: Section.Change = _fit_change(change)
-		if fitted == null:
+		# A knob in a hand is the hand's (`turn_knob`): what its lane does is
+		# not heard until it is let go of.
+		if fitted == null or _knobs.has(fitted.track, fitted.param):
 			continue
 		tracks.append(fitted.track)
 		params.append(fitted.param)
@@ -1711,6 +1741,236 @@ func hear_param(param: String, value: float) -> bool:
 		return false
 	_stream.set_global(param, Param.fit(info, value))
 	return true
+
+
+# --- knobs in the hand (iteration 16, package E) ---
+
+
+## A knob turned by hand to `value` (what the instruments' dials do,
+## `ParamDial`): while the song plays the hand has the knob from this turn
+## until it is let go of (`hold_knob`, or `KnobTakes.LINGERS` after its last
+## turn), and wins over what the section does with it: its changes over time
+## are not heard meanwhile. With the track's REC on (`records`; the song's
+## own knobs, the master's, are -1) as it takes the knob, the hand records:
+## the engine hears the hand, the song keeps its own value, and once let go
+## of what the hand did is written into the sections it played in, over the
+## steps it moved through (`KnobTakes.written`), and played back from then
+## on. With REC off it is as `set_param` (the song's value moves), and the
+## knob's lane is heard again once it is let go of. Stopped, or a knob that
+## cannot change over time (a stepped one, the tempo...), it is `set_param`.
+func turn_knob(param: String, value: float, track: int = GLOBAL) -> bool:
+	if not _takes_knob(param, track):
+		return set_param(param, value, track)
+	var info: Dictionary = param_info(param, track)
+	var fitted: float = Param.fit(info, value)
+	var hand: KnobTakes.Hand = _knobs.hand(track, param)
+	if hand == null:
+		var live: bool = not (records_knobs and records(track))
+		if live and not _moves_anywhere(param, track):
+			# Nothing over time to win over: a turn as it always was.
+			return set_param(param, value, track)
+		hand = _knobs.take(track, param, info, not live, _now())
+		_push_moved(param, track)
+	hand.value = fitted
+	hand.since = _now()
+	if not hand.records:
+		return set_param(param, fitted, track)
+	if track == GLOBAL:
+		_stream.set_global(param, fitted)
+	else:
+		_stream.set_track_param(track, param, fitted)
+	KnobTakes.note(hand, song.section, section_place())
+	return true
+
+
+## A drag holds a knob (`on`), or the pointer comes up from it: a hand on it
+## is let go of then, and what it recorded written.
+func hold_knob(param: String, track: int, on: bool) -> void:
+	_knobs.hold(track, param, on)
+	var hand: KnobTakes.Hand = _knobs.hand(track, param)
+	if not on and hand != null:
+		_let_go_of(hand)
+
+
+## Where a knob is heard now: in a hand, where the hand has it; moved by the
+## section playing, where its changes have it here (`moving_knobs`); else
+## where the song has it (`get_param`). What a knob's ring and its value
+## show, so that a knob moves by itself as its lane plays.
+func knob_value(param: String, track: int = GLOBAL) -> float:
+	if _nothing_moves():
+		return get_param(param, track)
+	var hand: KnobTakes.Hand = _knobs.hand(track, param)
+	if hand != null:
+		return hand.value
+	var moved: Dictionary = _moved.get(track, NOTHING)
+	if moved.has(param):
+		return moved[param]
+	return get_param(param, track)
+
+
+## Whether a hand is recording a knob now (its ring shows it), or 0 for
+## neither: 2 recording, 1 the section moves it by itself here.
+func knob_state(param: String, track: int = GLOBAL) -> int:
+	if _nothing_moves():
+		return 0
+	var hand: KnobTakes.Hand = _knobs.hand(track, param)
+	if hand != null:
+		return 2 if hand.records else 0
+	return 1 if _moved.get(track, NOTHING).has(param) else 0
+
+
+## The knobs of a track (or of the whole song, -1) moved now, by the hand or
+## by the section playing, and where they are, by parameter: the section's
+## changes worked out once a frame at the place heard (`section_place`), as
+## the engine works them out.
+func moving_knobs(track: int = GLOBAL) -> Dictionary:
+	if _nothing_moves():
+		return NOTHING
+	var found: Dictionary = _moved.get(track, NOTHING)
+	if _knobs.is_empty():
+		return found
+	var with_hands: Dictionary = found.duplicate()
+	for hand: KnobTakes.Hand in _knobs.hands():
+		if hand.track == track:
+			with_hands[hand.param] = hand.value
+	return with_hands
+
+
+## Where the song is in the section heard, in steps, with the share of the
+## step: `section_step` and how far into it the beat says it is.
+func section_place() -> float:
+	var into: float = beat_phase * Song.STEPS_PER_BEAT - float(step % Song.STEPS_PER_BEAT)
+	if into < -0.5 or into >= 1.5:
+		into = 0.0
+	return section_step + clampf(into, 0.0, 0.999)
+
+
+## Whether a hand takes a knob that is turned: the song playing, a knob that
+## can change over time, turned smoothly (not stepped, which a click
+## changes), a track's or the master's.
+func _takes_knob(param: String, track: int) -> bool:
+	if not playing or shares != null or _stream == null:
+		return false
+	var info: Dictionary = param_info(param, track)
+	if info.is_empty() or info["curve"] == "step":
+		return false
+	if track != GLOBAL:
+		return param != MUTE
+	return info["group"] in MASTER_GROUPS and not param in Section.FIXED
+
+
+## Whether any section's changes move a knob.
+func _moves_anywhere(param: String, track: int) -> bool:
+	for here: Section in song.sections:
+		for change: Section.Change in here.changes:
+			if change.track == track and change.param == param:
+				return true
+	return false
+
+
+## The engine told every section's changes again but a knob's, which a hand
+## has now (or with it again, let go of), if any section moves it.
+func _push_moved(param: String, track: int) -> void:
+	if song.is_plain() or not _moves_anywhere(param, track):
+		return
+	for index: int in song.sections.size():
+		_push_changes(index)
+
+
+## Once a frame: where each recording hand has its knob is noted at the
+## place heard, and the hands left resting long enough are let go of.
+func _knob_frame(now: float) -> void:
+	if _knobs.is_empty():
+		return
+	for hand: KnobTakes.Hand in _knobs.hands():
+		KnobTakes.note(hand, song.section, section_place())
+	for hand: KnobTakes.Hand in _knobs.lingered(now):
+		_let_go_of(hand)
+
+
+## The hand lets go of a knob: what it recorded is written into the sections
+## it played in (and the engine hears the song's own again outside it), and
+## the knob's changes are heard again.
+func _let_go_of(hand: KnobTakes.Hand) -> void:
+	_knobs.drop(hand)
+	if not hand.records:
+		_push_moved(hand.param, hand.track)
+		return
+	if playing:
+		KnobTakes.note(hand, song.section, section_place())
+	var info: Dictionary = param_info(hand.param, hand.track)
+	var rest: float = get_param(hand.param, hand.track)
+	var wrote: bool = false
+	for index: int in hand.places:
+		if index < 0 or index >= song.sections.size():
+			continue
+		var here: Section = song.sections[index]
+		var made: Array[Section.Change] = KnobTakes.written(
+			here.changes,
+			hand.points(index),
+			hand.track,
+			hand.param,
+			info,
+			rest,
+			here.steps(),
+			Section.MOST_CHANGES
+		)
+		if made.is_empty():
+			_warn("section %d is full: the knob's movement could not be kept" % index)
+			continue
+		wrote = set_changes(index, made) or wrote
+	if not wrote:
+		_push_moved(hand.param, hand.track)
+	# The engine back on the song's own, where nothing moves the knob.
+	if hand.track == GLOBAL:
+		_stream.set_global(hand.param, rest)
+	else:
+		_stream.set_track_param(hand.track, hand.param, rest)
+
+
+## Every hand on a knob of `tracks` (all, if none are named) let go of.
+func _let_go_of_knobs(tracks: Array[int] = []) -> void:
+	if _stream == null:
+		return
+	for hand: KnobTakes.Hand in _knobs.hands():
+		if tracks.is_empty() or hand.track in tracks:
+			_let_go_of(hand)
+
+
+## Whether no knob is in a hand or moved by the section heard now (what the
+## section's changes do worked out first, once a frame): then every knob is
+## where the song has it, the quick way.
+func _nothing_moves() -> bool:
+	var frame: int = Engine.get_process_frames()
+	if frame != _moved_at:
+		_moved_at = frame
+		_work_out_moved()
+	return _moved.is_empty() and _knobs.is_empty()
+
+
+## The section heard's changes worked out at the place heard: what holds
+## each knob (`_moved`), as the engine's overlay does.
+func _work_out_moved() -> void:
+	_moved.clear()
+	if not playing or song.is_plain() or song.section >= song.sections.size():
+		return
+	var here: Section = song.sections[song.section]
+	if here.changes.is_empty():
+		return
+	var order_of: int = hash([revision, song.section, song.get_instance_id()])
+	if order_of != _moved_of:
+		_moved_of = order_of
+		_moved_order = KnobTakes.in_order(here.changes)
+	var place: float = section_place()
+	for change: Section.Change in _moved_order:
+		if change.bar * Song.STEPS_PER_BAR > place + KnobTakes.NEAR:
+			break
+		var info: Dictionary = param_info(change.param, change.track)
+		if info.is_empty():
+			continue
+		if not _moved.has(change.track):
+			_moved[change.track] = {}
+		_moved[change.track][change.param] = KnobTakes.along(change, place, info)
 
 
 # --- mute and solo ---
@@ -1958,6 +2218,9 @@ func load_song(new_song: Song) -> void:
 	_takes.clear()
 	_rolls.clear()
 	_solo.clear()
+	# A knob in the hand was the song before's: nothing of it is written.
+	_knobs = KnobTakes.new()
+	_moved_of = -1
 	# The engine's reset calls off whatever was on its way.
 	_handovers.forget()
 	_push_song()

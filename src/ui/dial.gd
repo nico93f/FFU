@@ -44,3 +44,9 @@ func click(notches: int, fine: bool = false) -> void:
 ## Back to where it stands by default, if it has such a place.
 func reset() -> void:
 	pass
+
+
+## Whether it moves by itself now (iteration 16, package E): 0 not, 1 the
+## song's section moves it (its lane, a recording), 2 a hand is recording it.
+func moving() -> int:
+	return 0

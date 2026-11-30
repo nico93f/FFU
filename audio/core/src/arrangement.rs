@@ -772,6 +772,14 @@ impl Automation {
         }
     }
 
+    /// Whether the section it last worked out has had its changes written
+    /// again since (a lane drawn, a hand letting go of a knob while the
+    /// section plays: iteration 16, package E), or is being written now.
+    pub fn rewritten(&self, shared: &Shared) -> bool {
+        self.changes.section < SECTIONS
+            && shared.changes_sequence(self.changes.section) != self.changes.sequence
+    }
+
     /// What the song is held at `into` steps into an entry of `section`,
     /// `steps` long: the section's mutes on that bar (and beat, and whether
     /// the whole song is silent there), and the value of every change that
