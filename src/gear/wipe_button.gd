@@ -43,8 +43,10 @@ var _armed_until: int = 0
 func _init(what: String) -> void:
 	title = "WIPE %s" % what
 	super(ID, SIZE, "WIPE\n%s" % what, LETTERS)
+	light(RED, IDLE_GLOW)
 
 
+## It blinks while armed, and sleeps once it is stood down and still.
 func _process(delta: float) -> void:
 	super(delta)
 	if not is_armed():
@@ -52,6 +54,10 @@ func _process(delta: float) -> void:
 	else:
 		var bright: bool = (Time.get_ticks_msec() / BLINK_MSEC) % 2 == 0
 		light(RED, BRIGHT if bright else DIM)
+
+
+func _busy() -> bool:
+	return super() or is_armed() or glow() != IDLE_GLOW
 
 
 ## Whether it is waiting for its second press.
@@ -68,6 +74,7 @@ func time_left() -> float:
 ## already, stood down again with the answer yes. Returns whether this press
 ## was that second one: the instrument then does the wiping.
 func push() -> bool:
+	set_process(true)
 	if not is_armed():
 		_armed_until = Time.get_ticks_msec() + CONFIRM_MSEC
 		return false
@@ -77,6 +84,8 @@ func push() -> bool:
 
 
 func disarm() -> void:
+	if _armed_until != 0:
+		set_process(true)
 	_armed_until = 0
 
 

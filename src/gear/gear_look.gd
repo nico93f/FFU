@@ -46,9 +46,16 @@ static func plastic(color: Color, roughness: float = 0.5) -> StandardMaterial3D:
 
 ## Make a material from `plastic` glow in `color`. A `glow` of 1 is clearly
 ## lit, 3 and more blooms.
+## Told only when it changes (iteration 17, package F): every setting of a
+## material is a message to the renderer, and the stage's instruments lit
+## their strips and lamps every frame, the same as the frame before.
 static func light(material: StandardMaterial3D, color: Color, glow: float) -> void:
+	var energy: float = maxf(glow, 0.0)
+	# (The material keeps it in single precision: near enough is the same.)
+	if material.emission == color and is_equal_approx(material.emission_energy_multiplier, energy):
+		return
 	material.emission = color
-	material.emission_energy_multiplier = maxf(glow, 0.0)
+	material.emission_energy_multiplier = energy
 
 
 ## One line of lettering lying flat on a surface, to be read by someone

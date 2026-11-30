@@ -121,6 +121,8 @@ var _glow: OmniLight3D
 var _strip: StandardMaterial3D
 ## The step whose notes last made their pad flash.
 var _fired: int = -1
+## What the keys, the step pads and the knobs were last lit for (`_state`).
+var _lit_for: int = 0
 
 
 func _init(keyboard: SynthKeyboard, screen_face: Control) -> void:
@@ -143,11 +145,65 @@ func _init(keyboard: SynthKeyboard, screen_face: Control) -> void:
 	_build_screen(screen_face)
 
 
+## The keys, the step pads and the knobs are lit again only when what they
+## show has changed (`_state`: iteration 17, package F, where lighting
+## eight keyboards' 37 keys from their notes every frame was most of what
+## the stage's scripts took); the buttons that follow the beat and the
+## track's level, every frame.
 func _process(_delta: float) -> void:
 	var mine: Track = _keyboard.music.song.tracks[_keyboard.track]
-	_light_keys(mine)
-	_light_steps(mine)
+	var state: int = _state()
+	if state != _lit_for:
+		_lit_for = state
+		_light_keys(mine)
+		_light_steps(mine)
+		_light_knobs(mine)
+		_light_switches()
 	_light_buttons(mine)
+	_keyboard.writer.pager.light(bars, _button(BarPager.LENGTH_ID), _keyboard.writer.bar())
+
+
+## Everything the keys, the step pads and the knobs are lit from, as one
+## number: something new they show goes in here, or they lag.
+func _state() -> int:
+	var music: SongPlayer = _keyboard.music
+	var writer: StepWriter = _keyboard.writer
+	var said: Array = [
+		music.revision,
+		music.song.get_instance_id(),
+		music.song.key.get_instance_id(),
+		music.song.section,
+		_keyboard.track,
+		_keyboard.base,
+		music.playing,
+		_keyboard.calm,
+		_playing_step(),
+		writer.pager.length(),
+		writer.step,
+		writer.bar(),
+		writer.velocity,
+		writer.length,
+		writer.chance,
+		_keyboard.pages.index(_keyboard.track),
+		_keyboard.held_parts(),
+		_keyboard.chord,
+		_keyboard.is_armed(),
+	]
+	if writer.step != StepWriter.NONE:
+		# The chosen step and what is on it breathe.
+		said.append(Time.get_ticks_msec())
+	return hash(said)
+
+
+## The step that plays, as its keys and pads show it, or -1: none while
+## stopped, nor while it goes with the music cheaply (`Instrument.calm`).
+func _playing_step() -> int:
+	if not _keyboard.music.playing or _keyboard.calm:
+		return -1
+	return _keyboard.writer.pager.step()
+
+
+func _light_knobs(mine: Track) -> void:
 	for slot: int in knobs.size():
 		var dial: Dial = _keyboard.pages.dial(_keyboard.track, slot)
 		knobs[slot].dial = dial
@@ -187,10 +243,11 @@ func _light_keys(mine: Track) -> void:
 	var song: Song = _keyboard.music.song
 	var pager: BarPager = _keyboard.writer.pager
 	var playing: Dictionary[int, bool] = {}
-	if _keyboard.music.playing:
+	var step: int = _playing_step()
+	if step >= 0:
 		var loop: int = pager.length()
 		for note: Note in mine.notes:
-			if note.step < loop and note.covers(pager.step(), loop):
+			if note.step < loop and note.covers(step, loop):
 				playing[note.pitch] = true
 	var written: Dictionary[int, bool] = {}
 	for note: Note in _keyboard.writer.notes(_keyboard.track):
@@ -218,7 +275,7 @@ func _light_steps(mine: Track) -> void:
 	var first: int = writer.bar() * Song.STEPS_PER_BAR
 	var pulse: float = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 130.0)
 	var loop: int = writer.pager.length()
-	var playing: int = writer.pager.step() if _keyboard.music.playing else -1
+	var playing: int = _playing_step()
 	for index: int in steps.size():
 		var at: int = first + index
 		var pad: GearPad = steps[index]
@@ -236,7 +293,6 @@ func _light_steps(mine: Track) -> void:
 			pad.flash()
 		step_lights[index].light(Color.WHITE, 3.0 if at == playing else 0.0)
 	_fired = playing
-	writer.pager.light(bars, _button(BarPager.LENGTH_ID), writer.bar())
 
 
 func _light_buttons(mine: Track) -> void:
@@ -247,15 +303,22 @@ func _light_buttons(mine: Track) -> void:
 	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if music.playing else 0.18)
 	var recording: float = 1.4 + beat * 1.4 if music.playing else 1.2
 	_button("record").light(Gear.RECORD, recording if _keyboard.is_recording() else 0.18)
+	var level: float = _keyboard.music.track_level(_keyboard.track)
+	if _glow.light_color != mine.color:
+		_glow.light_color = mine.color
+	if not is_equal_approx(_glow.light_energy, 0.15 + level * 1.2):
+		_glow.light_energy = 0.15 + level * 1.2
+	GearLook.light(_strip, mine.color, 1.2 + level * 5.0)
+
+
+## The buttons that change only when something is pressed (with the keys,
+## when `_state` changes): CLEAR, the chord helper, the steppers.
+func _light_switches() -> void:
 	_button("clear").light(Gear.WARN, 1.3 if _keyboard.is_armed() else 0.12)
 	for size: int in [SongKey.TRIAD, SongKey.SEVENTH, SongKey.NINTH]:
 		_button("chord:%d" % size).light(Gear.ACCENT, 1.1 if _keyboard.chord == size else 0.1)
 	for id: String in ["sound:-1", "sound:1", "octave:-1", "octave:1", "page:-1", "page:1"]:
 		_button(id).light(Color.WHITE, 0.1)
-	var level: float = _keyboard.music.track_level(_keyboard.track)
-	_glow.light_color = mine.color
-	_glow.light_energy = 0.15 + level * 1.2
-	GearLook.light(_strip, mine.color, 1.2 + level * 5.0)
 
 
 func _button(id: String) -> GearButton:
@@ -482,6 +545,8 @@ func _build_screen(face: Control) -> void:
 	support.position = Vector3(0.0, rise / 2.0, SCREEN_Z - run / 2.0)
 	panel.add_child(support)
 	var screen: GearScreen = GearScreen.new(SCREEN_SIZE, SCREEN_PIXELS, face)
+	# Drawn only when what it shows changes (`KeyboardScreen._state`).
+	screen.on_demand = true
 	screen.position = Vector3(0.0, 0.0, SCREEN_Z)
 	screen.rotation.x = SCREEN_TILT
 	screen.translate_object_local(Vector3(0.0, GearScreen.THICKNESS + 0.001, 0.0))

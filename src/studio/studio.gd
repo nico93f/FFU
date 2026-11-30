@@ -520,12 +520,11 @@ func _rest_unless_seen() -> void:
 	for resting: Variant in resting_too:
 		if is_instance_valid(resting):
 			(resting as Node).process_mode = mode
-	var drawing: SubViewport.UpdateMode = (
-		SubViewport.UPDATE_ALWAYS if awake else SubViewport.UPDATE_DISABLED
-	)
+	# (One drawn on demand is drawn once, then as its face asks: iteration 17,
+	# package F.)
 	for screen: Variant in _screens:
 		if is_instance_valid(screen):
-			(screen as SubViewport).render_target_update_mode = drawing
+			StageRest.wake_screen(screen as SubViewport, awake)
 
 
 ## Whether a point of the world is in the studio: past the middle of the

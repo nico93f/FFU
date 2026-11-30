@@ -214,7 +214,8 @@ static func groups() -> Array:
 				(
 					"The stage's instruments: seen from further than FULL_WITHIN (metres)"
 					+ " they are run a frame in SLOW_EVERY; a screen nobody plays is drawn"
-					+ " a frame in SCREEN_EVERY (1: every frame)."
+					+ " a frame in SCREEN_EVERY (1: every frame); those further than"
+					+ " MIRROR_WITHIN from the player go with the music cheaply."
 				)
 			),
 			numbers(

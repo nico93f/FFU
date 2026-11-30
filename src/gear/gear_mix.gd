@@ -35,6 +35,10 @@ var mute: GearButton
 var solo: GearButton
 
 var _instrument: Instrument
+## Its strip as last found, and in which stage of how many entries.
+var _strip_id: StringName = &""
+var _strip_of: Stage = null
+var _strip_count: int = -1
 
 
 ## Put the pair on an instrument, beside its red button. Null for one that
@@ -132,11 +136,18 @@ func _tracks() -> Array[int]:
 	return _instrument.wipes()
 
 
-## The stage's strip of the instrument, if it is one of the stage's.
+## The stage's strip of the instrument, if it is one of the stage's: looked
+## for once the stage has its entries (it is asked twice a frame).
 func _strip() -> StringName:
 	if _instrument.music != Music or Music.stage == null:
 		return &""
+	if _strip_of == Music.stage and _strip_count == Music.stage.entries.size():
+		return _strip_id
 	for entry: Stage.Entry in Music.stage.entries:
 		if entry.gear == _instrument:
-			return entry.id
+			# Found: kept while the stage stays the same.
+			_strip_of = Music.stage
+			_strip_count = Music.stage.entries.size()
+			_strip_id = entry.id
+			return _strip_id
 	return &""

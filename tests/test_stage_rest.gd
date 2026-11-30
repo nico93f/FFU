@@ -83,13 +83,13 @@ func test_an_instrument_being_played_is_awake_and_its_screen_drawn_every_frame()
 	check(drums.focused, "the player plays the drum machine")
 	check(not rest.rests(drums), "it is awake")
 	check(drums.can_process(), "and processed")
+	var screen: GearScreen = _viewports(drums)[0].get_parent() as GearScreen
+	var pictures: int = screen.drawn
 	drawn = await _count_frames(func() -> bool: return face.can_process())
-	eq(drawn, StageRest.SCREEN_EVERY * 10, "played, its screen is drawn every frame")
-	eq(
-		_viewports(drums)[0].render_target_update_mode,
-		SubViewport.UPDATE_ALWAYS,
-		"and kept up to date"
-	)
+	eq(drawn, StageRest.SCREEN_EVERY * 10, "played, its screen looks every frame")
+	# Since iteration 17's package F a screen is drawn when what it shows
+	# changes (`GearScreen.on_demand`): the playhead moves on as it plays.
+	check(screen.drawn > pictures, "and is kept up to date (%d)" % (screen.drawn - pictures))
 	_main.queue_free()
 
 

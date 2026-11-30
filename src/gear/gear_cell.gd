@@ -42,3 +42,9 @@ func look() -> Color:
 
 func _hover_changed() -> void:
 	field.redraw(slot)
+
+
+## The field sleeps until something of a pad changes: going down and coming
+## up is one of those.
+func _held_changed() -> void:
+	field.redraw(slot)

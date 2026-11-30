@@ -35,13 +35,17 @@ var every: int = 1:
 	set(to):
 		every = maxi(to, 1)
 		if every == 1 and _drawing:
-			_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			if not on_demand:
+				_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			face.process_mode = Node.PROCESS_MODE_INHERIT
 var turn: int = 0
 ## Drawn only when its `face` draws itself again (`queue_redraw`), not every
 ## frame: an easy machine's screen, which changes only with the song and a
-## step of the playhead (iteration 15, package F). The picture is kept
-## between.
+## step of the playhead (iteration 15, package F); since iteration 17's
+## package F every synthesizer's and drum machine's too, whose faces draw
+## themselves again only when what they show changes. The picture is kept
+## between. Drawn by turns as well (`every`), its face is run only on its
+## turn: it looks for a change a frame in so many.
 var on_demand: bool = false:
 	set(to):
 		on_demand = to
@@ -108,13 +112,12 @@ func _process(_delta: float) -> void:
 		return
 	if _frames % LOOK_EVERY == 0:
 		_look()
-	if on_demand:
-		return
 	if _drawing and every > 1:
 		var now: bool = (_frames + turn) % every == 0
-		_viewport.render_target_update_mode = (
-			SubViewport.UPDATE_ONCE if now else SubViewport.UPDATE_DISABLED
-		)
+		if not on_demand:
+			_viewport.render_target_update_mode = (
+				SubViewport.UPDATE_ONCE if now else SubViewport.UPDATE_DISABLED
+			)
 		face.process_mode = Node.PROCESS_MODE_INHERIT if now else Node.PROCESS_MODE_DISABLED
 
 

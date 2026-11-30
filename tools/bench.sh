@@ -79,8 +79,11 @@
 # (beside a star's platform out in the hall, star spot 2, facing it), laptop
 # (working the laptop on the stand: the camera over it, out at the party),
 # walk (from where they come in straight on for three seconds while it is
-# measured, into the crowd). The places are each checkout's own
-# (`place_for`).
+# measured, into the crowd), apron (on the stand at the top of the middle
+# ramp, facing the stage's instruments), studio-door (just inside the
+# studio's door, looking in), sit:GEAR (sitting at the gear the tools call
+# GEAR: sit:keyboard, sit:drums_3, sit:studio_drums; iteration 17's package
+# F). The places are each checkout's own (`place_for`).
 #
 # This machine (2026-11-28): an AMD Ryzen 5 5600 (6 cores, 12 threads) and an
 # NVIDIA GeForce RTX 3060, the user's screen 3440 by 1440 at 100 Hz.
@@ -134,6 +137,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 HISTORY="docs/bench/crowd.tsv"
+# Where the view studio-door stands the player: just inside the studio's
+# door, looking in (the playground's studio).
+studio_door="0.3,0,16.3,180"
 here="$PWD"
 results="$(mktemp -d "${TMPDIR:-/tmp}/bench.XXXXXX")"
 trap 'rm -rf "$results"' EXIT
@@ -189,6 +195,9 @@ place_for() {
 		walk)
 			echo ""
 			input+="${input:+,}$((warm + 20)):move_forward+,$((warm + 200)):move_forward-" ;;
+		apron) echo "--arg rave-place=apron" ;;
+		studio-door) echo "--arg rave-place=$studio_door" ;;
+		sit:*) echo "--arg rave-sit=20:${view#sit:}" ;;
 		*) echo "no view called $view" >&2; return 1 ;;
 	esac
 	echo "$input"

@@ -640,6 +640,24 @@ func draw(on: CanvasItem, rect: Rect2, big: int, small: int) -> void:
 		draw_banner(on, rect, big, small)
 
 
+## Whether it says something on its instrument's screen now (`draw`: a name
+## being typed, or for a moment what went in, is pouring or was saved): the
+## screen, drawn only when what it shows changes, is drawn every frame
+## meanwhile (iteration 17, package F).
+func says_something() -> bool:
+	if naming:
+		return true
+	if docked == null:
+		return false
+	var now: int = Time.get_ticks_msec()
+	return (
+		is_pouring()
+		or now - went_in_at <= BLANK_SAYS_MSEC
+		or now - saved_at < SAVED_SAYS_MSEC
+		or now - poured_at < IN_SAYS_MSEC
+	)
+
+
 ## Whether what went in is on its way into the song, waiting for its bar
 ## line.
 func is_pouring() -> bool:

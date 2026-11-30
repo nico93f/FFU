@@ -21,9 +21,19 @@ const MOVED: int = 1
 const RECORDED: int = 2
 
 ## What the knob turns, or null.
-var dial: Dial = null
+var dial: Dial = null:
+	set(value):
+		if value == dial:
+			return
+		dial = value
+		_listen()
+		wake()
 ## The colour of its ring.
-var tint: Color = GearLook.HINT
+var tint: Color = GearLook.HINT:
+	set(value):
+		if value != tint:
+			tint = value
+			wake()
 
 var _cap: Node3D
 var _body: StandardMaterial3D
@@ -31,6 +41,11 @@ var _ring: ShaderMaterial
 var _pointer: MeshInstance3D
 var _shown: float = -2.0
 var _shown_tint: Color = Color.BLACK
+## The song player whose knob it shows (its dial's), whose changes wake it;
+## and whether it looks every frame instead (a dial of no song player: a
+## number of the instrument's own).
+var _heard: SongPlayer = null
+var _every_frame: bool = false
 
 
 func _init(part_id: String, radius: float = 0.026, height: float = 0.032) -> void:
@@ -86,20 +101,90 @@ static func moving_words(of: Dial) -> String:
 	return ""
 
 
+func _ready() -> void:
+	_paint_body()
+	# Entering the tree switched it on: it looks once, then sleeps unless
+	# something moves it.
+	wake()
+
+
+## Look at the dial again this frame (and every frame while it moves by
+## itself, is held, or has no song player to say when it changed). What
+## wakes it: a new dial or tint, the pointer, its song player's song
+## changed (a knob set anywhere), loaded, or a step begun (a section's
+## change of a knob starts on a bar line, a hand that records lets go
+## between). Iteration 17, package F: the stage's 140 knobs each read where
+## its parameter stood every frame.
+func wake() -> void:
+	set_process(true)
+
+
 func _process(_delta: float) -> void:
+	var moving: int = _show_dial()
+	if moving == 0 and not held and not _every_frame:
+		set_process(false)
+
+
+## The ring and the pointer where the dial stands; what `Dial.moving` says.
+func _show_dial() -> int:
 	var stands: float = -1.0
 	var moving: int = 0
 	if dial != null and dial.available():
 		stands = clampf(dial.position(), 0.0, 1.0)
 		moving = dial.moving()
-	_body.albedo_color = BODY_HELD if held else (BODY_HOVER if hovered else BODY)
 	# Recording: the ring in REC's red while the hand has it.
 	var ring: Color = Gear.RECORD if moving == RECORDED else tint
 	if is_equal_approx(stands, _shown) and ring == _shown_tint:
-		return
+		return moving
 	_shown = stands
 	_shown_tint = ring
 	_pointer.visible = stands >= 0.0
 	_cap.rotation.y = -(maxf(stands, 0.0) - 0.5) * SWEEP
 	_ring.set_shader_parameter(&"value", stands)
 	_ring.set_shader_parameter(&"tint", Vector3(ring.r, ring.g, ring.b))
+	return moving
+
+
+func _hover_changed() -> void:
+	_paint_body()
+	wake()
+
+
+func _held_changed() -> void:
+	_paint_body()
+	wake()
+
+
+## Its dial's song player wakes it when its song changes; a dial of none
+## (a number of the instrument's own) is looked at every frame.
+func _listen() -> void:
+	var param: ParamDial = dial as ParamDial
+	var music: SongPlayer = param.music if param != null else null
+	_every_frame = dial != null and music == null
+	if music == _heard:
+		return
+	if is_instance_valid(_heard):
+		_heard.song_changed.disconnect(wake)
+		_heard.song_loaded.disconnect(wake)
+		_heard.step_started.disconnect(_on_step)
+	_heard = music
+	if music != null:
+		music.song_changed.connect(wake)
+		music.song_loaded.connect(wake)
+		music.step_started.connect(_on_step)
+
+
+## A step begun: a section's change of a knob, or a recording played back,
+## may start moving it now. Only while something of its track moves at all
+## (`SongPlayer.moving_knobs`, worked out once a frame): otherwise a
+## hundred knobs would look on every step for nothing.
+func _on_step(_step: int) -> void:
+	var param: ParamDial = dial as ParamDial
+	if param == null or not _heard.moving_knobs(param.track).is_empty():
+		set_process(true)
+
+
+## Its body a shade lighter under the pointer and while held: painted when
+## either changes, not every frame (iteration 17, package F).
+func _paint_body() -> void:
+	_body.albedo_color = BODY_HELD if held else (BODY_HOVER if hovered else BODY)

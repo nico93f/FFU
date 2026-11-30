@@ -17,6 +17,11 @@ var black: bool = false
 var glow: float = 0.0
 
 var _material: StandardMaterial3D
+## What it was last asked to show (`show_as`), and whether that is on it
+## yet: it is only painted again when that, or the pointer over it, changes.
+var _shade: float = -1.0
+var _color: Color = Color.BLACK
+var _painted: bool = false
 
 
 ## `size` is the key's width, thickness and length in metres. The pointer
@@ -36,14 +41,30 @@ func _init(part_id: String, is_black: bool, size: Vector3, margin: float = 0.0) 
 	touch = Vector3(0.0, 0.0, size.z * (0.6 if black else 0.8))
 
 
+func _ready() -> void:
+	# Entering the tree switched it on (`src/CLAUDE.md`): it sleeps while
+	# still.
+	set_process(absf(rotation.x - _tip()) >= STILL)
+
+
+## Tips only while it goes down or comes up, and sleeps the rest of the time
+## (iteration 17, package F: a stage's eight keyboards had 296 keys setting
+## how they tipped every frame).
 func _process(delta: float) -> void:
-	rotation.x = move_toward(rotation.x, DIP if held else 0.0, SPEED * delta)
+	rotation.x = move_toward(rotation.x, _tip(), SPEED * delta)
+	if absf(rotation.x - _tip()) < STILL:
+		set_process(false)
 
 
 ## Show the key as plastic of `shade` (0 dark to 1 its own full colour),
 ## glowing in `color`. A `brightness` of 0 is off, 1 clearly lit, 3 and more
-## blooms.
+## blooms. Painted only when that changes (or the pointer comes or goes).
 func show_as(shade: float, color: Color, brightness: float) -> void:
+	if _painted and shade == _shade and color == _color and brightness == glow:
+		return
+	_painted = true
+	_shade = shade
+	_color = color
 	glow = brightness
 	var plain: Color = BLACK.lerp(Color(0.16, 0.16, 0.2), shade) if black else WHITE * shade
 	plain.a = 1.0
@@ -54,3 +75,18 @@ func show_as(shade: float, color: Color, brightness: float) -> void:
 		GearLook.light(_material, color.lerp(Color.WHITE, 0.6), HOVER)
 	else:
 		GearLook.light(_material, color, glow)
+
+
+func _held_changed() -> void:
+	set_process(true)
+
+
+func _hover_changed() -> void:
+	if _painted:
+		_painted = false
+		show_as(_shade, _color, glow)
+
+
+## How far it tips: down while held.
+func _tip() -> float:
+	return DIP if held else 0.0

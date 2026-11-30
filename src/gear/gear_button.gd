@@ -41,12 +41,26 @@ func _init(part_id: String, size: Vector3, text: String = "", text_height: float
 	light(Color.BLACK, 0.0)
 
 
+func _ready() -> void:
+	# Entering the tree switched it on (`src/CLAUDE.md`): it sleeps while
+	# still.
+	set_process(_busy())
+
+
+## Moves only while its cap goes down or comes up, or a flash fades: still,
+## it sleeps (iteration 17, package F: a stage of twelve instruments had some
+## four hundred buttons setting where their caps were every frame, which
+## told the renderer, and the lamps' shadows, that they had moved). What
+## moves it wakes it: being held or let go of, a flash.
 func _process(delta: float) -> void:
-	var down: float = _height / 2.0 - (TRAVEL if held else 0.0)
-	_cap.position.y = move_toward(_cap.position.y, down, SPEED * delta)
+	var down: float = _rest()
+	if not _at_rest():
+		_cap.position.y = move_toward(_cap.position.y, down, SPEED * delta)
 	if _flash > 0.0:
 		_flash = maxf(_flash - FLASH_FADE * delta, 0.0)
 		_show()
+	if not _busy():
+		set_process(false)
 
 
 ## Print something else on it (a switch saying where it stands).
@@ -78,6 +92,7 @@ func color() -> Color:
 func flash(amount: float = 1.0) -> void:
 	_flash = maxf(_flash, amount)
 	_show()
+	set_process(true)
 
 
 ## Its lettering on one line, for the line under the hint; a sign alone
@@ -92,6 +107,27 @@ func says() -> String:
 
 func _hover_changed() -> void:
 	_show()
+
+
+func _held_changed() -> void:
+	set_process(true)
+
+
+## Whether it has anything to do this frame: its cap is not where it rests,
+## or a flash is fading. (A button that blinks by itself says so too.)
+func _busy() -> bool:
+	return not _at_rest() or _flash > 0.0
+
+
+## Where its cap rests now: up, or down while held.
+func _rest() -> float:
+	return _height / 2.0 - (TRAVEL if held else 0.0)
+
+
+## Whether its cap is where it rests (to within what a position holds: it
+## is kept in single precision, the sums here in double).
+func _at_rest() -> bool:
+	return absf(_cap.position.y - _rest()) < STILL
 
 
 func _show() -> void:

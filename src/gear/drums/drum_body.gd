@@ -409,6 +409,8 @@ func _build_screen(face: Control) -> void:
 	support.position = Vector3(SCREEN_X, rise / 2.0, SCREEN_Z - run / 2.0)
 	deck.add_child(support)
 	var screen: GearScreen = GearScreen.new(SCREEN_SIZE, SCREEN_PIXELS, face)
+	# Drawn only when what it shows changes (`DrumScreen._state`).
+	screen.on_demand = true
 	screen.position = Vector3(SCREEN_X, 0.0, SCREEN_Z)
 	screen.rotation.x = SCREEN_TILT
 	screen.translate_object_local(Vector3(0.0, GearScreen.THICKNESS + 0.001, 0.0))
