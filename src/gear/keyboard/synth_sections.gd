@@ -13,9 +13,14 @@ extends RefCounted
 ## the panel's last page (the mix: the pan, the duck, the swing, the offset,
 ## the mute, which a sound leaves to the song); one the engine adds and
 ## nobody placed goes there too.
+##
+## Iteration 16, package A: the filter's type and slope joined the filter
+## (its type also a row of buttons over its curve), DRIVE is a section of
+## its own beside it, and the track's volume went into EFFECTS, OUT (the
+## second row had no room left for a section more).
 
 ## What a picture of a section shows (`SynthPictures`).
-enum Picture { NONE, WAVE, MIX, TABLE, CURVE, ENVELOPE, LFO, METER }
+enum Picture { NONE, WAVE, MIX, TABLE, CURVE, ENVELOPE, LFO, METER, DRIVE }
 
 ## The sections: id, title, its knobs (in order: along the rows of its
 ## grid), its picture, and the knob its picture steps when clicked (or "").
@@ -51,7 +56,14 @@ const SECTIONS: Array[Array] = [
 		Picture.TABLE,
 		"wave_table",
 	],
-	["filter", "FILTER", ["cutoff", "resonance", "filter_env", "filter_key"], Picture.CURVE, ""],
+	[
+		"filter",
+		"FILTER",
+		["cutoff", "resonance", "filter_type", "filter_env", "filter_key", "filter_slope"],
+		Picture.CURVE,
+		""
+	],
+	["drive", "DRIVE", ["drive", "drive_shape", "drive_place"], Picture.DRIVE, ""],
 	[
 		"filter_env",
 		"FILTER ENVELOPE",
@@ -87,22 +99,39 @@ const SECTIONS: Array[Array] = [
 		Picture.LFO,
 		"wave_lfo_shape"
 	],
-	["fx", "EFFECTS", ["spread", "chorus", "chorus_rate", "echo", "reverb"], Picture.NONE, ""],
-	["out", "OUT", ["level"], Picture.METER, ""],
+	[
+		"fx",
+		"EFFECTS, OUT",
+		["spread", "chorus", "chorus_rate", "echo", "reverb", "level"],
+		Picture.METER,
+		""
+	],
 ]
 ## The panel's pages, by the sections each holds (eight knobs at most), and
 ## after them the mix. The filter first, the knobs a synthesizer's player
 ## reaches for most (its cutoff under the first knob).
 const PANEL_PAGES: Array[Array] = [
-	["filter", "filter_env"],
+	["filter"],
+	["filter_env", "drive"],
 	["amp"],
 	["osc1", "osc2"],
 	["colour"],
 	["wave"],
 	["wave_env", "wave_lfo"],
 	["lfo"],
-	["fx", "out"],
+	["fx"],
 ]
+## A section whose picture has a row of buttons along its top, one for each
+## value of a stepped knob, by the section's id: the knob, and how many
+## values it has (the engine's choices; a test holds them to it).
+const CHOOSERS: Dictionary[String, Array] = {
+	"filter": ["filter_type", 5],
+	"drive": ["drive_shape", 3],
+}
+## The vowel filter's value of `filter_type`, and the vowels its cutoff's
+## knob goes through, evenly along its travel (`voice_filter.rs`).
+const VOWEL_FILTER: int = 4
+const VOWELS: Array[String] = ["A", "E", "I", "O", "U"]
 const MIX_TITLE: String = "MIX"
 ## Each section's colour, on the SHAPE page and on the panel's knobs.
 const TINTS: Dictionary[String, Color] = {
@@ -111,13 +140,13 @@ const TINTS: Dictionary[String, Color] = {
 	"colour": Color(0.78, 0.62, 1.0),
 	"wave": Color(0.35, 1.0, 0.85),
 	"filter": Color(1.0, 0.62, 0.3),
+	"drive": Color(1.0, 0.4, 0.36),
 	"filter_env": Color(1.0, 0.82, 0.38),
 	"amp": Color(0.58, 1.0, 0.5),
 	"wave_env": Color(0.42, 0.95, 0.68),
 	"lfo": Color(1.0, 0.52, 0.76),
 	"wave_lfo": Color(0.95, 0.58, 0.95),
 	"fx": Color(0.58, 0.78, 1.0),
-	"out": Color(0.92, 0.92, 0.96),
 }
 ## What each knob is called here: plain words, for whoever has used a synth
 ## (the engine's own labels are shorter: "F attack", "Vel>Amp").
@@ -148,6 +177,11 @@ const LABELS: Dictionary[String, String] = {
 	"resonance": "RESONANCE",
 	"filter_env": "ENVELOPE",
 	"filter_key": "KEY TRACK",
+	"filter_type": "TYPE",
+	"filter_slope": "SLOPE",
+	"drive": "DRIVE",
+	"drive_shape": "SHAPE",
+	"drive_place": "WHERE",
 	"filter_attack": "ATTACK",
 	"filter_decay": "DECAY",
 	"filter_sustain": "SUSTAIN",
@@ -206,6 +240,34 @@ static func tint_of(group: String) -> Color:
 ## What a knob is called on the SHAPE page and the panel.
 static func label_of(param: String, fallback: String = "") -> String:
 	return LABELS.get(param, fallback if not fallback.is_empty() else param.to_upper())
+
+
+## The vowel the vowel filter says at a travel of the cutoff's knob (0 to
+## 1): a letter at a vowel, two around halfway between two ("A E").
+static func vowel_of(travel: float) -> String:
+	var along: float = clampf(travel, 0.0, 1.0) * (VOWELS.size() - 1)
+	var near: int = roundi(along)
+	if absf(along - near) < 0.2:
+		return VOWELS[near]
+	var low: int = floori(along)
+	return "%s %s" % [VOWELS[low], VOWELS[mini(low + 1, VOWELS.size() - 1)]]
+
+
+## What a knob is called and what it says, as the SHAPE page shows it: on
+## the vowel filter (`vowel`) the cutoff is the VOWEL and says which, and
+## the slope says it has none.
+static func words_of(dial: ParamDial, vowel: bool) -> Array[String]:
+	if vowel and dial.name == "cutoff":
+		return ["VOWEL", vowel_of(dial.position())]
+	if vowel and dial.name == "filter_slope":
+		return [dial.label, "NONE"]
+	return [dial.label, dial.text()]
+
+
+## What a value of a chooser's knob is called on its button: the first word
+## of the engine's name for it ("low pass" is LOW).
+static func choice_word(info: Dictionary, value: int) -> String:
+	return Param.choice(info, value).get_slice(" ", 0).to_upper()
 
 
 ## Whether a track's knobs are a synth's: every knob of the sections there.

@@ -944,6 +944,48 @@ impl GrooveboxStream {
             .and_then(|table| groovebox_core::wavetable::bank().tables().get(table))
             .map_or(0, |table| table.frames() as i32)
     }
+
+    /// How loud a synth track's filter, set by these knobs (`filter_type`,
+    /// `filter_slope`, `cutoff`, `resonance`), lets each frequency of `hertz`
+    /// through, in dB, as the voices' filters are worked out (at 48 kHz, the
+    /// formants of the vowel filter where a voice's are). Worked out on the
+    /// calling thread; it reads nothing of the stream, so a screen may ask
+    /// as often as it draws.
+    #[func]
+    fn filter_curve(
+        &self,
+        filter_type: f32,
+        slope: f32,
+        cutoff: f32,
+        resonance: f32,
+        hertz: PackedFloat32Array,
+    ) -> PackedFloat32Array {
+        groovebox_core::voice_filter::response(
+            filter_type,
+            slope,
+            cutoff,
+            resonance,
+            48_000.0,
+            hertz.as_slice(),
+        )
+        .into_iter()
+        .collect()
+    }
+
+    /// The curve a synth track's drive bends a voice by, at `drive` and
+    /// `shape` (`drive_shape`): what comes out for `points` inputs (2 to
+    /// 1024) evenly from -1 to 1, the level brought back as the engine
+    /// brings it back. A drive of 0 is the straight line.
+    #[func]
+    fn drive_curve(&self, drive: f32, shape: f32, points: i32) -> PackedFloat32Array {
+        let points = points.clamp(2, 1024);
+        (0..points)
+            .map(|point| {
+                let input = -1.0 + 2.0 * point as f32 / (points - 1) as f32;
+                groovebox_core::drive::curve(drive, shape, input)
+            })
+            .collect()
+    }
 }
 
 /// Notes from the parallel arrays `set_step_notes` takes (pitches,

@@ -16,12 +16,20 @@
 //! copies spread across the stereo field (unison). A voice spread like that
 //! is filtered on each side. A track whose oscillators are both plain
 //! shapes goes the way it always went, and sounds exactly as it did.
+//!
+//! Since iteration 16 (package A) the filter can be of another kind (a high
+//! pass, a band pass, a notch, at 12 or 24 dB, or a vowel: see
+//! `voice_filter.rs`), and each voice can be driven into a curve before its
+//! filter or after it (`drive.rs`). At the low pass of 12 dB and no drive, a
+//! voice goes exactly the way it went before.
 
 use std::f32::consts::TAU;
 
+use crate::drive::{Drive, DriveConfig, Gains};
 use crate::drums::SILENCE;
-use crate::filter::{Noise, Svf, SvfCoefs, decay_per_sample, flush, glide, pan_gains};
+use crate::filter::{Noise, decay_per_sample, flush, glide, pan_gains};
 use crate::params::{LFO_SYNC_STEPS, MAX_UNISON, SynthParam, WAVETABLE_SHAPE, mix};
+use crate::voice_filter::{Kind as FilterKind, Memory, Mode, Tuning};
 use crate::wavetable::{Bank, LEVELS, Table, level_for};
 
 /// How many notes one track can sound at once. One more steals a voice.
@@ -74,6 +82,8 @@ const KEY_CENTRE: f32 = 60.0;
 const GLIDE_TIME_CONSTANTS: f32 = 3.0;
 /// A slide closer than this to its note, in octaves, has arrived.
 const GLIDE_DONE_OCTAVES: f32 = 1.0e-4;
+/// How quickly a turned drive knob is followed.
+const DRIVE_GLIDE_SECONDS: f32 = 0.01;
 
 const SINE: u8 = 0;
 const TRIANGLE: u8 = 1;
@@ -273,6 +283,12 @@ struct Config {
     resonance: f32,
     filter_env: f32,
     filter_key: f32,
+    /// What kind of filter (the low pass of 12 dB is the classic one).
+    filter_mode: Mode,
+    drive: DriveConfig,
+    /// The low pass of 12 dB and no drive: the synth as it was before
+    /// iteration 16, which its voices play by a path of its own.
+    classic: bool,
     filter: EnvShape,
     amp: EnvShape,
     lfo_shape: u8,
@@ -394,6 +410,12 @@ impl Config {
         let semitones = get(SynthParam::Osc2Semi) + get(SynthParam::Osc2Detune) / 100.0;
         let chorus_rate = get(SynthParam::ChorusRate);
         let glide = get(SynthParam::Glide) / GLIDE_TIME_CONSTANTS;
+        let filter_mode = Mode::new(get(SynthParam::FilterType), get(SynthParam::FilterSlope));
+        let drive = DriveConfig::new(
+            get(SynthParam::Drive),
+            get(SynthParam::DriveShape),
+            get(SynthParam::DrivePlace),
+        );
         Self {
             vel_amp: params[mix::VEL_AMP],
             vel_tone: get(SynthParam::VelTone),
@@ -424,6 +446,9 @@ impl Config {
             resonance: get(SynthParam::Resonance),
             filter_env: get(SynthParam::FilterEnv),
             filter_key: get(SynthParam::FilterKey),
+            filter_mode,
+            drive,
+            classic: filter_mode == Mode::CLASSIC && !drive.on,
             filter: EnvShape::new(
                 get(SynthParam::FilterAttack),
                 get(SynthParam::FilterDecay),
@@ -481,7 +506,7 @@ struct WaveVoice {
     fresh: bool,
     env: Envelope,
     /// The right side's filter, while the voice differs from side to side.
-    filter: Svf,
+    filter: Memory,
     stereo: bool,
 }
 
@@ -495,7 +520,7 @@ impl WaveVoice {
             aim: 0.0,
             fresh: true,
             env: Envelope::IDLE,
-            filter: Svf::default(),
+            filter: Memory::default(),
             stereo: false,
         }
     }
@@ -542,8 +567,8 @@ struct Voice {
     pan: [f32; 2],
     amp: Envelope,
     filter_env: Envelope,
-    filter: Svf,
-    coefs: SvfCoefs,
+    filter: Memory,
+    tuning: Tuning,
     wave: WaveVoice,
 }
 
@@ -569,8 +594,8 @@ impl Voice {
             pan: [1.0; 2],
             amp: Envelope::IDLE,
             filter_env: Envelope::IDLE,
-            filter: Svf::default(),
-            coefs: SvfCoefs::default(),
+            filter: Memory::default(),
+            tuning: Tuning::default(),
             wave: WaveVoice::silent(),
         }
     }
@@ -614,12 +639,28 @@ impl Voice {
         } else {
             [1.0; 2]
         };
-        let octaves = config.filter_env * self.filter_env.level
-            + config.lfo_filter * slow.lfo
-            + config.filter_key * (f32::from(self.pitch) - KEY_CENTRE) / 12.0
-            + config.vel_tone * (self.touch - 1.0) * VELOCITY_OCTAVES;
-        let cutoff = slow.cutoff * octaves.exp2();
-        self.coefs = SvfCoefs::new(cutoff, config.resonance, sample_rate);
+        let mode = config.filter_mode;
+        if mode.kind == FilterKind::Vowel {
+            // The vowel moves as a cutoff would but for the key, which
+            // moves the formants themselves with the note instead.
+            let octaves = config.filter_env * self.filter_env.level
+                + config.lfo_filter * slow.lfo
+                + config.vel_tone * (self.touch - 1.0) * VELOCITY_OCTAVES;
+            let by = (config.filter_key * (f32::from(self.pitch) - KEY_CENTRE) / 12.0).exp2();
+            let cutoff = slow.cutoff * octaves.exp2();
+            self.tuning = Tuning::new(mode, cutoff, config.resonance, sample_rate, by);
+        } else {
+            let octaves = config.filter_env * self.filter_env.level
+                + config.lfo_filter * slow.lfo
+                + config.filter_key * (f32::from(self.pitch) - KEY_CENTRE) / 12.0
+                + config.vel_tone * (self.touch - 1.0) * VELOCITY_OCTAVES;
+            let cutoff = slow.cutoff * octaves.exp2();
+            self.tuning = if mode.steep {
+                Tuning::new(mode, cutoff, config.resonance, sample_rate, 1.0)
+            } else {
+                Tuning::one(cutoff, config.resonance, sample_rate)
+            };
+        }
         if config.wave.on {
             self.aim_wave(&config.wave, slow);
         }
@@ -649,7 +690,34 @@ impl Voice {
         ];
     }
 
+    /// One sample of the voice with the classic filter (the low pass of
+    /// 12 dB) and no drive: as it always was.
     fn tick(&mut self, config: &Config, noise: f32) -> f32 {
+        let raw = self.source(config, noise);
+        let filtered = self.filter.low(raw, &self.tuning);
+        let amp = self.envelopes(config);
+        filtered * amp * self.gain
+    }
+
+    /// One sample of the voice through any filter, and its drive.
+    fn tick_shaped(
+        &mut self,
+        config: &Config,
+        noise: f32,
+        gains: Gains,
+        drives: &mut [Drive; 2],
+    ) -> f32 {
+        let raw = self.source(config, noise);
+        let filtered =
+            Self::side(&mut self.filter, &mut drives[0], &self.tuning, raw, config, gains);
+        let amp = self.envelopes(config);
+        filtered * amp * self.gain
+    }
+
+    /// One sample of what goes into the filter: the two oscillators, the
+    /// noise and the tine.
+    #[inline(always)]
+    fn source(&mut self, config: &Config, noise: f32) -> f32 {
         self.phases[1] = wrap(self.phases[1] + self.steps[1]);
         let second = oscillator(config.shapes[1], self.phases[1], self.steps[1]);
 
@@ -670,9 +738,7 @@ impl Voice {
         if config.tine > 0.0 && self.tine_level > 0.0 && self.tine_step > 0.0 {
             raw += self.ring_tine(config, brightness);
         }
-        let filtered = self.filter.tick(raw, &self.coefs).low;
-        let amp = self.envelopes(config);
-        filtered * amp * self.gain
+        raw
     }
 
     /// One sample of the tine, which then fades a little.
@@ -707,7 +773,62 @@ impl Voice {
     /// One sample of a voice that reads the wavetable with either
     /// oscillator, left and right: the same as `tick` but for where the
     /// oscillators come from, and two filters when the voice is spread.
+    /// The classic filter and no drive, as it always was.
     fn tick_wave(&mut self, config: &Config, table: &Table, noise: f32) -> [f32; 2] {
+        let inputs = self.wave_sources(config, table, noise);
+        if config.wave.stereo != self.wave.stereo {
+            // The right side starts from where the left one is.
+            self.wave.stereo = config.wave.stereo;
+            self.wave.filter = self.filter;
+        }
+        let left = self.filter.low(inputs[0], &self.tuning);
+        let right = if config.wave.stereo {
+            self.wave.filter.low(inputs[1], &self.tuning)
+        } else {
+            left
+        };
+        let amp = self.envelopes(config);
+        [left * amp * self.gain, right * amp * self.gain]
+    }
+
+    /// The same through any filter, and its drive.
+    fn tick_wave_shaped(
+        &mut self,
+        config: &Config,
+        table: &Table,
+        noise: f32,
+        gains: Gains,
+        drives: &mut [Drive; 2],
+    ) -> [f32; 2] {
+        let inputs = self.wave_sources(config, table, noise);
+        let stereo = config.wave.stereo;
+        if stereo != self.wave.stereo {
+            self.wave.stereo = stereo;
+            self.wave.filter = self.filter;
+            drives[1] = drives[0];
+        }
+        let [left_drive, right_drive] = drives;
+        let left = Self::side(&mut self.filter, left_drive, &self.tuning, inputs[0], config, gains);
+        let right = if stereo {
+            Self::side(
+                &mut self.wave.filter,
+                right_drive,
+                &self.tuning,
+                inputs[1],
+                config,
+                gains,
+            )
+        } else {
+            left
+        };
+        let amp = self.envelopes(config);
+        [left * amp * self.gain, right * amp * self.gain]
+    }
+
+    /// One sample of what goes into a wavetable voice's filters, left and
+    /// right.
+    #[inline(always)]
+    fn wave_sources(&mut self, config: &Config, table: &Table, noise: f32) -> [f32; 2] {
         let wave = &config.wave;
         let position = self.wave.position;
         self.wave.position += self.wave.position_step;
@@ -752,25 +873,31 @@ impl Voice {
         if config.tine > 0.0 && self.tine_level > 0.0 && self.tine_step > 0.0 {
             shared += self.ring_tine(config, brightness);
         }
-        if wave.stereo != self.wave.stereo {
-            // The right side starts from where the left one is.
-            self.wave.stereo = wave.stereo;
-            self.wave.filter = self.filter;
+        [
+            first[0] * config.levels[0] + shared,
+            first[1] * config.levels[0] + shared,
+        ]
+    }
+
+    /// One side of a voice through its drive and its filter.
+    fn side(
+        filter: &mut Memory,
+        drive_memory: &mut Drive,
+        tuning: &Tuning,
+        input: f32,
+        config: &Config,
+        gains: Gains,
+    ) -> f32 {
+        let drive = &config.drive;
+        let mut sound = input;
+        if drive.on && drive.before {
+            sound = drive_memory.tick(sound, drive.shape, gains);
         }
-        let left = self
-            .filter
-            .tick(first[0] * config.levels[0] + shared, &self.coefs)
-            .low;
-        let right = if wave.stereo {
-            self.wave
-                .filter
-                .tick(first[1] * config.levels[0] + shared, &self.coefs)
-                .low
-        } else {
-            left
-        };
-        let amp = self.envelopes(config);
-        [left * amp * self.gain, right * amp * self.gain]
+        sound = filter.tick(sound, config.filter_mode, tuning);
+        if drive.on && !drive.before {
+            sound = drive_memory.tick(sound, drive.shape, gains);
+        }
+        sound
     }
 }
 
@@ -807,6 +934,14 @@ pub struct Synth {
     /// Where in its table the newest voice is reading, for a screen to
     /// draw; where a new note would start, while none sounds.
     shown: f32,
+    /// The drive's gains now, gliding to the knob's.
+    drive_gains: Gains,
+    drive_glide: f32,
+    /// Each voice's drive's memory, left and right (the right while the
+    /// voice differs from side to side): kept beside the voices rather than
+    /// in them, so that the voices' own sample loops stay as compact as
+    /// they were.
+    drives: [[Drive; 2]; VOICES],
 }
 
 impl Synth {
@@ -853,12 +988,26 @@ impl Synth {
             },
             wave_lfo_noise: Noise::new(seed ^ 0x2F6B_A31D),
             shown: config.wave.position,
+            drive_gains: Gains {
+                into: config.drive.gain,
+                out: config.drive.after,
+            },
+            drive_glide: 1.0 - (-1.0 / (DRIVE_GLIDE_SECONDS * sample_rate)).exp(),
+            drives: [[Drive::default(); 2]; VOICES],
         }
     }
 
     /// Takes the track's current parameter values. Called once per block.
     pub fn configure(&mut self, params: &[f32], samples_per_step: f64) {
+        let was_driven = self.config.drive.on;
         self.config = Config::new(params, self.sample_rate, samples_per_step);
+        if self.config.drive.on && !was_driven {
+            // Turned on from nothing: it starts where the knob is.
+            self.drive_gains = Gains {
+                into: self.config.drive.gain,
+                out: self.config.drive.after,
+            };
+        }
     }
 
     /// Starts a note. `velocity` is 1 to 127.
@@ -902,6 +1051,7 @@ impl Synth {
             voice.phases = [(index as f32 * PHASE_SPREAD).fract(); 2];
             voice.tine_phase = 0.0;
             voice.filter.reset();
+            self.drives[index] = [Drive::default(); 2];
             voice.amp = Envelope::IDLE;
             voice.filter_env = Envelope::IDLE;
             // The copies of a unison stack start apart from each other too.
@@ -1091,15 +1241,38 @@ impl Synth {
         self.advance_lfo();
 
         let noise = self.noise.tick();
+        if self.config.drive.on {
+            let gains = &mut self.drive_gains;
+            glide(&mut gains.into, self.config.drive.gain, self.drive_glide);
+            glide(&mut gains.out, self.config.drive.after, self.drive_glide);
+        }
+        let gains = self.drive_gains;
         let config = &self.config;
         let mut sum = [0.0_f32; 2];
-        if config.wave.on {
+        if config.wave.on && config.classic {
             let table = self.bank.table(config.wave.table);
             for voice in &mut self.voices {
                 if voice.active {
                     let sample = voice.tick_wave(config, table, noise);
                     sum[0] += sample[0] * voice.pan[0];
                     sum[1] += sample[1] * voice.pan[1];
+                }
+            }
+        } else if config.wave.on {
+            let table = self.bank.table(config.wave.table);
+            for (voice, drives) in self.voices.iter_mut().zip(&mut self.drives) {
+                if voice.active {
+                    let sample = voice.tick_wave_shaped(config, table, noise, gains, drives);
+                    sum[0] += sample[0] * voice.pan[0];
+                    sum[1] += sample[1] * voice.pan[1];
+                }
+            }
+        } else if !config.classic {
+            for (voice, drives) in self.voices.iter_mut().zip(&mut self.drives) {
+                if voice.active {
+                    let sample = voice.tick_shaped(config, noise, gains, drives);
+                    sum[0] += sample * voice.pan[0];
+                    sum[1] += sample * voice.pan[1];
                 }
             }
         } else {

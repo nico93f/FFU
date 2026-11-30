@@ -11,8 +11,10 @@ extends RefCounted
 ## knob before or after it. A click on an oscillator's or an LFO's picture
 ## gives it the next wave (Shift: the one before), on the wavetable's the
 ## next table; a drag on the filter's curve moves its cutoff (across) and
-## its resonance (up). The panel's eight knobs go to the section last
-## touched, so the small screen shows the same knobs.
+## its resonance (up). A button of the row over the filter's curve picks
+## its type, of the row over the drive's shape the shape (iteration 16,
+## package A: `choose:filter_type:4` is the vowel). The panel's eight knobs
+## go to the section last touched, so the small screen shows the same knobs.
 ##
 ## The sound's own box: SAVE AS MINE (`SoundSaver`), AS IT WAS (every knob
 ## back to the sound as it was taken), SOUNDS (the page of sounds).
@@ -95,6 +97,8 @@ func press(id: String, mouse: Vector2, at: Vector2, shift: bool, double: bool) -
 			)
 			var next: int = posmod(now + (-1 if shift else 1), count) + int(info["min"])
 			_keyboard.music.set_param(stepped, next, _keyboard.track)
+		ShapeLayout.CHOOSE_ID:
+			_choose(spot)
 		ShapeLayout.REVERT_ID:
 			_revert()
 		ShapeLayout.SAVE_ID:
@@ -176,20 +180,57 @@ func says(under: GearPart) -> String:
 	}
 	var words: String = buttons.get(id, "")
 	if spot.size() == 2 and spot[0] == ShapeLayout.PARAM_ID and _dials.has(spot[1]):
-		var turning: ParamDial = _dials[spot[1]]
 		var section: Array = SynthSections.section(SynthSections.section_of(spot[1]))
+		var named: Array[String] = _words(spot[1])
 		words = (
 			"%s %s: %s   DRAG UP OR DOWN, WHEEL, SHIFT FOR FINE, DOUBLE CLICK: BACK"
-			% [section[1], turning.label, turning.text()]
+			% [section[1], named[0], named[1]]
 		)
+		words = _explained(spot[1], words)
 	elif spot.size() == 2 and spot[0] == ShapeLayout.PICTURE_ID:
 		words = _picture_says(spot[1])
-	if words.is_empty() and not touched.is_empty() and _dials.has(touched):
+	elif spot.size() == 3 and spot[0] == ShapeLayout.CHOOSE_ID and _dials.has(spot[1]):
+		var info: Dictionary = _keyboard.music.param_info(spot[1], _keyboard.track)
+		var section_title: String = SynthSections.section(SynthSections.section_of(spot[1]))[1]
 		words = (
-			"%s: %s   UP DOWN TURN IT, LEFT RIGHT THE NEXT KNOB"
-			% [_dials[touched].label, _text(touched)]
+			"%s %s: %s   CLICK FOR THIS ONE (NOW %s)"
+			% [
+				section_title,
+				_dials[spot[1]].label,
+				Param.choice(info, int(spot[2])).to_upper(),
+				_text(spot[1]).to_upper()
+			]
 		)
+	if words.is_empty() and not touched.is_empty() and _dials.has(touched):
+		var named: Array[String] = _words(touched)
+		words = "%s: %s   UP DOWN TURN IT, LEFT RIGHT THE NEXT KNOB" % [named[0], named[1]]
 	return words if not words.is_empty() else "DRAG A KNOB UP OR DOWN, OR TURN THE WHEEL OVER IT"
+
+
+## Whether the filter is the vowel filter now.
+func vowel() -> bool:
+	var music: SongPlayer = _keyboard.music
+	return int(music.get_param("filter_type", _keyboard.track)) == SynthSections.VOWEL_FILTER
+
+
+## A knob's name and value as the page shows them (the cutoff is the VOWEL
+## on the vowel filter).
+func _words(param: String) -> Array[String]:
+	return SynthSections.words_of(_dials[param], vowel())
+
+
+## What a knob of the filter or the drive does, said after it where it is
+## not plain from its name.
+func _explained(param: String, words: String) -> String:
+	var more: Dictionary[String, String] = {
+		"cutoff": "   ACROSS THE VOWELS, A TO U" if vowel() else "",
+		"resonance": "   NARROWER FORMANTS" if vowel() else "",
+		"filter_key": "   THE FORMANTS MOVE WITH THE NOTE" if vowel() else "",
+		"filter_slope": "   THE VOWEL FILTER HAS NONE" if vowel() else "",
+		"drive": "   HOW HARD THE VOICE IS PUSHED INTO THE SHAPE",
+		"drive_place": "   BEFORE OR AFTER THE FILTER",
+	}
+	return words + more.get(param, "")
 
 
 # --- inside ---
@@ -197,6 +238,11 @@ func says(under: GearPart) -> String:
 
 ## What a section's picture does when pressed.
 func _picture_says(section: String) -> String:
+	if section == "filter" and vowel():
+		return (
+			"VOWEL %s, RESONANCE %s   DRAG: ACROSS THE VOWELS, UP NARROWER"
+			% [_words("cutoff")[1], _text("resonance")]
+		)
 	if section == "filter":
 		return (
 			"CUTOFF %s, RESONANCE %s   DRAG: ACROSS THE CUTOFF, UP THE RESONANCE"
@@ -209,6 +255,14 @@ func _picture_says(section: String) -> String:
 		"%s: %s   CLICK FOR THE NEXT, SHIFT CLICK THE ONE BEFORE"
 		% [_dials[stepped].label, _text(stepped)]
 	)
+
+
+## A chooser's button (`choose:NAME:VALUE`, split): its knob to that value.
+func _choose(spot: PackedStringArray) -> void:
+	if spot.size() < 3 or not _dials.has(spot[1]):
+		return
+	_touch(spot[1])
+	_keyboard.music.set_param(spot[1], int(spot[2]), _keyboard.track)
 
 
 func _touch(param: String) -> void:

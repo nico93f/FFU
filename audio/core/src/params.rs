@@ -560,6 +560,18 @@ pub const LFO_SYNCS: &[&str] = &[
     "off", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T",
     "1/32",
 ];
+/// The stepped values of [`SynthParam::FilterType`]: the low pass every
+/// synth track always had, a high pass, a band pass, a notch, and a formant
+/// filter that makes the voice say a vowel (see `voice_filter.rs`).
+pub const FILTER_TYPES: &[&str] = &["low pass", "high pass", "band pass", "notch", "vowel"];
+/// The value of [`SynthParam::FilterType`] that is the vowel filter.
+pub const VOWEL_FILTER: u8 = 4;
+/// The stepped values of [`SynthParam::FilterSlope`].
+pub const FILTER_SLOPES: &[&str] = &["12 dB", "24 dB"];
+/// The stepped values of [`SynthParam::DriveShape`] (see `drive.rs`).
+pub const DRIVE_SHAPES: &[&str] = &["soft", "hard", "fold"];
+/// The stepped values of [`SynthParam::DrivePlace`].
+pub const DRIVE_PLACES: &[&str] = &["before filter", "after filter"];
 /// Length of one LFO cycle in sixteenths for each of [`LFO_SYNCS`] after "off".
 pub const LFO_SYNC_STEPS: [f64; 11] = [
     64.0,
@@ -652,6 +664,26 @@ track_params! {
         // How much the cutoff follows the note: 1 keeps the tone the same
         // up and down the keyboard.
         FilterKey => ParamSpec::lin("filter_key", "Key", "filter", (0.0, 1.0, 0.0), ""),
+        // What kind of filter it is (`FILTER_TYPES`). The low pass at 12 dB
+        // is the synth as it always was. On the vowel filter the cutoff's
+        // knob goes through the vowels, A at its foot to U at its top,
+        // evenly along its travel (the envelope, the LFO and the velocity
+        // move it as they move a cutoff); the resonance makes the formants
+        // narrower; and the key tracking moves the formants with the note
+        // (at 0 they stay where a voice's are, whatever note is played).
+        FilterType => ParamSpec::choice("filter_type", "Type", "filter", FILTER_TYPES, 0),
+        // How steep the low, high and band pass and the notch are: 12 or
+        // 24 dB an octave. The vowel filter has no slope.
+        FilterSlope => ParamSpec::choice("filter_slope", "Slope", "filter", FILTER_SLOPES, 0),
+
+        // A voice driven into a curve that bends it (`DRIVE_SHAPES`), on its
+        // way into the filter or out of it: 0 leaves it alone; turned up, it
+        // is pushed harder into the curve, from all but clean to +30 dB
+        // into it, and brought back to about the level it went in at, so the
+        // knob changes how dirty it is more than how loud.
+        Drive => ParamSpec::lin("drive", "Drive", "drive", (0.0, 1.0, 0.0), ""),
+        DriveShape => ParamSpec::choice("drive_shape", "Shape", "drive", DRIVE_SHAPES, 0),
+        DrivePlace => ParamSpec::choice("drive_place", "Place", "drive", DRIVE_PLACES, 1),
 
         Attack => ParamSpec::exp("attack", "Attack", "amp", (0.001, 5.0, 0.003), "s"),
         Decay => ParamSpec::exp("decay", "Decay", "amp", (0.005, 10.0, 0.5), "s"),

@@ -1844,6 +1844,24 @@ func wave_frames(table: int) -> int:
 	return _stream.wave_frames(table)
 
 
+## How loud a synth track's filter, set by these knobs (`filter_type`,
+## `filter_slope`, `cutoff`, `resonance`), lets each frequency of `hertz`
+## through, in dB, as the engine works out its voices' filters (the vowel
+## filter's formants where a voice's are): for a picture. Anything may ask,
+## as often as it draws (iteration 16, package A).
+func filter_curve(
+	type: float, slope: float, cutoff: float, resonance: float, hertz: PackedFloat32Array
+) -> PackedFloat32Array:
+	return _stream.filter_curve(type, slope, cutoff, resonance, hertz)
+
+
+## The curve a synth track's drive bends a voice by, at `drive` and its
+## `drive_shape`: what comes out for `points` inputs evenly from -1 to 1, the
+## level brought back as the engine brings it back; the straight line at 0.
+func drive_curve(drive: float, shape: float, points: int) -> PackedFloat32Array:
+	return _stream.drive_curve(drive, shape, points)
+
+
 ## Keep a track's sound as a patch under a name: every parameter of the sound,
 ## but not its place in the mix. It is written to the player's own patches
 ## unless a path is given; `group` is the sort of sound it is (the family it

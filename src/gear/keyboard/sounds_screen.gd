@@ -363,9 +363,7 @@ func _sound_block(
 		Gear.text(on, caption, captions[index], TINY, Gear.INK, HORIZONTAL_ALIGNMENT_LEFT)
 	var shape: int = int(values.get("osc1_shape", SynthPictures.SAW))
 	SynthPictures.wave(on, boxes[0], shape, 1.0, tint, 2.0, _frame_of(values))
-	var cutoff: float = values.get("cutoff", 18000.0)
-	var resonance: float = values.get("resonance", 0.0)
-	SynthPictures.curve(on, boxes[1], cutoff, resonance, values.get("filter_env", 0.0), tint)
+	SynthPictures.curve(on, boxes[1], _keyboard.music, values, tint)
 	var travels: Array[float] = SynthPictures.amp_travels(values)
 	SynthPictures.envelope(on, boxes[2], travels, values.get("sustain", 0.8), tint)
 
