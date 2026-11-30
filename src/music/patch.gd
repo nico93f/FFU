@@ -42,13 +42,15 @@ const GROUPS: PackedStringArray = [
 	"ride",
 	"crash",
 ]
-## The synth's knobs a sound saved before iteration 16 (packages A and B)
+## The synth's knobs a sound saved before iteration 16 (packages A, B and C)
 ## could not have, at the engine's defaults: a synth patch file without one
 ## of them plays it so (a low pass of 12 dB, no drive; no delay or hold on
 ## an envelope, a free LFO 1 at no phase, no accent, no route in the
-## matrix), rather than keep what the track had (a vowel, a drive, a route)
-## when it is taken. `test_filters_and_drive` and `test_modulation` hold them
-## to the engine's own.
+## matrix; OSC 1 at the note, no stack on OSC 2, no sub, the track's table,
+## no key tracking or snap of the position), rather than keep what the
+## track had (a vowel, a drive, a route, a sub) when it is taken.
+## `test_filters_and_drive`, `test_modulation` and `test_oscillators` hold
+## them to the engine's own.
 const ADDED_LATER: Dictionary[String, float] = {
 	"filter_type": 0.0,
 	"filter_slope": 0.0,
@@ -93,6 +95,17 @@ const ADDED_LATER: Dictionary[String, float] = {
 	"mod4_source": 0.0,
 	"mod4_target": 2.0,
 	"mod4_amount": 0.0,
+	"osc1_semi": 0.0,
+	"osc1_detune": 0.0,
+	"osc2_unison": 1.0,
+	"osc2_unison_detune": 20.0,
+	"osc2_unison_width": 0.6,
+	"osc2_table": 0.0,
+	"sub_level": 0.0,
+	"sub_octave": 0.0,
+	"sub_shape": 0.0,
+	"wave_key": 0.0,
+	"wave_snap": 0.0,
 }
 ## How rare a sound is, commonest first (`"rarity"` in a patch or kit file):
 ## within a group the common ones come first, and a synthesizer's SOUNDS

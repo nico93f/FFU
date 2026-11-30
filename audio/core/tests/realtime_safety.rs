@@ -433,6 +433,77 @@ fn the_modulation_does_not_allocate() {
 }
 
 #[test]
+fn the_oscillators_do_not_allocate() {
+    // Iteration 16, package C: every synth track with stacks of copies on
+    // either oscillator, the sub, the first's own pitch, the second's own
+    // table, the position snapped and following the key, and routes to the
+    // three new targets; every one of them turned every block, the rich way
+    // turned on and off under chords held and played over each other.
+    let controls = Arc::new(Controls::new());
+    controls.set_global(GlobalParam::Length, MAX_STEPS as f32);
+    let synths: Vec<usize> = (0..TRACKS)
+        .filter(|track| TRACK_TABLE[*track].kind.is_synth())
+        .collect();
+    let set = |track: usize, name: &str, value: f32| {
+        assert!(controls.set_track_param_named(track, name, value), "{name}");
+    };
+    for (index, &track) in synths.iter().enumerate() {
+        for step in (0..MAX_STEPS).step_by(2) {
+            let chord = [33, 45, 57, 64, 76, 96].map(|pitch| Note::new(pitch, 60 + pitch, 3));
+            controls.set_step_notes(track, step, &chord);
+        }
+        if index % 2 == 0 {
+            set(track, "osc1_shape", 4.0);
+            set(track, "osc2_shape", 4.0);
+        }
+        set(track, "osc2_level", 0.5);
+        set(track, "fm", 0.5);
+        set(track, "wave_key", -0.5);
+        set(track, "lfo2_shape", 1.0);
+        set(track, "mod1_source", 2.0);
+        set(track, "mod1_target", 10.0);
+        set(track, "mod1_amount", 0.5);
+        set(track, "mod2_source", 3.0);
+        set(track, "mod2_target", 9.0);
+        set(track, "mod2_amount", 0.5);
+        set(track, "mod3_source", 7.0);
+        set(track, "mod3_target", 8.0);
+        set(track, "mod3_amount", 0.1);
+    }
+    controls.set_playing(true);
+    let mut engine = Engine::new(48_000.0, Arc::clone(&controls));
+    let mut out = vec![[0.0; 2]; 512];
+
+    let before = ALLOCATIONS.with(Cell::get);
+    for block in 0..400_usize {
+        engine.render(&mut out);
+        for &track in &synths {
+            set(track, "wave_unison", (1 + block % 8) as f32);
+            set(track, "osc2_unison", (1 + block / 3 % 8) as f32);
+            set(track, "wave_detune", (block % 100) as f32);
+            set(track, "osc2_unison_width", (block % 11) as f32 / 10.0);
+            set(track, "osc2_table", (block / 5 % 15) as f32);
+            set(track, "sub_level", (block / 4 % 3) as f32 / 2.0);
+            set(track, "sub_octave", (block / 6 % 2) as f32);
+            set(track, "sub_shape", (block / 7 % 2) as f32);
+            set(track, "wave_snap", (block / 9 % 2) as f32);
+            set(track, "osc1_semi", (block % 13) as f32 - 6.0);
+            set(track, "osc1_detune", (block % 50) as f32 - 25.0);
+            set(track, "wave_position", (block % 17) as f32 / 16.0);
+        }
+        controls.note_on(
+            synths[block % 3],
+            30 + (block % 90) as u8,
+            50 + (block % 77) as u8,
+        );
+        let _ = controls.snapshot();
+    }
+    let after = ALLOCATIONS.with(Cell::get);
+    assert_eq!(after - before, 0, "render allocated");
+    assert!(out.iter().flatten().all(|sample| sample.is_finite()));
+}
+
+#[test]
 fn the_wavetable_does_not_allocate() {
     // Every synth track on the wavetable the whole time, both oscillators,
     // a full unison stack, every table in turn and the position moving.

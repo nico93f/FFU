@@ -70,6 +70,18 @@ pub fn level_for(step: f32) -> usize {
     MAX_HARMONICS.trailing_zeros() as usize - below
 }
 
+/// The frame of a table of `frames` nearest a position (0 to 1), and that
+/// frame's own position: where a position snapped to the frames reads
+/// (iteration 16, package C).
+pub fn snapped(position: f32, frames: usize) -> (usize, f32) {
+    let last = frames.max(1) - 1;
+    if last == 0 {
+        return (0, 0.0);
+    }
+    let frame = ((position.clamp(0.0, 1.0) * last as f32).round() as usize).min(last);
+    (frame, frame as f32 / last as f32)
+}
+
 /// One table: its frames at every level.
 pub struct Table {
     name: &'static str,

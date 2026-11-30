@@ -58,18 +58,35 @@ const ROUTED: Array[String] = [
 ]
 ## The knobs a section's picture follows besides its own.
 const FOLLOWS: Dictionary[String, Array] = {
-	"osc1": ["wave_table", "wave_position"],
-	"osc2": ["wave_table", "wave_position"],
+	"osc1": ["wave_table", "wave_position", "wave_snap"],
+	"osc2": ["wave_table", "wave_position", "wave_snap"],
+	"sub":
+	[
+		"osc1_shape",
+		"osc1_level",
+		"osc1_semi",
+		"osc1_detune",
+		"wave_table",
+		"wave_position",
+		"wave_snap"
+	],
 	"colour":
 	[
 		"osc1_shape",
 		"osc1_level",
+		"osc1_semi",
+		"osc1_detune",
 		"osc2_shape",
 		"osc2_level",
 		"osc2_semi",
 		"osc2_detune",
+		"osc2_table",
+		"sub_level",
+		"sub_octave",
+		"sub_shape",
 		"wave_table",
-		"wave_position"
+		"wave_position",
+		"wave_snap"
 	],
 	"wave": ["osc1_shape", "osc2_shape"],
 	"wave_env": ["osc1_shape", "osc2_shape"],
@@ -295,24 +312,55 @@ func _draw_picture(on: CanvasItem, id: String, kind: int, rect: Rect2, tint: Col
 		Gear.outline(on, rect.grow(2.0), Color(tint, 0.7), 4, 1)
 	match kind:
 		SynthSections.Picture.WAVE:
-			var osc: String = "osc1" if id == "osc1" else "osc2"
+			var number: int = 1 if id == "osc1" else 2
+			var osc: String = "osc%d" % number
 			var shape: int = int(values[osc + "_shape"])
-			var cycles: float = 2.0
-			if id != "osc1":
-				var semitones: float = values["osc2_semi"] + values["osc2_detune"] / 100.0
-				cycles = 2.0 * pow(2.0, semitones / 12.0)
 			var level: float = maxf(values[osc + "_level"], 0.15)
-			var spread: float = clampf(cycles, 0.25, 16.0)
-			SynthPictures.wave(on, rect, shape, level, tint, spread, _front())
-			_caption(on, rect, Param.choice(_info(osc + "_shape"), shape).to_upper(), tint)
+			var spread: float = clampf(_cycles(number), 0.25, 16.0)
+			SynthPictures.wave(on, rect, shape, level, tint, spread, _frame_of(number))
+			var named: String = Param.choice(_info(osc + "_shape"), shape).to_upper()
+			if shape == TABLE:
+				named = Param.choice(_info("wave_table"), _table_of(number)).to_upper()
+			var copies: int = int(values["wave_unison" if number == 1 else "osc2_unison"])
+			if copies > 1:
+				named += "   UNISON %d" % copies
+			_caption(on, rect, named, tint)
+		SynthSections.Picture.SUB:
+			# OSC 1 faint behind, the sub under it as many cycles fewer.
+			var first: int = int(values["osc1_shape"])
+			var behind: float = clampf(_cycles(1), 0.25, 16.0)
+			SynthPictures.wave(on, rect, first, 0.45, Color(tint, 0.55), behind, _frame_of(1))
+			var level: float = values["sub_level"]
+			var down: int = int(values["sub_octave"]) + 1
+			var sub_wave: int = SynthPictures.SQUARE if values["sub_shape"] >= 0.5 else 0
+			var cycles: float = 2.0 / pow(2.0, down)
+			if level > 0.0:
+				SynthPictures.trace(on, rect, sub_wave, maxf(level, 0.15), tint, cycles)
+			var words: String = "OFF"
+			if level > 0.0:
+				words = (
+					"%s, %d %s DOWN"
+					% [
+						"SQUARE" if sub_wave == SynthPictures.SQUARE else "SINE",
+						down,
+						"OCTAVE" if down == 1 else "OCTAVES"
+					]
+				)
+			_caption(on, rect, words, tint)
 		SynthSections.Picture.MIX:
-			SynthPictures.mix(on, rect, values, [_osc_frame(1), _osc_frame(2)], tint)
-			_caption(on, rect, "THE TWO TOGETHER", tint)
+			SynthPictures.mix(on, rect, values, [_frame_of(1, true), _frame_of(2, true)], tint)
+			var mixed: String = "THE TWO TOGETHER"
+			if values["sub_level"] > 0.0:
+				mixed = "THE TWO AND THE SUB"
+			_caption(on, rect, mixed, tint)
 		SynthSections.Picture.TABLE:
 			var table: int = int(values["wave_table"])
-			var position: float = values["wave_position"]
-			SynthPictures.table(on, rect, _table(table), _front(), position, -1.0, tint)
-			_caption(on, rect, Param.choice(_info("wave_table"), table).to_upper(), tint)
+			var position: float = _snapped(table, values["wave_position"])
+			SynthPictures.table(on, rect, _table(table), _frame_of(1), position, -1.0, tint)
+			var named: String = Param.choice(_info("wave_table"), table).to_upper()
+			if values["wave_snap"] >= 0.5:
+				named += "   SNAPS TO ITS FRAMES"
+			_caption(on, rect, named, tint)
 		SynthSections.Picture.CURVE:
 			SynthPictures.curve(on, rect, _keyboard.music, values, tint)
 			var type: int = int(values["filter_type"])
@@ -572,17 +620,38 @@ func _panel_sections() -> Array[String]:
 	return found
 
 
-## The frame of the wavetable at the knob's position.
-func _front() -> PackedFloat32Array:
-	var table: int = int(_values["wave_table"])
-	return _keyboard.music.wave_frame(table, _values["wave_position"], FRAME_POINTS)
+## The table an oscillator (1 or 2) reads when its wave is the wavetable:
+## the track's, or since iteration 16's package C OSC 2's own.
+func _table_of(osc: int) -> int:
+	var own: int = int(_values.get("osc2_table", 0.0)) if osc == 2 else 0
+	return own - 1 if own > 0 else int(_values["wave_table"])
 
 
-## The frame an oscillator reads if it is the wavetable, else none.
-func _osc_frame(osc: int) -> PackedFloat32Array:
-	if int(_values["osc%d_shape" % osc]) != SynthPictures.TABLE:
+## Where a table is read at the knob's position: the nearest frame's while
+## the position snaps to them (package C).
+func _snapped(table: int, position: float) -> float:
+	var frames: int = _keyboard.music.wave_frames(table)
+	if _values.get("wave_snap", 0.0) < 0.5 or frames < 2:
+		return position
+	return roundf(clampf(position, 0.0, 1.0) * (frames - 1)) / (frames - 1)
+
+
+## The frame an oscillator's table has at the knob's position (where it
+## snaps to, while it does); with `only_read`, none unless its wave is the
+## wavetable.
+func _frame_of(osc: int, only_read: bool = false) -> PackedFloat32Array:
+	if only_read and int(_values["osc%d_shape" % osc]) != SynthPictures.TABLE:
 		return PackedFloat32Array()
-	return _front()
+	var table: int = _table_of(osc)
+	var at: float = _snapped(table, _values["wave_position"])
+	return _keyboard.music.wave_frame(table, at, FRAME_POINTS)
+
+
+## How many cycles of an oscillator's wave its picture shows: two at the
+## note, more or fewer by its own pitch.
+func _cycles(osc: int) -> float:
+	var semitones: float = _values["osc%d_semi" % osc] + _values["osc%d_detune" % osc] / 100.0
+	return 2.0 * pow(2.0, semitones / 12.0)
 
 
 ## Some of a table's frames, first to last, made once.

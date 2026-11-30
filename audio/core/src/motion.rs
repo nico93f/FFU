@@ -49,6 +49,11 @@ pub(crate) const TO_LEVEL: usize = 4;
 pub(crate) const TO_PAN: usize = 5;
 pub(crate) const TO_WAVE: usize = 6;
 pub(crate) const TO_LFO1_DEPTH: usize = 7;
+/// Iteration 16, package C: the first oscillator's pitch alone, the sub's
+/// level, the unisons' detune.
+pub(crate) const TO_OSC1: usize = 8;
+pub(crate) const TO_SUB: usize = 9;
+pub(crate) const TO_DETUNE: usize = 10;
 pub(crate) const TARGETS: usize = MOD_TARGETS.len();
 
 /// The note the key source is 0 at (middle C), and how many semitones make
