@@ -329,7 +329,10 @@ func says(under: GearPart) -> String:
 		var how: String = "HEARD IN THE LOOP" if in_loop else "HEARD AS A PHRASE"
 		if not hears:
 			how = "NOT HEARD: HEAR IS OFF"
-		return "%s   %s   CLICK: TAKE IT" % [sound.name.to_upper(), how]
+		var called: String = sound.name.to_upper()
+		if sound.is_new():
+			called += ", %s" % SoundFamilies.NEW_WORD
+		return "%s   %s   CLICK: TAKE IT" % [called, how]
 	if under != null and under.kind == SoundsLayout.FAMILY_ID and catalog != null:
 		if under.index < catalog.families.size():
 			var at: SoundFamilies.Family = catalog.families[under.index]
@@ -430,5 +433,8 @@ static func _count(of: SoundFamilies.Family) -> String:
 	var said: String = "1 SOUND" if many == 1 else "%d SOUNDS" % many
 	if of.id == SoundFamilies.MINE and many == 0:
 		return "NONE YET: SHAPE A SOUND AND SAVE IT"
+	var fresh: int = of.fresh()
+	if fresh > 0:
+		said += ", %d %s" % [fresh, SoundFamilies.NEW_WORD]
 	var rare: int = of.rare()
 	return said if rare == 0 else "%s, %d RARE" % [said, rare]

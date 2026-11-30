@@ -55,8 +55,10 @@ const PHRASES: Dictionary[String, Array] = {
 		[14, [2], 2, 100],
 	],
 }
-## The sorts that play another's phrase.
-const LIKE: Dictionary[String, String] = {"mallet": "pluck", SoundFamilies.OTHER: "keys"}
+## The sorts that play another's phrase: a choir sings a pad's held chord.
+const LIKE: Dictionary[String, String] = {
+	"mallet": "pluck", "choir": "pad", SoundFamilies.OTHER: "keys"
+}
 ## The lowest pitch a phrase's root may be, by sort: the bass two octaves
 ## under middle C, a lead an octave over the chords.
 const LOWEST: Dictionary[String, int] = {

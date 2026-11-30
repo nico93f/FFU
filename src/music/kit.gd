@@ -23,6 +23,8 @@ var path: String = ""
 ## saved).
 var group: String = ""
 var rarity: String = ""
+## Words a shipped kit is marked with (`Patch.NEW`), or none.
+var tags: PackedStringArray = PackedStringArray()
 
 
 ## Reads a kit file. Returns null if it cannot be opened or is not a kit.
@@ -40,6 +42,7 @@ static func load_file(file_path: String) -> Kit:
 	kit.path = file_path
 	kit.group = str(data["group"]) if data.get("group") is String else ""
 	kit.rarity = str(data["rarity"]) if data.get("rarity") is String else ""
+	kit.tags = Patch.read_tags(data.get("tags"))
 	var listed: Dictionary = data["patches"]
 	for track: Variant in listed:
 		if track is String and listed[track] is String:
@@ -83,6 +86,12 @@ static func find(kit_name: String) -> Kit:
 	return chosen
 
 
+## Whether it is a shipped kit new to the game (iteration 16, package F):
+## the drum machine's KIT knob names a kit only, so nothing shows it yet.
+func is_new() -> bool:
+	return Patch.NEW in tags and not path.begins_with(USER_DIR)
+
+
 func to_json() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for track: StringName in patches:
@@ -93,6 +102,8 @@ func to_json() -> String:
 		lines.append('  "group": %s,' % JSON.stringify(group))
 	if not rarity.is_empty():
 		lines.append('  "rarity": %s,' % JSON.stringify(rarity))
+	if not tags.is_empty():
+		lines.append('  "tags": %s,' % JSON.stringify(tags))
 	lines.append('  "patches": {\n%s\n  }' % ",\n".join(parts))
 	lines.append("}")
 	return "\n".join(lines) + "\n"

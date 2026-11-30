@@ -2,6 +2,7 @@
   "name": "Disco",
   "group": "house",
   "rarity": "uncommon",
+  "tags": ["new"],
   "patches": {
     "kick": "Club kick",
     "snare": "Snappy snare",

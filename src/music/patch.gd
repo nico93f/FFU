@@ -28,6 +28,7 @@ const GROUPS: PackedStringArray = [
 	"mallet",
 	"lead",
 	"brass",
+	"choir",
 	"kick",
 	"snare",
 	"rim",
@@ -122,6 +123,10 @@ const JINGLING: Array[StringName] = [&"snare", &"perc"]
 ## within a group the common ones come first, and a synthesizer's SOUNDS
 ## page marks the rare ones (iteration 15, package D).
 const RARITIES: PackedStringArray = ["common", "uncommon", "rare"]
+## The tag a shipped sound or kit new to the game carries (`"tags"` in its
+## file): a synthesizer's SOUNDS page marks it NEW (iteration 16, package
+## F). Taken off once the user has given it a verdict on the listening page.
+const NEW: String = "new"
 
 ## Where the player's own patches are written and read: `USER_DIR`, or
 ## another folder (a test's, a screenshot run's `LOOKING_DIR`).
@@ -137,6 +142,8 @@ var path: String = ""
 ## One of `GROUPS`, and one of `RARITIES`, or empty (a patch the player saved).
 var group: String = ""
 var rarity: String = ""
+## Words a shipped patch is marked with (`NEW`), or none.
+var tags: PackedStringArray = PackedStringArray()
 
 
 ## Reads a patch file. Returns null if it cannot be opened or is not a patch.
@@ -155,6 +162,7 @@ static func load_file(file_path: String) -> Patch:
 	patch.path = file_path
 	patch.group = str(data["group"]) if data.get("group") is String else ""
 	patch.rarity = str(data["rarity"]) if data.get("rarity") is String else ""
+	patch.tags = read_tags(data.get("tags"))
 	Song.read_params(data.get("params"), patch.params)
 	if patch.kind == Track.SYNTH and not patch.params.is_empty():
 		for param: String in ADDED_LATER:
@@ -165,6 +173,17 @@ static func load_file(file_path: String) -> Patch:
 			if not patch.params.has(param):
 				patch.params[param] = DRUMS_ADDED_LATER[param]
 	return patch
+
+
+## A file's `"tags"`: its words, lower case; anything else is none. Kits
+## read theirs so too.
+static func read_tags(listed: Variant) -> PackedStringArray:
+	var found: PackedStringArray = PackedStringArray()
+	if listed is Array:
+		for tag: Variant in listed:
+			if tag is String:
+				found.append(str(tag).to_lower())
+	return found
 
 
 ## Every patch for a kind of track: the shipped ones by `GROUPS`, the common
@@ -227,6 +246,12 @@ func is_mine() -> bool:
 	return not path.is_empty() and path.begins_with(user_dir)
 
 
+## Whether it is a shipped sound new to the game, marked NEW where sounds
+## are chosen (never the player's own).
+func is_new() -> bool:
+	return NEW in tags and not is_mine()
+
+
 ## Whether a track's sound is this patch's, knob for knob (what a patch
 ## leaves to the song aside, and its level: how loud it sits in the mix,
 ## which a song and the easy machines set as they like): false once a knob
@@ -249,6 +274,8 @@ func to_json() -> String:
 		lines.append('  "group": %s,' % JSON.stringify(group))
 	if not rarity.is_empty():
 		lines.append('  "rarity": %s,' % JSON.stringify(rarity))
+	if not tags.is_empty():
+		lines.append('  "tags": %s,' % JSON.stringify(tags))
 	lines.append('  "params": %s' % Song.params_text(params, "  "))
 	lines.append("}")
 	return "\n".join(lines) + "\n"
