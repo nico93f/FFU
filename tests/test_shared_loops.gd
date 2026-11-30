@@ -157,9 +157,11 @@ func test_share_makes_a_section_with_every_loop_shared_and_its_own_undoes_one() 
 	check(heard[0][0] < 0.005, "no clap in the verse: %s" % heard[0])
 	check(heard[0][1] > 0.05, "a clap in VERSE 2: %s" % heard[0])
 	# The god mode panel's line, and its button.
+	# (SYNTH 4's track too, empty: the studio's synthesizers are the song's,
+	# iteration 15's package D2.)
 	eq(
 		_main.god.says(&"arrange.loops"),
-		"Shared loops: KEYS, LEAD: VERSE, VERSE 2",
+		"Shared loops: KEYS, LEAD, KEYS 3: VERSE, VERSE 2",
 		"the keys and the lead still shared"
 	)
 	check(_main.god.press(&"arrange.own_all"), "every loop its own")

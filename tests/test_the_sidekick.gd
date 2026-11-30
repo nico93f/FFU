@@ -30,7 +30,7 @@ func test_a_book_for_every_recipe_stands_on_the_stand() -> void:
 			"on it, not near it"
 		)
 	# In nobody's way: no instrument's player stands within reach of it.
-	for gear: String in GuideStep.GEAR:
+	for gear: String in GuideStep.gear_names():
 		var instrument: Instrument = _guides.gear_called(gear) as Instrument
 		var stands: Vector3 = instrument.global_transform * instrument.stand_at
 		var apart: float = stands.distance_to(books.stand.global_position)

@@ -205,6 +205,12 @@ var recording: bool = false:
 ## Not saved; kept by a song loaded (tracks are the engine's, the same in
 ## every song).
 var armed: Dictionary[int, bool] = {}
+## The synth tracks its synthesizers play, by index, whether they have notes
+## or not (iteration 15, package D2): the studio's four (`StudioSynths`),
+## which sets them; none for the party's. With the first set and every track
+## with notes, what its song uses (`tracks_used`, `synths_used`): what the
+## studio's laptop, FROM A LOOP and the guided recipes work on.
+var synthesizers: Array[int] = []
 
 ## The song as it is being heard right now: its step, 0 to `song.length - 1`.
 ## A track shorter than the song is at this step modulo its own length
@@ -592,6 +598,24 @@ func deck(effect: StringName) -> float:
 func voices(track: StringName) -> int:
 	var index: int = _loudest(song.track_index(track))
 	return _voices[index] if index >= 0 else 0
+
+
+## How many notes one track is sounding right now, by its index (not its
+## twins': `voices(&"keys")` is the loudest of `keys` and `keys_3`...).
+func track_voices(index: int) -> int:
+	return _voices[index] if index >= 0 and index < _voices.size() else 0
+
+
+## Every track its song uses, in the engine's order: the first set's, its
+## synthesizers' (`synthesizers`) and any other with notes (`SongTracks`).
+func tracks_used() -> Array[int]:
+	return SongTracks.used(song, synthesizers)
+
+
+## The synth tracks of those: the bass, keys and lead, its synthesizers'
+## and any other synth track with notes.
+func synths_used() -> Array[int]:
+	return SongTracks.synths(song, synthesizers)
 
 
 # --- the stage: two sides, and every instrument's strip (package J) ---

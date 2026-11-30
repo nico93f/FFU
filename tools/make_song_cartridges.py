@@ -5,7 +5,8 @@ every section of every song in factory/categories/*/songs/ and songs/.
 A song of sections (format 2) has its own patterns for every track in every
 section; a song of one loop (format 1) is one section. For each section this
 takes what the drum machine plays there (the eight drums together) and what
-each synth part plays (bass, keys, lead), with the song's sound and every
+each synth part plays (bass, keys, lead, and a synth track of another set
+the song has notes on: `keys_3`, the studio's SYNTH 4), with the song's sound and every
 knob of those tracks, as the game's own cartridges hold them (see "As built
 by package B" in docs/specs/05-cartridges.md), and writes it as a cartridge
 named by song and section: "Night bus: switch bass".
@@ -44,6 +45,10 @@ OUT = ROOT / "cartridges" / "songs"
 FOUND = ROOT / "cartridges"
 DRUMS = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
 SYNTHS = ["bass", "keys", "lead"]
+# The engine's sets of tracks: a synth track of another set that a song plays
+# (`keys_3`, the studio's SYNTH 4: iteration 15, package D2) is a part of its
+# own, a cartridge of its twin's kind ("Night bus: keys 3").
+SETS = 4
 STEPS = 16
 MOST_STEPS = 64
 NOTES_PER_STEP = 6
@@ -269,8 +274,9 @@ def harvest() -> list[dict]:
         key = song.get("key", {"root": 0, "scale": "major"})
         sound = {t["id"]: (t.get("patch", ""), t.get("params", {})) for t in song["tracks"]}
         for section in sections(song):
-            for kind in ["drums", *SYNTHS]:
-                made = part(kind, song, section, sound, key, genre)
+            for track in ["drums", *synth_tracks(song)]:
+                kind = track.split("_")[0]
+                made = part(kind, song, section, sound, key, genre, track)
                 if made is None:
                     continue
                 same = identity(made)
@@ -278,10 +284,11 @@ def harvest() -> list[dict]:
                     continue
                 # A song of one loop is called by the song alone: "House: bass".
                 where = "" if section["name"] == "loop" else section["name"] + " "
-                title = f"{short_title(song)}: {where}{kind}"
+                said = track.replace("_", " ")
+                title = f"{short_title(song)}: {where}{said}"
                 number = 2
                 while title in names:
-                    title = f"{short_title(song)}: {where}{kind} {number}"
+                    title = f"{short_title(song)}: {where}{said} {number}"
                     number += 1
                 names.add(title)
                 made["name"] = title
@@ -290,10 +297,26 @@ def harvest() -> list[dict]:
     return cartridges
 
 
-def part(kind: str, song: dict, section: dict, sound: dict, key: dict, genre: str) -> dict | None:
-    """What a section plays on the drum machine or one synth track, as a
-    cartridge without its name; None if it plays too little."""
-    tracks = DRUMS if kind == "drums" else [kind]
+def synth_tracks(song: dict) -> list[str]:
+    """The synth tracks a song uses, in the engine's order: the first set's
+    three, and another set's that has a note in any section (`keys_3`)."""
+    found = []
+    for number in range(1, SETS + 1):
+        for kind in SYNTHS:
+            track = kind if number == 1 else f"{kind}_{number}"
+            if number == 1 or any(s["tracks"].get(track, (0, []))[1] for s in sections(song)):
+                found.append(track)
+    return found
+
+
+def part(
+    kind: str, song: dict, section: dict, sound: dict, key: dict, genre: str, source: str = ""
+) -> dict | None:
+    """What a section plays on the drum machine or one synth track (`source`,
+    by default the track of the kind's name), as a cartridge without its
+    name; None if it plays too little. A synth part is the kind's in the
+    cartridge, whichever track it came from."""
+    tracks = DRUMS if kind == "drums" else [source or kind]
     playing = {t: section["tracks"][t] for t in tracks if t in section["tracks"] and section["tracks"][t][1]}
     if kind == "drums":
         if sum(len(notes) for _, notes in playing.values()) < LEAST_HITS:
@@ -309,7 +332,7 @@ def part(kind: str, song: dict, section: dict, sound: dict, key: dict, genre: st
         if track not in playing:
             notes = []
         every = unrolled(length, notes, steps)
-        parts[track] = {
+        parts[track if kind == "drums" else kind] = {
             "patch": patch,
             "params": every_knob(track, params),
             "notes": drum_hits(every) if kind == "drums" else synth_notes(every, key),

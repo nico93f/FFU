@@ -395,6 +395,11 @@ func test_from_the_door_to_the_studio_gear_and_the_master() -> void:
 		await _physics(5)
 		var arrived: bool = await _walk_to(IN)
 		var behind: Vector3 = thing.global_position + Vector3(0.0, 0.0, 1.4)
+		if thing is SynthKeyboard:
+			# Up to its keys, from the way along behind the row: SYNTH 4
+			# (iteration 15, package D2) has the drum machine behind it, nearer
+			# than it from the way itself.
+			behind = thing.global_position + Vector3(0.0, 0.0, 1.0)
 		if thing == _studio.master:
 			# The master's table stands in front of the sofa: walked up to from
 			# the glass's side, and worked sitting on the sofa.

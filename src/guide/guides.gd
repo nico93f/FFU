@@ -198,9 +198,10 @@ func is_following() -> bool:
 	return follower != null
 
 
-## The studio's gear of that name (a variable of `Studio`), or null.
+## The studio's gear of that name (a variable of `Studio`, or a synthesizer
+## past `synth_4`: `Studio._get`), or null.
 func gear_called(gear: String) -> Node3D:
-	return studio.get(gear) as Node3D if gear in GuideStep.GEAR else null
+	return studio.get(gear) as Node3D if gear in GuideStep.gear_names() else null
 
 
 ## The name of the studio's gear the player is at, or "".
@@ -208,7 +209,7 @@ func gear_at() -> String:
 	var at: Variant = focused.call() if focused.is_valid() else null
 	if at == null:
 		return ""
-	for gear: String in GuideStep.GEAR:
+	for gear: String in GuideStep.gear_names():
 		if studio.get(gear) == at:
 			return gear
 	return ""
@@ -276,7 +277,7 @@ func _watch_gear() -> void:
 		return
 	var solo: bool = false
 	var mute: bool = false
-	for gear: String in GuideStep.GEAR:
+	for gear: String in GuideStep.gear_names():
 		var instrument: Instrument = studio.get(gear) as Instrument
 		if instrument != null and instrument.mix != null:
 			solo = solo or instrument.mix.is_soloed()

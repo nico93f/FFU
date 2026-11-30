@@ -451,7 +451,7 @@ func from_a_loop() -> void:
 	listing = false
 	var loop: int = section()
 	var rest: PackedFloat32Array = SectionLanes.rests(music)
-	var parts: Array[SongShapes.Part] = SongShapes.parts(genre, song, loop)
+	var parts: Array[SongShapes.Part] = SongShapes.parts(genre, song, loop, music.tracks_used())
 	music.holds_section = false
 	for index: int in range(song.sections.size() - 1, -1, -1):
 		if index != loop:
@@ -522,7 +522,9 @@ func says(id: String) -> String:
 				"%s  %s  FROM %s:  CLICK TO EDIT IT, TWICE TO PLAY IT"
 				% [item.name, ArrangeScreen.bars_text(bars_of(item)), ArrangeScreen.clock(at)]
 			)
-			var shared: String = ArrangeLoops.shared_words(song, section(), song.arrangement[entry])
+			var other: int = song.arrangement[entry]
+			var used: Array[int] = _laptop.music.tracks_used()
+			var shared: String = ArrangeLoops.shared_words(song, section(), other, used)
 			if not shared.is_empty():
 				words = (
 					"%s  %s  SHARES  %s  WITH  %s"
