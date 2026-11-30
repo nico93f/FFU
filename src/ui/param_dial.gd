@@ -70,8 +70,21 @@ static func _seconds(value: float) -> String:
 	return ("%d ms" if value >= 0.01 else "%.1f ms") % (value * 1000.0)
 
 
+## Where the knob is heard now: in a hand, moved by the section playing (its
+## lane, a recording), or the song's own (`SongPlayer.knob_value`), so that
+## the ring and the value follow a knob that moves by itself.
 func value() -> float:
-	return music.get_param(name, track)
+	return music.knob_value(name, track)
+
+
+## A drag holds the knob, or lets go of it (`SongPlayer.hold_knob`): what a
+## hand recorded on it is written as it comes up.
+func grab(on: bool) -> void:
+	music.hold_knob(name, track, on)
+
+
+func moving() -> int:
+	return music.knob_state(name, track)
 
 
 func position() -> float:
@@ -115,5 +128,7 @@ func _whole() -> bool:
 	return _info["curve"] == "step" or _info["unit"] == "BPM"
 
 
+## Turned by hand: while the song plays the hand has the knob, and records it
+## with its track's REC on (`SongPlayer.turn_knob`).
 func _store(new_value: float) -> void:
-	music.set_param(name, new_value, track)
+	music.turn_knob(name, new_value, track)

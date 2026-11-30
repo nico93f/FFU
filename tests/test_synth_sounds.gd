@@ -333,7 +333,12 @@ func test_the_small_screen_and_the_sound_buttons_agree_with_the_pages() -> void:
 		"FILTER ENVELOPE" in titles and "DRIVE" in titles, "the envelope, the drive: %s" % [titles]
 	)
 	check("MODULATION 1 2" in titles and "LFO 2" in titles, "the routes, LFO 2: %s" % [titles])
-	check("OSC 1/OSC 2" in titles and "MIX" in titles, "and on: %s" % [titles])
+	# Since package C each oscillator has a page, and the sub.
+	check(
+		"OSC 1" in titles and "OSC 2" in titles and "SUB" in titles,
+		"the oscillators: %s" % [titles]
+	)
+	check("MIX" in titles, "and on: %s" % [titles])
 	_finish()
 
 

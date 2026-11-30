@@ -58,18 +58,35 @@ const ROUTED: Array[String] = [
 ]
 ## The knobs a section's picture follows besides its own.
 const FOLLOWS: Dictionary[String, Array] = {
-	"osc1": ["wave_table", "wave_position"],
-	"osc2": ["wave_table", "wave_position"],
+	"osc1": ["wave_table", "wave_position", "wave_snap"],
+	"osc2": ["wave_table", "wave_position", "wave_snap"],
+	"sub":
+	[
+		"osc1_shape",
+		"osc1_level",
+		"osc1_semi",
+		"osc1_detune",
+		"wave_table",
+		"wave_position",
+		"wave_snap"
+	],
 	"colour":
 	[
 		"osc1_shape",
 		"osc1_level",
+		"osc1_semi",
+		"osc1_detune",
 		"osc2_shape",
 		"osc2_level",
 		"osc2_semi",
 		"osc2_detune",
+		"osc2_table",
+		"sub_level",
+		"sub_octave",
+		"sub_shape",
 		"wave_table",
-		"wave_position"
+		"wave_position",
+		"wave_snap"
 	],
 	"wave": ["osc1_shape", "osc2_shape"],
 	"wave_env": ["osc1_shape", "osc2_shape"],
@@ -88,6 +105,8 @@ var _pieces: Array[ScreenPiece] = []
 ## Every knob of the track, read again when the song changes.
 var _values: Dictionary = {}
 var _read_at: int = -1
+## The knobs drawn where they move by themselves, as last followed.
+var _moving: Dictionary = {}
 
 
 func _init(keyboard: SynthKeyboard) -> void:
@@ -123,13 +142,29 @@ func _add(state: Callable, paint: Callable) -> void:
 func _process(_delta: float) -> void:
 	var music: SongPlayer = _keyboard.music
 	var now: int = hash([music.revision, music.song.get_instance_id(), _keyboard.track])
-	if now == _read_at:
+	if now != _read_at:
+		_read_at = now
+		_values.clear()
+		_moving = {}
+		for info: Dictionary in music.describe()["tracks"][_keyboard.track]["params"]:
+			_values[info["name"]] = music.get_param(info["name"], _keyboard.track)
+		_values["song_tempo"] = music.song.tempo
+	_follow_moving(music)
+
+
+## The knobs that move by themselves now (iteration 16, package E: a hand,
+## the section's lane or a recording, `SongPlayer.moving_knobs`) are drawn
+## where they are heard, every frame; one that stops is the song's again.
+func _follow_moving(music: SongPlayer) -> void:
+	var moving: Dictionary = music.moving_knobs(_keyboard.track)
+	if moving.is_empty() and _moving.is_empty():
 		return
-	_read_at = now
-	_values.clear()
-	for info: Dictionary in music.describe()["tracks"][_keyboard.track]["params"]:
-		_values[info["name"]] = music.get_param(info["name"], _keyboard.track)
-	_values["song_tempo"] = music.song.tempo
+	for param: String in _moving:
+		if not moving.has(param):
+			_values[param] = music.get_param(param, _keyboard.track)
+	for param: String in moving:
+		_values[param] = moving[param]
+	_moving = moving
 
 
 ## The track's knobs as the page last read them, by engine name (for what
@@ -221,7 +256,9 @@ func _section_state(each: Array) -> int:
 	for param: String in each[2]:
 		var part: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PARAM_ID, param])
 		var state: int = 0 if part == null else int(part.hovered) + 2 * int(part.held)
-		lit.append(state + 4 * int(shape.touched == param))
+		var dial: ParamDial = shape.dial(param)
+		var moving: int = dial.moving() if dial != null else 0
+		lit.append(state + 4 * int(shape.touched == param) + 8 * moving)
 	var picture: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PICTURE_ID, id])
 	if picture != null:
 		lit.append(int(picture.hovered) + 2 * int(picture.held))
@@ -295,24 +332,55 @@ func _draw_picture(on: CanvasItem, id: String, kind: int, rect: Rect2, tint: Col
 		Gear.outline(on, rect.grow(2.0), Color(tint, 0.7), 4, 1)
 	match kind:
 		SynthSections.Picture.WAVE:
-			var osc: String = "osc1" if id == "osc1" else "osc2"
+			var number: int = 1 if id == "osc1" else 2
+			var osc: String = "osc%d" % number
 			var shape: int = int(values[osc + "_shape"])
-			var cycles: float = 2.0
-			if id != "osc1":
-				var semitones: float = values["osc2_semi"] + values["osc2_detune"] / 100.0
-				cycles = 2.0 * pow(2.0, semitones / 12.0)
 			var level: float = maxf(values[osc + "_level"], 0.15)
-			var spread: float = clampf(cycles, 0.25, 16.0)
-			SynthPictures.wave(on, rect, shape, level, tint, spread, _front())
-			_caption(on, rect, Param.choice(_info(osc + "_shape"), shape).to_upper(), tint)
+			var spread: float = clampf(_cycles(number), 0.25, 16.0)
+			SynthPictures.wave(on, rect, shape, level, tint, spread, _frame_of(number))
+			var named: String = Param.choice(_info(osc + "_shape"), shape).to_upper()
+			if shape == TABLE:
+				named = Param.choice(_info("wave_table"), _table_of(number)).to_upper()
+			var copies: int = int(values["wave_unison" if number == 1 else "osc2_unison"])
+			if copies > 1:
+				named += "   UNISON %d" % copies
+			_caption(on, rect, named, tint)
+		SynthSections.Picture.SUB:
+			# OSC 1 faint behind, the sub under it as many cycles fewer.
+			var first: int = int(values["osc1_shape"])
+			var behind: float = clampf(_cycles(1), 0.25, 16.0)
+			SynthPictures.wave(on, rect, first, 0.45, Color(tint, 0.55), behind, _frame_of(1))
+			var level: float = values["sub_level"]
+			var down: int = int(values["sub_octave"]) + 1
+			var sub_wave: int = SynthPictures.SQUARE if values["sub_shape"] >= 0.5 else 0
+			var cycles: float = 2.0 / pow(2.0, down)
+			if level > 0.0:
+				SynthPictures.trace(on, rect, sub_wave, maxf(level, 0.15), tint, cycles)
+			var words: String = "OFF"
+			if level > 0.0:
+				words = (
+					"%s, %d %s DOWN"
+					% [
+						"SQUARE" if sub_wave == SynthPictures.SQUARE else "SINE",
+						down,
+						"OCTAVE" if down == 1 else "OCTAVES"
+					]
+				)
+			_caption(on, rect, words, tint)
 		SynthSections.Picture.MIX:
-			SynthPictures.mix(on, rect, values, [_osc_frame(1), _osc_frame(2)], tint)
-			_caption(on, rect, "THE TWO TOGETHER", tint)
+			SynthPictures.mix(on, rect, values, [_frame_of(1, true), _frame_of(2, true)], tint)
+			var mixed: String = "THE TWO TOGETHER"
+			if values["sub_level"] > 0.0:
+				mixed = "THE TWO AND THE SUB"
+			_caption(on, rect, mixed, tint)
 		SynthSections.Picture.TABLE:
 			var table: int = int(values["wave_table"])
-			var position: float = values["wave_position"]
-			SynthPictures.table(on, rect, _table(table), _front(), position, -1.0, tint)
-			_caption(on, rect, Param.choice(_info("wave_table"), table).to_upper(), tint)
+			var position: float = _snapped(table, values["wave_position"])
+			SynthPictures.table(on, rect, _table(table), _frame_of(1), position, -1.0, tint)
+			var named: String = Param.choice(_info("wave_table"), table).to_upper()
+			if values["wave_snap"] >= 0.5:
+				named += "   SNAPS TO ITS FRAMES"
+			_caption(on, rect, named, tint)
 		SynthSections.Picture.CURVE:
 			SynthPictures.curve(on, rect, _keyboard.music, values, tint)
 			var type: int = int(values["filter_type"])
@@ -387,6 +455,9 @@ func _draw_knob(on: CanvasItem, param: String, tint: Color) -> void:
 	var words: Array[String] = SynthSections.words_of(dial, vowel)
 	# The slope does nothing on the vowel filter: dimmed.
 	var shown: Color = Color(tint, 0.35) if vowel and param == "filter_slope" else tint
+	# Recorded by the hand now (iteration 16, package E): in REC's red.
+	if dial.moving() == GearKnob.RECORDED:
+		shown = Gear.RECORD
 	var label: Rect2 = Rect2(cell.position + Vector2(2.0, 2.0), Vector2(cell.size.x - 4.0, 18.0))
 	Gear.text(on, label, words[0], TINY, Color(shown, 0.95))
 	var center: Vector2 = ShapeLayout.knob_at(param)
@@ -572,17 +643,38 @@ func _panel_sections() -> Array[String]:
 	return found
 
 
-## The frame of the wavetable at the knob's position.
-func _front() -> PackedFloat32Array:
-	var table: int = int(_values["wave_table"])
-	return _keyboard.music.wave_frame(table, _values["wave_position"], FRAME_POINTS)
+## The table an oscillator (1 or 2) reads when its wave is the wavetable:
+## the track's, or since iteration 16's package C OSC 2's own.
+func _table_of(osc: int) -> int:
+	var own: int = int(_values.get("osc2_table", 0.0)) if osc == 2 else 0
+	return own - 1 if own > 0 else int(_values["wave_table"])
 
 
-## The frame an oscillator reads if it is the wavetable, else none.
-func _osc_frame(osc: int) -> PackedFloat32Array:
-	if int(_values["osc%d_shape" % osc]) != SynthPictures.TABLE:
+## Where a table is read at the knob's position: the nearest frame's while
+## the position snaps to them (package C).
+func _snapped(table: int, position: float) -> float:
+	var frames: int = _keyboard.music.wave_frames(table)
+	if _values.get("wave_snap", 0.0) < 0.5 or frames < 2:
+		return position
+	return roundf(clampf(position, 0.0, 1.0) * (frames - 1)) / (frames - 1)
+
+
+## The frame an oscillator's table has at the knob's position (where it
+## snaps to, while it does); with `only_read`, none unless its wave is the
+## wavetable.
+func _frame_of(osc: int, only_read: bool = false) -> PackedFloat32Array:
+	if only_read and int(_values["osc%d_shape" % osc]) != SynthPictures.TABLE:
 		return PackedFloat32Array()
-	return _front()
+	var table: int = _table_of(osc)
+	var at: float = _snapped(table, _values["wave_position"])
+	return _keyboard.music.wave_frame(table, at, FRAME_POINTS)
+
+
+## How many cycles of an oscillator's wave its picture shows: two at the
+## note, more or fewer by its own pitch.
+func _cycles(osc: int) -> float:
+	var semitones: float = _values["osc%d_semi" % osc] + _values["osc%d_detune" % osc] / 100.0
+	return 2.0 * pow(2.0, semitones / 12.0)
 
 
 ## Some of a table's frames, first to last, made once.

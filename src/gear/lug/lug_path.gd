@@ -126,6 +126,20 @@ const FIXED: Dictionary[String, float] = {
 	"mod4_source": 0.0,
 	"mod4_target": 2.0,
 	"mod4_amount": 0.0,
+	# Iteration 16, package C: OSC 1 at the note, no stack on OSC 2, no sub
+	# (the path's SUB is the second oscillator's sine), the track's table, no
+	# key tracking or snap of the position.
+	"osc1_semi": 0.0,
+	"osc1_detune": 0.0,
+	"osc2_unison": 1.0,
+	"osc2_unison_detune": 20.0,
+	"osc2_unison_width": 0.6,
+	"osc2_table": 0.0,
+	"sub_level": 0.0,
+	"sub_octave": 0.0,
+	"sub_shape": 0.0,
+	"wave_key": 0.0,
+	"wave_snap": 0.0,
 }
 
 ## The knobs that move, at SUB, ROUND, PLUCK, RUBBER and GROWL.

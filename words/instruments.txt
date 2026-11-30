@@ -12,9 +12,11 @@
 # kind of sound (the engine's knobs, wherever they are: the synthesizers'
 # panels and SHAPE pages, the drum machines, the master, the booth).
 # A name is a control's id; "step" stands for every step pad (step:0,
-# step:1...), "mode:2" for that one only. A heading's names not found are
-# looked for in another: a drum's in [every drum], then [every track]; the
-# synth sound's in [every track]; an instrument's in [every instrument].
+# step:1...), "mode:2" for that one only, and "filter:*" for every
+# filter:0, filter:1... where "filter" alone is another control. A
+# heading's names not found are looked for in another: a drum's in
+# [every drum], then [every track]; the synth sound's in [every track]; an
+# instrument's in [every instrument].
 #
 # tools/test.sh --only gear_words checks it: every control has a line,
 # every line is a control that is there, none too long.
@@ -192,8 +194,8 @@ strip: An instrument of the stage: chooses it for the keys. | Click, or Left and
 fader: How loud this instrument is in the party. | Drag, the wheel, or Up and Down.
 mute: Silences this instrument in the party. | Click, or M.
 solo: Plays this instrument alone in the party. | Click, or S.
-filter: Left takes the top off, right the bottom; the middle is open. | Drag up or down, or the wheel.
-echo: How much of this instrument goes into the echo. | Drag up or down, or the wheel.
+filter:*: Left takes the top off, right the bottom; the middle is open. | Drag up or down, or the wheel.
+echo:*: How much of this instrument goes into the echo. | Drag up or down, or the wheel.
 space: How much of this instrument goes into the room's reverb. | Drag up or down, or the wheel.
 fx: Holds this effect over the whole party while pressed. | Hold.
 
@@ -366,10 +368,19 @@ darken: How much darker it gets as it rings out.
 [synth sound]
 osc1_shape: The first wave's shape: smooth sine to buzzy saw, or a wavetable.
 osc1_level: How loud the first wave is.
+osc1_semi: How many keys up or down OSC 1 is tuned from the note.
+osc1_detune: Tunes OSC 1 a hair off the note, in cents: hundredths of a key.
 osc2_shape: The second wave's shape, played with the first.
 osc2_level: How loud the second wave is: none leaves it out.
-osc2_semi: How many keys up or down the second wave is tuned.
-osc2_detune: Tunes the second wave a hair off the first: thicker.
+osc2_semi: How many keys up or down OSC 2 is tuned from the note.
+osc2_detune: Tunes OSC 2 a hair off the note, in cents: hundredths of a key.
+osc2_unison: Copies of OSC 2's wave, tuned apart: a thicker sound.
+osc2_unison_detune: How far apart OSC 2's copies are tuned: wider, shimmering.
+osc2_unison_width: How far OSC 2's copies spread from left to right.
+osc2_table: The wavetable OSC 2 plays: the same as the WAVETABLE box, or its own.
+sub_level: A wave an octave or two under the note: weight, without OSC 2.
+sub_octave: How far under the note the sub is: one or two octaves under.
+sub_shape: The sub's wave: a smooth sine, or a square for more growl.
 fm: Bends the wave with a faster hidden one: bells, metal, electric piano.
 fm_env: How much of that bending fades over each note.
 fm_decay: How fast the bending fades over a note.
@@ -383,9 +394,11 @@ wave_position: Where in the wavetable it plays: each place a different wave.
 wave_vel: Harder notes play further along the wavetable.
 wave_env: How far the wave envelope moves it along the wavetable.
 wave_lfo: How far the wave LFO moves it along the wavetable.
-wave_unison: How many copies of the wave play at once: thicker, wider.
-wave_detune: How far apart the copies are tuned: wider, more shimmering.
-wave_width: How far the copies spread from left to right.
+wave_unison: Copies of OSC 1's wave, tuned apart: a saw becomes a supersaw.
+wave_detune: How far apart OSC 1's copies are tuned: wider, shimmering.
+wave_width: How far OSC 1's copies spread from left to right.
+wave_key: Higher notes play further along the wavetable, or back below 0.
+wave_snap: On: it jumps from frame to frame of the table, never between two.
 wave_delay: How long the wave envelope waits after a note starts.
 wave_attack: How long the wave envelope takes to rise.
 wave_hold: How long the wave envelope holds at the top.

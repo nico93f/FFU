@@ -849,6 +849,9 @@ impl Engine {
         }
         self.was_playing = playing;
         self.retime();
+        if playing && !starting {
+            self.automate_rewritten();
+        }
 
         for channel in &mut self.channels {
             channel.heard = 0.0;
@@ -2402,6 +2405,23 @@ impl Engine {
         self.set_overlay(worked.overlay);
         self.automation_count = next;
         self.automation_due = self.sample_of(next);
+    }
+
+    /// The section playing has had its changes written again while it plays
+    /// (iteration 16, package E: a hand taking a knob over from its lane, or
+    /// letting go of it): they are worked out again on this block's first
+    /// sample, not wherever the old ones next had something to do (the next
+    /// bar line, for a knob held still). A song file rendered offline never
+    /// writes them while it plays, so no render changes.
+    fn automate_rewritten(&mut self) {
+        if !self.automation_due.is_finite() || !self.automation.rewritten(self.controls.sections())
+        {
+            return;
+        }
+        let now = self.position as f64;
+        let count = self.anchor_count as f64 + (now - self.anchor) / self.samples_per_step;
+        self.automation_count = count.max(0.0);
+        self.automation_due = now;
     }
 
     /// Holds the song at what a section's changes and mutes say, putting

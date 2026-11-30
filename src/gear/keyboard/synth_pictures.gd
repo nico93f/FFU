@@ -126,6 +126,20 @@ static func wave(
 	frame: PackedFloat32Array = PackedFloat32Array()
 ) -> void:
 	_field(on, rect)
+	trace(on, rect, shape, level, color, cycles, frame)
+
+
+## The same wave's line alone, over whatever is drawn there already (the
+## sub over its oscillator: iteration 16, package C).
+static func trace(
+	on: CanvasItem,
+	rect: Rect2,
+	shape: int,
+	level: float,
+	color: Color,
+	cycles: float = 1.0,
+	frame: PackedFloat32Array = PackedFloat32Array()
+) -> void:
 	var line: PackedVector2Array = PackedVector2Array()
 	var height: float = rect.size.y * 0.42
 	for index: int in POINTS + 1:
@@ -137,8 +151,9 @@ static func wave(
 	_line(on, line, color, level > 0.001)
 
 
-## What comes out of the oscillators together, a cycle of the first: the
-## first pushed by the second (FM), both at their levels, the tine ringing
+## What comes out of the oscillators together, two cycles of the note: the
+## first pushed by the second (FM), both at their levels and their own
+## pitches, the sub under them (iteration 16, package C), the tine ringing
 ## over them, a little noise.
 static func mix(
 	on: CanvasItem, rect: Rect2, values: Dictionary, frames: Array, color: Color
@@ -151,6 +166,12 @@ static func mix(
 	var ratio: float = pow(
 		2.0, (values.get("osc2_semi", 0.0) + values.get("osc2_detune", 0.0) / 100.0) / 12.0
 	)
+	var first_ratio: float = pow(
+		2.0, (values.get("osc1_semi", 0.0) + values.get("osc1_detune", 0.0) / 100.0) / 12.0
+	)
+	var sub: float = values.get("sub_level", 0.0)
+	var sub_ratio: float = 0.25 if values.get("sub_octave", 0.0) >= 0.5 else 0.5
+	var sub_wave: int = SQUARE if values.get("sub_shape", 0.0) >= 0.5 else SINE
 	var fm: float = values.get("fm", 0.0)
 	var tine: float = values.get("tine", 0.0)
 	var tine_ratio: float = pow(2.0, values.get("tine_semi", 36.0) / 12.0)
@@ -162,8 +183,9 @@ static func mix(
 	for index: int in POINTS * 2 + 1:
 		var phase: float = index / float(POINTS)
 		var second: float = sample(shapes[1], phase * ratio, frames[1])
-		var first: float = sample(shapes[0], phase + second * fm / TAU, frames[0])
+		var first: float = sample(shapes[0], phase * first_ratio + second * fm / TAU, frames[0])
 		var value: float = first * levels[0] + second * levels[1]
+		value += sample(sub_wave, phase * sub_ratio) * sub
 		value += sin(TAU * phase * tine_ratio) * tine + rng.randf_range(-1.0, 1.0) * noise
 		made.append(value)
 		loudest = maxf(loudest, absf(value))

@@ -140,13 +140,16 @@ static func anchor(target: int) -> Vector2:
 
 ## How far a target moves its knob's travel at a reach of 1 of its units:
 ## the cutoff by an octave of its 30 Hz to 18 kHz, a pitch by a semitone of
-## OSC 2's -24 to +48, the rest by their own.
+## an oscillator's -24 to +48, the unisons' detune by a cent of its 0 to 100
+## (iteration 16, package C), the rest by their own.
 static func travel_per_unit(target: int) -> float:
 	match target:
 		2:
 			return 1.0 / (log(18000.0 / 30.0) / log(2.0))
-		1, 0:
+		1, 0, 8:
 			return 1.0 / 72.0
+		10:
+			return 1.0 / 100.0
 	return 1.0
 
 
