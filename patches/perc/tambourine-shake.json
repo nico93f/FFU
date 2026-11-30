@@ -3,6 +3,7 @@
   "for": "perc",
   "group": "shaker",
   "rarity": "uncommon",
+  "tags": ["new"],
   "params": {
     "level": 0.8,
     "echo": 0,

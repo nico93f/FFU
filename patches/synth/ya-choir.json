@@ -1,8 +1,9 @@
 {
   "name": "Ya choir",
   "for": "synth",
-  "group": "pad",
+  "group": "choir",
   "rarity": "uncommon",
+  "tags": ["new"],
   "params": {
     "level": 0.378,
     "echo": 0.12,

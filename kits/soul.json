@@ -2,6 +2,7 @@
   "name": "Soul",
   "group": "beats",
   "rarity": "uncommon",
+  "tags": ["new"],
   "patches": {
     "kick": "Dusty kick",
     "snare": "Dusty snare",

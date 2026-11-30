@@ -1,8 +1,9 @@
 {
   "name": "Mouth choir",
   "for": "synth",
-  "group": "pad",
+  "group": "choir",
   "rarity": "uncommon",
+  "tags": ["new"],
   "params": {
     "level": 0.22,
     "echo": 0,
