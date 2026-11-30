@@ -30,7 +30,8 @@ extends Focusable
 ## part (`_slides`). The part under the pointer (`hovered`), or the one it
 ## holds (`active`), lights up and is outlined (`GearPointer`), and the line
 ## under the hint names it and its value (`pointed`, from `_names`: "CUTOFF
-## 5.00 kHz"), iteration 17's package A.
+## 5.00 kHz"), iteration 17's package A; and since package D says what it
+## does, from the table of words (`about`, from `_words_key`: `GearWords`).
 ##
 ## What is down. Whatever presses a part says so with `hold`, under a name of
 ## its own (the pointer, a key of the computer keyboard), and `let_go` when
@@ -501,6 +502,17 @@ func _names(on: GearPart) -> String:
 			if strip.blocks[block] == on:
 				return "BAR %d  %s" % [block + 1, strip.says(block)]
 	return on.says()
+
+
+## The key of what the part the pointer is on (or holds) does, in the table
+## of words (`GearWords.part_key`: a knob by what it turns, the rest by the
+## instrument and the part's id), for the line under its name (iteration
+## 17, package D). "" with the pointer on no part.
+func _words_key() -> String:
+	var on: GearPart = active if active != null else hovered
+	if not focused or looking_at_room or on == null:
+		return ""
+	return GearWords.part_key(self, on)
 
 
 ## Whether dragging the pointer from one held part onto another lets go of

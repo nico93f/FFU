@@ -276,8 +276,8 @@ func _process(_delta: float) -> void:
 		# Moved in on a section of an instrument's face, Esc backs out first.
 		hud.set_prompt(GearFace.hinted(focused, focused.hint()))
 		# What the pointer is on, and its value (iteration 17, package A), kept
-		# clear of the pointer.
-		hud.set_pointed(focused.pointed(), pointer.mouse)
+		# clear of the pointer; and what it does (package D).
+		hud.set_pointed(focused.pointed(), pointer.mouse, GearWords.about(focused.about()))
 		return
 	hud.set_pointed("")
 	# On foot: what the hands can do, and the key of the god mode panel, where

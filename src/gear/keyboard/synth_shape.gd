@@ -231,11 +231,7 @@ func says(under: GearPart) -> String:
 		# Moving by itself, or recorded (iteration 16, package E).
 		var moving: int = _dials[spot[1]].moving()
 		var state: String = ["", ", MOVES BY ITSELF", ", RECORDING"][clampi(moving, 0, 2)]
-		words = (
-			"%s %s: %s%s   DRAG UP OR DOWN, WHEEL, SHIFT FOR FINE, DOUBLE CLICK: BACK"
-			% [section[1], named[0], named[1], state]
-		)
-		words = _explained(spot[1], words)
+		words = "%s %s: %s%s   %s" % [section[1], named[0], named[1], state, _explained(spot[1])]
 	elif spot.size() == 2 and spot[0] == ShapeLayout.PICTURE_ID:
 		words = _picture_says(spot[1])
 	elif spot.size() == 3 and spot[0] == ShapeLayout.CHOOSE_ID and _dials.has(spot[1]):
@@ -268,29 +264,26 @@ func _words(param: String) -> Array[String]:
 	return SynthSections.words_of(_dials[param], vowel())
 
 
-## What a knob of the filter or the drive does, said after it where it is
-## not plain from its name.
-func _explained(param: String, words: String) -> String:
-	var more: Dictionary[String, String] = {
-		"cutoff": "   ACROSS THE VOWELS, A TO U" if vowel() else "",
-		"resonance": "   NARROWER FORMANTS" if vowel() else "",
-		"filter_key": "   THE FORMANTS MOVE WITH THE NOTE" if vowel() else "",
-		"filter_slope": "   THE VOWEL FILTER HAS NONE" if vowel() else "",
-		"drive": "   HOW HARD THE VOICE IS PUSHED INTO THE SHAPE",
-		"drive_place": "   BEFORE OR AFTER THE FILTER",
-		"accent": "   A NOTE AS HARD AS ACCENT AT: THE FILTER FURTHER AND SHORTER",
-		"accent_from": "   HOW HARD A NOTE IS TO BE ACCENTED",
-		"filter_vel": "   SOFTER NOTES, LESS ENVELOPE",
-		"lfo_trigger": "   EACH NOTE: IT STARTS AGAIN WITH EVERY NOTE",
-		"lfo2_trigger": "   EACH NOTE: IT STARTS AGAIN WITH EVERY NOTE",
-		"lfo_phase": "   WHERE IN ITS WAVE IT STARTS",
-		"lfo2_phase": "   WHERE IN ITS WAVE IT STARTS",
-		"lfo_delay": "   HOW LONG AFTER THE NOTE IT WAITS",
-		"lfo2_delay": "   HOW LONG AFTER THE NOTE IT WAITS",
-		"lfo_fade": "   HOW LONG IT THEN TAKES TO COME IN",
-		"lfo2_fade": "   HOW LONG IT THEN TAKES TO COME IN",
+## What a knob does, said after its name and value: its line in the table
+## of what every control does (`GearWords`, iteration 17's package D, where
+## iteration 16's own words for its knobs went too; how to work a knob is in
+## the hint at the top), or on the vowel filter what the filter's knobs do
+## to the vowels.
+func _explained(param: String) -> String:
+	var vowels: Dictionary[String, String] = {
+		"cutoff": "ACROSS THE VOWELS, A TO U",
+		"resonance": "NARROWER FORMANTS",
+		"filter_key": "THE FORMANTS MOVE WITH THE NOTE",
+		"filter_slope": "THE VOWEL FILTER HAS NONE",
 	}
-	return words + more.get(param, "")
+	if vowels.has(param) and vowel():
+		return vowels[param]
+	var about: PackedStringArray = GearWords.about(
+		GearWords.param_key(param, _keyboard.track, _keyboard.music)
+	)
+	if about.is_empty():
+		return "DRAG UP OR DOWN, WHEEL, SHIFT FOR FINE, DOUBLE CLICK: BACK"
+	return about[0].to_upper()
 
 
 ## What a jack, a route's cell or its OFF does (`spot`, split).

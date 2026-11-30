@@ -1,11 +1,13 @@
 class_name Hud
 extends CanvasLayer
 ## Everything drawn over the 3D view: the one-line prompt telling the player
-## what the keys do, at a piece of gear a second line naming what the
-## pointer is on and its value ("CUTOFF  5.00 kHz", `set_pointed`: iteration
-## 17's package A), the box in the corner saying where the party's song is
-## (`status`), and the flat groovebox's faceplate, shown while seated at the
-## booth. F1 (`Controls.HIDE_UI`) hides all of it and shows it again.
+## what the keys do, at a piece of gear a plate naming what the pointer is
+## on and its value ("CUTOFF  5.00 kHz", `set_pointed`: iteration 17's
+## package A) and, beside them, what it does and how to work it (package D:
+## `PointedPlate`, the words from `GearWords`), the box in the corner saying
+## where the party's song is (`status`), and the flat groovebox's faceplate,
+## shown while seated at the booth. F1 (`Controls.HIDE_UI`) hides all of it
+## and shows it again.
 
 const TEXT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.92)
 const PLATE_COLOR: Color = Color(0.04, 0.03, 0.08, 0.72)
@@ -14,11 +16,10 @@ const LAYER: int = 10
 const FONT_SIZE: int = 18
 ## How often the frame rate is written, in seconds.
 const FPS_EVERY: float = 0.25
-## The line naming what the pointer is on: a little bigger than the hint, in
-## the colour of the instruments' outlines (`GearPointer`), edged in it; this
-## far over the foot of the picture, or at the booth this far under the hint.
-const POINTED_SIZE: int = 21
-const POINTED_COLOR: Color = Color(1.0, 0.93, 0.72)
+## The plate naming what the pointer is on (`PointedPlate`: a little bigger
+## than the hint, in the colour of the instruments' outlines, edged in it):
+## this far over the foot of the picture, or at the booth this far under the
+## hint.
 const POINTED_GAP: float = 6.0
 const FOOT: float = 14.0
 const TOP: float = 16.0
@@ -30,7 +31,7 @@ var panel: GrooveboxPanel
 var status: SongStatus
 
 var _prompt: Label
-var _pointed: Label
+var _pointed: PointedPlate
 ## Whether the line is up under the hint, out of the pointer's way.
 var _pointed_up: bool = false
 ## Frames a second, in the bottom right corner, written a few times a second.
@@ -97,16 +98,8 @@ func _init() -> void:
 	add_child(panel)
 
 	# Over the booth's faceplate, whose top it may lie on.
-	_pointed = Label.new()
-	_pointed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_pointed.add_theme_font_size_override("font_size", POINTED_SIZE)
-	_pointed.add_theme_color_override("font_color", POINTED_COLOR)
-	var edged: StyleBoxFlat = plate.duplicate()
-	edged.border_color = Color(POINTED_COLOR, 0.55)
-	edged.set_border_width_all(2)
-	_pointed.add_theme_stylebox_override("normal", edged)
+	_pointed = PointedPlate.new()
 	_pointed.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_pointed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_pointed)
 	set_pointed("")
 
@@ -128,30 +121,41 @@ func prompt() -> String:
 
 ## Show what the pointer is on and its value, at the foot of the picture,
 ## or under the hint while the pointer (`clear_of`, in the picture's pixels)
-## is down where it would cover it. Empty hides it.
-func set_pointed(text: String, clear_of: Vector2 = Vector2.INF) -> void:
+## is down where it would cover it; and beside them what it does and how to
+## work it (`about`: `GearWords.about`, iteration 17's package D). An empty
+## name hides it.
+func set_pointed(
+	text: String, clear_of: Vector2 = Vector2.INF, about: PackedStringArray = PackedStringArray()
+) -> void:
 	var up: bool = _covers(clear_of)
-	if text == _pointed.text and _pointed.visible != text.is_empty() and up == _pointed_up:
+	var changed: bool = _pointed.say(text, about if not text.is_empty() else PackedStringArray())
+	if not changed and _pointed.visible != text.is_empty() and up == _pointed_up:
 		return
-	_pointed.text = text
 	_pointed.visible = not text.is_empty()
 	_pointed_up = up
 	_place_pointed()
 
 
-## What the line naming what the pointer is on says.
+## What the plate naming what the pointer is on says of it: its name and
+## value.
 func pointed() -> String:
-	return _pointed.text if _pointed.visible else ""
+	return _pointed.named if _pointed.visible else ""
+
+
+## What the plate says the part does, and how to work it (iteration 17,
+## package D): two lines, or none.
+func pointed_about() -> PackedStringArray:
+	return _pointed.about if _pointed.visible else PackedStringArray()
 
 
 ## Along the foot of the picture, in the middle: an instrument's screen and
 ## its words are at the top of the view, its near edge at the foot. Under the
 ## hint at the booth, whose faceplate fills the foot, and while the pointer
 ## is down at the foot, where it would hide what the pointer is on. (Its size
-## asked of the label at once, not after the next layout: it changes as the
+## asked of the plate at once, not after the next layout: it changes as the
 ## value does.)
 func _place_pointed() -> void:
-	var needs: Vector2 = _pointed.get_combined_minimum_size()
+	var needs: Vector2 = _pointed.needs()
 	_pointed.offset_left = -needs.x / 2.0
 	_pointed.offset_right = needs.x / 2.0
 	if _pointed_up or (panel != null and panel.visible):
@@ -175,7 +179,7 @@ func _covers(point: Vector2) -> bool:
 	if point == Vector2.INF:
 		return false
 	var height: float = _pointed.get_viewport_rect().size.y
-	var tall: float = _pointed.get_combined_minimum_size().y
+	var tall: float = _pointed.needs().y
 	return point.y > height - FOOT - tall - KEEP_CLEAR
 
 
