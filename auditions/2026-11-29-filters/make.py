@@ -462,7 +462,7 @@ propose(
         "Fold growl", "Wobble bass",
         osc1_shape="saw", osc1_level=0.8, osc2_shape="square", osc2_level=0.6, osc2_semi=-12, filter_type="low pass",
         filter_slope="24 dB", cutoff=420, resonance=0.35, filter_env=0, lfo_shape="sine", lfo_sync="1/8", lfo_filter=2.2,
-        drive=0.85, drive_shape="fold", drive_place="after filter", level=0.5,
+        drive=0.85, drive_shape="fold", drive_place="after filter", level=0.25,
     ),
     house_bass(), {"duck": 0.4},
     UNDER_BASS,

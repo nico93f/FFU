@@ -2,7 +2,7 @@
   "name": "Fold growl",
   "for": "synth",
   "params": {
-    "level": 0.5,
+    "level": 0.25,
     "echo": 0,
     "reverb": 0,
     "vel_amp": 0.7,

@@ -149,7 +149,7 @@ const VOWEL_WIDTH_BASE: f32 = 4.0;
 const VOWEL_WIDTH_AT: f32 = 0.4;
 /// What the vowel filter's output is multiplied by, so that a saw through
 /// it is about as loud as through a low pass at 1.5 kHz (by its RMS: from
-/// 8 dB under it for a low note to 7 over for a high one, since the
+/// 10 dB under it for a low note to 6 over for a high one, since the
 /// formants take the low harmonics away, and the low pass the high ones),
 /// and how much more as the formants narrow (they let less through).
 const VOWEL_GAIN: f32 = 2.4;
@@ -285,7 +285,8 @@ impl Tuning {
             // A formant pushed up near the top of what the sample rate
             // carries fades out rather than ring there.
             let room = ((highest - hz) / (highest * 0.2)).clamp(0.0, 1.0);
-            tuning.gains[index] = SIGNS[index] * gain * room * (db * (10.0_f32.log2() / 20.0)).exp2();
+            tuning.gains[index] =
+                SIGNS[index] * gain * room * (db * (10.0_f32.log2() / 20.0)).exp2();
         }
         tuning
     }

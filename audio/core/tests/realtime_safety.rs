@@ -340,7 +340,15 @@ fn the_filters_and_drive_do_not_allocate() {
         for &track in &synths {
             set(track, "filter_type", (block / 9 % 5) as f32);
             set(track, "filter_slope", (block / 4 % 2) as f32);
-            set(track, "drive", if block % 60 < 50 { (block % 50) as f32 / 49.0 } else { 0.0 });
+            set(
+                track,
+                "drive",
+                if block % 60 < 50 {
+                    (block % 50) as f32 / 49.0
+                } else {
+                    0.0
+                },
+            );
             set(track, "drive_shape", (block / 13 % 3) as f32);
             set(track, "drive_place", (block / 17 % 2) as f32);
             set(track, "resonance", (block as f32 / 19.0).sin() * 0.5 + 0.5);

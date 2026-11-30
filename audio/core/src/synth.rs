@@ -708,8 +708,14 @@ impl Voice {
         drives: &mut [Drive; 2],
     ) -> f32 {
         let raw = self.source(config, noise);
-        let filtered =
-            Self::side(&mut self.filter, &mut drives[0], &self.tuning, raw, config, gains);
+        let filtered = Self::side(
+            &mut self.filter,
+            &mut drives[0],
+            &self.tuning,
+            raw,
+            config,
+            gains,
+        );
         let amp = self.envelopes(config);
         filtered * amp * self.gain
     }
@@ -808,7 +814,14 @@ impl Voice {
             drives[1] = drives[0];
         }
         let [left_drive, right_drive] = drives;
-        let left = Self::side(&mut self.filter, left_drive, &self.tuning, inputs[0], config, gains);
+        let left = Self::side(
+            &mut self.filter,
+            left_drive,
+            &self.tuning,
+            inputs[0],
+            config,
+            gains,
+        );
         let right = if stereo {
             Self::side(
                 &mut self.wave.filter,
