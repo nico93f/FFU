@@ -36,7 +36,7 @@ void fragment() {
 ## How dark the room round the face goes, and how fast that eases, per
 ## second.
 # gdlint: disable=class-variable-name
-static var DARK: float = 0.62
+static var DARK: float = 0.78
 static var EASE: float = 7.0
 # gdlint: enable=class-variable-name
 

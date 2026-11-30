@@ -18,9 +18,10 @@ extends RefCounted
 ##
 ## What the face is, is worked out from what is on it, so that it follows a
 ## face laid out again: every part shown (`GearPart`, its box), every screen
-## (`GearScreen`), the slot and its WRITE button, and every label facing the
-## camera, under the nodes the instrument names (`holds`; its body). A cable
-## plugged into it, its sign and its jack are not of the face.
+## (`GearScreen`), the slot's WRITE button (the slot's box too only with
+## `slot_whole`), and every label facing the camera, under the nodes the
+## instrument names (`holds`; its body). A cable plugged into it, its sign
+## and its jack are not of the face.
 ##
 ## Sections. A face has named sections (`section`): a group of its parts by
 ## their ids, and the screens or the slot (`SCREEN`, `SLOT`). A click on the
@@ -90,6 +91,11 @@ var holds: Array[Node3D] = []
 ## What is drawn of the face whole besides its parts and lettering: a plate
 ## they sit on that reaches past them (its meshes' boxes).
 var drawn: Array[Node3D] = []
+## Whether the slot's box is of the whole face (its WRITE button is anyway).
+## Off: on the synthesizers and the drum machines it stands up behind the
+## panel and took a fifth of the picture's height, every label a sixth
+## smaller for it; moved in on (`SLOT` in a section) it is whole.
+var slot_whole: bool = false
 ## Boxes of the instrument's own space that are of the face whole: what is
 ## drawn of it that reaches past its parts and is no node of its own (the
 ## Bop Pot's rim).
@@ -119,6 +125,12 @@ var framed: PackedVector3Array = PackedVector3Array()
 var _middle_point: Vector3 = Vector3.ZERO
 var _depth: float = 0.0
 var _basis: Basis = Basis.IDENTITY
+## What was found on the face as it was last framed (`_gather`): its parts
+## and screens shown, its lettering facing the camera, the slot's apart.
+var _parts: Array[GearPart] = []
+var _screens: Array[Node3D] = []
+var _labels: Array[Label3D] = []
+var _slot_labels: Array[Label3D] = []
 
 
 ## `surface` is the node the face lies on; `holding` the nodes its parts and
@@ -147,6 +159,7 @@ func section(
 ## Where the camera goes for a picture `aspect` wide for each of its height:
 ## the whole face, or the section moved in on.
 func frame(aspect: float) -> Transform3D:
+	_gather()
 	var whole: Basis = _face_basis(on, lean)
 	var points: PackedVector3Array = _points(null)
 	var place: Vector3 = fit(points, whole, lens(), aspect)
@@ -325,6 +338,7 @@ static func seen(
 
 ## The points of the face (or of a section), in the world.
 func points_of(index: int = -1) -> PackedVector3Array:
+	_gather()
 	return _points(sections[index] if index >= 0 and index < sections.size() else null)
 
 
@@ -338,36 +352,62 @@ static func _face_basis(surface: Node3D, leaning: float) -> Basis:
 	return Basis(right, up, back)
 
 
-## Every point of the face, or of a section, in the world.
-func _points(chosen: Plate) -> PackedVector3Array:
-	var found: PackedVector3Array = PackedVector3Array()
+## Find what is on the face now (its parts, screens and lettering shown),
+## once for every framing: the whole face's points and each section's are
+## then picked from these.
+func _gather() -> void:
+	_parts.clear()
+	_screens.clear()
+	_labels.clear()
+	_slot_labels.clear()
 	var facing: Vector3 = _face_basis(on, lean).z
 	var roots: Array[Node3D] = holds.duplicate()
 	if gear.slot != null:
 		roots.append(gear.slot)
 	for root: Node3D in roots:
 		for node: Node in root.find_children("*", "GearPart", true, false):
-			var part: GearPart = node
-			if part.is_visible_in_tree() and (chosen == null or chosen.has(part.id)):
-				_add_box(found, part.global_transform, part.hit)
-		if chosen == null or chosen.has(SCREEN):
-			for node: Node in root.find_children("*", "GearScreen", true, false):
-				_add_meshes(found, node as Node3D)
-	if gear.slot != null and (chosen == null or chosen.has(SLOT)):
+			if (node as Node3D).is_visible_in_tree():
+				_parts.append(node)
+		for node: Node in root.find_children("*", "GearScreen", true, false):
+			if (node as Node3D).is_visible_in_tree():
+				_screens.append(node)
+		for node: Node in root.find_children("*", "Label3D", true, false):
+			var label: Label3D = node
+			if not label.is_visible_in_tree() or label.text.strip_edges().is_empty():
+				continue
+			if label.global_basis.z.normalized().dot(facing) >= FACING:
+				(_slot_labels if root == gear.slot else _labels).append(label)
+
+
+## Every point of the face, or of a section, in the world, from what was
+## found on it last (`_gather`).
+func _points(chosen: Plate) -> PackedVector3Array:
+	var found: PackedVector3Array = PackedVector3Array()
+	for part: GearPart in _parts:
+		if chosen == null or chosen.has(part.id):
+			_add_box(found, part.global_transform, part.hit)
+	if chosen == null or chosen.has(SCREEN):
+		for screen: Node3D in _screens:
+			_add_meshes(found, screen)
+	if gear.slot != null and (slot_whole if chosen == null else chosen.has(SLOT)):
 		_add_meshes(found, gear.slot)
+	var whole: Basis = _face_basis(on, lean)
 	if chosen == null:
-		for root: Node3D in roots:
-			_add_labels(found, root, facing, Rect2(), Basis.IDENTITY)
+		# The slot's lettering is on its box: of the face with the box.
+		var lettering: Array = _labels.duplicate()
+		if slot_whole:
+			lettering.append_array(_slot_labels)
+		_add_labels(found, lettering, Rect2(), whole)
 		for plate: Node3D in drawn:
 			_add_meshes(found, plate)
 		for box: AABB in boxes:
 			_add_box(found, gear.global_transform, box)
 	elif not found.is_empty():
 		# Its lettering: what lies round its parts, across the face.
-		var whole: Basis = _face_basis(on, lean)
 		var around: Rect2 = _across(found, whole).grow(CAPTIONS)
-		for root: Node3D in roots:
-			_add_labels(found, root, facing, around, whole)
+		var lettering: Array = _labels.duplicate()
+		lettering.append_array(_slot_labels)
+		_add_labels(found, lettering, around, whole)
 	return found
 
 
@@ -437,17 +477,13 @@ static func _add_meshes(found: PackedVector3Array, node: Node3D) -> void:
 			_add_box(found, mesh.global_transform, mesh.get_aabb())
 
 
-## The lettering under a node that faces the camera (and, given a rectangle
-## across `basis`, lies in it).
+## Lettering (that faces the camera: `_gather`), all of it, or given a
+## rectangle across `basis` what lies in it.
 static func _add_labels(
-	found: PackedVector3Array, root: Node3D, facing: Vector3, inside: Rect2, basis: Basis
+	found: PackedVector3Array, labels: Array, inside: Rect2, basis: Basis
 ) -> void:
-	for node: Node in root.find_children("*", "Label3D", true, false):
-		var label: Label3D = node
-		if not label.is_visible_in_tree() or label.text.strip_edges().is_empty():
-			continue
-		if label.global_basis.z.normalized().dot(facing) < FACING:
-			continue
+	for each: Variant in labels:
+		var label: Label3D = each
 		var middle: Vector3 = label.global_position
 		if inside.has_area():
 			if not inside.has_point(Vector2(middle.dot(basis.x), middle.dot(basis.y))):

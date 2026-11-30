@@ -601,9 +601,8 @@ func _face() -> GearFace:
 	made.section("THE BEAT", ["step:", "voice:", "mute:", "solo:"])
 	made.section("PADS SHOW", ["mode:"])
 	var loop: PackedStringArray = ["play", "record", "clear", "bar:", BarPager.LENGTH_ID, "follow"]
-	return made.section(
-		"LOOP, HOW HARD, ROLL, FILL", loop + PackedStringArray(["ghost", "accent", "roll", "fill"])
-	)
+	# The near row: the loop, how hard, the roll and the fill.
+	return made.section("PLAYING", loop + PackedStringArray(["ghost", "accent", "roll", "fill"]))
 
 
 ## The knobs of the whole machine: the kit, tempo and swing, how fast a roll

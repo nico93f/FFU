@@ -95,6 +95,8 @@ func _init(plays: SongPlayer = null) -> void:
 	face = GearFace.new(self, body, [body])
 	var rim: float = PotBody.RIM_RADIUS + PotBody.RIM_TUBE
 	face.boxes.append(AABB(Vector3(-rim, PotBody.RIM_Y, -rim), Vector3(rim * 2.0, 0.02, rim * 2.0)))
+	# And its lamps and TAKE BACK, standing on a ledge at the far rim.
+	face.drawn.append(body.lamps)
 	close_view = face.view
 	lights = PotLights.new(self, body)
 	add_child(lights)
