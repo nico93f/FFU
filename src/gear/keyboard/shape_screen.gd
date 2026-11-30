@@ -11,12 +11,17 @@ extends Control
 ## well as knobs; on the vowel filter the cutoff is called VOWEL and says
 ## which. The section the panel's eight knobs are on is marked KNOBS.
 ##
-## In pieces (`ScreenPiece`): a section is drawn again only when a knob it
-## shows (or one its picture follows) turns, or one of its knobs is pointed
-## at; the line over the page when what it says changes; the background and
-## the foot once. What moves by itself (where the LFOs are, where the
-## wavetable is read, the level) is drawn over it every frame by
-## `ShapeOverlay`.
+## Iteration 16, package B: the envelopes share a box by tabs (AMP, FILTER,
+## ENV 2, WAVE) as the LFOs share another (LFO 1, LFO 2, WAVE LFO); the
+## matrix's box, MODULATION, is `ShapeRoutes`'; and every knob a route moves
+## has a ring round it in its source's colour, as far as the route reaches.
+##
+## In pieces (`ScreenPiece`): a box is drawn again only when a knob it shows
+## (or one its picture follows, or a route) turns, its tab changes, or one
+## of its spots is pointed at; the line over the page when what it says
+## changes; the background and the foot once. What moves by itself (where
+## the LFOs are, where the wavetable is read, the level, the noodles and the
+## rings' dots) is drawn over it every frame by `ShapeOverlay`.
 
 const BACK: Color = Color(0.02, 0.024, 0.04)
 const BOX: Color = Color(0.055, 0.06, 0.085)
@@ -33,6 +38,24 @@ const DRIVE_POINTS: int = 65
 ## that reads it.
 const WAVE_ONLY: Array[String] = ["wave", "wave_env", "wave_lfo"]
 const TABLE: int = SynthPictures.TABLE
+## The knobs every box follows: the routes (a ring on any knob), and the two
+## knobs that ring the cutoff.
+const ROUTED: Array[String] = [
+	"mod1_source",
+	"mod1_target",
+	"mod1_amount",
+	"mod2_source",
+	"mod2_target",
+	"mod2_amount",
+	"mod3_source",
+	"mod3_target",
+	"mod3_amount",
+	"mod4_source",
+	"mod4_target",
+	"mod4_amount",
+	"filter_env",
+	"lfo_filter",
+]
 ## The knobs a section's picture follows besides its own.
 const FOLLOWS: Dictionary[String, Array] = {
 	"osc1": ["wave_table", "wave_position"],
@@ -51,6 +74,8 @@ const FOLLOWS: Dictionary[String, Array] = {
 	"wave": ["osc1_shape", "osc2_shape"],
 	"wave_env": ["osc1_shape", "osc2_shape"],
 	"wave_lfo": ["osc1_shape", "osc2_shape"],
+	"lfo": ["song_tempo"],
+	"lfo2": ["song_tempo"],
 }
 
 ## A wavetable's frames as drawn, by table.
@@ -68,8 +93,8 @@ var _read_at: int = -1
 func _init(keyboard: SynthKeyboard) -> void:
 	_keyboard = keyboard
 	_add(_says_state, _draw_says)
-	for each: Array in SynthSections.SECTIONS:
-		_add(_section_state.bind(each), _draw_section.bind(each))
+	for box: String in ShapeLayout.box_ids():
+		_add(_box_state.bind(box), _draw_box.bind(box))
 	_add(_sound_state, _draw_sound_box)
 	over = ShapeOverlay.new(keyboard)
 	over.size = Vector2(BigLayout.PIXELS)
@@ -104,6 +129,13 @@ func _process(_delta: float) -> void:
 	_values.clear()
 	for info: Dictionary in music.describe()["tracks"][_keyboard.track]["params"]:
 		_values[info["name"]] = music.get_param(info["name"], _keyboard.track)
+	_values["song_tempo"] = music.song.tempo
+
+
+## The track's knobs as the page last read them, by engine name (for what
+## is drawn over it).
+func values() -> Dictionary:
+	return _values
 
 
 func _draw() -> void:
@@ -130,6 +162,47 @@ func _draw_says(on: CanvasItem) -> void:
 		said = _keyboard.big.shape.says(_keyboard.hovered)
 	var words: Rect2 = line.grow_individual(-12.0, 0.0, -12.0, 0.0)
 	Gear.text(on, words, said, MEDIUM, Gear.ACCENT, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+# --- a box ---
+
+
+## A box's state: the section its tabs show, that section's, the tabs'
+## hover, the routes' (rings on any knob), and the matrix's spots.
+func _box_state(box: String) -> int:
+	var shown: String = _keyboard.big.shape.shown(box)
+	var state: Array = [shown, _section_state(SynthSections.section(shown))]
+	for tabbed: String in SynthSections.TABS.get(box, []):
+		state.append(_lit("%s:%s" % [ShapeLayout.TAB_ID, tabbed]))
+	if box == ShapeRoutes.SECTION:
+		state.append(_routes_lit())
+	for param: String in ROUTED:
+		state.append(_values.get(param, 0.0))
+	return hash(state)
+
+
+func _draw_box(on: CanvasItem, box: String) -> void:
+	_draw_section(on, SynthSections.section(_keyboard.big.shape.shown(box)), box)
+
+
+## Whether a spot is pointed at (1), held (2, 3), or neither (0).
+func _lit(id: String) -> int:
+	var part: GearPart = _keyboard.part(id)
+	return 0 if part == null else int(part.hovered) + 2 * int(part.held)
+
+
+## The matrix's spots that are pointed at or held, by id.
+func _routes_lit() -> Dictionary:
+	var found: Dictionary = {}
+	var ids: Array[String] = []
+	ids.assign(ShapeRoutes.spots().keys())
+	for param: String in SynthSections.section(ShapeRoutes.SECTION)[2]:
+		ids.append("%s:%s" % [ShapeLayout.PARAM_ID, param])
+	for id: String in ids:
+		var state: int = _lit(id)
+		if state > 0:
+			found[id] = state
+	return found
 
 
 # --- a section ---
@@ -160,7 +233,7 @@ func _section_state(each: Array) -> int:
 	return hash([read, lit, id in _panel_sections(), shape.dial("cutoff") != null])
 
 
-func _draw_section(on: CanvasItem, each: Array) -> void:
+func _draw_section(on: CanvasItem, each: Array, box_id: String) -> void:
 	if not _ready_to_draw():
 		return
 	var values: Dictionary = _values
@@ -176,14 +249,26 @@ func _draw_section(on: CanvasItem, each: Array) -> void:
 		tint = tint.lerp(Color(0.45, 0.47, 0.52), 0.7)
 	Gear.fill(on, box, BOX, 8)
 	Gear.outline(on, box, Color(tint, 0.55 if on_panel else 0.25), 8, 2 if on_panel else 1)
-	var title: Rect2 = Rect2(
-		box.position + Vector2(10.0, 2.0), Vector2(box.size.x - 20.0, ShapeLayout.TITLE)
-	)
-	Gear.text(on, title, each[1], SMALL + 1, tint, HORIZONTAL_ALIGNMENT_LEFT)
+	if SynthSections.TABS.has(box_id):
+		_draw_tabs(on, box_id, id)
+	else:
+		var title: Rect2 = Rect2(
+			box.position + Vector2(10.0, 2.0), Vector2(box.size.x - 20.0, ShapeLayout.TITLE)
+		)
+		Gear.text(on, title, each[1], SMALL + 1, tint, HORIZONTAL_ALIGNMENT_LEFT)
+	if id == ShapeRoutes.SECTION:
+		var hint: Rect2 = Rect2(
+			Vector2(box.position.x + 130.0, box.position.y + 2.0),
+			Vector2(box.size.x - 140.0 - (70.0 if on_panel else 0.0), ShapeLayout.TITLE)
+		)
+		Gear.text(on, hint, "DRAG A JACK ONTO A KNOB", TINY - 1, DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	if on_panel:
 		var tag: Rect2 = Rect2(Vector2(box.end.x - 66.0, box.position.y + 5.0), Vector2(58.0, 20.0))
 		Gear.fill(on, tag, tint, 4)
 		Gear.text(on, tag, "KNOBS", TINY - 1, Gear.DARK_TEXT)
+	if id == ShapeRoutes.SECTION:
+		ShapeRoutes.draw(on, values, _keyboard.music, _routes_lit(), tint)
+		return
 	var picture: Rect2 = ShapeLayout.picture(id)
 	if picture.has_area():
 		_draw_picture(on, id, each[3], picture, tint)
@@ -249,14 +334,41 @@ func _draw_picture(on: CanvasItem, id: String, kind: int, rect: Rect2, tint: Col
 			var where: String = Param.choice(_info("drive_place"), values["drive_place"])
 			_caption(on, rect, where.to_upper() if amount > 0.0 else "OFF", tint)
 		SynthSections.Picture.ENVELOPE:
+			# Delay, attack, hold, decay, sustain, release.
 			var names: Array = SynthSections.section(id)[2]
-			var travels: Array[float] = [_travel(names[0]), _travel(names[1]), _travel(names[3])]
-			SynthPictures.envelope(on, rect, travels, values[names[2]], tint)
+			var travels: Array[float] = [_travel(names[1]), _travel(names[3]), _travel(names[5])]
+			SynthPictures.envelope(
+				on,
+				rect,
+				travels,
+				values[names[4]],
+				tint,
+				_travel(names[0]) if values[names[0]] > 0.0 else 0.0,
+				_travel(names[2]) if values[names[2]] > 0.0 else 0.0
+			)
+			var waits: String = _waits(values[names[0]], values[names[2]])
+			if not waits.is_empty():
+				# Along the foot, where the curve is low by the end.
+				var foot: Rect2 = Rect2(
+					Vector2(rect.position.x, rect.end.y - 22.0), Vector2(rect.size.x - 6.0, 16.0)
+				)
+				Gear.text(on, foot, waits, TINY - 1, Color(tint, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 		SynthSections.Picture.LFO:
-			var shape_param: String = "lfo_shape" if id == "lfo" else "wave_lfo_shape"
-			var lfo_shape: int = int(values[shape_param])
-			SynthPictures.lfo(on, rect, lfo_shape, tint)
-			_caption(on, rect, Param.choice(_info(shape_param), lfo_shape).to_upper(), tint)
+			var prefix: String = {"lfo": "lfo_", "lfo2": "lfo2_"}.get(id, "wave_lfo_")
+			var lfo_shape: int = int(values[prefix + "shape"])
+			var named: String = Param.choice(_info(prefix + "shape"), lfo_shape).to_upper()
+			if id == "wave_lfo":
+				SynthPictures.lfo(on, rect, lfo_shape, tint)
+				_caption(on, rect, named, tint)
+				return
+			var start: float = values[prefix + "phase"] / 360.0
+			var seconds: float = SynthPictures.cycle_seconds(
+				values[prefix + "rate"], int(values[prefix + "sync"]), values["song_tempo"]
+			)
+			var comes_in: Vector2 = Vector2(values[prefix + "delay"], values[prefix + "fade"])
+			SynthPictures.lfo(on, rect, lfo_shape, tint, start, comes_in / maxf(seconds, 0.001))
+			var each_note: bool = values[prefix + "trigger"] >= 0.5
+			_caption(on, rect, "%s   %s" % [named, "EACH NOTE" if each_note else "FREE"], tint)
 		SynthSections.Picture.METER:
 			SynthPictures.meter(on, rect, 0.0, tint)
 
@@ -279,8 +391,36 @@ func _draw_knob(on: CanvasItem, param: String, tint: Color) -> void:
 	Gear.text(on, label, words[0], TINY, Color(shown, 0.95))
 	var center: Vector2 = ShapeLayout.knob_at(param)
 	Gear.encoder(on, center, ShapeLayout.KNOB_RADIUS, dial.position(), shown, hot)
+	# The routes that move it, each a ring as far as it reaches.
+	var spans: PackedFloat32Array = _keyboard.music.describe().get(
+		"mod_spans", PackedFloat32Array()
+	)
+	ShapeRoutes.draw_rings(on, param, center, dial.position(), _values, spans)
 	var value: Rect2 = Rect2(Vector2(cell.position.x, center.y + 26.0), Vector2(cell.size.x, 18.0))
 	Gear.text(on, value, words[1], TINY + 1, Gear.TEXT if hot or touched else DIM)
+
+
+## A tabbed box's tabs along its title strip, the one shown lit.
+func _draw_tabs(on: CanvasItem, box: String, shown: String) -> void:
+	for section: String in SynthSections.TABS[box]:
+		var rect: Rect2 = ShapeLayout.tab(section)
+		var color: Color = SynthSections.tint_of(section)
+		var glow: float = 1.0 if section == shown else 0.0
+		var lit: int = _lit("%s:%s" % [ShapeLayout.TAB_ID, section])
+		if section != shown and lit > 0:
+			glow = 0.3
+		Gear.button(on, rect, SynthSections.TAB_WORDS[section], color, glow, TINY)
+
+
+## What an envelope's delay and hold are, when it has either: "WAITS 0.50 S
+## HOLDS 1.00 S".
+static func _waits(delay: float, hold: float) -> String:
+	var said: PackedStringArray = PackedStringArray()
+	if delay > 0.0:
+		said.append("WAITS %.2f S" % delay)
+	if hold > 0.0:
+		said.append("HOLDS %.2f S" % hold)
+	return "   ".join(said)
 
 
 ## A chooser's row of buttons over its picture (`held`: its knob and how
@@ -323,7 +463,8 @@ func _sound_state() -> int:
 
 
 ## The sound's own box: its name, whether it was shaped, SAVE AS MINE, AS IT
-## WAS, SOUNDS.
+## WAS, SOUNDS (one over the other since iteration 16's package B made the
+## box narrower).
 func _draw_sound_box(on: CanvasItem) -> void:
 	var box: Rect2 = ShapeLayout.boxes()[ShapeLayout.SOUND_BOX]
 	var mine: Track = _keyboard.music.song.tracks[_keyboard.track]
@@ -333,21 +474,18 @@ func _draw_sound_box(on: CanvasItem) -> void:
 	var title: Rect2 = Rect2(box.position + Vector2(10.0, 2.0), Vector2(inside, ShapeLayout.TITLE))
 	Gear.text(on, title, "THIS SOUND", SMALL + 1, mine.color, HORIZONTAL_ALIGNMENT_LEFT)
 	var label: String = mine.patch if not mine.patch.is_empty() else "no name"
-	var named: Rect2 = Rect2(box.position + Vector2(10.0, 34.0), Vector2(inside, 34.0))
-	Gear.text(on, named, label, 26, mine.color.lerp(Color.WHITE, 0.2), HORIZONTAL_ALIGNMENT_LEFT)
+	var named: Rect2 = Rect2(box.position + Vector2(10.0, 30.0), Vector2(inside, 30.0))
+	Gear.text(on, named, label, 22, mine.color.lerp(Color.WHITE, 0.2), HORIZONTAL_ALIGNMENT_LEFT)
 	var shaped: bool = _keyboard.big.sounds.shaped()
-	var lines: Array[Array] = [
-		[
-			72.0,
-			"SHAPED: KNOBS TURNED SINCE IT WAS TAKEN" if shaped else "AS IT WAS TAKEN",
-			Gear.WARN if shaped else DIM
-		],
-		[100.0, "KEEP IT AS YOUR OWN: IT GOES", DIM],
-		[118.0, "INTO MINE, ON THE SOUNDS PAGE", DIM],
-	]
-	for line: Array in lines:
-		var at: Rect2 = Rect2(box.position + Vector2(10.0, line[0]), Vector2(inside, 20.0))
-		Gear.text(on, at, line[1], TINY, line[2], HORIZONTAL_ALIGNMENT_LEFT)
+	var said: Rect2 = Rect2(box.position + Vector2(10.0, 62.0), Vector2(inside, 18.0))
+	Gear.text(
+		on,
+		said,
+		"SHAPED: KNOBS TURNED SINCE IT WAS TAKEN" if shaped else "AS IT WAS TAKEN",
+		TINY,
+		Gear.WARN if shaped else DIM,
+		HORIZONTAL_ALIGNMENT_LEFT
+	)
 	var buttons: Array[Array] = [
 		[ShapeLayout.SAVE_ID, "SAVE AS MINE", "CTRL S", Gear.ACCENT],
 		[ShapeLayout.REVERT_ID, "AS IT WAS", "", Gear.WARN],
@@ -365,12 +503,23 @@ func _draw_sound_box(on: CanvasItem) -> void:
 		Gear.fill(on, rect, Gear.BUTTON.lerp(entry[3], glow * 0.85), 6)
 		Gear.outline(on, rect, Color(entry[3], 0.4 + 0.4 * glow), 6, 1)
 		var ink: Color = Gear.DARK_TEXT if glow > Gear.LIT_ENOUGH else Gear.TEXT
-		var name: Rect2 = Rect2(rect.position + Vector2(4.0, 3.0), Vector2(rect.size.x - 8.0, 24.0))
-		Gear.text(on, name, entry[1], SMALL, ink if usable else Color(ink, 0.35))
-		var keys: Rect2 = Rect2(
-			rect.position + Vector2(4.0, 26.0), Vector2(rect.size.x - 8.0, 16.0)
+		var name: Rect2 = Rect2(
+			rect.position + Vector2(8.0, 0.0), Vector2(rect.size.x - 80.0, rect.size.y)
 		)
-		Gear.text(on, keys, entry[2], TINY - 1, Color(RollScreen.HINT, 0.7))
+		Gear.text(
+			on,
+			name,
+			entry[1],
+			SMALL,
+			ink if usable else Color(ink, 0.35),
+			HORIZONTAL_ALIGNMENT_LEFT
+		)
+		var keys: Rect2 = Rect2(
+			Vector2(rect.end.x - 72.0, rect.position.y), Vector2(64.0, rect.size.y)
+		)
+		Gear.text(
+			on, keys, entry[2], TINY - 1, Color(RollScreen.HINT, 0.7), HORIZONTAL_ALIGNMENT_RIGHT
+		)
 
 
 # --- the foot, and helpers ---
@@ -382,8 +531,8 @@ func _draw_footer() -> void:
 		["SHIFT", "fine"],
 		["WHEEL", "a step"],
 		["DOUBLE CLICK", "back to where it starts"],
+		["DRAG A JACK", "onto a knob: it moves it"],
 		["CLICK A WAVE", "the next one"],
-		["DRAG THE CURVE", "cutoff and resonance"],
 		["ESC", "back"],
 	]
 	var font: Font = ThemeDB.fallback_font

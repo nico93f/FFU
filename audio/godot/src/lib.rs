@@ -17,7 +17,7 @@ use godot::classes::{
 };
 use godot::meta::conv::RawPtr;
 use godot::prelude::*;
-use groovebox_core::params::track_default;
+use groovebox_core::params::{MOD_SLOTS, MOD_SPANS, MOD_UNITS, MOTION_VALUES, track_default};
 use groovebox_core::{
     BEAT_WORDS, CHANGES, CLOCKS, Change, Controls, DECK_VALUES, ENTRIES, Engine, FIXED_GLOBALS,
     GlobalParam, HANDOVERS, HandoverId, HandoverState, MAX_NUDGE, MAX_REPEAT, MAX_STEPS,
@@ -99,6 +99,12 @@ impl GrooveboxStream {
     ///   section and changes over time of one), and `fixed` (the song's
     ///   parameters that cannot change over time; a track's `mute` cannot
     ///   either: its mutes are bars).
+    /// - The synth's modulation matrix (iteration 16, package B):
+    ///   `mod_slots` (how many routes), `mod_spans` and `mod_units` (how far
+    ///   a route moves each of its targets, in the order of
+    ///   `mod1_target`'s choices, at an amount of 1 with its source at 1),
+    ///   and `motion`, the names of what `get_state()["motion"]` reports of
+    ///   each track.
     #[func]
     fn describe(&self) -> VarDictionary {
         let globals: VarArray = GlobalParam::SPECS
@@ -156,6 +162,10 @@ impl GrooveboxStream {
             "fixed" => &FIXED_GLOBALS.iter().map(|param| GString::from(param.spec().name)).collect::<PackedStringArray>(),
             "set" => SET as i64,
             "strips" => &STRIPS.iter().map(|name| GString::from(*name)).collect::<PackedStringArray>(),
+            "mod_slots" => MOD_SLOTS as i64,
+            "mod_spans" => &MOD_SPANS.iter().copied().collect::<PackedFloat32Array>(),
+            "mod_units" => &MOD_UNITS.iter().map(|unit| GString::from(*unit)).collect::<PackedStringArray>(),
+            "motion" => &MOTION_VALUES.iter().map(|name| GString::from(*name)).collect::<PackedStringArray>(),
         }
     }
 
@@ -853,6 +863,11 @@ impl GrooveboxStream {
     /// reads, or -1 for a silent voice, a track with no table and a drum;
     /// for a screen that draws a line for every note that sounds).
     /// `wave_frame` turns a table and a position into the frame's shape.
+    /// And `motion` (iteration 16, package B; `PackedFloat32Array` of
+    /// `get_track_count()` times the size of `describe()["motion"]`, which
+    /// names them: for track `t` value `i` at `t * size + i`): what moves
+    /// each synth track's newest voice, for a screen that draws its LFOs
+    /// where they are and a ring on each knob the matrix moves.
     ///
     /// `levels` (each track's envelope after velocity and level, 0 to 1) and
     /// `peak` (the output) are the loudest they have been since the previous
@@ -882,6 +897,7 @@ impl GrooveboxStream {
             .map(|wave| wave.map_or(-1.0, |(_, position)| position))
             .collect();
         let wave_voices: PackedFloat32Array = state.wave_voices.into_iter().flatten().collect();
+        let motion: PackedFloat32Array = state.motion.into_iter().flatten().collect();
         vdict! {
             "playing" => state.playing,
             "step" => step,
@@ -908,6 +924,7 @@ impl GrooveboxStream {
             "wave_tables" => &wave_tables.to_variant(),
             "wave_positions" => &wave_positions.to_variant(),
             "wave_voices" => &wave_voices.to_variant(),
+            "motion" => &motion.to_variant(),
         }
     }
 

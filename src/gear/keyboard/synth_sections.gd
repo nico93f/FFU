@@ -18,9 +18,16 @@ extends RefCounted
 ## (its type also a row of buttons over its curve), DRIVE is a section of
 ## its own beside it, and the track's volume went into EFFECTS, OUT (the
 ## second row had no room left for a section more).
+##
+## Package B (modulation that moves): every envelope has a delay and a hold,
+## and the four envelopes (the amp's, the filter's, the second and the
+## wavetable's) share one box on the SHAPE page by tabs, as the three LFOs
+## (the first, with its trigger, phase, delay and fade; the second; the
+## wavetable's) share another; the filter has its accent; MODULATION is the
+## matrix (`ShapeRoutes`): its sources as jacks, its four routes.
 
 ## What a picture of a section shows (`SynthPictures`).
-enum Picture { NONE, WAVE, MIX, TABLE, CURVE, ENVELOPE, LFO, METER, DRIVE }
+enum Picture { NONE, WAVE, MIX, TABLE, CURVE, ENVELOPE, LFO, METER, DRIVE, ROUTES }
 
 ## The sections: id, title, its knobs (in order: along the rows of its
 ## grid), its picture, and the knob its picture steps when clicked (or "").
@@ -59,38 +66,89 @@ const SECTIONS: Array[Array] = [
 	[
 		"filter",
 		"FILTER",
-		["cutoff", "resonance", "filter_type", "filter_env", "filter_key", "filter_slope"],
+		[
+			"cutoff",
+			"resonance",
+			"filter_type",
+			"filter_slope",
+			"filter_env",
+			"filter_key",
+			"accent",
+			"accent_from"
+		],
 		Picture.CURVE,
 		""
 	],
 	["drive", "DRIVE", ["drive", "drive_shape", "drive_place"], Picture.DRIVE, ""],
 	[
-		"filter_env",
-		"FILTER ENVELOPE",
-		["filter_attack", "filter_decay", "filter_sustain", "filter_release"],
+		"amp",
+		"AMP ENVELOPE",
+		["amp_delay", "attack", "amp_hold", "decay", "sustain", "release", "vel_amp", "vel_tone"],
 		Picture.ENVELOPE,
 		"",
 	],
 	[
-		"amp",
-		"AMP ENVELOPE",
-		["attack", "decay", "sustain", "release", "vel_amp", "vel_tone"],
+		"filter_env",
+		"FILTER ENVELOPE",
+		[
+			"filter_delay",
+			"filter_attack",
+			"filter_hold",
+			"filter_decay",
+			"filter_sustain",
+			"filter_release",
+			"filter_vel"
+		],
+		Picture.ENVELOPE,
+		"",
+	],
+	[
+		"env2",
+		"ENVELOPE 2",
+		["env2_delay", "env2_attack", "env2_hold", "env2_decay", "env2_sustain", "env2_release"],
 		Picture.ENVELOPE,
 		"",
 	],
 	[
 		"wave_env",
 		"WAVE ENVELOPE",
-		["wave_attack", "wave_decay", "wave_sustain", "wave_release"],
+		["wave_delay", "wave_attack", "wave_hold", "wave_decay", "wave_sustain", "wave_release"],
 		Picture.ENVELOPE,
 		"",
 	],
 	[
 		"lfo",
-		"LFO",
-		["lfo_shape", "lfo_rate", "lfo_sync", "lfo_amp", "lfo_pitch", "lfo_filter", "lfo_pan"],
+		"LFO 1",
+		[
+			"lfo_shape",
+			"lfo_rate",
+			"lfo_sync",
+			"lfo_trigger",
+			"lfo_phase",
+			"lfo_delay",
+			"lfo_fade",
+			"lfo_pitch",
+			"lfo_filter",
+			"lfo_amp",
+			"lfo_pan"
+		],
 		Picture.LFO,
 		"lfo_shape",
+	],
+	[
+		"lfo2",
+		"LFO 2",
+		[
+			"lfo2_shape",
+			"lfo2_rate",
+			"lfo2_sync",
+			"lfo2_trigger",
+			"lfo2_phase",
+			"lfo2_delay",
+			"lfo2_fade"
+		],
+		Picture.LFO,
+		"lfo2_shape",
 	],
 	[
 		"wave_lfo",
@@ -100,6 +158,26 @@ const SECTIONS: Array[Array] = [
 		"wave_lfo_shape"
 	],
 	[
+		"mod",
+		"MODULATION",
+		[
+			"mod1_source",
+			"mod1_target",
+			"mod1_amount",
+			"mod2_source",
+			"mod2_target",
+			"mod2_amount",
+			"mod3_source",
+			"mod3_target",
+			"mod3_amount",
+			"mod4_source",
+			"mod4_target",
+			"mod4_amount"
+		],
+		Picture.ROUTES,
+		""
+	],
+	[
 		"fx",
 		"EFFECTS, OUT",
 		["spread", "chorus", "chorus_rate", "echo", "reverb", "level"],
@@ -107,26 +185,101 @@ const SECTIONS: Array[Array] = [
 		""
 	],
 ]
-## The panel's pages, by the sections each holds (eight knobs at most), and
-## after them the mix. The filter first, the knobs a synthesizer's player
-## reaches for most (its cutoff under the first knob).
+## Sections that share one box on the SHAPE page, one shown at a time by the
+## tabs along its top (the first shown to begin with), by the box's id.
+const TABS: Dictionary[String, Array] = {
+	"envelopes": ["amp", "filter_env", "env2", "wave_env"],
+	"lfos": ["lfo", "lfo2", "wave_lfo"],
+}
+## What each section's tab says.
+const TAB_WORDS: Dictionary[String, String] = {
+	"amp": "AMP",
+	"filter_env": "FILTER",
+	"env2": "ENV 2",
+	"wave_env": "WAVE",
+	"lfo": "LFO 1",
+	"lfo2": "LFO 2",
+	"wave_lfo": "WAVE LFO",
+}
+## The panel's pages, by the sections each holds (eight knobs at most, or
+## cut into pages as `PANEL_CUTS` says), and after them the mix. The filter
+## first, the knobs a synthesizer's player reaches for most (its cutoff
+## under the first knob).
 const PANEL_PAGES: Array[Array] = [
 	["filter"],
-	["filter_env", "drive"],
+	["filter_env"],
 	["amp"],
+	["drive"],
 	["osc1", "osc2"],
 	["colour"],
 	["wave"],
-	["wave_env", "wave_lfo"],
+	["wave_env"],
+	["wave_lfo"],
 	["lfo"],
+	["lfo2"],
+	["env2"],
+	["mod"],
 	["fx"],
 ]
+## A section of more than eight knobs, on the panel: how many a page, and
+## each page's title.
+const PANEL_CUTS: Dictionary[String, Array] = {
+	"lfo": [7, ["LFO 1", "LFO 1 TO"]],
+	"mod": [6, ["MODULATION 1 2", "MODULATION 3 4"]],
+}
 ## A section whose picture has a row of buttons along its top, one for each
 ## value of a stepped knob, by the section's id: the knob, and how many
 ## values it has (the engine's choices; a test holds them to it).
 const CHOOSERS: Dictionary[String, Array] = {
 	"filter": ["filter_type", 5],
 	"drive": ["drive_shape", 3],
+	"lfo": ["lfo_trigger", 2],
+	"lfo2": ["lfo2_trigger", 2],
+}
+## The matrix (iteration 16, package B): its sources as the engine names
+## them (`mod1_source`'s choices, "off" first), each one's word on its jack
+## and its colour, the route's noodle and ring in it.
+const SOURCE_WORDS: Array[String] = [
+	"OFF", "LFO 1", "LFO 2", "ENV 2", "F ENV", "VEL", "KEY", "RANDOM"
+]
+const SOURCE_TINTS: Array[Color] = [
+	Color(0.5, 0.52, 0.58),
+	Color(1.0, 0.52, 0.76),
+	Color(0.72, 0.58, 1.0),
+	Color(0.55, 1.0, 0.82),
+	Color(1.0, 0.82, 0.38),
+	Color(0.45, 0.85, 1.0),
+	Color(0.7, 1.0, 0.45),
+	Color(0.95, 0.95, 0.95),
+]
+## Whether a source goes both ways (-1 to 1: the LFOs, the key, the random)
+## or one (0 to 1: the envelopes, the velocity).
+const SOURCE_BOTH_WAYS: Array[bool] = [false, true, true, false, false, false, true, true]
+## Its targets (`mod1_target`'s choices), each one's word, and the spot of
+## the SHAPE page a route to it is drawn to and made by dropping a jack on
+## (a knob, or a picture where it has none).
+const TARGET_WORDS: Array[String] = [
+	"PITCH", "OSC 2 PITCH", "CUTOFF", "RESONANCE", "LEVEL", "PAN", "WAVE POS", "LFO 1 DEPTH"
+]
+const TARGET_SPOTS: Array[String] = [
+	"pic:osc1",
+	"param:osc2_semi",
+	"param:cutoff",
+	"param:resonance",
+	"param:level",
+	"param:spread",
+	"param:wave_position",
+	"pic:lfo",
+]
+## Other spots a jack may be dropped on, and the target each stands for.
+const MORE_DROPS: Dictionary[String, int] = {
+	"param:osc2_detune": 1,
+	"param:osc1_shape": 0,
+	"param:osc1_level": 4,
+	"param:lfo_pitch": 7,
+	"param:lfo_filter": 7,
+	"param:lfo_amp": 7,
+	"param:lfo_pan": 7,
 }
 ## The vowel filter's value of `filter_type`, and the vowels its cutoff's
 ## knob goes through, evenly along its travel (`voice_filter.rs`).
@@ -143,9 +296,12 @@ const TINTS: Dictionary[String, Color] = {
 	"drive": Color(1.0, 0.4, 0.36),
 	"filter_env": Color(1.0, 0.82, 0.38),
 	"amp": Color(0.58, 1.0, 0.5),
+	"env2": Color(0.55, 1.0, 0.82),
 	"wave_env": Color(0.42, 0.95, 0.68),
 	"lfo": Color(1.0, 0.52, 0.76),
+	"lfo2": Color(0.72, 0.58, 1.0),
 	"wave_lfo": Color(0.95, 0.58, 0.95),
+	"mod": Color(0.86, 0.86, 0.95),
 	"fx": Color(0.58, 0.78, 1.0),
 }
 ## What each knob is called here: plain words, for whoever has used a synth
@@ -179,30 +335,68 @@ const LABELS: Dictionary[String, String] = {
 	"filter_key": "KEY TRACK",
 	"filter_type": "TYPE",
 	"filter_slope": "SLOPE",
+	"accent": "ACCENT",
+	"accent_from": "ACCENT AT",
 	"drive": "DRIVE",
 	"drive_shape": "SHAPE",
 	"drive_place": "WHERE",
+	"filter_delay": "DELAY",
 	"filter_attack": "ATTACK",
+	"filter_hold": "HOLD",
 	"filter_decay": "DECAY",
 	"filter_sustain": "SUSTAIN",
 	"filter_release": "RELEASE",
+	"filter_vel": "VEL TO ENV",
+	"amp_delay": "DELAY",
 	"attack": "ATTACK",
+	"amp_hold": "HOLD",
 	"decay": "DECAY",
 	"sustain": "SUSTAIN",
 	"release": "RELEASE",
 	"vel_amp": "VEL TO LEVEL",
 	"vel_tone": "VEL TO TONE",
+	"env2_delay": "DELAY",
+	"env2_attack": "ATTACK",
+	"env2_hold": "HOLD",
+	"env2_decay": "DECAY",
+	"env2_sustain": "SUSTAIN",
+	"env2_release": "RELEASE",
+	"wave_delay": "DELAY",
 	"wave_attack": "ATTACK",
+	"wave_hold": "HOLD",
 	"wave_decay": "DECAY",
 	"wave_sustain": "SUSTAIN",
 	"wave_release": "RELEASE",
 	"lfo_shape": "WAVE",
 	"lfo_rate": "RATE",
 	"lfo_sync": "SYNC",
+	"lfo_trigger": "TRIGGER",
+	"lfo_phase": "PHASE",
+	"lfo_delay": "DELAY",
+	"lfo_fade": "FADE IN",
 	"lfo_amp": "TO LEVEL",
 	"lfo_pitch": "TO PITCH",
 	"lfo_filter": "TO FILTER",
 	"lfo_pan": "TO PAN",
+	"lfo2_shape": "WAVE",
+	"lfo2_rate": "RATE",
+	"lfo2_sync": "SYNC",
+	"lfo2_trigger": "TRIGGER",
+	"lfo2_phase": "PHASE",
+	"lfo2_delay": "DELAY",
+	"lfo2_fade": "FADE IN",
+	"mod1_source": "FROM",
+	"mod1_target": "TO",
+	"mod1_amount": "AMOUNT",
+	"mod2_source": "FROM",
+	"mod2_target": "TO",
+	"mod2_amount": "AMOUNT",
+	"mod3_source": "FROM",
+	"mod3_target": "TO",
+	"mod3_amount": "AMOUNT",
+	"mod4_source": "FROM",
+	"mod4_target": "TO",
+	"mod4_amount": "AMOUNT",
 	"wave_lfo_shape": "WAVE",
 	"wave_lfo_rate": "RATE",
 	"wave_lfo_sync": "SYNC",
@@ -229,6 +423,46 @@ static func section_of(param: String) -> String:
 		if param in each[2]:
 			return each[0]
 	return ""
+
+
+## The box of the SHAPE page a section is drawn in: a tabbed box's id
+## (`TABS`), or the section's own.
+static func box_of(section_id: String) -> String:
+	for box: String in TABS:
+		if section_id in TABS[box]:
+			return box
+	return section_id
+
+
+## The target of the matrix a jack dropped on this spot of the SHAPE page
+## stands for (`param:cutoff`, `pic:osc1`), or -1 for none.
+static func drop_target(spot: String) -> int:
+	var found: int = TARGET_SPOTS.find(spot)
+	return found if found >= 0 else MORE_DROPS.get(spot, -1)
+
+
+## A route's knob by its slot (0 to 3) and what it is (`source`, `target`,
+## `amount`): `mod1_source` ...
+static func route_param(slot: int, what: String) -> String:
+	return "mod%d_%s" % [slot + 1, what]
+
+
+## A route's amount as what it does to its target, in the target's units
+## (the engine's spans, `describe()["mod_spans"]`): "+3.0 OCT", "-12 ST",
+## "+40%".
+static func amount_words(music: SongPlayer, target: int, amount: float) -> String:
+	var described: Dictionary = music.describe()
+	var spans: PackedFloat32Array = described.get("mod_spans", PackedFloat32Array())
+	var units: PackedStringArray = described.get("mod_units", PackedStringArray())
+	if target < 0 or target >= spans.size():
+		return "%+d%%" % roundi(amount * 100.0)
+	var reach: float = amount * spans[target]
+	match units[target]:
+		"st":
+			return "%+.1f ST" % reach
+		"oct":
+			return "%+.1f OCT" % reach
+	return "%+d%%" % roundi(reach * 100.0)
 
 
 ## A section's colour by its id (a dial's `group` on the panel), or for
@@ -284,7 +518,8 @@ static func fits(params: Array) -> bool:
 
 ## The panel's pages for a synth track (`params`, the engine's description
 ## of its knobs): a page for each of `PANEL_PAGES`, named after its
-## sections, and the mix with whatever is left.
+## sections (or several, as `PANEL_CUTS` cuts a long one), and the mix with
+## whatever is left.
 static func panel_pages(params: Array, track: int, plays: SongPlayer) -> Array[DialBank.Page]:
 	var by_name: Dictionary[String, Dictionary] = {}
 	for info: Dictionary in params:
@@ -292,16 +527,20 @@ static func panel_pages(params: Array, track: int, plays: SongPlayer) -> Array[D
 	var placed: Dictionary[String, bool] = {}
 	var pages: Array[DialBank.Page] = []
 	for held: Array in PANEL_PAGES:
-		var page: DialBank.Page = DialBank.Page.new()
+		var dials: Array[Dial] = []
 		var titles: PackedStringArray = PackedStringArray()
 		for id: String in held:
 			var each: Array = section(id)
 			titles.append(each[1])
 			for param: String in each[2]:
-				page.dials.append(_dial(by_name[param], track, plays))
+				dials.append(_dial(by_name[param], track, plays))
 				placed[param] = true
-		page.title = "/".join(titles)
-		pages.append(page)
+		var cut: Array = PANEL_CUTS.get(held[0], [DialBank.SLOTS, ["/".join(titles)]])
+		for at: int in range(0, dials.size(), int(cut[0])):
+			var page: DialBank.Page = DialBank.Page.new()
+			page.title = cut[1][mini(at / int(cut[0]), cut[1].size() - 1)]
+			page.dials.assign(dials.slice(at, at + int(cut[0])))
+			pages.append(page)
 	var mix: DialBank.Page = DialBank.Page.new()
 	mix.title = MIX_TITLE
 	for info: Dictionary in params:

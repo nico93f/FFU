@@ -40,7 +40,9 @@ use crate::handover::{
     HANDOVERS, HandoverId, HandoverState, NEXT_BAR, NOT_ON_A_BAR, Slot, Stage, bits, generation,
     stage, word,
 };
-use crate::params::{GlobalParam, MAX_TRACK_PARAMS, TRACK_TABLE, TRACKS, track_default};
+use crate::params::{
+    GlobalParam, MAX_TRACK_PARAMS, MOTION_COUNT, TRACK_TABLE, TRACKS, track_default,
+};
 use crate::synth::VOICES;
 
 /// The parameters a handover can replace are kept this many times.
@@ -355,6 +357,12 @@ pub struct Snapshot {
     /// table, or -1 for a voice that is silent, a track with no table, and
     /// a drum.
     pub wave_voices: [[f32; VOICES]; TRACKS],
+    /// For each synth track, what moves its newest voice at the end of the
+    /// last block (iteration 16, package B), in the order of
+    /// [`crate::params::MOTION_VALUES`]: where its LFOs are and how far they
+    /// reach, its second envelope, and what the modulation matrix adds to
+    /// each of its targets. All 0 for a drum.
+    pub motion: [[f32; MOTION_COUNT]; TRACKS],
 }
 
 /// A level that remembers the loudest it has been until someone looks.
@@ -490,6 +498,8 @@ pub struct Controls {
     wave_tables: [AtomicI8; TRACKS],
     wave_positions: [AtomicF32; TRACKS],
     wave_voices: [[AtomicF32; VOICES]; TRACKS],
+    /// What moves each track's newest voice (`MOTION_VALUES`).
+    motion: [[AtomicF32; MOTION_COUNT]; TRACKS],
 
     /// Each track's lane: a pattern of its own that the engine plays instead
     /// of the track's while the lane is held (see [`Controls::hold_lane`]),
@@ -585,6 +595,7 @@ impl Controls {
             wave_tables: std::array::from_fn(|_| AtomicI8::new(NO_NOTE)),
             wave_positions: std::array::from_fn(|_| AtomicF32::new(0.0)),
             wave_voices: std::array::from_fn(|_| std::array::from_fn(|_| AtomicF32::new(-1.0))),
+            motion: std::array::from_fn(|_| std::array::from_fn(|_| AtomicF32::new(0.0))),
             lanes: std::array::from_fn(|_| {
                 std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(EMPTY_SLOT)))
             }),
@@ -1704,6 +1715,9 @@ impl Controls {
             wave_voices: std::array::from_fn(|track| {
                 std::array::from_fn(|voice| self.wave_voices[track][voice].get())
             }),
+            motion: std::array::from_fn(|track| {
+                std::array::from_fn(|value| self.motion[track][value].get())
+            }),
         }
     }
 
@@ -1746,6 +1760,9 @@ impl Controls {
             self.wave_tables[track].store(table, ORDER);
             for (slot, position) in self.wave_voices[track].iter().zip(state.wave_voices[track]) {
                 slot.set(position);
+            }
+            for (slot, value) in self.motion[track].iter().zip(state.motion[track]) {
+                slot.set(value);
             }
         }
         self.cutoff.set(state.cutoff);
@@ -1814,6 +1831,8 @@ pub(crate) struct Published {
     /// each voice reads (-1 for none).
     pub waves: [Option<(u8, f32)>; TRACKS],
     pub wave_voices: [[f32; VOICES]; TRACKS],
+    /// What moves each synth track's newest voice (`MOTION_VALUES`).
+    pub motion: [[f32; MOTION_COUNT]; TRACKS],
 }
 
 #[cfg(test)]

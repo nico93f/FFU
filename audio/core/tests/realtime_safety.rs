@@ -364,6 +364,75 @@ fn the_filters_and_drive_do_not_allocate() {
 }
 
 #[test]
+fn the_modulation_does_not_allocate() {
+    // Every synth track with LFOs on each note, a delay and a fade, every
+    // route of the matrix taken and turned every block (every source to
+    // every target in turn), the second envelope with a delay and a hold,
+    // the accent, chords held and played over each other.
+    let controls = Arc::new(Controls::new());
+    controls.set_global(GlobalParam::Length, MAX_STEPS as f32);
+    let synths: Vec<usize> = (0..TRACKS)
+        .filter(|track| TRACK_TABLE[*track].kind.is_synth())
+        .collect();
+    let set = |track: usize, name: &str, value: f32| {
+        assert!(controls.set_track_param_named(track, name, value), "{name}");
+    };
+    for (index, &track) in synths.iter().enumerate() {
+        for step in (0..MAX_STEPS).step_by(2) {
+            let chord = [33, 45, 57, 64, 76, 96].map(|pitch| Note::new(pitch, 60 + pitch, 3));
+            controls.set_step_notes(track, step, &chord);
+        }
+        if index % 2 == 0 {
+            set(track, "osc1_shape", 4.0);
+            set(track, "wave_unison", 4.0);
+        }
+        set(track, "lfo_trigger", 1.0);
+        set(track, "lfo_fade", 0.2);
+        set(track, "lfo_amp", 0.5);
+        set(track, "lfo_pitch", 0.3);
+        set(track, "lfo2_shape", 5.0);
+        set(track, "env2_delay", 0.01);
+        set(track, "env2_hold", 0.02);
+        set(track, "accent", 0.7);
+        set(track, "filter_vel", 0.5);
+        set(track, "amp_delay", 0.005);
+        set(track, "amp_hold", 0.01);
+    }
+    controls.set_playing(true);
+    let mut engine = Engine::new(48_000.0, Arc::clone(&controls));
+    let mut out = vec![[0.0; 2]; 512];
+    // Named before counting: a name made in the loop would be counted.
+    let names: Vec<[String; 3]> = (1..=4)
+        .map(|slot| ["source", "target", "amount"].map(|what| format!("mod{slot}_{what}")))
+        .collect();
+
+    let before = ALLOCATIONS.with(Cell::get);
+    for block in 0..400_usize {
+        engine.render(&mut out);
+        for &track in &synths {
+            for (slot, [source, target, amount]) in names.iter().enumerate() {
+                set(track, source, ((block + slot) % 8) as f32);
+                set(track, target, ((block / 3 + slot * 2) % 8) as f32);
+                set(track, amount, ((block + slot) as f32 / 7.0).sin());
+            }
+            set(track, "lfo_trigger", (block / 20 % 2) as f32);
+            set(track, "lfo2_trigger", (block / 15 % 2) as f32);
+            set(track, "lfo2_sync", (block / 11 % 15) as f32);
+            set(track, "lfo_shape", (block / 7 % 6) as f32);
+        }
+        controls.note_on(
+            synths[block % 3],
+            30 + (block % 90) as u8,
+            50 + (block % 77) as u8,
+        );
+        let _ = controls.snapshot();
+    }
+    let after = ALLOCATIONS.with(Cell::get);
+    assert_eq!(after - before, 0, "render allocated");
+    assert!(out.iter().flatten().all(|sample| sample.is_finite()));
+}
+
+#[test]
 fn the_wavetable_does_not_allocate() {
     // Every synth track on the wavetable the whole time, both oscillators,
     // a full unison stack, every table in turn and the position moving.

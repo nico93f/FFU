@@ -22,13 +22,28 @@
 //! `voice_filter.rs`), and each voice can be driven into a curve before its
 //! filter or after it (`drive.rs`). At the low pass of 12 dB and no drive, a
 //! voice goes exactly the way it went before.
+//!
+//! Since package B every envelope can wait before it rises and hold at its
+//! top, and each voice can be moved by itself (`motion.rs`): an LFO of its
+//! own that starts with its note, a second LFO, a second envelope and a
+//! matrix that routes them, the velocity, the key and a random number to its
+//! pitch, cutoff, resonance, level, place and wavetable; the filter's
+//! envelope reaching by velocity, and the 303's accent. All of that is
+//! worked out on the slow clock, as the voices' pitch and filter always
+//! were; with none of it turned on, the voices are worked out exactly as
+//! before.
 
 use std::f32::consts::TAU;
 
 use crate::drive::{Drive, DriveConfig, Gains};
 use crate::drums::SILENCE;
 use crate::filter::{Noise, decay_per_sample, flush, glide, pan_gains};
-use crate::params::{LFO_SYNC_STEPS, MAX_UNISON, SynthParam, WAVETABLE_SHAPE, mix};
+use crate::motion::{
+    FROM_ENV2, FROM_FILTER_ENV, FROM_KEY, FROM_LFO1, FROM_LFO2, FROM_RANDOM, FROM_VELOCITY, LfoSet,
+    Routes, SMOOTH, SOURCES, TARGETS, TO_CUTOFF, TO_LEVEL, TO_LFO1_DEPTH, TO_OSC2, TO_PAN,
+    TO_PITCH, TO_RESONANCE, TO_WAVE, Wobble, key_of, lfo_timing, lfo_value,
+};
+use crate::params::{MAX_UNISON, MOTION_COUNT, SynthParam, WAVETABLE_SHAPE, mix, mod_source};
 use crate::voice_filter::{Kind as FilterKind, Memory, Mode, Tuning};
 use crate::wavetable::{Bank, LEVELS, Table, level_for};
 
@@ -84,11 +99,15 @@ const GLIDE_TIME_CONSTANTS: f32 = 3.0;
 const GLIDE_DONE_OCTAVES: f32 = 1.0e-4;
 /// How quickly a turned drive knob is followed.
 const DRIVE_GLIDE_SECONDS: f32 = 0.01;
+/// The accent at full (iteration 16, package B): how many octaves further an
+/// accented note's filter envelope reaches, and how much of its decay it
+/// takes away (three quarters: it falls four times as fast).
+const ACCENT_OCTAVES: f32 = 3.0;
+const ACCENT_SHORTER: f32 = 0.75;
 
 const SINE: u8 = 0;
 const TRIANGLE: u8 = 1;
 const SAW: u8 = 2;
-const RANDOM: u8 = 4;
 
 fn note_to_hz(note: u8) -> f32 {
     440.0 * ((f32::from(note) - 69.0) / 12.0).exp2()
@@ -132,37 +151,6 @@ fn oscillator(shape: u8, phase: f32, step: f32) -> f32 {
     }
 }
 
-/// Where an LFO of this shape is at `phase`, -1 to 1. `held` is what the
-/// random shape holds for this cycle.
-fn lfo_value(shape: u8, phase: f32, held: f32) -> f32 {
-    match shape {
-        SINE => (phase * TAU).sin(),
-        TRIANGLE => 1.0 - 4.0 * (wrap(phase + 0.25) - 0.5).abs(),
-        // Falls, so on a filter each cycle opens with a bite.
-        SAW => 1.0 - 2.0 * phase,
-        RANDOM => held,
-        _ => {
-            if phase < 0.5 {
-                1.0
-            } else {
-                -1.0
-            }
-        }
-    }
-}
-
-/// Cycles per sample of an LFO at `rate` Hz, or locked to the song: one
-/// cycle every so many steps, `sync` naming which (0 for not locked).
-fn lfo_timing(sync: f32, rate: f32, sample_rate: f32, samples_per_step: f64) -> (f32, Option<f64>) {
-    let sync = sync as usize;
-    let locked = (sync > 0).then(|| LFO_SYNC_STEPS[(sync - 1).min(LFO_SYNC_STEPS.len() - 1)]);
-    let step = match locked {
-        Some(steps) => (1.0 / (steps * samples_per_step)) as f32,
-        None => rate / sample_rate,
-    };
-    (step, locked)
-}
-
 /// When a sounding note lets go.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ends {
@@ -174,6 +162,9 @@ pub enum Ends {
     OnNoteOff,
 }
 
+/// The stages of an envelope. The waits of iteration 16's package B come
+/// after the four it always had, which keep their places: an envelope with
+/// no wait is worked out as before.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
     Idle,
@@ -181,15 +172,23 @@ enum Stage {
     /// Falling to the sustain level, and then holding it.
     Decay,
     Release,
+    /// Waiting to rise, where it was (iteration 16, package B).
+    Delay,
+    /// At the top, before it falls.
+    Hold,
 }
 
-/// The timing of an attack-decay-sustain-release envelope.
+/// The timing of an attack-decay-sustain-release envelope, with a delay
+/// before it and a hold at its top (in ticks: samples, or the slow clock's
+/// for an envelope worked out on it).
 #[derive(Clone, Copy, Debug)]
 struct EnvShape {
     attack_step: f32,
     decay: f32,
     sustain: f32,
     release: f32,
+    delay: u32,
+    hold: u32,
 }
 
 impl EnvShape {
@@ -199,6 +198,18 @@ impl EnvShape {
             decay: decay_per_sample(decay, sample_rate),
             sustain,
             release: decay_per_sample(release, sample_rate),
+            delay: 0,
+            hold: 0,
+        }
+    }
+
+    /// The same, waiting `delay` seconds before it rises and holding `hold`
+    /// at its top.
+    fn waiting(self, delay: f32, hold: f32, sample_rate: f32) -> Self {
+        Self {
+            delay: (delay.max(0.0) * sample_rate).round() as u32,
+            hold: (hold.max(0.0) * sample_rate).round() as u32,
+            ..self
         }
     }
 }
@@ -207,17 +218,26 @@ impl EnvShape {
 struct Envelope {
     level: f32,
     stage: Stage,
+    /// Ticks left of its delay or its hold.
+    wait: u32,
 }
 
 impl Envelope {
     const IDLE: Envelope = Envelope {
         level: 0.0,
         stage: Stage::Idle,
+        wait: 0,
     };
 
-    /// Rises from wherever it is, so retriggering a sounding voice does not click.
-    fn gate_on(&mut self) {
-        self.stage = Stage::Attack;
+    /// Rises from wherever it is, so retriggering a sounding voice does not
+    /// click; after its delay, if it has one, holding where it was.
+    fn gate_on(&mut self, shape: &EnvShape) {
+        if shape.delay > 0 {
+            self.stage = Stage::Delay;
+            self.wait = shape.delay;
+        } else {
+            self.stage = Stage::Attack;
+        }
     }
 
     fn gate_off(&mut self) {
@@ -234,8 +254,12 @@ impl Envelope {
                 if self.level >= 1.0 {
                     self.level = 1.0;
                     self.stage = Stage::Decay;
+                    if shape.hold > 0 {
+                        self.hold(shape);
+                    }
                 }
             }
+            Stage::Delay | Stage::Hold => self.wait_on(),
             Stage::Decay => {
                 self.level = shape.sustain + (self.level - shape.sustain) * shape.decay;
                 if self.level < SILENCE {
@@ -251,6 +275,29 @@ impl Envelope {
             }
         }
         self.level
+    }
+
+    /// At the top: held there for the shape's hold before it falls.
+    #[cold]
+    #[inline(never)]
+    fn hold(&mut self, shape: &EnvShape) {
+        self.stage = Stage::Hold;
+        self.wait = shape.hold;
+    }
+
+    /// A tick of a delay or a hold: on to the attack, or the decay, when it
+    /// is over. Kept out of the way of the stages every note goes through.
+    #[cold]
+    #[inline(never)]
+    fn wait_on(&mut self) {
+        self.wait = self.wait.saturating_sub(1);
+        if self.wait == 0 {
+            self.stage = if self.stage == Stage::Delay {
+                Stage::Attack
+            } else {
+                Stage::Decay
+            };
+        }
     }
 }
 
@@ -286,8 +333,9 @@ struct Config {
     /// What kind of filter (the low pass of 12 dB is the classic one).
     filter_mode: Mode,
     drive: DriveConfig,
-    /// The low pass of 12 dB and no drive: the synth as it was before
-    /// iteration 16, which its voices play by a path of its own.
+    /// The low pass of 12 dB, no drive and no voice's level moved: the
+    /// synth as it was before iteration 16, which its voices play by a path
+    /// of its own.
     classic: bool,
     filter: EnvShape,
     amp: EnvShape,
@@ -300,7 +348,108 @@ struct Config {
     lfo_filter: f32,
     lfo_amp: f32,
     lfo_pan: f32,
+    /// What the LFO does to the whole track's level and place: its own
+    /// knobs, unless it is worked out voice by voice (then each voice's
+    /// level and place are moved, and the track's not at all).
+    track_amp: f32,
+    track_pan: f32,
     wave: WaveConfig,
+    motion: MotionConfig,
+}
+
+/// What moves each voice by itself (iteration 16, package B; `motion.rs`).
+#[derive(Clone, Copy, Debug)]
+struct MotionConfig {
+    /// Something here moves the voices; if not, they are worked out the way
+    /// they always were.
+    on: bool,
+    /// LFO 1's new knobs (its shape and timing as the track's), and whether
+    /// it is worked out voice by voice: started with each note, with a
+    /// reach of its own (a delay or a fade), or its depth moved.
+    lfo1: LfoSet,
+    lfo1_voices: bool,
+    lfo2: LfoSet,
+    /// The second LFO is the track's (not each note's), and a route takes
+    /// it.
+    lfo2_track: bool,
+    /// The second envelope, timed for the slow clock.
+    env2: EnvShape,
+    routes: Routes,
+    /// Some voice's level is moved: the voices glide to it sample by
+    /// sample, which they do on the shaped way.
+    levels: bool,
+    filter_vel: f32,
+    accent: f32,
+    accent_from: u8,
+    /// How much further an accented note's filter envelope falls each tick
+    /// of the slow clock while it decays (1 for not at all).
+    accent_fall: f32,
+}
+
+impl MotionConfig {
+    fn new(params: &[f32], sample_rate: f32, samples_per_step: f64) -> Self {
+        let get = |param: SynthParam| params[param.index()];
+        let slow_rate = sample_rate / CONTROL_INTERVAL as f32;
+        let routes = Routes::new(std::array::from_fn(|slot| {
+            let at = mod_source(slot);
+            [params[at], params[at + 1], params[at + 2]]
+        }));
+        let lfo1 = LfoSet::new(
+            get(SynthParam::LfoShape),
+            get(SynthParam::LfoRate),
+            get(SynthParam::LfoSync),
+            get(SynthParam::LfoTrigger),
+            get(SynthParam::LfoPhase),
+            get(SynthParam::LfoDelay),
+            get(SynthParam::LfoFade),
+            sample_rate,
+            samples_per_step,
+        );
+        let lfo2 = LfoSet::new(
+            get(SynthParam::Lfo2Shape),
+            get(SynthParam::Lfo2Rate),
+            get(SynthParam::Lfo2Sync),
+            get(SynthParam::Lfo2Trigger),
+            get(SynthParam::Lfo2Phase),
+            get(SynthParam::Lfo2Delay),
+            get(SynthParam::Lfo2Fade),
+            sample_rate,
+            samples_per_step,
+        );
+        let lfo1_voices = lfo1.each_note || lfo1.fades() || routes.moves(TO_LFO1_DEPTH);
+        let filter_vel = get(SynthParam::FilterVel);
+        let accent = get(SynthParam::Accent);
+        // The accented decay: its time this share of the knob's.
+        let shorter = 1.0 - ACCENT_SHORTER * accent.clamp(0.0, 1.0);
+        let decay = get(SynthParam::FilterDecay).max(1.0e-4) * sample_rate;
+        Self {
+            on: routes.count > 0 || lfo1_voices || filter_vel > 0.0 || accent > 0.0,
+            lfo1,
+            lfo1_voices,
+            lfo2,
+            lfo2_track: !lfo2.each_note && routes.take(FROM_LFO2),
+            env2: EnvShape::new(
+                get(SynthParam::Env2Attack),
+                get(SynthParam::Env2Decay),
+                get(SynthParam::Env2Sustain),
+                get(SynthParam::Env2Release),
+                slow_rate,
+            )
+            .waiting(
+                get(SynthParam::Env2Delay),
+                get(SynthParam::Env2Hold),
+                slow_rate,
+            ),
+            routes,
+            levels: routes.moves(TO_LEVEL) || (lfo1_voices && get(SynthParam::LfoAmp) > 0.0),
+            filter_vel,
+            accent,
+            accent_from: get(SynthParam::AccentFrom).clamp(1.0, 127.0) as u8,
+            // ln(1000) a decay's time, the fall it takes besides the knob's.
+            accent_fall: (-6.907_755 * CONTROL_INTERVAL as f32 * (1.0 / shorter - 1.0) / decay)
+                .exp(),
+        }
+    }
 }
 
 /// The wavetable's part of a track's parameters.
@@ -384,6 +533,11 @@ impl WaveConfig {
                 get(SynthParam::WaveSustain),
                 get(SynthParam::WaveRelease),
                 slow_rate,
+            )
+            .waiting(
+                get(SynthParam::WaveDelay),
+                get(SynthParam::WaveHold),
+                slow_rate,
             ),
             lfo_shape: get(SynthParam::WaveLfoShape) as u8,
             lfo_step: lfo_step * CONTROL_INTERVAL as f32,
@@ -416,6 +570,7 @@ impl Config {
             get(SynthParam::DriveShape),
             get(SynthParam::DrivePlace),
         );
+        let motion = MotionConfig::new(params, sample_rate, samples_per_step);
         Self {
             vel_amp: params[mix::VEL_AMP],
             vel_tone: get(SynthParam::VelTone),
@@ -448,12 +603,17 @@ impl Config {
             filter_key: get(SynthParam::FilterKey),
             filter_mode,
             drive,
-            classic: filter_mode == Mode::CLASSIC && !drive.on,
+            classic: filter_mode == Mode::CLASSIC && !drive.on && !motion.levels,
             filter: EnvShape::new(
                 get(SynthParam::FilterAttack),
                 get(SynthParam::FilterDecay),
                 get(SynthParam::FilterSustain),
                 get(SynthParam::FilterRelease),
+                sample_rate,
+            )
+            .waiting(
+                get(SynthParam::FilterDelay),
+                get(SynthParam::FilterHold),
                 sample_rate,
             ),
             amp: EnvShape::new(
@@ -461,6 +621,11 @@ impl Config {
                 get(SynthParam::Decay),
                 get(SynthParam::Sustain),
                 get(SynthParam::Release),
+                sample_rate,
+            )
+            .waiting(
+                get(SynthParam::AmpDelay),
+                get(SynthParam::AmpHold),
                 sample_rate,
             ),
             lfo_shape: get(SynthParam::LfoShape) as u8,
@@ -470,7 +635,18 @@ impl Config {
             lfo_filter: get(SynthParam::LfoFilter),
             lfo_amp: get(SynthParam::LfoAmp),
             lfo_pan: get(SynthParam::LfoPan),
+            track_amp: if motion.lfo1_voices {
+                0.0
+            } else {
+                get(SynthParam::LfoAmp)
+            },
+            track_pan: if motion.lfo1_voices {
+                0.0
+            } else {
+                get(SynthParam::LfoPan)
+            },
             wave: WaveConfig::new(params, sample_rate, samples_per_step),
+            motion,
         }
     }
 }
@@ -485,6 +661,143 @@ struct Slow {
     cutoff: f32,
     /// How far the position's LFO moves the wavetable's position.
     wave: f32,
+    /// Where the track's second LFO is, -1 to 1 (while it is the track's).
+    lfo2: f32,
+}
+
+/// What moves a voice by itself (iteration 16, package B), kept between the
+/// ticks of the slow clock.
+#[derive(Clone, Copy, Debug)]
+struct VoiceMotion {
+    /// The synth's clock when its note started (not when it last slid), and
+    /// when its LFOs were last moved on.
+    struck: u64,
+    at: u64,
+    /// Its own LFOs, while they start with each note.
+    lfo1: Wobble,
+    lfo2: Wobble,
+    env2: Envelope,
+    /// Drawn for its note, -1 to 1.
+    random: f32,
+    /// Its note was at least as hard as the accent's line.
+    accented: bool,
+    /// LFO 1 as this voice has it: where it is, -1 to 1, and how far it
+    /// reaches (its delay and fade, and the matrix's depth, in it); the
+    /// same reach of LFO 2.
+    lfo1_value: f32,
+    lfo1_reach: f32,
+    lfo2_reach: f32,
+    /// What the matrix adds to each of its targets, in their units.
+    moved: [f32; TARGETS],
+    /// It has just started: its level goes straight where it is aimed.
+    fresh: bool,
+}
+
+impl VoiceMotion {
+    const STILL: VoiceMotion = VoiceMotion {
+        struck: 0,
+        at: 0,
+        lfo1: Wobble {
+            phase: 0.0,
+            held: 0.0,
+            from: 0.0,
+            cycle: 0,
+        },
+        lfo2: Wobble {
+            phase: 0.0,
+            held: 0.0,
+            from: 0.0,
+            cycle: 0,
+        },
+        env2: Envelope::IDLE,
+        random: 0.0,
+        accented: false,
+        lfo1_value: 0.0,
+        lfo1_reach: 0.0,
+        lfo2_reach: 0.0,
+        moved: [0.0; TARGETS],
+        fresh: true,
+    };
+
+    /// A note starts on its voice: its own LFOs at their start, its second
+    /// envelope rising (from where it was, on a voice still sounding), a
+    /// random number of its own, and whether it is accented.
+    fn strike(&mut self, config: &Config, clock: u64, velocity: u8, noise: &mut Noise) {
+        let motion = &config.motion;
+        self.struck = clock;
+        self.at = clock;
+        self.lfo1 = Wobble::starting(motion.lfo1.start, noise);
+        self.lfo2 = Wobble::starting(motion.lfo2.start, noise);
+        self.random = noise.tick();
+        self.accented = velocity >= motion.accent_from;
+        self.env2.gate_on(&motion.env2);
+        self.fresh = true;
+    }
+
+    /// One tick of the slow clock of what moves its voice by itself: its
+    /// LFOs moved on, its second envelope (let go of with its note), the
+    /// accent's shorter fall of the voice's filter envelope; then where
+    /// every source is, and what the routes add to each target.
+    fn move_on(
+        &mut self,
+        voice: &mut Voice,
+        config: &Config,
+        slow: &Slow,
+        clock: u64,
+        noise: &mut Noise,
+    ) {
+        let motion = &config.motion;
+        let elapsed = clock.saturating_sub(self.at) as f32;
+        self.at = clock;
+        if motion.lfo1.each_note {
+            self.lfo1.advance(motion.lfo1.step * elapsed, noise);
+        }
+        if motion.lfo2.each_note {
+            self.lfo2.advance(motion.lfo2.step * elapsed, noise);
+        }
+        if !voice.held && self.env2.stage != Stage::Release {
+            self.env2.gate_off();
+        }
+        self.env2.tick(&motion.env2);
+        if self.accented && motion.accent > 0.0 && voice.filter_env.stage == Stage::Decay {
+            let sustain = config.filter.sustain;
+            let level = &mut voice.filter_env.level;
+            *level = sustain + (*level - sustain) * motion.accent_fall;
+        }
+        self.aim(voice, config, slow, clock);
+    }
+
+    /// Where every source of the matrix is for its voice, and what its
+    /// routes add to each target.
+    fn aim(&mut self, voice: &Voice, config: &Config, slow: &Slow, clock: u64) {
+        let motion = &config.motion;
+        let age = clock.saturating_sub(self.struck) as f32;
+        let reach1 = motion.lfo1.reach(age);
+        let reach2 = motion.lfo2.reach(age);
+        let lfo1 = if motion.lfo1.each_note {
+            self.lfo1.value(motion.lfo1.shape)
+        } else {
+            slow.lfo
+        };
+        let lfo2 = if motion.lfo2.each_note {
+            self.lfo2.value(motion.lfo2.shape)
+        } else {
+            slow.lfo2
+        };
+        let mut sources = [0.0; SOURCES];
+        sources[usize::from(FROM_LFO1)] = lfo1 * reach1;
+        sources[usize::from(FROM_LFO2)] = lfo2 * reach2;
+        sources[usize::from(FROM_ENV2)] = self.env2.level;
+        sources[usize::from(FROM_FILTER_ENV)] = voice.filter_env.level;
+        sources[usize::from(FROM_VELOCITY)] = voice.touch;
+        sources[usize::from(FROM_KEY)] = key_of(voice.pitch);
+        sources[usize::from(FROM_RANDOM)] = self.random;
+        let moved = motion.routes.sum(&sources);
+        self.lfo1_value = lfo1;
+        self.lfo1_reach = reach1 * (1.0 + moved[TO_LFO1_DEPTH]).max(0.0);
+        self.lfo2_reach = reach2;
+        self.moved = moved;
+    }
 }
 
 /// A voice's part of the wavetable.
@@ -532,6 +845,8 @@ impl WaveVoice {
 struct WaveLfo {
     phase: f32,
     held: f32,
+    /// What the smooth random glides from (iteration 16, package B).
+    from: f32,
     /// Which cycle of the song it is in, while locked to it: the song puts
     /// its phase right on every step, so it may never be seen to wrap, and
     /// a new cycle is told by this instead.
@@ -553,8 +868,12 @@ struct Voice {
     /// How far it still is from its note while it slides there, in octaves
     /// (above it if positive).
     slide: f32,
-    /// Loudness from velocity.
+    /// Loudness now: from velocity, and what moves it (`motion`), gliding
+    /// by `gain_step` a sample to where the slow clock aims it.
     gain: f32,
+    gain_step: f32,
+    /// Loudness from velocity alone.
+    base_gain: f32,
     /// Brightness from velocity, 0 (softest) to 1.
     touch: f32,
     phases: [f32; 2],
@@ -584,6 +903,8 @@ impl Voice {
             hz: 0.0,
             slide: 0.0,
             gain: 0.0,
+            gain_step: 0.0,
+            base_gain: 0.0,
             touch: 0.0,
             phases: [0.0; 2],
             steps: [0.0; 2],
@@ -624,8 +945,20 @@ impl Voice {
         }
     }
 
-    /// The slow part: pitch, filter and place.
-    fn control(&mut self, config: &Config, slow: &Slow, sample_rate: f32, place: f32) {
+    /// The slow part: pitch, filter and place (`mine`: what moves this
+    /// voice by itself, kept beside it).
+    fn control(
+        &mut self,
+        config: &Config,
+        slow: &Slow,
+        sample_rate: f32,
+        place: f32,
+        mine: &mut VoiceMotion,
+    ) {
+        if config.motion.on {
+            self.control_moved(config, slow, sample_rate, place, mine);
+            return;
+        }
         let step = self.sounding_hz() * slow.pitch / sample_rate;
         self.steps = [step, step * config.ratio];
         let tine_step = step * config.tine_ratio;
@@ -662,20 +995,108 @@ impl Voice {
             };
         }
         if config.wave.on {
-            self.aim_wave(&config.wave, slow);
+            self.aim_wave(&config.wave, slow.wave);
         }
     }
 
+    /// The same with what moves the voice by itself in it (iteration 16,
+    /// package B): its own LFO 1, the matrix's routes, the filter envelope's
+    /// reach by velocity and the accent; and where its level is going.
+    fn control_moved(
+        &mut self,
+        config: &Config,
+        slow: &Slow,
+        sample_rate: f32,
+        place: f32,
+        mine: &mut VoiceMotion,
+    ) {
+        let motion = &config.motion;
+        let moved = mine.moved;
+        // LFO 1 as this voice has it, or the track's.
+        let (bend, reach) = if motion.lfo1_voices {
+            let reach = mine.lfo1_reach;
+            (mine.lfo1_value * reach, reach)
+        } else {
+            (slow.lfo, 1.0)
+        };
+        let pitch = if motion.lfo1_voices {
+            ((config.lfo_pitch * bend + moved[TO_PITCH]) / 12.0).exp2()
+        } else {
+            slow.pitch * (moved[TO_PITCH] / 12.0).exp2()
+        };
+        let step = self.sounding_hz() * pitch / sample_rate;
+        let ratio = config.ratio * (moved[TO_OSC2] / 12.0).exp2();
+        self.steps = [step, step * ratio];
+        let tine_step = step * config.tine_ratio;
+        self.tine_step = if tine_step < TINE_LIMIT {
+            tine_step
+        } else {
+            0.0
+        };
+        let lfo_pan = if motion.lfo1_voices {
+            config.lfo_pan * bend
+        } else {
+            0.0
+        };
+        let pan = place * config.spread + lfo_pan + moved[TO_PAN];
+        self.pan = if config.spread > 0.0 || pan != 0.0 {
+            pan_gains(pan)
+        } else {
+            [1.0; 2]
+        };
+        let resonance = (config.resonance + moved[TO_RESONANCE]).clamp(0.0, 1.0);
+        // The envelope reaches by velocity, and further and shorter on an
+        // accent (the shorter fall is worked out as it is moved on).
+        let mut env_reach = config.filter_env * (1.0 - motion.filter_vel * (1.0 - self.touch));
+        if mine.accented {
+            env_reach += motion.accent * ACCENT_OCTAVES;
+        }
+        let octaves = env_reach * self.filter_env.level
+            + config.lfo_filter * bend
+            + config.vel_tone * (self.touch - 1.0) * VELOCITY_OCTAVES
+            + moved[TO_CUTOFF];
+        let mode = config.filter_mode;
+        if mode.kind == FilterKind::Vowel {
+            let by = (config.filter_key * (f32::from(self.pitch) - KEY_CENTRE) / 12.0).exp2();
+            let cutoff = slow.cutoff * octaves.exp2();
+            self.tuning = Tuning::new(mode, cutoff, resonance, sample_rate, by);
+        } else {
+            let octaves = octaves + config.filter_key * (f32::from(self.pitch) - KEY_CENTRE) / 12.0;
+            let cutoff = slow.cutoff * octaves.exp2();
+            self.tuning = if mode.steep {
+                Tuning::new(mode, cutoff, resonance, sample_rate, 1.0)
+            } else {
+                Tuning::one(cutoff, resonance, sample_rate)
+            };
+        }
+        if config.wave.on {
+            self.aim_wave(&config.wave, slow.wave + moved[TO_WAVE]);
+        }
+        // The level: LFO 1's tremolo of this voice, and the matrix's.
+        let tremolo = if motion.lfo1_voices {
+            1.0 - config.lfo_amp * reach * (0.5 - 0.5 * mine.lfo1_value)
+        } else {
+            1.0
+        };
+        let aim = self.base_gain * tremolo * (1.0 + moved[TO_LEVEL]).max(0.0);
+        if mine.fresh || !motion.levels {
+            self.gain = aim;
+            self.gain_step = 0.0;
+        } else {
+            self.gain_step = (aim - self.gain) / CONTROL_INTERVAL as f32;
+        }
+        mine.fresh = false;
+    }
+
     /// The slow part of the wavetable: where the position is going over
-    /// the next few samples, and how rich a level each oscillator can read
-    /// at the pitch it plays.
-    fn aim_wave(&mut self, config: &WaveConfig, slow: &Slow) {
+    /// the next few samples (`lfo`: what its LFO, and since iteration 16's
+    /// package B the matrix, add to it), and how rich a level each
+    /// oscillator can read at the pitch it plays.
+    fn aim_wave(&mut self, config: &WaveConfig, lfo: f32) {
         let wave = &mut self.wave;
-        let aim = (config.position
-            + config.env * wave.env.level
-            + config.vel * (self.touch - 1.0)
-            + slow.wave)
-            .clamp(0.0, 1.0);
+        let aim =
+            (config.position + config.env * wave.env.level + config.vel * (self.touch - 1.0) + lfo)
+                .clamp(0.0, 1.0);
         wave.aim = aim;
         if wave.fresh {
             wave.fresh = false;
@@ -717,7 +1138,11 @@ impl Voice {
             gains,
         );
         let amp = self.envelopes(config);
-        filtered * amp * self.gain
+        let out = filtered * amp * self.gain;
+        // A level moved by itself glides (iteration 16, package B; a step
+        // of 0 otherwise, which changes nothing).
+        self.gain += self.gain_step;
+        out
     }
 
     /// One sample of what goes into the filter: the two oscillators, the
@@ -835,7 +1260,9 @@ impl Voice {
             left
         };
         let amp = self.envelopes(config);
-        [left * amp * self.gain, right * amp * self.gain]
+        let out = [left * amp * self.gain, right * amp * self.gain];
+        self.gain += self.gain_step;
+        out
     }
 
     /// One sample of what goes into a wavetable voice's filters, left and
@@ -925,7 +1352,16 @@ pub struct Synth {
     noise: Noise,
     lfo_phase: f32,
     lfo_held: f32,
+    /// What the smooth random glides from, and which cycle of the song it
+    /// is in while locked to it (iteration 16, package B).
+    lfo_from: f32,
+    lfo_cycle: u64,
     lfo_noise: Noise,
+    /// The track's second LFO, moved on by the slow clock.
+    lfo2: Wobble,
+    lfo2_noise: Noise,
+    /// Draws each voice's own LFOs' random values, and its random number.
+    motion_noise: Noise,
     tremolo: f32,
     /// The slow-moving part of the output, which is taken out of it.
     rumble: [f32; 2],
@@ -955,6 +1391,9 @@ pub struct Synth {
     /// in them, so that the voices' own sample loops stay as compact as
     /// they were.
     drives: [[Drive; 2]; VOICES],
+    /// What moves each voice by itself (iteration 16, package B), beside the
+    /// voices for the same reason.
+    motions: [VoiceMotion; VOICES],
 }
 
 impl Synth {
@@ -970,13 +1409,19 @@ impl Synth {
                 pitch: 1.0,
                 cutoff: config.cutoff,
                 wave: 0.0,
+                lfo2: 0.0,
             },
             clock: 0,
             started: 0,
             noise: Noise::new(seed),
             lfo_phase: 0.0,
             lfo_held: 0.0,
+            lfo_from: 0.0,
+            lfo_cycle: 0,
             lfo_noise: Noise::new(seed ^ 0x5DEE_CE66),
+            lfo2: Wobble::default(),
+            lfo2_noise: Noise::new(seed ^ 0x1B87_3593),
+            motion_noise: Noise::new(seed ^ 0x7C3A_9E51),
             tremolo: 1.0,
             rumble: [0.0; 2],
             rumble_rate: 1.0 - (-TAU * RUMBLE_BELOW_HZ / sample_rate).exp(),
@@ -997,6 +1442,7 @@ impl Synth {
             wave_lfo: WaveLfo {
                 phase: 0.0,
                 held: 0.0,
+                from: 0.0,
                 cycle: 0,
             },
             wave_lfo_noise: Noise::new(seed ^ 0x2F6B_A31D),
@@ -1007,12 +1453,14 @@ impl Synth {
             },
             drive_glide: 1.0 - (-1.0 / (DRIVE_GLIDE_SECONDS * sample_rate)).exp(),
             drives: [[Drive::default(); 2]; VOICES],
+            motions: [VoiceMotion::STILL; VOICES],
         }
     }
 
     /// Takes the track's current parameter values. Called once per block.
     pub fn configure(&mut self, params: &[f32], samples_per_step: f64) {
         let was_driven = self.config.drive.on;
+        let was_levelled = self.config.motion.levels;
         self.config = Config::new(params, self.sample_rate, samples_per_step);
         if self.config.drive.on && !was_driven {
             // Turned on from nothing: it starts where the knob is.
@@ -1020,6 +1468,14 @@ impl Synth {
                 into: self.config.drive.gain,
                 out: self.config.drive.after,
             };
+        }
+        if was_levelled && !self.config.motion.levels {
+            // Nothing moves the voices' levels any more: each is as loud as
+            // its velocity again, and stays so.
+            for voice in &mut self.voices {
+                voice.gain = voice.base_gain;
+                voice.gain_step = 0.0;
+            }
         }
     }
 
@@ -1045,7 +1501,13 @@ impl Synth {
             voice.ends = ends;
             voice.started = self.started;
             voice.born = self.clock;
-            voice.control(&config, &slow, rate, VOICE_PLACES[index]);
+            voice.control(
+                &config,
+                &slow,
+                rate,
+                VOICE_PLACES[index],
+                &mut self.motions[index],
+            );
             return;
         }
         let index = self.pick_voice(pitch);
@@ -1067,6 +1529,7 @@ impl Synth {
             self.drives[index] = [Drive::default(); 2];
             voice.amp = Envelope::IDLE;
             voice.filter_env = Envelope::IDLE;
+            self.motions[index].env2 = Envelope::IDLE;
             // The copies of a unison stack start apart from each other too.
             voice.wave = WaveVoice {
                 phases: std::array::from_fn(|copy| {
@@ -1084,13 +1547,26 @@ impl Synth {
         voice.hz = note_to_hz(pitch);
         voice.slide = 0.0;
         voice.gain = 1.0 - config.vel_amp + config.vel_amp * touch * touch;
+        voice.base_gain = voice.gain;
+        voice.gain_step = 0.0;
         voice.touch = touch;
         voice.fm_level = 1.0;
         voice.tine_level = 1.0;
-        voice.amp.gate_on();
-        voice.filter_env.gate_on();
-        voice.wave.env.gate_on();
-        voice.control(&config, &self.slow, self.sample_rate, VOICE_PLACES[index]);
+        voice.amp.gate_on(&config.amp);
+        voice.filter_env.gate_on(&config.filter);
+        voice.wave.env.gate_on(&config.wave.shape);
+        let mine = &mut self.motions[index];
+        mine.strike(&config, self.clock, velocity, &mut self.motion_noise);
+        if config.motion.on {
+            mine.aim(voice, &config, &self.slow, self.clock);
+        }
+        voice.control(
+            &config,
+            &self.slow,
+            self.sample_rate,
+            VOICE_PLACES[index],
+            mine,
+        );
     }
 
     /// The voice a new note takes: the one already playing that pitch, else a
@@ -1192,7 +1668,27 @@ impl Synth {
     /// is how far the song has played, in steps.
     pub fn sync_lfo(&mut self, position: f64) {
         if let Some(steps) = self.config.lfo_sync {
-            self.lfo_phase = (position / steps).fract() as f32;
+            let start = self.config.motion.lfo1.start;
+            let cycles = if start > 0.0 {
+                position / steps + f64::from(start)
+            } else {
+                position / steps
+            };
+            self.lfo_phase = cycles.fract() as f32;
+            // The smooth random takes its next value on each new cycle of
+            // the song (the stepped one, as it always did, never does).
+            if self.config.lfo_shape == SMOOTH && cycles.max(0.0) as u64 != self.lfo_cycle {
+                self.lfo_cycle = cycles.max(0.0) as u64;
+                self.lfo_from = self.lfo_held;
+                self.lfo_held = self.lfo_noise.tick();
+            }
+        }
+        let lfo2 = &self.config.motion.lfo2;
+        if self.config.motion.lfo2_track
+            && let Some(steps) = lfo2.sync
+        {
+            self.lfo2
+                .line_up(lfo2, steps, position, &mut self.lfo2_noise);
         }
         if let Some(steps) = self.config.wave.lfo_sync {
             let cycles = (position / steps).max(0.0);
@@ -1200,6 +1696,7 @@ impl Synth {
             lfo.phase = cycles.fract() as f32;
             if cycles as u64 != lfo.cycle {
                 lfo.cycle = cycles as u64;
+                lfo.from = lfo.held;
                 lfo.held = self.wave_lfo_noise.tick();
             }
         }
@@ -1240,9 +1737,10 @@ impl Synth {
         self.voices.iter().filter(|voice| voice.active).count() as u8
     }
 
-    /// Where the LFO has pushed the track across the stereo field, -1 to 1.
+    /// Where the LFO has pushed the track across the stereo field, -1 to 1
+    /// (nowhere while it moves each voice by itself instead).
     pub fn pan_offset(&self) -> f32 {
-        self.config.lfo_pan * self.slow.lfo
+        self.config.track_pan * self.slow.lfo
     }
 
     /// One stereo frame of the track.
@@ -1297,7 +1795,7 @@ impl Synth {
                 }
             }
         }
-        let tremolo = 1.0 - config.lfo_amp * (0.5 - 0.5 * self.slow.lfo);
+        let tremolo = 1.0 - config.track_amp * (0.5 - 0.5 * self.slow.lfo);
         glide(&mut self.tremolo, tremolo, self.tremolo_glide);
         let mut out = [0.0; 2];
         for side in 0..2 {
@@ -1344,8 +1842,65 @@ impl Synth {
         self.lfo_phase += self.config.lfo_step;
         if self.lfo_phase >= 1.0 {
             self.lfo_phase -= self.lfo_phase.floor();
-            self.lfo_held = self.lfo_noise.tick();
+            // Locked to the song, the smooth random takes its values on the
+            // song's cycles instead (`sync_lfo`).
+            if self.config.lfo_shape != SMOOTH || self.config.lfo_sync.is_none() {
+                self.lfo_from = self.lfo_held;
+                self.lfo_held = self.lfo_noise.tick();
+            }
         }
+    }
+
+    /// The track's second LFO, one tick of the slow clock on: where it is
+    /// (free; locked to the song it is put in place on every step).
+    fn lfo2_tick(&mut self) -> f32 {
+        let lfo2 = &self.config.motion.lfo2;
+        if lfo2.sync.is_none() {
+            self.lfo2
+                .advance(lfo2.step * CONTROL_INTERVAL as f32, &mut self.lfo2_noise);
+        }
+        self.lfo2.value(lfo2.shape)
+    }
+
+    /// What moves the newest voice (`MOTION_VALUES`), for a screen: where
+    /// each LFO is and how far it reaches, the second envelope, and what the
+    /// matrix adds to each target. While none sounds, where the track's
+    /// LFOs are (or a new note's would start), and nothing moved.
+    pub fn motion(&self) -> [f32; MOTION_COUNT] {
+        let motion = &self.config.motion;
+        let newest = (0..VOICES)
+            .filter(|index| self.voices[*index].active)
+            .max_by_key(|index| self.voices[*index].started)
+            .map(|index| &self.motions[index]);
+        let mut report = [0.0; MOTION_COUNT];
+        let free = |set: &LfoSet| if set.fades() { 0.0 } else { 1.0 };
+        report[0] = if motion.lfo1.each_note {
+            newest.map_or(motion.lfo1.start, |mine| mine.lfo1.phase)
+        } else {
+            self.lfo_phase
+        };
+        report[2] = if motion.lfo2.each_note {
+            newest.map_or(motion.lfo2.start, |mine| mine.lfo2.phase)
+        } else {
+            self.lfo2.phase
+        };
+        match newest {
+            Some(mine) if motion.on => {
+                report[1] = if motion.lfo1_voices {
+                    mine.lfo1_reach
+                } else {
+                    1.0
+                };
+                report[3] = mine.lfo2_reach;
+                report[4] = mine.env2.level;
+                report[5..5 + TARGETS].copy_from_slice(&mine.moved);
+            }
+            _ => {
+                report[1] = free(&motion.lfo1);
+                report[3] = free(&motion.lfo2);
+            }
+        }
+        report
     }
 
     /// Puts it where it would be after a long silence, for a synth that has
@@ -1358,7 +1913,12 @@ impl Synth {
 
     fn slow_tick(&mut self) {
         let config = self.config;
-        let lfo = lfo_value(config.lfo_shape, self.lfo_phase, self.lfo_held);
+        let lfo = lfo_value(
+            config.lfo_shape,
+            self.lfo_phase,
+            self.lfo_held,
+            self.lfo_from,
+        );
         glide(&mut self.slow.cutoff, config.cutoff, self.cutoff_glide);
         self.slow.lfo = lfo;
         self.slow.pitch = if config.lfo_pitch > 0.0 {
@@ -1369,10 +1929,18 @@ impl Synth {
         if config.wave.on {
             self.slow.wave = self.wave_lfo_tick(&config.wave);
         }
+        if config.motion.lfo2_track {
+            self.slow.lfo2 = self.lfo2_tick();
+        }
 
         let mut level = 0.0_f32;
         let mut newest = None;
-        for (voice, place) in self.voices.iter_mut().zip(VOICE_PLACES) {
+        for ((voice, place), mine) in self
+            .voices
+            .iter_mut()
+            .zip(VOICE_PLACES)
+            .zip(self.motions.iter_mut())
+        {
             if !voice.active {
                 continue;
             }
@@ -1388,7 +1956,16 @@ impl Synth {
             if config.wave.on {
                 voice.wave.env.tick(&config.wave.shape);
             }
-            voice.control(&config, &self.slow, self.sample_rate, place);
+            if config.motion.on {
+                mine.move_on(
+                    voice,
+                    &config,
+                    &self.slow,
+                    self.clock,
+                    &mut self.motion_noise,
+                );
+            }
+            voice.control(&config, &self.slow, self.sample_rate, place, mine);
             level = level.max(voice.level());
             if newest.is_none_or(|(started, _)| voice.started > started) {
                 newest = Some((voice.started, voice.wave.aim));
@@ -1407,10 +1984,11 @@ impl Synth {
     /// one tick of the slow clock further on.
     fn wave_lfo_tick(&mut self, config: &WaveConfig) -> f32 {
         let lfo = &mut self.wave_lfo;
-        let value = lfo_value(config.lfo_shape, lfo.phase, lfo.held);
+        let value = lfo_value(config.lfo_shape, lfo.phase, lfo.held, lfo.from);
         lfo.phase += config.lfo_step;
         if lfo.phase >= 1.0 {
             lfo.phase -= lfo.phase.floor();
+            lfo.from = lfo.held;
             lfo.held = self.wave_lfo_noise.tick();
         }
         config.lfo * (0.5 + 0.5 * value)

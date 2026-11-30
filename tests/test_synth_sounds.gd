@@ -327,9 +327,12 @@ func test_the_small_screen_and_the_sound_buttons_agree_with_the_pages() -> void:
 	for page: DialBank.Page in _synth.pages.pages(_keys):
 		titles.append(page.title)
 	eq(titles[0], "FILTER", "the panel's first page is the filter's")
+	# Since iteration 16's package B the drive has a page of its own, and
+	# the LFOs, the second envelope and the matrix theirs.
 	check(
-		"FILTER ENVELOPE/DRIVE" in titles, "the drive beside the filter's envelope: %s" % [titles]
+		"FILTER ENVELOPE" in titles and "DRIVE" in titles, "the envelope, the drive: %s" % [titles]
 	)
+	check("MODULATION 1 2" in titles and "LFO 2" in titles, "the routes, LFO 2: %s" % [titles])
 	check("OSC 1/OSC 2" in titles and "MIX" in titles, "and on: %s" % [titles])
 	_finish()
 

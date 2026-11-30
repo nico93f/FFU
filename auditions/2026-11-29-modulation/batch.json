@@ -1,0 +1,167 @@
+{
+  "title": "Sounds that move",
+  "made_by": "iteration 16, package B",
+  "date": "2026-11-29",
+  "about": "Sounds made with the synth's new modulation: an LFO that starts again with every note (a wobble the same on each), an LFO locked to sixteen bars (a pad that breathes), a vibrato that waits and comes in, the 303's accent (an acid line that talks), the filter's envelope by velocity (a pluck that follows your touch), a second LFO on the vowel filter, smooth random LFOs (a texture that drifts), and the second envelope moving a wavetable. Each has the nearest sound the game has now as A, on the same phrase, at the same loudness to the ear.",
+  "items": [
+    {
+      "id": "key-wobble",
+      "kind": "sound",
+      "title": "Wobble on every note",
+      "about": "Wobble bass with its LFO started again by each note, at the top of its wave: every note opens with the same \"wow\" and wobbles on the eighths from there, however far off the beat it starts. A is Wobble bass as the game has it, its LFO locked to the bars, so a note on the 'e' or the 'a' starts closed, or half way, and no two notes start alike. Listen to the notes on steps 4 and 12 of each bar.",
+      "audio": [
+        "key-wobble.mp3",
+        "key-wobble.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/wobble-on-every-note.json",
+      "replaces": null,
+      "tags": [
+        "modulation",
+        "bass",
+        "wobble",
+        "key sync"
+      ],
+      "group": "Basses"
+    },
+    {
+      "id": "breathing-pad",
+      "kind": "sound",
+      "title": "Pad that breathes over 16 bars",
+      "about": "Warm pad with its LFO locked to sixteen bars on the filter, two octaves either way, starting at the bottom of its wave: the chords open over eight bars and close over the next eight, the slow breath of a techno pad that a hand on the cutoff would make. Eighteen bars, two alone and sixteen with the band: the filter is shut on the first bar, wide open on the ninth of the band, shut again at the end. A is Warm pad as it is, its own slow LFO only stirring it.",
+      "audio": [
+        "breathing-pad.mp3",
+        "breathing-pad.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/pad-that-breathes.json",
+      "replaces": null,
+      "tags": [
+        "modulation",
+        "pad",
+        "lfo",
+        "16 bars"
+      ],
+      "group": "Pads and textures"
+    },
+    {
+      "id": "vibrato-lead",
+      "kind": "sound",
+      "title": "Vibrato that comes in",
+      "about": "Soft lead with its vibrato waiting a third of a second after each note and then coming in over half a second, wider than the game's: a held note starts dead straight and begins to sing, as a singer or a violinist does it; the short notes stay straight. A is Soft lead, whose small vibrato is there from the first instant of every note.",
+      "audio": [
+        "vibrato-lead.mp3",
+        "vibrato-lead.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/vibrato-that-comes-in.json",
+      "replaces": null,
+      "tags": [
+        "modulation",
+        "lead",
+        "vibrato",
+        "lfo delay"
+      ],
+      "group": "Leads and plucks"
+    },
+    {
+      "id": "talking-acid",
+      "kind": "sound",
+      "title": "Acid whose accents talk",
+      "about": "The acid line with the 303's accent: a note played at 120 or harder throws the filter's envelope three octaves further and lets it fall four times as fast, the bark of acid, while the other notes stay level. Three accents a bar. A is Acid line as the game has it, on the same notes: there an accent is only a louder, brighter note with the same envelope.",
+      "audio": [
+        "talking-acid.mp3",
+        "talking-acid.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/acid-whose-accents-talk.json",
+      "replaces": null,
+      "tags": [
+        "modulation",
+        "bass",
+        "acid",
+        "accent"
+      ],
+      "group": "Basses"
+    },
+    {
+      "id": "velocity-pluck",
+      "kind": "sound",
+      "title": "Pluck that follows your touch",
+      "about": "Bright pluck whose filter envelope reaches as far as the note is hard (VEL TO ENV all the way) and whose cutoff the velocity moves an octave besides: each bar climbs from a ghost of a note to a hard one, dull and soft at the bottom, snapping bright at the top, as a real string or a Rhodes does. A is Bright pluck, where velocity mostly changes the loudness.",
+      "audio": [
+        "velocity-pluck.mp3",
+        "velocity-pluck.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/pluck-that-follows-your-touch.json",
+      "replaces": null,
+      "tags": [
+        "modulation",
+        "pluck",
+        "velocity"
+      ],
+      "group": "Leads and plucks"
+    },
+    {
+      "id": "vowel-lfo2",
+      "kind": "sound",
+      "title": "Lead that says ee-ah",
+      "about": "A saw lead through the vowel filter on E, the second LFO started by each note sweeping it a vowel either way every half note (ee, ah, ee...), while the first LFO keeps a vibrato coming in: two LFOs on one sound, one on the vowel, one on the pitch. A is Vowel lead, the game's, a wavetable of vowels without the movement.",
+      "audio": [
+        "vowel-lfo2.mp3",
+        "vowel-lfo2.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/lead-that-says-ee-ah.json",
+      "replaces": null,
+      "tags": [
+        "modulation",
+        "lead",
+        "vowel",
+        "lfo 2"
+      ],
+      "group": "Leads and plucks"
+    },
+    {
+      "id": "drift-texture",
+      "kind": "sound",
+      "title": "Texture that drifts",
+      "about": "Drift pad with two smooth random LFOs, gliding from one random place to the next instead of stepping: the second wandering the filter two octaves either way about once a second and a half, the first bending the pitch by a hair, slower; each note set at a random place left to right. Nothing in it repeats. A is Drift pad as it is.",
+      "audio": [
+        "drift-texture.mp3",
+        "drift-texture.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/texture-that-drifts.json",
+      "replaces": null,
+      "tags": [
+        "modulation",
+        "pad",
+        "texture",
+        "random"
+      ],
+      "group": "Pads and textures"
+    },
+    {
+      "id": "wave-env2-pad",
+      "kind": "sound",
+      "title": "Pad that opens through its table",
+      "about": "Pulse pad whose wavetable the second envelope moves: each chord starts on the narrow pulse, waits, then sweeps through the table over two seconds, holds there, and settles part of the way back, a pad that opens and turns as it is held. A is Pulse pad as it is, its table standing still.",
+      "audio": [
+        "wave-env2-pad.mp3",
+        "wave-env2-pad.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/pad-that-opens-through-its-table.json",
+      "replaces": null,
+      "tags": [
+        "modulation",
+        "pad",
+        "wavetable",
+        "env 2"
+      ],
+      "group": "Pads and textures"
+    }
+  ]
+}
