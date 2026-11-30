@@ -34,9 +34,12 @@ func _stands() -> Vector3:
 
 
 func _title(placed: StudioFacts.Placed) -> String:
+	var called: String = (
+		placed.title if placed != null and not placed.title.is_empty() else "MASTER"
+	)
 	if placed != null and placed.seated:
-		return "MASTER, FROM THE SOFA"
-	return "MASTER"
+		return "%s, FROM THE SOFA" % called
+	return called
 
 
 func _tint(_as: StudioFacts.Placed) -> Color:

@@ -159,6 +159,9 @@ func _check(asked: String) -> String:
 			]
 		)
 	)
+	# A studio's instruments against its limits (iteration 18's package C).
+	if facts.studio != null:
+		print("level:   %s" % facts.studio.counts())
 	for problem: String in problems:
 		print("level:   %s" % problem)
 	if not level.same_as(_through_the_kit(level)):

@@ -19,15 +19,17 @@ extends RefCounted
 ## there. Its gold is the engine's colour of that track.
 ##
 ## The rest of the game knows a synthesizer by its track alone: the studio's
-## song player is told which tracks its synthesizers play
-## (`SongPlayer.synthesizers`), and the laptop, FROM A LOOP, the guided
-## recipes and the god mode panel take the song's tracks from it
-## (`SongTracks`). So a fifth is a piece more in the studio's file.
+## song player is told which tracks its instruments play
+## (`SongPlayer.placed`), and the laptop, FROM A LOOP, the guided recipes and
+## the god mode panel take the song's tracks from it (`SongTracks`). So a
+## fifth is a piece more in the studio's file.
 ##
-## The Nth is SYNTH N on its body and its screen (`title`), `studio_synth_N`
-## to the tools (`tools_name`), `synth_N` to the guided recipes and the dev
-## scenes (`Studio`'s variables `synth_1` to `synth_4`; past those,
-## `studio.get("synth_5")`).
+## The Nth is SYNTH N on its body and its screen (its piece's `label` in its
+## place, if it has one: iteration 18's package C), `studio_synth_N` to the
+## tools, `synth_N` to the guided recipes and the dev scenes (`Studio`'s
+## variables `synth_1` to `synth_4`; past those, `studio.get("synth_5")`):
+## named by `StudioFacts`. A seventh stands dark (`DarkGear`) and is none of
+## these lines.
 
 ## How the guided recipes and the dev scenes name the Nth.
 const RECIPE_NAME: String = "synth_%d"
@@ -35,23 +37,13 @@ const RECIPE_NAME: String = "synth_%d"
 const MOST: int = 6
 
 var studio: Studio
-## The synthesizers made, in the file's order.
+## The synthesizers that play, in the file's order.
 var made: Array[SynthKeyboard] = []
 
 
 func _init(of: Studio, synths: Array[SynthKeyboard]) -> void:
 	studio = of
 	made = synths
-
-
-## What the Nth (from 0) is called on its body and its screen: SYNTH 1.
-static func title(index: int) -> String:
-	return "SYNTH %d" % (index + 1)
-
-
-## What the tools call the Nth (from 0): `studio_synth_1`.
-static func tools_name(index: int) -> String:
-	return "studio_synth_%d" % (index + 1)
 
 
 ## Which synthesizer a recipe's name for gear is (`synth_2` is 1), or -1.
@@ -87,19 +79,25 @@ func god_entries(book: GodBook) -> void:
 	var which: String = "SYNTH 1 to %d" % made.size() if made.size() > 1 else "SYNTH 1"
 	if made.is_empty():
 		which = "No synthesizer in this studio:"
+	var drums: int = studio.all(StudioFacts.DRUMS).size()
 	book.section(
 		"The studio's synthesizers",
 		true,
-		"%s and the drum machine, each on its own tracks of the studio's song." % which
+		(
+			"%s and the %s, each on its own tracks of the studio's song."
+			% [which, "drum machines" if drums > 1 else "drum machine"]
+		)
 	)
 	for index: int in made.size():
-		var id: StringName = StringName("studio.synth_%d" % (index + 1))
-		book.info(id, title(index), _synth_says.bind(index))
+		var placed: StudioFacts.Placed = studio.gear.facts_of(made[index])
+		var number: int = placed.number if placed != null else index + 1
+		var id: StringName = StringName("studio.synth_%d" % number)
+		book.info(id, made[index].called(), _synth_says.bind(index))
 	var bars: PackedStringArray = PackedStringArray()
 	for count: int in range(1, Song.MAX_BARS + 1):
 		bars.append("%d BAR%s" % [count, "" if count == 1 else "S"])
 	book.choice(&"studio.bars", "Every loop", bars, _loop_bars, _every_loop).stays().said(
-		"LENGTH on every synthesizer and the drum machine at once: new bars repeat."
+		"LENGTH on every synthesizer and drum machine at once: new bars repeat."
 	)
 	book.switch(&"studio.rec", "REC on every one", _all_armed, _arm_all).back_to(false).said(
 		"Each one's own REC, all at once: what is played on any of them is written."

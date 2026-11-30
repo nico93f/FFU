@@ -1,0 +1,9 @@
+110:tap=lug/groove:1,
+350:tap=lug_2/groove:3,
+590:tap=studio_drums_2/step:2:4,
+615:tap=studio_drums_2/step:2:12,
+640:tap=studio_drums_2/step:6:2,
+665:tap=studio_drums_2/step:6:6,
+690:tap=studio_drums_2/step:6:10,
+715:tap=studio_drums_2/step:6:14,
+790:interact

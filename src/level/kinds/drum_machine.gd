@@ -4,10 +4,11 @@ extends StudioGearPiece
 ## A drum machine of a studio (iteration 18, package B; the instrument is a
 ## `DrumMachine`, on its table): it plays a set of drums of the studio's song,
 ## the first set, or the third (`drum_set`: the stage's right side's second
-## drum machine's, so that a song made with two plays on both there). For
-## now the first drum machine of a studio is built (package C builds a
-## second). Its player stands at its +Z; its jack is on the table's right
-## front corner.
+## drum machine's, so that a song made with two plays on both there): on
+## `auto` the first set no drum machine before it names or takes, then the
+## third (package C builds two; a third on `auto` has no set left and stands
+## dark, NO TRACK LEFT; naming a set another plays shares it). Its player
+## stands at its +Z; its jack is on the table's right front corner.
 
 const KIND: StringName = &"drum_machine"
 const COLOURS: Array[Color] = [Color(1.0, 0.36, 0.3), Color(1.0, 0.48, 0.43)]
@@ -30,8 +31,13 @@ func _stands() -> Vector3:
 	return Vector3(0.0, 0.0, 0.87)
 
 
-func _title(_as: StudioFacts.Placed) -> String:
-	return "DRUM MACHINE"
+func _title(placed: StudioFacts.Placed) -> String:
+	if placed == null or placed.title.is_empty():
+		return "DRUM MACHINE"
+	var words: String = placed.title
+	if placed.built and placed.of > 1:
+		words += ", set %d" % (placed.drum_set + 1)
+	return _dark_or(placed, words)
 
 
 func _tint(placed: StudioFacts.Placed) -> Color:

@@ -77,6 +77,9 @@ const LANE: StringName = &"lane"
 
 ## How long a new, empty section is.
 const NEW_BARS: int = 8
+## The song player's meta that says which of its laptops was sat at last
+## (its instance id: `_arranges`).
+const ARRANGED_BY: StringName = &"arranged_by"
 ## The lengths a tap on the length steps through.
 const LENGTHS: Array[int] = [4, 8, 16, 32]
 ## The most letters of a typed name.
@@ -178,19 +181,32 @@ func _init(laptop: StudioLaptop) -> void:
 
 
 ## Once a frame: the chosen section shown to the instruments while stopped,
-## and the spots where the layout says.
+## and the spots where the layout says. With two laptops or more on one song
+## (iteration 18's package C), only the one last sat at shows its chosen
+## block (`_arranges`): each would put its own back every frame.
 func update() -> void:
 	var music: SongPlayer = _laptop.music
 	var song: Song = music.song
 	if song != _song:
 		_new_song(song)
 	chosen = clampi(chosen, 0, song.arrangement.size() - 1)
-	if not music.playing and song.section != section():
+	if _laptop.focused:
+		music.set_meta(ARRANGED_BY, _laptop.get_instance_id())
+	if not music.playing and song.section != section() and _arranges():
 		music.choose_section(section())
 	if _confirm_until > 0 and Time.get_ticks_msec() > _confirm_until:
 		_confirm_until = 0
 	knobs.update()
 	_refresh()
+
+
+## Whether this laptop shows its chosen block to the instruments while the
+## song is stopped: it was the last of the song's laptops sat at, or none
+## has been yet.
+func _arranges() -> bool:
+	var music: SongPlayer = _laptop.music
+	var by: int = music.get_meta(ARRANGED_BY, 0)
+	return by == 0 or by == _laptop.get_instance_id() or not is_instance_id_valid(by)
 
 
 ## The section chosen for editing.

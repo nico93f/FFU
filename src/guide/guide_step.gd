@@ -131,13 +131,25 @@ func spare(song: Song) -> int:
 
 
 ## Every name of the studio's gear a step can send the player to: `GEAR`,
-## then each synthesizer of the studio's line-up, `synth_1` to `synth_4`
+## then each synthesizer a studio may have, `synth_1` to `synth_6`
 ## (`StudioSynths`: a synthesizer more is a name more, iteration 15,
-## package D2).
+## package D2), then the second of each of `GEAR` (`drums_2`, `lug_2`,
+## `laptop_2`: iteration 18's package C, a studio with two of a kind). A
+## studio without one has nothing by that name (`Studio._get`).
 static func gear_names() -> PackedStringArray:
 	var names: PackedStringArray = GEAR.duplicate()
 	names.append_array(StudioSynths.recipe_names())
+	for gear: String in GEAR:
+		names.append("%s_2" % gear)
 	return names
+
+
+## The name of the first of a kind for the second's (`lug_2` is `lug`), or
+## the name itself.
+static func first_of(gear: String) -> String:
+	if gear.ends_with("_2") and gear.trim_suffix("_2") in GEAR:
+		return gear.trim_suffix("_2")
+	return gear
 
 
 ## What to point at on a piece of gear, or null.
