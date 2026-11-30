@@ -422,6 +422,12 @@ func _wiped() -> void:
 	_waiting.clear()
 
 
+func _names(on: GearPart) -> String:
+	if on.id == PlugPanel.TAKE_BACK:
+		return body.lamps.take_back_says()
+	return super(on)
+
+
 # --- inside ---
 
 

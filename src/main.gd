@@ -62,6 +62,9 @@ var studio: Studio
 var player: Player
 var rig: CameraRig
 var hud: Hud
+## The pointer at the gear: what it is on outlined, a stand-in for the
+## system's pointer in a screenshot run (iteration 17, package A).
+var pointer: GearPointer
 ## The things lying about, and the keys for playing with them.
 var sandbox: Sandbox
 ## Every cartridge as a thing: the shelf in the studio, the crate of
@@ -216,6 +219,8 @@ func _ready() -> void:
 	studio.camera = rig.camera
 
 	add_child(hud)
+	pointer = GearPointer.new(hud)
+	add_child(pointer)
 	if tuner != null:
 		tuner.join(self)
 
@@ -257,12 +262,18 @@ func _process(_delta: float) -> void:
 		and not (laptop != null and focused == laptop and laptop.daw)
 	)
 	# The list of songs over the game says its own keys.
+	pointer.at = focused if not picker.showing else null
 	if picker.showing:
 		hud.set_prompt("")
+		hud.set_pointed("")
 		return
 	if focused != null:
 		hud.set_prompt(focused.hint())
+		# What the pointer is on, and its value (iteration 17, package A), kept
+		# clear of the pointer.
+		hud.set_pointed(focused.pointed(), pointer.mouse)
 		return
+	hud.set_pointed("")
 	# On foot: what the hands can do, and the key of the god mode panel, where
 	# every other key of the playground is listed (iteration 12).
 	# While the panel is up it says its own keys, and the line stays short

@@ -143,6 +143,16 @@ func says() -> String:
 	return ""
 
 
+## What the line under the pointer says of TAKE BACK (iteration 17's
+## `Instrument.pointed`): what a press of it would do.
+func take_back_says() -> String:
+	if _plug.can_take_back():
+		return "TAKE BACK  what the last press wrote into %s, put back" % _plug.title()
+	if _plug.state() == GearPlug.CHANGED:
+		return "TAKE BACK  not over what was changed on %s by hand" % _plug.title()
+	return "TAKE BACK  nothing to take back"
+
+
 ## Whether the lamp for that state (`GearPlug.SENT`...) is lit.
 func lit(which: int) -> bool:
 	var index: int = _which.find(which)

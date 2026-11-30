@@ -70,7 +70,8 @@ func test_its_keys_hold_the_effects_with_the_pointer_and_the_keyboard() -> void:
 	await _frames(2)
 	near(Music.get_param("slow"), 0.0, 0.0, "letting go lets go of it")
 
-	# The computer keyboard: several at once, a finger on each.
+	# The computer keyboard: several at once, each key down (no finger on
+	# them since iteration 17's package A).
 	_key(KEY_6, true)
 	_key(KEY_1, true)
 	_key(KEY_MINUS, true)
@@ -80,8 +81,7 @@ func test_its_keys_hold_the_effects_with_the_pointer_and_the_keyboard() -> void:
 	near(Music.get_param("rewind"), 1.0, 0.0, "and minus the spin-back")
 	for effect: StringName in [&"gate", &"lows", &"rewind"]:
 		check(_laptop.key(effect).held, "the %s key is down" % effect)
-	var fingers: Callable = func() -> bool: return _laptop.hands.out() >= 3
-	check(await _until(fingers), "a finger on each (%d)" % _laptop.hands.out())
+	check(_no_hands(_laptop), "with no hand at the laptop")
 	eq(_laptop.held(), [&"lows", &"gate", &"rewind"] as Array[StringName], "the laptop knows")
 	var reported: Callable = func() -> bool:
 		return Music.deck(&"lows") > 0.9 and Music.deck(&"gate") > 0.9

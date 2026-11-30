@@ -391,6 +391,12 @@ func _release(released: GearPart) -> void:
 		lift(POINTER)
 
 
+func _names(on: GearPart) -> String:
+	if on.id == PlugPanel.TAKE_BACK:
+		return body.lamps.take_back_says()
+	return super(on)
+
+
 ## A finger slides along the strip.
 func _slides(from: GearPart, onto: GearPart) -> bool:
 	return from.kind == onto.kind and from.kind == STRUM

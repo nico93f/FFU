@@ -30,6 +30,6 @@ Since iteration 15's package F it always shows its aim, as page 01 of `auditions
 ## Elsewhere
 
 - Its grooves are made by `tools/make_grooves.py` into `grooves/`: `tools/CLAUDE.md`.
-- A `flat` part gets a whole hand (`GearHands`): `src/gear/CLAUDE.md`.
+- A `flat` part gets a whole hand (`GearHands`) only with the hands on in god mode (off since iteration 17's package A: the pointer alone): `src/gear/CLAUDE.md`.
 - The studio's back row it stands in (no way round it, played from in front): `src/studio/CLAUDE.md`.
 - Handovers, and the chords the studio's parts follow: `src/music/CLAUDE.md`.

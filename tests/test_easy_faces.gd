@@ -66,6 +66,8 @@ func test_take_back_puts_the_lug_s_last_writes_back() -> void:
 	_click("groove:3")
 	check(_notes(bass) != walk, "OFFBEAT over WALK")
 	check(_studio.lug.plug.can_take_back(), "TAKE BACK lit")
+	_hover("take_back")
+	check(_studio.lug.pointed().begins_with("TAKE BACK  what the last press"), "and named so")
 	_click("take_back")
 	eq(_notes(bass), walk, "TAKE BACK: WALK again")
 	eq(_studio.lug.groove(), LugGrooves.WALK, "and the Lug shows WALK")

@@ -402,6 +402,12 @@ func _release(released: GearPart) -> void:
 		_dragging = false
 
 
+func _names(on: GearPart) -> String:
+	if on.id == PlugPanel.TAKE_BACK:
+		return roll.lamps.take_back_says()
+	return super(on)
+
+
 ## The handle is dragged round: the crank turns as far as the pointer went
 ## round its post.
 func _drag(held: GearPart, _by: Vector2, _fine: bool) -> bool:

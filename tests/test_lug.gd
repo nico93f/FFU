@@ -33,7 +33,7 @@ func test_the_lug_stands_in_the_studio_and_is_walked_up_to() -> void:
 	check(_main.nearest_in_reach() == _lug, "the Lug is the gear in reach there")
 	await _tap(Controls.INTERACT)
 	check(_lug.focused, "E: playing the Lug")
-	check(_lug.hands.visible, "with the hands at it")
+	check(_no_hands(_lug), "the pointer alone at it: no hands")
 	await _tap(Controls.INTERACT)
 	check(not _lug.focused, "E again: left")
 
@@ -182,30 +182,31 @@ func test_every_point_sounds_as_it_did_at_the_lug_s_level() -> void:
 			eq(song.save_file(out + "lug-%02d-%s.json" % [roundi(t * 100.0), era]), OK, "written")
 
 
-func test_a_hand_closes_round_the_knob_and_the_arm_winds_up() -> void:
+## The hands are off (iteration 17, package A): the pointer alone turns the
+## knob, which is outlined while the pointer is on it and named under the
+## hint.
+func test_the_pointer_alone_turns_the_knob() -> void:
 	await _start()
-	var hands: LugHands = _lug.hands as LugHands
+	var knob: LugKnob = _lug.body.knob
+	_hover("knob")
+	check(await _until(_outlined.bind(knob)), "the pointer on the knob: it is outlined")
+	check(await _until(_pointed_says.bind("KNOB")), "named under the hint: %s" % _pointed_line())
+	var before: float = knob.value
 	_press("knob")
-	check(await _until(func() -> bool: return hands.fingers_on_knob() == 5), "five fingers on it")
-	eq(hands.gripping_hand(), GearHands.LEFT_HAND, "the left hand, under it")
-	eq(hands.digits(GearHands.RIGHT_HAND), 0, "the other hand is free")
 	_move("knob", Vector2(0.0, -120.0))
 	await _frames(3)
-	check(hands.wind > 1.5, "turned: the arm is wound up (%.2f)" % hands.wind)
-	var fingertip: Vector3 = hands.fingertip(GearHands.LEFT_HAND)
-	var middle: Vector3 = _lug.body.knob.touch_point()
-	var off: float = Vector2(fingertip.x - middle.x, fingertip.z - middle.z).length()
-	check(off > LugKnob.RADIUS * 0.6, "a finger is out on the rim (%.3f)" % off)
+	check(not is_equal_approx(knob.value, before), "dragged: it turns (%.2f)" % knob.value)
+	check(knob.held and _outlined(knob), "held, it shows so and stays outlined")
+	check(_no_hands(_lug), "and no hand closes round it")
 	_release("knob")
-	check(
-		await _until(func() -> bool: return hands.wind < -0.05), "let go: it unwinds past straight"
-	)
-	check(await _until(func() -> bool: return hands.wind == 0.0), "and settles")
-	check(await _until(func() -> bool: return hands.fingers_on_knob() == 0), "the fingers let go")
-	# The wheel takes it too, for a moment.
-	_wheel("knob", 2)
-	check(await _until(func() -> bool: return hands.fingers_on_knob() == 5), "the wheel: a grip")
-	check(await _until(func() -> bool: return hands.fingers_on_knob() == 0), "and it lets go after")
+	await _frames(2)
+	check(not knob.held, "let go")
+	# The wheel turns it too.
+	before = knob.value
+	_wheel("knob", -2)
+	await _frames(2)
+	check(not is_equal_approx(knob.value, before), "the wheel turns it")
+	check(_no_hands(_lug), "with no hand")
 
 
 func test_pads_play_the_notes_of_the_chord_heard() -> void:
@@ -228,7 +229,9 @@ func test_pads_play_the_notes_of_the_chord_heard() -> void:
 	_key(KEY_S, true)
 	await _frames(2)
 	check(_lug.part("pad:1").held, "S holds pad 2 down")
-	check(_lug.hands.digits() >= 1, "a finger on it")
+	check(
+		_lug.held_parts().has(_lug.part("pad:1")), "the Lug says it is down, with no finger on it"
+	)
 	_key(KEY_S, false)
 	await _frames(1)
 	check(not _lug.part("pad:1").held, "and lets it go")

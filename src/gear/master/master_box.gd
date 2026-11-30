@@ -226,6 +226,13 @@ func readout() -> PackedStringArray:
 	return PackedStringArray([top, bottom])
 
 
+## For the line under the hint: what the readout says of the part (`says`),
+## or what every instrument says of it.
+func _names(on: GearPart) -> String:
+	var said: String = says(on.id)
+	return said if not said.is_empty() else super(on)
+
+
 ## What a part is, in a few words: "REVERB SIZE  2.80 s", "LO-FI".
 func says(part_id: String) -> String:
 	var found: GearPart = part(part_id)

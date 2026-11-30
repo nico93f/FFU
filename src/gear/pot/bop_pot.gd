@@ -212,6 +212,12 @@ func _press(pressed: GearPart) -> void:
 			music.set_fill(true)
 
 
+func _names(on: GearPart) -> String:
+	if on.id == PlugPanel.TAKE_BACK:
+		return body.lamps.take_back_says()
+	return super(on)
+
+
 func _release(released: GearPart) -> void:
 	if released.kind == BLOB:
 		_held.erase(POINTER)
