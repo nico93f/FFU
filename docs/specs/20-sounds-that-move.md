@@ -56,3 +56,4 @@ Engine packages (A to D) touch `audio/core` one after another; E is game-side an
 ## Status
 
 - 2026-11-29: drafted for the user; not started.
+- 2026-11-29: the user: "Yes ... It does look good tho", and to decide such things without asking while they are away. The lead's calls on the open points: G (the Mouth Choir) stays here; H (the Tank) is decided after F; E (record a knob) stays. Package A started beside iteration 15's D2, then E and F of iteration 15 (one Opus agent each, territories apart: the engine and the SHAPE page here, the studio and the easy machines there).
