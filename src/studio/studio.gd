@@ -197,6 +197,9 @@ var crank: Crank
 var master: MasterBox
 ## The fader by the door, at `FADER_AT`: how much of the party comes in.
 var fader: PartyFader
+## The cables from the easy machines into the real instruments (iteration
+## 15, package E).
+var cables: StudioCables
 var sofa: StudioSofa
 var door: StudioDoor
 var sound: StudioSound
@@ -206,6 +209,8 @@ var listener: Player = null:
 	set(who):
 		listener = who
 		door.player = who
+		if cables != null:
+			cables.player = who
 var camera: Camera3D = null
 ## How the party is heard at a point, as far as the lobby goes (a function of
 ## the point: `PartyRoom.lobby_at`). Whoever builds the studio says; not
@@ -333,14 +338,12 @@ func _ready() -> void:
 ## Every easy machine plugged into the real instrument it writes into, its
 ## usual one (iteration 15, package B): the Lug into SYNTH 1, the Chord Bar
 ## into SYNTH 2, the Crank into SYNTH 3, the Bop Pot into the drum machine,
-## each across the room from its own (`GearPlug`; package E makes it a
-## cable, plugged into any of them). The laptop names the song's chords as
-## the Chord Bar writes them.
+## each across the room from its own (`GearPlug`), by a real cable that can
+## be carried to any of them (package E: `StudioCables`). The laptop names
+## the song's chords as the Chord Bar writes them.
 func _plug_in() -> void:
-	lug.plug.instrument = synths[USUAL_SYNTH[0]]
-	chord_bar.plug.instrument = synths[USUAL_SYNTH[1]]
-	crank.plug.instrument = synths[USUAL_SYNTH[2]]
-	pot.plug.instrument = drums
+	cables = StudioCables.new(self)
+	add_child(cables)
 	chord_bar.wrote.connect(_name_chords)
 
 
@@ -389,6 +392,8 @@ func god_entries(book: GodBook) -> void:
 		. called("WRITE")
 		. said("The Lug's groove and the Chord Bar's rhythm written over their synthesizers again.")
 	)
+	# Package E: their cables.
+	cables.god_entries(book)
 
 
 ## Where an easy machine writes, and how what it wrote stands, for the god
@@ -396,6 +401,8 @@ func god_entries(book: GodBook) -> void:
 func _plug_says(gear: Instrument) -> String:
 	var plug: GearPlug = gear.get("plug")
 	var words: PackedStringArray = ["nothing written", "as written", "over old chords", "changed"]
+	if plug.loose:
+		return "into nothing: its cable is out"
 	if gear == pot:
 		var how: String = "a beat changed there" if pot.writer.is_own() else "its grooves"
 		return "into the drum machine, %s" % how

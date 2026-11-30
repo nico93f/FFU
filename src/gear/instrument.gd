@@ -120,6 +120,11 @@ var exit_at: Vector3 = Vector3(0.0, 0.0, 1.3)
 ## The two views.
 var close_view: View = View.new(Vector3(0.0, 2.0, 0.7), Vector3(0.0, 1.0, 0.0), 50.0, 1.0)
 var room_view: View = View.new(Vector3(0.0, 1.8, 0.8), Vector3(0.0, 1.3, -2.5), 70.0, 0.0)
+## Whether it refuses an input event now, and says why itself: a function of
+## the event, true to swallow it (iteration 15, package E: an easy machine
+## whose cable is plugged into nothing, `GearPlug.refuses`). Not valid, it
+## takes everything.
+var refuses: Callable = Callable()
 
 var _parts: Dictionary[String, GearPart] = {}
 ## The parts that are down, by the name of what holds them down.
@@ -139,6 +144,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not focused:
 		return
 	_read_modifiers(event)
+	if refuses.is_valid() and refuses.call(event):
+		get_viewport().set_input_as_handled()
+		return
 	var handled: bool = false
 	var button: InputEventMouseButton = event as InputEventMouseButton
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion

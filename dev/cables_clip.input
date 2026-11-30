@@ -1,0 +1,11 @@
+200:grab,
+250:move_right+,
+340:move_right-,
+354:let_go,
+510:tap=lug/groove:3,
+575:key=Tab,
+640:key=2,
+730:key=4,
+820:key=1,
+905:key=4,
+1040:key=N

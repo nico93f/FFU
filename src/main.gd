@@ -186,6 +186,8 @@ func _ready() -> void:
 	cartridges.music_at = music_at
 	cartridges.stand_at(studio.transform)
 	add_child(cartridges)
+	# The studio's cables lie round the library's shelves too.
+	studio.cables.also_solid.append(cartridges)
 	sandbox.cartridges = cartridges
 	lights = Lights.new(player, room)
 	add_child(lights)
@@ -271,7 +273,7 @@ func _process(_delta: float) -> void:
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not god.is_open():
 		parts.append("click to look around      WASD  move")
 	var hands: String = cartridges.hint_for(player.grabber.hint())
-	hands = guides.hint_for(lights.hint_for(hands))
+	hands = guides.hint_for(lights.hint_for(studio.cables.hint_for(hands)))
 	if not hands.is_empty():
 		parts.append(hands)
 	if not god.is_open():

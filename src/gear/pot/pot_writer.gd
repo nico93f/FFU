@@ -277,6 +277,11 @@ func drums_empty() -> bool:
 func _send() -> void:
 	if not _anything_due() and not (at_once and _flight >= 0):
 		return
+	# Its cable out (iteration 15, package E): nothing goes anywhere; what was
+	# due is read again from the drums when it is plugged in.
+	if plug.loose:
+		return
+	plug.pulse()
 	if _flight >= 0:
 		if not music.cancel_hand_over(_flight):
 			return
