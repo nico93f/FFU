@@ -18,6 +18,9 @@ uniform float spots = 0.0;
 // Eyes, and how open they are.
 uniform float eyes = 0.0;
 uniform float awake = 1.0;
+// Ringed in white: a white edge all round it as it is seen (held: the next
+// turn of BUSY writes it alone).
+uniform float ringed = 0.0;
 
 varying vec3 own_normal;
 
@@ -72,5 +75,8 @@ void fragment() {
 	SPECULAR = 0.85;
 	RIM = 0.5;
 	RIM_TINT = 0.3;
-	EMISSION = colour * (0.08 + glow * (0.45 + edge * 1.3)) * (1.0 - black) + vec3(0.6) * white;
+	float ring = ringed * smoothstep(0.45, 0.75, 1.0 - facing);
+	ALBEDO = mix(ALBEDO, vec3(1.0), ring);
+	EMISSION = colour * (0.08 + glow * (0.45 + edge * 1.3)) * (1.0 - black) + vec3(0.6) * white
+			+ vec3(2.4) * ring;
 }

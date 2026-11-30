@@ -42,6 +42,13 @@ var by_hand: bool = false:
 		by_hand = on
 		if _tag != null:
 			_tag.visible = on
+## Ringed in white: held, the next turn of BUSY writes it alone. Its edge
+## glows white all round, as it is seen.
+var ringed: bool = false:
+	set(on):
+		if on != ringed:
+			ringed = on
+			_material.set_shader_parameter(&"ringed", 1.0 if on else 0.0)
 
 var _dome: Node3D
 var _tag: Label3D = null

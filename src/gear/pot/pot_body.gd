@@ -72,8 +72,6 @@ const PANEL_WIDE: float = 0.4
 ## What each blob's drums are, on it and on the lip screen.
 const BLOB_DRUMS: Array[String] = ["KICK", "SNARE AND CLAP", "HATS AND CYMBAL", "PERC AND TOM"]
 const BLOB_LABELS: Array[String] = ["KICK", "SNARE, CLAP", "HATS, CYMBAL", "PERC, TOM"]
-## The white ring round a blob that is held: the next turn writes it alone.
-const AIM_RING: float = 0.012
 ## The candy the pot is made of, and its dark inside.
 const CANDY: Color = Color(1.0, 0.36, 0.6)
 const PLUM: Color = Color(0.42, 0.12, 0.3)
@@ -101,8 +99,6 @@ var pips: PackedVector2Array = PackedVector2Array()
 ## The candy, which glows with the kick, and the light the pot throws.
 var candy: StandardMaterial3D
 var glow: OmniLight3D
-## A white ring round each blob, shown while it is held.
-var aim_rings: Array[MeshInstance3D] = []
 ## The lip screen, and the lamps with TAKE BACK.
 var lip: GearScreen
 var lamps: PlugPanel
@@ -281,7 +277,6 @@ static func _funnel(inner: float, low: float, outer: float, high: float, pieces:
 
 func _build_blobs() -> void:
 	var titles: Array[String] = GrooveBook.BLOB_NAMES
-	var white: StandardMaterial3D = Shapes.paint(Color.WHITE, 2.2, 0.4)
 	for blob: int in titles.size():
 		# Its name, the drums it plays, and the key that slaps it.
 		var key: String = OS.get_keycode_string(BopPot.BLOB_KEYS[blob])
@@ -289,20 +284,6 @@ func _build_blobs() -> void:
 		var made: PotBlob = PotBlob.new("blob:%d" % blob, BLOB_RADIUS, BLOB_HEIGHT, 0.0, text)
 		_pot.add_part(made, self, on_floor(BLOB_TURNS[blob], BLOB_AT))
 		blobs.append(made)
-		var torus: TorusMesh = TorusMesh.new()
-		torus.inner_radius = BLOB_RADIUS + 0.008
-		torus.outer_radius = BLOB_RADIUS + 0.008 + AIM_RING
-		torus.rings = 40
-		torus.ring_segments = 8
-		var ring: MeshInstance3D = MeshInstance3D.new()
-		ring.mesh = torus
-		ring.material_override = white
-		ring.position = on_floor(BLOB_TURNS[blob], BLOB_AT, 0.006)
-		ring.scale = Vector3(1.0, 0.5, 1.0)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.visible = false
-		add_child(ring)
-		aim_rings.append(ring)
 
 
 func _build_knob() -> void:

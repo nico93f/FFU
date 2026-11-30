@@ -188,7 +188,7 @@ func test_the_bop_pot_shows_its_aim_and_a_hit_by_hand() -> void:
 	eq(lip.says(), "NEXT TURN OF BUSY WRITES ALL 8 DRUMS", "hands off: all")
 	for blob: int in PotWriter.BLOBS:
 		near(pot.body.blobs[blob].eyes_open(), 1.0, 0.01, "blob %d awake" % blob)
-		check(not pot.body.aim_rings[blob].visible, "no ring hands off")
+		check(not pot.body.blobs[blob].ringed, "no ring hands off")
 	# TAK held: it alone is awake, ringed in white, and the lip says it.
 	_key(KEY_S, true)
 	await _frames(30)
@@ -196,7 +196,8 @@ func test_the_bop_pot_shows_its_aim_and_a_hit_by_hand() -> void:
 	near(pot.body.blobs[1].eyes_open(), 1.0, 0.01, "TAK awake")
 	for blob: int in [0, 2, 3]:
 		near(pot.body.blobs[blob].eyes_open(), 0.0, 0.01, "blob %d asleep" % blob)
-	check(pot.body.aim_rings[1].visible, "TAK ringed in white")
+	check(pot.body.blobs[1].ringed, "TAK ringed in white")
+	check(not pot.body.blobs[0].ringed, "BOOM not")
 	_key(KEY_S, false)
 	_key(KEY_3)
 	await _frames(2)

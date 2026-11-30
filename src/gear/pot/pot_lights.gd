@@ -89,7 +89,7 @@ func _process(delta: float) -> void:
 		_aimed[blob] = 1.0 if awake else 0.0
 		_body.blobs[blob].awake = awake
 		_body.blobs[blob].by_hand = _hand_blob[blob]
-		_body.aim_rings[blob].visible = blob in held
+		_body.blobs[blob].ringed = blob in held
 	for blob: int in PotWriter.BLOBS:
 		var tracks: Array[int] = _pot.writer.tracks_of(blob)
 		if tracks.is_empty():
