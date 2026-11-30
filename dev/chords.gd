@@ -96,6 +96,8 @@ const VIEWS: Dictionary[String, Array] = {
 	"drums_jack": [Vector3(4.1, 1.35, 18.9), Vector3(3.85, 0.85, 17.95)],
 	"lug_cable": [Vector3(-2.7, 2.2, 23.5), Vector3(-4.2, 0.4, 17.4)],
 	"synth4_jack": [Vector3(4.25, 1.85, 17.05), Vector3(2.3, 0.85, 15.6)],
+	"synth4_jack_close": [Vector3(2.95, 1.4, 16.75), Vector3(2.55, 0.9, 15.45)],
+	"synth4_sign": [Vector3(2.62, 1.08, 15.95), Vector3(2.62, 0.92, 15.42)],
 }
 
 var _main: Node3D

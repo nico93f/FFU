@@ -20,8 +20,9 @@ enum Kind { SYNTH, DRUMS }
 enum Call { NONE, OPEN, HOT }
 
 const BOX: Vector3 = Vector3(0.12, 0.13, 0.16)
-## The sign over it, and how far it leans back.
-const SIGN: Vector2 = Vector2(0.24, 0.1)
+## The sign over it, and how far it leans back. Narrow enough to stand in the
+## 0.2 m between two synthesizers (`aside` moves it off the box's middle).
+const SIGN: Vector2 = Vector2(0.19, 0.1)
 const SIGN_LEAN: float = 0.35
 const RING: Color = Color(0.7, 0.68, 0.62)
 
@@ -42,7 +43,7 @@ var _breath: float = 0.0
 var _clock: float = 0.0
 
 
-func _init(on: Instrument, takes: Kind, name_text: String, tint: Color) -> void:
+func _init(on: Instrument, takes: Kind, name_text: String, tint: Color, aside: float = 0.0) -> void:
 	instrument = on
 	kind = takes
 	called = name_text
@@ -77,7 +78,7 @@ func _init(on: Instrument, takes: Kind, name_text: String, tint: Color) -> void:
 	for part: MeshInstance3D in [nut, hole, glow]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sign = CablePlate.new(SIGN, "FROM")
-	sign.position = Vector3(0.0, BOX.y, BOX.z * 0.1)
+	sign.position = Vector3(aside, BOX.y, BOX.z * 0.1)
 	sign.rotation.x = -SIGN_LEAN
 	add_child(sign)
 	set_process(false)

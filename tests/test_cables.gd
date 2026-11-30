@@ -16,7 +16,7 @@ const CROWD_SEED: int = 3
 ## a little to the side, on the walkway behind the synthesizers.
 const BESIDE: Vector3 = Vector3(0.25, 0.0, 1.0)
 ## What the god mode panel's put-back says before how many are home.
-const BACK: String = "Every cable back where it starts: "
+const BACK: String = "The cables: "
 
 var _studio: Studio
 var _cables: StudioCables

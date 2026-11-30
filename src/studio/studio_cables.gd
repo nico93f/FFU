@@ -38,6 +38,9 @@ const OUTS: Dictionary[String, Array] = {
 ## beside the keys, its socket to the player's side. The drum machine's, on
 ## the right front corner of its table.
 const SYNTH_JACK: Vector3 = Vector3(-KeyboardBody.HALF_WIDTH - 0.068, 0.74, 0.2)
+## Its sign stands this far outwards of the box's middle: clear of the
+## synthesizer's case and of the one beside it.
+const SYNTH_SIGN_ASIDE: float = -0.03
 const DRUMS_JACK: Vector3 = Vector3(DrumBody.TABLE.x / 2.0 - 0.075, DrumBody.TABLE_TOP, 0.43)
 ## What the god mode panel's button says it does.
 const BACK_SAYS: String = (
@@ -114,10 +117,10 @@ func _ready() -> void:
 	room.floor_y = studio.global_position.y
 	for synth: SynthKeyboard in studio.synths:
 		var tint: Color = synth.music.song.tracks[synth.track].color
-		_jack(synth, CableJack.Kind.SYNTH, synth.called(), SYNTH_JACK, tint)
+		_jack(synth, CableJack.Kind.SYNTH, synth.called(), SYNTH_JACK, tint, SYNTH_SIGN_ASIDE)
 	var drums: DrumMachine = studio.drums
 	var kick: Color = drums.music.song.tracks[drums.wipes()[0]].color
-	_jack(drums, CableJack.Kind.DRUMS, "DRUM MACHINE", DRUMS_JACK, kick)
+	_jack(drums, CableJack.Kind.DRUMS, "DRUM MACHINE", DRUMS_JACK, kick, 0.0)
 	var easy: Array = [studio.lug, studio.chord_bar, studio.crank, studio.pot]
 	var usual: Array[CableJack] = []
 	for index: int in Studio.USUAL_SYNTH.size():
@@ -263,7 +266,7 @@ func hint_for(hands: String) -> String:
 func god_entries(book: GodBook) -> void:
 	(
 		book
-		. button(&"studio.cables.back", "Every cable back where it starts", put_back_all)
+		. button(&"studio.cables.back", "The cables", put_back_all)
 		. called("PLUG BACK")
 		. shown(_where)
 		. said(BACK_SAYS)
@@ -273,8 +276,10 @@ func god_entries(book: GodBook) -> void:
 # --- inside ---
 
 
-func _jack(on: Instrument, kind: CableJack.Kind, called: String, at: Vector3, tint: Color) -> void:
-	var made: CableJack = CableJack.new(on, kind, called, tint)
+func _jack(
+	on: Instrument, kind: CableJack.Kind, called: String, at: Vector3, tint: Color, aside: float
+) -> void:
+	var made: CableJack = CableJack.new(on, kind, called, tint, aside)
 	made.position = at
 	on.add_child(made)
 	jacks.append(made)
