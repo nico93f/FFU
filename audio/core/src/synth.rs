@@ -162,17 +162,20 @@ pub enum Ends {
     OnNoteOff,
 }
 
+/// The stages of an envelope. The waits of iteration 16's package B come
+/// after the four it always had, which keep their places: an envelope with
+/// no wait is worked out as before.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
     Idle,
-    /// Waiting to rise, where it was (iteration 16, package B).
-    Delay,
     Attack,
-    /// At the top, before it falls.
-    Hold,
     /// Falling to the sustain level, and then holding it.
     Decay,
     Release,
+    /// Waiting to rise, where it was (iteration 16, package B).
+    Delay,
+    /// At the top, before it falls.
+    Hold,
 }
 
 /// The timing of an attack-decay-sustain-release envelope, with a delay
@@ -246,30 +249,17 @@ impl Envelope {
     fn tick(&mut self, shape: &EnvShape) -> f32 {
         match self.stage {
             Stage::Idle => {}
-            Stage::Delay => {
-                self.wait = self.wait.saturating_sub(1);
-                if self.wait == 0 {
-                    self.stage = Stage::Attack;
-                }
-            }
             Stage::Attack => {
                 self.level += shape.attack_step;
                 if self.level >= 1.0 {
                     self.level = 1.0;
+                    self.stage = Stage::Decay;
                     if shape.hold > 0 {
-                        self.stage = Stage::Hold;
-                        self.wait = shape.hold;
-                    } else {
-                        self.stage = Stage::Decay;
+                        self.hold(shape);
                     }
                 }
             }
-            Stage::Hold => {
-                self.wait = self.wait.saturating_sub(1);
-                if self.wait == 0 {
-                    self.stage = Stage::Decay;
-                }
-            }
+            Stage::Delay | Stage::Hold => self.wait_on(),
             Stage::Decay => {
                 self.level = shape.sustain + (self.level - shape.sustain) * shape.decay;
                 if self.level < SILENCE {
@@ -285,6 +275,29 @@ impl Envelope {
             }
         }
         self.level
+    }
+
+    /// At the top: held there for the shape's hold before it falls.
+    #[cold]
+    #[inline(never)]
+    fn hold(&mut self, shape: &EnvShape) {
+        self.stage = Stage::Hold;
+        self.wait = shape.hold;
+    }
+
+    /// A tick of a delay or a hold: on to the attack, or the decay, when it
+    /// is over. Kept out of the way of the stages every note goes through.
+    #[cold]
+    #[inline(never)]
+    fn wait_on(&mut self) {
+        self.wait = self.wait.saturating_sub(1);
+        if self.wait == 0 {
+            self.stage = if self.stage == Stage::Delay {
+                Stage::Attack
+            } else {
+                Stage::Decay
+            };
+        }
     }
 }
 
@@ -705,6 +718,86 @@ impl VoiceMotion {
         moved: [0.0; TARGETS],
         fresh: true,
     };
+
+    /// A note starts on its voice: its own LFOs at their start, its second
+    /// envelope rising (from where it was, on a voice still sounding), a
+    /// random number of its own, and whether it is accented.
+    fn strike(&mut self, config: &Config, clock: u64, velocity: u8, noise: &mut Noise) {
+        let motion = &config.motion;
+        self.struck = clock;
+        self.at = clock;
+        self.lfo1 = Wobble::starting(motion.lfo1.start, noise);
+        self.lfo2 = Wobble::starting(motion.lfo2.start, noise);
+        self.random = noise.tick();
+        self.accented = velocity >= motion.accent_from;
+        self.env2.gate_on(&motion.env2);
+        self.fresh = true;
+    }
+
+    /// One tick of the slow clock of what moves its voice by itself: its
+    /// LFOs moved on, its second envelope (let go of with its note), the
+    /// accent's shorter fall of the voice's filter envelope; then where
+    /// every source is, and what the routes add to each target.
+    fn move_on(
+        &mut self,
+        voice: &mut Voice,
+        config: &Config,
+        slow: &Slow,
+        clock: u64,
+        noise: &mut Noise,
+    ) {
+        let motion = &config.motion;
+        let elapsed = clock.saturating_sub(self.at) as f32;
+        self.at = clock;
+        if motion.lfo1.each_note {
+            self.lfo1.advance(motion.lfo1.step * elapsed, noise);
+        }
+        if motion.lfo2.each_note {
+            self.lfo2.advance(motion.lfo2.step * elapsed, noise);
+        }
+        if !voice.held && self.env2.stage != Stage::Release {
+            self.env2.gate_off();
+        }
+        self.env2.tick(&motion.env2);
+        if self.accented && motion.accent > 0.0 && voice.filter_env.stage == Stage::Decay {
+            let sustain = config.filter.sustain;
+            let level = &mut voice.filter_env.level;
+            *level = sustain + (*level - sustain) * motion.accent_fall;
+        }
+        self.aim(voice, config, slow, clock);
+    }
+
+    /// Where every source of the matrix is for its voice, and what its
+    /// routes add to each target.
+    fn aim(&mut self, voice: &Voice, config: &Config, slow: &Slow, clock: u64) {
+        let motion = &config.motion;
+        let age = clock.saturating_sub(self.struck) as f32;
+        let reach1 = motion.lfo1.reach(age);
+        let reach2 = motion.lfo2.reach(age);
+        let lfo1 = if motion.lfo1.each_note {
+            self.lfo1.value(motion.lfo1.shape)
+        } else {
+            slow.lfo
+        };
+        let lfo2 = if motion.lfo2.each_note {
+            self.lfo2.value(motion.lfo2.shape)
+        } else {
+            slow.lfo2
+        };
+        let mut sources = [0.0; SOURCES];
+        sources[usize::from(FROM_LFO1)] = lfo1 * reach1;
+        sources[usize::from(FROM_LFO2)] = lfo2 * reach2;
+        sources[usize::from(FROM_ENV2)] = self.env2.level;
+        sources[usize::from(FROM_FILTER_ENV)] = voice.filter_env.level;
+        sources[usize::from(FROM_VELOCITY)] = voice.touch;
+        sources[usize::from(FROM_KEY)] = key_of(voice.pitch);
+        sources[usize::from(FROM_RANDOM)] = self.random;
+        let moved = motion.routes.sum(&sources);
+        self.lfo1_value = lfo1;
+        self.lfo1_reach = reach1 * (1.0 + moved[TO_LFO1_DEPTH]).max(0.0);
+        self.lfo2_reach = reach2;
+        self.moved = moved;
+    }
 }
 
 /// A voice's part of the wavetable.
@@ -796,7 +889,6 @@ struct Voice {
     filter: Memory,
     tuning: Tuning,
     wave: WaveVoice,
-    motion: VoiceMotion,
 }
 
 impl Voice {
@@ -826,7 +918,6 @@ impl Voice {
             filter: Memory::default(),
             tuning: Tuning::default(),
             wave: WaveVoice::silent(),
-            motion: VoiceMotion::STILL,
         }
     }
 
@@ -843,7 +934,6 @@ impl Voice {
         self.amp.gate_off();
         self.filter_env.gate_off();
         self.wave.env.gate_off();
-        self.motion.env2.gate_off();
     }
 
     /// Where it sounds right now, sliding included.
@@ -855,10 +945,18 @@ impl Voice {
         }
     }
 
-    /// The slow part: pitch, filter and place.
-    fn control(&mut self, config: &Config, slow: &Slow, sample_rate: f32, place: f32) {
+    /// The slow part: pitch, filter and place (`mine`: what moves this
+    /// voice by itself, kept beside it).
+    fn control(
+        &mut self,
+        config: &Config,
+        slow: &Slow,
+        sample_rate: f32,
+        place: f32,
+        mine: &mut VoiceMotion,
+    ) {
         if config.motion.on {
-            self.control_moved(config, slow, sample_rate, place);
+            self.control_moved(config, slow, sample_rate, place, mine);
             return;
         }
         let step = self.sounding_hz() * slow.pitch / sample_rate;
@@ -904,13 +1002,20 @@ impl Voice {
     /// The same with what moves the voice by itself in it (iteration 16,
     /// package B): its own LFO 1, the matrix's routes, the filter envelope's
     /// reach by velocity and the accent; and where its level is going.
-    fn control_moved(&mut self, config: &Config, slow: &Slow, sample_rate: f32, place: f32) {
+    fn control_moved(
+        &mut self,
+        config: &Config,
+        slow: &Slow,
+        sample_rate: f32,
+        place: f32,
+        mine: &mut VoiceMotion,
+    ) {
         let motion = &config.motion;
-        let moved = self.motion.moved;
+        let moved = mine.moved;
         // LFO 1 as this voice has it, or the track's.
         let (bend, reach) = if motion.lfo1_voices {
-            let reach = self.motion.lfo1_reach;
-            (self.motion.lfo1_value * reach, reach)
+            let reach = mine.lfo1_reach;
+            (mine.lfo1_value * reach, reach)
         } else {
             (slow.lfo, 1.0)
         };
@@ -943,7 +1048,7 @@ impl Voice {
         // The envelope reaches by velocity, and further and shorter on an
         // accent (the shorter fall is worked out as it is moved on).
         let mut env_reach = config.filter_env * (1.0 - motion.filter_vel * (1.0 - self.touch));
-        if self.motion.accented {
+        if mine.accented {
             env_reach += motion.accent * ACCENT_OCTAVES;
         }
         let octaves = env_reach * self.filter_env.level
@@ -969,88 +1074,18 @@ impl Voice {
         }
         // The level: LFO 1's tremolo of this voice, and the matrix's.
         let tremolo = if motion.lfo1_voices {
-            1.0 - config.lfo_amp * reach * (0.5 - 0.5 * self.motion.lfo1_value)
+            1.0 - config.lfo_amp * reach * (0.5 - 0.5 * mine.lfo1_value)
         } else {
             1.0
         };
         let aim = self.base_gain * tremolo * (1.0 + moved[TO_LEVEL]).max(0.0);
-        if self.motion.fresh || !motion.levels {
+        if mine.fresh || !motion.levels {
             self.gain = aim;
             self.gain_step = 0.0;
         } else {
             self.gain_step = (aim - self.gain) / CONTROL_INTERVAL as f32;
         }
-        self.motion.fresh = false;
-    }
-
-    /// A note starts on this voice: its own LFOs at their start, its second
-    /// envelope rising, a random number of its own, and whether it is
-    /// accented.
-    fn strike(&mut self, config: &Config, clock: u64, velocity: u8, noise: &mut Noise) {
-        let motion = &config.motion;
-        let mine = &mut self.motion;
-        mine.struck = clock;
-        mine.at = clock;
-        mine.lfo1 = Wobble::starting(motion.lfo1.start, noise);
-        mine.lfo2 = Wobble::starting(motion.lfo2.start, noise);
-        mine.random = noise.tick();
-        mine.accented = velocity >= motion.accent_from;
-        mine.env2.gate_on(&motion.env2);
-        mine.fresh = true;
-    }
-
-    /// One tick of the slow clock of what moves the voice by itself: its
-    /// LFOs moved on, its second envelope, the accent's shorter fall; then
-    /// where every source is, and what the routes add to each target.
-    fn move_on(&mut self, config: &Config, slow: &Slow, clock: u64, noise: &mut Noise) {
-        let motion = &config.motion;
-        let elapsed = clock.saturating_sub(self.motion.at) as f32;
-        self.motion.at = clock;
-        if motion.lfo1.each_note {
-            self.motion.lfo1.advance(motion.lfo1.step * elapsed, noise);
-        }
-        if motion.lfo2.each_note {
-            self.motion.lfo2.advance(motion.lfo2.step * elapsed, noise);
-        }
-        self.motion.env2.tick(&motion.env2);
-        if self.motion.accented && motion.accent > 0.0 && self.filter_env.stage == Stage::Decay {
-            let sustain = config.filter.sustain;
-            let level = &mut self.filter_env.level;
-            *level = sustain + (*level - sustain) * motion.accent_fall;
-        }
-        self.aim_motion(config, slow, clock);
-    }
-
-    /// Where every source of the matrix is for this voice, and what its
-    /// routes add to each target.
-    fn aim_motion(&mut self, config: &Config, slow: &Slow, clock: u64) {
-        let motion = &config.motion;
-        let age = clock.saturating_sub(self.motion.struck) as f32;
-        let reach1 = motion.lfo1.reach(age);
-        let reach2 = motion.lfo2.reach(age);
-        let lfo1 = if motion.lfo1.each_note {
-            self.motion.lfo1.value(motion.lfo1.shape)
-        } else {
-            slow.lfo
-        };
-        let lfo2 = if motion.lfo2.each_note {
-            self.motion.lfo2.value(motion.lfo2.shape)
-        } else {
-            slow.lfo2
-        };
-        let mut sources = [0.0; SOURCES];
-        sources[usize::from(FROM_LFO1)] = lfo1 * reach1;
-        sources[usize::from(FROM_LFO2)] = lfo2 * reach2;
-        sources[usize::from(FROM_ENV2)] = self.motion.env2.level;
-        sources[usize::from(FROM_FILTER_ENV)] = self.filter_env.level;
-        sources[usize::from(FROM_VELOCITY)] = self.touch;
-        sources[usize::from(FROM_KEY)] = key_of(self.pitch);
-        sources[usize::from(FROM_RANDOM)] = self.motion.random;
-        let moved = motion.routes.sum(&sources);
-        self.motion.lfo1_value = lfo1;
-        self.motion.lfo1_reach = reach1 * (1.0 + moved[TO_LFO1_DEPTH]).max(0.0);
-        self.motion.lfo2_reach = reach2;
-        self.motion.moved = moved;
+        mine.fresh = false;
     }
 
     /// The slow part of the wavetable: where the position is going over
@@ -1162,7 +1197,6 @@ impl Voice {
             self.wave.filter.reset();
             self.wave.env = Envelope::IDLE;
             self.wave.stereo = false;
-            self.motion.env2 = Envelope::IDLE;
         }
         amp
     }
@@ -1357,6 +1391,9 @@ pub struct Synth {
     /// in them, so that the voices' own sample loops stay as compact as
     /// they were.
     drives: [[Drive; 2]; VOICES],
+    /// What moves each voice by itself (iteration 16, package B), beside the
+    /// voices for the same reason.
+    motions: [VoiceMotion; VOICES],
 }
 
 impl Synth {
@@ -1416,6 +1453,7 @@ impl Synth {
             },
             drive_glide: 1.0 - (-1.0 / (DRIVE_GLIDE_SECONDS * sample_rate)).exp(),
             drives: [[Drive::default(); 2]; VOICES],
+            motions: [VoiceMotion::STILL; VOICES],
         }
     }
 
@@ -1463,7 +1501,13 @@ impl Synth {
             voice.ends = ends;
             voice.started = self.started;
             voice.born = self.clock;
-            voice.control(&config, &slow, rate, VOICE_PLACES[index]);
+            voice.control(
+                &config,
+                &slow,
+                rate,
+                VOICE_PLACES[index],
+                &mut self.motions[index],
+            );
             return;
         }
         let index = self.pick_voice(pitch);
@@ -1485,6 +1529,7 @@ impl Synth {
             self.drives[index] = [Drive::default(); 2];
             voice.amp = Envelope::IDLE;
             voice.filter_env = Envelope::IDLE;
+            self.motions[index].env2 = Envelope::IDLE;
             // The copies of a unison stack start apart from each other too.
             voice.wave = WaveVoice {
                 phases: std::array::from_fn(|copy| {
@@ -1510,11 +1555,18 @@ impl Synth {
         voice.amp.gate_on(&config.amp);
         voice.filter_env.gate_on(&config.filter);
         voice.wave.env.gate_on(&config.wave.shape);
-        voice.strike(&config, self.clock, velocity, &mut self.motion_noise);
+        let mine = &mut self.motions[index];
+        mine.strike(&config, self.clock, velocity, &mut self.motion_noise);
         if config.motion.on {
-            voice.aim_motion(&config, &self.slow, self.clock);
+            mine.aim(voice, &config, &self.slow, self.clock);
         }
-        voice.control(&config, &self.slow, self.sample_rate, VOICE_PLACES[index]);
+        voice.control(
+            &config,
+            &self.slow,
+            self.sample_rate,
+            VOICE_PLACES[index],
+            mine,
+        );
     }
 
     /// The voice a new note takes: the one already playing that pitch, else a
@@ -1816,33 +1868,32 @@ impl Synth {
     /// LFOs are (or a new note's would start), and nothing moved.
     pub fn motion(&self) -> [f32; MOTION_COUNT] {
         let motion = &self.config.motion;
-        let newest = self
-            .voices
-            .iter()
-            .filter(|voice| voice.active)
-            .max_by_key(|voice| voice.started);
+        let newest = (0..VOICES)
+            .filter(|index| self.voices[*index].active)
+            .max_by_key(|index| self.voices[*index].started)
+            .map(|index| &self.motions[index]);
         let mut report = [0.0; MOTION_COUNT];
         let free = |set: &LfoSet| if set.fades() { 0.0 } else { 1.0 };
         report[0] = if motion.lfo1.each_note {
-            newest.map_or(motion.lfo1.start, |voice| voice.motion.lfo1.phase)
+            newest.map_or(motion.lfo1.start, |mine| mine.lfo1.phase)
         } else {
             self.lfo_phase
         };
         report[2] = if motion.lfo2.each_note {
-            newest.map_or(motion.lfo2.start, |voice| voice.motion.lfo2.phase)
+            newest.map_or(motion.lfo2.start, |mine| mine.lfo2.phase)
         } else {
             self.lfo2.phase
         };
         match newest {
-            Some(voice) if motion.on => {
+            Some(mine) if motion.on => {
                 report[1] = if motion.lfo1_voices {
-                    voice.motion.lfo1_reach
+                    mine.lfo1_reach
                 } else {
                     1.0
                 };
-                report[3] = voice.motion.lfo2_reach;
-                report[4] = voice.motion.env2.level;
-                report[5..5 + TARGETS].copy_from_slice(&voice.motion.moved);
+                report[3] = mine.lfo2_reach;
+                report[4] = mine.env2.level;
+                report[5..5 + TARGETS].copy_from_slice(&mine.moved);
             }
             _ => {
                 report[1] = free(&motion.lfo1);
@@ -1884,7 +1935,12 @@ impl Synth {
 
         let mut level = 0.0_f32;
         let mut newest = None;
-        for (voice, place) in self.voices.iter_mut().zip(VOICE_PLACES) {
+        for ((voice, place), mine) in self
+            .voices
+            .iter_mut()
+            .zip(VOICE_PLACES)
+            .zip(self.motions.iter_mut())
+        {
             if !voice.active {
                 continue;
             }
@@ -1901,9 +1957,9 @@ impl Synth {
                 voice.wave.env.tick(&config.wave.shape);
             }
             if config.motion.on {
-                voice.move_on(&config, &self.slow, self.clock, &mut self.motion_noise);
+                mine.move_on(voice, &config, &self.slow, self.clock, &mut self.motion_noise);
             }
-            voice.control(&config, &self.slow, self.sample_rate, place);
+            voice.control(&config, &self.slow, self.sample_rate, place, mine);
             level = level.max(voice.level());
             if newest.is_none_or(|(started, _)| voice.started > started) {
                 newest = Some((voice.started, voice.wave.aim));
