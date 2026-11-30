@@ -26,6 +26,14 @@ extends LevelScene
 ## how many of the rest), read only in the inspector of the top node and
 ## written over the room's back wall; a seventh synthesizer or a third drum
 ## machine is drawn grey, NO TRACK LEFT over it, and warned.
+##
+## Since package E1 it draws the walk from the door to where each player
+## stands (`StudioWalk`), each player's patch green where it gets there and
+## red with the reason where it does not, and the air each instrument needs
+## (`StudioAir`: a synthesizer's piano roll, a drum machine's slot, the close
+## view's camera) faint, red with what is in it; both warned. They are worked
+## out again only when a piece moved (`StudioWalk.key_of`), drawn again from
+## what was worked out on any other change.
 
 ## The hall a studio is walked in.
 const STARTER: String = "res://levels/starter.json"
@@ -36,6 +44,11 @@ const LONG_CABLE: float = 12.0
 const CABLE_GROW: float = StudioCables.CLEARS_BY
 const NO_WAY: Color = Color(1.0, 0.25, 0.25)
 const COUNTS_COLOR: Color = Color(0.85, 0.9, 1.0)
+## The walks from the door; the air an instrument needs, and the same with
+## something in it.
+const WALK_COLOR: Color = Color(0.4, 1.0, 0.5, 0.75)
+const AIR_COLOR: Color = Color(0.75, 0.85, 1.0, 0.08)
+const AIR_IN_IT: Color = Color(1.0, 0.25, 0.25, 0.35)
 
 ## How many of each kind of instrument it has, against the limits (worked
 ## out as it is drawn; shown, never saved).
@@ -45,6 +58,14 @@ const COUNTS_COLOR: Color = Color(0.85, 0.9, 1.0)
 var cable_ways: Dictionary[String, PackedVector3Array] = {}
 ## How many cables have no way along the floor.
 var lost: int = 0
+## The walk from the door to each player and the air each instrument needs,
+## as last worked out, and how many times they have been (package E1).
+var walks: StudioWalk = null
+var airs: Array[StudioAir.Air] = []
+var helped: int = 0
+
+## What they were worked out for (`StudioWalk.key_of`).
+var _helped_for: int = 0
 
 
 func _init() -> void:
@@ -72,7 +93,13 @@ func _is_studio() -> bool:
 
 
 func _said_more() -> String:
-	return ", %d cables drawn, %d with no way; %s" % [cable_ways.size(), lost, counts]
+	var more: String = ", %d cables drawn, %d with no way; %s" % [cable_ways.size(), lost, counts]
+	if walks != null:
+		more += (
+			"; %d of %d players reached from the door, %d airs drawn, %d with something in them"
+			% [walks.reached(), walks.reaches.size(), airs.size(), StudioAir.blocked(airs)]
+		)
+	return more
 
 
 ## The game, in the starter's hall with this studio on its wall as it is
@@ -105,6 +132,8 @@ func _draw_helpers() -> void:
 	if studio == null:
 		return
 	_draw_counts(studio.counts())
+	_draw_walks(studio)
+	_draw_airs()
 	var floor_way: CableWay = studio.cable_floor(CABLE_GROW)
 	floor_way.keep_off = StudioCables.KEEPS_OFF
 	for machine: StudioFacts.Placed in studio.of_kind(StudioFacts.EASY):
@@ -194,16 +223,25 @@ func _draw_cable(way: PackedVector3Array, tint: Color, words: String) -> void:
 	var paint: StandardMaterial3D = StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.albedo_color = tint
+	_draw_bars(way, paint, 0.05, 0.03)
+	_draw_words(words, way[way.size() / 2] + Vector3(0.0, 0.4, 0.0), tint)
+
+
+## A way along the floor, a bar `wide` a stretch, `lift` over the floor.
+func _draw_bars(way: PackedVector3Array, paint: Material, wide: float, lift: float) -> void:
 	for index: int in range(1, way.size()):
 		var from: Vector3 = way[index - 1]
 		var to: Vector3 = way[index]
 		var long: float = from.distance_to(to)
 		if long < 0.01:
 			continue
-		var bar: MeshInstance3D = Shapes.box(Vector3(0.05, 0.02, long), paint)
+		var bar: MeshInstance3D = Shapes.box(Vector3(wide, 0.02, long), paint)
 		bar.basis = Basis.looking_at((to - from).normalized(), Vector3.UP)
-		bar.position = (from + to) / 2.0 + Vector3(0.0, 0.03, 0.0)
+		bar.position = (from + to) / 2.0 + Vector3(0.0, lift, 0.0)
 		_helpers.add_child(bar)
+
+
+func _draw_words(words: String, at: Vector3, tint: Color) -> void:
 	var label: Label3D = Label3D.new()
 	label.text = words
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -211,5 +249,66 @@ func _draw_cable(way: PackedVector3Array, tint: Color, words: String) -> void:
 	label.pixel_size = LevelPiece.WORDS
 	label.modulate = tint
 	label.outline_size = 6
-	label.position = way[way.size() / 2] + Vector3(0.0, 0.4, 0.0)
+	label.position = at
 	_helpers.add_child(label)
+
+
+## The walk from the door to each player (package E1), worked out again only
+## when a piece moved: drawn on the floor where it gets there, and where it
+## does not, the player's patch red with the reason (the piece draws it) and
+## a warning.
+func _draw_walks(studio: StudioFacts) -> void:
+	var key: int = StudioWalk.key_of(studio)
+	if walks == null or key != _helped_for:
+		walks = StudioWalk.of(studio)
+		airs = StudioAir.of(studio)
+		_helped_for = key
+		helped += 1
+	for piece: LevelPiece in pieces():
+		var gear: StudioGearPiece = piece as StudioGearPiece
+		if gear == null:
+			continue
+		var reach: StudioWalk.Reach = walks.reach_of(String(gear.name))
+		var why: String = "" if reach == null or reach.reached else reach.why
+		if gear.no_way != why:
+			gear.no_way = why
+			gear.sketch()
+	var paint: StandardMaterial3D = _see_through(WALK_COLOR)
+	for reach: StudioWalk.Reach in walks.reaches:
+		if reach.reached:
+			_draw_bars(reach.way, paint, 0.035, 0.015)
+		else:
+			_warn(reach.name, reach.said())
+
+
+## The air each instrument needs, faint, and red with what is in it, said
+## over it and warned. A red one is drawn through whatever stands in front of
+## it: an air in a wall is inside the wall.
+func _draw_airs() -> void:
+	var faint: StandardMaterial3D = _see_through(AIR_COLOR)
+	var red: StandardMaterial3D = _see_through(AIR_IN_IT)
+	red.no_depth_test = true
+	for air: StudioAir.Air in airs:
+		var in_it: bool = not air.in_it.is_empty()
+		var box: MeshInstance3D = Shapes.box(air.box.size, red if in_it else faint)
+		box.transform = air.frame * Transform3D(Basis.IDENTITY, air.box.get_center())
+		_helpers.add_child(box)
+		if in_it:
+			_warn(air.name, air.said())
+			var over: Vector3 = (
+				air.box.get_center() + Vector3(0.0, air.box.size.y / 2.0 + 0.15, 0.0)
+			)
+			_draw_words(
+				"%s IN ITS %s" % [air.in_it.to_upper(), air.what.to_upper()],
+				air.frame * over,
+				Color(AIR_IN_IT, 1.0)
+			)
+
+
+static func _see_through(tint: Color) -> StandardMaterial3D:
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.albedo_color = tint
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return paint
