@@ -133,6 +133,8 @@ func _init(plays: SongPlayer = null, of_set: int = 0, slotted: bool = true) -> v
 	screen = DrumScreen.new(self)
 	body = DrumBody.new(self, screen)
 	add_child(body)
+	face = _face()
+	close_view = face.view
 	_build_dials()
 	var rest: float = DrumBody.TABLE_TOP + 0.015
 	var front: float = DrumBody.NEAR + 0.035
@@ -581,6 +583,26 @@ func _build_actions() -> void:
 		Controls.PAGE_PREV: func() -> void: knobs.turn(track(), -1),
 		Controls.PAGE_NEXT: func() -> void: knobs.turn(track(), 1),
 	}
+
+
+## Its face, as the camera frames it (iteration 17, package C): square to the
+## deck, its screen standing up 49 degrees from it (moved in on, the screen
+## is square too); and its sections.
+func _face() -> GearFace:
+	var made: GearFace = GearFace.new(self, body.deck, [body])
+	var glass: Array[Node] = body.find_children("*", "GearScreen", true, false)
+	made.section("THE CARTRIDGE", ["write", GearFace.SLOT])
+	made.section(
+		"THE SCREEN", [GearFace.SCREEN], glass[0] as Node3D if not glass.is_empty() else null
+	)
+	made.section("THE DRUM'S KNOBS", ["knob:", "page:"])
+	var whole: PackedStringArray = ["kit", "tempo", "swing", "rate", "fill_length", "wipe"]
+	made.section("THE WHOLE KIT", whole + PackedStringArray(["all_mute", "all_solo"]))
+	made.section("THE BEAT", ["step:", "voice:", "mute:", "solo:"])
+	made.section("PADS SHOW", ["mode:"])
+	var loop: PackedStringArray = ["play", "record", "clear", "bar:", BarPager.LENGTH_ID, "follow"]
+	# The near row: the loop, how hard, the roll and the fill.
+	return made.section("PLAYING", loop + PackedStringArray(["ghost", "accent", "roll", "fill"]))
 
 
 ## The knobs of the whole machine: the kit, tempo and swing, how fast a roll

@@ -41,7 +41,7 @@ func test_from_the_door_to_the_laptop_and_out_through_the_glass() -> void:
 	check(await _until(prompted), "and the prompt says what E does there")
 	await _tap(Controls.INTERACT)
 	check(_main.focused == _laptop and _laptop.focused, "the interact key focuses on it")
-	var view: Vector3 = _laptop.global_transform * _laptop.close_view.from
+	var view: Vector3 = _close_place(_laptop)
 	var there: Callable = func() -> bool:
 		return _main.rig.camera.global_position.distance_to(view) < 0.05
 	check(await _until(there), "the camera goes over the player's head")

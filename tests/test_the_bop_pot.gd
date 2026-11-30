@@ -54,7 +54,7 @@ func test_walking_up_focusing_and_leaving() -> void:
 	check(_main.hud.prompt().contains("Bop Pot"), "and the prompt names it")
 	await _tap(Controls.INTERACT)
 	check(_main.focused == _pot and _pot.focused, "the interact key focuses on it")
-	var close: Vector3 = _pot.global_transform * _pot.close_view.from
+	var close: Vector3 = _close_place(_pot)
 	var arrived: Callable = func() -> bool:
 		return _main.rig.camera.global_position.distance_to(close) < 0.02
 	check(await _until(arrived), "the camera moves in over the pot")

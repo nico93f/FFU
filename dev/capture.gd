@@ -46,6 +46,10 @@ extends Node
 ##   after the autoloads are made and before they are ready: `_init` sets
 ##   them.
 ##
+## `--shot-labels` writes a line for every picture saved to `labels.txt`
+## beside them: how tall the lettering on the instrument focused on is in it
+## (`LabelHeights`, iteration 17's package C).
+##
 ## Use through `tools/shot.sh` and `tools/clip.sh`.
 
 const DEFAULT_FRAME: int = 30
@@ -74,6 +78,8 @@ var _done: bool = false
 var _end: int = 0
 var _size: Vector2i = Vector2i.ZERO
 var _log: FileAccess = null
+## Whether the lettering's heights are written with each picture.
+var _labels: bool = false
 
 
 func _init() -> void:
@@ -103,6 +109,8 @@ func _ready() -> void:
 		elif arg.begins_with("--shot-log="):
 			_log = FileAccess.open(arg.trim_prefix("--shot-log="), FileAccess.WRITE)
 			_log.store_line("frame step beat_phase kick frames_heard")
+		elif arg == "--shot-labels":
+			_labels = true
 	if _dir.is_empty():
 		set_process(false)
 		return
@@ -271,10 +279,32 @@ func _on_frame_post_draw() -> void:
 			print("shot: ", path)
 		else:
 			push_error("shot failed (%s): %s" % [error_string(err), path])
+		if _labels:
+			_write_labels(path.get_file())
 	var last: int = maxi(_end, _frames[-1] if not _frames.is_empty() else 0)
 	if _frame >= last and not _done:
 		_done = true
 		_finish()
+
+
+## A line of `labels.txt`: the picture, the instrument focused on and how
+## tall its lettering is in the picture.
+func _write_labels(picture: String) -> void:
+	var path: String = _dir.path_join("labels.txt")
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ_WRITE)
+	if file == null:
+		file = FileAccess.open(path, FileAccess.WRITE)
+	file.seek_end()
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	var said: String = "nothing focused"
+	for target: Node in get_tree().get_nodes_in_group(TARGET_GROUP):
+		var gear: Instrument = target as Instrument
+		if gear != null and gear.focused and camera != null:
+			var heights: String = LabelHeights.line(gear, camera, size)
+			said = "%s %dx%d %s" % [gear.gear_name, size.x, size.y, heights]
+	file.store_line("%s %s" % [picture, said])
+	file.close()
 
 
 func _finish() -> void:

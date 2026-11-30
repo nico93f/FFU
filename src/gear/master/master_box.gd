@@ -124,6 +124,14 @@ func _init(plays: SongPlayer = null) -> void:
 	exit_at = Vector3(0.0, 0.0, -0.8)
 	body = MasterBody.new(self)
 	add_child(body)
+	# Square on to the box's top, leaning a little towards the readout that
+	# stands up behind the knobs (iteration 17, package C: `GearFace`); its
+	# knobs and its starting points are sections moved in on.
+	face = GearFace.new(self, body.deck, [body])
+	face.lean = 0.3
+	face.section("THE KNOBS", PackedStringArray(KNOBS))
+	face.section("STARTING POINTS", ["start:", PLAY_ID, REC_ID, BYPASS_ID])
+	close_view = face.view
 	var edge: float = MasterBody.BOX.z / 2.0 + 0.03
 	hands = GearHands.new(Vector3(-0.44, top, edge), Vector3(0.44, top, edge))
 	hands.visible = false

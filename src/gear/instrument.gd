@@ -11,12 +11,16 @@ extends Focusable
 ## `GearPart`s, added with `add_part`.
 ##
 ## Focus. `enter` stands the player at `stand_at` and moves the camera to the
-## close view: the player's own, looking down on the instrument the way one
-## looks at gear on a table (the body is not drawn meanwhile; nor, since
-## iteration 17's package A, the hands, unless god mode brings them back:
-## `GearHands.shown`). A second view from the same spot looks up over it at
-## the room (`show_room`, the Tab key). Holding the right mouse button looks
-## around in either.
+## close view (the body is not drawn meanwhile; nor, since iteration 17's
+## package A, the hands, unless god mode brings them back:
+## `GearHands.shown`). Since iteration 17's package C the close view of an
+## instrument that has a `face` (`GearFace`) is square on to it, the face
+## filling the picture whatever its shape; a click where there is no part
+## moves in on the section of the face under the pointer, and Esc or a right
+## click back out. Without one, the close view is a place for the camera
+## that looks down on the instrument. A second view from the same spot looks
+## up over it at the room (`show_room`, the Tab key). Holding the right mouse
+## button looks around in either.
 ##
 ## The pointer. While focused the mouse works the parts where they are in the
 ## world: `part_at` finds the part under a point of the screen. A press calls
@@ -62,6 +66,8 @@ extends Focusable
 ## Tests and screenshot runs. `point_of("step:3")` is where a part is on the
 ## screen, to send a real mouse event to. `tools/shot.sh --input` reaches it
 ## as `tap=keyboard/step:3`: the instrument's `gear_name`, a slash, the part.
+## `section:2` is a point over the face's third section where there is no
+## part: a click there moves in on it.
 
 ## The screenshot tool presses things on nodes in this group by id.
 const CAPTURE_GROUP: StringName = &"capture_targets"
@@ -71,6 +77,9 @@ const DRAG_TRAVEL: float = 0.005
 const POINTER: StringName = &"pointer"
 ## The WRITE button beside a slot.
 const WRITE_SIZE: Vector3 = Vector3(0.12, 0.012, 0.055)
+## A point of the picture over a section of the face where there is no part,
+## for the tools and tests: `section:2`, the third (`GearFace.empty_point`).
+const SECTION_POINT: String = "section:"
 
 
 ## A place for the camera, in the instrument's space.
@@ -123,9 +132,13 @@ var mix: GearMix = null
 ## in the instrument's space.
 var stand_at: Vector3 = Vector3(0.0, 0.0, 0.8)
 var exit_at: Vector3 = Vector3(0.0, 0.0, 1.3)
-## The two views.
+## The two views. An instrument with a face shows it in the close view
+## (`close_view = face.view`).
 var close_view: View = View.new(Vector3(0.0, 2.0, 0.7), Vector3(0.0, 1.0, 0.0), 50.0, 1.0)
 var room_view: View = View.new(Vector3(0.0, 1.8, 0.8), Vector3(0.0, 1.3, -2.5), 70.0, 0.0)
+## Its face, which the close view frames square on, and its sections
+## (iteration 17, package C), or null.
+var face: GearFace = null
 ## Whether it refuses an input event now, and says why itself: a function of
 ## the event, true to swallow it (iteration 15, package E: an easy machine
 ## whose cable is plugged into nothing, `GearPlug.refuses`). Not valid, it
@@ -141,6 +154,9 @@ var _shift_key: bool = false
 var _ctrl_key: bool = false
 ## The dial of the knob the pointer holds down, let go of as it comes up.
 var _grabbed: ParamDial = null
+## Where the right button went down, for a right click that backs out of a
+## section (a drag with it looks around instead).
+var _right_from: Vector2 = Vector2.INF
 
 
 func _init(plays: SongPlayer = null) -> void:
@@ -167,6 +183,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		# no instrument uses; then the instrument, which may use the key for
 		# something of its own.
 		handled = _name_key(event) or _wipe_key(event) or _key(event)
+		if not handled and event.is_action_pressed(Controls.CANCEL) and _framed():
+			# Moved in on a section: Esc backs out to the whole face first.
+			handled = face.zoomed >= 0
+			if handled:
+				face.zoom(-1)
 		if not handled and event.is_action_pressed(Controls.GEAR_VIEW):
 			show_room(not looking_at_room)
 			handled = true
@@ -267,6 +288,10 @@ func part_at(screen: Vector2) -> GearPart:
 ## Where on the screen a part is, by its id: the spot a finger lands on. Or
 ## `Vector2.INF` if there is no such part or it is behind the camera.
 func point_of(id: String) -> Vector2:
+	if id.begins_with(SECTION_POINT):
+		# A point over a section of the face with no part (iteration 17, C).
+		var index: int = id.trim_prefix(SECTION_POINT).to_int()
+		return face.empty_point(index) if face != null else Vector2.INF
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var found: GearPart = part(id)
 	if camera == null or found == null or camera.is_position_behind(found.touch_point()):
@@ -289,8 +314,12 @@ func capture_point(id: String) -> Vector2:
 ## own parts in `_names`.
 func pointed() -> String:
 	var on: GearPart = active if active != null else hovered
-	if on == null or not focused or looking_at_room:
+	if not focused or looking_at_room:
 		return ""
+	if on == null:
+		# On the face but no part: how to move in on the section there, or out
+		# (iteration 17, package C).
+		return face.says() if _framed() else ""
 	return _names(on).strip_edges()
 
 
@@ -423,6 +452,10 @@ func leave(player: Player, rig: CameraRig) -> void:
 	shift = false
 	ctrl = false
 	_rig = null
+	_right_from = Vector2.INF
+	if face != null:
+		face.zoomed = -1
+		face.under = -1
 	var facing: float = player.global_rotation.y
 	player.stand(global_transform * exit_at)
 	player.body.visible = true
@@ -574,7 +607,10 @@ func _mouse_button(button: InputEventMouseButton) -> bool:
 		var under: GearPart = part_at(button.position)
 		if under != null:
 			press(under, button.double_click)
-		return under != null
+			return true
+		return _move_in(button.position)
+	if button.button_index == MOUSE_BUTTON_RIGHT:
+		return _right_click(button)
 	var notches: int = 0
 	if button.button_index == MOUSE_BUTTON_WHEEL_UP:
 		notches = 1
@@ -605,6 +641,8 @@ func _mouse_motion(motion: InputEventMouseMotion) -> bool:
 		return true
 	var over: GearPart = part_at(motion.position)
 	_hover(over)
+	if face != null:
+		face.under = face.section_at(motion.position) if over == null and _framed() else -1
 	if not dragging:
 		return false
 	if over != null and over != active and _slides(active, over):
@@ -635,10 +673,49 @@ func _hover(over: GearPart) -> void:
 		hovered.hovered = true
 
 
+## Whether the camera shows the face square on (the close view of an
+## instrument with a face, not the room).
+func _framed() -> bool:
+	return face != null and focused and not looking_at_room and close_view == face.view
+
+
+## A click on the face where there is no part: in on the section under the
+## pointer, if it is not the one moved in on already. Returns whether it did.
+func _move_in(at: Vector2) -> bool:
+	if not _framed():
+		return false
+	var section: int = face.section_at(at)
+	if section < 0 or section == face.zoomed:
+		return false
+	release()
+	face.zoom(section)
+	return true
+
+
+## A right click (down and up without a drag, which looks around) backs out
+## of a section to the whole face.
+func _right_click(button: InputEventMouseButton) -> bool:
+	if button.pressed:
+		_right_from = button.position
+		return false
+	var clicked: bool = _right_from.distance_to(button.position) < 6.0
+	_right_from = Vector2.INF
+	if not clicked or not _framed() or face.zoomed < 0:
+		return false
+	face.zoom(-1)
+	return true
+
+
 func _point_camera() -> void:
 	if _rig == null:
 		return
 	var view: View = room_view if looking_at_room else close_view
+	if face != null and view == face.view:
+		# Square on to the face, fitted to the picture's shape, and fitted again
+		# whenever that changes (iteration 17, package C).
+		var framing: Callable = face.frame
+		_rig.enter_seated(framing.call(_rig.aspect()), face.lens(), view.steady, framing)
+		return
 	var from: Vector3 = global_transform * view.from
 	var looking: Transform3D = Transform3D(Basis.IDENTITY, from).looking_at(
 		global_transform * view.at

@@ -254,12 +254,17 @@ func _process(_delta: float) -> void:
 	else:
 		player.body.look_around()
 	# Where the party's song is, in the party (the studio has its own song).
-	# (The laptop's DAW fills the picture and says where the song is itself.)
+	# (The laptop's DAW fills the picture and says where the song is itself;
+	# so does an instrument's face, square on, whose screen says its bar:
+	# iteration 17, package C.)
+	var faced: Instrument = focused as Instrument
+	var at_face: bool = faced != null and faced.face != null and not faced.looking_at_room
 	hud.status.visible = (
 		not picker.showing
 		and not hud.panel.visible
 		and not studio.contains(rig.camera.global_position)
 		and not (laptop != null and focused == laptop and laptop.daw)
+		and not (at_face and faced.close_view == faced.face.view)
 	)
 	# The list of songs over the game says its own keys.
 	pointer.at = focused if not picker.showing else null
@@ -268,7 +273,8 @@ func _process(_delta: float) -> void:
 		hud.set_pointed("")
 		return
 	if focused != null:
-		hud.set_prompt(focused.hint())
+		# Moved in on a section of an instrument's face, Esc backs out first.
+		hud.set_prompt(GearFace.hinted(focused, focused.hint()))
 		# What the pointer is on, and its value (iteration 17, package A), kept
 		# clear of the pointer.
 		hud.set_pointed(focused.pointed(), pointer.mouse)

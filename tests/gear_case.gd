@@ -118,6 +118,15 @@ func _in_picture(point: Vector3) -> bool:
 	return absf(seen.y) < reach * 0.96 and absf(seen.x) < reach * width / height * 0.98
 
 
+## Where the camera goes in an instrument's close view: square on to its
+## face, fitted to the picture (iteration 17's package C: `GearFace`), or
+## the view's place.
+func _close_place(gear: Instrument) -> Vector3:
+	if gear.face != null and gear.close_view == gear.face.view:
+		return gear.face.frame(_main.rig.aspect()).origin
+	return gear.global_transform * gear.close_view.from
+
+
 ## Whether the pointer's outline is on a part now (`GearPointer.lit`,
 ## iteration 17's package A): it is worked out once a frame, so a test waits
 ## for it (`_until(_outlined.bind(part))`).

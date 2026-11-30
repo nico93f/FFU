@@ -35,7 +35,7 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 	await _tap(Controls.INTERACT)
 	check(_main.focused == _drums and _drums.focused, "the interact key focuses on it")
 	check(_main.player.seated and not _main.hud.panel.visible, "the player stays put, no panel")
-	var close: Vector3 = _drums.global_transform * _drums.close_view.from
+	var close: Vector3 = _close_place(_drums)
 	var arrived: Callable = func() -> bool:
 		return _main.rig.camera.global_position.distance_to(close) < 0.02
 	check(await _until(arrived), "the camera moves in over the machine")
