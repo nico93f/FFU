@@ -1,0 +1,147 @@
+{
+  "title": "Oscillators",
+  "made_by": "iteration 16, package C",
+  "date": "2026-11-30",
+  "about": "Sounds made with the synth's new oscillators: unison on any wave of either oscillator (two stacks of saws, wide squares, a stacked hoover), a sub oscillator of its own (a growl over a clean sub), the wavetable's position snapped to its frames (a chip lead whose duty truly flips) and following the key (a pad that darkens up the keyboard), and the first oscillator's own pitch (a lead of fifths). Each has the nearest sound the game has now as A, on the same phrase, at the same loudness to the ear.",
+  "items": [
+    {
+      "id": "two-stacks",
+      "kind": "sound",
+      "title": "Two stacks of saws",
+      "about": "A trance lead from plain saws: the first oscillator a saw stacked seven times, 30 cents out either way and wide; the second a saw an octave up, stacked five times of its own; and the second LFO slowly widening and narrowing both stacks by ten cents, so the lead breathes. Only the first oscillator could be stacked before, and only on the wavetable. A is Supersaw lead, the game's: the wavetable's saw stacked eight times, nothing an octave up.",
+      "audio": [
+        "two-stacks.mp3",
+        "two-stacks.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/two-stacks-of-saws.json",
+      "replaces": null,
+      "tags": [
+        "oscillators",
+        "lead",
+        "unison",
+        "supersaw"
+      ],
+      "group": "Leads"
+    },
+    {
+      "id": "wide-squares",
+      "kind": "sound",
+      "title": "Wide square chords",
+      "about": "Chords of squares, each note five squares 18 cents apart spread across the stereo field, a square an octave down under them: hollow and wide where a saw stack is bright, the 90s organ-house stab. A is Supersaw chords, the widest chords the game has, saws on the wavetable.",
+      "audio": [
+        "wide-squares.mp3",
+        "wide-squares.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/wide-square-chords.json",
+      "replaces": null,
+      "tags": [
+        "oscillators",
+        "chords",
+        "unison",
+        "square"
+      ],
+      "group": "Pads and chords"
+    },
+    {
+      "id": "growl-sub",
+      "kind": "sound",
+      "title": "Growl over a sub of its own",
+      "about": "Growl wobble with the sub oscillator under it, a sine an octave down, and the second oscillator, which the game's spends on that sine, freed for a saw detuned against the growl: the wobble grows a reese's churn on top while the floor stays clean and steady. A is Growl wobble as it is, its sub the second oscillator's sine.",
+      "audio": [
+        "growl-sub.mp3",
+        "growl-sub.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/growl-over-a-sub.json",
+      "replaces": null,
+      "tags": [
+        "oscillators",
+        "bass",
+        "sub",
+        "growl"
+      ],
+      "group": "Basses"
+    },
+    {
+      "id": "chip-flips",
+      "kind": "sound",
+      "title": "Chip lead whose duty flips",
+      "about": "Chip lead, duty flip with its position snapped to the chip table's frames: each note starts as a thin pulse of an eighth, jumps to a quarter and then to a square as its envelope falls, three true widths a console has, no blends between them. A is the game's Chip lead, duty flip, whose envelope glides through blends of the widths, softer and a little phasey.",
+      "audio": [
+        "chip-flips.mp3",
+        "chip-flips.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/chip-lead-whose-duty-flips.json",
+      "replaces": null,
+      "tags": [
+        "oscillators",
+        "lead",
+        "chip",
+        "snap"
+      ],
+      "group": "Leads"
+    },
+    {
+      "id": "key-pad",
+      "kind": "sound",
+      "title": "Pad that darkens up the keys",
+      "about": "Pulse pad opened up (its filter at 3.2 kHz) on a thinner pulse, its wavetable's position following the key the other way: a chord low down reads the table far in (a thin pulse, bright and buzzy), the same chord three octaves up reads it near the square, so the top of the keyboard stays hollow and warm instead of turning shrill. Each bar a chord low and then high. A is Pulse pad as it is, the same frame wherever it is played, under its own lower filter.",
+      "audio": [
+        "key-pad.mp3",
+        "key-pad.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/pad-that-darkens-up-the-keys.json",
+      "replaces": null,
+      "tags": [
+        "oscillators",
+        "pad",
+        "wavetable",
+        "key tracking"
+      ],
+      "group": "Pads and chords"
+    },
+    {
+      "id": "fifths-lead",
+      "kind": "sound",
+      "title": "Lead of fifths",
+      "about": "Two saws a fifth apart on one key, the first oscillator up seven semitones and six cents sharp of its own, the second on the note: an old polysynth's brass lead, every note a power chord that beats a little. The first oscillator had no pitch of its own before, so a fifth took the second's and left nothing on the note. A is Soft lead.",
+      "audio": [
+        "fifths-lead.mp3",
+        "fifths-lead.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/lead-of-fifths.json",
+      "replaces": null,
+      "tags": [
+        "oscillators",
+        "lead",
+        "osc 1 pitch"
+      ],
+      "group": "Leads"
+    },
+    {
+      "id": "stacked-hoover",
+      "kind": "sound",
+      "title": "Hoover from stacks",
+      "about": "Hoover with both oscillators stacked, the first five saws wide apart, the second (an octave down) three, and each note's pitch dipping in from a little under it on the second envelope: the rave hoover's swarm. A is the game's Hoover, two single saws.",
+      "audio": [
+        "stacked-hoover.mp3",
+        "stacked-hoover.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/hoover-from-stacks.json",
+      "replaces": null,
+      "tags": [
+        "oscillators",
+        "lead",
+        "unison",
+        "hoover"
+      ],
+      "group": "Leads"
+    }
+  ]
+}

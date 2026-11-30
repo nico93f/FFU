@@ -13,9 +13,11 @@ extends RefCounted
 ## matrix, the effects and the output. Iteration 16, package A put the drive
 ## in; package B the envelopes in one box by tabs (AMP, FILTER, ENV 2,
 ## WAVE: each with a delay and a hold now), the three LFOs in another (LFO
-## 1, LFO 2, WAVE LFO), and MODULATION, laid out by `ShapeRoutes`. The
-## filter's, the drive's and the LFOs' pictures have a row of buttons along
-## their top (`SynthSections.CHOOSERS`), the picture under them.
+## 1, LFO 2, WAVE LFO), and MODULATION, laid out by `ShapeRoutes`; package C
+## the oscillators in one (OSC 1, OSC 2, SUB: each oscillator with its pitch
+## and its unison now). The filter's, the drive's, the LFOs' and the sub's
+## pictures have a row of buttons along their top
+## (`SynthSections.CHOOSERS`), the picture under them.
 
 const TOP: float = BigLayout.TOP
 const SAYS: Rect2 = Rect2(12.0, TOP + 6.0, 1576.0, 40.0)
@@ -37,12 +39,7 @@ const PAD: float = 8.0
 ## sections' by tabs (`SynthSections.TABS`); MODULATION's picture is its
 ## list of routes. The last row ends with the sound's own box.
 const BOXES: Array[Array] = [
-	[
-		["osc1", 150.0, 1, 74.0],
-		["osc2", 140.0, 2, 74.0],
-		["colour", 160.0, 4, 74.0],
-		["wave", 190.0, 4, 74.0]
-	],
+	[["oscs", 200.0, 4, 74.0], ["colour", 160.0, 4, 74.0], ["wave", 190.0, 4, 74.0]],
 	[["filter", 300.0, 4, 74.0], ["drive", 120.0, 2, 74.0], ["envelopes", 328.0, 4, 74.0]],
 	[["lfos", 150.0, 6, 66.0], ["mod", 380.0, 0, 74.0], ["fx", 30.0, 3, 74.0]],
 ]

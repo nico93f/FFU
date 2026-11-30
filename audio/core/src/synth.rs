@@ -32,6 +32,18 @@
 //! worked out on the slow clock, as the voices' pitch and filter always
 //! were; with none of it turned on, the voices are worked out exactly as
 //! before.
+//!
+//! Since package C the first oscillator has a pitch of its own, as the
+//! second always had; either oscillator can be a stack of detuned copies
+//! (unison) whatever its wave, the first by `wave_unison` (which was the
+//! wavetable's alone), the second by `osc2_unison`; a sub oscillator sounds
+//! an octave or two under the note; the second oscillator can read a table
+//! of its own; the wavetable's position follows the key and can snap to its
+//! frames. A voice with a stack of a plain wave or of the second
+//! oscillator, the sub or the second table goes a way of its own
+//! (`Voice::tick_rich`, its state beside the voices in `Synth::stacks`);
+//! without them the voices go the ways they went. The first's pitch and the
+//! position's key tracking and snap are worked out on the slow clock.
 
 use std::f32::consts::TAU;
 
@@ -40,12 +52,13 @@ use crate::drums::SILENCE;
 use crate::filter::{Noise, decay_per_sample, flush, glide, pan_gains};
 use crate::motion::{
     FROM_ENV2, FROM_FILTER_ENV, FROM_KEY, FROM_LFO1, FROM_LFO2, FROM_RANDOM, FROM_VELOCITY, LfoSet,
-    Routes, SMOOTH, SOURCES, TARGETS, TO_CUTOFF, TO_LEVEL, TO_LFO1_DEPTH, TO_OSC2, TO_PAN,
-    TO_PITCH, TO_RESONANCE, TO_WAVE, Wobble, key_of, lfo_timing, lfo_value,
+    Routes, SMOOTH, SOURCES, TARGETS, TO_CUTOFF, TO_DETUNE, TO_LEVEL, TO_LFO1_DEPTH, TO_OSC1,
+    TO_OSC2, TO_PAN, TO_PITCH, TO_RESONANCE, TO_SUB, TO_WAVE, Wobble, key_of, lfo_timing,
+    lfo_value,
 };
 use crate::params::{MAX_UNISON, MOTION_COUNT, SynthParam, WAVETABLE_SHAPE, mix, mod_source};
 use crate::voice_filter::{Kind as FilterKind, Memory, Mode, Tuning};
-use crate::wavetable::{Bank, LEVELS, Table, level_for};
+use crate::wavetable::{Bank, LEVELS, Table, level_for, snapped};
 
 /// How many notes one track can sound at once. One more steals a voice.
 pub const VOICES: usize = 12;
@@ -99,6 +112,10 @@ const GLIDE_TIME_CONSTANTS: f32 = 3.0;
 const GLIDE_DONE_OCTAVES: f32 = 1.0e-4;
 /// How quickly a turned drive knob is followed.
 const DRIVE_GLIDE_SECONDS: f32 = 0.01;
+/// How long a wavetable's position snapped to its frames takes from one
+/// frame to the next (iteration 16, package C): at once to the ear, slow
+/// enough that the change of wave makes no click.
+const SNAP_SECONDS: f32 = 0.001;
 /// The accent at full (iteration 16, package B): how many octaves further an
 /// accented note's filter envelope reaches, and how much of its decay it
 /// takes away (three quarters: it falls four times as fast).
@@ -108,6 +125,7 @@ const ACCENT_SHORTER: f32 = 0.75;
 const SINE: u8 = 0;
 const TRIANGLE: u8 = 1;
 const SAW: u8 = 2;
+const SQUARE: u8 = 3;
 
 fn note_to_hz(note: u8) -> f32 {
     440.0 * ((f32::from(note) - 69.0) / 12.0).exp2()
@@ -115,6 +133,77 @@ fn note_to_hz(note: u8) -> f32 {
 
 fn wrap(phase: f32) -> f32 {
     phase - phase.floor()
+}
+
+/// The first oscillator's pitch as a multiple of the note's: its own (1 at
+/// its knobs' defaults), and what the matrix adds to it (iteration 16,
+/// package C).
+#[inline]
+fn first_ratio(config: &Config, moved: &[f32; TARGETS]) -> f32 {
+    if moved[TO_OSC1] != 0.0 {
+        config.ratio1 * (moved[TO_OSC1] / 12.0).exp2()
+    } else {
+        config.ratio1
+    }
+}
+
+/// One sample of a stack of copies of a wave (`read`: the wave at a phase,
+/// with the copy's phase step for its edges): each copy's phase moved on by
+/// its step, read where the push (FM) puts it, and spread to its side.
+/// Returns the two sides and the copies' plain sum.
+#[inline(always)]
+fn stack_of(
+    read: impl Fn(f32, f32) -> f32,
+    phases: &mut [f32],
+    steps: &[f32],
+    pans: &[[f32; 2]],
+    push: f32,
+) -> ([f32; 2], f32) {
+    let mut sides = [0.0; 2];
+    let mut sum = 0.0;
+    for ((phase, step), pan) in phases.iter_mut().zip(steps).zip(pans) {
+        *phase = wrap(*phase + step);
+        let sample = read(wrap(*phase + push), *step);
+        sides[0] += sample * pan[0];
+        sides[1] += sample * pan[1];
+        sum += sample;
+    }
+    (sides, sum)
+}
+
+/// A stack of a plain wave, its shape chosen once for all the copies.
+#[inline(always)]
+fn plain_stack(
+    shape: u8,
+    phases: &mut [f32],
+    steps: &[f32],
+    pans: &[[f32; 2]],
+    push: f32,
+) -> ([f32; 2], f32) {
+    match shape {
+        SINE => stack_of(|phase, _| (phase * TAU).sin(), phases, steps, pans, push),
+        TRIANGLE => stack_of(
+            |phase, step| oscillator(TRIANGLE, phase, step),
+            phases,
+            steps,
+            pans,
+            push,
+        ),
+        SAW => stack_of(
+            |phase, step| oscillator(SAW, phase, step),
+            phases,
+            steps,
+            pans,
+            push,
+        ),
+        _ => stack_of(
+            |phase, step| oscillator(SQUARE, phase, step),
+            phases,
+            steps,
+            pans,
+            push,
+        ),
+    }
 }
 
 /// Rounds off a jump in a waveform so it does not alias. `t` is the phase and
@@ -311,6 +400,8 @@ struct Config {
     levels: [f32; 2],
     /// Pitch of the second oscillator as a multiple of the note's.
     ratio: f32,
+    /// The first's (iteration 16, package C; 1 as it always was).
+    ratio1: f32,
     fm: f32,
     fm_env: f32,
     fm_decay: f32,
@@ -355,6 +446,167 @@ struct Config {
     track_pan: f32,
     wave: WaveConfig,
     motion: MotionConfig,
+    /// The stacks and the sub (iteration 16, package C).
+    stacks: StackConfig,
+}
+
+/// A stack of copies of an oscillator (unison): how many, each one's pitch
+/// as a multiple of the note's, its left and right gains, and where it is
+/// from the flattest (-1) to the sharpest (1), for a detune that the matrix
+/// moves voice by voice.
+#[derive(Clone, Copy, Debug)]
+struct Unison {
+    count: usize,
+    ratios: [f32; MAX_UNISON],
+    pans: [[f32; 2]; MAX_UNISON],
+    spreads: [f32; MAX_UNISON],
+    /// How far the outermost copies are from the note, in cents.
+    detune: f32,
+    /// Keeps a stack about as loud as one copy.
+    gain: f32,
+    /// The highest of the ratios, which decides how rich a level a
+    /// wavetable stack reads.
+    highest: f32,
+    /// Whether it comes out different on each side.
+    stereo: bool,
+}
+
+impl Unison {
+    /// `count` copies (1 is a single one), the outermost `detune` cents
+    /// either side of the note, spread `width` across the stereo field: the
+    /// wavetable's stack of N3, made the same way for any wave.
+    fn new(count: usize, detune: f32, width: f32) -> Self {
+        let mut ratios = [1.0; MAX_UNISON];
+        let mut pans = [[1.0; 2]; MAX_UNISON];
+        let mut spreads = [0.0; MAX_UNISON];
+        if count > 1 {
+            let last = (count - 1) as f32;
+            for copy in 0..count {
+                // Evenly from the flattest to the sharpest.
+                let spread = 2.0 * copy as f32 / last - 1.0;
+                spreads[copy] = spread;
+                ratios[copy] = (detune * spread / 1_200.0).exp2();
+                // Each pair of copies the same distance from the note goes
+                // to opposite sides, the sharper one right in one pair and
+                // left in the next, so that the sides are as rich as each
+                // other and no side is the sharp one.
+                let pair = (2 * copy).abs_diff(count - 1).saturating_sub(1) / 2;
+                let side = if pair % 2 == 0 { 1.0 } else { -1.0 };
+                pans[copy] = pan_gains(width * spread * side);
+            }
+        }
+        Self {
+            count,
+            ratios,
+            pans,
+            spreads,
+            detune,
+            gain: 1.0 / (count as f32).sqrt(),
+            highest: ratios[..count].iter().copied().fold(1.0, f32::max),
+            stereo: count > 1 && width > 0.0,
+        }
+    }
+}
+
+/// The table the second oscillator reads when its wave is the wavetable
+/// (`osc2_table`): the track's, `table`, or one of its own.
+fn second_table(params: &[f32], table: usize) -> usize {
+    match params[SynthParam::Osc2Table.index()] as usize {
+        0 => table,
+        chosen => chosen - 1,
+    }
+}
+
+/// What iteration 16's package C gave the oscillators, as a track's voices
+/// use it: the stacks of copies of both and the sub, the second's own
+/// table. While any of it is on the voices go the rich way
+/// (`Voice::tick_rich`); the first's own pitch and the position's key
+/// tracking and snap are worked out on the slow clock whatever the way.
+#[derive(Clone, Copy, Debug)]
+struct StackConfig {
+    on: bool,
+    /// The first oscillator's copies (`wave_unison`, whatever its wave) and
+    /// the second's (`osc2_unison`).
+    first: Unison,
+    second: Unison,
+    /// The second oscillator is heard (its level, or the FM it makes): if
+    /// not, it is not worked out.
+    second_heard: bool,
+    /// The table the second oscillator reads.
+    second_table: usize,
+    sub: f32,
+    /// The sub's pitch as a share of the note's: a half, or a quarter.
+    sub_ratio: f32,
+    sub_square: bool,
+    /// The sub is heard: a level, or a route that moves it.
+    sub_on: bool,
+    /// The voice comes out different on each side, and so needs a filter
+    /// for each.
+    stereo: bool,
+    /// How far the wavetable's position follows the key, on the slow clock
+    /// whatever the way (kept here rather than in `WaveConfig`, which the
+    /// wavetable's sample loops read, so that it stays as it was).
+    key: f32,
+    /// While the position snaps to the frames: how many the table has (the
+    /// first table read: the first oscillator's, or the second's own), and
+    /// how far the position may move in a tick of the slow clock (a frame in
+    /// `SNAP_SECONDS`).
+    snap: Option<(usize, f32)>,
+}
+
+impl StackConfig {
+    fn new(
+        params: &[f32],
+        wave: &WaveConfig,
+        motion: &MotionConfig,
+        bank: &Bank,
+        sample_rate: f32,
+    ) -> Self {
+        let get = |param: SynthParam| params[param.index()];
+        let count = |param: SynthParam| (get(param) as usize).clamp(1, MAX_UNISON);
+        let first = Unison::new(
+            count(SynthParam::WaveUnison),
+            get(SynthParam::WaveDetune),
+            get(SynthParam::WaveWidth),
+        );
+        let second = Unison::new(
+            count(SynthParam::Osc2Unison),
+            get(SynthParam::Osc2UnisonDetune),
+            get(SynthParam::Osc2UnisonWidth),
+        );
+        let second_table = second_table(params, wave.table);
+        let sub = get(SynthParam::SubLevel);
+        let sub_on = sub > 0.0 || motion.routes.moves(TO_SUB);
+        let own_table = wave.reads[1] && second_table != wave.table;
+        let snap = (wave.on && get(SynthParam::WaveSnap) >= 0.5).then(|| {
+            let read = if wave.reads[0] {
+                wave.table
+            } else {
+                second_table
+            };
+            let frames = bank.table(read).frames();
+            let ticks = (SNAP_SECONDS * sample_rate / CONTROL_INTERVAL as f32).max(1.0);
+            (frames, 1.0 / ((frames.max(2) - 1) as f32 * ticks))
+        });
+        Self {
+            key: get(SynthParam::WaveKey),
+            snap,
+            on: sub_on || (!wave.reads[0] && first.count > 1) || second.count > 1 || own_table,
+            first,
+            second,
+            second_heard: get(SynthParam::Osc2Level) != 0.0 || get(SynthParam::Fm) != 0.0,
+            second_table,
+            sub,
+            sub_ratio: if get(SynthParam::SubOctave) >= 0.5 {
+                0.25
+            } else {
+                0.5
+            },
+            sub_square: get(SynthParam::SubShape) >= 0.5,
+            sub_on,
+            stereo: first.stereo || second.stereo,
+        }
+    }
 }
 
 /// What moves each voice by itself (iteration 16, package B; `motion.rs`).
@@ -488,6 +740,7 @@ impl WaveConfig {
         let get = |param: SynthParam| params[param.index()];
         let reads = [SynthParam::Osc1Shape, SynthParam::Osc2Shape]
             .map(|param| get(param) as u8 == WAVETABLE_SHAPE);
+        let table = get(SynthParam::WaveTable) as usize;
         let slow_rate = sample_rate / CONTROL_INTERVAL as f32;
         let (lfo_step, lfo_sync) = lfo_timing(
             get(SynthParam::WaveLfoSync),
@@ -500,29 +753,15 @@ impl WaveConfig {
         } else {
             1
         };
-        let detune = get(SynthParam::WaveDetune);
-        let width = get(SynthParam::WaveWidth);
-        let mut ratios = [1.0; MAX_UNISON];
-        let mut pans = [[1.0; 2]; MAX_UNISON];
-        if unison > 1 {
-            let last = (unison - 1) as f32;
-            for copy in 0..unison {
-                // Evenly from the flattest to the sharpest.
-                let spread = 2.0 * copy as f32 / last - 1.0;
-                ratios[copy] = (detune * spread / 1_200.0).exp2();
-                // Each pair of copies the same distance from the note goes
-                // to opposite sides, the sharper one right in one pair and
-                // left in the next, so that the sides are as rich as each
-                // other and no side is the sharp one.
-                let pair = (2 * copy).abs_diff(unison - 1).saturating_sub(1) / 2;
-                let side = if pair % 2 == 0 { 1.0 } else { -1.0 };
-                pans[copy] = pan_gains(width * spread * side);
-            }
-        }
+        let stack = Unison::new(
+            unison,
+            get(SynthParam::WaveDetune),
+            get(SynthParam::WaveWidth),
+        );
         Self {
             on: reads[0] || reads[1],
             reads,
-            table: get(SynthParam::WaveTable) as usize,
+            table,
             position: get(SynthParam::WavePosition),
             vel: get(SynthParam::WaveVel),
             env: get(SynthParam::WaveEnv),
@@ -543,17 +782,17 @@ impl WaveConfig {
             lfo_step: lfo_step * CONTROL_INTERVAL as f32,
             lfo_sync,
             unison,
-            ratios,
-            pans,
-            unison_gain: 1.0 / (unison as f32).sqrt(),
-            highest: ratios[..unison].iter().copied().fold(1.0, f32::max),
-            stereo: unison > 1 && width > 0.0,
+            ratios: stack.ratios,
+            pans: stack.pans,
+            unison_gain: stack.gain,
+            highest: stack.highest,
+            stereo: stack.stereo,
         }
     }
 }
 
 impl Config {
-    fn new(params: &[f32], sample_rate: f32, samples_per_step: f64) -> Self {
+    fn new(params: &[f32], sample_rate: f32, samples_per_step: f64, bank: &Bank) -> Self {
         let get = |param: SynthParam| params[param.index()];
         let (lfo_step, lfo_sync) = lfo_timing(
             get(SynthParam::LfoSync),
@@ -562,6 +801,7 @@ impl Config {
             samples_per_step,
         );
         let semitones = get(SynthParam::Osc2Semi) + get(SynthParam::Osc2Detune) / 100.0;
+        let first = get(SynthParam::Osc1Semi) + get(SynthParam::Osc1Detune) / 100.0;
         let chorus_rate = get(SynthParam::ChorusRate);
         let glide = get(SynthParam::Glide) / GLIDE_TIME_CONSTANTS;
         let filter_mode = Mode::new(get(SynthParam::FilterType), get(SynthParam::FilterSlope));
@@ -571,6 +811,8 @@ impl Config {
             get(SynthParam::DrivePlace),
         );
         let motion = MotionConfig::new(params, sample_rate, samples_per_step);
+        let wave = WaveConfig::new(params, sample_rate, samples_per_step);
+        let stacks = StackConfig::new(params, &wave, &motion, bank, sample_rate);
         Self {
             vel_amp: params[mix::VEL_AMP],
             vel_tone: get(SynthParam::VelTone),
@@ -580,6 +822,7 @@ impl Config {
             ],
             levels: [get(SynthParam::Osc1Level), get(SynthParam::Osc2Level)],
             ratio: (semitones / 12.0).exp2(),
+            ratio1: (first / 12.0).exp2(),
             fm: get(SynthParam::Fm),
             fm_env: get(SynthParam::FmEnv),
             fm_decay: decay_per_sample(get(SynthParam::FmDecay), sample_rate),
@@ -645,8 +888,9 @@ impl Config {
             } else {
                 get(SynthParam::LfoPan)
             },
-            wave: WaveConfig::new(params, sample_rate, samples_per_step),
+            wave,
             motion,
+            stacks,
         }
     }
 }
@@ -853,6 +1097,120 @@ struct WaveLfo {
     cycle: u64,
 }
 
+/// How far apart a unison's outermost copies may be taken, in cents, the
+/// matrix's detune and all (the DETUNE knobs' top).
+const DETUNE_MOST: f32 = 100.0;
+
+/// A voice's part of iteration 16's package C, kept beside the voices
+/// (`Synth::stacks`) as the drives and the motions are, so that the voices'
+/// own loops stay as they were: where each copy of the second oscillator is
+/// in its cycle (the first's are the voice's own: its plain phase for one
+/// copy, `WaveVoice::phases` for more), each copy's phase step, and the sub.
+#[derive(Clone, Copy, Debug)]
+struct Stack {
+    phases: [f32; MAX_UNISON],
+    /// Each copy's phase step: the first oscillator's, the second's.
+    steps: [[f32; MAX_UNISON]; 2],
+    sub_phase: f32,
+    sub_step: f32,
+    /// The sub's level now, and how far it moves each sample to where the
+    /// slow clock aims it.
+    sub_gain: f32,
+    sub_glide: f32,
+    /// Its note has just started: the sub's level goes straight where it is
+    /// aimed.
+    fresh: bool,
+}
+
+impl Stack {
+    const STILL: Stack = Stack {
+        phases: [0.0; MAX_UNISON],
+        steps: [[0.0; MAX_UNISON]; 2],
+        sub_phase: 0.0,
+        sub_step: 0.0,
+        sub_gain: 0.0,
+        sub_glide: 0.0,
+        fresh: true,
+    };
+
+    /// A note starts on a silent voice (the `index`th): the second's copies
+    /// apart from each other as the first's are, the sub in line with where
+    /// the first oscillator starts, as a divider's under it would be.
+    fn start(&mut self, index: usize, config: &Config) {
+        let from = (index as f32 * PHASE_SPREAD).fract();
+        self.phases = std::array::from_fn(|copy| {
+            (index as f32 * PHASE_SPREAD + copy as f32 * UNISON_SPREAD).fract()
+        });
+        self.sub_phase = from * config.stacks.sub_ratio;
+        self.sub_gain = 0.0;
+        self.sub_glide = 0.0;
+    }
+
+    /// Worked out on the slow clock, after its voice's `control`: each
+    /// copy's phase step (with the matrix's detune), the sub's step and
+    /// level, and how rich a level of the wavetable each oscillator reads.
+    /// `moved`: what the matrix adds to each target, while it moves the
+    /// voice.
+    fn aim(&mut self, voice: &mut Voice, config: &Config, moved: Option<&[f32; TARGETS]>) {
+        let stacks = &config.stacks;
+        let still = [0.0; TARGETS];
+        let moved = moved.unwrap_or(&still);
+        let detune = moved[TO_DETUNE];
+        for (which, unison) in [&stacks.first, &stacks.second].into_iter().enumerate() {
+            let base = voice.steps[which];
+            let steps = &mut self.steps[which][..unison.count];
+            if detune != 0.0 && unison.count > 1 {
+                let cents = (unison.detune + detune).clamp(0.0, DETUNE_MOST);
+                for (step, spread) in steps.iter_mut().zip(&unison.spreads) {
+                    *step = base * (cents * spread / 1_200.0).exp2();
+                }
+            } else {
+                for (step, ratio) in steps.iter_mut().zip(&unison.ratios) {
+                    *step = base * ratio;
+                }
+            }
+        }
+        // The sub follows the note: the first's own pitch taken back out.
+        self.sub_step = voice.steps[0] / first_ratio(config, moved) * stacks.sub_ratio;
+        let aim = if stacks.sub_on {
+            (stacks.sub + moved[TO_SUB]).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        if self.fresh {
+            self.sub_gain = aim;
+            self.sub_glide = 0.0;
+        } else if aim == 0.0 && self.sub_gain.abs() < SILENCE {
+            self.sub_gain = 0.0;
+            self.sub_glide = 0.0;
+        } else {
+            self.sub_glide = (aim - self.sub_gain) / CONTROL_INTERVAL as f32;
+        }
+        self.fresh = false;
+        if config.wave.on {
+            let highest = |steps: &[f32]| steps.iter().fold(0.0_f32, |most, step| most.max(*step));
+            voice.wave.levels = [
+                level_for(highest(&self.steps[0][..stacks.first.count])),
+                level_for(highest(&self.steps[1][..stacks.second.count])),
+            ];
+        }
+    }
+
+    /// One sample of the sub, which then moves its level on.
+    #[inline(always)]
+    fn ring_sub(&mut self, square: bool) -> f32 {
+        self.sub_phase = wrap(self.sub_phase + self.sub_step);
+        let value = if square {
+            oscillator(SQUARE, self.sub_phase, self.sub_step)
+        } else {
+            (self.sub_phase * TAU).sin()
+        };
+        let out = value * self.sub_gain;
+        self.sub_gain += self.sub_glide;
+        out
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Voice {
     active: bool,
@@ -960,7 +1318,7 @@ impl Voice {
             return;
         }
         let step = self.sounding_hz() * slow.pitch / sample_rate;
-        self.steps = [step, step * config.ratio];
+        self.steps = [step * config.ratio1, step * config.ratio];
         let tine_step = step * config.tine_ratio;
         self.tine_step = if tine_step < TINE_LIMIT {
             tine_step
@@ -995,7 +1353,7 @@ impl Voice {
             };
         }
         if config.wave.on {
-            self.aim_wave(&config.wave, slow.wave);
+            self.aim_wave(&config.wave, slow.wave, &config.stacks);
         }
     }
 
@@ -1026,7 +1384,7 @@ impl Voice {
         };
         let step = self.sounding_hz() * pitch / sample_rate;
         let ratio = config.ratio * (moved[TO_OSC2] / 12.0).exp2();
-        self.steps = [step, step * ratio];
+        self.steps = [step * first_ratio(config, &moved), step * ratio];
         let tine_step = step * config.tine_ratio;
         self.tine_step = if tine_step < TINE_LIMIT {
             tine_step
@@ -1070,7 +1428,7 @@ impl Voice {
             };
         }
         if config.wave.on {
-            self.aim_wave(&config.wave, slow.wave + moved[TO_WAVE]);
+            self.aim_wave(&config.wave, slow.wave + moved[TO_WAVE], &config.stacks);
         }
         // The level: LFO 1's tremolo of this voice, and the matrix's.
         let tremolo = if motion.lfo1_voices {
@@ -1090,14 +1448,21 @@ impl Voice {
 
     /// The slow part of the wavetable: where the position is going over
     /// the next few samples (`lfo`: what its LFO, and since iteration 16's
-    /// package B the matrix, add to it), and how rich a level each
-    /// oscillator can read at the pitch it plays.
-    fn aim_wave(&mut self, config: &WaveConfig, lfo: f32) {
+    /// package B the matrix, add to it; `more`: since package C its key
+    /// tracking and its snap), and how rich a level each oscillator can read
+    /// at the pitch it plays.
+    fn aim_wave(&mut self, config: &WaveConfig, lfo: f32, more: &StackConfig) {
         let wave = &mut self.wave;
-        let aim =
-            (config.position + config.env * wave.env.level + config.vel * (self.touch - 1.0) + lfo)
-                .clamp(0.0, 1.0);
+        let mut aim =
+            config.position + config.env * wave.env.level + config.vel * (self.touch - 1.0) + lfo;
+        if more.key != 0.0 {
+            // The key's way (iteration 16, package C): as the matrix's key
+            // source, 0 at middle C.
+            aim += more.key * key_of(self.pitch);
+        }
+        let aim = aim.clamp(0.0, 1.0);
         wave.aim = aim;
+        let fresh = wave.fresh;
         if wave.fresh {
             wave.fresh = false;
             wave.position = aim;
@@ -1109,6 +1474,27 @@ impl Voice {
             level_for(self.steps[0] * config.highest),
             level_for(self.steps[1]),
         ];
+        if let Some(snap) = more.snap {
+            self.snap_wave(snap, fresh);
+        }
+    }
+
+    /// The position aimed at the nearest frame instead (package C), and
+    /// taken there from the frame before in a millisecond: at once to the
+    /// ear, and no edge sharp enough to click. Kept out of the way of
+    /// `aim_wave`, which every wavetable voice goes through.
+    #[cold]
+    #[inline(never)]
+    fn snap_wave(&mut self, (frames, most): (usize, f32), fresh: bool) {
+        let wave = &mut self.wave;
+        let aim = snapped(wave.aim, frames).1;
+        wave.aim = aim;
+        if fresh {
+            wave.position = aim;
+            wave.position_step = 0.0;
+        } else {
+            wave.position_step = (aim - wave.position).clamp(-most, most) / CONTROL_INTERVAL as f32;
+        }
     }
 
     /// One sample of the voice with the classic filter (the low pass of
@@ -1319,6 +1705,145 @@ impl Voice {
         ]
     }
 
+    /// One sample of a voice with any of iteration 16's package C on (a
+    /// stack of either oscillator whatever its wave, the sub, the second's
+    /// own table, the snapped position; `stack`, its part of it), left and
+    /// right, through any filter and the drive, as `tick_wave_shaped`.
+    fn tick_rich(
+        &mut self,
+        stack: &mut Stack,
+        config: &Config,
+        tables: [&Table; 2],
+        noise: f32,
+        gains: Gains,
+        drives: &mut [Drive; 2],
+    ) -> [f32; 2] {
+        let inputs = self.rich_sources(stack, config, tables, noise);
+        let stereo = config.stacks.stereo;
+        if stereo != self.wave.stereo {
+            // The right side starts from where the left one is.
+            self.wave.stereo = stereo;
+            self.wave.filter = self.filter;
+            drives[1] = drives[0];
+        }
+        let [left_drive, right_drive] = drives;
+        let left = Self::side(
+            &mut self.filter,
+            left_drive,
+            &self.tuning,
+            inputs[0],
+            config,
+            gains,
+        );
+        let right = if stereo {
+            Self::side(
+                &mut self.wave.filter,
+                right_drive,
+                &self.tuning,
+                inputs[1],
+                config,
+                gains,
+            )
+        } else {
+            left
+        };
+        let amp = self.envelopes(config);
+        let out = [left * amp * self.gain, right * amp * self.gain];
+        self.gain += self.gain_step;
+        out
+    }
+
+    /// One sample of what goes into the rich way's filters, left and right:
+    /// the second oscillator's copies (and their middle, which bends the
+    /// first: FM), the first's copies, the sub, the noise and the tine. One
+    /// copy of a plain wave moves on the voice's own phase, as the classic
+    /// way does, so that a sub turned up under a held note does not click.
+    #[inline(always)]
+    fn rich_sources(
+        &mut self,
+        stack: &mut Stack,
+        config: &Config,
+        tables: [&Table; 2],
+        noise: f32,
+    ) -> [f32; 2] {
+        let wave = &config.wave;
+        let stacks = &config.stacks;
+        let position = self.wave.position;
+        if wave.on {
+            self.wave.position += self.wave.position_step;
+        }
+
+        let mut second = [0.0; 2];
+        let mut bend = 0.0;
+        if stacks.second_heard {
+            let unison = &stacks.second;
+            let count = unison.count;
+            let steps = &stack.steps[1][..count];
+            let pans = &unison.pans[..count];
+            let phases: &mut [f32] = if count == 1 {
+                &mut self.phases[1..]
+            } else {
+                &mut stack.phases[..count]
+            };
+            let (sides, sum) = if !wave.reads[1] {
+                plain_stack(config.shapes[1], phases, steps, pans, 0.0)
+            } else if self.wave.levels[1] < LEVELS {
+                let reading = tables[1].reading(self.wave.levels[1], position);
+                stack_of(|phase, _| reading.at(phase), phases, steps, pans, 0.0)
+            } else {
+                ([0.0; 2], 0.0)
+            };
+            second = [sides[0] * unison.gain, sides[1] * unison.gain];
+            bend = sum * unison.gain;
+        }
+
+        // The first oscillator's phase is pushed around by the second, as
+        // in `source`.
+        let fade = 1.0 - config.fm_env + config.fm_env * self.fm_level;
+        let brightness = 1.0 - config.vel_tone + config.vel_tone * self.touch;
+        let push = bend * config.fm * fade * brightness / TAU;
+        let unison = &stacks.first;
+        let count = unison.count;
+        let steps = &stack.steps[0][..count];
+        let pans = &unison.pans[..count];
+        let (first, _) = if !wave.reads[0] {
+            let phases: &mut [f32] = if count == 1 {
+                &mut self.phases[..1]
+            } else {
+                &mut self.wave.phases[..count]
+            };
+            plain_stack(config.shapes[0], phases, steps, pans, push)
+        } else if self.wave.levels[0] < LEVELS {
+            let reading = tables[0].reading(self.wave.levels[0], position);
+            stack_of(
+                |phase, _| reading.at(phase),
+                &mut self.wave.phases[..count],
+                steps,
+                pans,
+                push,
+            )
+        } else {
+            ([0.0; 2], 0.0)
+        };
+        self.fm_level *= config.fm_decay;
+        if self.fm_level < SILENCE {
+            self.fm_level = 0.0;
+        }
+
+        let mut shared = noise * config.noise;
+        if stack.sub_gain != 0.0 || stack.sub_glide != 0.0 {
+            shared += stack.ring_sub(stacks.sub_square);
+        }
+        if config.tine > 0.0 && self.tine_level > 0.0 && self.tine_step > 0.0 {
+            shared += self.ring_tine(config, brightness);
+        }
+        let gain = unison.gain * config.levels[0];
+        [
+            first[0] * gain + second[0] * config.levels[1] + shared,
+            first[1] * gain + second[1] * config.levels[1] + shared,
+        ]
+    }
+
     /// One side of a voice through its drive and its filter.
     fn side(
         filter: &mut Memory,
@@ -1394,11 +1919,14 @@ pub struct Synth {
     /// What moves each voice by itself (iteration 16, package B), beside the
     /// voices for the same reason.
     motions: [VoiceMotion; VOICES],
+    /// Each voice's stacks and sub (package C), beside them too.
+    stacks: [Stack; VOICES],
 }
 
 impl Synth {
     pub fn new(sample_rate: f32, params: &[f32], samples_per_step: f64, seed: u32) -> Self {
-        let config = Config::new(params, sample_rate, samples_per_step);
+        let bank = crate::wavetable::bank();
+        let config = Config::new(params, sample_rate, samples_per_step, bank);
         let slow_rate = sample_rate / CONTROL_INTERVAL as f32;
         Self {
             sample_rate,
@@ -1438,7 +1966,7 @@ impl Synth {
             cutoff_glide: 1.0 - (-1.0 / (CUTOFF_GLIDE_SECONDS * slow_rate)).exp(),
             tremolo_glide: 1.0 - (-1.0 / (TREMOLO_GLIDE_SECONDS * sample_rate)).exp(),
             level: 0.0,
-            bank: crate::wavetable::bank(),
+            bank,
             wave_lfo: WaveLfo {
                 phase: 0.0,
                 held: 0.0,
@@ -1454,6 +1982,7 @@ impl Synth {
             drive_glide: 1.0 - (-1.0 / (DRIVE_GLIDE_SECONDS * sample_rate)).exp(),
             drives: [[Drive::default(); 2]; VOICES],
             motions: [VoiceMotion::STILL; VOICES],
+            stacks: [Stack::STILL; VOICES],
         }
     }
 
@@ -1461,7 +1990,25 @@ impl Synth {
     pub fn configure(&mut self, params: &[f32], samples_per_step: f64) {
         let was_driven = self.config.drive.on;
         let was_levelled = self.config.motion.levels;
-        self.config = Config::new(params, self.sample_rate, samples_per_step);
+        let was_stacked = self.config.stacks.on;
+        self.config = Config::new(params, self.sample_rate, samples_per_step, self.bank);
+        if self.config.stacks.on && !was_stacked {
+            // The rich way from now on: the voices sounding take their
+            // stacks' steps at once, the sub coming in from nothing.
+            let config = self.config;
+            for ((voice, stack), mine) in self
+                .voices
+                .iter_mut()
+                .zip(&mut self.stacks)
+                .zip(&self.motions)
+            {
+                if voice.active {
+                    stack.fresh = false;
+                    stack.sub_gain = 0.0;
+                    stack.aim(voice, &config, config.motion.on.then_some(&mine.moved));
+                }
+            }
+        }
         if self.config.drive.on && !was_driven {
             // Turned on from nothing: it starts where the knob is.
             self.drive_gains = Gains {
@@ -1508,6 +2055,10 @@ impl Synth {
                 VOICE_PLACES[index],
                 &mut self.motions[index],
             );
+            if config.stacks.on {
+                let moved = config.motion.on.then_some(&self.motions[index].moved);
+                self.stacks[index].aim(voice, &config, moved);
+            }
             return;
         }
         let index = self.pick_voice(pitch);
@@ -1537,6 +2088,7 @@ impl Synth {
                 }),
                 ..WaveVoice::silent()
             };
+            self.stacks[index].start(index, &config);
         }
         voice.active = true;
         voice.held = true;
@@ -1567,6 +2119,11 @@ impl Synth {
             VOICE_PLACES[index],
             mine,
         );
+        let stack = &mut self.stacks[index];
+        stack.fresh = true;
+        if config.stacks.on {
+            stack.aim(voice, &config, config.motion.on.then_some(&mine.moved));
+        }
     }
 
     /// The voice a new note takes: the one already playing that pitch, else a
@@ -1760,7 +2317,18 @@ impl Synth {
         let gains = self.drive_gains;
         let config = &self.config;
         let mut sum = [0.0_f32; 2];
-        if config.wave.on && config.classic {
+        if config.stacks.on {
+            // Iteration 16, package C: the rich way, out of line.
+            sum = Self::tick_rich_voices(
+                &mut self.voices,
+                &mut self.drives,
+                &mut self.stacks,
+                config,
+                self.bank,
+                noise,
+                gains,
+            );
+        } else if config.wave.on && config.classic {
             let table = self.bank.table(config.wave.table);
             for voice in &mut self.voices {
                 if voice.active {
@@ -1804,6 +2372,32 @@ impl Synth {
             out[side] = (sum[side] - *rumble) * self.tremolo;
         }
         self.add_chorus(out)
+    }
+
+    /// One sample of every voice the rich way (iteration 16, package C),
+    /// placed.
+    fn tick_rich_voices(
+        voices: &mut [Voice; VOICES],
+        drives: &mut [[Drive; 2]; VOICES],
+        stacks: &mut [Stack; VOICES],
+        config: &Config,
+        bank: &Bank,
+        noise: f32,
+        gains: Gains,
+    ) -> [f32; 2] {
+        let tables = [
+            bank.table(config.wave.table),
+            bank.table(config.stacks.second_table),
+        ];
+        let mut sum = [0.0_f32; 2];
+        for ((voice, drives), stack) in voices.iter_mut().zip(drives).zip(stacks) {
+            if voice.active {
+                let sample = voice.tick_rich(stack, config, tables, noise, gains, drives);
+                sum[0] += sample[0] * voice.pan[0];
+                sum[1] += sample[1] * voice.pan[1];
+            }
+        }
+        sum
     }
 
     /// Mixes in two copies of the track from a few milliseconds ago, one for
@@ -1935,11 +2529,12 @@ impl Synth {
 
         let mut level = 0.0_f32;
         let mut newest = None;
-        for ((voice, place), mine) in self
+        for (((voice, place), mine), stack) in self
             .voices
             .iter_mut()
             .zip(VOICE_PLACES)
             .zip(self.motions.iter_mut())
+            .zip(self.stacks.iter_mut())
         {
             if !voice.active {
                 continue;
@@ -1966,6 +2561,9 @@ impl Synth {
                 );
             }
             voice.control(&config, &self.slow, self.sample_rate, place, mine);
+            if config.stacks.on {
+                stack.aim(voice, &config, config.motion.on.then_some(&mine.moved));
+            }
             level = level.max(voice.level());
             if newest.is_none_or(|(started, _)| voice.started > started) {
                 newest = Some((voice.started, voice.wave.aim));
@@ -1973,8 +2571,14 @@ impl Synth {
         }
         self.level = level;
         if config.wave.on {
-            self.shown = newest.map_or(
-                (config.wave.position + self.slow.wave).clamp(0.0, 1.0),
+            self.shown = newest.map_or_else(
+                || {
+                    let at = (config.wave.position + self.slow.wave).clamp(0.0, 1.0);
+                    config
+                        .stacks
+                        .snap
+                        .map_or(at, |(frames, _)| snapped(at, frames).1)
+                },
                 |(_, aim)| aim,
             );
         }

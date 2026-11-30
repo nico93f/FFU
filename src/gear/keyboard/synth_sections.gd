@@ -25,21 +25,52 @@ extends RefCounted
 ## (the first, with its trigger, phase, delay and fade; the second; the
 ## wavetable's) share another; the filter has its accent; MODULATION is the
 ## matrix (`ShapeRoutes`): its sources as jacks, its four routes.
+##
+## Package C (the oscillators): OSC 1 has a PITCH and a FINE of its own, and
+## its UNISON, DETUNE and WIDTH (the wavetable's, which now stack any of its
+## waves: a supersaw from a saw); OSC 2 has its own (`osc2_unison`...) and a
+## TABLE of its own; SUB is a section (LEVEL, OCTAVE, WAVE, and SINE SQUARE
+## over its picture). The three share a box by tabs, as the envelopes do.
+## The wavetable has KEY TRACK and SNAP.
 
 ## What a picture of a section shows (`SynthPictures`).
-enum Picture { NONE, WAVE, MIX, TABLE, CURVE, ENVELOPE, LFO, METER, DRIVE, ROUTES }
+enum Picture { NONE, WAVE, MIX, TABLE, CURVE, ENVELOPE, LFO, METER, DRIVE, ROUTES, SUB }
 
 ## The sections: id, title, its knobs (in order: along the rows of its
 ## grid), its picture, and the knob its picture steps when clicked (or "").
 const SECTIONS: Array[Array] = [
-	["osc1", "OSC 1", ["osc1_shape", "osc1_level"], Picture.WAVE, "osc1_shape"],
+	[
+		"osc1",
+		"OSC 1",
+		[
+			"osc1_shape",
+			"osc1_level",
+			"osc1_semi",
+			"osc1_detune",
+			"wave_unison",
+			"wave_detune",
+			"wave_width"
+		],
+		Picture.WAVE,
+		"osc1_shape"
+	],
 	[
 		"osc2",
 		"OSC 2",
-		["osc2_shape", "osc2_level", "osc2_semi", "osc2_detune"],
+		[
+			"osc2_shape",
+			"osc2_level",
+			"osc2_semi",
+			"osc2_detune",
+			"osc2_unison",
+			"osc2_unison_detune",
+			"osc2_unison_width",
+			"osc2_table"
+		],
 		Picture.WAVE,
 		"osc2_shape"
 	],
+	["sub", "SUB", ["sub_level", "sub_octave", "sub_shape"], Picture.SUB, "sub_shape"],
 	[
 		"colour",
 		"FM, TINE, NOISE",
@@ -53,12 +84,11 @@ const SECTIONS: Array[Array] = [
 		[
 			"wave_table",
 			"wave_position",
-			"wave_unison",
-			"wave_detune",
-			"wave_width",
 			"wave_vel",
 			"wave_env",
-			"wave_lfo"
+			"wave_lfo",
+			"wave_key",
+			"wave_snap"
 		],
 		Picture.TABLE,
 		"wave_table",
@@ -188,11 +218,15 @@ const SECTIONS: Array[Array] = [
 ## Sections that share one box on the SHAPE page, one shown at a time by the
 ## tabs along its top (the first shown to begin with), by the box's id.
 const TABS: Dictionary[String, Array] = {
+	"oscs": ["osc1", "osc2", "sub"],
 	"envelopes": ["amp", "filter_env", "env2", "wave_env"],
 	"lfos": ["lfo", "lfo2", "wave_lfo"],
 }
 ## What each section's tab says.
 const TAB_WORDS: Dictionary[String, String] = {
+	"osc1": "OSC 1",
+	"osc2": "OSC 2",
+	"sub": "SUB",
 	"amp": "AMP",
 	"filter_env": "FILTER",
 	"env2": "ENV 2",
@@ -210,7 +244,9 @@ const PANEL_PAGES: Array[Array] = [
 	["filter_env"],
 	["amp"],
 	["drive"],
-	["osc1", "osc2"],
+	["osc1"],
+	["osc2"],
+	["sub"],
 	["colour"],
 	["wave"],
 	["wave_env"],
@@ -235,6 +271,7 @@ const CHOOSERS: Dictionary[String, Array] = {
 	"drive": ["drive_shape", 3],
 	"lfo": ["lfo_trigger", 2],
 	"lfo2": ["lfo2_trigger", 2],
+	"sub": ["sub_shape", 2],
 }
 ## The matrix (iteration 16, package B): its sources as the engine names
 ## them (`mod1_source`'s choices, "off" first), each one's word on its jack
@@ -259,7 +296,17 @@ const SOURCE_BOTH_WAYS: Array[bool] = [false, true, true, false, false, false, t
 ## the SHAPE page a route to it is drawn to and made by dropping a jack on
 ## (a knob, or a picture where it has none).
 const TARGET_WORDS: Array[String] = [
-	"PITCH", "OSC 2 PITCH", "CUTOFF", "RESONANCE", "LEVEL", "PAN", "WAVE POS", "LFO 1 DEPTH"
+	"PITCH",
+	"OSC 2 PITCH",
+	"CUTOFF",
+	"RESONANCE",
+	"LEVEL",
+	"PAN",
+	"WAVE POS",
+	"LFO 1 DEPTH",
+	"OSC 1 PITCH",
+	"SUB LEVEL",
+	"UNI DETUNE",
 ]
 const TARGET_SPOTS: Array[String] = [
 	"pic:osc1",
@@ -270,6 +317,9 @@ const TARGET_SPOTS: Array[String] = [
 	"param:spread",
 	"param:wave_position",
 	"pic:lfo",
+	"param:osc1_semi",
+	"param:sub_level",
+	"param:wave_detune",
 ]
 ## Other spots a jack may be dropped on, and the target each stands for.
 const MORE_DROPS: Dictionary[String, int] = {
@@ -280,6 +330,9 @@ const MORE_DROPS: Dictionary[String, int] = {
 	"param:lfo_filter": 7,
 	"param:lfo_amp": 7,
 	"param:lfo_pan": 7,
+	"param:osc1_detune": 8,
+	"param:osc2_unison_detune": 10,
+	"pic:sub": 9,
 }
 ## The vowel filter's value of `filter_type`, and the vowels its cutoff's
 ## knob goes through, evenly along its travel (`voice_filter.rs`).
@@ -290,6 +343,7 @@ const MIX_TITLE: String = "MIX"
 const TINTS: Dictionary[String, Color] = {
 	"osc1": Color(0.4, 0.85, 1.0),
 	"osc2": Color(0.5, 0.72, 1.0),
+	"sub": Color(0.42, 0.62, 1.0),
 	"colour": Color(0.78, 0.62, 1.0),
 	"wave": Color(0.35, 1.0, 0.85),
 	"filter": Color(1.0, 0.62, 0.3),
@@ -309,10 +363,19 @@ const TINTS: Dictionary[String, Color] = {
 const LABELS: Dictionary[String, String] = {
 	"osc1_shape": "WAVE",
 	"osc1_level": "LEVEL",
+	"osc1_semi": "PITCH",
+	"osc1_detune": "FINE",
 	"osc2_shape": "WAVE",
 	"osc2_level": "LEVEL",
 	"osc2_semi": "PITCH",
-	"osc2_detune": "DETUNE",
+	"osc2_detune": "FINE",
+	"osc2_unison": "UNISON",
+	"osc2_unison_detune": "DETUNE",
+	"osc2_unison_width": "WIDTH",
+	"osc2_table": "TABLE",
+	"sub_level": "LEVEL",
+	"sub_octave": "OCTAVE",
+	"sub_shape": "WAVE",
 	"fm": "FM",
 	"fm_env": "FM FADES",
 	"fm_decay": "FM DECAY",
@@ -329,6 +392,8 @@ const LABELS: Dictionary[String, String] = {
 	"wave_vel": "VELOCITY",
 	"wave_env": "ENVELOPE",
 	"wave_lfo": "LFO",
+	"wave_key": "KEY TRACK",
+	"wave_snap": "SNAP",
 	"cutoff": "CUTOFF",
 	"resonance": "RESONANCE",
 	"filter_env": "ENVELOPE",
@@ -462,6 +527,8 @@ static func amount_words(music: SongPlayer, target: int, amount: float) -> Strin
 			return "%+.1f ST" % reach
 		"oct":
 			return "%+.1f OCT" % reach
+		"ct":
+			return "%+d CT" % roundi(reach)
 	return "%+d%%" % roundi(reach * 100.0)
 
 

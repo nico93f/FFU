@@ -289,6 +289,21 @@ func _explained(param: String, words: String) -> String:
 		"lfo2_delay": "   HOW LONG AFTER THE NOTE IT WAITS",
 		"lfo_fade": "   HOW LONG IT THEN TAKES TO COME IN",
 		"lfo2_fade": "   HOW LONG IT THEN TAKES TO COME IN",
+		"osc1_semi": "   OSC 1 ALONE, IN SEMITONES FROM THE NOTE",
+		"osc1_detune": "   OSC 1 ALONE, IN CENTS",
+		"osc2_detune": "   IN CENTS",
+		"wave_unison": "   COPIES OF THE WAVE, DETUNED APART: A SUPERSAW FROM A SAW",
+		"osc2_unison": "   COPIES OF THE WAVE, DETUNED APART",
+		"wave_detune": "   HOW FAR APART THE COPIES ARE",
+		"osc2_unison_detune": "   HOW FAR APART THE COPIES ARE",
+		"wave_width": "   HOW WIDE THE COPIES SPREAD, LEFT TO RIGHT",
+		"osc2_unison_width": "   HOW WIDE THE COPIES SPREAD, LEFT TO RIGHT",
+		"osc2_table": "   ON WAVETABLE: SAME IS THE TABLE OF THE WAVETABLE BOX",
+		"sub_level": "   A WAVE UNDER THE NOTE, WITHOUT SPENDING OSC 2",
+		"sub_octave": "   ONE OR TWO OCTAVES UNDER THE NOTE",
+		"sub_shape": "   A SINE, OR A SQUARE FOR MORE GROWL",
+		"wave_key": "   HIGHER NOTES READ FURTHER IN, OR BACK BELOW 0",
+		"wave_snap": "   ON: IT JUMPS FROM FRAME TO FRAME, NO BLENDS BETWEEN",
 	}
 	return words + more.get(param, "")
 

@@ -550,7 +550,21 @@ pub const WAVETABLES: &[&str] = &[
     "basic", "pulse", "sync", "bend", "reso", "fold", "fm", "growl", "vowels", "organ", "chip",
     "crush", "comb", "drift",
 ];
-/// The most voices the wavetable's unison stacks on one note.
+/// The stepped values of [`SynthParam::Osc2Table`] (iteration 16, package
+/// C): the table the second oscillator reads when its wave is the
+/// wavetable, "same" (the track's, `wave_table`) or one of [`WAVETABLES`].
+pub const OSC2_TABLES: &[&str] = &[
+    "same", "basic", "pulse", "sync", "bend", "reso", "fold", "fm", "growl", "vowels", "organ",
+    "chip", "crush", "comb", "drift",
+];
+/// The stepped values of [`SynthParam::SubOctave`] and
+/// [`SynthParam::SubShape`]: how far under the note the sub oscillator
+/// sounds, and its wave.
+pub const SUB_OCTAVES: &[&str] = &["1 down", "2 down"];
+pub const SUB_SHAPES: &[&str] = &["sine", "square"];
+/// The most copies a unison stacks on one note: the first oscillator's
+/// (`wave_unison`, any wave since iteration 16's package C) and the
+/// second's (`osc2_unison`).
 pub const MAX_UNISON: usize = 8;
 /// The stepped values of [`SynthParam::LfoShape`] (and of the wavetable's
 /// LFO and the second LFO): the random one holds a value a cycle, the smooth
@@ -600,6 +614,12 @@ pub const MOD_SOURCES: &[&str] = &[
 /// (by its share: 1 doubles it, -1 silences it), its place left to right,
 /// the wavetable's position, and how far LFO 1 moves what it moves (its four
 /// TO knobs; by its share, like the level).
+///
+/// Iteration 16, package C added three at the end (so a song file's numbers
+/// keep their meaning): the first oscillator's pitch alone (24 semitones),
+/// the sub oscillator's level (added to its knob, the whole of it at 1), and
+/// how far apart the copies of both unisons are (added to their DETUNE
+/// knobs, 50 cents at 1).
 pub const MOD_TARGETS: &[&str] = &[
     "pitch",
     "osc 2 pitch",
@@ -609,9 +629,12 @@ pub const MOD_TARGETS: &[&str] = &[
     "pan",
     "wave position",
     "lfo 1 depth",
+    "osc 1 pitch",
+    "sub level",
+    "unison detune",
 ];
-pub const MOD_SPANS: [f32; 8] = [24.0, 24.0, 8.0, 1.0, 1.0, 1.0, 1.0, 1.0];
-pub const MOD_UNITS: [&str; 8] = ["st", "st", "oct", "", "", "", "", ""];
+pub const MOD_SPANS: [f32; 11] = [24.0, 24.0, 8.0, 1.0, 1.0, 1.0, 1.0, 1.0, 24.0, 1.0, 50.0];
+pub const MOD_UNITS: [&str; 11] = ["st", "st", "oct", "", "", "", "", "", "st", "", "ct"];
 /// What a synth track reports of the newest voice's modulation, in order
 /// (`Synth::motion`, `get_state()["motion"]`): where each LFO is in its
 /// cycle (0 to 1, its start phase in it) and how far its delay and fade let
@@ -631,8 +654,11 @@ pub const MOTION_VALUES: &[&str] = &[
     "pan",
     "wave_position",
     "lfo1_depth",
+    "osc1_pitch",
+    "sub_level",
+    "unison_detune",
 ];
-pub const MOTION_COUNT: usize = 13;
+pub const MOTION_COUNT: usize = 16;
 /// The stepped values of [`SynthParam::FilterType`]: the low pass every
 /// synth track always had, a high pass, a band pass, a notch, and a formant
 /// filter that makes the voice say a vowel (see `voice_filter.rs`).
@@ -670,11 +696,34 @@ track_params! {
     pub enum SynthParam {
         Osc1Shape => ParamSpec::choice("osc1_shape", "Osc 1", "osc", OSC_SHAPES, 2),
         Osc1Level => ParamSpec::lin("osc1_level", "Osc 1 lvl", "osc", (0.0, 1.0, 1.0), ""),
+        // The first oscillator's own pitch relative to the note, as the
+        // second has (iteration 16, package C): in semitones, and finely in
+        // cents. The sub and the tine stay with the note.
+        Osc1Semi => ParamSpec::steps("osc1_semi", "Osc 1 semi", "osc", (-24.0, 48.0, 0.0), "st"),
+        Osc1Detune => ParamSpec::lin("osc1_detune", "Osc 1 fine", "osc", (-50.0, 50.0, 0.0), "ct"),
         Osc2Shape => ParamSpec::choice("osc2_shape", "Osc 2", "osc", OSC_SHAPES, 0),
         Osc2Level => ParamSpec::lin("osc2_level", "Osc 2 lvl", "osc", (0.0, 1.0, 0.0), ""),
         // The second oscillator's pitch relative to the note.
         Osc2Semi => ParamSpec::steps("osc2_semi", "Osc 2 semi", "osc", (-24.0, 48.0, 0.0), "st"),
         Osc2Detune => ParamSpec::lin("osc2_detune", "Detune", "osc", (-50.0, 50.0, 0.0), "ct"),
+        // Copies of the second oscillator stacked on each note, whatever its
+        // wave, detuned apart and spread across the stereo field, as the
+        // first's (`wave_unison`, `wave_detune`, `wave_width`). Iteration
+        // 16, package C.
+        Osc2Unison => ParamSpec::steps("osc2_unison", "Osc 2 uni", "osc", (1.0, 8.0, 1.0), ""),
+        Osc2UnisonDetune => ParamSpec::lin("osc2_unison_detune", "Uni detune", "osc", (0.0, 100.0, 20.0), "ct"),
+        Osc2UnisonWidth => ParamSpec::lin("osc2_unison_width", "Uni width", "osc", (0.0, 1.0, 0.6), ""),
+        // The table the second oscillator reads when its wave is the
+        // wavetable: the track's (`wave_table`), or one of its own, at the
+        // same position.
+        Osc2Table => ParamSpec::choice("osc2_table", "Osc 2 table", "osc", OSC2_TABLES, 0),
+        // A sub oscillator under every note: a sine or a square an octave or
+        // two down, at this level (0 is none), into the filter with the two
+        // oscillators. It follows the note, not the first oscillator's own
+        // pitch, and is never stacked.
+        SubLevel => ParamSpec::lin("sub_level", "Sub", "osc", (0.0, 1.0, 0.0), ""),
+        SubOctave => ParamSpec::choice("sub_octave", "Sub oct", "osc", SUB_OCTAVES, 0),
+        SubShape => ParamSpec::choice("sub_shape", "Sub wave", "osc", SUB_SHAPES, 0),
         // How strongly the second oscillator bends the phase of the first.
         Fm => ParamSpec::lin("fm", "FM", "osc", (0.0, 12.0, 0.0), ""),
         // How much of that fades after each note starts: 0 none, 1 all of it.
@@ -710,8 +759,18 @@ track_params! {
         // How far the position's own LFO moves it: from where it is up by
         // this much (down, below zero) and back, every cycle.
         WaveLfo => ParamSpec::lin("wave_lfo", "LFO>Pos", "wave", (-1.0, 1.0, 0.0), ""),
+        // Iteration 16, package C: how far the position follows the key,
+        // added to it as the matrix's key source would be (0 at middle C, all
+        // of this four octaves up: below zero a higher note reads further
+        // back, so a bright table does not turn shrill up the keyboard); and
+        // whether the position snaps to the nearest of the table's frames
+        // (a chip's duty jumping from one pulse width to the next, never a
+        // blend of two).
+        WaveKey => ParamSpec::lin("wave_key", "Key>Pos", "wave", (-1.0, 1.0, 0.0), ""),
+        WaveSnap => ParamSpec::choice("wave_snap", "Snap", "wave", ON_OFF, 0),
         // Copies of the first oscillator stacked on each note, detuned
-        // apart: 1 is a single one. Only where `osc1_shape` is "wavetable".
+        // apart: 1 is a single one. Its wave the wavetable (as since N3) or,
+        // since iteration 16's package C, any wave: a supersaw from a saw.
         WaveUnison => ParamSpec::steps("wave_unison", "Unison", "wave", (1.0, 8.0, 1.0), ""),
         // How far the outermost copies are from the note, either way.
         WaveDetune => ParamSpec::lin("wave_detune", "Detune", "wave", (0.0, 100.0, 20.0), "ct"),
@@ -1509,6 +1568,12 @@ mod tests {
             assert_eq!(GlobalParam::from_name(param.spec().name), Some(param));
         }
         assert_eq!(LFO_SYNC_STEPS.len(), LFO_SYNCS.len() - 1);
+        // The second oscillator's tables are "same" and then the tables.
+        assert_eq!(OSC2_TABLES[0], "same");
+        assert_eq!(&OSC2_TABLES[1..], WAVETABLES);
+        // The targets of iteration 16's package C came after the first eight.
+        assert_eq!(MOD_TARGETS[7], "lfo 1 depth");
+        assert_eq!(MOTION_VALUES[5 + 8], "osc1_pitch");
     }
 
     #[test]
