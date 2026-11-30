@@ -106,7 +106,10 @@ func _process(_delta: float) -> void:
 	var state: int = _state()
 	if state != _seen:
 		_seen = state
-		sketch()
+		# In a folder, a piece drawn from the others is drawn by the level's
+		# scene, in the level's space (`LevelScene._look_again`).
+		if not (built_by_others() and get_parent() is LevelGroup):
+			sketch()
 
 
 func _get_configuration_warnings() -> PackedStringArray:
@@ -185,9 +188,10 @@ func fold_scale() -> void:
 ## Put it on its level's grid (`LevelScene.snap`, `snap_turn`): its place
 ## across and along (how high it is is its own), and how it is turned about
 ## the vertical (a piece is never tipped over). The editor's side: a piece
-## moved by hand lands here.
+## moved by hand lands here. In a folder (`LevelGroup`, iteration 18's
+## package E2) the grid is the folder's, and nothing more is done.
 func keep_on_the_grid() -> void:
-	var scene: LevelScene = get_parent() as LevelScene
+	var scene: LevelScene = LevelGroup.scene_of(self)
 	if scene == null:
 		return
 	var at: Vector3 = position
@@ -202,7 +206,16 @@ func keep_on_the_grid() -> void:
 	var upright: Basis = Level.turned(turn) * Basis.from_scale(scale)
 	if not upright.is_equal_approx(basis):
 		basis = upright
-	_keep_put(scene)
+	if get_parent() == scene:
+		_keep_put(scene)
+
+
+## Put it at `frame` as it is, off the grid (the level's scene places a piece
+## of a folder in the level's space while it works the level out).
+func move_to(frame: Transform3D) -> void:
+	_snapping = true
+	transform = frame
+	_snapping = false
 
 
 ## Whether it stands on a floor: the editor then puts it on the floor under

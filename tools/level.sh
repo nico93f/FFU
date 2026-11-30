@@ -27,7 +27,9 @@
 #                                          in the editor does anyway
 #   tools/level.sh scene LEVEL.json SCENE.tscn [GRID]
 #                                          any level's data as a scene (never
-#                                          over one that is there)
+#                                          over one that is there), its
+#                                          folders made again from each
+#                                          piece's "group"
 #   tools/level.sh tidy LEVEL.json         write a level's file again the
 #                                          kit's way (every field, a piece a
 #                                          line)
@@ -40,7 +42,9 @@
 #                                          what the level drew there, how many
 #                                          pieces a click selects, and any
 #                                          error (what an agent can check of
-#                                          the editor's side)
+#                                          the editor's side; with
+#                                          LEVEL_KIT_OPEN_STUDIO=1 a club's
+#                                          "Open this studio" is pressed)
 #
 # To walk a level: `tools/play.sh --level=NAME` (a person), or in the editor
 # with its scene open, F6. An agent looks with
@@ -58,7 +62,7 @@ GAME="levels"
 STUDIOS="studios"
 
 usage() {
-	sed -n '2,50p' "$0"
+	sed -n '2,54p' "$0"
 }
 
 # Run the level tool's scene headless with the options given; its `level:`

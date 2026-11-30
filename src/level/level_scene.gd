@@ -19,11 +19,21 @@ extends Node3D
 ##
 ## Run the scene itself (F6, "Run Current Scene") and the game starts in the
 ## level as it is drawn, saved or not: that is how to walk it.
+##
+## Since iteration 18's package E2 pieces may be in folders (`LevelGroup`,
+## one level of them, under the top node): moved and turned as one, written
+## flat (each piece where the world has it, `group` naming its folder) and
+## made again from that (`_lay_out`). While the level is worked out, each
+## piece of a folder stands in the level's space (`_flatten`), so that every
+## kind reads its place as it always has.
 
 const MAIN: String = "res://src/main.tscn"
 ## With this in the environment, a scene open in the editor says what it
 ## drew (`tools/level.sh editor-check`).
 const REPORT: String = "LEVEL_KIT_REPORT"
+## With this too, its studio piece's button "Open this studio" is pressed
+## (package E2: `tools/level.sh editor-check` on a club's scene).
+const PRESS_OPEN: String = "LEVEL_KIT_OPEN_STUDIO"
 ## When it says how many of its pieces a click in the 3D view can select
 ## (frames after it is opened: the editor gives what is drawn its gizmos a
 ## frame or two late).
@@ -91,6 +101,8 @@ func _process(delta: float) -> void:
 	_frames += 1
 	if _frames == REPORT_CLICKS_AT and Engine.is_editor_hint() and OS.has_environment(REPORT):
 		_report_clicks()
+		if OS.has_environment(PRESS_OPEN):
+			_press_open()
 	if _frames % LOOKS_EVERY == 0:
 		var state: int = _state()
 		if state != _seen:
@@ -111,13 +123,56 @@ func _get_configuration_warnings() -> PackedStringArray:
 	return problems
 
 
-## The level's pieces: its children that are pieces, in their order.
+## The level's pieces: its children that are pieces and the pieces in its
+## folders, in their order.
 func pieces() -> Array[LevelPiece]:
 	var found: Array[LevelPiece] = []
-	for child: Node in get_children():
-		if child is LevelPiece:
-			found.append(child)
+	_gather(self, found)
 	return found
+
+
+## The level's folders (package E2), a folder in a folder too.
+func folders() -> Array[LevelGroup]:
+	var found: Array[LevelGroup] = []
+	var under: Array[Node] = [self]
+	while not under.is_empty():
+		for child: Node in under.pop_front().get_children():
+			if child is LevelGroup:
+				found.append(child)
+				under.append(child)
+	return found
+
+
+## The piece of the level called `called` (the first, if a folder has
+## another of the name), or null.
+func piece_named(called: String) -> LevelPiece:
+	for piece: LevelPiece in pieces():
+		if String(piece.name) == called:
+			return piece
+	return null
+
+
+## Where a piece (or a folder) is in the level's space: its own place, in
+## the folders it is in.
+func frame_of(node: Node3D) -> Transform3D:
+	var frame: Transform3D = node.transform
+	var above: Node = node.get_parent()
+	while above is LevelGroup:
+		frame = (above as LevelGroup).transform * frame
+		above = above.get_parent()
+	return frame
+
+
+## A piece as the level's data: where the level has it, and the folder it
+## is in (package E2: `group`, after its fields). A piece under the top node
+## is written exactly as before folders.
+func data_of(piece: LevelPiece) -> Dictionary:
+	var folder: LevelGroup = LevelGroup.folder_of(piece)
+	if folder == null:
+		return LevelKinds.data_of(piece)
+	var data: Dictionary = LevelKinds.data_at(piece, frame_of(piece))
+	data[LevelGroup.FIELD] = String(folder.name)
+	return data
 
 
 ## The level as it is drawn.
@@ -128,22 +183,17 @@ func to_level() -> Level:
 	level.extra = extra.duplicate(true)
 	for piece: LevelPiece in pieces():
 		piece.fold_scale()
-		level.pieces.append(LevelKinds.data_of(piece))
+		level.pieces.append(data_of(piece))
 	return level
 
 
 ## Draw a level: its pieces instead of whatever is here.
 func from_level(level: Level) -> void:
-	for piece: LevelPiece in pieces():
-		remove_child(piece)
-		piece.queue_free()
+	_put_away(false)
 	level_name = level.name
 	guests = level.guests
 	extra = level.extra.duplicate(true)
-	for piece: LevelPiece in LevelKinds.pieces_of(level):
-		piece.sketching = sketching
-		add_child(piece)
-		piece.owner = self
+	_lay_out(level)
 	_seen = 0
 
 
@@ -157,13 +207,29 @@ static func for_level(
 		root = LevelScene.new()
 	root.name = called
 	root.snap = grid
-	for piece: LevelPiece in LevelKinds.pieces_of(level):
-		root.add_child(piece)
-		piece.owner = root
+	root._lay_out(level)
 	root.level_name = level.name
 	root.guests = level.guests
 	root.extra = level.extra.duplicate(true)
 	return root
+
+
+## A level's scene written to `where` for Godot's editor (never over one that
+## is there), `root` freed. Returns what went wrong, or "".
+static func write_scene(root: LevelScene, where: String) -> String:
+	if FileAccess.file_exists(where):
+		root.free()
+		return "%s is there already: it is not written over" % where
+	var packed: PackedScene = PackedScene.new()
+	var result: int = packed.pack(root)
+	root.free()
+	if result != OK:
+		return "could not pack the scene (%d)" % result
+	DirAccess.make_dir_recursive_absolute(where.get_base_dir())
+	result = ResourceSaver.save(packed, where)
+	if result != OK:
+		return "could not write %s (%d)" % [where, result]
+	return ""
 
 
 ## Where the level's data is written: beside the scene, with its name.
@@ -221,17 +287,146 @@ func _said_more() -> String:
 	return ""
 
 
-## A number that changes when anything of the level does.
+## A number that changes when anything of the level does (a folder moved
+## too: its pieces' places in the level do).
 func _state() -> int:
 	var all: Array = [level_name, guests, show_guests, show_way]
 	for piece: LevelPiece in pieces():
-		all.append(LevelKinds.data_of(piece))
+		all.append(data_of(piece))
 	return hash(all)
+
+
+## The level's pieces under it, from its data: each in the folder its data
+## names (`group`), the folder made where its first piece comes, at the
+## middle of its pieces on the grid, unturned; the others under the top
+## node, as before folders. A folder is never called as a piece under the
+## top node is (it is called "NAME folder" then).
+func _lay_out(level: Level) -> void:
+	var made: Array[LevelPiece] = LevelKinds.pieces_of(level)
+	var groups: PackedStringArray = PackedStringArray()
+	var at_the_top: Dictionary[String, bool] = {}
+	var middles: Dictionary[String, AABB] = {}
+	for piece: LevelPiece in made:
+		var group: Variant = piece.extra.get(LevelGroup.FIELD, "")
+		var called: String = str(group) if group is String else ""
+		if not called.is_empty():
+			piece.extra.erase(LevelGroup.FIELD)
+			var around: AABB = middles.get(called, AABB(piece.position, Vector3.ZERO))
+			middles[called] = around.expand(piece.position)
+		else:
+			at_the_top[String(piece.name)] = true
+		groups.append(called)
+	var folders_made: Dictionary[String, LevelGroup] = {}
+	var grid: float = snap if snap > 0.0 else 0.5
+	for index: int in made.size():
+		var piece: LevelPiece = made[index]
+		piece.sketching = sketching
+		var called: String = groups[index]
+		if called.is_empty():
+			add_child(piece)
+			piece.owner = self
+			continue
+		if not folders_made.has(called):
+			var folder: LevelGroup = LevelGroup.new()
+			folder.name = called if not at_the_top.has(called) else "%s folder" % called
+			var middle: Vector3 = middles[called].get_center()
+			folder.position = Vector3(snappedf(middle.x, grid), 0.0, snappedf(middle.z, grid))
+			add_child(folder, true)
+			folder.owner = self
+			folders_made[called] = folder
+		var into: LevelGroup = folders_made[called]
+		piece.transform = into.transform.affine_inverse() * piece.transform
+		into.add_child(piece)
+		piece.owner = self
+
+
+## Its pieces and folders taken away: at once (`later`: at the frame's end,
+## while the game it walks is made).
+func _put_away(later: bool) -> void:
+	for child: Node in get_children():
+		if child is LevelPiece or child is LevelGroup:
+			if later:
+				child.queue_free()
+			else:
+				remove_child(child)
+				child.queue_free()
+
+
+static func _gather(under: Node, found: Array[LevelPiece]) -> void:
+	for child: Node in under.get_children():
+		if child is LevelPiece:
+			found.append(child)
+		elif child is LevelGroup:
+			_gather(child, found)
+
+
+## Each piece of a folder put where the level has it (its folders' place
+## and turn taken in), as every kind reads its own place while the level is
+## worked out; what it stood at in its folder kept, to put it back.
+func _flatten(all: Array[LevelPiece]) -> Dictionary[LevelPiece, Array]:
+	var held: Dictionary[LevelPiece, Array] = {}
+	for piece: LevelPiece in all:
+		if piece.get_parent() is LevelGroup:
+			var frame: Transform3D = frame_of(piece)
+			held[piece] = [piece.transform, frame]
+			piece.move_to(frame)
+	return held
+
+
+## Each piece of a folder put back in it: where it stood, or (put on a floor
+## meanwhile) where it was put, in its folder's space.
+func _put_back(held: Dictionary[LevelPiece, Array]) -> void:
+	for piece: LevelPiece in held:
+		var was: Array = held[piece]
+		if piece.transform == was[1]:
+			piece.move_to(was[0])
+		else:
+			var folder: Node3D = piece.get_parent()
+			piece.move_to(frame_of(folder).affine_inverse() * piece.transform)
+
+
+## What folders leave unsaid: two pieces of one name (in two folders, which
+## Godot allows), and a node that holds pieces but is no folder.
+func _say_of_folders(all: Array[LevelPiece]) -> void:
+	var named: Dictionary[String, bool] = {}
+	for piece: LevelPiece in all:
+		var called: String = String(piece.name)
+		if named.has(called):
+			var what: String = (
+				"another piece is called %s too (in a folder): a level knows its pieces by name;"
+				+ " rename one"
+			)
+			problems.append("%s: %s" % [called, what % called])
+			var said: PackedStringArray = piece.problems.duplicate()
+			said.append(what % called)
+			piece.problems = said
+		named[called] = true
+	var under: Array[Node] = [self]
+	under.append_array(folders())
+	for holder: Node in under:
+		for child: Node in holder.get_children():
+			if child is LevelPiece or child is LevelGroup:
+				continue
+			for inside: Node in child.get_children():
+				if inside is LevelPiece:
+					problems.append(
+						(
+							(
+								"%s holds pieces but is no folder: they are not part of the level"
+								+ " (right-click it, Change Type, LevelGroup)"
+							)
+							% child.name
+						)
+					)
+					break
+	for folder: LevelGroup in folders():
+		folder.update_configuration_warnings()
 
 
 func _look_again() -> void:
 	_changed_for = -1.0
 	var all: Array[LevelPiece] = pieces()
+	var held: Dictionary[LevelPiece, Array] = _flatten(all)
 	facts = LevelFacts.from(all, level_name, guests, false, _is_studio())
 	# What stands on a floor is put on the floor under it, and the facts are
 	# worked out again with it there.
@@ -248,11 +443,15 @@ func _look_again() -> void:
 			if inside is LevelPiece:
 				problems.append("%s: %s" % [inside.name, LevelPiece.INSIDE_ANOTHER])
 				(inside as LevelPiece).update_configuration_warnings()
+			elif inside is LevelGroup:
+				problems.append("%s: %s" % [inside.name, LevelGroup.IN_A_PIECE])
+	_say_of_folders(all)
 	for piece: LevelPiece in all:
 		piece.facts = facts
 		if piece.built_by_others():
 			piece.sketch()
 	_draw_helpers()
+	_put_back(held)
 	_seen = _state()
 	update_configuration_warnings()
 	if Engine.is_editor_hint() and OS.has_environment(REPORT):
@@ -316,6 +515,19 @@ func _report_clicks() -> void:
 			]
 		)
 	)
+
+
+## Press the studio piece's button "Open this studio", as the user would in
+## the inspector, and say what it opened (`tools/level.sh editor-check` with
+## `PRESS_OPEN`: the studio's scene says what it drew when the editor has
+## opened it).
+func _press_open() -> void:
+	for piece: LevelPiece in pieces():
+		var studio: StudioPiece = piece as StudioPiece
+		if studio != null:
+			print("level: in the editor, Open this studio opens %s" % studio.open_studio())
+			return
+	print("level: in the editor, no studio piece to press Open this studio on")
 
 
 ## A piece that stands on a floor is put on the floor under it. Returns
@@ -449,8 +661,7 @@ func _draw_way() -> void:
 ## itself does (F6 in the editor).
 func walk() -> void:
 	var level: Level = to_level()
-	for piece: LevelPiece in pieces():
-		piece.queue_free()
+	_put_away(true)
 	var scene: PackedScene = load(MAIN)
 	var game: Node = scene.instantiate()
 	game.set(&"level", level)

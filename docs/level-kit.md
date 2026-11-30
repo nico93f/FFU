@@ -39,7 +39,7 @@ Your levels are in `my_levels/`. They are yours: no agent edits them, and no too
 
 7. **Size a piece.** With a piece selected, the Inspector shows what it holds under its kind's name: a platform has `Size`, `Rail`, `Neon`, `Colour`. Type numbers there (metres). You can also press **R** and drag with the scale tool: when you save, the kit turns the scale into the piece's size. (After a save, Ctrl+Z does not take back a scale made before it: type the size back instead.)
 
-8. **Add a piece.** In the FileSystem panel open `levels/kit`: the shelf, a scene for each kind. First click the hall's bare floor so that nothing is selected (then the new piece goes straight under the level's top node; with a piece selected Godot puts it beside that one, or inside it if you hold Shift), then drag one (say `platform.tscn`) into the 3D view and drop it where you want it. In the Scene panel it must sit directly under the top node (the level itself): if it landed inside another piece (a yellow warning says so), drag it onto the top node. Give it a name of its own: select it, press **F2**.
+8. **Add a piece.** In the FileSystem panel open `levels/kit`: the shelf, a scene for each kind. First click the hall's bare floor so that nothing is selected (then the new piece goes straight under the level's top node; with a piece selected Godot puts it beside that one, or inside it if you hold Shift), then drag one (say `platform.tscn`) into the 3D view and drop it where you want it. In the Scene panel it must sit directly under the top node (the level itself), or in a folder ("Folders", below): if it landed inside another piece (a yellow warning says so), drag it onto the top node. Give it a name of its own: select it, press **F2**.
    - **Ctrl+D** makes a copy of the selected piece, in the same place (so you see nothing new in the 3D view), selected, with a 2 after its name: drag it away with the move tool. **Delete** removes the selected piece; **Ctrl+Z** undoes.
 
 9. **Read the helpers.** The level draws what the pieces cannot say alone:
@@ -52,6 +52,18 @@ Your levels are in `my_levels/`. They are yours: no agent edits them, and no too
 10. **Save.** **Ctrl+S**. The scene is saved and its data file written beside it; the Output panel (bottom) says `level: ... written` and lists any warnings.
 
 11. **Walk it.** With your scene open, press **F6** (Run Current Scene, the clapperboard button at the top right). The game starts in your level as it is drawn, saved or not. **F8** stops it. From a terminal the same level is `tools/play.sh --level=my_club`, and it is in the launcher's menu (`tools/launch.py`, the line "Level"). In a game that is already running, the god mode panel goes there too: Tab, the WORLD page, "Level", then LOAD (the saved level; the party's song plays on).
+
+### Folders: what belongs together moves together
+
+A stage is a platform, its ramps, its instruments, its two lit sides and the equalizer behind it: put them in a **folder**, and moving or turning the folder moves and turns all of them as one. In the Scene panel select them (Shift-click or Ctrl-click their names), right-click one of them, **Reparent to New Node**, type `LevelGroup`, Create; then rename the new node (F2) to say what it holds ("stage"). Select the folder and move it (W) or turn it (E): everything in it goes along, and keeps to the grid. A row of synthesizers in a studio, a corner of sofas, a bar with its stools: the same. Drag a piece onto the folder's name to put it in, or onto the level's top node to take it out.
+
+- The level's file has no folders: each piece is written where it stands in the world, with `"group": "stage"` after its other fields. `tools/level.sh scene` makes the folders again from that (each at the middle of its pieces). A level with no folders is written exactly as before.
+- The pieces of a folder are written together, where the folder is in the Scene panel. In a studio SYNTH 1, 2... are numbered in that order: move a folder up or down in the Scene panel and the synthesizers in it may be numbered again.
+- One level of folders: a folder put inside another is saved as part of the outer one. A folder only moves and turns (the scale tool does nothing to it); an empty folder is not in the file.
+- A plain node (Node3D) is not a folder: pieces put in one are not part of the level, and the top node's warning says so (right-click the node, **Change Type**, `LevelGroup`).
+- Two pieces in two folders may end up with the same name (Godot allows it there): the level warns, rename one.
+
+**The stage moved without its gear** (your first `my_club`: the platform ended up 12 m forward of its instruments, sides and ramp): select the platform and drag it back where the gear is (or the other way round), then put the platform, its ramps, the gear, the sides and the equalizer in a folder as above. From then on, move the folder.
 
 ## The pieces
 
@@ -116,11 +128,11 @@ The studio is a level of its own: a file you draw in the editor the same way, wi
 
 3. **Read the stand-ins.** Each instrument is a box the size of the real one, in the colour of what it plays, its name over it (SYNTH 2, keys; LUG, INTO SYNTH 1; DRUM MACHINE). A green square on the floor is where its player stands, with an arrow the way they look. Each easy machine's cable is drawn on the floor in the colour of the instrument it goes into, with its length.
 
-4. **Move things.** As in a club (W to move, E to turn), but on a grid of **5 cm**, so you can place furniture finely. To move several pieces together, hold **Shift** and click their names in the Scene panel, then drag.
+4. **Move things.** As in a club (W to move, E to turn), but on a grid of **5 cm**, so you can place furniture finely. To move several pieces together, hold **Shift** and click their names in the Scene panel, then drag; to keep them together, put them in a folder ("Folders", above: a row of synthesizers, a sofa with its table and the master).
 
 5. **Add things.** The studio's shelf is `levels/kit/studio/`: `synth.tscn`, `drum_machine.tscn`, `lug.tscn`, `chord_bar.tscn`, `crank.tscn`, `pot.tscn`, `mouth_choir.tscn`, `studio_laptop.tscn`, `master.tscn`, `party_fader.tscn`, `sofa.tscn`, `table.tscn`, `plant.tscn`, `floor_lamp.tscn`, `monitor.tscn`, `rug.tscn`, `library.tscn`, `book_stand.tscn`, `crate.tscn`, and for the room itself `window.tscn`, `ceiling_lamp.tscn`, `cloth_panel.tscn`, `bed.tscn`, `desk.tscn` ("The room is yours", below). Tip: right-click the folder, **Add to Favorites**, and it stays at the top of the FileSystem panel. Drag one in as in a club; give it a name of its own (F2).
 
-6. **Connect a cable.** Select an easy machine; in the Inspector set **Into** to the name of the synthesizer it should write into (its name in the Scene panel, say `synth 3`; for the Bop Pot, a drum machine). The cable's way appears on the floor, round whatever stands in it. Leave Into empty and it goes into the nearest free jack that takes it.
+6. **Connect a cable.** Select an easy machine; in the Inspector open **Into** and pick the synthesizer it should write into, by its name in the Scene panel (`synth 3`; for the Bop Pot the list has the drum machines). The cable's way appears on the floor, round whatever stands in it. `auto` (or Into left empty) goes into the nearest free jack that takes it. The list is made when you select the machine: rename a synthesizer and select the machine again. A name that is no longer there (you renamed the synthesizer) stays in Into and is warned; you can still type a name (the pencil beside the list).
 
 7. **Choose what a synthesizer plays.** A synthesizer's **Track** is `auto` (the next free of bass, keys, lead, keys 3, bass 3, lead 3) or one of those. SYNTH 1, 2... is the order they come in the Scene panel; its **Label** puts your own word on its body in place of SYNTH N (BASS, PADS). A drum machine's **Drum Set** is `auto` (the first set, then the third), or one of them.
 
@@ -128,7 +140,9 @@ The studio is a level of its own: a file you draw in the editor the same way, wi
 
 8. **Save and walk it.** Ctrl+S writes the data; **F6** walks it: the game in the starter's hall with your studio on its wall, you just inside its door, looking in.
 
-9. **Put it in your club.** Open your club's scene, select the studio piece and set **Room** to `my_studio`. The club's scene draws your studio in place (read only: a click on it selects the studio piece); it is drawn again when you save the studio. F6 there, or `tools/play.sh --level=my_club`, and the club opens onto your studio.
+9. **Put it in your club.** Open your club's scene, select the studio piece and pick `my_studio` in **Room** (a list of every studio: the game's `studio`, `bedroom`, `loft`, then yours; a file's path can still be typed). The club's scene draws your studio in place (read only: a click on it selects the studio piece); it is drawn again when you save the studio. F6 there, or `tools/play.sh --level=my_club`, and the club opens onto your studio.
+
+   **Open this studio**, the button under Room, opens the studio's scene in a tab of its own (made first from its file if it has none). On one of the game's own studios the button says **Make my own copy of this studio and open it**: it copies it into `my_levels/studios/` as `my_studio` (`my_bedroom`, `my_loft`; `my_studio_2` if that is taken), sets Room to the copy (Ctrl+Z takes that back) and opens the copy. The game's own are never drawn over.
 
 **Green and red: can you get there, is there room.** From the door a thin green line runs along the floor to where each player stands, the way you would walk there, round whatever is in the way. A **green square** means you can get to that instrument from the door; a **red square** means you cannot, and says why over it: BOXED IN BEHIND THE SOFA, WHERE ITS PLAYER STANDS IS IN THE BED, PAST THE LEFT WALL, NO ROOM TO STAND (something is too close), or NOBODY GETS IN BY THE DOOR (something stands in the doorway). A master is reached when you can get to its sofa. The **air each instrument needs** is drawn as faint boxes: behind a synthesizer the screen its piano roll rises into, over the drum machine's slot the room for a cartridge and your hand, and over each instrument the column its close view's camera looks down through. One turns **red**, with what is in it written over it (THE LEFT WALL IN ITS PIANO ROLL), when a wall, the ceiling or another piece is there; a red box shows through the wall it is in. In the game a wall or the ceiling in the way steps aside while you sit there, so over the camera only another piece counts; a piano roll in a wall still turns red, because that wall vanishes whenever you open the roll. Both are warned like any problem, and `tools/level.sh check my_studio` says the same in the terminal. They are worked out again only when you move a piece.
 
@@ -186,6 +200,7 @@ The kit was built and tested without anybody seeing Godot's editor window (an ag
 - **The dots or the green line do not follow a change:** they come a third of a second after you stop; if they still do not, save (Ctrl+S), which works them out again.
 - **Your club's studio piece says NO STUDIO CALLED ...:** its `Room` names a studio file there is not (`tools/level.sh list` lists them); the game opens onto its own studio meanwhile.
 - **A cable is drawn red, or straight through something:** there is no way along the floor round what stands between the machine and its instrument; move something, or point `Into` at another instrument.
+- **The stage moved without its gear, or pieces went missing from the file after you made a folder:** "Folders", above (the folder must be a `LevelGroup`, not a plain node).
 - **A player's square is red but you can see a way:** the walk keeps the player's body (64 cm wide) off everything; a gap narrower than that is shut. Widen it, and tell the agent where if it still says no.
 - **You broke your level:** nothing in `my_levels/` is touched by anything but you; `git` has every version you committed, and `tools/level.sh scene my_levels/x.json my_levels/x_again.tscn` makes a fresh scene from the data of the last save.
 

@@ -208,6 +208,59 @@ func test_silly_studio_arrangements_do_not_hang_the_helpers() -> void:
 	club.queue_free()
 
 
+## Folders (iteration 18's package E2), however silly, in a club and in a
+## studio: the helpers come back, and no piece is lost from the level's file
+## but those put where a level has none (in a folder inside a piece, in a
+## node that is no folder), which the level says. Each is written and made
+## again from its file the same (but the one dragged kilometres off, past
+## where a place is held to a tenth of a millimetre).
+func test_silly_folders_do_not_hang_the_helpers_nor_lose_a_piece() -> void:
+	# Each: what it does, in words, whether it comes back the same text, and
+	# what the level says of it.
+	var silly: Array[Array] = [
+		[_folder_of_everything, "a folder of every piece", true, ""],
+		[_empty_folder, "an empty folder", true, ""],
+		[_out_of_its_folder, "a piece moved out of its turned folder", true, ""],
+		[_folder_named_like_a_piece, "folders named like pieces", true, ""],
+		[_folder_in_a_folder, "a folder in a folder", true, ""],
+		[_one_name_in_two_folders, "one name in two folders", true, "another piece is called"],
+		[_folder_dragged_off, "a folder dragged off, turned and squashed", false, ""],
+		[_folder_in_a_piece, "a folder inside a piece", true, "not part of the level"],
+		[_pieces_in_a_plain_node, "pieces in a node that is no folder", true, "no folder"],
+	]
+	for level: Level in [Level.open(STARTER), Level.studio_named(Level.STUDIO)]:
+		var root: LevelScene = _drawing_studio(level) if level.is_studio() else _drawing(level)
+		var count: int = root.pieces().size()
+		for arrangement: Array in silly:
+			root.from_level(level)
+			var taken: int = (arrangement[0] as Callable).call(root)
+			var what: String = "%s, %s" % [level.name, arrangement[1]]
+			var started: int = Time.get_ticks_msec()
+			root.refresh()
+			var took: int = Time.get_ticks_msec() - started
+			check(took < LONGEST, "%s: the helpers are back (%d ms)" % [what, took])
+			var saved: Level = root.to_level()
+			eq(saved.pieces.size(), count - taken, "%s: every piece written" % what)
+			if not str(arrangement[3]).is_empty():
+				check(_says(root.problems, arrangement[3]), "%s: said" % what)
+			var again: LevelScene = LevelScene.for_level(saved, "again")
+			eq(again.pieces().size(), saved.pieces.size(), "%s: made again" % what)
+			if arrangement[2]:
+				eq(again.to_level().to_text(), saved.to_text(), "%s: the same" % what)
+			again.free()
+		root.queue_free()
+	# A file whose folder is called as a piece under the top node: the folder
+	# gives way, the piece keeps its name.
+	var clash: Level = Level.open(STARTER)
+	var called: String = clash.pieces[0][Level.NAME]
+	clash.pieces[1][LevelGroup.FIELD] = called
+	var drawn: LevelScene = LevelScene.for_level(clash, "clash")
+	eq(drawn.pieces().size(), clash.pieces.size(), "a folder called as a piece loses nothing")
+	eq(String(drawn.pieces()[0].name), called, "the piece keeps its name")
+	eq(String(drawn.folders()[0].name), "%s folder" % called, "the folder gives way")
+	drawn.free()
+
+
 func test_a_click_on_any_part_of_a_studio_s_piece_selects_it() -> void:
 	var root: StudioScene = _drawing_studio(Level.studio_named(Level.STUDIO))
 	for piece: LevelPiece in root.pieces():
@@ -484,6 +537,109 @@ func _in_the_doorway(root: LevelScene) -> void:
 	table.sketching = true
 	root.add_child(table)
 	table.owner = root
+
+
+## A folder (package E2) under `under` (the level's top node if none).
+func _folder(root: LevelScene, called: String, under: Node = null) -> LevelGroup:
+	var folder: LevelGroup = LevelGroup.new()
+	folder.name = called
+	(root if under == null else under).add_child(folder)
+	folder.owner = root
+	return folder
+
+
+## A piece put in a folder, where it stands, as the Scene panel does.
+func _into(holder: Node3D, piece: LevelPiece, root: LevelScene) -> void:
+	piece.reparent(holder)
+	piece.owner = root
+
+
+# The silly folders: each returns how many pieces it put where a level has
+# none.
+
+
+func _folder_of_everything(root: LevelScene) -> int:
+	var folder: LevelGroup = _folder(root, "everything")
+	for piece: LevelPiece in root.pieces():
+		_into(folder, piece, root)
+	folder.position = Vector3(3.0, 0.0, -2.0)
+	return 0
+
+
+func _empty_folder(root: LevelScene) -> int:
+	_folder(root, "nothing")
+	return 0
+
+
+func _out_of_its_folder(root: LevelScene) -> int:
+	var all: Array[LevelPiece] = root.pieces()
+	var folder: LevelGroup = _folder(root, "some")
+	for piece: LevelPiece in all.slice(0, 4):
+		_into(folder, piece, root)
+	folder.rotation.y = 0.5
+	all[1].reparent(root)
+	all[1].owner = root
+	return 0
+
+
+func _folder_named_like_a_piece(root: LevelScene) -> int:
+	var all: Array[LevelPiece] = root.pieces()
+	var folder: LevelGroup = _folder(root, "x")
+	_into(folder, all[1], root)
+	folder.name = all[1].name
+	# Called as a piece under the top node: Godot gives it another name.
+	var other: LevelGroup = _folder(root, "y")
+	_into(other, all[3], root)
+	other.name = all[0].name
+	return 0
+
+
+func _folder_in_a_folder(root: LevelScene) -> int:
+	var all: Array[LevelPiece] = root.pieces()
+	var outer: LevelGroup = _folder(root, "outer")
+	var inner: LevelGroup = _folder(root, "inner", outer)
+	_into(inner, all[2], root)
+	_into(outer, all[3], root)
+	inner.position = Vector3(1.0, 0.0, 1.0)
+	outer.rotation.y = PI / 2.0
+	return 0
+
+
+func _one_name_in_two_folders(root: LevelScene) -> int:
+	var all: Array[LevelPiece] = root.pieces()
+	_into(_folder(root, "a"), all[1], root)
+	_into(_folder(root, "b"), all[2], root)
+	all[2].name = all[1].name
+	return 0
+
+
+func _folder_dragged_off(root: LevelScene) -> int:
+	var folder: LevelGroup = _folder(root, "off")
+	for piece: LevelPiece in root.pieces().slice(0, 6):
+		_into(folder, piece, root)
+	folder.position = Vector3(4000.0, 0.0, -3000.0)
+	folder.rotation.y = 0.37
+	folder.scale = Vector3(0.01, 1.0, 0.01)
+	return 0
+
+
+func _folder_in_a_piece(root: LevelScene) -> int:
+	var all: Array[LevelPiece] = root.pieces()
+	var folder: LevelGroup = _folder(root, "lost", all[0])
+	_into(folder, all[1], root)
+	_into(folder, all[2], root)
+	return 2
+
+
+func _pieces_in_a_plain_node(root: LevelScene) -> int:
+	var all: Array[LevelPiece] = root.pieces()
+	var plain: Node3D = Node3D.new()
+	plain.name = "plain"
+	root.add_child(plain)
+	plain.owner = root
+	_into(plain, all[1], root)
+	_into(plain, all[2], root)
+	return 2
 
 
 func _take_away(root: LevelScene, called: String) -> void:

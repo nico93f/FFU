@@ -20,15 +20,145 @@ extends LevelPiece
 ## The hall leaves its front a hole in the wall; this piece frames that
 ## front in warm light on the hall's side, so that it is found across the
 ## crowd. A level has one.
+##
+## Since package E2, in the Inspector `Room` is a list of the studios there
+## are (`Level.studio_names`; a name or a file's path typed before stays,
+## and is warned if there is no such studio), and a button opens the
+## studio's scene in the editor (`open_studio`).
 
 const KIND: StringName = &"studio"
+## The words on its button, and on it for one of the game's own studios.
+const OPEN: String = "Open this studio"
+const COPY: String = "Make my own copy of this studio and open it"
+## How many copies of one of the game's studios the button makes at most
+## (`my_studio`, `my_studio_2`...).
+const MOST_COPIES: int = 99
 
 ## The studios' facts read so far, by file: [when the file was written,
 ## its facts] (the editor asks a third of a second after every change).
 static var _read: Dictionary[String, Array] = {}
 
 ## The studio it opens onto: a studio file's name (`studio`, the game's).
-@export var room: String = Level.STUDIO
+@export var room: String = Level.STUDIO:
+	set(value):
+		room = value
+		# The button's words follow it.
+		notify_property_list_changed()
+## Open the studio it opens onto in Godot's editor (its scene; made first
+## from its file if there is none; for one of the game's own, a copy of your
+## own, which Room then names).
+@export_tool_button(OPEN, "Load") var open_button: Callable = open_studio
+
+
+## In the Inspector: Room a list of the studios there are; the button's
+## words say what it will do.
+func _validate_property(property: Dictionary) -> void:
+	if property["name"] == "room":
+		property["hint"] = PROPERTY_HINT_ENUM_SUGGESTION
+		var names: PackedStringArray = PackedStringArray()
+		for called: String in Level.studio_names():
+			if not called.contains(","):
+				names.append(called)
+		property["hint_string"] = ",".join(names)
+	elif property["name"] == "open_button":
+		var words: String = COPY if Level.is_the_games(Level.studio_file(room)) else OPEN
+		property["hint_string"] = "%s,Load" % words
+
+
+## What its button does: opens the scene of the studio it opens onto in
+## Godot's editor. A studio of your own with only its file gets its scene
+## made beside it first, as `tools/level.sh new-studio` makes one; one of the
+## game's own (`levels/studios/`) is never drawn over: a copy of it is made
+## in your own studios (`own`, or `my_levels/`; `LEVEL_OWN_DIR` points it
+## elsewhere, as for the tools) as `my_NAME`, Room is set to it, and that
+## copy is opened. Returns the scene's path ("" if there is none: said why).
+func open_studio(own: String = "") -> String:
+	var file: String = Level.studio_file(room)
+	if file.is_empty():
+		print("level: there is no studio called %s: choose one in Room" % room)
+		return ""
+	if Level.is_the_games(file):
+		var copy: String = StudioPiece.copy_of(file, StudioPiece._own(own))
+		if copy.is_empty():
+			print("level: no copy of %s could be made" % file)
+			return ""
+		var in_own: bool = copy.get_base_dir() == Level.OWN_DIR.path_join(Level.STUDIOS)
+		_set_room(copy.get_file().get_basename() if in_own else copy)
+		file = copy
+	var scene: String = file.get_basename() + ".tscn"
+	if not FileAccess.file_exists(scene):
+		var level: Level = Level.open(file)
+		if level == null:
+			print("level: %s is not a studio's file" % file)
+			return ""
+		var wrong: String = LevelScene.write_scene(
+			StudioScene.for_studio(level, scene.get_file().get_basename()), scene
+		)
+		if not wrong.is_empty():
+			print("level: %s" % wrong)
+			return ""
+		print("level: %s is the scene of %s" % [scene, file])
+	var editor: Object = StudioPiece._editor()
+	if editor != null:
+		var files: Object = editor.call(&"get_resource_filesystem")
+		files.call(&"scan")
+		# After the inspector's press is over: the scene open changes.
+		editor.call_deferred(&"open_scene_from_path", scene)
+	return scene
+
+
+## A copy of one of the game's studios (its file) in the folder of your own
+## studios under `own`, called `my_NAME` (`my_NAME_2`... if that is taken).
+## Returns the copy's file, or "".
+static func copy_of(file: String, own: String) -> String:
+	var where: String = own.path_join(Level.STUDIOS)
+	var base: String = "my_" + file.get_file().get_basename()
+	for index: int in range(1, MOST_COPIES + 1):
+		var called: String = base if index == 1 else "%s_%d" % [base, index]
+		var copy: String = where.path_join(called + ".json")
+		if (
+			FileAccess.file_exists(copy)
+			or FileAccess.file_exists(where.path_join(called + ".tscn"))
+		):
+			continue
+		DirAccess.make_dir_recursive_absolute(where)
+		if DirAccess.copy_absolute(file, copy) != OK:
+			return ""
+		print("level: %s is your own copy of %s" % [copy, file])
+		return copy
+	return ""
+
+
+## Godot's editor, when it is what runs (null in the game).
+static func _editor() -> Object:
+	if Engine.is_editor_hint() and Engine.has_singleton(&"EditorInterface"):
+		return Engine.get_singleton(&"EditorInterface")
+	return null
+
+
+## The user's own folder of levels: `own` if given, else `LEVEL_OWN_DIR`'s
+## (the tools'), else `my_levels/`.
+static func _own(own: String) -> String:
+	if not own.is_empty():
+		return own
+	var given: String = OS.get_environment("LEVEL_OWN_DIR")
+	if given.is_empty():
+		return Level.OWN_DIR
+	return given if given.contains("://") else "res://" + given
+
+
+## Room set as the user would set it: in the editor, a step Ctrl+Z takes
+## back, the scene marked changed.
+func _set_room(value: String) -> void:
+	var editor: Object = StudioPiece._editor()
+	if editor == null:
+		room = value
+		return
+	var undo: Object = editor.call(&"get_editor_undo_redo")
+	undo.call(&"create_action", "Room: %s" % value)
+	undo.call(&"add_do_property", self, &"room", value)
+	undo.call(&"add_undo_property", self, &"room", room)
+	undo.call(&"commit_action")
 
 
 func _tell(facts: LevelFacts) -> void:

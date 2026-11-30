@@ -5,9 +5,9 @@ extends Node
 ##
 ## - `--level-scene=DATA,SCENE` (and `,GRID`): the level in the file DATA as
 ##   a scene for Godot's editor, saved as SCENE (a `LevelScene` with the
-##   level's pieces under it; a studio's file, a `StudioScene`), its grid GRID
-##   metres (0.5 if not given; a studio's 0.05). Never over a scene that is
-##   there already.
+##   level's pieces under it, each in the folder its `group` names; a studio's
+##   file, a `StudioScene`), its grid GRID metres (0.5 if not given; a
+##   studio's 0.05). Never over a scene that is there already.
 ## - `--level-data=SCENE,DATA`: the data of the level drawn in SCENE, written
 ##   to DATA: what saving the scene in the editor does.
 ## - `--level-tidy=DATA`: the level's file written again the way the kit
@@ -76,16 +76,17 @@ func _scene(cue: PackedStringArray) -> String:
 	else:
 		var grid: float = cue[2].to_float() if cue.size() > 2 else 0.5
 		root = LevelScene.for_level(level, called, grid)
-	var packed: PackedScene = PackedScene.new()
-	var result: int = packed.pack(root)
-	root.free()
-	if result != OK:
-		return "could not pack the scene (%d)" % result
-	DirAccess.make_dir_recursive_absolute(where.get_base_dir())
-	result = ResourceSaver.save(packed, where)
-	if result != OK:
-		return "could not write %s (%d)" % [where, result]
-	print("level: %s is the scene of %s (%d pieces)" % [where, data, level.pieces.size()])
+	# The pieces of a folder are put in it again (package E2: `group`).
+	var folders: int = root.folders().size()
+	var wrong: String = LevelScene.write_scene(root, where)
+	if not wrong.is_empty():
+		return wrong
+	print(
+		(
+			"level: %s is the scene of %s (%d pieces%s)"
+			% [where, data, level.pieces.size(), "" if folders == 0 else ", %d folders" % folders]
+		)
+	)
 	return ""
 
 

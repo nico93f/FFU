@@ -194,6 +194,32 @@ static func studio_file(asked: String) -> String:
 	return ""
 
 
+## The studios there are, by the names a club's studio piece gives them
+## (`room`): today's first, then the game's others, then the user's own and
+## a player's that are not called as one of those (iteration 18's package
+## E2: the Inspector's list).
+static func studio_names() -> PackedStringArray:
+	var found: PackedStringArray = PackedStringArray([STUDIO])
+	for folder: String in [GAME_DIR, OWN_DIR, PLAYER_DIR]:
+		var where: String = folder.path_join(STUDIOS)
+		if not DirAccess.dir_exists_absolute(where):
+			continue
+		var names: PackedStringArray = PackedStringArray()
+		for file: String in DirAccess.get_files_at(where):
+			var called: String = file.get_basename()
+			if file.get_extension() == "json" and not found.has(called) and not names.has(called):
+				names.append(called)
+		names.sort()
+		found.append_array(names)
+	return found
+
+
+## Whether a studio's file is one of the game's own (`levels/studios/`), not
+## to be drawn over: the user draws a copy of it (package E2).
+static func is_the_games(file_path: String) -> bool:
+	return file_path.begins_with(GAME_DIR + "/")
+
+
 ## Whether this level is a studio's: it has the room a studio stands in, or
 ## it was read from a folder of studios.
 func is_studio() -> bool:
