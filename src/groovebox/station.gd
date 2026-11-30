@@ -108,6 +108,12 @@ func pointed() -> String:
 	return panel.pointed()
 
 
+## What the faceplate's control under the pointer does, as a key of the table
+## of words (iteration 17, package D).
+func _about() -> String:
+	return panel.about()
+
+
 func enter(player: Player, rig: CameraRig) -> void:
 	player.sit(seat())
 	rig.enter_seated(view())

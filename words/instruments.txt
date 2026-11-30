@@ -1,0 +1,453 @@
+# What every control of every instrument does, in one plain line.
+# The game shows it under a control's name and value while the pointer is
+# on it (iteration 17, package D). These are placeholder words, plain on
+# purpose: rewrite any of them in your own voice.
+#
+# A line is:    name: what it does | how to work it
+# The part after " | " can be left out (a knob says how to work it by
+# itself: see [how]). Keep each part under about 70 letters. Edit, save,
+# start the game: nothing else to run.
+#
+# The heading in brackets is whose controls follow: an instrument, or a
+# kind of sound (the engine's knobs, wherever they are: the synthesizers'
+# panels and SHAPE pages, the drum machines, the master, the booth).
+# A name is a control's id; "step" stands for every step pad (step:0,
+# step:1...), "mode:2" for that one only. A heading's names not found are
+# looked for in another: a drum's in [every drum], then [every track]; the
+# synth sound's in [every track]; an instrument's in [every instrument].
+#
+# tools/test.sh --only gear_words checks it: every control has a line,
+# every line is a control that is there, none too long.
+
+
+[how]
+knob: Drag up or down, or the wheel; Shift for fine. Double click: back.
+
+
+# --- The parts every instrument has -------------------------------------
+
+[every instrument]
+wipe: Takes away every note this instrument plays. | Press twice, or 0 twice.
+all_mute: Silences this instrument's part of the song. | Click; again to undo.
+all_solo: Plays this instrument alone: every other part goes quiet. | Click; again to undo.
+write: Writes what it plays into the cartridge in its slot, to keep. | Click, type a name, Enter.
+take_back: Takes back what its last press wrote into the instrument. | Click, or Ctrl Z.
+
+
+# --- The synthesizers: SYNTH 1 to 4 in the studio, the stage's keyboards --
+
+[synthesizer]
+key: Plays this note on the synthesizer's sound. | Click, or the letter on it.
+step: Writes notes onto this step of the loop, one step at a time. | Click, play keys, Enter: done.
+bar: Shows this bar of the loop on the step pads. | Click; with LENGTH lit, the length.
+length: Then a BAR button makes the loop that many bars long. | Click, or B; then a BAR.
+track: The track this synthesizer plays, lit in its colour.
+sound: The sound before or after this one in the list. | Click, or [ and ].
+octave: Moves the keys an octave lower or higher. | Click, or Z and X.
+page: Turns the eight knobs to the page before or after. | Click, or comma and full stop.
+play: Starts the loop, or stops it. | Click, or Space.
+record: Records what you play on the keys into its loop as it goes round. | Click, or R.
+clear: Takes away every note of its loop. | Press twice, or Backspace twice.
+chord:3: Each key plays a chord built on it: three notes of the song's key. | Click, or Q.
+chord:4: Each key plays a chord of four notes, richer. | Click, or Q.
+chord:5: Each key plays a chord of five notes, the richest. | Click, or Q.
+note:0: How hard the notes you write are: louder and brighter. | Drag, the wheel, or C and V.
+note:1: How long a note written by steps lasts, in steps. | Drag up or down, or the wheel.
+note:2: How often a note written by steps plays: 100% is every time. | Drag up or down, or the wheel.
+screen: Brings up the piano roll: every note of the loop, by hand. | Click, or N.
+screen_sounds: Brings up every sound there is, heard as you point. | Click, or M.
+screen_shape: Brings up every knob of the sound, each with a picture. | Click, or I.
+tab:notes: The piano roll: every note of the loop, drawn and moved. | Click, or N.
+tab:sounds: Every sound there is, by family, heard as you point. | Click, or M.
+tab:shape: Every knob of the sound, each with a picture of what it does. | Click, or I.
+tab:keys: Puts the big screen away, back to the keys. | Click, or Esc.
+
+
+# --- The drum machines: the studio's and the stage's ---------------------
+
+[drum machine]
+step: A step of the loop for this drum: a hit there, or none. | Click: on, off. Drag: louder.
+voice: Plays this drum, and chooses it for the knobs. | Click, or A to K.
+mute: Silences this one drum. | Click, or M for the chosen one.
+solo: Plays this one drum alone. | Click, or N for the chosen one.
+play: Starts the loop, or stops it. | Click, or Space.
+record: Records the drums you play into the loop as it goes round. | Click, or R.
+clear: Takes away every hit of the chosen drum. | Press twice, or Backspace twice.
+bar: Shows this bar of the loop on the pads. | Click; with LENGTH lit, the length.
+length: Then a BAR button makes the loop that many bars long. | Click, or B; then a BAR.
+follow: The pads follow the bar that plays, or stay on the one shown. | Click, or P.
+ghost: New hits are soft: ghost notes, felt more than heard. | Click, or hold Ctrl.
+accent: New hits are hard: louder, with more snap. | Click, or hold Shift.
+roll: A drum held down repeats fast: a roll. | Click, or Q.
+fill: Ends the bar in a drum fill while held. | Hold, or hold Enter.
+mode:0: The pads show how hard each hit is: drag one to change it. | Click, or hold 1.
+mode:1: The pads show how often each hit plays: 100% is every time. | Click, or hold 2.
+mode:2: The pads show each hit's repeats: a flam, a drag, a roll. | Click, or hold 3.
+mode:3: The pads show how early or late each hit is, off the grid. | Click, or hold 4.
+knob:0: The chosen drum's sound. | Drag up or down, or the wheel.
+kit: Every drum's sound at once, from a kit that goes together. | Drag up or down, or the wheel.
+page: Turns the drum's knobs to the page before or after. | Click, or comma and full stop.
+
+
+# --- The studio's easy machines ------------------------------------------
+
+[lug]
+knob: The bass's sound, from a deep SUB to a dirty GROWL. | Drag, the wheel, or [ and ].
+groove: Writes this bass rhythm over every bar, on the song's chords. | Click, or 1 to 4.
+pad: Plays a note of the chord of the moment; with REC, writes it in. | Click, or A to K.
+play: Starts the loop, or stops it. | Click, or Space.
+record: With REC on, the pads write over the bass line as it plays. | Click, or R.
+octave: Writes the groove again an octave lower or higher. | Click, or Z and X.
+pump: Makes the bass dip under every kick, so the two pump together. | Click, or P.
+
+[chord bar]
+chord: Plays this chord of the song's key; with REC, puts it in the song. | Click, or 1 to 7.
+strum: Plays the chord's notes one after another, like a strummed guitar. | Swipe along it.
+rhythm: Writes the chords in this rhythm over its synthesizer's track. | Click, or Z X C V B.
+colour: How rich the chords are: more notes added to each. | Click, or Q and W.
+height: How high or low the chords are played. | Drag, the wheel, or A and S.
+sound: Puts this sound on its synthesizer. | Click, or [ and ].
+play: Starts the loop, or stops it. | Click, or Space.
+record: Each chord you play goes into the song's chords, a bar at a time. | Click, or R.
+
+[crank]
+crank: Turning it plays the chord of the moment, a note at a time. | Drag it round, or hold C.
+drum: The pin drum: what turning plays. On PINS, set your own notes. | Click a place for a pin.
+shape: The order the notes come in: up, down, both, bouncing, or dice. | Click, or Q and W.
+rate: How fast the notes come as it turns: from a beat to a sixteenth. | Click, or Z and X.
+range: How many octaves the notes climb over. | Click, or 1 2 3.
+sound: Puts this sound on its synthesizer. | Click, or [ and ].
+gate: How long each note is held: short and plucked, or long. | Drag up or down, or the wheel.
+swing: How late every second note comes: a shuffle. | Drag up or down, or the wheel.
+play: Starts the loop, or stops it. | Click, or Space.
+record: With REC on, what you turn is written into its synthesizer. | Click, or R.
+
+[bop pot]
+blob:0: The kick: slap it into the beat, or out. | Click; drag up or down: busier.
+blob:1: The snare and the clap: slap them in, or out. | Click; drag up or down: busier.
+blob:2: The hats and the cymbal: slap them in, or out. | Click; drag up or down: busier.
+blob:3: The percussion and the tom: slap them in, or out. | Click; drag up or down: busier.
+busy: How busy the beat is, 1 to 5: every blob, or the one held. | Drag, the wheel, or 1 to 5.
+feel: How the beat sits: straight, bouncy, or lazy and late. | Click, or Z.
+lands:0: Every change is heard at once. | Click, or B.
+lands:1: Every change waits for the next bar line. | Click, or B.
+play: Starts the loop, or stops it. | Click, or Space.
+style: The kind of beat it plays: lo-fi, house, boom bap or breaks. | Click, or X.
+kit: The next kit: every drum's sound at once. | Click, or C.
+fill: Ends the bar in a drum fill while held. | Hold, or hold Enter.
+
+
+# --- The studio's laptop (its chords page; ARRANGE says what it does
+# --- along its own foot) --------------------------------------------------
+
+[studio laptop]
+bar: Chooses the bar the next chord goes into. | Click.
+chord: Puts this chord of the song's key into the bar, then moves on. | Click, or 1 to 7.
+preset: A named chord progression: every bar's chord at once. | Click, or Q to P.
+root: Moves the song's home note lower or higher; every chord follows. | Click, or Z and X.
+scale: The kind of scale: major, minor and more, the mood of the chords. | Click, or C.
+bars: How many bars of chords the song goes round: one to four. | Click, or minus and equals.
+play: Starts the studio's song, or stops it. | Click, or Space.
+tempo: The song a beat a minute slower, or faster. | Click, or comma and full stop.
+land: NOW: a named progression comes in at once. BAR: on the bar line. | Click, or B.
+page: Turns the screen to ARRANGE: the whole song in sections. | Click, or A.
+pad: The tempo: drag along it, or tap it in time. | Drag, or tap it four times.
+wipe: Starts again with an empty song. | Press twice, or 0 twice.
+
+
+# --- The studio's master, and the fader by the door ----------------------
+
+[master]
+play: Plays the studio's song, or stops it. | Click, or Space.
+start: Sets every knob but the volume to this style's master. | Click, or 1 to 8.
+bypass: Plays the song through a plain master, to hear the difference. | Hold, or hold B.
+
+[fader]
+track: How much of the party you hear in the studio: down is shut. | Drag the cap, or Up and Down.
+cap: How much of the party you hear in the studio: down is shut. | Drag it, or Up and Down.
+
+
+# --- The party's laptop: its effect keys, and the stage's mixer (Tab) ----
+
+[party laptop]
+lows: Only the low end of the party: the bass and the kick. | Hold, or hold 1.
+highs: Only the high end of the party: no bass, no kick. | Hold, or hold 2.
+filter: Closes the party's filter: the top goes, darker and darker. | Hold, or hold 3.
+crush: Crushes the sound into fewer steps: gritty and digital. | Hold, or hold 4.
+glitch: Stutters the party: a tiny piece of it repeats. | Hold, or hold 5.
+gate: Chops the party on and off in time. | Hold, or hold 6.
+echo: Throws what plays now into a long echo that rings out. | Hold, or hold 7.
+freeze: Holds the moment that plays, round and round. | Hold, or hold 8.
+slow: Slows the whole party down, pitch and all, like a tape. | Hold, or hold 9.
+stop: Stops the party the way a tape machine stops: dragging down. | Hold, or hold 0.
+rewind: Spins the party back like a record, then starts the song again. | Hold, or hold minus.
+screen: Moves in on the screen: the stage's mixer and its effects. | Click, or Tab.
+tab:mix: A strip for every instrument of the stage: level, mutes, sends. | Click, or F.
+tab:fx: The effects as pads, and what fires as the sides switch. | Click, or F.
+back: Back out to the party. | Click, or Tab.
+switch: Switches which side of the stage is heard, on the next bar line. | Click, or Space.
+switch_now: Switches which side of the stage is heard, at once. | Click.
+into: The effect fired as the sides switch. | Click to choose it.
+strip: An instrument of the stage: chooses it for the keys. | Click, or Left and Right.
+fader: How loud this instrument is in the party. | Drag, the wheel, or Up and Down.
+mute: Silences this instrument in the party. | Click, or M.
+solo: Plays this instrument alone in the party. | Click, or S.
+filter: Left takes the top off, right the bottom; the middle is open. | Drag up or down, or the wheel.
+echo: How much of this instrument goes into the echo. | Drag up or down, or the wheel.
+space: How much of this instrument goes into the room's reverb. | Drag up or down, or the wheel.
+fx: Holds this effect over the whole party while pressed. | Hold.
+
+
+# --- The rack on the stage ----------------------------------------------
+
+[rack]
+slot: A cartridge: what this instrument plays in this section. | Click: into the hands, or put in.
+section: Goes to this section on the next bar line; or puts one in. | Click, or 1 to 8.
+bars: How many bars this section plays. | Click.
+stop: Silences this part from this section on. | Click.
+play: Plays the rack's song from section to section, or stops it. | Click, or Space.
+loop: Keeps the section that plays going round. | Click, or L.
+
+
+# --- The booth: the flat groovebox ---------------------------------------
+
+[booth]
+pad: A step of the loop: a hit, or a note on this row. | Click: on, off. Drag: paint, length.
+key: Plays this row's drum or note. | Click.
+track: Chooses the track the pads and knobs work on. | Click, or Q and Tab.
+master: The knobs turn the song's master instead: filter, echo, room, tape. | Click; again: back.
+patch: The sound before or after this one, for this track. | Click.
+soft: Turns the eight knobs to this page. | Click.
+cell: The display over a knob: works as the knob does. | Drag up or down, or the wheel.
+dial: A knob: turns what the display over it names. | Drag up or down, or the wheel.
+play: Starts the loop, or stops it. | Click, or Space.
+record: Records what you play into the loop as it goes round. | Click, or R.
+keys: Makes the computer keyboard a piano: A to K. | Click, or M.
+pads: Folds the pads out, or away to see the room. | Click, or Enter.
+fx: Stutters the whole song while held: a tiny piece repeats. | Hold, or hold F.
+bar: Shows this bar of the loop on the pads. | Click, or Left and Right.
+follow: The pads follow the bar that plays, or stay on the one shown. | Click.
+bars: Makes the loop this many bars long. | Click.
+double: Makes the loop twice as long, its notes copied. | Click.
+octave: Moves the rows of notes an octave lower or higher. | Click.
+scroll: Moves the rows of notes one lower or higher. | Click, or Up and Down.
+fold: Shows only the notes of the song's key, or every note. | Click.
+chord: A pad plays a chord built on its note: three, four or five notes. | Click; again: one note.
+root: Moves the song's home note lower or higher. | Click.
+scale: The kind of scale: major, minor and more, the mood of the notes. | Click.
+note:0: How hard new notes are: louder and brighter. | Drag, the wheel, or C and V.
+note:1: How long new notes last, in steps. | Drag up or down, or the wheel.
+note:2: How often new notes play: 100% is every time. | Drag up or down, or the wheel.
+clear: Takes every note off this track. | Press twice.
+new: Starts a new, empty song. | Press twice.
+load: Opens the list of songs, to load one. | Click.
+save: Saves the song. | Click.
+
+
+# --- The engine's knobs: the whole song ---------------------------------
+
+[whole song]
+tempo: How fast the song goes, in beats a minute.
+swing: Plays every second step a little late: a shuffle.
+length: How long the loop is, in steps: 16 steps make a bar.
+volume: How loud the whole song is.
+cutoff: The whole song's filter: lower takes the top off everything.
+resonance: A peak at the filter's edge: higher sounds sharper, whistling.
+fx: Stutters the whole song while on: a tiny piece repeats.
+fill: Ends the bar in a drum fill while on.
+echo_time: How far apart the echoes are, in steps.
+echo_feedback: How many times an echo repeats: higher rings on longer.
+reverb_time: How big the room sounds: how long its tail rings.
+reverb_damp: How dark the room's tail is: higher takes its top off.
+reverb_level: How loud the room is under the song.
+tape_wow: A slow wobble of pitch, like a warped tape.
+tape_flutter: A fast, small wobble of pitch, like a worn tape player.
+tape_drive: Pushes the song into the tape: warmer and rounder.
+tape_hiss: The hiss of an old tape under the song.
+tape_crackle: The crackle of a dusty record under the song.
+fill_length: How long a fill lasts, in steps.
+roll_rate: How fast a rolled drum repeats: from once a beat to very fast.
+lows: Lets only the low end through: the bass and the kick.
+highs: Lets only the high end through: no bass, no kick.
+crush: Crushes the sound into fewer steps: gritty and digital.
+gate: Chops the whole song on and off in time.
+throw: Throws what plays now into a long echo that rings out.
+freeze: Holds the moment that plays, round and round.
+rewind: Spins the song back like a record.
+slow: Slows the whole song down, pitch and all, like a tape.
+stop: Stops the song the way a tape machine stops: dragging down.
+riser: A rush of noise rising in pitch: it builds up to a drop.
+side: Which side of the stage the party hears.
+side_lands: Whether a switch of sides waits for the bar line, or is at once.
+
+[stage strip]
+fader: How loud this instrument is in the party's mix.
+mute: Silences this instrument in the party's mix.
+filter: Left takes the top off, right takes the bottom off; middle: open.
+echo: How much of this instrument goes into the echo.
+space: How much of this instrument goes into the room's reverb.
+
+
+# --- The engine's knobs: every track, drums and synths ------------------
+
+[every track]
+level: How loud this sound is.
+pan: Where it sits, from left to right.
+echo: How much of it goes into the song's echo.
+reverb: How much of it goes into the song's room: its reverb.
+duck: How much it dips on every kick, so the kick comes through.
+vel_amp: How much louder hard notes are than soft ones.
+mute: Silences it.
+swing: Plays every second step of it late: its own shuffle.
+offset: Plays it a little after the beat, or before: lazy or rushed.
+
+[every drum]
+pitch: How low or high the drum sounds.
+sweep: How far its pitch drops as it hits: a punchy thump.
+sweep_time: How fast its pitch drops as it hits.
+attack: How softly the hit starts: higher takes the snap off.
+decay: How long the drum rings.
+drive: Pushes the drum harder: fatter and dirtier.
+click: A click at the start of the hit, so it cuts through.
+tone: How bright the drum is: lower takes the top off.
+body: How much of the drum's tone there is in the hit.
+body_decay: How long the drum's tone rings.
+noise: How much noise there is in the hit: a rattle, a hiss.
+noise_decay: How long the noise rings.
+noise_low: Takes the low end off the noise.
+noise_high: Takes the top off the noise.
+high_cut: Takes the very top off the drum.
+metal: How metallic it rings, like real cymbal metal.
+
+[kick]
+pitch: How low or high the kick is.
+decay: How long the kick booms on.
+
+[snare]
+pitch: How high the snare's drum is.
+noise: How much of the rattle of the snare's wires there is.
+noise_decay: How long the wires rattle.
+
+[clap]
+tone: Where the clap sits: lower is duller, higher is sharper.
+sharp: How crisp each clap is.
+bursts: How many hands clap, one just after another.
+spread: How far apart the claps of a burst are.
+decay: How long the clap's tail rings.
+
+[hat]
+decay: How long the hat rings: short is closed, long is open.
+tone: How high the hat sounds.
+
+[open hat]
+decay: How long the open hat rings.
+tone: How high the open hat sounds.
+
+[tom]
+pitch: How low or high the tom is.
+
+[perc]
+pitch: How high the percussion sounds.
+
+[cymbal]
+decay: How long the cymbal rings.
+tone: How high the cymbal sounds.
+ping: A bell-like ping on top, like a ride cymbal's bell.
+ping_pitch: How high the ping is.
+ping_decay: How long the ping rings.
+tick: The tick of the stick as it hits.
+swell: How slowly the hit swells in, as from a soft mallet.
+darken: How much darker it gets as it rings out.
+
+
+# --- The engine's knobs: a synthesizer's sound (its panel, SHAPE) --------
+# LFO is a slow wobble; an envelope is a shape over each note.
+
+[synth sound]
+osc1_shape: The first wave's shape: smooth sine to buzzy saw, or a wavetable.
+osc1_level: How loud the first wave is.
+osc2_shape: The second wave's shape, played with the first.
+osc2_level: How loud the second wave is: none leaves it out.
+osc2_semi: How many keys up or down the second wave is tuned.
+osc2_detune: Tunes the second wave a hair off the first: thicker.
+fm: Bends the wave with a faster hidden one: bells, metal, electric piano.
+fm_env: How much of that bending fades over each note.
+fm_decay: How fast the bending fades over a note.
+noise: Mixes hiss into the sound: breath, air, wind.
+tine: A bell-like ring on each note, as on an electric piano.
+tine_semi: How many keys over the note the ring is.
+tine_decay: How long the ring lasts.
+glide: Slides from one note to the next instead of jumping.
+wave_table: Which set of waves the wavetable plays.
+wave_position: Where in the wavetable it plays: each place a different wave.
+wave_vel: Harder notes play further along the wavetable.
+wave_env: How far the wave envelope moves it along the wavetable.
+wave_lfo: How far the wave LFO moves it along the wavetable.
+wave_unison: How many copies of the wave play at once: thicker, wider.
+wave_detune: How far apart the copies are tuned: wider, more shimmering.
+wave_width: How far the copies spread from left to right.
+wave_delay: How long the wave envelope waits after a note starts.
+wave_attack: How long the wave envelope takes to rise.
+wave_hold: How long the wave envelope holds at the top.
+wave_decay: How long the wave envelope takes to fall to its sustain.
+wave_sustain: Where the wave envelope stays while the note is held.
+wave_release: How long the wave envelope falls after the note ends.
+wave_lfo_shape: The wave LFO's shape: smooth, sharp, stepped or random.
+wave_lfo_rate: How fast the wave LFO wobbles.
+wave_lfo_sync: Ties the wave LFO to the beat, or lets it run free.
+cutoff: How bright the sound is: lower takes the top off.
+resonance: A peak at the cutoff: higher sounds sharper, whistling.
+filter_type: Which part of the sound the filter keeps: lows, highs, a vowel.
+filter_slope: How steeply the filter cuts: 24 dB is sharper than 12.
+filter_env: How far each note opens the filter, and lets it close again.
+filter_delay: How long the filter envelope waits after a note starts.
+filter_attack: How long the filter takes to open on each note.
+filter_hold: How long the filter stays open before it closes.
+filter_decay: How long the filter takes to close down again.
+filter_sustain: How open the filter stays while the note is held.
+filter_release: How long the filter takes to close after the note ends.
+filter_key: Higher notes open the filter more, as on real instruments.
+filter_vel: Softer notes open the filter less.
+accent: Notes played hard open the filter further, and shorter.
+accent_from: How hard a note has to be played to be accented.
+drive: How hard the sound is pushed: warmer, then fuzzier.
+drive_shape: How it breaks up when pushed: soft, hard, or folded over.
+drive_place: Whether the push comes before the filter or after it.
+amp_delay: How long a note waits before it sounds.
+attack: How long a note takes to come in: a click, or a slow fade in.
+amp_hold: How long a note stays at its loudest before it falls.
+decay: How long a note takes to fall to its sustain.
+sustain: How loud a held note stays once it has fallen.
+release: How long a note rings on after the key comes up.
+vel_tone: How much brighter hard notes are than soft ones.
+lfo_shape: LFO 1's shape: smooth, sharp, stepped or random.
+lfo_rate: How fast LFO 1 wobbles.
+lfo_sync: Ties LFO 1 to the beat, or lets it run free.
+lfo_trigger: Free: LFO 1 runs on its own. Each note: it starts again.
+lfo_phase: Where in its wave LFO 1 starts.
+lfo_delay: How long after a note LFO 1 waits.
+lfo_fade: How long LFO 1 then takes to come in.
+lfo_pitch: How much LFO 1 wobbles the pitch: a vibrato.
+lfo_filter: How much LFO 1 opens and closes the filter: a wah.
+lfo_amp: How much LFO 1 wobbles the volume: a tremolo.
+lfo_pan: How much LFO 1 sways the sound left and right.
+lfo2_shape: LFO 2's shape: a second wobble, sent where MODULATION says.
+lfo2_rate: How fast LFO 2 wobbles.
+lfo2_sync: Ties LFO 2 to the beat, or lets it run free.
+lfo2_trigger: Free: LFO 2 runs on its own. Each note: it starts again.
+lfo2_phase: Where in its wave LFO 2 starts.
+lfo2_delay: How long after a note LFO 2 waits.
+lfo2_fade: How long LFO 2 then takes to come in.
+env2_delay: How long envelope 2 waits after a note starts.
+env2_attack: How long envelope 2 takes to rise.
+env2_hold: How long envelope 2 holds at the top.
+env2_decay: How long envelope 2 takes to fall to its sustain.
+env2_sustain: Where envelope 2 stays while the note is held.
+env2_release: How long envelope 2 falls after the note ends.
+# The four routes of MODULATION (mod1_ to mod4_) share these lines.
+mod_source: What moves this route's knob: an LFO, an envelope, a key...
+mod_target: Which knob this route moves.
+mod_amount: How far this route moves its knob, up or down.
+spread: Spreads the notes from left to right: wider.
+chorus: Doubles the sound with a slow wobble: wider, shimmering.
+chorus_rate: How fast the chorus wobbles.

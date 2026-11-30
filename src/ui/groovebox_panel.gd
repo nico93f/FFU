@@ -202,6 +202,19 @@ func pointed() -> String:
 	return words
 
 
+## What the control the pointer is on (or holds) does, as a key of the table
+## of words (`GearWords`, iteration 17's package D): an encoder by the engine
+## parameter it turns, the rest "booth/" and its id ("booth/track:4").
+func about() -> String:
+	var spot: PanelLayout.Spot = active if active != null else hovered
+	if spot == null or not visible:
+		return ""
+	var param: ParamDial = _dial_at(spot) as ParamDial
+	if param != null:
+		return GearWords.param_key(param.name, param.track, Music)
+	return "%s/%s" % [GearWords.BOOTH, spot.id()]
+
+
 ## Whether a button that asks "sure?" is waiting for its second press.
 func is_armed(kind: StringName) -> bool:
 	return _armed == kind and Time.get_ticks_msec() < _armed_until
