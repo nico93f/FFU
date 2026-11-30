@@ -43,7 +43,7 @@ Every option, the `--input` and `--arg` reference, and where each instrument's i
 For the user only:
 
 - `tools/play.sh` — for the user only: the game in a normal window with sound (`--level=NAME` in another place; `--tune` with live tuning, `docs/desk-mode.md`).
-- `tools/launch.py` — for the user only: a menu in the terminal that starts the game or the alien lab with any of its options (aliens, seed, the hall's lights, cosmetics, what the player wears, the lab's seed, recipe or alien, extra options), presets on Tab, settings kept in `.shots/launch.json`, back to the menu when the game closes. It reads the item and finish lists from `src/creature/item.gd`: a new option the game reads should get a line there. An agent may run only `tools/launch.py --print` (the command the saved settings give) and `--self-test`.
+- `tools/launch.py` — for the user only: a menu in the terminal that starts the game or the alien lab with any of its options (the level and its studio, aliens, seed, the hall's lights, cosmetics, what the player wears, the lab's seed, recipe or alien, extra options), presets on Tab, settings kept in `.shots/launch.json`, back to the menu when the game closes. It reads the item and finish lists from `src/creature/item.gd`: a new option the game reads should get a line there. An agent may run only `tools/launch.py --print` (the command the saved settings give) and `--self-test`.
 - `tools/lab.sh` — for the user only: the alien lab (making aliens, and recipes for them) in a window with sound. An agent looks at it with `tools/shot.sh res://src/lab/lab.tscn`; its `--arg`s and ids are in `docs/specs/06-alien-lab.md`, "As built".
 
 ## Layout

@@ -27,6 +27,9 @@ var room: PartyRoom
 ## (a test that depends on who is in the room does); below zero the crowd
 ## chooses, which is a different one every time (see `Crowd`).
 var alien_seed: int = -1
+## How many guests that seed makes (below zero: the level's number). A game
+## built again with another studio keeps the crowd it had (`StudioSwap`).
+var alien_count: int = -1
 var station: GrooveboxStation
 ## The instruments of the stage. The right side's play the first set of
 ## tracks, which every song plays: `keyboard` the keys, `bass_keyboard` the
@@ -60,9 +63,11 @@ var stage_rest: StageRest
 ## The quiet room behind the glass, with its own song (`studio.music`).
 var studio: Studio
 ## The studio's own file it is built from (iteration 18, package B): set it
-## before the game enters the tree (a test of a studio of its own does, and a
-## studio's scene run by itself); not set, the one the level's studio piece
-## names (`room`), or the game's own if that cannot be read.
+## before the game enters the tree (a test of a studio of its own does, a
+## studio's scene run by itself, and the god mode panel's Studio, package
+## F1); not set, the one the command line asks for (`--studio=NAME`,
+## `StudioSwap.chosen`), else the one the level's studio piece names
+## (`room`), or the game's own if that cannot be read.
 var studio_level: Level = null
 ## The player comes in just inside the studio's door, looking in, instead of
 ## where the level says (a studio's scene run by itself, F6).
@@ -99,12 +104,21 @@ func _ready() -> void:
 	# `--tune` (desk mode, docs/desk-mode.md): the tuning file's numbers,
 	# before anything is made of them.
 	var tuner: Tuner = Tuner.wanted(OS.get_cmdline_user_args())
+	if studio_level == null:
+		studio_level = StudioSwap.chosen()
 	room = PartyRoom.new(level, studio_level)
 	level = room.level
 	var facts: LevelFacts = room.facts
-	if alien_seed >= 0:
+	if alien_count >= 0:
+		room.crowd.guests = alien_count
+	# A crowd small enough for everybody to have a body is lent them as it is
+	# made, which needs the tree.
+	var fixed: bool = alien_seed >= 0
+	if fixed and room.crowd.guests > Crowd.BODIES:
 		room.crowd.populate(room.crowd.guests, alien_seed)
 	add_child(room)
+	if fixed and room.crowd.guests <= Crowd.BODIES:
+		room.crowd.populate(room.crowd.guests, alien_seed)
 
 	hud = Hud.new()
 	picker = SongPicker.new()

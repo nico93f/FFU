@@ -167,7 +167,11 @@ The studio is a level of its own: a file you draw in the editor the same way, wi
 
 **From your club**: the hole in the hall's wall is as wide as your studio's front, so a small room leaves the hall's wall either side of it. A room so big that it runs into the lobby is warned on the club's studio piece.
 
-Two studios to start from: `tools/level.sh new-studio my_bedroom --from bedroom` (4 by 5 m, the door in a corner, one window onto the party, SYNTH 1, the Lug, the laptop, a lo-fi bay and YOURS, a bed) and `--from loft` (12 by 9 m, concrete and brick, three windows, the back one onto the night).
+Four studios to start from: `tools/level.sh new-studio my_bedroom --from bedroom` (4 by 5 m, the door in a corner, one window onto the party, SYNTH 1, the Lug, the laptop, a lo-fi bay and YOURS, a bed), `--from loft` (12 by 9 m, concrete and brick, three windows, the back one onto the night), `--from back_room` (a club's back room, 9 by 7 m, brick: the drum machine, SYNTH 1 and 2, the Bop Pot, the Chord Bar, a sofa, YOURS, house and techno) and `--from mansion` (20 by 12 m: everything twice, six synthesizers, two drum machines, two of each easy machine, two laptops, every bay, monitors, plants, windows onto the night at the back; eight machines that write a synthesizer and six jacks, so the second Crank and the second Mouth Choir start unplugged: carry their plugs where you like).
+
+## Trying your studios while you play
+
+**Swap the studio** without leaving the game: Tab, the WORLD page, at the foot "The place": choose a studio in **Studio** (the game's and yours) and press **SWAP**. The game is built again with that studio behind the hall's wall, you just inside its door; the song you were making comes along and plays on (each part on the instrument there that plays its track), the party's song and the guests stay. A part the new studio has no instrument for (made on SYNTH 6 in the mansion, then the bedroom) keeps playing: "The studio's song" under SWAP says which. **Start with one**: `tools/play.sh --studio=bedroom` opens your level (any level) onto that studio; the launcher has it as its **Studio** line.
 
 ## Lights you hang in the game
 
