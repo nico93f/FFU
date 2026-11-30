@@ -26,7 +26,7 @@ func test_a_song_from_before_the_drums_grew_opens_and_plays() -> void:
 	var peaks: Dictionary[StringName, float] = await _peaks(2.5, used)
 	for id: StringName in used:
 		check(peaks[id] > 0.3, "its %s is heard: %f" % [id, peaks[id]])
-	for id: StringName in [&"clap", &"open_hat", &"tom", &"perc", &"cymbal"]:
+	for id: StringName in [&"clap", &"open_hat", &"tom", &"perc", &"cymbal", &"cymbal_b"]:
 		near(peaks[id], 0.0, 0.0001, "the %s it never had plays nothing" % id)
 
 

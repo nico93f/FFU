@@ -398,8 +398,11 @@ var _solo: Dictionary[int, bool] = {}
 ## Handovers on their way.
 var _handovers: Handovers
 var _quitting: bool = false
-## The step the engine last reported, counted from the transport's start.
+## The step the engine last reported, counted from the transport's start,
+## and from the song's top (its section's, in a song of sections): where a
+## loop of steps that runs free is (`track_step`).
 var _count: int = 0
+var _free: int = 0
 ## While resting: the clock, and the song as data.
 var _rest: SongRest = SongRest.new()
 ## Woken, and the engine has not mixed anything new yet (it has rendered no
@@ -1086,9 +1089,17 @@ func set_track_length(track: int, steps: int, repeat: bool = false) -> void:
 	song_changed.emit()
 
 
-## Where a track is in its own loop, as heard: `step` modulo its length.
+## Where a track is in its own loop, as heard: `step` modulo its length. A
+## loop that is not a whole number of bars runs free from the song's top
+## (from its section's, in a song of sections: iteration 16, package D), so
+## it is at the steps since then, modulo its length.
 func track_step(track: int) -> int:
-	return step % song.tracks[track].length if _has_track(track) else 0
+	if not _has_track(track):
+		return 0
+	var length: int = song.tracks[track].length
+	if length % Song.STEPS_PER_BAR != 0:
+		return _free % length
+	return step % length
 
 
 ## Which bar of its own loop a track is in, from 0.
@@ -2500,6 +2511,7 @@ func _publish_from(other: SongPlayer) -> void:
 	bar = other.bar
 	bar_count = other.bar_count
 	_count = other._count
+	_free = other._free
 	filter_open = other.filter_open
 	fx = other.fx
 	filling = other.filling
@@ -2552,6 +2564,7 @@ func _publish_resting(now: float) -> void:
 		return
 	var at: float = _rest.place(now, song.tempo, true)
 	_count = floori(at)
+	_free = _count if song.is_plain() else section_step
 	bar_count = _count / Song.STEPS_PER_BAR
 	beat_phase = (heard % Song.STEPS_PER_BEAT + (at - floorf(at))) / Song.STEPS_PER_BEAT
 	bar = heard / Song.STEPS_PER_BAR
@@ -3152,6 +3165,7 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	beat_phase = state["beat_phase"]
 	bar = new_step / Song.STEPS_PER_BAR
 	_count = maxi(state["count"], 0)
+	_free = maxi(state.get("free", 0), 0)
 	bar_count = _count / Song.STEPS_PER_BAR
 	var beat: int = (new_step % Song.STEPS_PER_BAR) / Song.STEPS_PER_BEAT
 	bar_phase = (beat + beat_phase) / (Song.STEPS_PER_BAR / Song.STEPS_PER_BEAT)

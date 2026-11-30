@@ -173,9 +173,11 @@ func hint() -> String:
 		return GearSlot.NAMING_HINT
 	if looking_at_room:
 		return (
-			"A-K  play      Enter  fill      Tab  back to the pads      right mouse  look"
+			"A-L  play      Enter  fill      Tab  back to the pads      right mouse  look"
 			+ "      E  leave"
 		)
+	if pager.sets_length:
+		return "a BAR  every drum that long      a pad  that drum loops to there      E  leave"
 	if mode != HITS:
 		return (
 			"click a hit  step its %s      drag, wheel  set it      %d  back to hits      E  leave"
@@ -183,7 +185,7 @@ func hint() -> String:
 		)
 	return (
 		"click  hit on, off      drag, wheel  louder, softer      Shift  accent      Ctrl  ghost"
-		+ "      A-K  play      Enter  fill      Tab  look up      E  leave"
+		+ "      A-L  play      Enter  fill      Tab  look up      E  leave"
 	)
 
 
@@ -289,7 +291,9 @@ func _press(pressed: GearPart) -> void:
 		_armed_until = 0
 	match pressed.kind:
 		STEP:
-			if _is_step(pressed):
+			if _is_step(pressed) and pager.sets_length:
+				_loop_to(pressed)
+			elif _is_step(pressed):
 				step_hand.press(pressed)
 		VOICE:
 			_play(POINTER, pressed.index)
@@ -549,7 +553,18 @@ func _let_go() -> void:
 # --- the buttons and the knobs ---
 
 
-## REC, its own eight drums' (`SongPlayer.arm`), but not on the stage:
+## LENGTH lit and a step pad pressed (iteration 16, package D): that drum
+## alone loops from its first step up to and with this one, the others as
+## they are. A loop that is not a whole number of bars runs free against the
+## bar (`SongPlayer.track_step`): a clave every three sixteenths.
+func _loop_to(pad: GearPart) -> void:
+	var at: Vector2i = place_of(pad)
+	pager.sets_length = false
+	choose_voice(pad.index)
+	music.set_track_length(at.x, at.y + 1)
+
+
+## REC, its own nine drums' (`SongPlayer.arm`), but not on the stage:
 ## played live only there.
 func _toggle_record() -> void:
 	if not live_only:

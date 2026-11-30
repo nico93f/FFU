@@ -53,7 +53,7 @@ use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
 use crate::handover::{HANDOVERS, NOT_ON_A_BAR, Stage, bits};
 use crate::params::{
-    GlobalParam, Kind, MAX_TRACK_PARAMS, MOTION_COUNT, RIGHT, ROLL_RATE_STEPS, SIDES, STRIPS,
+    CYMBAL_B, GlobalParam, Kind, MAX_TRACK_PARAMS, MOTION_COUNT, RIGHT, ROLL_RATE_STEPS, SIDES, STRIPS,
     SynthParam, TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param,
     track_index,
 };
@@ -372,10 +372,12 @@ impl LeaderNow {
 }
 
 /// What a track plays: a drum's two voices (one for each tune heard at
-/// once, iteration 16's package D), or a synth.
+/// once, iteration 16's package D), or a synth. The big ones are boxed, so
+/// that a track's channel stays small (the mix walks every channel every
+/// sample).
 enum Sound {
     Kick(Pair<Kick>),
-    Snare(Pair<Snare>),
+    Snare(Box<Pair<Snare>>),
     Clap(Pair<Clap>),
     Hat(Pair<Hat>),
     Cymbal(Box<Pair<Cymbal>>),
@@ -410,7 +412,10 @@ struct Channel {
     /// all. Most songs never play the second set, and so cost what they did
     /// before it was there, sample for sample the same. (The first set is
     /// always worked out: its sounds' slow motions, an LFO, a chorus, go on
-    /// while they are silent, as they always have.)
+    /// while they are silent, as they always have. Its second cymbal, which
+    /// came later (iteration 16, package D) and has no motion of its own
+    /// while silent, starts pristine too: a song that never plays it costs
+    /// what it did before.)
     pristine: bool,
 }
 
@@ -421,7 +426,7 @@ impl Channel {
         let sound = match info.kind {
             Kind::Kick | Kind::Tom => Sound::Kick(Pair::new(Kick::new, sample_rate, info.seed)),
             Kind::Snare | Kind::Perc => {
-                Sound::Snare(Pair::new(Snare::new, sample_rate, info.seed))
+                Sound::Snare(Box::new(Pair::new(Snare::new, sample_rate, info.seed)))
             }
             Kind::Clap => Sound::Clap(Pair::new(Clap::new, sample_rate, info.seed)),
             Kind::Hat | Kind::OpenHat => Sound::Hat(Pair::new(Hat::new, sample_rate, info.seed)),
@@ -450,7 +455,7 @@ impl Channel {
             last_note: -1,
             strip_filter: [Svf::default(); 2],
             strip_used: false,
-            pristine: set_of(track) > 0,
+            pristine: set_of(track) > 0 || track == CYMBAL_B,
         };
         channel.configure(samples_per_step);
         channel.level = channel.level_target;

@@ -51,7 +51,10 @@
         "noise": 1,
         "noise_decay": 0.2,
         "noise_low": 900,
-        "noise_high": 5200
+        "noise_high": 5200,
+        "jingle": 0,
+        "jingle_hz": 5600,
+        "shake": 0
       },
       "notes": [[4, 118], [12, 118], [20, 118], [23, 34, 60], [28, 118], [36, 118], [44, 118], [47, 34, 50], [52, 118], [55, 34, 60], [60, 118], [62, 82], [63, 94, 100, 0, 2]]
     },
@@ -156,7 +159,10 @@
         "noise": 1,
         "noise_decay": 0.11,
         "noise_low": 4500,
-        "noise_high": 11000
+        "noise_high": 11000,
+        "jingle": 0,
+        "jingle_hz": 5600,
+        "shake": 0
       },
       "notes": []
     },
@@ -182,6 +188,31 @@
         "tick": 0.55,
         "swell": 0,
         "darken": 0.6
+      },
+      "notes": []
+    },
+    "cymbal_b": {
+      "patch": "Crash",
+      "params": {
+        "level": 0.28,
+        "pan": 0,
+        "echo": 0,
+        "reverb": 0.1,
+        "duck": 0,
+        "vel_amp": 0.7,
+        "mute": 0,
+        "swing": 0,
+        "offset": 0,
+        "decay": 2.2,
+        "tone": 4500,
+        "high_cut": 16000,
+        "metal": 0.6,
+        "ping": 0,
+        "ping_pitch": 3000,
+        "ping_decay": 3,
+        "tick": 0,
+        "swell": 0,
+        "darken": 0
       },
       "notes": []
     }

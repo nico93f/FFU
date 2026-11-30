@@ -523,8 +523,10 @@ pub struct Controls {
     /// Each track's lane: a pattern of its own that the engine plays instead
     /// of the track's while the lane is held (see [`Controls::hold_lane`]),
     /// its length ([`SONG_LENGTH`]: the track's own), and which tracks have
-    /// theirs held, a bit each. Played, never handed over: kept once.
-    lanes: [[[AtomicU64; NOTES_PER_STEP]; MAX_STEPS]; TRACKS],
+    /// theirs held, a bit each. Played, never handed over: kept once, on the
+    /// heap (300 KB: kept inline, it made the controls too big for a test
+    /// thread's stack once the sets grew to twelve tracks).
+    lanes: Box<SectionNotes>,
     lane_lengths: [AtomicU8; TRACKS],
     lanes_held: AtomicU64,
 }
@@ -616,9 +618,7 @@ impl Controls {
             wave_positions: std::array::from_fn(|_| AtomicF32::new(0.0)),
             wave_voices: std::array::from_fn(|_| std::array::from_fn(|_| AtomicF32::new(-1.0))),
             motion: std::array::from_fn(|_| std::array::from_fn(|_| AtomicF32::new(0.0))),
-            lanes: std::array::from_fn(|_| {
-                std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(EMPTY_SLOT)))
-            }),
+            lanes: Box::new(empty_notes()),
             lane_lengths: std::array::from_fn(|_| AtomicU8::new(SONG_LENGTH as u8)),
             lanes_held: AtomicU64::new(0),
         }

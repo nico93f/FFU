@@ -128,6 +128,10 @@ def as_degree(midi: int, root: int, scale: str) -> tuple[int, int, int]:
 
 LIBRARY = patches()
 KITS = kits()
+# The drum machine's drums: the songs' eight and the second cymbal
+# (iteration 16, package D), a cymbal of its own.
+CARTRIDGE_DRUMS = [*DRUMS, "cymbal_b"]
+DRUM_KINDS = {"cymbal_b": "cymbal"}
 
 
 def sound(kind: str, name: str, changes: dict | None = None) -> dict:
@@ -160,18 +164,18 @@ def drums(
     fill_length: int = 8,
     roll_rate: int = 3,
 ) -> dict:
-    """A drum cartridge: every one of the eight drums, each with its kit's
-    sound unless it says another ("patch"), what it changes ("params") and
-    its hits ("hits")."""
+    """A drum cartridge: every one of the nine drums (the second cymbal since
+    iteration 16's package D), each with its kit's sound unless it says
+    another ("patch"), what it changes ("params") and its hits ("hits")."""
     for drum in tracks:
-        assert drum in DRUMS, f"{name}: no drum {drum}"
+        assert drum in CARTRIDGE_DRUMS, f"{name}: no drum {drum}"
     parts = {}
-    for drum in DRUMS:
+    for drum in CARTRIDGE_DRUMS:
         entry = tracks.get(drum, {})
         patch = entry.get("patch", KITS[kit][drum])
         parts[drum] = {
             "patch": patch,
-            "params": sound(drum, patch, entry.get("params")),
+            "params": sound(DRUM_KINDS.get(drum, drum), patch, entry.get("params")),
             "notes": entry.get("hits", []),
         }
     return {

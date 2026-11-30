@@ -64,6 +64,8 @@ func pour(cartridge: Cartridge, into: int = -1) -> bool:
 	for track: int in targets:
 		var id: StringName = targets[track]
 		if cartridge.parts.has(id):
+			if cartridge.parts[id].steps > 0:
+				music.set_track_length(track, cartridge.parts[id].steps)
 			_pour_sound(track, cartridge.parts[id])
 			_pour_notes(track, cartridge.fitted(id, music.song.key))
 	if cartridge.is_drums() and brings_song_params:
@@ -176,6 +178,8 @@ func _stage(source: Song, cartridge: Cartridge, into: int) -> void:
 		if not cartridge.parts.has(id):
 			continue
 		var part: Cartridge.Part = cartridge.parts[id]
+		if part.steps > 0:
+			target.length = part.steps
 		target.patch = part.patch
 		target.params.clear()
 		for info: Dictionary in music.describe()["tracks"][track]["params"]:
@@ -306,6 +310,10 @@ func _capture_part(track: int, loop: int) -> Cartridge.Part:
 	var source: Track = music.song.tracks[track]
 	var part: Cartridge.Part = Cartridge.Part.new()
 	part.patch = source.patch
+	# A drum looping a length of its own, shorter than the others (iteration
+	# 16, package D), keeps it.
+	if source.is_drum() and source.length < loop:
+		part.steps = source.length
 	for info: Dictionary in music.describe()["tracks"][track]["params"]:
 		var param: String = info["name"]
 		part.params[param] = music.get_param(param, track)

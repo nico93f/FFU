@@ -305,6 +305,56 @@ fn a_song_of_sections_does_not_allocate() {
 }
 
 #[test]
+fn tuned_drums_jingles_and_free_loops_do_not_allocate() {
+    // Every drum of every set hit at a tune a step (two voices each, a third
+    // tune taking one of them over), the snare and the percussion with
+    // jingles shaken, loops of steps that run free, live hits and rolls
+    // tuned, the knobs turned every block (iteration 16, package D).
+    let controls = Arc::new(Controls::new());
+    controls.set_global(GlobalParam::Length, MAX_STEPS as f32);
+    let drums: Vec<usize> = (0..TRACKS)
+        .filter(|track| !TRACK_TABLE[*track].kind.is_synth())
+        .collect();
+    let set = |track: usize, name: &str, value: f32| {
+        assert!(controls.set_track_param_named(track, name, value), "{name}");
+    };
+    for (index, &track) in drums.iter().enumerate() {
+        for step in 0..MAX_STEPS {
+            let pitch = [60, 67, 48, 84, 36][(step + index) % 5];
+            controls.set_step_notes(track, step, &[Note::new(pitch, 100, 1)]);
+        }
+        controls.set_track_length(track, 3 + index % 29);
+    }
+    controls.set_playing(true);
+    let mut engine = Engine::new(48_000.0, Arc::clone(&controls));
+    let mut out = vec![[0.0; 2]; 512];
+
+    let before = ALLOCATIONS.with(Cell::get);
+    for block in 0..400_usize {
+        engine.render(&mut out);
+        for &track in &drums {
+            if controls.track_param_named(track, "jingle").is_some() {
+                set(track, "jingle", (block % 7) as f32 / 6.0);
+                set(track, "jingle_hz", 2_000.0 + (block % 50) as f32 * 150.0);
+                set(track, "shake", (block % 5) as f32 * 0.08);
+            }
+        }
+        let drum = drums[block % drums.len()];
+        controls.note_on(drum, 40 + (block % 40) as u8, 100);
+        if block % 40 == 0 {
+            controls.roll_on(drum, 72, 90);
+        }
+        if block % 40 == 20 {
+            controls.roll_off(drums[(block - 20) % drums.len()]);
+        }
+        let _ = controls.snapshot();
+    }
+    let after = ALLOCATIONS.with(Cell::get);
+    assert_eq!(after - before, 0, "render allocated");
+    assert!(out.iter().flatten().all(|sample| sample.is_finite()));
+}
+
+#[test]
 fn the_filters_and_drive_do_not_allocate() {
     // Every synth track through every kind of filter in turn, driven before
     // and after it in every shape, the wavetable's unison on some of them,

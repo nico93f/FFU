@@ -18,9 +18,11 @@ const HAT: int = 3
 const OPEN_HAT: int = 4
 const TOM: int = 5
 const CYMBAL: int = 7
-const BASS: int = 8
-const KEYS: int = 9
-const DRUMS: Array[String] = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
+const BASS: int = 9
+const KEYS: int = 10
+const DRUMS: Array[String] = [
+	"kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "cymbal_b"
+]
 const SYNTHS: Array[String] = ["bass", "keys", "lead"]
 const PARAM_KEYS: Array[String] = [
 	"name", "label", "group", "min", "max", "default", "curve", "unit", "choices"
@@ -96,7 +98,7 @@ func test_describe_lists_every_parameter_with_its_range() -> void:
 		eq(track["index"], index, "tracks are listed in engine order")
 		ids.append(track["id"])
 		var in_set: int = index % (DRUMS.size() + SYNTHS.size())
-		var kind: String = DRUMS[in_set] if in_set < DRUMS.size() else "synth"
+		var kind: String = DRUMS[in_set].trim_suffix("_b") if in_set < DRUMS.size() else "synth"
 		eq(track["kind"], kind, "kind of %s" % track["id"])
 		eq(track["set"], index / (DRUMS.size() + SYNTHS.size()), "%s is in its set" % track["id"])
 		check(track["color"] is Color, "%s has a colour" % track["id"])
@@ -125,7 +127,7 @@ func test_describe_lists_every_parameter_with_its_range() -> void:
 	for number: int in [2, 3, 4]:
 		for id: String in DRUMS + SYNTHS:
 			others.append("%s_%d" % [id, number])
-	eq(ids, DRUMS + SYNTHS + others, "eight drums and then the three synths, and three more sets")
+	eq(ids, DRUMS + SYNTHS + others, "nine drums and then the three synths, and three more sets")
 	eq(description["strips"].size(), 16, "the stage has a strip for each part of each set")
 	eq(tracks[HAT]["chokes"], "open_hat", "the closed hat cuts off the open hat")
 	eq(tracks[KICK]["chokes"], "", "and the kick cuts off nothing")

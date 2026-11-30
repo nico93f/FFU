@@ -511,13 +511,17 @@ fn drum_tracks_play_one_hit_per_step() {
         (samples, controls.snapshot().voices[KICK])
     };
     let (one, voices) = with(&hit(100));
+    // Its first note's pitch is its tune (iteration 16, package D): at 60,
+    // the drum as its knobs have it.
     let (many, _) = with(&[
-        Note::new(1, 100, 1),
+        Note::new(60, 100, 9),
         Note::new(99, 100, 9),
         Note::new(5, 100, 3),
     ]);
     assert_eq!(voices, 1);
-    assert!(one == many, "a drum ignores pitch, length and extra notes");
+    assert!(one == many, "a drum ignores length and extra notes");
+    let (tuned, _) = with(&[Note::new(72, 100, 1)]);
+    assert!(one != tuned, "and plays its first note's tune");
 }
 
 #[test]

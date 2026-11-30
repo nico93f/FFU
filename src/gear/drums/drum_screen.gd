@@ -8,10 +8,12 @@ extends Control
 ## in small (every bar, a row a voice: four bars wide, eight for a loop
 ## longer than four), with the bar on the pads picked out and the playhead;
 ## on the right, what the hand is on: the
-## hit under the pointer or the chosen one with its four values, or what the
+## hit under the pointer or the chosen one with its five values, or what the
 ## button or knob under the pointer does. Then the page of voice knobs, and
 ## a place for each of the eight, laid out in two rows of four as the knobs
-## are.
+## are. A drum looping a length of its own (iteration 16, package D) is
+## dark in the loop in small past its loop, with its own playhead, and the
+## line over the knobs says it ("PERC LOOPS 3 STEPS").
 ##
 ## Drawn at `DrumBody.SCREEN_PIXELS` and shown on the instrument by a
 ## `GearScreen`.
@@ -44,7 +46,7 @@ const TOLD: Dictionary[String, String] = {
 	"record": "RECORD|write what is played",
 	"clear": "CLEAR|press twice: empty the voice",
 	"follow": "FOLLOW|the pads follow the song",
-	"length": "LENGTH|then a BAR button: 1 to 8",
+	"length": "LENGTH|then a BAR, or a pad: one drum",
 	"wipe": "WIPE DRUMS|press twice: every hit goes",
 	"ghost": "GHOST|new hits are soft",
 	"accent": "ACCENT|new hits are hard",
@@ -97,8 +99,16 @@ func focus_lines() -> PackedStringArray:
 		lines = PackedStringArray([_mode_name(), "click a hit, drag, wheel"])
 	if _machine.pager.sets_length:
 		lines = PackedStringArray(
-			["LENGTH  %s" % _bars(_machine.pager.bars()), "press a BAR button: 1 to 8"]
+			["LENGTH  %s" % _bars(_machine.pager.bars()), "a BAR: all drums, a pad: one"]
 		)
+		if on != null and on.kind == DrumMachine.STEP and on.index < _machine.tracks().size():
+			# A pad of a row: that drum alone loops to there (iteration 16,
+			# package D).
+			var to: Vector2i = _machine.place_of(on)
+			var called: String = _machine.music.song.tracks[to.x].title
+			return PackedStringArray(
+				["%s  %s" % [called, _steps(to.y + 1)], "press: it loops that long"]
+			)
 	if at != DrumMachine.NO_HIT:
 		var note: Note = _machine.writer.hit(at.x, at.y)
 		var values: PackedStringArray = PackedStringArray()
@@ -179,7 +189,10 @@ func _told(on: GearPart) -> PackedStringArray:
 				lines[1] = "press: the pattern is %s" % _bars(on.index + 1).to_lower()
 		DrumMachine.VOICE, DrumMachine.MUTE, DrumMachine.SOLO:
 			if on.index < tracks.size():
-				lines[0] = "%s  %s" % [lines[0], _machine.music.song.tracks[tracks[on.index]].title]
+				var drum: Track = _machine.music.song.tracks[tracks[on.index]]
+				lines[0] = "%s  %s" % [lines[0], drum.title]
+				if on.kind == DrumMachine.VOICE and drum.length != _machine.pager.length():
+					lines[1] = "its own loop: %s" % _steps(drum.length).to_lower()
 	if on.id == BarPager.LENGTH_ID:
 		lines[0] = "LENGTH  %s" % _bars(_machine.pager.bars())
 	elif on.id == "roll":
@@ -192,6 +205,13 @@ func _told(on: GearPart) -> PackedStringArray:
 ## "1 BAR", "3 BARS".
 func _bars(count: int) -> String:
 	return "%d %s" % [count, "BAR" if count == 1 else "BARS"]
+
+
+## A drum's own loop: "3 STEPS", "1 STEP", and in whole bars "2 BARS".
+func _steps(count: int) -> String:
+	if count % Song.STEPS_PER_BAR == 0:
+		return _bars(count / Song.STEPS_PER_BAR)
+	return "%d %s" % [count, "STEP" if count == 1 else "STEPS"]
 
 
 ## How fast a roll is, as the engine calls it: "1/16".
@@ -247,8 +267,18 @@ func _draw_map() -> void:
 	for voice: int in mini(tracks.size(), DrumBody.VOICES):
 		var track: Track = song.tracks[tracks[voice]]
 		var heard: bool = _machine.music.is_audible(tracks[voice])
+		var own: int = mini(track.length, loop)
+		if own < loop:
+			# A drum with a loop of its own (iteration 16, package D): dark
+			# past it, its own playhead a tick in its lane.
+			var lane_box: Rect2 = map_box(voice, own)
+			lane_box.size.x = (loop - own) * column
+			draw_rect(lane_box, Color(0.0, 0.0, 0.0, 0.55))
+			if _machine.music.playing:
+				var at: Rect2 = map_box(voice, _machine.music.track_step(tracks[voice]))
+				draw_rect(Rect2(at.position, Vector2(2.0, at.size.y)), Color.WHITE)
 		for note: Note in track.notes:
-			if note.step >= loop:
+			if note.step >= own:
 				continue
 			var strength: float = 0.45 + 0.55 * note.velocity / float(Note.MAX_VELOCITY)
 			var color: Color = (track.color if heard else DrumLights.MUTED) * strength
@@ -308,8 +338,10 @@ func _draw_status(mine: Track) -> void:
 	)
 	_left(Rect2(STATUS.position, Vector2(330.0, STATUS.size.y)), page, SMALL, DIM)
 	var pads: String = "PADS: %s" % _mode_name()
+	if mine.length != _machine.pager.length():
+		pads = "%s LOOPS %s  %s" % [mine.title, _steps(mine.length), pads]
 	if _machine.pager.sets_length:
-		pads = "LENGTH: PRESS BAR 1-%d" % BarPager.MAX_BARS
+		pads = "LENGTH: A BAR, OR A PAD"
 	elif _machine.is_armed():
 		pads = "CLEAR %s? AGAIN" % mine.title
 	elif _machine.is_recording() and _machine.roll and _roll_rate() == UNWRITTEN_RATE:

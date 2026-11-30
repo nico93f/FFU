@@ -1,0 +1,16 @@
+{
+  "name": "Disco",
+  "group": "house",
+  "rarity": "uncommon",
+  "patches": {
+    "kick": "Club kick",
+    "snare": "Snappy snare",
+    "clap": "Big clap",
+    "hat": "Crisp hat",
+    "open_hat": "Tight open hat",
+    "tom": "Bongo",
+    "perc": "Tambourine",
+    "cymbal": "Crash",
+    "cymbal_b": "House ride"
+  }
+}

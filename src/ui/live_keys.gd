@@ -5,7 +5,8 @@ extends RefCounted
 ## next C, and W E T Y U the black keys between them.
 ##
 ## On a drum track the white keys are the drums instead, in the order of the
-## tracks: A the kick, S the snare, D the clap, and so on up to K.
+## tracks: A the kick, S the snare, D the clap, and so on up to K, and L the
+## ninth, the second cymbal (iteration 16, package D).
 ##
 ## It is behind a switch (`on`), since those keys do other things otherwise.
 ## What is played goes through `note_on` and `note_off` of its song player
@@ -30,7 +31,7 @@ const SEMITONES: Dictionary[Key, int] = {
 	KEY_K: 12,
 }
 ## The keys that play the drum tracks, in the order of the tracks.
-const DRUM_KEYS: Array[Key] = [KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K]
+const DRUM_KEYS: Array[Key] = [KEY_A, KEY_S, KEY_D, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K, KEY_L]
 
 var on: bool = false:
 	set(value):
@@ -67,7 +68,9 @@ static func letter(pitch: int, base: int) -> String:
 ## played anything.
 func handle(event: InputEventKey, base: int, velocity: int, chord: int = 0) -> bool:
 	var key: Key = event.physical_keycode
-	if not on or not SEMITONES.has(key) or event.ctrl_pressed or event.alt_pressed:
+	var drums: bool = music.song.tracks[music.selected].is_drum()
+	var playable: bool = SEMITONES.has(key) or (drums and DRUM_KEYS.has(key))
+	if not on or not playable or event.ctrl_pressed or event.alt_pressed:
 		return false
 	if event.pressed and not event.echo:
 		var played: Vector2i = _note_for(key, base)

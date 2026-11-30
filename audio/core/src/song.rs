@@ -1651,7 +1651,8 @@ mod tests {
         assert_eq!(second.tracks[0].track, HAT);
         assert_eq!(second.tracks[0].length, Some(16));
         assert_eq!(third.from.as_deref(), Some("other.json"));
-        assert_eq!(third.take.len(), 10);
+        // The nine drums, the lead and the tempo.
+        assert_eq!(third.take.len(), DRUM_TRACKS + 2);
         assert!(third.take.contains(&Take::Track(LEAD)));
 
         // Taking from another song: its tracks whole, at its length.
@@ -1659,7 +1660,7 @@ mod tests {
         let mut third = third.clone();
         third.take_from(&other).unwrap();
         assert_eq!(third.tempo, Some(78.0));
-        assert_eq!(third.tracks.len(), 9);
+        assert_eq!(third.tracks.len(), DRUM_TRACKS + 1);
         let kick = third
             .tracks
             .iter()

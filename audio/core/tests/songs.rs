@@ -219,6 +219,8 @@ fn each_track_starts_with_the_sound_of_a_patch() {
         "tom/punchy-tom.json",
         "perc/conga.json",
         "cymbal/crash.json",
+        // The second cymbal (iteration 16, package D) is a ride.
+        "cymbal/ride.json",
         "synth/pluck-bass.json",
         "synth/dusty-keys.json",
         "synth/bright-pluck.json",
@@ -243,14 +245,14 @@ fn library() -> Vec<Patch> {
 }
 
 #[test]
-fn every_kit_gives_all_eight_drums_a_sound_that_is_heard() {
+fn every_kit_gives_all_nine_drums_a_sound_that_is_heard() {
     let library = library();
     let mut names = Vec::new();
     for path in files(&project().join("kits")) {
         let file = path.file_name().unwrap().to_str().unwrap().to_string();
         let kit = Kit::parse(&read(&path)).unwrap_or_else(|error| panic!("{file}: {error}"));
         names.push(kit.name.clone());
-        // The eight drums, each once, in the tracks' own order.
+        // The nine drums, each once, in the tracks' own order.
         let tracks: Vec<usize> = kit.patches.iter().map(|(track, _)| *track).collect();
         assert_eq!(tracks, (0..DRUM_TRACKS).collect::<Vec<_>>(), "{file}");
 
@@ -276,12 +278,12 @@ fn every_kit_gives_all_eight_drums_a_sound_that_is_heard() {
         }
 
         // One drum after the other, two beats apart: each is heard.
-        controls.set_global(GlobalParam::Length, 64.0);
+        controls.set_global(GlobalParam::Length, 80.0);
         for track in 0..DRUM_TRACKS {
             controls.set_step_notes(track, track * 8, &[Note::new(60, 110, 1)]);
         }
         controls.set_playing(true);
-        let sound = render(&controls, 64 * 6_000);
+        let sound = render(&controls, 80 * 6_000);
         for track in 0..DRUM_TRACKS {
             let hit = &sound[track * 48_000..track * 48_000 + 12_000];
             let id = TRACK_TABLE[track].id;

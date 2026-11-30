@@ -14,8 +14,16 @@ extends Node
 ## The colour of each thing a hit has: of its button, its knob, and of the
 ## grid's empty pads while the pads show it.
 const FIELD_COLORS: Array[Color] = [
-	Color(1.0, 0.55, 0.15), Color(0.72, 0.45, 1.0), Color(0.35, 1.0, 0.5), Color(0.3, 0.75, 1.0)
+	Color(1.0, 0.55, 0.15),
+	Color(0.72, 0.45, 1.0),
+	Color(0.35, 1.0, 0.5),
+	Color(0.3, 0.75, 1.0),
+	Color(1.0, 0.78, 0.12),
 ]
+## How far up a pad a hit's tune lights it (iteration 16, package D): the
+## lowest tune and the highest; as tuned, half way.
+const TUNE_LOWEST: float = 0.1
+const TUNE_HIGHEST: float = 1.0
 const MUTED: Color = Color(0.3, 0.3, 0.38)
 ## A voice's colour is made at least this vivid for its pads.
 const VIVID: float = 0.8
@@ -109,6 +117,10 @@ static func look_of(note: Note, mode: int) -> Color:
 			return GearPadField.look(
 				0.5 - MARKER + minf(shift, 0.0) * reach, 0.5 + MARKER + maxf(shift, 0.0) * reach
 			)
+		BeatWriter.Field.TUNE:
+			# Lit as far up the pad as the hit is tuned up: half way as tuned.
+			var height: float = (note.tune() + Note.MAX_TUNE) / (2.0 * Note.MAX_TUNE)
+			return GearPadField.look(0.0, 1.0, lerpf(TUNE_LOWEST, TUNE_HIGHEST, height))
 	var hollow: float = 0.0
 	if note.chance < Note.MAX_CHANCE:
 		hollow = lerpf(0.75, 0.3, note.chance / float(Note.MAX_CHANCE))
@@ -134,6 +146,9 @@ static func hit_glow(velocity: int) -> float:
 
 
 ## One voice: its row of steps, the pad that plays it, its mute and solo.
+## The row is the drum's own loop (iteration 16, package D): dark past its
+## length, its own step lit as it plays, which for a loop of steps runs free
+## against the bar.
 func _light_voice(voice: int, track_index: int) -> void:
 	var song: Song = _machine.music.song
 	var track: Track = song.tracks[track_index]
@@ -143,12 +158,16 @@ func _light_voice(voice: int, track_index: int) -> void:
 	var chosen: bool = voice == _machine.voice
 	var mode: int = _machine.mode
 	var empty: Color = tint if mode == DrumMachine.HITS else FIELD_COLORS[mode].lerp(tint, 0.25)
+	var loop: int = mini(track.length, _loop)
+	var head: int = -1
+	if _playing >= 0:
+		head = _machine.music.track_step(track_index) - _first
 	for column: int in DrumBody.COLUMNS:
 		var pad: GearCell = _body.step_pad(voice, column)
 		var step: int = _first + column
-		var note: Note = track.note_at(step) if step < _loop else null
-		var here: bool = column == _playing
-		if step >= _loop:
+		var note: Note = track.note_at(step) if step < loop else null
+		var here: bool = column == head
+		if step >= loop:
 			pad.light(Color.BLACK, 0.0)
 		elif note == null:
 			var glow: float = EMPTY_BEAT if column % Song.STEPS_PER_BEAT == 0 else EMPTY
@@ -196,6 +215,8 @@ func _light_hit(pad: GearCell, note: Note, tint: Color, level: float, picked: bo
 			glow = 1.25 if note.repeat > 1 else 0.4
 		BeatWriter.Field.NUDGE:
 			glow = 1.3 if note.nudge != 0 else 0.55
+		BeatWriter.Field.TUNE:
+			glow = 1.3 if note.tune() != 0 else 0.55
 	if tint == MUTED:
 		glow *= 0.4
 	if level >= 0.0:

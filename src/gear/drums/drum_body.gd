@@ -11,18 +11,20 @@ extends Node3D
 ##
 ## - a row of buttons: transport, the bars and how many there are, how hard
 ##   a hit is, roll and fill
-## - the grid: eight rows, the kick nearest. Each row is a voice: a pad to
-##   play it, its mute and solo, and its sixteen steps in four beats. Right
-##   of the grid, a button for each of the four things a hit has
+## - the grid: nine rows, the kick nearest (eight until iteration 16's
+##   package D gave the drums a second cymbal, in the same depth of deck).
+##   Each row is a voice: a pad to play it, its mute and solo, and its
+##   sixteen steps in four beats. Right of the grid, a button for each of
+##   the five things a hit has
 ## - a running light over every column
 ## - the screen, the eight knobs of the voice, the knobs of the whole
 ##   machine, and in the far right corner, out of the way of everything, the
 ##   red button that wipes the drums
 ##
 ## All measurements are metres. It is built large, to the scale of the
-## character's hands and of a pointer that has to hit one pad of 128.
+## character's hands and of a pointer that has to hit one pad of 144.
 
-const VOICES: int = 8
+const VOICES: int = 9
 const COLUMNS: int = Song.STEPS_PER_BAR
 ## The bar buttons: eight (iteration 15, package A), over the grid's first
 ## beat in two rows of four, bars 1 to 4 up the deck and 5 to 8 nearer the
@@ -59,15 +61,19 @@ const SOLO_X: float = -0.5
 const STEP_X: float = -0.424
 const STEP_PITCH: float = 0.06
 const BEAT_GAP: float = 0.012
-const PAD: Vector3 = Vector3(0.052, 0.012, 0.046)
+const PAD: Vector3 = Vector3(0.052, 0.012, 0.041)
 const MODE_X: float = 0.615
 
-## Up the deck.
+## Up the deck: the nine rows of the grid take the depth the eight did.
 const BUTTON_Z: float = -0.045
 const CAPTION_Z: float = -0.088
-const ROW_Z: float = -0.132
-const ROW_PITCH: float = 0.054
+const ROW_Z: float = -0.13
+const ROW_PITCH: float = 0.048
 const RUN_Z: float = -0.549
+## The buttons of what the pads show, along the grid's right: the far one
+## first, from the far edge of the far row to the near edge of the near.
+const MODES_FAR: float = -0.5345
+const MODES_NEAR: float = -0.1095
 ## The two rows of knobs at the top, the far one first.
 const KNOB_ROWS: Array[float] = [-0.738, -0.622]
 const VOICE_KNOB_X: float = 0.035
@@ -95,7 +101,7 @@ const SCREEN_TILT: float = 0.85
 const BUTTON: Vector3 = Vector3(0.066, 0.01, 0.05)
 const WIDE_BUTTON: Vector3 = Vector3(0.088, 0.01, 0.05)
 const SMALL_BUTTON: Vector3 = Vector3(0.052, 0.01, 0.05)
-const MODE_BUTTON: Vector3 = Vector3(0.11, 0.01, 0.09)
+const MODE_BUTTON: Vector3 = Vector3(0.11, 0.01, 0.074)
 const LETTERS: float = 0.0135
 ## How wide a letter is for how tall it is, more or less.
 const LETTER_WIDTH: float = 0.9
@@ -115,7 +121,8 @@ var solo_marks: Array[Label3D] = []
 ## One light over each column: the one of the playing step is lit.
 var running: Array[GearLight] = []
 var bars: Array[GearButton] = []
-## VELOCITY, CHANCE, REPEAT, NUDGE: the buttons that show one on the pads.
+## VELOCITY, CHANCE, REPEAT, NUDGE, TUNE: the buttons that show one on the
+## pads.
 var modes: Array[GearButton] = []
 ## The eight knobs of the voice: the far row first, left to right.
 var knobs: Array[GearKnob] = []
@@ -334,12 +341,13 @@ func _build_buttons() -> void:
 	_print("BEAT ENGINE", Vector2(MODE_X, BUTTON_Z + 0.02), GearLook.INK, 0, 0.0085)
 
 
-## Right of the grid: VELOCITY, CHANCE, REPEAT and NUDGE, the far one first.
-## Each shows that one thing about every hit on the pads.
+## Right of the grid: VELOCITY, CHANCE, REPEAT, NUDGE and TUNE, the far one
+## first. Each shows that one thing about every hit on the pads.
 func _build_modes() -> void:
 	var digits: PackedStringArray = PackedStringArray()
+	var each: float = (MODES_NEAR - MODES_FAR) / BeatWriter.FIELDS
 	for index: int in BeatWriter.FIELDS:
-		var z: float = row_z(VOICES - 1) + (index * 2 + 0.5) * ROW_PITCH
+		var z: float = MODES_FAR + (index + 0.5) * each
 		var button: GearButton = GearButton.new(
 			"mode:%d" % index, MODE_BUTTON, BeatWriter.NAMES[index], LETTERS
 		)

@@ -10,7 +10,7 @@ extends TestCase
 ## A synth's cutoff and a track's level, as the engine describes them.
 const CUTOFF: Dictionary = {"name": "cutoff", "min": 30.0, "max": 18000.0, "curve": "exp"}
 const LEVEL: Dictionary = {"name": "level", "min": 0.0, "max": 1.0, "curve": "lin"}
-const BASS: int = 8
+const BASS: int = 9
 ## Where the song has the bass's cutoff.
 const OWN: float = 160.0
 
