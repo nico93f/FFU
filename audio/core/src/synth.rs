@@ -1957,7 +1957,13 @@ impl Synth {
                 voice.wave.env.tick(&config.wave.shape);
             }
             if config.motion.on {
-                mine.move_on(voice, &config, &self.slow, self.clock, &mut self.motion_noise);
+                mine.move_on(
+                    voice,
+                    &config,
+                    &self.slow,
+                    self.clock,
+                    &mut self.motion_noise,
+                );
             }
             voice.control(&config, &self.slow, self.sample_rate, place, mine);
             level = level.max(voice.level());
