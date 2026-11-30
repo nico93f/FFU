@@ -114,7 +114,9 @@ func _init(plays: SongPlayer = null) -> void:
 	# shut in between the instruments and the wall.
 	exit_at = Vector3(0.0, 0.0, Studio.BACK_ROW_EXIT)
 	var top: float = LugBody.FACE_Y
-	close_view = View.new(Vector3(0.0, top + 1.0, 0.98), Vector3(0.0, top - 0.05, -0.02), 48.0, 1.0)
+	# Square on to its face (iteration 17, package C: `GearFace`).
+	face = GearFace.new(self, body.face, [body])
+	close_view = face.view
 	room_view = View.new(Vector3(0.0, top + 0.85, 1.0), Vector3(0.0, top + 0.3, -2.5), 70.0, 0.0)
 	var rests: Array[Vector3] = body.hand_rests()
 	var made: LugHands = LugHands.new(rests[0], rests[1])

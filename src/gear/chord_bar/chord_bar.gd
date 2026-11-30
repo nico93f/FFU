@@ -155,6 +155,11 @@ func _init(plays: SongPlayer = null) -> void:
 	screen = ChordBarScreen.new(self)
 	body = ChordBarBody.new(self, screen)
 	add_child(body)
+	# Square on to its deck, leaning a little towards its screen (iteration 17,
+	# package C: `GearFace`).
+	face = GearFace.new(self, body.deck, [body])
+	face.lean = 0.2
+	close_view = face.view
 	var heights: Callable = func() -> PackedStringArray:
 		return PackedStringArray(ChordBarStyle.HEIGHT_NAMES)
 	(part(HEIGHT_ID) as GearKnob).dial = PickDial.new(

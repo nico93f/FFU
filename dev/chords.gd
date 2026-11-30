@@ -68,7 +68,10 @@ extends Node
 ##   `sounds_us`, `shape_us`, and how often each was drawn, iteration 15's
 ##   package D; the hands at the instruments, `hands_us` and
 ##   `hands_processed`, and the pointer's outline, `pointer_us`, iteration
-##   17's package A). Run it without `--realtime`.
+##   17's package A; with the room round a face dimmed, and framing the face
+##   of what is sat at, a call, `face_frame_us`, and finding the section
+##   under the pointer, `section_at_us`, package C). Run it without
+##   `--realtime`.
 ## - `chords-time=FRAME`: at that frame, change the progression a hundred
 ##   times, write the Lug's groove and the Chord Bar's rhythm a hundred times
 ##   each and ask the Lug's plug how SYNTH 1 stands after an edit, and write
@@ -498,6 +501,27 @@ func _measure_hands() -> void:
 		_measured["pointer_us"] = _measured.get("pointer_us", 0.0) + pointer.spent_usec
 
 
+## What framing the face of the instrument sat at takes, a call (iteration
+## 17, package C: `face_frame_us`), and finding the section under the
+## pointer (`section_at_us`): neither is done every frame, but as the camera
+## sits down, moves in or out, or the picture changes shape, and as the
+## mouse moves.
+func _measure_face() -> void:
+	var at: Instrument = _main.get("focused") as Instrument
+	if at == null or at.face == null:
+		return
+	var aspect: float = _main.rig.aspect()
+	var started: int = Time.get_ticks_usec()
+	for time: int in 20:
+		at.face.frame(aspect)
+	_kept["face_frame_us"] = (Time.get_ticks_usec() - started) / 20.0
+	var middle: Vector2 = get_viewport().get_visible_rect().size / 2.0
+	started = Time.get_ticks_usec()
+	for time: int in 200:
+		at.face.section_at(middle)
+	_kept["section_at_us"] = (Time.get_ticks_usec() - started) / 200.0
+
+
 ## What the synthesizers' SOUNDS and SHAPE pages (and the row over every
 ## page) have taken to draw, all told, and how often (iteration 15, package
 ## D).
@@ -588,6 +612,7 @@ func _measure() -> void:
 		_pages_from = _pages_drawn()
 	if _frame < _measure_from + _measure_frames:
 		return
+	_measure_face()
 	var pages: Dictionary[String, float] = _pages_drawn()
 	for name: String in pages:
 		_measured[name] = pages[name] - _pages_from[name]

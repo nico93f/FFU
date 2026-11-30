@@ -211,6 +211,9 @@ func _init(plays: SongPlayer = null) -> void:
 	)
 	body = CrankBody.new(self)
 	add_child(body)
+	# Square on to its top, from over it (iteration 17, package C: `GearFace`).
+	face = GearFace.new(self, body, [body])
+	close_view = face.view
 	strip = GearProgression.new(track)
 	strip.low = CrankArp.LOW
 	strip.plug = plug

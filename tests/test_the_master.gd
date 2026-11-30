@@ -48,7 +48,7 @@ func test_sat_at_from_in_front_of_its_table() -> void:
 	var seat: Vector3 = _studio.sofa.global_transform * StudioSofa.SIT_AT
 	var off: Vector3 = _player.global_position - seat
 	near(Vector2(off.x, off.z).length(), 0.0, 0.05, "on the sofa")
-	var view: Vector3 = _box.global_transform * _box.close_view.from
+	var view: Vector3 = _close_place(_box)
 	var there: Callable = func() -> bool:
 		return _main.rig.camera.global_position.distance_to(view) < 0.05
 	check(await _until(there), "the camera goes over the seated player's head")
