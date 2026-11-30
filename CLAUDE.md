@@ -128,6 +128,7 @@ Read anything, change only through `Music` (or the song player an instrument was
 | --- | --- |
 | Any of the game's code | `src/CLAUDE.md` (what exists; asking the level, the floor's height, nodes) |
 | The song, `Music`, chords, sections, the list of songs, patches, kits | `src/music/CLAUDE.md` |
+| The sounds: patches and kits as files, `Patch`, `Kit`, a sound heard without the song taking it, the synth's knobs of iteration 16 | `patches/CLAUDE.md` |
 | Instruments: parts, hands, slots, keyboards, drum machines, the stage's sides, the camera square on to a face | `src/gear/CLAUDE.md` |
 | The synthesizer's piano roll and big screen's pages; the drum machine's own | `src/gear/keyboard/`, `drums/` |
 | The party's laptop and DAW, the studio's laptop and ARRANGE | `src/gear/laptop/CLAUDE.md` |
