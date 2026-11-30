@@ -214,20 +214,22 @@ func test_a_box_selects_and_the_keys_move_copy_and_undo() -> void:
 	_finish()
 
 
-func test_a_finger_reaches_where_the_pointer_presses_and_alt_leaves_the_grid() -> void:
+func test_the_pointer_alone_presses_on_the_big_screen_and_alt_leaves_the_grid() -> void:
 	await _start()
 	await _open(-1)
 	var track: Track = _music.song.tracks[_keys]
 	eq(_roll.low, _synth.base + SynthKeyboard.TYPING_FROM, "an empty track opens on its home rows")
 	_roll.low = LOW
-	# A finger goes where the pointer presses on the big screen.
+	# The pointer alone presses on the big screen (iteration 17, package A):
+	# no finger goes there; the roll says what the press does on its own
+	# line, and the line at the foot of the picture leaves it to the roll.
 	_press("cell:10:66")
 	var spot: GearPart = _synth.part(RollLayout.NOTES_ID)
-	var landed: Callable = func() -> bool:
-		var tip: Vector3 = _synth.hands.tip_on(spot)
-		var aimed: Vector3 = _synth.stand.point_at(_roll.point("cell:10:66"))
-		return tip != Vector3.INF and tip.distance_to(aimed) < 0.03
-	check(await _until(landed), "a finger lands where the pointer pressed")
+	check(spot.held, "the notes' spot is down")
+	check(not _roll.says().is_empty(), "the roll says what is under the pointer: %s" % _roll.says())
+	await _frames(2)
+	eq(_pointed_line(), "", "and the line at the foot says nothing over it")
+	check(_no_hands(_synth), "no hand reaches for it")
 	_release("cell:10:66")
 	# GRID 1/4: a note four steps long; dragged with Alt held, a step at a time.
 	_click(RollLayout.SNAP_ID)

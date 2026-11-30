@@ -285,6 +285,16 @@ func says(part_id: String) -> String:
 	return words
 
 
+## For the line under the hint: what the screen says of the part (`says`),
+## or what every instrument says of it. Nothing on ARRANGE's touchscreen,
+## which says what is under the pointer along its own foot.
+func _names(on: GearPart) -> String:
+	if on is ScreenSpot and page == ARRANGE_PAGE:
+		return ""
+	var said: String = says(on.id)
+	return said if not said.is_empty() else super(on)
+
+
 ## Where a part is on the screen, as for any instrument; and for a lane of
 ## knobs on ARRANGE, a cell at a height: `auto:8:3@0.9` is the bass's lane
 ## on bar 4, nine tenths of the way up (`ArrangeKnobs.point_at`); and a beat
@@ -344,11 +354,9 @@ func show_page(which: int) -> void:
 	close_view = _arrange_view if page == ARRANGE_PAGE else _chords_view
 	var other: GearHands = _screen_hands if page == ARRANGE_PAGE else _keys_hands
 	hands.lift_all()
-	hands.visible = false
-	hands.set_process(false)
+	hands.appear(false)
 	hands = other
-	hands.visible = focused
-	hands.set_process(true)
+	hands.appear(focused)
 	show_room(false)
 
 

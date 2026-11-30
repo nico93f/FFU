@@ -11,7 +11,7 @@ Since iteration 15's package B (`docs/specs/19-real-instruments-easy-inputs.md`)
 
 ## Layout
 
-- `gear/lug/` is the Lug (iteration 6, F): `Lug` (what its parts do), `LugBody`, `LugKnob` (the big knob, a `GearPart` the Lug turns itself), `LugPath` (the knob's path through the synth's knobs: a helping wheel), `LugGrooves` (the grooves and the pads as roles of the chord, the key's register, recording into a part), `LugHands` (a `GearHands` whose hand closes round the knob and whose arm winds up), `LugScreen`.
+- `gear/lug/` is the Lug (iteration 6, F): `Lug` (what its parts do), `LugBody`, `LugKnob` (the big knob, a `GearPart` the Lug turns itself), `LugPath` (the knob's path through the synth's knobs: a helping wheel), `LugGrooves` (the grooves and the pads as roles of the chord, the key's register, recording into a part), `LugHands` (a `GearHands` whose hand closes round the knob and whose arm winds up; off with every instrument's hands since iteration 17's package A, the pointer alone turning the knob: `src/gear/CLAUDE.md`), `LugScreen`.
 
 ## Commands
 

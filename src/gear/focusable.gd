@@ -40,6 +40,13 @@ func hint() -> String:
 	return ""
 
 
+## The line under it while focused: what the pointer is on, by name, and
+## its value ("CUTOFF  5.00 kHz"), or "" with the pointer on nothing
+## (iteration 17, package A).
+func pointed() -> String:
+	return ""
+
+
 ## The player focuses on this: put them where they belong and point the
 ## camera.
 func enter(_player: Player, _rig: CameraRig) -> void:

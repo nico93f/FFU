@@ -59,9 +59,13 @@ func test_sat_at_from_in_front_of_its_table() -> void:
 	for id: String in [MasterBox.PLAY_ID, MasterBox.BYPASS_ID]:
 		check(_in_picture(_box.part(id).touch_point()), "and %s" % id)
 	check(_in_picture(_box.body.needle.global_position), "and the meter")
-	check(_box.hands.visible, "the hands are at it")
+	check(_no_hands(_box), "the pointer alone at it: no hands (iteration 17, package A)")
 	var hinted: Callable = func() -> bool: return _main.hud.prompt().contains("starting point")
 	check(await _until(hinted), "the hint says what the keys do")
+	_hover("reverb_time")
+	check(await _until(_outlined.bind(_box.part("reverb_time"))), "a knob under the pointer is lit")
+	var named: Callable = _pointed_says.bind(_box.knob_words("reverb_time"))
+	check(await _until(named), "and named with its value: %s" % _pointed_line())
 	_key(KEY_TAB)
 	var party: Callable = func() -> bool:
 		return _in_picture(Vector3(0.0, 1.6, Playground.HALL_END - 3.0))

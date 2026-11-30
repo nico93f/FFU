@@ -91,11 +91,11 @@ func test_a_key_pressed_with_the_mouse_sounds_and_stops() -> void:
 	check(await _sounding(1), "a key under the pointer sounds")
 	check(_keyboard.live.is_holding(_keys, C3), "at its own pitch")
 	check(_keyboard.part(c3).held, "and the key is down")
-	var on_it: Callable = func() -> bool:
-		var key_at: Vector3 = _keyboard.part(c3).touch_point()
-		var left: float = _keyboard.hands.fingertip(0).distance_to(key_at)
-		return minf(left, _keyboard.hands.fingertip(1).distance_to(key_at)) < 0.02
-	check(await _until(on_it), "and a hand goes to it")
+	# No hand goes to it (iteration 17, package A): the pointer's outline is
+	# on it, and the line under the hint names its note.
+	check(await _until(_outlined.bind(_keyboard.part(c3))), "the pointer's outline is on it")
+	check(await _until(_pointed_says.bind("C3")), "and it is named: %s" % _pointed_line())
+	check(_no_hands(_keyboard), "no hand")
 
 	# Sliding along the keys plays them one after another.
 	var d3: String = _keyboard.key_id(C3 + 2)

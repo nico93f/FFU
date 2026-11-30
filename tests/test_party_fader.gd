@@ -89,12 +89,15 @@ func test_dragged_it_lets_the_party_in_none_some_or_the_hall_s() -> void:
 	await _at_fader()
 	_press(PartyFader.CAP_ID)
 	check(_fader.cap.held, "the cap is taken")
-	await _frames(2)
-	check(_fader.hands.digits() > 0, "a finger on it")
+	# No hand on it (iteration 17, package A): the pointer holds it, outlined.
+	check(await _until(_outlined.bind(_fader.cap)), "the pointer's outline on the cap")
+	check(_no_hands(_fader), "and no hand")
 	_move("at:0.25")
 	_move("at:0.5")
-	_release("at:0.5")
 	near(_fader.level, 0.5, 0.01, "dragged half way up")
+	var said: Callable = _pointed_says.bind("-12 dB")
+	check(await _until(said), "the line under the hint says so: %s" % _pointed_line())
+	_release("at:0.5")
 	eq(_fader.says(), "-12 dB", "it says -12 dB")
 	var some: Callable = func() -> bool: return absf(_studio.sound.party_share - 0.25) < 0.005
 	check(await _until(some), "a quarter of the party comes in")

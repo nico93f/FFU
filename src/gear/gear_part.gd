@@ -66,6 +66,23 @@ func touch_point() -> Vector3:
 	return global_transform * touch
 
 
+## What it is called, and its value if it has one, for the line under the
+## hint while the pointer is on it (iteration 17, package A; the instrument
+## asks, `Instrument._names`, and may say more): here in words from its id
+## (`bar:3` is BAR 4, `octave:-1` OCTAVE -1); a button says its lettering,
+## a knob what it turns and where that stands.
+func says() -> String:
+	var words: String = String(kind).replace("_", " ").to_upper()
+	var numbers: PackedStringArray = id.split(":")
+	for at: int in range(1, numbers.size()):
+		var number: int = numbers[at].to_int()
+		if numbers[at].is_valid_int():
+			words += " %d" % (number + 1 if number >= 0 else number)
+		else:
+			words += " " + numbers[at].to_upper()
+	return words
+
+
 ## For a part that only redraws when something changes.
 func _hover_changed() -> void:
 	pass

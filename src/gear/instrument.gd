@@ -12,24 +12,28 @@ extends Focusable
 ##
 ## Focus. `enter` stands the player at `stand_at` and moves the camera to the
 ## close view: the player's own, looking down on the instrument the way one
-## looks at gear on a table, with their hands on it (`GearHands`; the rest of
-## the body is not drawn meanwhile). A second view from the same spot looks up
-## over it at the room (`show_room`, the Tab key). Holding the right mouse
-## button looks around in either.
+## looks at gear on a table (the body is not drawn meanwhile; nor, since
+## iteration 17's package A, the hands, unless god mode brings them back:
+## `GearHands.shown`). A second view from the same spot looks up over it at
+## the room (`show_room`, the Tab key). Holding the right mouse button looks
+## around in either.
 ##
 ## The pointer. While focused the mouse works the parts where they are in the
 ## world: `part_at` finds the part under a point of the screen. A press calls
 ## `_press`, letting go `_release`. A knob is turned here, by dragging up and
 ## down, by the wheel, and put back by a double click. Any other part can
 ## take a drag for itself (`_drag`), or let the pointer slide on to the next
-## part (`_slides`).
+## part (`_slides`). The part under the pointer (`hovered`), or the one it
+## holds (`active`), lights up and is outlined (`GearPointer`), and the line
+## under the hint names it and its value (`pointed`, from `_names`: "CUTOFF
+## 5.00 kHz"), iteration 17's package A.
 ##
 ## What is down. Whatever presses a part says so with `hold`, under a name of
 ## its own (the pointer, a key of the computer keyboard), and `let_go` when
 ## it comes up. That is the one place that knows what is down right now
-## (`held_parts`): a part shows it (`GearPart.held`), and the player's hands
-## put a finger on each (`GearHands`). The pointer's hold is seen to here;
-## an instrument adds the ones its keys make.
+## (`held_parts`): a part shows it (`GearPart.held`), and the player's hands,
+## when god mode has them on, put a finger on each (`GearHands`). The
+## pointer's hold is seen to here; an instrument adds the ones its keys make.
 ##
 ## The red button. An instrument that has a `WipeButton` on it gets the
 ## whole of that here: a press or its key arms it and a second one takes
@@ -102,6 +106,8 @@ var hovered: GearPart = null
 ## one of them held.
 var shift: bool = false
 var ctrl: bool = false
+## The player's hands at it, hidden and still unless god mode has them on
+## (`GearHands.shown`).
 var hands: GearHands
 ## The red button that empties the instrument, if one was put on it.
 var wipe: WipeButton = null
@@ -275,14 +281,25 @@ func capture_point(id: String) -> Vector2:
 	return point_of(id.trim_prefix(prefix))
 
 
+## What the line under the hint says while focused: the part the pointer is
+## on, or holds, by name, and its value ("CUTOFF  5.00 kHz"), or "" with the
+## pointer on nothing (iteration 17, package A). Each instrument names its
+## own parts in `_names`.
+func pointed() -> String:
+	var on: GearPart = active if active != null else hovered
+	if on == null or not focused or looking_at_room:
+		return ""
+	return _names(on).strip_edges()
+
+
 # --- what is down ---
 
 
 ## Something goes down on one part or several (a chord) and stays until
 ## `let_go` is called with the same name. `what` is whatever the caller
 ## likes: the pointer, a key of the computer keyboard. Holding again under
-## the same name moves the hold. The parts show that they are down, and a
-## finger goes to each.
+## the same name moves the hold. The parts show that they are down (and a
+## finger goes to each, when god mode has the hands on).
 func hold(what: Variant, parts: Array[GearPart]) -> void:
 	var before: Array = _holds.get(what, [])
 	_holds[what] = parts.filter(func(part: GearPart) -> bool: return part != null)
@@ -291,7 +308,7 @@ func hold(what: Variant, parts: Array[GearPart]) -> void:
 		if hands != null:
 			hands.touched(part)
 	for part: GearPart in before:
-		part.held = is_held(part)
+		part.held = _is_held(part)
 
 
 ## It comes back up.
@@ -299,7 +316,7 @@ func let_go(what: Variant) -> void:
 	var before: Array = _holds.get(what, [])
 	_holds.erase(what)
 	for part: GearPart in before:
-		part.held = is_held(part)
+		part.held = _is_held(part)
 
 
 ## Everything comes up, except what the pointer is still down on.
@@ -319,15 +336,9 @@ func held_parts() -> Array[GearPart]:
 	return down
 
 
-func is_held(part: GearPart) -> bool:
-	for parts: Array in _holds.values():
-		if parts.has(part):
-			return true
-	return false
-
-
 ## A part is worked for a moment with nothing held down: the wheel over a
-## knob, a key that stands for a button. A finger is seen going to it.
+## knob, a key that stands for a button. A finger is seen going to it, when
+## god mode has the hands on.
 func poke(poked: GearPart) -> void:
 	if poked != null and hands != null and focused and not looking_at_room:
 		hands.touched(poked)
@@ -377,9 +388,10 @@ func enter(player: Player, rig: CameraRig) -> void:
 	_rig = rig
 	var stand: Vector3 = global_transform * stand_at
 	player.sit(Transform3D(global_transform.basis.orthonormalized(), stand), false)
-	# The view is the player's own from here on: only their hands are seen.
+	# The view is the player's own from here on: the body is not seen, nor the
+	# hands unless god mode has them on.
 	player.body.visible = false
-	hands.visible = true
+	hands.appear(true)
 	_point_camera()
 	_focus_changed()
 
@@ -393,7 +405,7 @@ func leave(player: Player, rig: CameraRig) -> void:
 	_hover(null)
 	let_go_of_everything()
 	hands.lift_all()
-	hands.visible = false
+	hands.appear(false)
 	focused = false
 	_shift_key = false
 	_ctrl_key = false
@@ -424,6 +436,27 @@ func _press(_pressed: GearPart) -> void:
 ## The pointer came up from it.
 func _release(_released: GearPart) -> void:
 	pass
+
+
+## What a part is called, and its value, for the line under the hint while
+## the pointer is on it (`pointed`): the red button, MUTE and SOLO here, the
+## rest as the part says itself (`GearPart.says`: a knob its dial, a button
+## its lettering). An instrument says more of its own parts, and hands the
+## others on to this.
+func _names(on: GearPart) -> String:
+	if on == wipe and wipe != null:
+		return "%s  %s" % [wipe_question(), wipe.how()] if wipe.is_armed() else on.says()
+	if mix != null and on == mix.mute:
+		return "MUTE  %s" % ("on" if mix.is_muted() else "off")
+	if mix != null and on == mix.solo:
+		return "SOLO  %s" % ("on" if mix.is_soloed() else "off")
+	if on == write_button and slot != null:
+		return "WRITE  %s" % ("done" if slot.naming else "into the cartridge in the slot")
+	for strip: GearProgression in progressions:
+		for block: int in strip.blocks.size():
+			if strip.blocks[block] == on:
+				return "BAR %d  %s" % [block + 1, strip.says(block)]
+	return on.says()
 
 
 ## Whether dragging the pointer from one held part onto another lets go of
@@ -512,6 +545,13 @@ func _push_wipe() -> void:
 	if wipe.push():
 		music.clear_tracks(wipes())
 		_wiped()
+
+
+func _is_held(part: GearPart) -> bool:
+	for parts: Array in _holds.values():
+		if parts.has(part):
+			return true
+	return false
 
 
 func _mouse_button(button: InputEventMouseButton) -> bool:

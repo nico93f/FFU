@@ -59,7 +59,7 @@ func test_walking_up_focusing_and_leaving() -> void:
 		return _main.rig.camera.global_position.distance_to(close) < 0.02
 	check(await _until(arrived), "the camera moves in over the pot")
 	check(_main.rig.camera.global_transform.basis.z.y > 0.75, "looking down into it")
-	check(_pot.hands.visible and not player.body.visible, "with the player's hands on it")
+	check(_no_hands(_pot) and not player.body.visible, "the pointer alone at it: no body, no hands")
 	for id: String in PARTS:
 		check(_in_picture(_pot.part(id).touch_point()), "%s is in the picture" % id)
 		check(_pot.part_at(_pot.point_of(id)) == _pot.part(id), "the pointer finds %s" % id)
@@ -155,9 +155,9 @@ func test_a_slap_takes_a_sound_out_and_brings_it_back() -> void:
 	check(_music.is_muted(kick), "a slap on BOOM takes the kick out at once")
 	await _frames(5)
 	check(blob.squash() < 0.7, "the blob squashes flat: %f" % blob.squash())
-	check(_pot.hands.limb_of(blob) >= 0, "a hand is on it")
-	var palm: Vector3 = _pot.hands.fingertip(_pot.hands.limb_of(blob))
-	check(palm.distance_to(blob.touch_point()) < 0.12, "flat on top of it")
+	# No hand slaps it (iteration 17, package A): the pointer holds it, lit.
+	check(blob.held and _outlined(blob), "the pointer holds it down, outlined")
+	check(_no_hands(_pot), "and no hand")
 	_release("blob:0")
 	var most: float = 0.0
 	var until: int = Time.get_ticks_msec() + 300
