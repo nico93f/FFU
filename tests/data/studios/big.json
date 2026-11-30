@@ -17,7 +17,7 @@
 		{"kind": "studio_laptop", "name": "laptop", "at": [0, 0, 8.8]},
 		{"kind": "studio_laptop", "name": "laptop 2", "at": [5.15, 0, 7.35], "turn": -90},
 		{"kind": "easy_machine", "name": "lug", "at": [-4.5, 0, 8.8], "what": "lug", "into": "synth 1"},
-		{"kind": "easy_machine", "name": "lug 2", "at": [5.1, 0, 5.8], "turn": -90, "what": "lug", "into": "synth 5"},
+		{"kind": "easy_machine", "name": "lug 2", "at": [-2.9, 0, 4.4], "turn": 90, "what": "lug", "into": "synth 5"},
 		{"kind": "easy_machine", "name": "chord bar", "at": [-2.3, 0, 8.8], "what": "chord_bar", "into": "synth 2"},
 		{"kind": "easy_machine", "name": "crank", "at": [2.3, 0, 8.8], "what": "crank", "into": "synth 3"},
 		{"kind": "easy_machine", "name": "mouth choir", "at": [2.75, 0, 6.8], "what": "mouth_choir", "into": "synth 4"},

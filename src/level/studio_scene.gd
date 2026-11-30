@@ -139,11 +139,16 @@ func _draw_counts(said: String) -> void:
 	if said != counts:
 		counts = said
 		notify_property_list_changed()
+	# Two counts a line.
+	var parts: PackedStringArray = said.split(", ")
+	var lines: PackedStringArray = PackedStringArray()
+	for index: int in range(0, parts.size(), 2):
+		lines.append(", ".join(parts.slice(index, index + 2)))
 	var words: Label3D = Label3D.new()
-	words.text = said.replace(", instruments", "\ninstruments")
+	words.text = "\n".join(lines)
 	words.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	words.no_depth_test = true
-	words.pixel_size = LevelPiece.WORDS
+	words.pixel_size = LevelPiece.WORDS * 0.8
 	words.modulate = COUNTS_COLOR
 	words.outline_size = 6
 	words.position = Vector3(0.0, Studio.HEIGHT + 0.7, Studio.BACK)
