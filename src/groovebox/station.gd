@@ -110,7 +110,7 @@ func pointed() -> String:
 
 ## What the faceplate's control under the pointer does, as a key of the table
 ## of words (iteration 17, package D).
-func _about() -> String:
+func _words_key() -> String:
 	return panel.about()
 
 

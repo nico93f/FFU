@@ -231,10 +231,7 @@ func says(under: GearPart) -> String:
 		# Moving by itself, or recorded (iteration 16, package E).
 		var moving: int = _dials[spot[1]].moving()
 		var state: String = ["", ", MOVES BY ITSELF", ", RECORDING"][clampi(moving, 0, 2)]
-		words = (
-			"%s %s: %s%s   %s"
-			% [section[1], named[0], named[1], state, _explained(spot[1])]
-		)
+		words = "%s %s: %s%s   %s" % [section[1], named[0], named[1], state, _explained(spot[1])]
 	elif spot.size() == 2 and spot[0] == ShapeLayout.PICTURE_ID:
 		words = _picture_says(spot[1])
 	elif spot.size() == 3 and spot[0] == ShapeLayout.CHOOSE_ID and _dials.has(spot[1]):

@@ -49,10 +49,10 @@ func pointed() -> String:
 
 ## What the pointer is on, as a key of the table of what every control does
 ## (`GearWords`, iteration 17's package D): "synthesizer/play", "synth
-## sound/cutoff"; "" for nothing. Its line is shown under the name. A
-## Focusable says it in `_about`.
+## sound/cutoff"; "" for nothing. Its line is shown beside the name. A
+## Focusable says it in `_words_key`.
 func about() -> String:
-	return _about()
+	return _words_key()
 
 
 ## The player focuses on this: put them where they belong and point the
@@ -69,5 +69,5 @@ func leave(_player: Player, _rig: CameraRig) -> void:
 
 ## The key `about` gives (`Instrument` is at the linter's 20 public
 ## functions, so it overrides this rather than `about`).
-func _about() -> String:
+func _words_key() -> String:
 	return ""

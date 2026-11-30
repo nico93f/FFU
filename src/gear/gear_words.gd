@@ -1,9 +1,11 @@
 class_name GearWords
 extends RefCounted
 ## What every control of every instrument does, in one plain line, and how
-## to work it: shown under its name and value while the pointer is on it
+## to work it: shown beside its name and value while the pointer is on it
 ## (iteration 17, package D, on the user's word: "complex instruments have a
-## lot of knobs and it's not very clear what each of them does").
+## lot of knobs and it's not very clear what each of them does"), on the
+## plate at the foot of the picture (`Hud.set_pointed`), on the synthesizer's
+## SHAPE page and on ARRANGE's lanes of knobs.
 ##
 ## The words are a plain text file the user rewrites in their own voice
 ## (`FILE`), read once, the first time a line is asked for:
@@ -56,9 +58,7 @@ const KNOB_HOW: String = "how/knob"
 const BOOTH: String = "booth"
 ## The engine's kinds of drum, each a heading of its own that falls back on
 ## "every drum". A new kind of drum in the engine goes here too.
-const DRUMS: Array[String] = [
-	"kick", "snare", "clap", "hat", "open hat", "tom", "perc", "cymbal"
-]
+const DRUMS: Array[String] = ["kick", "snare", "clap", "hat", "open hat", "tom", "perc", "cymbal"]
 ## Each instrument's heading, by its class. One not here is called by its
 ## class in words.
 const INSTRUMENTS: Dictionary[String, String] = {
@@ -79,6 +79,9 @@ const INSTRUMENTS: Dictionary[String, String] = {
 ## how to work it (`problems`).
 const LONGEST: int = 72
 
+## Whether the words are shown at all (the god mode panel's "What each
+## control does", on; static: a test that turns it off puts it back).
+static var shown: bool = true
 ## Every line of the file by its key: [what it does, how to work it].
 static var _table: Dictionary[String, PackedStringArray] = {}
 static var _read: bool = false
@@ -86,26 +89,38 @@ static var _read: bool = false
 
 ## What a control does and how to work it, by its key: two lines, the
 ## second "" where there is nothing to say; or none, for a key with no line
-## (nor any it falls back on).
+## (nor any it falls back on), and for every key while the words are not
+## `shown`.
 static func about(key: String) -> PackedStringArray:
-	if key.is_empty():
+	var line: String = line_of(key)
+	if line.is_empty() or not shown:
 		return PackedStringArray()
+	var found: PackedStringArray = _table[line]
+	var how: String = found[1]
+	if how.is_empty() and _is_param(key.get_slice("/", 0)):
+		how = _table.get(KNOB_HOW, PackedStringArray(["", ""]))[0]
+	return PackedStringArray([found[0], how])
+
+
+## The key of the file's line a key finds (itself, or one it falls back
+## on), or "".
+static func line_of(key: String) -> String:
+	if key.is_empty():
+		return ""
 	_read_once()
 	var heading: String = key.get_slice("/", 0)
 	var name: String = key.substr(heading.length() + 1)
-	var param: bool = _is_param(heading)
 	var kind: String = name.get_slice(":", 0)
-	var names: Array[String] = [name, kind + ANY, kind] if name.contains(":") else [name]
+	var names: PackedStringArray = PackedStringArray([name])
+	if name.contains(":"):
+		names.append_array(PackedStringArray([kind + ANY, kind]))
 	while not heading.is_empty():
 		for each: String in names:
-			var found: PackedStringArray = _table.get("%s/%s" % [heading, each], PackedStringArray())
-			if not found.is_empty():
-				var how: String = found[1]
-				if how.is_empty() and param:
-					how = _table.get(KNOB_HOW, PackedStringArray(["", ""]))[0]
-				return PackedStringArray([found[0], how])
+			var line: String = "%s/%s" % [heading, each]
+			if _table.has(line):
+				return line
 		heading = _next(heading)
-	return PackedStringArray()
+	return ""
 
 
 ## The key of an engine parameter: of the whole song (`SongPlayer.GLOBAL`)
@@ -209,7 +224,9 @@ static func _parse(path: String, wrong: PackedStringArray) -> Dictionary[String,
 			wrong.append("line %d says %s a second time" % [number, key])
 		for part: String in [does, how]:
 			if part.length() > LONGEST:
-				wrong.append("line %d, %s: %d letters, over %d" % [number, key, part.length(), LONGEST])
+				wrong.append(
+					"line %d, %s: %d letters, over %d" % [number, key, part.length(), LONGEST]
+				)
 		if does.is_empty():
 			wrong.append("line %d, %s: nothing said of what it does" % [number, key])
 		table[key] = PackedStringArray([does, how])

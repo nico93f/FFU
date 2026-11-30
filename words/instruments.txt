@@ -1,12 +1,13 @@
 # What every control of every instrument does, in one plain line.
-# The game shows it under a control's name and value while the pointer is
+# The game shows it beside a control's name and value while the pointer is
 # on it (iteration 17, package D). These are placeholder words, plain on
 # purpose: rewrite any of them in your own voice.
 #
 # A line is:    name: what it does | how to work it
 # The part after " | " can be left out (a knob says how to work it by
 # itself: see [how]). Keep each part under about 70 letters. Edit, save,
-# start the game: nothing else to run.
+# start the game: nothing else to run. (In a running game, the god mode
+# panel's MUSIC page, "At the instruments", READ reads it again.)
 #
 # The heading in brackets is whose controls follow: an instrument, or a
 # kind of sound (the engine's knobs, wherever they are: the synthesizers'
@@ -48,7 +49,7 @@ sound: The sound before or after this one in the list. | Click, or [ and ].
 octave: Moves the keys an octave lower or higher. | Click, or Z and X.
 page: Turns the eight knobs to the page before or after. | Click, or comma and full stop.
 play: Starts the loop, or stops it. | Click, or Space.
-record: Records what you play on the keys into its loop as it goes round. | Click, or R.
+record: Records the keys and knobs you play into its loop as it goes round. | Click, or R.
 clear: Takes away every note of its loop. | Press twice, or Backspace twice.
 chord:3: Each key plays a chord built on it: three notes of the song's key. | Click, or Q.
 chord:4: Each key plays a chord of four notes, richer. | Click, or Q.
@@ -73,7 +74,7 @@ voice: Plays this drum, and chooses it for the knobs. | Click, or A to K.
 mute: Silences this one drum. | Click, or M for the chosen one.
 solo: Plays this one drum alone. | Click, or N for the chosen one.
 play: Starts the loop, or stops it. | Click, or Space.
-record: Records the drums you play into the loop as it goes round. | Click, or R.
+record: Records the drums and knobs you play into the loop as it goes round. | Click, or R.
 clear: Takes away every hit of the chosen drum. | Press twice, or Backspace twice.
 bar: Shows this bar of the loop on the pads. | Click; with LENGTH lit, the length.
 length: Then a BAR button makes the loop that many bars long. | Click, or B; then a BAR.
@@ -161,6 +162,7 @@ wipe: Starts again with an empty song. | Press twice, or 0 twice.
 
 [master]
 play: Plays the studio's song, or stops it. | Click, or Space.
+record: Knobs turned while the song plays are recorded into the section. | Click, or R.
 start: Sets every knob but the volume to this style's master. | Click, or 1 to 8.
 bypass: Plays the song through a plain master, to hear the difference. | Hold, or hold B.
 
@@ -304,7 +306,6 @@ swing: Plays every second step of it late: its own shuffle.
 offset: Plays it a little after the beat, or before: lazy or rushed.
 
 [every drum]
-pitch: How low or high the drum sounds.
 sweep: How far its pitch drops as it hits: a punchy thump.
 sweep_time: How fast its pitch drops as it hits.
 attack: How softly the hit starts: higher takes the snap off.
