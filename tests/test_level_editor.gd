@@ -146,6 +146,14 @@ func test_silly_studio_arrangements_do_not_hang_the_helpers() -> void:
 		func() -> void: (root.get_node("room") as LevelPiece).position = Vector3(50.0, 0.0, 50.0),
 		func() -> void: _take_away(root, "room"),
 		func() -> void: _take_away(root, "drum machine"),
+		# Package E1: the walks from the door (`StudioWalk`) and the air round
+		# each instrument (`StudioAir`) on the biggest floor, through a doorway
+		# with a table across it, round a synthesizer off the grid's turns, and
+		# with every player boxed in.
+		func() -> void: _biggest_room_full(root),
+		func() -> void: _in_the_doorway(root),
+		func() -> void: synth.rotation.y = 0.37,
+		func() -> void: _a_wall_across(root),
 	]
 	for index: int in silly.size():
 		silly[index].call()
@@ -154,6 +162,10 @@ func test_silly_studio_arrangements_do_not_hang_the_helpers() -> void:
 		var took: int = Time.get_ticks_msec() - started
 		check(
 			took < LONGEST, "silly studio change %d: the helpers are back (%d ms)" % [index, took]
+		)
+		check(
+			root.walks == null or root.walks.looked <= StudioWalk.MOST_SQUARES,
+			"silly studio change %d: the walks looked at no more than their squares" % index
 		)
 	check(root.lost > 0 or root.cable_ways.size() < 5, "cables with no way are said")
 	# And at random, as a user trying things might.
@@ -443,6 +455,35 @@ func _ten_synthesizers(root: LevelScene) -> void:
 		synth.sketching = true
 		root.add_child(synth)
 		synth.owner = root
+
+
+## The biggest room a studio may be, a room put back where it can be, and
+## pieces all over its floor (package E1: the walks' most squares).
+func _biggest_room_full(root: LevelScene) -> void:
+	var room: StudioRoomPiece = LevelKinds.make(&"studio_room") as StudioRoomPiece
+	room.name = "big room"
+	room.size = StudioBox.MOST
+	room.sketching = true
+	root.add_child(room)
+	room.owner = root
+	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+	dice.seed = 5
+	for piece: LevelPiece in root.pieces():
+		if not (piece is StudioRoomPiece):
+			piece.position = Vector3(dice.randf_range(-9.5, 9.5), 0.0, dice.randf_range(0.5, 20.0))
+			piece.rotation.y = dice.randf_range(-PI, PI)
+
+
+## A table right across the doorway: nobody gets in (package E1).
+func _in_the_doorway(root: LevelScene) -> void:
+	var table: FurniturePiece = LevelKinds.make(&"furniture") as FurniturePiece
+	table.what = "table"
+	table.size = Vector3(2.5, 0.76, 0.6)
+	table.name = "door table"
+	table.position = Vector3(0.0, 0.0, 0.8)
+	table.sketching = true
+	root.add_child(table)
+	table.owner = root
 
 
 func _take_away(root: LevelScene, called: String) -> void:

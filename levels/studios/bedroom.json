@@ -5,7 +5,7 @@
 	"pieces": [
 		{"kind": "studio_room", "name": "room", "at": [1, 0, 0], "size": [4, 2.7, 5], "flooring": "carpet", "floor_colour": [0, 0, 0, 0], "walls": "panels", "wall_colour": [0, 0, 0, 0], "beams": false, "lamps": "auto"},
 		{"kind": "window", "name": "window", "at": [1.675, 0, 0.43], "width": 0.75, "sill": 0.9, "top": 2.25},
-		{"kind": "synth", "name": "synth 1", "at": [-0.35, 0, 2.765], "turn": 90, "track": "bass", "label": ""},
+		{"kind": "synth", "name": "synth 1", "at": [-0.3, 0, 2.765], "turn": 90, "track": "bass", "label": ""},
 		{"kind": "easy_machine", "name": "lug", "at": [1.305, 0, 4.465], "turn": 180, "what": "lug", "into": "synth 1"},
 		{"kind": "studio_laptop", "name": "laptop", "at": [-0.55, 0, 4.57], "turn": 90},
 		{"kind": "party_fader", "name": "fader", "at": [1.075, 0, 0.43]},
