@@ -20,7 +20,9 @@ in the studio with the sidekick walking you through it (`--guide=NAME`).
 The levels are read
 from `levels/` (the game's own) and `my_levels/` (yours, drawn with the level
 kit: docs/level-kit.md); the game starts in the playground unless one is
-chosen (`--level=NAME`).
+chosen (`--level=NAME`). The studios from `levels/studios/` and
+`my_levels/studios/`: the level opens onto the one its studio piece names
+unless one is chosen (`--studio=NAME`).
 
 Keys: Up and Down choose a line, Left and Right change it, Enter types a
 number or text (or starts, on PLAY), R resets the line, P plays from
@@ -98,6 +100,24 @@ def read_levels() -> dict[str, str]:
     return found
 
 
+def read_studios() -> dict[str, str]:
+    """The studios the level can open onto, by what the menu calls each (its
+    title, and its file's name), each its name for `--studio=`: the game's
+    own in levels/studios/ (today's first), then yours in my_levels/studios/
+    (which win when two are called the same, as in the game)."""
+    found: dict[str, str] = {}
+    for folder in ("levels", "my_levels"):
+        paths = sorted((ROOT / folder / "studios").glob("*.json"), key=lambda p: (p.stem != "studio", p.stem))
+        for path in paths:
+            try:
+                title = json.loads(path.read_text()).get("name", path.stem)
+            except (OSError, ValueError):
+                continue
+            mine = " (yours)" if folder == "my_levels" else ""
+            found[f"{title}: {path.stem}{mine}"] = path.stem
+    return found
+
+
 def read_guides() -> dict[str, str]:
     """The guided recipes the game can start straight into, by the title on
     each one's book, each its name for `--guide=`: the files in guides/, in
@@ -124,6 +144,7 @@ def read_lists() -> dict:
         "singles": stems("singles"),
         "songs": read_songs(),
         "levels": read_levels(),
+        "studios": read_studios(),
         "guides": read_guides(),
     }
 
@@ -136,6 +157,9 @@ SILENCE = "silence"
 PLAYGROUND = "the playground"
 # No guided recipe at the start: its books are on the stand in the studio.
 NO_GUIDE = "none"
+# The studio the level's own studio piece names, unless another is chosen
+# (`--studio=NAME`, `StudioSwap` in the game).
+LEVELS_OWN = "the level's own"
 # The hall's dimmer (`ClubLook` in the game): what the menu calls each level,
 # and the option that gives it. The first is the game's own default.
 LIGHTS = {
@@ -176,6 +200,8 @@ def lines() -> list[tuple]:
          "the party and the studio, or the workshop for making aliens"),
         ("level", "Level", "choice", [PLAYGROUND] + [k for k, v in LISTS["levels"].items() if v != "playground"],
          "the place: the game's own, or one drawn with the level kit (docs/level-kit.md)"),
+        ("studio", "Studio", "choice", [LEVELS_OWN] + list(LISTS["studios"]),
+         "the studio behind the hall's wall: the one the level names, or another (the god mode panel swaps it while playing)"),
         ("guide", "Guided recipe", "choice", [NO_GUIDE] + list(LISTS["guides"]),
          "start in the studio with the sidekick walking you through one (or take its book from the stand there)"),
         ("song", "The party starts", "choice", [SILENCE] + list(LISTS["songs"]),
@@ -216,6 +242,8 @@ PRESETS = [
     ("Glitch the world", {"god": "open on its glitches", "song": "Neon coast"}),
     ("Show it off: Neon coast", {"song": "Neon coast"}),
     ("The shady club", {"level": "The shady club: shady_club"}),
+    ("A bedroom studio, the panel open", {"studio": "A bedroom: bedroom", "god": "open"}),
+    ("A mansion's studio", {"studio": "A mansion's studio: mansion"}),
     ("Learn house: the sidekick's first recipe", {"guide": "How to Make House Music"}),
     ("Disco: everyone in lights", {"items": "everybody", "item_finish": "lights"}),
     ("Neon crowns", {"items": "everybody", "item_kind": "crown", "item_finish": "neon"}),
@@ -276,6 +304,9 @@ def command(settings: dict) -> list[str]:
         level = LISTS["levels"].get(settings.get("level") or "")
         if level:
             run.append(f"--level={level}")
+        studio = LISTS["studios"].get(settings.get("studio") or "")
+        if studio:
+            run.append(f"--studio={studio}")
         guide = LISTS["guides"].get(settings.get("guide") or "")
         if guide:
             run.append(f"--guide={guide}")
@@ -507,6 +538,20 @@ def self_test() -> int:
     club = command({**defaults(), "level": "The shady club: shady_club"})
     if "--level=shady_club" not in club:
         problems.append(f"the shady club chosen: {club}")
+    # The studio: the level's own unless chosen; every studio is a file.
+    if any(part.startswith("--studio=") for part in silent):
+        problems.append(f"the level's own studio by default: {silent}")
+    for wanted in ("studio", "bedroom", "back_room", "mansion"):
+        if wanted not in LISTS["studios"].values():
+            problems.append(f"no {wanted} read from levels/studios/")
+    for label, name in LISTS["studios"].items():
+        if not any((ROOT / folder / "studios" / f"{name}.json").exists() for folder in ("levels", "my_levels")):
+            problems.append(f"studio {label}: no file {name}.json")
+        if f"--studio={name}" not in command({**defaults(), "studio": label}):
+            problems.append(f"the studio {label} chosen")
+    for name, change in PRESETS:
+        if "studio" in change and change["studio"] not in LISTS["studios"]:
+            problems.append(f"preset {name}: no studio {change['studio']}")
     # Guided recipes: none unless chosen; every one is a file, by its book's title.
     if any(part.startswith("--guide=") for part in silent):
         problems.append(f"no guided recipe by default: {silent}")

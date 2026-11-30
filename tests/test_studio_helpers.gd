@@ -13,14 +13,16 @@ const BIG: String = "res://tests/data/studios/big.json"
 const QUICK: int = 1500
 
 
-## Today's studio, the bedroom, the loft and the big test studio: every
-## player reached from the door, every instrument's air clear, nothing new
-## said.
+## Today's studio, the bedroom, the loft, the back room, the mansion (package
+## F1) and the big test studio: every player reached from the door, every
+## instrument's air clear, nothing new said.
 func test_the_game_s_studios_are_all_green() -> void:
 	for level: Level in [
 		Level.studio_named(Level.STUDIO),
 		Level.studio_named("bedroom"),
 		Level.studio_named("loft"),
+		Level.studio_named("back_room"),
+		Level.studio_named("mansion"),
 		Level.open(BIG),
 	]:
 		var root: StudioScene = _drawing(level)

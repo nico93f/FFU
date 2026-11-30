@@ -46,6 +46,7 @@ func make(layout: StudioFacts) -> void:
 			continue
 		instrument.transform = placed.frame
 		instrument.gear_name = placed.tools
+		_keep_the_way_off_inside(instrument, placed, layout.box)
 		if placed.dark:
 			DarkGear.darken(instrument, placed.title)
 			studio.add_child(instrument)
@@ -121,6 +122,23 @@ func plugged_at_start(machine: Instrument) -> Instrument:
 		if _facts[index].name == _facts[at].into:
 			return made[index]
 	return null
+
+
+## Where the player is put down on leaving an instrument (`exit_at`) is
+## behind a back-row machine as today's studio has them, on the room's side
+## of the row; turned towards a wall (the bedroom's Lug, a Bop Pot against a
+## side wall) that is past the wall, and the player fell out of the world
+## (iteration 18, package F1). Such a one puts them down where its player
+## stands instead, which the editor's walk from the door reaches (E1).
+static func _keep_the_way_off_inside(
+	instrument: Instrument, placed: StudioFacts.Placed, box: StudioBox
+) -> void:
+	if box == null or not placed.stands.is_finite():
+		return
+	var off: Vector3 = placed.frame * instrument.exit_at
+	var room: Rect2 = box.floor_area().grow(-Player.RADIUS)
+	if not room.has_point(Vector2(off.x, off.z)):
+		instrument.exit_at = Vector3(placed.stands.x, 0.0, placed.stands.z)
 
 
 func _make(placed: StudioFacts.Placed, music: SongPlayer) -> Instrument:

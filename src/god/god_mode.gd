@@ -55,9 +55,12 @@ var tuning: GodTuning
 var toys: GodToys
 var glitches: Glitches
 
-## The levels there are, by name, and which the choice is on.
+## The levels there are, by name, and which the choice is on; the studios
+## (iteration 18, package F1), and which that choice is on.
 var _levels: PackedStringArray = PackedStringArray()
 var _level: int = 0
+var _studios: PackedStringArray = PackedStringArray()
+var _studio: int = 0
 var _mouse_was: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -151,6 +154,28 @@ func god_entries(to: GodBook) -> void:
 			"Builds the game again in that place. The party's song plays on; the studio's"
 			+ " song, the guests and what lay about are new."
 		)
+	)
+	# Another studio behind the hall's wall, the studio's song taken along
+	# (iteration 18, package F1: `StudioSwap`).
+	_studios = Level.studio_names()
+	_studio = maxi(_studios.find(_studio_now()), 0)
+	to.choice(&"level.studio", "Studio", _studios, _studio_chosen, _choose_studio).stays().said(
+		"Which studio this place opens onto: the game's own studios, and yours."
+	)
+	(
+		to
+		. button(&"level.studio.load", "Swap the studio", _swap_chosen)
+		. called("SWAP")
+		. shown(_studio_says)
+		. said(
+			(
+				"Builds the game again with that studio, you inside its door. The studio's song"
+				+ " comes along; the party's song and the guests stay."
+			)
+		)
+	)
+	to.info(&"level.studio.parts", "The studio's song", _parts_says).said(
+		"Each part on the instrument here that plays its track; one with none here plays on."
 	)
 	to.button(ALL_BACK, "All as it was", all_as_it_was).pin().said(
 		"Every switch, slider and choice of this panel back to how the game started."
@@ -266,18 +291,29 @@ static func level_names() -> PackedStringArray:
 ## at the end of the frame, and this one is freed. `Music` is not part of a
 ## game, so the party's song plays on; everything else is new. Whether there
 ## is such a level (and a scene to make the game from).
-func load_level(called: String) -> bool:
-	var level: Level = Level.named(called)
+##
+## With a studio given (iteration 18, package F1: a studio's name, as a
+## club's studio piece names one), the level opens onto that studio, and the
+## studio's song goes across into it (`StudioSwap`); `called` empty is the
+## level the game is in, its guests kept.
+func load_level(called: String, studio: String = "") -> bool:
+	var level: Level = game.get("level") if called.is_empty() else Level.named(called)
 	if level == null or game.scene_file_path.is_empty() or game.get_parent() == null:
 		return false
+	var swap: StudioSwap = null
+	if not studio.is_empty():
+		var room: Level = Level.studio_named(studio)
+		if room == null:
+			return false
+		swap = StudioSwap.new(room)
 	carried = {"page": panel.page_name() if is_open() else ""}
 	if not is_open():
 		carried = {"quiet": true}
-	_swap.call_deferred(level)
+	_swap.call_deferred(level, swap)
 	return true
 
 
-func _swap(level: Level) -> void:
+func _swap(level: Level, studio: StudioSwap) -> void:
 	var scene: PackedScene = load(game.scene_file_path)
 	var parent: Node = game.get_parent()
 	var tree: SceneTree = get_tree()
@@ -288,6 +324,9 @@ func _swap(level: Level) -> void:
 		close()
 	var fresh: Node = scene.instantiate()
 	fresh.set("level", level)
+	if studio != null:
+		studio.take(game, level == game.get("level"))
+		studio.prepare(fresh)
 	var at: int = game.get_index()
 	var was_current: bool = tree.current_scene == game
 	var old: Node = game
@@ -297,6 +336,8 @@ func _swap(level: Level) -> void:
 	parent.move_child(fresh, at)
 	if was_current:
 		tree.current_scene = fresh
+	if studio != null:
+		studio.hand_over(fresh)
 
 
 func _level_chosen() -> int:
@@ -319,6 +360,36 @@ func _level_says() -> String:
 func _level_now() -> String:
 	var level: Level = game.get("level")
 	return level.path.get_file().get_basename() if level != null else ""
+
+
+func _studio_chosen() -> int:
+	return _studio
+
+
+func _choose_studio(index: int) -> void:
+	_studio = index
+
+
+func _swap_chosen() -> void:
+	if _studio < _studios.size():
+		load_level("", _studios[_studio])
+
+
+func _studio_says() -> String:
+	return "now: %s" % _studio_now()
+
+
+## The studio the game has, by its file's name ("" if none).
+func _studio_now() -> String:
+	var studio: Studio = game.get("studio")
+	if studio == null or studio.level == null:
+		return ""
+	return studio.level.path.get_file().get_basename()
+
+
+func _parts_says() -> String:
+	var studio: Studio = game.get("studio")
+	return StudioSwap.said(studio) if studio != null else ""
 
 
 func _list_is_up() -> bool:

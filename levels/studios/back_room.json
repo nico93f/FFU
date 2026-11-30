@@ -1,0 +1,25 @@
+{
+	"format": 1,
+	"name": "A club's back room",
+	"guests": 0,
+	"pieces": [
+		{"kind": "studio_room", "name": "room", "at": [0, 0, 0], "size": [9, 3.2, 7], "flooring": "concrete", "floor_colour": [0, 0, 0, 0], "walls": "brick", "wall_colour": [0, 0, 0, 0], "beams": true, "lamps": "auto"},
+		{"kind": "window", "name": "window", "at": [-2.5, 0, 0.43], "width": 2.4, "sill": 0.9, "top": 2.5},
+		{"kind": "synth", "name": "synth 1", "at": [-3.7, 0, 2.2], "turn": 90, "track": "bass", "label": ""},
+		{"kind": "synth", "name": "synth 2", "at": [-3.7, 0, 4], "turn": 90, "track": "keys", "label": ""},
+		{"kind": "easy_machine", "name": "chord bar", "at": [-3.7, 0, 5.9], "turn": 90, "what": "chord_bar", "into": "synth 2"},
+		{"kind": "drum_machine", "name": "drum machine", "at": [3.5, 0, 2.6], "turn": -90, "drum_set": "1"},
+		{"kind": "easy_machine", "name": "bop pot", "at": [3.7, 0, 4.6], "turn": -90, "what": "pot", "into": "drum machine"},
+		{"kind": "studio_laptop", "name": "laptop", "at": [3.7, 0, 6.4], "turn": -90},
+		{"kind": "party_fader", "name": "fader", "at": [1.075, 0, 0.43]},
+		{"kind": "furniture", "name": "sofa", "at": [0.2, 0, 3.6], "what": "sofa", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},
+		{"kind": "furniture", "name": "side table", "at": [-1.65, 0, 3.6], "what": "table", "size": [0.6, 0.55, 0.5], "colour": [0, 0, 0, 0]},
+		{"kind": "crate", "name": "crate", "at": [-1.65, 0.55, 3.6]},
+		{"kind": "furniture", "name": "rug", "at": [0.2, 0, 3.1], "what": "rug", "size": [2.6, 0.012, 2], "colour": [0, 0, 0, 0]},
+		{"kind": "book_stand", "name": "book stand", "at": [1.3, 0, 5.3]},
+		{"kind": "library", "name": "shelves", "at": [-0.5, 0, 7.4], "turn": 180, "genres": "yours, house, techno", "length": 5.2},
+		{"kind": "furniture", "name": "floor lamp", "at": [-4, 0, 0.9], "what": "floor_lamp", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},
+		{"kind": "marker", "name": "place studio", "at": [0, 0, -0.8], "turn": 180},
+		{"kind": "marker", "name": "place shelf", "at": [-0.5, 0, 6.4]}
+	]
+}
