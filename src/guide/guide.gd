@@ -66,7 +66,7 @@ class Try:
 		made.did = str(fields.get("did", ""))
 		made.at = GuideLines.read(fields.get("at", []))
 		for gear: String in made.at:
-			if not gear in GuideStep.GEAR:
+			if not gear in GuideStep.gear_names():
 				problems.append('the thing to try "%s": the studio has no "%s"' % [made.id, gear])
 		made.fact = str(fields.get("fact", ""))
 		made.more = str(fields.get("more", ""))

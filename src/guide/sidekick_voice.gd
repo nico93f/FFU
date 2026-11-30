@@ -13,12 +13,10 @@ extends GuideVoice
 ## Where the box sits while the player is at each piece of gear, so that it
 ## covers nothing the hands are on: under the hints where the top of the
 ## picture is floor, to the right at the drum machine (over its cartridge
-## slot), at the side at the laptop (whose screen fills the top).
+## slot), at the side at the laptop (whose screen fills the top). At every
+## synthesizer (`synth_1` on, `StudioSynths`) at the top, `AT_SYNTH`.
 const PLACES: Dictionary[String, SidekickBox.Place] = {
 	"drums": SidekickBox.Place.TOP_RIGHT,
-	"synth_1": SidekickBox.Place.TOP,
-	"synth_2": SidekickBox.Place.TOP,
-	"synth_3": SidekickBox.Place.TOP,
 	"pot": SidekickBox.Place.TOP,
 	"laptop": SidekickBox.Place.LEFT,
 	"lug": SidekickBox.Place.TOP,
@@ -26,6 +24,7 @@ const PLACES: Dictionary[String, SidekickBox.Place] = {
 	"crank": SidekickBox.Place.TOP,
 	"master": SidekickBox.Place.TOP,
 }
+const AT_SYNTH: SidekickBox.Place = SidekickBox.Place.TOP
 ## What the small print says about the keys.
 const KEYS_TASTE: String = "F2  sounds good"
 const KEYS_STEP: String = "F3  put away"
@@ -33,12 +32,10 @@ const KEYS_STEP: String = "F3  put away"
 ## try, and the small print (the key that puts the loop back as built).
 const YOURS_TITLE: String = "MAKE IT YOURS"
 const KEYS_YOURS: String = "F4  back as built"
-## What each piece of gear is called where the box says where to go.
+## What each piece of gear is called where the box says where to go (a
+## synthesizer by its number: `synth_2` is "synth 2").
 const GEAR_NAMES: Dictionary[String, String] = {
 	"drums": "the drum machine",
-	"synth_1": "synth 1",
-	"synth_2": "synth 2",
-	"synth_3": "synth 3",
 	"pot": "the Bop Pot",
 	"laptop": "the laptop",
 	"lug": "the Lug",
@@ -103,7 +100,8 @@ func _process(_delta: float) -> void:
 		return
 	var started: int = Time.get_ticks_usec()
 	var here: String = at_gear.call() if at_gear.is_valid() else ""
-	box.place = PLACES.get(here, SidekickBox.Place.BOTTOM)
+	var place: SidekickBox.Place = PLACES.get(here, SidekickBox.Place.BOTTOM)
+	box.place = AT_SYNTH if StudioSynths.index_of(here) >= 0 else place
 	box.right_edge = right_taken.call() if right_taken.is_valid() else INF
 	if hidden and box.is_open():
 		box.close()
@@ -212,7 +210,8 @@ func _point(here: String) -> void:
 	# in the marker's colour, in place of the keys.
 	var where: String = ""
 	if gear != null and not there:
-		where = "AT %s" % String(GEAR_NAMES.get(_step.at, "")).to_upper()
+		var called: String = GEAR_NAMES.get(_step.at, _step.at.replace("_", " "))
+		where = "AT %s" % called.to_upper()
 	if _briefed and _step != null and where != _where:
 		_where = where
 		box.set_keys(_keys if where.is_empty() else where)

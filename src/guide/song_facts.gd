@@ -332,13 +332,15 @@ static func reading(song: Song, what: String) -> int:
 	return _track_reading(track, pieces[0]) if track != null else 0
 
 
-## Every reading of the song's own tracks at once, by name: to see what a
-## change was about, by comparing with the ones taken before it.
+## Every reading of the song at once, by name: to see what a change was
+## about, by comparing with the ones taken before it. Every track's, not the
+## first set's alone (iteration 15, package D2): SYNTH 4's `keys_3` is worked
+## on too, and a track that comes to be used has had its readings all along.
 static func readings(song: Song) -> Dictionary[String, int]:
 	var found: Dictionary[String, int] = {}
 	for what: String in ["tempo", "swing", "key", "chords"]:
 		found[what] = reading(song, what)
-	for index: int in song.set_tracks():
+	for index: int in song.tracks.size():
 		var track: Track = song.tracks[index]
 		for side: String in TRACK_READINGS:
 			found["%s:%s" % [side, track.id]] = _track_reading(track, side)

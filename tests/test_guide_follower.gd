@@ -139,7 +139,7 @@ func test_every_recipe_that_ships_reads_clean() -> void:
 	eq(house.steps.size(), 11, "the house loop is eleven steps")
 	eq(house.tries.size(), 8, "and eight things to try")
 	# At an instrument the box lists only what is done there: two rows of two.
-	for gear: String in GuideStep.GEAR:
+	for gear: String in GuideStep.gear_names():
 		for guide: Guide in library:
 			var there: int = 0
 			for each: Guide.Try in guide.tries:

@@ -974,7 +974,7 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
     of_set(FIRST_SET[6], 2, "perc_3", "Perc 3", None),
     of_set(FIRST_SET[7], 2, "cymbal_3", "Cymbal 3", None),
     of_set(FIRST_SET[8], 2, "bass_3", "Bass 3", None),
-    of_set(FIRST_SET[9], 2, "keys_3", "Keys 3", None),
+    of_set(SECOND_KEYS, 2, "keys_3", "Keys 3", None),
     of_set(FIRST_SET[10], 2, "lead_3", "Lead 3", None),
     of_set(FIRST_SET[0], 3, "kick_4", "Kick 4", None),
     of_set(FIRST_SET[1], 3, "snare_4", "Snare 4", None),
@@ -985,7 +985,7 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
     of_set(FIRST_SET[6], 3, "perc_4", "Perc 4", None),
     of_set(FIRST_SET[7], 3, "cymbal_4", "Cymbal 4", None),
     of_set(FIRST_SET[8], 3, "bass_4", "Bass 4", None),
-    of_set(FIRST_SET[9], 3, "keys_4", "Keys 4", None),
+    of_set(SECOND_KEYS, 3, "keys_4", "Keys 4", None),
     of_set(FIRST_SET[10], 3, "lead_4", "Lead 4", None),
 ];
 
@@ -1213,6 +1213,18 @@ pub const FIRST_SET: [TrackInfo; SET] = [
         ],
     ),
 ];
+
+/// The keys of the third and fourth sets are the stage's second keyboards'
+/// (iteration 7, package J: any synth part) and the studio's SYNTH 4's
+/// (`keys_3`, iteration 15, package D2): the keys' sound to begin with and
+/// a colour of their own, gold, so that SYNTH 4 does not look like SYNTH 2
+/// (the keys) beside it, nor its row on the studio laptop's ARRANGE like
+/// the keys' row. Only the colour differs from the keys': they sound as
+/// they always did.
+const SECOND_KEYS: TrackInfo = TrackInfo {
+    color: [1.0, 0.76, 0.18],
+    ..FIRST_SET[9]
+};
 
 pub fn track_index(id: &str) -> Option<usize> {
     TRACK_TABLE.iter().position(|track| track.id == id)

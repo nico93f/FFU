@@ -13,7 +13,7 @@ extends RefCounted
 ##
 ## Where it happens is the name of a piece of the studio's gear (`at`, a
 ## variable of `Studio`: `drums`, `pot`, `laptop`, `lug`, `chord_bar`,
-## `crank`, `synth_1` to `synth_3`, `master`), and what to press there is a
+## `crank`, `synth_1` to `synth_4`, `master`), and what to press there is a
 ## list of pointers
 ## (`point`), each for one piece of gear: its `parts` by id, or the `hits` a
 ## drum machine's pads should get (a track and steps of a bar). Whoever
@@ -42,11 +42,9 @@ const FIELDS: PackedStringArray = [
 ## counts as done, when the step does not say: a knob still being turned.
 const SETTLE: float = 0.3
 ## The studio's gear a step can send the player to: variables of `Studio`
-## (the master since iteration 14, package A; the three synthesizers in
-## place of the keyboard since iteration 15, package A).
-const GEAR: PackedStringArray = [
-	"drums", "pot", "laptop", "lug", "chord_bar", "crank", "synth_1", "synth_2", "synth_3", "master"
-]
+## (the master since iteration 14, package A), and each of its synthesizers
+## (`gear_names()`: in place of the keyboard since iteration 15, package A).
+const GEAR: PackedStringArray = ["drums", "pot", "laptop", "lug", "chord_bar", "crank", "master"]
 
 
 ## Something to point at on one piece of gear.
@@ -132,6 +130,16 @@ func spare(song: Song) -> int:
 	return extra
 
 
+## Every name of the studio's gear a step can send the player to: `GEAR`,
+## then each synthesizer of the studio's line-up, `synth_1` to `synth_4`
+## (`StudioSynths`: a synthesizer more is a name more, iteration 15,
+## package D2).
+static func gear_names() -> PackedStringArray:
+	var names: PackedStringArray = GEAR.duplicate()
+	names.append_array(StudioSynths.recipe_names())
+	return names
+
+
 ## What to point at on a piece of gear, or null.
 func pointer_for(gear: String) -> Pointer:
 	for pointer: Pointer in point:
@@ -167,7 +175,7 @@ static func read(data: Variant, where: String, problems: PackedStringArray) -> G
 			problems.append('%s: no "%s"' % [where, needed])
 	if not step.kind in [STRUCTURE, TASTE]:
 		problems.append('%s: a step is "structure" or "taste", not "%s"' % [where, step.kind])
-	if not step.at.is_empty() and not step.at in GEAR:
+	if not step.at.is_empty() and not step.at in gear_names():
 		problems.append('%s: the studio has no "%s"' % [where, step.at])
 	step._read_done(fields, where, problems)
 	step._read_point(fields.get("point", []), where, problems)
@@ -209,7 +217,7 @@ func _read_point(listed: Variant, where: String, problems: PackedStringArray) ->
 		var fields: Dictionary = entry
 		var pointer: Pointer = Pointer.new()
 		pointer.gear = str(fields.get("gear", ""))
-		if not pointer.gear in GEAR:
+		if not pointer.gear in gear_names():
 			problems.append('%s: the studio has no "%s" to point at' % [where, pointer.gear])
 		var parts: Variant = fields.get("parts", [])
 		if parts is Array:

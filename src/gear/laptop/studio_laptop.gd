@@ -662,7 +662,7 @@ func _shared_loops() -> String:
 	var asked: Array = [music.song, music.revision]
 	if asked != _loops_asked:
 		_loops_asked = asked
-		_loops_said = SectionLoops.summary(music.song)
+		_loops_said = SectionLoops.summary(music.song, music.tracks_used())
 	return _loops_said
 
 
@@ -702,14 +702,16 @@ func _on_song_loaded() -> void:
 
 ## The synth tracks that have nothing on them (no notes) take the
 ## progression's length whenever the chords change, from here or anywhere,
-## so that the song loops its chords before anything plays them. Tracks
+## so that the song loops its chords before anything plays them: the song's
+## synth tracks (`SongPlayer.synths_used`: the bass, keys and lead and every
+## synthesizer's, SYNTH 4's `keys_3` since iteration 15's package D2). Tracks
 ## with notes, and the drums, are left as they are: the easy machines write
 ## over the chords as they are when they are used (iteration 15, package B).
 func _fit_empty_tracks() -> void:
 	var steps: int = music.song.progression.size() * Song.STEPS_PER_BAR
-	for index: int in music.song.tracks.size():
+	for index: int in music.synths_used():
 		var track: Track = music.song.tracks[index]
-		if track.is_drum() or track.set_index > 0 or not track.is_empty():
+		if not track.is_empty():
 			continue
 		if track.length != steps:
 			music.set_track_length(index, steps)
