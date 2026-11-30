@@ -209,3 +209,14 @@ Third shift (216 bars, 6:39), Squelch (192 bars, 5:46) and Techno, full (224 bar
 
 **Pressing notes.** An empty synth track in a song without chords is one bar long: LENGTH on the keyboard first (it sets all three tracks, and a Lug part becomes one bar of notes by hand: write its note into the new bars). The loop's roll on the snare track and crash on the cymbal track are kept to block ends and tops by muting their other repeats (7 taps for a 32-bar intro).
 
+
+## Remade with iterations 14 to 16's tools (iteration 14, package F)
+
+Squelch was made again on 2026-11-30 (`songs/squelch-remade/`, its `structure.md` has every move and number): the same 192 bars, with what the game could not do in 2026-11-28. Nobody has heard it; judged by renders, each section's loudness and the acid line's brightness bar by bar. What it taught:
+
+- **The acid is a hand on the cutoff, section by section, with a plan under it.** Each take is a planned arc (closed in the intro, opening over LINE, wide open by bar 15 of ACID and back, talking low then screaming in the break, opening into the build, twice in the peak, closing in the outro) with a slow drift of 2 to 3 % of the knob's travel and a quick twist now and then: alone, the line's energy over 1 kHz goes from 0.2 % closed to 6 to 8 % open, where the old LFO went round 4.9, 4.0, 0.9, 0.7 % every four bars. Turn the line's own LFO down to a breath (FILTER 0.5) or the four-bar cycle shows through the hand; set the resonance by section (0.62 in the intro, 0.82 to 0.9 in the body, 0.93 for the break).
+- **The accent at 118 over a line accented at 124 is the 303's bark** (ACCENT 1.0, VEL TO TONE down to 0.25), and a soft drive after the filter (0.3) gives the line its edge without making it louder (alone, -34.3 dBA against -34.2).
+- **Toms an octave over the kick's and the sub's register.** The Punchy tom tuned down to the key's E2 sat on the sub; tuned up (E3, G3, A3, B3, C4) at LEVEL 0.14 it is a layer of its own at -40 dBA while it plays.
+- **A clave on a loop of six steps** (two hits, loud and soft) at LEVEL 0.1, ECHO 0.3 is the hypnotic three-against-four at -42 dBA; **the ride on CYMBAL B** at 0.085 for the peak only, -43.
+- **A riser and a beat of silence make the build** (-15.2 LUFS, 1.3 LU under the peak; HIGHS to 0.35 under it); the break with the line's resonance at 0.93, its echo send at 0.3 and the master's ECHO REPEATS climbing to 0.8 is -20.5, 1.6 LU fuller than with the master filter standing in.
+- **The TECHNO master** changed the loudness by nothing and the peaks by 0.3 dB (-1.6 to -1.9 dBTP).

@@ -1,0 +1,50 @@
+{
+  "title": "Song factory: two full songs, remade",
+  "made_by": "the song factory, iteration 14 package F",
+  "date": "2026-11-30",
+  "about": "Two of the factory's full songs made again with what the game learned since they were pressed (iterations 14 to 16): the studio's master, a knob's line on ARRANGE and a knob turned by hand recorded into a section, a track only on a section's first bar, a beat muted, a beat of silence and a riser before a drop, loops of eight bars and loops shared between sections, the filters, the drive, the 303's accent, unison and slow LFOs on the synthesizers, drums tuned hit by hit, a second cymbal, a tambourine, a drum on a loop of its own. Each is the remake, with the old full song as A, matched in loudness to the ear. Both are in the game's list of songs, marked NEW; the old ones stay.",
+  "items": [
+    {
+      "id": "squelch-remade",
+      "kind": "song",
+      "title": "Squelch, remade (techno, 5:46)",
+      "about": "Squelch remade: the acid line's filter in a hand at last. The same 192 bars as the full song of 2026-11-28 (INTRO 32, LINE 32, ACID 32, BREAK 16, BUILD 8, ACID 2 40, OUTRO 32), but the Acid line has the 303's accent and a soft drive, and its cutoff and resonance are turned by hand through every section (recorded with REC: never a straight line, never the same pass twice): closed in the intro, opening over LINE, wide open and back in ACID, screaming alone in the BREAK with the echo piling up, opening into a riser and a beat of silence in the BUILD, moving twice in ACID 2, closing to nothing in the OUTRO. Tuned toms (the key's root, third and fifth, low and high) in ACID and ACID 2, a clave on a loop of its own running free against the bar, a ride on the second cymbal for the peak, the techno master. A is the full song as it was. 192 bars, 5:46.",
+      "audio": [
+        "squelch-remade.mp3",
+        "squelch-remade.now.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/techno/songs/squelch-remade/song.json",
+      "replaces": "factory/categories/techno/songs/squelch/song.json",
+      "tags": [
+        "techno",
+        "factory",
+        "full song",
+        "remade",
+        "5:46"
+      ],
+      "group": "Techno"
+    },
+    {
+      "id": "back-room-piano-remade",
+      "kind": "song",
+      "title": "Back room piano, remade (house, 5:59)",
+      "about": "Back room piano remade: the same 184 bars of classic piano house as the full song of 2026-11-28 (INTRO, GROOVE, PIANO, FULL, BREAK, BUILD, DROP, DROP DOWN, FULL, OUTRO), with the drums a loop of eight bars (the turnaround every eight, not every four), a tambourine in the shaker's place, the bongos playing their tune (low, high a fourth up, a slap), the organ bass's and the piano's filters opening as each comes in, the piano and the strings brought up in the BREAK with the room growing, a riser and a beat of silence into the DROP, the crash on each section's top, a ride over the drop, the strings a stack of saws breathing over sixteen bars, the house master. A is the full song as it was. 184 bars, 5:59.",
+      "audio": [
+        "back-room-piano-remade.mp3",
+        "back-room-piano-remade.now.mp3"
+      ],
+      "pictures": [],
+      "source": "factory/categories/house/songs/back-room-piano-remade/song.json",
+      "replaces": "factory/categories/house/songs/back-room-piano/song.json",
+      "tags": [
+        "house",
+        "factory",
+        "full song",
+        "remade",
+        "5:59"
+      ],
+      "group": "House"
+    }
+  ]
+}
