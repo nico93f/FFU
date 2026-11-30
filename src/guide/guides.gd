@@ -112,6 +112,12 @@ func _ready() -> void:
 	if not stands.is_empty():
 		var frame: Transform3D = stands[0].frame
 		books.set_up(studio, frame.origin, frame.basis.get_euler().y, library)
+	# A recipe whose gear is not all here: its book stays shut, and says what
+	# it needs (iteration 18, package F2).
+	for each: Guide in library:
+		var lacking: PackedStringArray = GuideNeeds.missing(each.needs, studio.layout)
+		if not lacking.is_empty():
+			books.shut[each.id] = GuideNeeds.said(lacking)
 	# The follower is told when a handover lands: its putting back is one.
 	studio.music.handed_over.connect(_on_handed_over)
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -257,6 +263,9 @@ func god_entries(book: GodBook) -> void:
 		. when(_why_not_built)
 		. said("Once a recipe's loop is built: the song as it was then, on the next bar line.")
 	)
+	book.info(&"guide.shut", "Books shut here", _shut_says).said(
+		"A recipe's book stays shut in a studio without the gear it needs."
+	)
 
 
 ## The hint line for the hands, with what a book in them does.
@@ -361,6 +370,16 @@ func _why_no_step() -> String:
 
 func _why_not_built() -> String:
 	return "" if follower != null and follower.yours else "the loop is not built yet"
+
+
+## The books that stay shut in this studio and what each needs, for the god
+## mode panel.
+func _shut_says() -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	for each: Guide in library:
+		if books.shut.has(each.id):
+			lines.append("%s %s" % [each.title.to_upper(), books.shut[each.id]])
+	return "none" if lines.is_empty() else "; ".join(lines)
 
 
 func _on_handed_over(id: int, _bar: int) -> void:

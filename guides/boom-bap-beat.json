@@ -6,6 +6,7 @@
   "about": "One boom bap drum beat.",
   "order": 2,
   "strict": true,
+  "needs": ["drums"],
   "lines": {
     "hello": ["Boom bap beat. 4 steps."],
     "hold_on": ["Not this step."],

@@ -181,6 +181,8 @@ func _check(asked: String) -> String:
 	# A studio's instruments against its limits (iteration 18's package C).
 	if facts.studio != null:
 		print("level:   %s" % facts.studio.counts())
+		# What the shelves hold (package F2).
+		print("level:   %s" % facts.studio.shelves())
 		print(
 			(
 				"level:   %d of %d players reached from the door, %d airs, %d with something in them"

@@ -6,6 +6,16 @@
   "about": "From an empty song to a house loop: drums, chords, a bass and a lead.",
   "order": 1,
   "strict": true,
+  "needs": [
+    "drums",
+    "laptop",
+    "chord_bar",
+    "synth:keys",
+    "lug",
+    "synth:bass",
+    "crank",
+    "synth:lead"
+  ],
   "lines": {
     "hello": ["House loop. 11 steps."],
     "hold_on": ["Not this step."],

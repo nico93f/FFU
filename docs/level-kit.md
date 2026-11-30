@@ -148,7 +148,9 @@ The studio is a level of its own: a file you draw in the editor the same way, wi
 
 **Warnings** in the Scene panel tell you: a piece outside the room, two pieces standing in each other, an Into that names nothing, the wrong kind or one standing dark, a cable with no way along the floor (laid straight, in red) or over 12 m, a seventh synthesizer or a third drum machine (dark, and why), two instruments sharing a track or a set, a second fader, book stand or crate (one a studio). A studio missing something still runs: no laptop, no ARRANGE; no book stand, no books; no crate, no empties; no library, no cartridges.
 
-**The library's shelves** (`library`): a run of bays with its back to a wall, its place on the wall's face, turned to face the room. `Genres` lists them left to right as you face them (`lofi, boom-bap, dub, synthwave, house, techno, drum-and-bass`; `yours` for your own cartridges, which takes what the others leave of its `Length`; `rest` for any genre no run names). They are packed against the run's right end.
+**The library's shelves** (`library`): a run of bays with its back to a wall, its place on the wall's face, turned to face the room. `Genres` lists them left to right as you face them (`lofi, boom-bap, dub, synthwave, house, techno, drum-and-bass`; `yours` for your own cartridges, which takes what the others leave of its `Length`; `rest` for any genre no run names). They are packed against the run's right end. **The shelves decide which cartridges the studio has**: a genre no run names is not in this studio at all (the bedroom has lo-fi and yours only), unless a run says `rest`. `yours` holds everything you saved, whatever its genre. Over the room's back wall, under the counts, a line says which genres have no bay here (also on the top node, **Shelves**, and in `tools/level.sh check`); a genre mistyped is warned on its run.
+
+**Books that stay shut**: each guided recipe needs certain gear (the house recipe: a drum machine, the laptop, the Chord Bar, the Lug, the Crank and synthesizers on bass, keys and lead; boom bap: a drum machine). In a studio without some of it, its book stays shut and says what is missing when you take it; the god mode panel's MUSIC page lists the books shut here.
 
 **The room is yours too.** Select the `room` piece (a click on a wall selects it) and in the Inspector:
 
@@ -222,7 +224,7 @@ For a tool ("show me where the light of each lamp falls", "a button that mirrors
 
 - **One hall.** A level has one hall, a box. No second party room, no L shapes (walls and platforms inside the box, yes).
 - **The lobby is a whole room** as it is: you place it, you do not rearrange its insides. The studio is yours, its room too ("Your own studio"). One studio a club, and always on a wall of the hall, its front onto the party (a home with no party behind the glass is for later).
-- **A library run holds only what fits**: a run shorter than its bays need leaves the genres that do not fit off the shelves (said in the Output panel when the game starts: "no room on its 2.50 m for ..."). A genre no run names goes on the run with the most room, if it fits.
+- **A library run holds only what fits**: a run shorter than its bays need leaves the genres that do not fit off the shelves (said in the Output panel when the game starts: "no room on its 2.50 m for ..."). A genre no run names is on no shelf, unless a run says `rest`.
 - **Six synthesizers and two drum machines with a sound each** in a studio (any number of the rest): more stand dark. Twelve and four would need the engine and the party to learn more (a question in `docs/specs/22-levels-you-build.md`).
 - **One packed zone and one loose zone** are used; more are warned about.
 - **A stage that looks along -Z** (its crowd at +Z, like the playground's) is what the show's fan and blinders and a `stage_side`'s wall of light are made for. Other ways work, but those lights do not turn with them yet.

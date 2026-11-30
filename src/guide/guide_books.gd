@@ -15,6 +15,11 @@ extends Node3D
 ## A book dropped or thrown lies where it lands, like anything else. H puts
 ## every book back on the stand (the sandbox's key: this hears it too);
 ## what the player has done of a recipe is kept.
+##
+## A book whose recipe needs gear the studio has not (iteration 18, package
+## F2: `Guide.needs`, `GuideNeeds`) stays shut: E does with it in the hands
+## what it does with empty hands (the gear in reach), and the hint line says
+## what is missing over the hands' keys (`shut_line`).
 
 ## A book was opened: the recipe it holds.
 signal opened(guide: Guide)
@@ -27,6 +32,9 @@ var books: Array[GuideBook] = []
 ## What the hint line says the interact key does with a book in the hands:
 ## whoever knows which recipe is being followed says ("open", "close").
 var verb: Callable = Callable()
+## The books that stay shut in this studio, by their recipe's id: what each
+## needs that is not here, in words ("needs a drum machine").
+var shut: Dictionary[String, String] = {}
 
 ## The book being opened, the stand-in that shows it, and whether its
 ## recipe has been said yet.
@@ -62,7 +70,10 @@ func set_up(room: Node3D, at: Vector3, turn: float, guides: Array[Guide]) -> voi
 func _unhandled_input(event: InputEvent) -> void:
 	if player.seated:
 		return
-	if event.is_action_pressed(Controls.INTERACT) and held() != null:
+	var book: GuideBook = held()
+	# A shut one leaves E to whatever it does without a book (what the hint
+	# line offers: the gear in reach).
+	if event.is_action_pressed(Controls.INTERACT) and book != null and not shut.has(book.guide.id):
 		use()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(Controls.PUT_BACK):
@@ -106,10 +117,11 @@ func is_opening() -> bool:
 	return _moment != null
 
 
-## Open the book in the hands. Returns whether there was one.
+## Open the book in the hands. Returns whether there was one that opens (a
+## shut one stays in the hands, shut).
 func use() -> bool:
 	var book: GuideBook = held()
-	if book == null or _moment != null:
+	if book == null or _moment != null or shut.has(book.guide.id):
 		return false
 	var from: Transform3D = book.global_transform
 	# Out of the hands without being let go: it is the moment's now. The book
@@ -138,10 +150,20 @@ func put_back() -> void:
 ## book is in them.
 func hint_for(hands: String) -> String:
 	var book: GuideBook = held()
-	if book == null:
+	if book == null or shut.has(book.guide.id):
 		return hands
 	var does: String = verb.call(book.guide) if verb.is_valid() else "open"
 	return "E  %s the book      %s" % [does, hands]
+
+
+## With a book in the hands that stays shut here, the line over the hint
+## saying so and what it needs ("Shut here: it needs a drum machine"); else
+## "".
+func shut_line() -> String:
+	var book: GuideBook = held()
+	if book == null or not shut.has(book.guide.id):
+		return ""
+	return "Shut here: it %s" % shut[book.guide.id]
 
 
 # --- inside ---

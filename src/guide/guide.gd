@@ -20,7 +20,17 @@ const DIR: String = "res://guides"
 const EXTENSION: String = "json"
 ## Every field a recipe's file may have.
 const FIELDS: PackedStringArray = [
-	"format", "title", "book", "genre", "about", "order", "strict", "lines", "steps", "tries"
+	"format",
+	"title",
+	"book",
+	"genre",
+	"about",
+	"order",
+	"strict",
+	"needs",
+	"lines",
+	"steps",
+	"tries"
 ]
 
 ## What a thing to try can be that is not read from the song (`Try.did`): an
@@ -107,6 +117,10 @@ var order: int = 0
 ## no steps, a list of things to try (`tries`), none required. A loose one
 ## is followed as in package A.
 var strict: bool = false
+## The studio's gear it is done at, by kind (`GuideNeeds`: `drums`, `lug`,
+## `synth:keys`...): its file's `needs`, or worked out from its steps. Its
+## book stays shut in a studio without some of it (iteration 18, package F2).
+var needs: PackedStringArray = PackedStringArray()
 var tries: Array[Try] = []
 ## What the sidekick says at each kind of moment, where the recipe has lines
 ## of its own (`GuideLines.KINDS`).
@@ -168,6 +182,11 @@ static func from_json(text: String, called: String = "") -> Guide:
 			guide.problems.append('%s: another step is called "%s" already' % [where, step.id])
 		seen[step.id] = true
 		guide.steps.append(step)
+	if fields.has("needs"):
+		guide.needs = GuideLines.read(fields["needs"])
+		guide.problems.append_array(GuideNeeds.problems(guide.needs))
+	else:
+		guide.needs = GuideNeeds.of_steps(guide)
 	var offered: Variant = fields.get("tries", [])
 	if offered is Array:
 		for entry: Variant in offered as Array:

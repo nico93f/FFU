@@ -7,9 +7,10 @@ extends StudioGearPiece
 ## metres long along its own x. Its `genres` stand in the order written, left
 ## to right as the player faces them, packed against the run's right end; a
 ## genre's bay is as long as its cartridges need, and `yours` (the player's
-## own) takes whatever the others leave. `rest` holds every genre no run in
-## the studio names (one a studio wants; without it such a genre goes on the
-## run with the most room). The player stands 0.9 m out from a bay to look
+## own, whatever their genre) takes whatever the others leave. The runs
+## decide which cartridges the studio has (package F2): a genre no run names
+## is on no shelf there, unless a run says `rest`, which holds every genre no
+## run in the studio names. The player stands 0.9 m out from a bay to look
 ## through it.
 
 const KIND: StringName = &"library"
@@ -19,6 +20,8 @@ const REST: String = "rest"
 ## How deep a bay is, and how high (`CartridgeShelf`).
 const DEEP: float = 0.45
 const HIGH: float = 2.24
+## The most folders looked through for the genres there are.
+const MOST_FOLDERS: int = 200
 
 ## Its genres, left to right: lofi, boom-bap, dub, synthwave, house, techno,
 ## drum-and-bass, yours, rest.
@@ -39,6 +42,31 @@ static func list_of(text: String) -> PackedStringArray:
 		var genre: String = word.strip_edges().to_lower()
 		if not genre.is_empty():
 			found.append(genre)
+	return found
+
+
+## Every genre the found cartridges are of, in order: the name of each
+## folder under `Cartridge.FOUND_DIR` that holds cartridges (`lofi/`,
+## `songs/house/`). Read from the folders, not the files, so that the editor
+## can ask it on every change.
+static func genres_found() -> PackedStringArray:
+	var found: PackedStringArray = PackedStringArray()
+	var folders: PackedStringArray = PackedStringArray([Cartridge.FOUND_DIR])
+	var index: int = 0
+	while index < folders.size() and index < MOST_FOLDERS:
+		var folder: String = folders[index]
+		index += 1
+		if not DirAccess.dir_exists_absolute(folder):
+			continue
+		for inside: String in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(inside))
+		if index == 1 or found.has(folder.get_file()):
+			continue
+		for file: String in DirAccess.get_files_at(folder):
+			if file.get_extension() == Cartridge.EXTENSION:
+				found.append(folder.get_file())
+				break
+	found.sort()
 	return found
 
 
