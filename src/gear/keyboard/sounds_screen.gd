@@ -4,7 +4,9 @@ extends Control
 ## package D), where `SoundsLayout` says: the families as tiles in their
 ## colours (how many sounds each has, how many rare), the sounds of the one
 ## shown as cards (a likeness of each: its wave and its envelope; the rare
-## ones gold, the uncommon blue; the one the synthesizer plays, the one
+## ones gold, the uncommon blue; a sound new to the game marked NEW, and its
+## family's tile with how many, since iteration 16's package F; the one the
+## synthesizer plays, the one
 ## heard and the one the keys are on each marked), and at the right the
 ## sound it plays now beside the one being heard, each with its wave, its
 ## filter's curve and its envelope, and what can be done with them.
@@ -21,6 +23,11 @@ const MEDIUM: int = 19
 const SMALL: int = 15
 const TINY: int = 12
 const DIM: Color = Color(1.0, 1.0, 1.0, 0.55)
+## The NEW mark (iteration 16, package F): on a card, left of its picture at
+## the height of the line under its name; on a family's tile, at its top
+## right, with how many.
+const NEW_CARD: Vector2 = Vector2(42.0, 17.0)
+const NEW_TILE: Vector2 = Vector2(62.0, 19.0)
 
 ## Wavetable frames drawn on cards, by table and position.
 static var _frames: Dictionary[String, PackedFloat32Array] = {}
@@ -114,6 +121,7 @@ func _families_state() -> int:
 	if browser.catalog != null:
 		for family: SoundFamilies.Family in browser.catalog.families:
 			counts.append(family.sounds.size())
+			counts.append(family.fresh())
 	return hash([counts, browser.family, _part_state(SoundsLayout.FAMILY_ID)])
 
 
@@ -131,10 +139,15 @@ func _draw_families(on: CanvasItem) -> void:
 		var fill: Color = family.color if shown else CARD.lerp(family.color, 0.12 + glow)
 		Gear.fill(on, rect, fill, 8)
 		var ink: Color = Gear.DARK_TEXT if shown else family.color
+		var fresh: int = family.fresh()
 		var title: Rect2 = Rect2(
-			rect.position + Vector2(14.0, 4.0), Vector2(rect.size.x - 20.0, 28.0)
+			rect.position + Vector2(14.0, 4.0),
+			Vector2(rect.size.x - 20.0 - (NEW_TILE.x + 6.0 if fresh > 0 else 0.0), 28.0)
 		)
 		Gear.text(on, title, family.title, MEDIUM + 3, ink, HORIZONTAL_ALIGNMENT_LEFT)
+		if fresh > 0:
+			var corner: Vector2 = Vector2(rect.end.x - NEW_TILE.x - 8.0, rect.position.y + 9.0)
+			_new_mark(on, Rect2(corner, NEW_TILE), "%d %s" % [fresh, SoundFamilies.NEW_WORD])
 		var many: int = family.sounds.size()
 		var count: String = "%d SOUND%s" % [many, "" if many == 1 else "S"]
 		if family.id == SoundFamilies.MINE and many == 0:
@@ -166,6 +179,7 @@ func _card_state(slot: int) -> int:
 	return hash(
 		[
 			sound.name,
+			card_marks(slot),
 			browser.family,
 			browser.heard == sound,
 			sound.name == _keyboard.music.song.tracks[_keyboard.track].patch,
@@ -215,6 +229,10 @@ func _draw_card(on: CanvasItem, slot: int) -> void:
 	var under: Rect2 = Rect2(
 		rect.position + Vector2(14.0, 34.0), Vector2(rect.size.x - 112.0, 18.0)
 	)
+	if SoundFamilies.NEW_WORD in card_marks(slot):
+		under.size.x -= NEW_CARD.x + 12.0
+		var mark: Vector2 = Vector2(under.end.x + 4.0, under.get_center().y - NEW_CARD.y / 2.0)
+		_new_mark(on, Rect2(mark, NEW_CARD), SoundFamilies.NEW_WORD)
 	if plays:
 		var called: String = "ON %s" % _keyboard.called()
 		Gear.text(on, under, called, TINY, mine.color, HORIZONTAL_ALIGNMENT_LEFT)
@@ -229,6 +247,20 @@ func _draw_card(on: CanvasItem, slot: int) -> void:
 		Vector2(rect.end.x - 96.0, rect.position.y + 8.0), Vector2(88.0, rect.size.y - 16.0)
 	)
 	SynthPictures.likeness(on, picture, sound, family.color, _frame_of(sound.params))
+
+
+## What the card in that slot marks its sound with (`SoundFamilies.marks`:
+## NEW, UNCOMMON, RARE), as it draws them; none for an empty slot.
+func card_marks(slot: int) -> PackedStringArray:
+	return (
+		SoundFamilies.marks(_browser().sound_on(slot)) if _ready_to_draw() else PackedStringArray()
+	)
+
+
+## The NEW mark: a lit chip, its words dark.
+func _new_mark(on: CanvasItem, rect: Rect2, words: String) -> void:
+	Gear.fill(on, rect, SoundFamilies.NEW_COLOR, 5)
+	Gear.text(on, rect, words, TINY, Gear.DARK_TEXT)
 
 
 # --- the pager ---
@@ -332,14 +364,14 @@ func _draw_now(on: CanvasItem) -> void:
 		_button(on, entry, mine.color, browser)
 
 
-## A sound's family and how rare it is, in words.
+## A sound's family, whether it is new and how rare it is, in words.
 static func _tags(sound: Patch) -> String:
 	if sound == null:
 		return ""
-	var said: String = SoundFamilies.TITLES.get(SoundFamilies.family_id(sound), "")
-	if sound.rarity in [SoundFamilies.RARE, SoundFamilies.UNCOMMON]:
-		said += ", " + sound.rarity.to_upper()
-	return said
+	var family: String = SoundFamilies.TITLES.get(SoundFamilies.family_id(sound), "")
+	var said: PackedStringArray = PackedStringArray([family])
+	said.append_array(SoundFamilies.marks(sound))
+	return ", ".join(said)
 
 
 ## A sound's name, what it is (`words`: a title, its name, its family and

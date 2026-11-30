@@ -115,6 +115,8 @@ func _draw_sound(mine: Track) -> void:
 	if sound != null:
 		var family: String = SoundFamilies.family_id(sound)
 		tags.append([SoundFamilies.TITLES.get(family, "OTHERS"), SoundFamilies.color_of(family)])
+		if sound.is_new():
+			tags.append([SoundFamilies.NEW_WORD, SoundFamilies.NEW_COLOR])
 		if sound.rarity in [SoundFamilies.RARE, SoundFamilies.UNCOMMON]:
 			tags.append([sound.rarity.to_upper(), SoundFamilies.rarity_color(sound.rarity)])
 	if sounds.shaped():

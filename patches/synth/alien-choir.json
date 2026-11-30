@@ -1,7 +1,7 @@
 {
   "name": "Alien choir",
   "for": "synth",
-  "group": "pad",
+  "group": "choir",
   "rarity": "rare",
   "params": {
     "level": 0.22,

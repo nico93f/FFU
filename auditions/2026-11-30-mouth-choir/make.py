@@ -247,7 +247,7 @@ def sound(name: str, base: str, rarity: str, **changes) -> dict:
             value = CHOICES[param].index(value)
         params[param] = round(value, 4) if isinstance(value, float) else value
     patch = {
-        "name": name, "for": "synth", "group": "pad", "rarity": rarity, "params": params,
+        "name": name, "for": "synth", "group": "choir", "rarity": rarity, "params": params,
         "file": f"patches/synth/{slug(name)}.json",
     }
     GAME_PATCHES[name] = patch
@@ -511,6 +511,9 @@ def patch_text(patch: dict) -> str:
     lines = ",\n".join(f"    {json.dumps(name)}: {json.dumps(value)}" for name, value in patch["params"].items())
     head = f'  "name": {json.dumps(patch["name"])},\n  "for": "synth",\n'
     head += f'  "group": {json.dumps(patch["group"])},\n  "rarity": {json.dumps(patch["rarity"])},\n'
+    # New in iteration 16 (package F): the SOUNDS page marks them NEW until
+    # the user's verdict on the listening page.
+    head += '  "tags": ["new"],\n'
     return f'{{\n{head}  "params": {{\n{lines}\n  }}\n}}\n'
 
 

@@ -1,8 +1,9 @@
 {
   "name": "Giant choir",
   "for": "synth",
-  "group": "pad",
+  "group": "choir",
   "rarity": "rare",
+  "tags": ["new"],
   "params": {
     "level": 0.318,
     "echo": 0,

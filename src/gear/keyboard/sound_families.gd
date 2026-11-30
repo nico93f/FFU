@@ -28,6 +28,7 @@ const TITLES: Dictionary[String, String] = {
 	"mallet": "MALLETS",
 	"lead": "LEADS",
 	"brass": "BRASS",
+	"choir": "CHOIRS",
 	OTHER: "OTHERS",
 	MINE: "MINE",
 }
@@ -41,11 +42,16 @@ const HUES: Dictionary[String, float] = {
 	"pad": 0.47,
 	"chords": 0.58,
 	"organ": 0.72,
+	"choir": 0.8,
 	"mallet": 0.87,
 }
 ## How rare sounds are marked: their colour (a common one has no mark).
 const RARE_COLOR: Color = Color(1.0, 0.78, 0.25)
 const UNCOMMON_COLOR: Color = Color(0.45, 0.8, 1.0)
+## How a sound new to the game is marked (iteration 16, package F): NEW on
+## its card, in this colour, and how many a family has on its tile.
+const NEW_COLOR: Color = Color(0.62, 1.0, 0.36)
+const NEW_WORD: String = "NEW"
 
 
 ## One family: what it is called, its colour, its sounds.
@@ -61,6 +67,14 @@ class Family:
 		var count: int = 0
 		for sound: Patch in sounds:
 			if sound.rarity == SoundFamilies.RARE:
+				count += 1
+		return count
+
+	## How many of its sounds are new to the game (marked NEW).
+	func fresh() -> int:
+		var count: int = 0
+		for sound: Patch in sounds:
+			if sound.is_new():
 				count += 1
 		return count
 
@@ -92,6 +106,19 @@ static func rarity_color(rarity: String) -> Color:
 		UNCOMMON:
 			return UNCOMMON_COLOR
 	return Color.TRANSPARENT
+
+
+## What a sound is marked with where it is shown, in words: NEW for one new
+## to the game, then UNCOMMON or RARE (a common one of old has none).
+static func marks(sound: Patch) -> PackedStringArray:
+	var said: PackedStringArray = PackedStringArray()
+	if sound == null:
+		return said
+	if sound.is_new():
+		said.append(NEW_WORD)
+	if sound.rarity in [RARE, UNCOMMON]:
+		said.append(sound.rarity.to_upper())
+	return said
 
 
 ## The family a sound belongs in: MINE for the player's own.
