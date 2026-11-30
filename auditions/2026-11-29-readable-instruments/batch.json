@@ -1,0 +1,200 @@
+{
+  "title": "Instruments anyone can read",
+  "made_by": "iteration 17, package B's design pass (an agent)",
+  "date": "2026-11-29",
+  "about": "The camera square on, labels that read, what the pointer shows, and a simple and a full face: the synthesizer, its SHAPE page, the drum machine and the Lug, each today beside the proposal, and three choices. Pictures only; the words are in designs.md.",
+  "items": [
+    {
+      "id": "the-proposal-in-one-page",
+      "kind": "instrument",
+      "title": "The proposal in one page",
+      "about": "Four ideas, and the three choices for you.",
+      "audio": [],
+      "pictures": [
+        "01-the-proposal-in-one-page.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "camera-square-on",
+      "kind": "instrument",
+      "title": "The camera, square on",
+      "about": "Today at your 3440 by 1440 beside the camera square to the face, the face filling the screen at either shape, and a click on a section's name moving in on it.",
+      "audio": [],
+      "pictures": [
+        "02-camera-square-on.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "synth-today-and-full-face",
+      "kind": "instrument",
+      "title": "Synthesizer: today and the full face",
+      "about": "SYNTH 2 as it is at 1280 by 720, and its full face square on: sections on plates, a lit strip over every knob, the info strip along the top, the same places on every instrument.",
+      "audio": [],
+      "pictures": [
+        "03-synth-today-and-full-face.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "synth-simple-face",
+      "kind": "instrument",
+      "title": "Synthesizer: the simple face",
+      "about": "The same synthesizer on SIMPLE: the sound, six knobs in plain words with their real names under them, the loop, the keys.",
+      "audio": [],
+      "pictures": [
+        "04-synth-simple-face.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "synth-shape-page",
+      "kind": "instrument",
+      "title": "The SHAPE page",
+      "about": "Today's page of 60 small knobs beside the page by the sound's path (two sections open, large) and its simple six.",
+      "audio": [],
+      "pictures": [
+        "05-synth-shape-page.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "drum-machine-today-and-full-face",
+      "kind": "instrument",
+      "title": "Drum machine: today and the full face",
+      "about": "The drum machine as it is, and its full face square on: the drum's knobs with strips, the kit, playing live, the beat, what the pads show.",
+      "audio": [],
+      "pictures": [
+        "06-drum-machine-today-and-full-face.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "drum-machine-simple-face",
+      "kind": "instrument",
+      "title": "Drum machine: the simple face",
+      "about": "The beat whole and bigger, the drum's four main knobs, the kit, the loop.",
+      "audio": [],
+      "pictures": [
+        "07-drum-machine-simple-face.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "lug-one-face",
+      "kind": "instrument",
+      "title": "The Lug, one face",
+      "about": "Package F's face for the Lug, as you approved it, set out by the same rules. An easy machine has one face.",
+      "audio": [],
+      "pictures": [
+        "08-lug-one-face.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "what-the-pointer-shows",
+      "kind": "instrument",
+      "title": "What the pointer shows",
+      "about": "The part lit, its strip, and the info strip: name, value, one line of what it does, a picture of its effect, how to work it. On a knob, a button, a step, a drum's knob and the face switch.",
+      "audio": [],
+      "pictures": [
+        "09-what-the-pointer-shows.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "choice-a-one-switch-or-one-each",
+      "kind": "instrument",
+      "title": "Choice A: one switch or one each",
+      "about": "One SIMPLE / FULL switch for the whole game, or one on each instrument.",
+      "audio": [],
+      "pictures": [
+        "10-choice-a-one-switch-or-one-each.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "choice-b-words-on-the-instrument-or-by-the-pointer",
+      "kind": "instrument",
+      "title": "Choice B: on the instrument or by the pointer",
+      "about": "The pointer's words in a strip on the instrument, or on a tag that follows the pointer.",
+      "audio": [],
+      "pictures": [
+        "11-choice-b-words-on-the-instrument-or-by-the-pointer.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    },
+    {
+      "id": "choice-c-real-knobs-or-macros",
+      "kind": "instrument",
+      "title": "Choice C: a real knob or a macro",
+      "about": "A simple face's knob is one real knob, or a macro that turns several.",
+      "audio": [],
+      "pictures": [
+        "12-choice-c-real-knobs-or-macros.png"
+      ],
+      "source": "make.py",
+      "replaces": null,
+      "tags": [
+        "readable-instruments",
+        "design"
+      ]
+    }
+  ]
+}

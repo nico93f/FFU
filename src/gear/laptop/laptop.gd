@@ -36,6 +36,11 @@ const DAW_RAISED: float = 0.03
 ## Where the hands wait in the DAW view: this far out to either side of the
 ## screen's middle, this high over the keys.
 const SCREEN_HANDS: Vector2 = Vector2(0.72, 0.1)
+## The kinds of the DAW's spots that are a strip's (`DawPage`), named by its
+## track on the line under the hint.
+const STRIP_KINDS: Array[StringName] = [
+	&"strip", &"fader", &"mute", &"solo", &"filter", &"echo", &"space"
+]
 
 ## The effects desk this laptop plays. Whoever makes it says.
 var deck: Deck = null
@@ -141,11 +146,9 @@ func show_daw(on: bool) -> void:
 	close_view = _daw_view if daw else _glance_view
 	var other: GearHands = _screen_hands if daw else _keys_hands
 	hands.lift_all()
-	hands.visible = false
-	hands.set_process(false)
+	hands.appear(false)
 	hands = other
-	hands.visible = focused
-	hands.set_process(true)
+	hands.appear(focused)
 	page.update()
 	_point_camera()
 
@@ -172,6 +175,67 @@ func _release(released: GearPart) -> void:
 		page.release(released)
 	elif deck != null:
 		deck.let_go(released.kind, POINTER)
+
+
+## For the line under the hint (iteration 17, package A): an effect by its
+## name, a strip's control by its track and where it stands, the rest of the
+## screen by what it does.
+func _names(on: GearPart) -> String:
+	var words: String = ""
+	var what: String = on.id.get_slice(":", 1)
+	if not on is ScreenSpot:
+		if Deck.IDS.has(on.kind):
+			words = "%s  held while pressed" % Deck.label_of(on.kind)
+	elif on.kind in STRIP_KINDS:
+		words = _strip_names(on)
+	else:
+		match on.kind:
+			&"screen":
+				words = "THE SCREEN  click: the stage's mixer, Tab"
+			&"back":
+				words = "BACK TO THE PARTY  Tab"
+			&"tab":
+				words = "%s  the tab" % what.to_upper()
+			&"switch":
+				words = "SWITCH SIDES  on the next bar line"
+			&"switch_now":
+				words = "SWITCH SIDES  at once"
+			&"fx":
+				words = "%s  held while pressed" % Deck.label_of(StringName(what))
+			&"into":
+				var effect: String = (
+					"nothing" if what == "none" else Deck.label_of(StringName(what))
+				)
+				words = "INTO THE SWITCH  %s" % effect
+	return words if not words.is_empty() else super(on)
+
+
+## A strip's control on the screen by its track and where it stands.
+func _strip_names(on: GearPart) -> String:
+	if on.index < 0 or on.index >= page.tracks.size():
+		return ""
+	var id: Variant = page.id_of(on.index)
+	var track: String = str(page.tracks[on.index].get("name", "")).to_upper()
+	var words: String = ""
+	match on.kind:
+		&"strip":
+			words = track
+		&"fader":
+			words = "%s LEVEL  %d%%" % [track, roundi(desk.level(id) * 100.0)]
+		&"mute":
+			words = "%s MUTE  %s" % [track, "on" if desk.muted(id) else "off"]
+		&"solo":
+			words = "%s SOLO  %s" % [track, "on" if desk.soloed(id) else "off"]
+		&"filter":
+			var amount: float = desk.filter(id)
+			var shape: String = "low-pass" if amount < 0.0 else "high-pass"
+			words = "%s FILTER  %s %d%%" % [track, shape, roundi(absf(amount) * 100.0)]
+			if absf(amount) < 0.01:
+				words = "%s FILTER  open" % track
+		&"echo", &"space":
+			var send: int = roundi(desk.send(id, on.kind) * 100.0)
+			words = "%s %s  %d%%" % [track, String(on.kind).to_upper(), send]
+	return words
 
 
 ## The pointer slides from key to key, holding each in turn, and from pad to

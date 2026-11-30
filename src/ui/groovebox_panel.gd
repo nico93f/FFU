@@ -48,6 +48,9 @@ var filter: ParamDial
 var note_dials: Array[Dial] = []
 ## What the mouse is holding down, or null.
 var active: PanelLayout.Spot = null
+## What the pointer is over, or null: outlined (`GearPointer`) and named on
+## the line under the hint (`pointed`), iteration 17's package A.
+var hovered: PanelLayout.Spot = null
 
 var _painter: PanelPainter
 ## The button waiting for its second press, and until when.
@@ -85,6 +88,7 @@ func _ready() -> void:
 	_build_actions()
 	Music.song_loaded.connect(_on_song_loaded)
 	visibility_changed.connect(_on_visibility_changed)
+	mouse_exited.connect(func() -> void: hovered = null)
 	_fit()
 
 
@@ -107,6 +111,8 @@ func _draw() -> void:
 func _gui_input(event: InputEvent) -> void:
 	var button: InputEventMouseButton = event as InputEventMouseButton
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null:
+		hovered = layout.spot_at(motion.position)
 	if motion != null and active != null:
 		_drag(motion)
 		accept_event()
@@ -175,6 +181,25 @@ func center_of(id: String) -> Vector2:
 ## The same, under the name the screenshot tool asks for.
 func capture_point(id: String) -> Vector2:
 	return center_of(id)
+
+
+## What the pointer is on (or holds), by name, and its value, for the line
+## under the hint (iteration 17, package A): an encoder what it turns and
+## where that stands, a track button its track, the rest by what they are.
+func pointed() -> String:
+	var spot: PanelLayout.Spot = active if active != null else hovered
+	if spot == null or not visible:
+		return ""
+	var dial: Dial = _dial_at(spot)
+	if dial != null and dial.available():
+		return "%s  %s" % [dial.label.to_upper(), dial.text()]
+	if spot.kind == PanelLayout.TRACK and spot.a >= 0 and spot.a < Music.song.tracks.size():
+		return "TRACK  %s" % Music.song.tracks[spot.a].title.to_upper()
+	var words: String = String(spot.kind).replace("_", " ").to_upper()
+	for number: int in [spot.a, spot.b]:
+		if number != PanelLayout.Spot.NONE:
+			words += " %d" % (number + 1 if number >= 0 else number)
+	return words
 
 
 ## Whether a button that asks "sure?" is waiting for its second press.
@@ -470,6 +495,7 @@ func _on_song_loaded() -> void:
 func _on_visibility_changed() -> void:
 	if visible:
 		return
+	hovered = null
 	_release()
 	keys.release_all()
 	Music.set_param(FX, 0.0)

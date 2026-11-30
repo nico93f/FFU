@@ -159,7 +159,14 @@ func test_a_song_of_three_sections_is_made_by_hand() -> void:
 	eq(_music.song.sections.size(), 3, "keeping the section, which plays before it")
 	check(_music.song.sections[_laptop.arrange.section()].is_muted(KICK, 3), "with its mute")
 	await _frames(3)
-	check(_laptop.hands.out() > 0, "fingers went to the screen")
+	# No hand at the screen (iteration 17, package A): the page names what
+	# the pointer is on along its own foot, and the line at the foot of the
+	# picture leaves it to the page.
+	check(_no_hands(_laptop), "no hand reaches for the screen")
+	_hover("block:0")
+	await _frames(2)
+	check(_laptop.says("block:0").begins_with("INTRO"), "the page names the block under it")
+	eq(_pointed_line(), "", "and the line at the foot says nothing over it")
 
 
 func test_from_a_loop_makes_a_whole_song_in_the_genre_s_shape() -> void:

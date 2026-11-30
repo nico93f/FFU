@@ -80,6 +80,16 @@ func flash(amount: float = 1.0) -> void:
 	_show()
 
 
+## Its lettering on one line, for the line under the hint; a sign alone
+## ("<", "+") after the words of its id ("SOUND <").
+func says() -> String:
+	var lettering: String = _label.text.replace("\n", " ") if _label != null else ""
+	if lettering.length() > 2:
+		return lettering
+	var kind_words: String = String(kind).replace("_", " ").to_upper()
+	return "%s %s" % [kind_words, lettering] if not lettering.is_empty() else super()
+
+
 func _hover_changed() -> void:
 	_show()
 

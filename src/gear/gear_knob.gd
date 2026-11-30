@@ -60,6 +60,14 @@ func _init(part_id: String, radius: float = 0.026, height: float = 0.032) -> voi
 	touch = Vector3(0.0, height, 0.0)
 
 
+## What it turns and where that stands, for the line under the hint:
+## "CUTOFF  5.00 kHz".
+func says() -> String:
+	if dial == null or not dial.available():
+		return super()
+	return "%s  %s" % [dial.label.to_upper(), dial.text()]
+
+
 func _process(_delta: float) -> void:
 	var stands: float = -1.0
 	if dial != null and dial.available():

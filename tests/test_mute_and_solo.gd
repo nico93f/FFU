@@ -37,6 +37,14 @@ func test_every_instrument_has_the_pair_beside_its_red_button() -> void:
 			check(instrument.part_at(point) == button, "%s is what a click there hits" % where)
 			var apart: float = button.global_position.distance_to(instrument.wipe.global_position)
 			check(apart < 0.3, "%s is by the red button (%.2f m)" % [where, apart])
+			# Under the pointer (iteration 17, package A: no hands, the pointer
+			# alone): outlined, and named with whether it is on.
+			_hover(button.id)
+			check(await _until(_outlined.bind(button)), "%s is outlined under the pointer" % where)
+			var word: String = "MUTE  off" if button == mix.mute else "SOLO  off"
+			var named: Callable = func() -> bool: return _pointed_line() == word
+			check(await _until(named), "%s is named %s (%s)" % [where, word, _pointed_line()])
+		check(_no_hands(instrument), "%s: no hands" % called)
 		eq(mix.mute.glow(), GearMix.IDLE, "%s: MUTE is dark while off" % called)
 		_main.leave()
 	check(seen >= 18, "six in the studio and the stage's twelve (%d)" % seen)

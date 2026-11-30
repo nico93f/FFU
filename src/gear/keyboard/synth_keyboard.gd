@@ -415,11 +415,9 @@ func show_room(on: bool) -> void:
 	if other == hands:
 		return
 	hands.lift_all()
-	hands.visible = false
-	hands.set_process(false)
+	hands.appear(false)
 	hands = other
-	hands.visible = focused
-	hands.set_process(true)
+	hands.appear(focused)
 
 
 ## Where a part is on the screen, as for any instrument; and on the piano
@@ -539,6 +537,16 @@ func _wheel(over: GearPart, notches: int, fine: bool) -> void:
 		return
 	if not _on_roll(over) or not roll.wheel(over.id, _pixel(), notches, shift):
 		super(over, notches, fine)
+
+
+## For the line under the hint: a key by its note, a button by how it
+## stands (`KeyboardNames`). Nothing on the big screen's pages, which say
+## what is under the pointer on a line of their own.
+func _names(on: GearPart) -> String:
+	if stand.page_of(on) > BigLayout.Page.KEYS:
+		return ""
+	var said: String = KeyboardNames.of(self, on)
+	return said if not said.is_empty() else super(on)
 
 
 ## While a sound's name is typed (SAVE AS MINE) every key is the name's,

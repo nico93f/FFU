@@ -88,7 +88,15 @@ func test_chords_are_typed_into_the_bars() -> void:
 	eq(_chords(), [3, 4, 3, 5], "the wheel steps a bar's chord, as on the instruments")
 	check(_laptop.strip.says(1).begins_with("5 G"), "the part on the laptop shows the song")
 	await _frames(3)
-	check(_laptop.hands.out() > 0, "a finger went to what was pressed")
+	# No finger went to what was pressed (iteration 17, package A): the
+	# pointer is outlined on what it is on, which is named under the hint.
+	check(_no_hands(_laptop), "no hand at the laptop")
+	_hover("chord:4")
+	check(
+		await _until(_outlined.bind(_laptop.part("chord:4"))), "the chord key under it is outlined"
+	)
+	var named: Callable = _pointed_says.bind("CHORD 5")
+	check(await _until(named), "and named: %s" % _pointed_line())
 
 
 func test_while_stopped_a_chord_is_heard() -> void:

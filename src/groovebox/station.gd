@@ -104,6 +104,10 @@ func hint() -> String:
 	return panel.hint()
 
 
+func pointed() -> String:
+	return panel.pointed()
+
+
 func enter(player: Player, rig: CameraRig) -> void:
 	player.sit(seat())
 	rig.enter_seated(view())

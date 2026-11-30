@@ -15,6 +15,13 @@ extends Node3D
 ## frame (`touched`). See "As built by package B" in
 ## docs/specs/04-characters.md.
 ##
+## Switched off since iteration 17's package A (the user: "It was funny at
+## first ... but now it's just a problem. We should completely disable
+## that."): the pointer alone presses, and every pair of hands stays hidden
+## and still. The code is kept behind one switch, `shown`, the god mode
+## panel's "The hands at instruments" (`GearPointer`); an instrument shows
+## its hands with `appear`, which does nothing while it is off.
+##
 ## How it moves is the joke. Getting there is a snap: most of the way in a
 ## frame or two, the finger ahead of the hand, and no bounce on arrival. The
 ## life is in the letting go: a finger lifts, wobbles, snaps home past where
@@ -285,6 +292,13 @@ class Limb:
 		return false
 
 
+## Whether the hands come to the instruments at all (iteration 17, package
+## A): off, which is how the game starts, they are neither drawn nor moved,
+## and the pointer alone presses. The god mode panel's "The hands at
+## instruments" sets it (`GearPointer`). Static: a test that turns it on
+## puts it back.
+static var shown: bool = false
+
 ## How long moving and drawing everything took last frame, in millionths
 ## of a second, smoothed: for whoever wants to know what the hands cost.
 var cost_usec: float = 0.0
@@ -333,6 +347,8 @@ func _init(left_rest: Vector3, right_rest: Vector3, reach_back: float = 0.55) ->
 
 func _ready() -> void:
 	_instrument = get_parent() as Instrument
+	# (Entering the tree switched it on.)
+	set_process(visible and shown)
 
 
 func _process(delta: float) -> void:
@@ -357,10 +373,19 @@ func _process(delta: float) -> void:
 # --- for the instrument, and for tests ---
 
 
+## Shown at the instrument, and at work, or put away: an instrument calls it
+## as it is focused on and left (a synthesizer and a laptop also as their
+## view changes which pair is at work). While the hands are switched off
+## (`shown`) they stay away, neither drawn nor moved.
+func appear(on: bool) -> void:
+	visible = on and shown
+	set_process(visible)
+
+
 ## A part went down, if only for a moment: a digit is seen going to it even
-## if it is up again before the next frame.
+## if it is up again before the next frame. Not while the hands are away.
 func touched(part: GearPart) -> void:
-	if not _touched.has(part):
+	if visible and not _touched.has(part):
 		_touched.append(part)
 
 
