@@ -152,6 +152,8 @@ var _rig: CameraRig = null
 ## Shift and Ctrl as their own key events last left them.
 var _shift_key: bool = false
 var _ctrl_key: bool = false
+## The dial of the knob the pointer holds down, let go of as it comes up.
+var _grabbed: ParamDial = null
 ## Where the right button went down, for a right click that backs out of a
 ## section (a drag with it looks around instead).
 var _right_from: Vector2 = Vector2.INF
@@ -393,7 +395,13 @@ func press(pressed: GearPart, double_click: bool = false) -> void:
 		var on_mix: bool = mix != null and mix.press(pressed)
 		if not on_mix and not progressions.any(on_strip):
 			_press(pressed)
-	elif double_click and knob.dial != null:
+		return
+	# Held while the pointer is down: a hand on it until it comes up
+	# (iteration 16, package E: what it records is written then).
+	if knob.dial is ParamDial:
+		_grabbed = knob.dial
+		_grabbed.grab(true)
+	if double_click and knob.dial != null:
 		knob.dial.reset()
 
 
@@ -406,6 +414,9 @@ func release() -> void:
 	let_go(POINTER)
 	if not up is GearKnob:
 		_release(up)
+	elif _grabbed != null:
+		_grabbed.grab(false)
+		_grabbed = null
 
 
 # --- focus ---

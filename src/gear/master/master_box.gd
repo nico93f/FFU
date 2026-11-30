@@ -32,6 +32,10 @@ const NAME: String = "master"
 const START: StringName = &"start"
 const PLAY_ID: String = "play"
 const BYPASS_ID: String = "bypass"
+## Its own REC (iteration 16, package E): the master's knobs turned while the
+## song plays are recorded into the section (`SongPlayer.arm` of the song's
+## own knobs, -1).
+const REC_ID: String = "record"
 ## The knobs, in the order they stand, by the engine's names (their ids),
 ## with what each is called on the box and in the readout.
 const KNOBS: Array[String] = [
@@ -126,7 +130,7 @@ func _init(plays: SongPlayer = null) -> void:
 	face = GearFace.new(self, body.deck, [body])
 	face.lean = 0.3
 	face.section("THE KNOBS", PackedStringArray(KNOBS))
-	face.section("STARTING POINTS", ["start:", PLAY_ID, BYPASS_ID])
+	face.section("STARTING POINTS", ["start:", PLAY_ID, REC_ID, BYPASS_ID])
 	close_view = face.view
 	var edge: float = MasterBody.BOX.z / 2.0 + 0.03
 	hands = GearHands.new(Vector3(-0.44, top, edge), Vector3(0.44, top, edge))
@@ -163,8 +167,14 @@ func hint() -> String:
 		return "Space  play, stop      Tab  back to the master      right mouse  look      E  get up"
 	return (
 		"1-8  a starting point      turn a knob  drag or wheel      B  hold to compare"
-		+ "      Space  play      Tab  look out      E  get up"
+		+ "      Space  play      R  record the knobs      Tab  look out      E  get up"
 	)
+
+
+## Whether its REC is on: the master's knobs turned while the song plays are
+## recorded (iteration 16, package E).
+func is_recording() -> bool:
+	return music.records(SongPlayer.GLOBAL)
 
 
 ## Press a starting point (`MasterBook.IDS`): every knob of the master but
@@ -247,15 +257,17 @@ func says(part_id: String) -> String:
 	if found == null:
 		return ""
 	if found is GearKnob:
-		return knob_words(part_id)
+		# Moving by itself, or recorded (iteration 16, package E).
+		return knob_words(part_id) + GearKnob.moving_words(dials.get(part_id))
 	if found.kind == START and found.index < MasterBook.IDS.size():
 		return "%s  %s" % [MasterBook.label(MasterBook.IDS[found.index]), _about(found.index)]
-	match part_id:
-		PLAY_ID:
-			return "PLAY THE STUDIO'S SONG, OR STOP IT"
-		BYPASS_ID:
-			return "HOLD TO HEAR IT THROUGH A PLAIN MASTER"
-	return ""
+	var buttons: Dictionary[String, String] = {
+		PLAY_ID: "PLAY THE STUDIO'S SONG, OR STOP IT",
+		BYPASS_ID: "HOLD TO HEAR IT THROUGH A PLAIN MASTER",
+		REC_ID:
+		"REC %s: A KNOB TURNED WHILE IT PLAYS IS RECORDED" % ("ON" if is_recording() else "OFF"),
+	}
+	return buttons.get(part_id, "")
 
 
 ## A knob and where it stands: "ECHO TIME  3 STEPS, A DOTTED EIGHTH".
@@ -311,6 +323,9 @@ func god_entries(book: GodBook) -> void:
 		. back_to(false)
 		. said("Heard through a plain master, to compare. Nothing is changed.")
 	)
+	book.switch(&"master.rec", "REC", is_recording, _god_record).keyed("R").back_to(false).said(
+		"Its knobs turned while the song plays are recorded into the section."
+	)
 	for knob: String in KNOBS:
 		if music.param_info(knob).is_empty():
 			continue
@@ -343,6 +358,8 @@ func _press(pressed: GearPart) -> void:
 			music.set_playing(not music.playing)
 		BYPASS_ID:
 			hold_bypass(POINTER, true)
+		REC_ID:
+			_toggle_record()
 
 
 func _release(released: GearPart) -> void:
@@ -361,6 +378,11 @@ func _key(event: InputEvent) -> bool:
 		if event.is_action_pressed(Controls.PLAY_TOGGLE):
 			music.set_playing(not music.playing)
 			poke(part(PLAY_ID))
+		return true
+	if event.is_action(Controls.RECORD):
+		if event.is_action_pressed(Controls.RECORD):
+			_toggle_record()
+			poke(part(REC_ID))
 		return true
 	var key: InputEventKey = event as InputEventKey
 	if key == null or key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
@@ -398,6 +420,15 @@ func _process(_delta: float) -> void:
 
 
 # --- inside ---
+
+
+## REC on or off: the song's own knobs (the master's) armed.
+func _toggle_record() -> void:
+	_god_record(not music.armed.has(SongPlayer.GLOBAL))
+
+
+func _god_record(on: bool) -> void:
+	music.arm([SongPlayer.GLOBAL], on)
 
 
 func _start_index() -> int:

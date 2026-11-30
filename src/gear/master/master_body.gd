@@ -149,6 +149,8 @@ func _light(delta: float) -> void:
 		starts[index].light(START_COLORS[id], glow)
 	var play: GearButton = buttons[MasterBox.PLAY_ID]
 	play.light(Gear.GO, 0.45 + pulse * 0.5 if music.playing else 0.12)
+	var recording: float = 1.2 + pulse * 0.8 if music.playing else 1.0
+	buttons[MasterBox.REC_ID].light(Gear.RECORD, recording if _box.is_recording() else 0.15)
 	buttons[MasterBox.BYPASS_ID].light(BYPASS_LIGHT, 1.3 if _box.bypassed else 0.1)
 	_move_needle(music, delta)
 	var lines: PackedStringArray = _box.readout()
@@ -354,10 +356,17 @@ func _build_buttons() -> void:
 	var count: int = MasterBook.IDS.size()
 	var starts_wide: float = (count - 1) * BUTTON_PITCH
 	var side: float = starts_wide / 2.0 + BUTTON_GAP + (START_KEY.x + SIDE_KEY.x) / 2.0
-	var play: GearButton = GearButton.new(MasterBox.PLAY_ID, SIDE_KEY, "PLAY", BUTTON_LETTERS)
-	_box.add_part(play, deck, Vector3(-side, 0.0, BUTTON_Z))
+	# PLAY and REC share PLAY's place, half each (iteration 16, package E).
+	var half: Vector3 = Vector3(SIDE_KEY.x / 2.0 - 0.004, SIDE_KEY.y, SIDE_KEY.z)
+	var apart: float = SIDE_KEY.x / 4.0 + 0.001
+	var play: GearButton = GearButton.new(MasterBox.PLAY_ID, half, "PLAY", BUTTON_LETTERS)
+	_box.add_part(play, deck, Vector3(-side - apart, 0.0, BUTTON_Z))
 	buttons[MasterBox.PLAY_ID] = play
-	_hint("SPACE", -side)
+	_hint("SPACE", -side - apart)
+	var record: GearButton = GearButton.new(MasterBox.REC_ID, half, "REC", BUTTON_LETTERS)
+	_box.add_part(record, deck, Vector3(-side + apart, 0.0, BUTTON_Z))
+	buttons[MasterBox.REC_ID] = record
+	_hint("R", -side + apart)
 	for index: int in count:
 		var id: StringName = MasterBook.IDS[index]
 		var words: String = MasterBook.label(id).replace("DRUM AND BASS", "DRUM AND\nBASS")

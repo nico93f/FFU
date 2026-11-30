@@ -76,6 +76,7 @@ func opened() -> void:
 
 func closed() -> void:
 	open = false
+	_grab(_dragging, false)
 	_dragging = ""
 	_jack_at = Vector2.INF
 
@@ -164,6 +165,7 @@ func drag(mouse: Vector2, at: Vector2, fine: bool) -> bool:
 func release() -> void:
 	if _dragging.begins_with(ShapeRoutes.JACK_ID + ":") and _jack_at != Vector2.INF:
 		_drop_jack(_dragging.get_slice(":", 1).to_int(), _jack_at)
+	_grab(_dragging, false)
 	_dragging = ""
 	_jack_at = Vector2.INF
 
@@ -226,9 +228,12 @@ func says(under: GearPart) -> String:
 	elif spot.size() == 2 and spot[0] == ShapeLayout.PARAM_ID and _dials.has(spot[1]):
 		var section: Array = SynthSections.section(SynthSections.section_of(spot[1]))
 		var named: Array[String] = _words(spot[1])
+		# Moving by itself, or recorded (iteration 16, package E).
+		var moving: int = _dials[spot[1]].moving()
+		var state: String = ["", ", MOVES BY ITSELF", ", RECORDING"][clampi(moving, 0, 2)]
 		words = (
-			"%s %s: %s   DRAG UP OR DOWN, WHEEL, SHIFT FOR FINE, DOUBLE CLICK: BACK"
-			% [section[1], named[0], named[1]]
+			"%s %s: %s%s   DRAG UP OR DOWN, WHEEL, SHIFT FOR FINE, DOUBLE CLICK: BACK"
+			% [section[1], named[0], named[1], state]
 		)
 		words = _explained(spot[1], words)
 	elif spot.size() == 2 and spot[0] == ShapeLayout.PICTURE_ID:
@@ -417,10 +422,26 @@ func _press_picture(id: String, section: String, mouse: Vector2, at: Vector2, sh
 
 
 func _begin(id: String, mouse: Vector2) -> void:
+	_grab(_dragging, false)
 	_dragging = id
 	_from_y = mouse.y
 	_from_x = mouse.x
 	_turned = 0.0
+	_grab(id, true)
+
+
+## A drag on a knob (or the filter's curve: the cutoff and the resonance)
+## holds it in the hand until it ends (iteration 16, package E: with REC on
+## what it does is recorded, and written as it ends).
+func _grab(id: String, on: bool) -> void:
+	var held: Array[String] = []
+	if id == "%s:filter" % ShapeLayout.PICTURE_ID:
+		held.assign(["cutoff", "resonance"])
+	elif id.begins_with(ShapeLayout.PARAM_ID + ":"):
+		held.append(id.get_slice(":", 1))
+	for param: String in held:
+		if _dials.has(param):
+			_dials[param].grab(on)
 
 
 ## Whether a click on a knob steps it rather than starting a drag: a
@@ -504,8 +525,8 @@ func _drag_curve(at: Vector2) -> void:
 	var across: float = clampf((at.x - shown.position.x) / shown.size.x, 0.0, 1.0)
 	var up: float = clampf((shown.end.y - at.y) / shown.size.y, 0.0, 1.0)
 	var music: SongPlayer = _keyboard.music
-	music.set_param("cutoff", SynthPictures.hertz_at(across), _keyboard.track)
-	music.set_param("resonance", up, _keyboard.track)
+	music.turn_knob("cutoff", SynthPictures.hertz_at(across), _keyboard.track)
+	music.turn_knob("resonance", up, _keyboard.track)
 
 
 ## Left or right: the knob before or after the one last touched, through
