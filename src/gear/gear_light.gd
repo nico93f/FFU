@@ -7,6 +7,10 @@ extends MeshInstance3D
 var glow: float = 0.0
 
 var _material: StandardMaterial3D
+## The colour it was last lit in, or none yet: lit again only when asked
+## for something else (iteration 17, package F).
+var _color: Color = Color.BLACK
+var _lit: bool = false
 
 
 func _init(radius: float = 0.008) -> void:
@@ -24,6 +28,10 @@ func _init(radius: float = 0.008) -> void:
 ## Light it in `color`. A `brightness` of 0 is off, 1 clearly lit, 3 and
 ## more blooms.
 func light(color: Color, brightness: float) -> void:
+	if _lit and brightness == glow and color == _color:
+		return
+	_lit = true
+	_color = color
 	glow = brightness
 	_material.albedo_color = GearLook.CAP.lerp(color, clampf(brightness, 0.0, 1.0))
 	GearLook.light(_material, color, brightness)

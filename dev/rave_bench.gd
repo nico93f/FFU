@@ -61,6 +61,7 @@ const PARTS: PackedStringArray = [
 	"studio-gear-stopped",
 	"gear-lights",
 	"gear-shadows",
+	"laptop",
 ]
 const TRICKS: PackedStringArray = ["rest", "screen-turns", "fewer-near", "far-cull", "far-rough"]
 
@@ -240,6 +241,9 @@ static func switch_off(
 				var stage: Array[Node3D] = []
 				stage.assign(game.get("stage_gear"))
 				_instruments_off(game, stage, name.trim_prefix("stage"))
+			"laptop":
+				var laptop: Array[Node3D] = [game.get("laptop")]
+				_instruments_off(game, laptop, "")
 			"studio-gear", "studio-gear-hidden", "studio-gear-stopped":
 				var studio: Array[Node3D] = []
 				studio.assign((game.get("studio") as Studio).instruments())
@@ -251,6 +255,8 @@ static func switch_off(
 							(node as Light3D).visible = false
 						else:
 							(node as Light3D).shadow_enabled = false
+				if name == "gear-lights":
+					_stand_ins_off(game)
 			_:
 				# The lights that are things: every hung one taken down (`hung`),
 				# or those of one kind (`hung-mover`...): what they cost.
@@ -268,6 +274,8 @@ static func switch_off(
 ## would wake them), or both (`""`).
 static func _instruments_off(game: Node3D, instruments: Array[Node3D], how: String) -> void:
 	var rest: StageRest = game.get("stage_rest")
+	if how != "-stopped" and rest != null and instruments.has(game.get("drums")):
+		_stand_ins_off(game)
 	if how != "-hidden" and rest != null:
 		var kept: Array[Node3D] = []
 		for instrument: Node3D in rest.instruments:
@@ -284,6 +292,19 @@ static func _instruments_off(game: Node3D, instruments: Array[Node3D], how: Stri
 		instrument.process_mode = Node.PROCESS_MODE_DISABLED
 		for viewport: Node in instrument.find_children("*", "SubViewport", true, false):
 			(viewport as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## What stands in for the stage's instruments' own lights (package F's
+## pools and a light a side, `StageCost`), where the checkout has it.
+static func _stand_ins_off(game: Node3D) -> void:
+	var rest: Node = game.get("stage_rest")
+	var cost: Node = rest.get("cost") if rest != null else null
+	if cost == null:
+		return
+	cost.process_mode = Node.PROCESS_MODE_DISABLED
+	for child: Node in cost.get_children():
+		if child is Node3D:
+			(child as Node3D).visible = false
 
 
 ## Every frame `near` is switched off, the built aliens are hidden.

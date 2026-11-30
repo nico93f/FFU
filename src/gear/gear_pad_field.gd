@@ -26,12 +26,17 @@ var _cells: Array[GearCell] = []
 var _places: Array[Transform3D] = []
 var _colors: PackedColorArray = PackedColorArray()
 var _looks: PackedColorArray = PackedColorArray()
-var _glows: PackedFloat32Array = PackedFloat32Array()
+## (In double precision, as asked: a glow is compared with the next one
+## asked for, and a single-precision copy never equals it.)
+var _glows: PackedFloat64Array = PackedFloat64Array()
 var _flashes: PackedFloat32Array = PackedFloat32Array()
-## Whether each pad is drawn pressed down, and whether it has to be drawn
-## again.
+## Whether each pad is drawn pressed down, and whether it waits to be drawn
+## again (in `_queue`): only those are looked at, and with none the field
+## sleeps (iteration 17, package F: it looked at every pad of the grid every
+## frame, a hundred and more a drum machine).
 var _down: PackedByteArray = PackedByteArray()
 var _stale: PackedByteArray = PackedByteArray()
+var _queue: PackedInt32Array = PackedInt32Array()
 
 
 ## `count` is how many pads there will be at most. `size` is the width,
@@ -53,8 +58,17 @@ func _init(count: int, size: Vector3) -> void:
 	multimesh.visible_instance_count = 0
 
 
+func _ready() -> void:
+	# Entering the tree switched it on (`src/CLAUDE.md`).
+	set_process(not _queue.is_empty())
+
+
 func _process(delta: float) -> void:
-	for slot: int in _cells.size():
+	var visiting: PackedInt32Array = _queue
+	_queue = PackedInt32Array()
+	for slot: int in visiting:
+		_stale[slot] = 0
+	for slot: int in visiting:
 		var held: bool = _cells[slot].held
 		if held != (_down[slot] == 1):
 			_down[slot] = 1 if held else 0
@@ -64,10 +78,12 @@ func _process(delta: float) -> void:
 			multimesh.set_instance_transform(slot, place)
 		if _flashes[slot] > 0.0:
 			_flashes[slot] = maxf(_flashes[slot] - FLASH_FADE * delta, 0.0)
-			_stale[slot] = 1
-		if _stale[slot] == 1:
-			_stale[slot] = 0
-			_draw_pad(slot)
+			if _flashes[slot] > 0.0:
+				# Still fading: again next frame.
+				_mark(slot)
+		_draw_pad(slot)
+	if _queue.is_empty():
+		set_process(false)
 
 
 ## A pad lit over a part of its face. `from` and `to` are the lit band across
@@ -116,7 +132,7 @@ func add_pad(
 	_glows.append(0.0)
 	_flashes.append(0.0)
 	_down.append(0)
-	_stale.append(1)
+	_stale.append(0)
 	multimesh.visible_instance_count = _cells.size()
 	multimesh.set_instance_transform(slot, place)
 	_draw_pad(slot)
@@ -131,13 +147,13 @@ func light(slot: int, color: Color, glow: float, pad_look: Color = WHOLE) -> voi
 	_colors[slot] = color
 	_glows[slot] = glow
 	_looks[slot] = pad_look
-	_stale[slot] = 1
+	_mark(slot)
 
 
 ## A blink of white that fades by itself.
 func flash(slot: int, amount: float = 1.0) -> void:
 	_flashes[slot] = maxf(_flashes[slot], amount)
-	_stale[slot] = 1
+	_mark(slot)
 
 
 ## What a pad was last asked to show.
@@ -154,9 +170,18 @@ func look_of(slot: int) -> Color:
 
 
 ## Draw a pad again though its light has not changed: the pointer came or
-## went.
+## went, or it went down or came up.
 func redraw(slot: int) -> void:
+	_mark(slot)
+
+
+## A pad waits to be drawn again, next time the field is processed.
+func _mark(slot: int) -> void:
+	if _stale[slot] == 1:
+		return
 	_stale[slot] = 1
+	_queue.append(slot)
+	set_process(true)
 
 
 func _draw_pad(slot: int) -> void:

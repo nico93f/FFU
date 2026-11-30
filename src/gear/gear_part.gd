@@ -12,6 +12,11 @@ extends Node3D
 ## The part only knows how it looks. What pressing it does is the
 ## instrument's business (`Instrument._press`).
 
+## How near a moving part has to be to where it goes to be there and sleep:
+## a node's position and rotation are kept in single precision, the sums
+## that move it in double, so they never come out the same.
+const STILL: float = 0.00001
+
 ## `play`, `step:3`, `octave:-1`, `step:2:11`.
 var id: String = "":
 	set(value):
@@ -31,8 +36,13 @@ var hit: AABB = AABB()
 ## Where a finger lands on it, in the part's own space.
 var touch: Vector3 = Vector3.ZERO
 ## Down right now, under the pointer or a finger. Set by the instrument;
-## the part shows it.
-var held: bool = false
+## the part shows it (`_held_changed`: a part that sleeps while still
+## wakes to go down and come up, iteration 17's package F).
+var held: bool = false:
+	set(value):
+		if value != held:
+			held = value
+			_held_changed()
 ## Slapped with a whole flat hand, fingers spread, rather than pressed with
 ## a fingertip (the Bop Pot's blobs). The hands see to it (`GearHands`).
 var flat: bool = false
@@ -85,4 +95,10 @@ func says() -> String:
 
 ## For a part that only redraws when something changes.
 func _hover_changed() -> void:
+	pass
+
+
+## For a part that moves only while it goes down or comes up, and sleeps
+## (no `_process`) the rest of the time.
+func _held_changed() -> void:
 	pass

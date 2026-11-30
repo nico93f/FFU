@@ -31,6 +31,5 @@ func _init(part_id: String, knob_radius: float, knob_height: float) -> void:
 	touch.y = hit.size.y
 
 
-func _process(delta: float) -> void:
-	super(delta)
+func _paint_body() -> void:
 	_body.albedo_color = CREAM_HELD if held else (CREAM_HOVER if hovered else CREAM)

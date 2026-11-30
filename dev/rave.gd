@@ -118,7 +118,8 @@ extends Node
 ##   screens stopped, still drawn), `studio-gear`, `studio-gear-hidden`,
 ##   `studio-gear-stopped` (the studio's the same), `gear-lights` (every
 ##   instrument's own lamps and glows out), `gear-shadows` (their shadows
-##   only). With `rave-sit` they are switched off a few frames after it.
+##   only), `laptop` (the party's laptop hidden, stopped, its screen not
+##   drawn). With `rave-sit` they are switched off a few frames after it.
 ## - `rave-sit=FRAME:GEAR`: at that frame the player sits at the gear the
 ##   tools call GEAR (`keyboard`, `drums_3`, `studio_drums`, `studio_synth_2`,
 ##   `laptop`...), wherever they were, as E in front of it would.

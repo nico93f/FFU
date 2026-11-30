@@ -145,6 +145,13 @@ var face: GearFace = null
 ## whose cable is plugged into nothing, `GearPlug.refuses`). Not valid, it
 ## takes everything.
 var refuses: Callable = Callable()
+## Goes with the music cheaply instead of mirroring every note (iteration
+## 17, package F): its pads and keys show what is written, not the step
+## that plays; its glow and its buttons still follow its track's level and
+## the beat, and its screen changes on the bar. The stage's instruments the
+## player is not at or near, while god mode's "Only the near instruments
+## mirror every note" is on (`StageRest`). What shows it is the body's.
+var calm: bool = false
 
 var _parts: Dictionary[String, GearPart] = {}
 ## The parts that are down, by the name of what holds them down.

@@ -67,6 +67,10 @@ var _loop: int = Song.STEPS_PER_BAR
 var _playing: int = -1
 var _fill_from: int = DrumBody.COLUMNS
 var _pulse: float = 1.0
+## What the grid was last lit for (`_grid_state`), and whether it is lit
+## again this frame.
+var _grid_lit: int = 0
+var _relight: bool = true
 
 
 func _init(machine: DrumMachine, body: DrumBody) -> void:
@@ -81,18 +85,61 @@ func _process(delta: float) -> void:
 	_pulse = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 110.0)
 	_first = _machine.pager.first_step()
 	_loop = _machine.pager.length()
-	_playing = _machine.pager.step() - _first if _machine.music.playing else -1
+	# Calm (`Instrument.calm`), the pads show what is written, not the step
+	# that plays: no playhead.
+	var heads: bool = _machine.music.playing and not _machine.calm
+	_playing = _machine.pager.step() - _first if heads else -1
 	_fill_from = DrumBody.COLUMNS
 	if _machine.music.fill_held():
 		_fill_from -= int(_machine.music.get_param("fill_length"))
+	# The grid is lit again only when what it shows has changed (iteration
+	# 17, package F); between, only the pads a playhead is on, which flash with
+	# their voice's sound.
+	var state: int = _grid_state(tracks)
+	_relight = state != _grid_lit
+	_grid_lit = state
 	for voice: int in DrumBody.VOICES:
 		if voice < tracks.size():
 			_light_voice(voice, tracks[voice])
 	_light_running()
 	_light_buttons()
-	_light_knobs()
+	if _relight:
+		_light_knobs()
+		_light_switches()
 	_light_room(tracks, delta)
 	cost_usec = lerpf(cost_usec, Time.get_ticks_usec() - started, 0.05)
+
+
+## Everything the grid is lit from but the voices' levels, as one number:
+## something new the pads show goes in here, or they lag.
+func _grid_state(tracks: Array[int]) -> int:
+	var music: SongPlayer = _machine.music
+	var said: Array = [
+		music.revision,
+		music.song.get_instance_id(),
+		music.song.section,
+		_first,
+		_loop,
+		_playing,
+		_fill_from,
+		_machine.mode,
+		_machine.voice,
+		_machine.selected,
+		_machine.track(),
+		_machine.knobs.index(_machine.track()),
+		_machine.knobs.first,
+		_machine.calm,
+		_machine.is_armed(),
+		_machine.pager.follow,
+		_machine.stamp(),
+	]
+	for index: int in tracks:
+		said.append(music.is_audible(index))
+		said.append(music.track_step(index) if _playing >= 0 else -1)
+	if _machine.selected != DrumMachine.NO_HIT:
+		# The hit the knobs turn breathes.
+		said.append(_pulse)
+	return hash(said)
 
 
 ## Which part of a pad's face a hit lights, for what the pads are showing.
@@ -163,6 +210,10 @@ func _light_voice(voice: int, track_index: int) -> void:
 	if _playing >= 0:
 		head = _machine.music.track_step(track_index) - _first
 	for column: int in DrumBody.COLUMNS:
+		# Between changes only the pad under the playhead, whose hit flashes
+		# with the voice's sound.
+		if not _relight and column != head:
+			continue
 		var pad: GearCell = _body.step_pad(voice, column)
 		var step: int = _first + column
 		var note: Note = track.note_at(step) if step < loop else null
@@ -244,18 +295,24 @@ func _light_buttons() -> void:
 	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if _machine.music.playing else 0.18)
 	var recording: float = 1.4 + beat * 1.4 if _machine.music.playing else 1.2
 	_button("record").light(Gear.RECORD, recording if _machine.is_recording() else 0.18)
-	_button("clear").light(Gear.WARN, 1.3 if _machine.is_armed() else 0.12)
 	pager.light(_body.bars, _button(BarPager.LENGTH_ID), pager.bar())
-	_button("follow").light(Gear.GO, 0.95 if pager.follow else 0.1)
-	var stamp: int = _machine.stamp()
-	_button("ghost").light(Color(0.55, 0.7, 1.0), 1.0 if stamp == BeatWriter.GHOST else 0.1)
-	_button("accent").light(Color.WHITE, 1.5 if stamp == BeatWriter.ACCENT else 0.1)
 	var rolling: bool = _machine.is_rolling()
 	_button("roll").light(Gear.ACCENT, (1.1 if _machine.roll else 0.12) + (1.2 if rolling else 0.0))
 	var filling: float = 0.25
 	if _machine.music.fill_held():
 		filling = 1.4 + beat * 0.8 + (1.2 if _machine.music.filling else 0.0)
 	_button("fill").light(FILL, filling)
+
+
+## The buttons that change only when something is pressed (with the grid,
+## when `_grid_state` changes): CLEAR, FOLLOW, GHOST, ACCENT, PADS SHOW, the
+## knobs' pages.
+func _light_switches() -> void:
+	_button("clear").light(Gear.WARN, 1.3 if _machine.is_armed() else 0.12)
+	_button("follow").light(Gear.GO, 0.95 if _machine.pager.follow else 0.1)
+	var stamp: int = _machine.stamp()
+	_button("ghost").light(Color(0.55, 0.7, 1.0), 1.0 if stamp == BeatWriter.GHOST else 0.1)
+	_button("accent").light(Color.WHITE, 1.5 if stamp == BeatWriter.ACCENT else 0.1)
 	for index: int in _body.modes.size():
 		_body.modes[index].light(FIELD_COLORS[index], 1.2 if _machine.mode == index else 0.16)
 	for id: String in ["page:-1", "page:1"]:
@@ -289,12 +346,19 @@ func _light_room(tracks: Array[int], delta: float) -> void:
 	if loud > 0.0:
 		_glow = mixed / loud
 	_glow.a = 1.0
-	_body.glow.light_color = _glow
-	_body.glow.light_energy = minf(loud, 1.5) * THROW
-	_body.under.light_color = _glow
-	_body.under.light_energy = 0.25 + minf(loud, 1.5) * THROW_UNDER
+	_shine(_body.glow, _glow, minf(loud, 1.5) * THROW)
+	_shine(_body.under, _glow, 0.25 + minf(loud, 1.5) * THROW_UNDER)
 	var kick: float = _machine.music.track_level(tracks[0]) if not tracks.is_empty() else 0.0
 	GearLook.light(_body.strip, Gear.ACCENT.lerp(Color.WHITE, kick * 0.6), 0.9 + kick * 5.0)
+
+
+## A light of the object given its colour and energy, told only when they
+## change.
+static func _shine(light: OmniLight3D, color: Color, energy: float) -> void:
+	if light.light_color != color:
+		light.light_color = color
+	if not is_equal_approx(light.light_energy, energy):
+		light.light_energy = energy
 
 
 ## Lettering on a pad: dark on a lit one.

@@ -42,15 +42,87 @@ const DIM: Color = Color(1.0, 1.0, 1.0, 0.6)
 ## The least height a note is drawn at, so that it can be seen.
 const NOTE_HEIGHT: float = 5.0
 
+## How many steps of the beat the light of a playing loop fades in: it is
+## drawn again at each (iteration 17, package F), not every frame.
+const BEAT_STEPS: float = 8.0
+
 var _keyboard: SynthKeyboard
+## What the picture showed when it was last drawn (`_state`).
+var _shown: int = 0
 
 
 func _init(keyboard: SynthKeyboard) -> void:
 	_keyboard = keyboard
 
 
+## Drawn again only when what it shows has changed (iteration 17, package F:
+## its `GearScreen` is `on_demand`): a picture of the song's state was drawn
+## afresh every frame, at about half a millisecond, on every instrument in
+## view. Something new it shows goes into `_state`, or it lags.
 func _process(_delta: float) -> void:
-	queue_redraw()
+	var state: int = _state()
+	if state != _shown:
+		_shown = state
+		queue_redraw()
+
+
+## Everything the picture is drawn from, as one number.
+func _state() -> int:
+	var music: SongPlayer = _keyboard.music
+	var writer: StepWriter = _keyboard.writer
+	var pager: BarPager = writer.pager
+	var slot: GearSlot = _keyboard.slot
+	var said: Array = [
+		music.revision,
+		music.song.get_instance_id(),
+		music.song.section,
+		_keyboard.track,
+		_keyboard.base,
+		_keyboard.chord,
+		writer.step,
+		writer.bar(),
+		pager.length(),
+		pager.bars(),
+		pager.sets_length,
+		pager.section(),
+		music.playing,
+		_head(),
+		_beat() if not _keyboard.is_recording() else 0.0,
+		_keyboard.is_recording(),
+		_keyboard.is_armed(),
+		_keyboard.pages.index(_keyboard.track),
+		music.song.key.get_instance_id(),
+	]
+	for slot_index: int in KnobPages.SLOTS:
+		var dial: Dial = _keyboard.pages.dial(_keyboard.track, slot_index)
+		said.append(dial.get_instance_id() if dial != null else 0)
+		said.append(dial.position() if dial != null and dial.available() else -1.0)
+	for id: String in [
+		SynthKeyboard.SCREEN_ID, SynthKeyboard.SCREEN_SOUNDS_ID, SynthKeyboard.SCREEN_SHAPE_ID
+	]:
+		var spot: GearPart = _keyboard.part(id)
+		said.append(spot != null and (spot.hovered or spot.held))
+	# The red button's question runs out, and the slot's words come and go:
+	# every frame while either is up.
+	if _keyboard.is_wiping() or (slot != null and slot.says_something()):
+		said.append(Time.get_ticks_msec())
+	return hash(said)
+
+
+## Where the light of a playing loop is in its fade, in steps of the beat:
+## steady while it goes with the music cheaply (`Instrument.calm`, which
+## changes the picture on the bar alone), or stopped.
+func _beat() -> float:
+	if _keyboard.calm or not _keyboard.music.playing:
+		return 0.0
+	return floorf(_keyboard.music.beat_phase * BEAT_STEPS) / BEAT_STEPS
+
+
+## The step the playhead is drawn on, or -1 for none (stopped, or calm).
+func _head() -> int:
+	if _keyboard.calm or not _keyboard.music.playing:
+		return -1
+	return _keyboard.writer.pager.step()
 
 
 func _draw() -> void:
@@ -181,7 +253,7 @@ func _draw_header(mine: Track) -> void:
 	if _keyboard.is_recording():
 		light = Gear.RECORD
 	elif _keyboard.music.playing:
-		light = Color(Gear.GO, 1.0 - 0.6 * _keyboard.music.beat_phase)
+		light = Color(Gear.GO, 1.0 - 0.6 * _beat())
 	draw_circle(Vector2(WIDTH - 20.0, 24.0), 8.0, light)
 
 
@@ -209,8 +281,8 @@ func _draw_roll(mine: Track) -> void:
 		draw_rect(Rect2(chosen, ROLL.position.y, column, ROLL.size.y), Color(1.0, 1.0, 1.0, 0.2))
 	for note: Note in mine.notes:
 		_draw_note(note, mine.color, column)
-	if _keyboard.music.playing:
-		var head: float = ROLL.position.x + (writer.pager.step() + 0.5) * column
+	if _head() >= 0:
+		var head: float = ROLL.position.x + (_head() + 0.5) * column
 		draw_line(Vector2(head, ROLL.position.y), Vector2(head, ROLL.end.y), Color.WHITE, 2.0)
 	# The way to the piano roll: a click here, or N.
 	var spot: ScreenSpot = _keyboard.body.screen_spot if _keyboard.body != null else null

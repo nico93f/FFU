@@ -61,14 +61,83 @@ const TOLD: Dictionary[String, String] = {
 }
 
 var _machine: DrumMachine
+## What the picture showed when it was last drawn (`_state`).
+var _shown: int = 0
 
 
 func _init(machine: DrumMachine) -> void:
 	_machine = machine
 
 
+## Drawn again only when what it shows has changed (iteration 17, package F:
+## its `GearScreen` is `on_demand`), not every frame. Something new it shows
+## goes into `_state`, or it lags.
 func _process(_delta: float) -> void:
-	queue_redraw()
+	var state: int = _state()
+	if state != _shown:
+		_shown = state
+		queue_redraw()
+
+
+## Everything the picture is drawn from, as one number.
+func _state() -> int:
+	var music: SongPlayer = _machine.music
+	var pager: BarPager = _machine.pager
+	var track: int = _machine.track()
+	var on: GearPart = _machine.active if _machine.active != null else _machine.hovered
+	var playing: bool = _heads()
+	var said: Array = [
+		music.revision,
+		music.song.get_instance_id(),
+		music.song.section,
+		track,
+		_machine.voice,
+		_machine.mode,
+		_machine.roll,
+		pager.bar(),
+		pager.bars(),
+		pager.length(),
+		pager.first_step(),
+		pager.sets_length,
+		pager.section(),
+		music.playing,
+		pager.step() if playing else -1,
+		_beat() if not _machine.is_recording() else 0.0,
+		_machine.is_recording(),
+		_machine.is_armed(),
+		_machine.knobs.index(track),
+		_machine.knobs.first,
+		on.get_instance_id() if on != null else 0,
+		says(),
+	]
+	for index: int in _machine.tracks():
+		said.append(music.is_audible(index))
+		said.append(music.track_step(index) if playing else -1)
+	for slot: int in DrumKnobs.SLOTS:
+		var dial: Dial = _machine.knobs.dial(track, slot)
+		said.append(dial.get_instance_id() if dial != null else 0)
+		said.append(dial.position() if dial != null and dial.available() else -1.0)
+	var slot_of: GearSlot = _machine.slot
+	# The red button's question runs out, and the slot's words come and go:
+	# every frame while either is up.
+	if _machine.is_wiping() or (slot_of != null and slot_of.says_something()):
+		said.append(Time.get_ticks_msec())
+	return hash(said)
+
+
+## Where the light of a playing loop is in its fade, in steps of the beat
+## (`KeyboardScreen.BEAT_STEPS`); steady while calm or stopped.
+func _beat() -> float:
+	if not _heads():
+		return 0.0
+	var steps: float = KeyboardScreen.BEAT_STEPS
+	return floorf(_machine.music.beat_phase * steps) / steps
+
+
+## Whether the playheads are drawn: while it plays, unless it goes with the
+## music cheaply (`Instrument.calm`: the picture changes on the bar alone).
+func _heads() -> bool:
+	return _machine.music.playing and not _machine.calm
 
 
 func _draw() -> void:
@@ -240,7 +309,7 @@ func _draw_header(mine: Track) -> void:
 	if _machine.is_recording():
 		light = Gear.RECORD
 	elif _machine.music.playing:
-		light = Color(Gear.GO, 1.0 - 0.6 * _machine.music.beat_phase)
+		light = Color(Gear.GO, 1.0 - 0.6 * _beat())
 	draw_circle(Vector2(WIDTH - 15.0, 17.0), 7.0, light)
 	draw_line(Vector2(0.0, HEADER.end.y), Vector2(WIDTH, HEADER.end.y), LINE, 1.0)
 
@@ -274,7 +343,7 @@ func _draw_map() -> void:
 			var lane_box: Rect2 = map_box(voice, own)
 			lane_box.size.x = (loop - own) * column
 			draw_rect(lane_box, Color(0.0, 0.0, 0.0, 0.55))
-			if _machine.music.playing:
+			if _heads():
 				var at: Rect2 = map_box(voice, _machine.music.track_step(tracks[voice]))
 				draw_rect(Rect2(at.position, Vector2(2.0, at.size.y)), Color.WHITE)
 		for note: Note in track.notes:
@@ -284,7 +353,7 @@ func _draw_map() -> void:
 			var color: Color = (track.color if heard else DrumLights.MUTED) * strength
 			color.a = 1.0 if note.chance >= Note.MAX_CHANCE else 0.55
 			draw_rect(map_box(voice, note.step), color)
-	if _machine.music.playing:
+	if _heads():
 		var head: float = MAP.position.x + (_machine.pager.step() + 0.5) * column
 		draw_line(Vector2(head, MAP.position.y), Vector2(head, MAP.end.y), Color.WHITE, 2.0)
 

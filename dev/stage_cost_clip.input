@@ -1,0 +1,6 @@
+60:move_right+,
+150:move_right-,
+330:move_left+,
+510:move_left-,
+690:move_right+,
+780:move_right-,
