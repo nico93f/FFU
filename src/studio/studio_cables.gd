@@ -206,7 +206,7 @@ func way_along(from: Vector3, to: Vector3) -> PackedVector3Array:
 ## the studio's own space.
 func _floor_now() -> CableWay:
 	var way: CableWay = CableWay.from_room(
-		room, studio.transform.affine_inverse(), Studio.floor_area(), CLEARS_BY
+		room, studio.transform.affine_inverse(), studio.floor_area(), CLEARS_BY
 	)
 	way.keep_off = KEEPS_OFF
 	return way

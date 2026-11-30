@@ -151,7 +151,8 @@ func _draw_counts(said: String) -> void:
 	words.pixel_size = LevelPiece.WORDS * 0.8
 	words.modulate = COUNTS_COLOR
 	words.outline_size = 6
-	words.position = Vector3(0.0, Studio.HEIGHT + 0.7, Studio.BACK)
+	var box: StudioBox = facts.studio.box
+	words.position = Vector3(box.middle, box.high + 0.7, box.back())
 	_helpers.add_child(words)
 
 

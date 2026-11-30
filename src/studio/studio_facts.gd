@@ -61,6 +61,15 @@ const FURNITURE: StringName = &"furniture"
 const CRATE: StringName = &"crate"
 const BOOK_STAND: StringName = &"book_stand"
 const LIBRARY: StringName = &"library"
+const WINDOW: StringName = &"window"
+## A window goes into the wall whose face is this near (package D); the
+## least a window is, either way; how far it keeps from a corner and from
+## the ceiling, and from the doorway and another window (their frames).
+const WINDOW_REACH: float = 0.6
+const WINDOW_LEAST: float = 0.2
+const WINDOW_CORNER: float = 0.05
+const WINDOW_UNDER: float = 0.05
+const WINDOW_APART: float = 0.1
 ## The kinds a studio has one of: a second is said so and not built.
 const ONE_OF_EACH: Array[StringName] = [FADER, BOOK_STAND, CRATE]
 ## What each kind of instrument is called, on its body and in the game's
@@ -146,9 +155,15 @@ class Placed:
 		return built or dark
 
 
-## How many rooms the file has, and the first one's place.
+## How many rooms the file has, and the first one's place (the middle of
+## its front: its x slides it along the hall's wall round the door).
 var rooms: int = 0
 var room: Transform3D = Transform3D.IDENTITY
+## The room's measures (package D; today's room until a room says), and the
+## holes in its walls: the doorway, and every window built, in the file's
+## order.
+var box: StudioBox = StudioBox.new()
+var holes: Array[StudioBox.Hole] = []
 ## Every piece told, in the file's order.
 var placed: Array[Placed] = []
 ## What is wrong with each piece, by its name.
@@ -185,8 +200,16 @@ func said_of(called: String) -> PackedStringArray:
 
 
 ## The floor inside the room's walls (x and z).
-static func floor_area() -> Rect2:
-	return Rect2(-Studio.HALF_WIDTH, Studio.FRONT, Studio.HALF_WIDTH * 2.0, Studio.DEPTH)
+func floor_area() -> Rect2:
+	return box.floor_area()
+
+
+## The hole a window of that name makes, or null (not built).
+func hole_named(called: String) -> StudioBox.Hole:
+	for hole: StudioBox.Hole in holes:
+		if hole.name == called and not called.is_empty():
+			return hole
+	return null
 
 
 ## Work out what follows from every piece together (see the top).
@@ -201,6 +224,7 @@ func finish() -> void:
 	_name_them()
 	_plug()
 	_seat()
+	_windows()
 	_where()
 
 
@@ -565,12 +589,72 @@ func _nearest_sofa(master: Placed) -> Placed:
 	return best
 
 
+## Where each window goes (package D): into the wall whose face is nearest
+## (within `WINDOW_REACH`), flush to it and turned to face the room, cut to
+## fit the wall and the height of the room; not built where there is no
+## wall near, or where it would be in the doorway or in another window.
+func _windows() -> void:
+	holes.clear()
+	holes.append(box.doorway())
+	for window: Placed in of_kind(WINDOW, "", true):
+		var side: int = box.wall_near(window.frame.origin, WINDOW_REACH)
+		if side < 0:
+			_not_built(
+				window,
+				(
+					"a window goes in a wall: put it against one (within %.1f m of its face)"
+					% WINDOW_REACH
+				)
+			)
+			continue
+		var hole: StudioBox.Hole = StudioBox.Hole.new()
+		hole.name = window.name
+		hole.side = side
+		var middle: float = StudioBox.along(side, window.frame.origin)
+		var wide: float = maxf(float(window.fields.get("width", 1.5)), 0.0)
+		var reach: Vector2 = box.span(side) + Vector2(WINDOW_CORNER, -WINDOW_CORNER)
+		hole.from = maxf(middle - wide / 2.0, reach.x)
+		hole.to = minf(middle + wide / 2.0, reach.y)
+		var sill: float = float(window.fields.get("sill", 0.7))
+		var top: float = float(window.fields.get("top", 2.2))
+		hole.sill = clampf(sill, 0.0, box.high - WINDOW_UNDER - WINDOW_LEAST)
+		hole.top = clampf(top, hole.sill + WINDOW_LEAST, box.high - WINDOW_UNDER)
+		if hole.to - hole.from < WINDOW_LEAST:
+			_not_built(window, "it does not fit on the %s wall" % StudioBox.SIDES[side])
+			continue
+		if not is_equal_approx(hole.to - hole.from, wide):
+			_say(
+				window.name, "it reaches past the %s wall's end: cut to fit" % StudioBox.SIDES[side]
+			)
+		if not is_equal_approx(hole.sill, sill) or not is_equal_approx(hole.top, top):
+			_say(
+				window.name,
+				"it is kept inside the wall: from %.2f m up to %.2f" % [hole.sill, hole.top]
+			)
+		var clash: String = _clash(hole)
+		if not clash.is_empty():
+			_not_built(window, "it would be in %s: it is not built" % clash)
+			continue
+		window.frame = box.on_wall(side, hole.along())
+		holes.append(hole)
+
+
+## What a window's hole would be in (the doorway, another window), or "".
+func _clash(hole: StudioBox.Hole) -> String:
+	for other: StudioBox.Hole in holes:
+		if other.side != hole.side:
+			continue
+		if other.rect().grow(WINDOW_APART).intersects(hole.rect()):
+			return "the doorway" if other.name.is_empty() else other.name
+	return ""
+
+
 ## Whether each piece stands in the room, and clear of the others.
 func _where() -> void:
 	var inside: Rect2 = floor_area().grow(ON_A_WALL)
 	for piece: Placed in placed:
 		var at: Vector3 = piece.frame.origin
-		if not inside.has_point(Vector2(at.x, at.z)):
+		if piece.kind != WINDOW and not inside.has_point(Vector2(at.x, at.z)):
 			_say(piece.name, "it stands outside the room")
 	# Every pair once: a few dozen pieces.
 	for first: int in placed.size():

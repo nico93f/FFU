@@ -4,6 +4,23 @@ extends RefCounted
 ## warm lamps. Nothing in it is the party's.
 
 const PLANKS: Shader = preload("res://src/studio/shaders/planks.gdshader")
+## A room's other floors and walls, and the night through a window that is
+## not onto the party (iteration 18, package D).
+const SURFACE: Shader = preload("res://src/studio/shaders/surface.gdshader")
+const NIGHT: Shader = preload("res://src/studio/shaders/night.gdshader")
+## The looks a room's floor and walls can have (`studio_room`'s `flooring`
+## and `walls`), the surface shader's pattern for each, and each one's own
+## colour (a room's colour given takes its place).
+const FLOORS: Dictionary[String, int] = {"boards": -1, "carpet": 0, "concrete": 1, "tiles": 2}
+const WALL_LOOKS: Dictionary[String, int] = {"plaster": -1, "wood": 3, "brick": 4, "panels": 5}
+const OWN_COLOURS: Dictionary[String, Color] = {
+	"carpet": Color(0.42, 0.2, 0.17),
+	"concrete": Color(0.46, 0.43, 0.4),
+	"tiles": Color(0.62, 0.34, 0.22),
+	"wood": Color(0.5, 0.32, 0.19),
+	"brick": Color(0.56, 0.28, 0.19),
+	"panels": Color(0.4, 0.24, 0.14),
+}
 
 const PLASTER: Color = Color(0.6, 0.47, 0.37)
 const CEILING: Color = Color(0.22, 0.16, 0.13)
@@ -100,6 +117,49 @@ static func floor_boards() -> Material:
 	return _cache["planks"]
 
 
+## A room's floor in a look (`FLOORS`), in its own colour or `colour` (its
+## alpha at nothing: its own). Boards are today's floor.
+static func floor_of(look: String, colour: Color) -> Material:
+	var own: bool = colour.a <= 0.0
+	if look == "boards" or not FLOORS.has(look):
+		if own:
+			return floor_boards()
+		var key: String = "planks%s" % colour.to_html(false)
+		if not _cache.has(key):
+			var made: ShaderMaterial = ShaderMaterial.new()
+			made.shader = PLANKS
+			made.set_shader_parameter(&"light_wood", Color(colour, 1.0))
+			made.set_shader_parameter(&"dark_wood", Color(colour, 1.0).darkened(0.34))
+			_cache[key] = made
+		return _cache[key]
+	return _surface(look, FLOORS[look], colour, false)
+
+
+## A room's walls in a look (`WALL_LOOKS`), in its own colour or `colour`.
+## Plaster is today's walls (a colour given paints it).
+static func walls_of(look: String, colour: Color) -> Material:
+	var own: bool = colour.a <= 0.0
+	if look == "plaster" or not WALL_LOOKS.has(look):
+		return plaster() if own else tinted(Color(colour, 1.0), 0.95)
+	return _surface(look, WALL_LOOKS[look], colour, true)
+
+
+## A surface of the room in any colour, lit as the room's are.
+static func tinted(color: Color, roughness: float) -> Material:
+	return _paint("tint%s%.2f" % [color.to_html(false), roughness], color, roughness)
+
+
+## The night through a window not onto the party, `size` metres.
+static func night(size: Vector2) -> Material:
+	var key: String = "night%.2fx%.2f" % [size.x, size.y]
+	if not _cache.has(key):
+		var made: ShaderMaterial = ShaderMaterial.new()
+		made.shader = NIGHT
+		made.set_shader_parameter(&"size", size)
+		_cache[key] = made
+	return _cache[key]
+
+
 ## Glass: hardly there, with a little shine.
 static func glass() -> Material:
 	if not _cache.has("glass"):
@@ -113,6 +173,22 @@ static func glass() -> Material:
 		made.rim_tint = 0.2
 		_cache["glass"] = made
 	return _cache["glass"]
+
+
+static func _surface(look: String, pattern: int, colour: Color, wall: bool) -> Material:
+	var own: bool = colour.a <= 0.0
+	var key: String = "%s%s" % [look, "" if own else colour.to_html(false)]
+	if not _cache.has(key):
+		var made: ShaderMaterial = ShaderMaterial.new()
+		made.shader = SURFACE
+		made.set_shader_parameter(&"pattern", pattern)
+		made.set_shader_parameter(&"on_wall", wall)
+		made.set_shader_parameter(&"base", OWN_COLOURS[look] if own else Color(colour, 1.0))
+		made.set_shader_parameter(&"upper", PLASTER)
+		made.set_shader_parameter(&"ambient", AMBIENT)
+		made.set_shader_parameter(&"ambient_energy", AMBIENT_ENERGY)
+		_cache[key] = made
+	return _cache[key]
 
 
 ## A surface of the room: lit by its lamps, and by the room's own warm

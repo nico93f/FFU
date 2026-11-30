@@ -1,0 +1,8 @@
+20:move_forward+,
+82:move_forward-,
+290:tap=lug/groove:1,
+330:hover=lug/groove:1,
+470:tap=lug/groove:3,
+510:hover=lug/groove:3,
+690:key=N,
+900:key=Escape

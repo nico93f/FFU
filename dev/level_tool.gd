@@ -20,7 +20,12 @@ extends Node
 ## Files are given from the project's folder (`levels/playground.json`).
 
 ## The sizes of the shelf's presets that are not their kind's start.
-const PRESET_SIZES: Dictionary[String, Vector3] = {"rug": Vector3(3.6, 0.012, 2.8)}
+const PRESET_SIZES: Dictionary[String, Vector3] = {
+	"rug": Vector3(3.6, 0.012, 2.8),
+	"bed": Vector3(1.4, 0.55, 2.05),
+	"desk": Vector3(1.4, 0.75, 0.65),
+	"cloth_panel": Vector3(2.2, 1.95, 0.08),
+}
 
 var _failed: bool = false
 

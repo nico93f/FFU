@@ -76,7 +76,7 @@ func _init(found: Array[Cartridge], runs: Array[StudioFacts.Placed] = []) -> voi
 		var at: int = maxi(lists[into].find(REST), 0)
 		lists[into].insert(at, genre)
 	for index: int in runs.size():
-		_line_run(runs[index], lists[index], by_genre)
+		_line_run(runs[index], lists[index], by_genre, named)
 
 
 ## Put the whole library where a level has the studio (`frame`: the studio's
@@ -140,28 +140,44 @@ func bay_for(genre: String) -> CartridgeShelf:
 
 ## A run's bays, laid from its right end leftwards (the genres written last
 ## first), a gap between neighbours, the player's own taking what the others
-## leave of its length.
+## leave of its length. Only the bays that fit its length stand (iteration
+## 18, package D: a run in a small room ended past its wall, in the party):
+## the player's own first (at its least), then the genres it names in their
+## order, then those it took in for no run naming them (`named`); one with
+## no room is on no shelf here, and said so.
 func _line_run(
-	run: StudioFacts.Placed, genres: PackedStringArray, by_genre: Dictionary[String, Array]
+	run: StudioFacts.Placed,
+	genres: PackedStringArray,
+	by_genre: Dictionary[String, Array],
+	named: Dictionary[String, bool]
 ) -> void:
 	var long_run: float = float(run.fields.get("length", 0.0))
+	var with_own: bool = genres.has(YOURS)
+	var room: float = long_run + BETWEEN - (OWN_LEAST + BETWEEN if with_own else 0.0) + 0.01
 	var needs: Dictionary[String, float] = {}
-	var used: float = 0.0
-	for genre: String in genres:
-		if genre == YOURS or not by_genre.has(genre):
-			continue
-		needs[genre] = CartridgeShelf.length_for(_of(genre, by_genre))
-		used += needs[genre] + BETWEEN
-	if genres.has(YOURS):
-		needs[YOURS] = maxf(OWN_LEAST, long_run - used)
-		used += needs[YOURS]
-	else:
-		used -= BETWEEN
-	if used > long_run + 0.01:
+	var used: float = -BETWEEN
+	var left_out: PackedStringArray = PackedStringArray()
+	for asked_for: bool in [true, false]:
+		for genre: String in genres:
+			if genre == YOURS or not by_genre.has(genre) or named.has(genre) != asked_for:
+				continue
+			var need: float = CartridgeShelf.length_for(_of(genre, by_genre))
+			if need + BETWEEN > room:
+				left_out.append(genre)
+				continue
+			needs[genre] = need
+			room -= need + BETWEEN
+			used += need + BETWEEN
+	if with_own:
+		needs[YOURS] = maxf(OWN_LEAST, long_run - used - BETWEEN)
+	if not left_out.is_empty():
 		problems.append(
 			(
-				"%s: its bays need %.2f m of its %.2f m: the leftmost stand past its end"
-				% [run.name, used, long_run]
+				(
+					"%s: no room on its %.2f m for %s: those cartridges are on no shelf here"
+					% [run.name, long_run, ", ".join(left_out)]
+				)
+				+ " (a longer run, or another, would hold them)"
 			)
 		)
 	# A bay faces its own +X, the run its +Z: a quarter turn the other way.

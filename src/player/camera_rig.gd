@@ -98,6 +98,9 @@ var _shown: float = 1.0
 func _init() -> void:
 	camera = Camera3D.new()
 	camera.fov = BASE_FOV
+	# A studio's wall in the way of a close view is put out of its sight
+	# (iteration 18, package D: `StudioWalls`).
+	camera.cull_mask &= ~Layers.OUT_OF_SIGHT
 	camera.top_level = true
 	add_child(camera)
 

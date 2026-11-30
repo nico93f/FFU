@@ -53,8 +53,11 @@ const SONG: String = "res://songs/empty.json"
 
 ## Where the hall's inner wall is in the studio's own space (z: the door's
 ## own origin, iteration 18's package B; z 13 before, the playground's), and
-## the part of that wall that is the studio's front (x, and y up from the
-## floor), built by the studio with its windows and its door.
+## the part of that wall that is today's studio's front (x, and y up from
+## the floor), built by the studio with its windows and its door. Since
+## package D a room has a size of its own (`layout.box`, a `StudioBox`):
+## `FRONT_WALL`, `DEPTH`, `HALF_WIDTH`, `HEIGHT` and `BACK` are today's
+## room's, what a `studio_room` piece starts as, and the game asks the box.
 const HALL_FACE: float = 0.0
 const FRONT_WALL: Rect2 = Rect2(-6.4, 0.0, 12.8, 3.8)
 ## The room inside: from the hall wall's outer face to its back wall, and
@@ -158,6 +161,10 @@ var lobby: Callable = Callable()
 var heard_inside: float = 0.0
 ## The ceiling, for a dev view from above to take away.
 var roof: StaticBody3D
+## The room's measures (iteration 18, package D: `layout.box`), and its
+## sides kept out of the camera's way while the player sits at gear.
+var box: StudioBox
+var walls: StudioWalls
 
 ## The world in the studio's own space (`stand_at`).
 var _back: Transform3D = Transform3D.IDENTITY
@@ -194,6 +201,7 @@ func _init(of: Level = null) -> void:
 	door = StudioDoor.new()
 	door.position = Vector3(-DOOR_HALF + 0.02, 0.0, WALL_MIDDLE)
 	add_child(door)
+	walls.add(StudioBox.FRONT, door)
 
 
 ## The room and the furniture, built by their pieces; the rest of the pieces
@@ -204,6 +212,8 @@ func _build_pieces() -> void:
 	var made: Array[LevelPiece] = LevelKinds.pieces_of(level, unread)
 	facts = LevelFacts.from(made, level.name, 0, true, true)
 	layout = facts.studio
+	box = layout.box
+	walls = StudioWalls.new(box)
 	for problem: String in unread + Array(level.problems) + Array(facts.problems):
 		print("level: %s: %s" % [level.name, problem])
 	var room: StudioRoomPiece = null
@@ -216,8 +226,9 @@ func _build_pieces() -> void:
 				piece.free()
 				continue
 			room = piece
-			# The room stands where the door is (package D moves it).
-			room.transform = Transform3D.IDENTITY
+			# The middle of its front, where the facts have it (package D: its x
+			# slides it round the door; nothing else of its place counts).
+			room.transform = layout.room
 		pieces.append(piece)
 	if room == null:
 		room = LevelKinds.make(&"studio_room") as StudioRoomPiece
@@ -226,6 +237,9 @@ func _build_pieces() -> void:
 	for piece: LevelPiece in pieces:
 		add_child(piece)
 		piece.build(self)
+		var gear_piece: StudioGearPiece = piece as StudioGearPiece
+		if gear_piece != null:
+			walls.add(gear_piece.side_of_room(), gear_piece)
 		var furniture: FurniturePiece = piece as FurniturePiece
 		if furniture == null or furniture.made == null:
 			continue
@@ -233,6 +247,9 @@ func _build_pieces() -> void:
 			sofa = furniture.made
 		elif furniture.what == "monitor":
 			_monitors.append(furniture.made)
+	for side: int in room.sides.size():
+		for part: Variant in room.sides[side]:
+			walls.add(side, part as Node)
 	roof = room.roof
 	_gravity = room.weight
 
@@ -314,7 +331,7 @@ func _put_out_lamps_over_the_roof() -> void:
 			continue
 		for lamp: Node in (each as Node).find_children("*", "SpotLight3D", true, false):
 			var light: SpotLight3D = lamp as SpotLight3D
-			if own(light.global_position).y > HEIGHT:
+			if own(light.global_position).y > box.high:
 				light.visible = false
 
 
@@ -385,8 +402,8 @@ func own(point: Vector3) -> Vector3:
 
 
 ## The floor inside the room's walls, in its own space (x and z).
-static func floor_area() -> Rect2:
-	return StudioFacts.floor_area()
+func floor_area() -> Rect2:
+	return box.floor_area()
 
 
 func _process(delta: float) -> void:
@@ -408,6 +425,7 @@ func _process(delta: float) -> void:
 		if absf(PostFx.away - seen) < 0.002:
 			PostFx.away = seen
 		_rest_unless_seen()
+		_keep_walls_out_of_the_way(delta)
 	_keep_time()
 	for index: int in _turning.size():
 		var wanted: int = 1 if _turning_on[index].focused else SCREEN_EVERY
@@ -458,10 +476,32 @@ func _physics_process(_delta: float) -> void:
 	_gravity.gravity = usual * _weight
 
 
+## While the player sits at the studio's gear, a wall (or the ceiling) that
+## stands between the camera and that gear is out of the camera's sight
+## (iteration 18, package D: `StudioWalls`); on foot, or sat at gear out in
+## the party, every wall is drawn.
+func _keep_walls_out_of_the_way(delta: float) -> void:
+	var at: Node3D = null
+	if listener != null and listener.seated:
+		for each: Variant in instruments():
+			if is_instance_valid(each) and (each as Instrument).focused:
+				at = each
+				break
+	if (
+		at == null
+		and not (listener != null and listener.seated and contains(camera.global_position))
+	):
+		walls.show_all()
+		return
+	walls.see(own(camera.global_position), at, _back, delta)
+
+
 ## The instruments light themselves and draw their screens only while they
-## can be seen: the camera in here, or near and turned this way. The party is
-## mostly watched with the studio behind the camera, and two instruments
-## that nobody sees cost a frame more than a millisecond.
+## can be seen: the camera in here, or near and turned this way (to the
+## doorway, which is always in the room's front: a window along it is seen
+## from where the doorway is, within `SEEN_FROM`). The party is mostly
+## watched with the studio behind the camera, and two instruments that
+## nobody sees cost a frame more than a millisecond.
 func _rest_unless_seen() -> void:
 	var eye: Vector3 = own(camera.global_position)
 	var doorway: Vector3 = Vector3(0.0, 1.5, WALL_MIDDLE)
@@ -489,14 +529,15 @@ func _rest_unless_seen() -> void:
 
 
 ## Whether a point of the world is in the studio: past the middle of the
-## wall between the rooms, and inside its walls.
+## wall between the rooms, and inside its walls (the room as drawn: `box`).
 func contains(point: Vector3) -> bool:
 	var at: Vector3 = own(point)
 	return (
 		at.z > WALL_MIDDLE
-		and at.z < BACK
-		and absf(at.x) < HALF_WIDTH + SHELL * 0.5
-		and at.y < HEIGHT + SHELL
+		and at.z < box.back()
+		and at.x > box.left() - SHELL * 0.5
+		and at.x < box.right() + SHELL * 0.5
+		and at.y < box.high + SHELL
 	)
 
 
@@ -506,7 +547,7 @@ func inside(point: Vector3) -> float:
 	var at: Vector3 = own(point)
 	if absf(at.x) > DOOR_HALF + 0.3:
 		return 1.0 if contains(point) else 0.0
-	return smoothstep(-0.45, 0.45, at.z - WALL_MIDDLE) if at.z < BACK else 0.0
+	return smoothstep(-0.45, 0.45, at.z - WALL_MIDDLE) if at.z < box.back() else 0.0
 
 
 ## The song that is heard at a point of the world: the studio's in here

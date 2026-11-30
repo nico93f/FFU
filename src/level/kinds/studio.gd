@@ -35,7 +35,14 @@ func _tell(facts: LevelFacts) -> void:
 	facts.studios += 1
 	facts.studio_door = transform
 	facts.studio_room = room
-	var front: Rect2 = Studio.FRONT_WALL
+	# The studio it opens onto: the one given (F6 on a studio's scene), or its
+	# file; its room's front is the hole in the hall's wall (package D).
+	var inner: LevelFacts = (
+		facts.studio_given if facts.studio_given != null else StudioPiece.facts_of(room)
+	)
+	var box: StudioBox = StudioPiece._box_of(inner)
+	facts.studio_box = box
+	var front: Rect2 = box.front_wall()
 	var opening: LevelOpening = LevelOpening.new()
 	opening.from = out(Vector3(front.position.x, 0.0, 0.0))
 	opening.to = out(Vector3(front.end.x, 0.0, 0.0))
@@ -47,7 +54,6 @@ func _tell(facts: LevelFacts) -> void:
 	var before: Vector3 = out(Vector3(0.0, 0.0, -1.6))
 	facts.keep_clear.append(Vector3(before.x, PartyRoom.DOOR_CLEAR, before.z))
 	# The studio's places and cameras by name, where this piece puts them.
-	var inner: LevelFacts = StudioPiece.facts_of(room)
 	if inner == null:
 		return
 	var turn: float = Level.turn_of(basis)
@@ -63,10 +69,51 @@ func _tell(facts: LevelFacts) -> void:
 
 
 func _check(facts: LevelFacts) -> PackedStringArray:
-	var found: PackedStringArray = on_a_wall(self, facts, Studio.FRONT_WALL.size.x * 0.5, "studio")
-	if Level.studio_file(room).is_empty():
+	var front: Rect2 = _front(facts)
+	var found: PackedStringArray = on_a_wall_from(
+		self, facts, front.position.x, front.end.x, "studio"
+	)
+	if Level.studio_file(room).is_empty() and facts.studio_given == null:
 		found.append("there is no studio called %s: the game's own opens instead" % room)
+	# Its room behind the hall's wall, against the lobby's (package D: a room
+	# of any size).
+	if facts.lobbies > 0:
+		var box: StudioBox = facts.studio_box if facts.studio_box != null else StudioBox.new()
+		if _room_in_level(box).grow(-0.05).intersects(facts.lobby):
+			found.append(
+				"the studio's room runs into the lobby: move one, or make the room smaller"
+			)
 	return found
+
+
+## The studio's room in the level, the hall's wall's thickness and its own
+## walls' included.
+func _room_in_level(box: StudioBox) -> AABB:
+	var front: Rect2 = box.front_wall()
+	var far: float = PartyRoom.WALL + box.deep + Studio.SHELL
+	var reach: AABB = AABB(out(Vector3(front.position.x, 0.0, 0.0)), Vector3.ZERO)
+	for corner: Vector3 in [
+		Vector3(front.end.x, 0.0, 0.0),
+		Vector3(front.position.x, front.end.y, far),
+		Vector3(front.end.x, front.end.y, far),
+	]:
+		reach = reach.expand(out(corner))
+	return reach
+
+
+## The front of the studio it opens onto: in the hall's wall, in this
+## piece's own space (x across, y up).
+func _front(level_facts: LevelFacts) -> Rect2:
+	if level_facts != null and level_facts.studio_box != null:
+		return level_facts.studio_box.front_wall()
+	return StudioPiece._box_of(StudioPiece.facts_of(room)).front_wall()
+
+
+## The room of a studio's facts (today's, if there are none).
+static func _box_of(inner: LevelFacts) -> StudioBox:
+	if inner != null and inner.studio != null:
+		return inner.studio.box
+	return StudioBox.new()
 
 
 ## The facts of the studio called `name` (its file read once, and again when
@@ -93,6 +140,14 @@ static func facts_of(name: String) -> LevelFacts:
 static func on_a_wall(
 	piece: LevelPiece, facts: LevelFacts, half: float, called: String
 ) -> PackedStringArray:
+	return on_a_wall_from(piece, facts, -half, half, called)
+
+
+## The same, for a front from `from` to `to` (x, the piece's own space) on
+## the hall's wall: a studio's room that is not round its door's middle.
+static func on_a_wall_from(
+	piece: LevelPiece, facts: LevelFacts, from: float, to: float, called: String
+) -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray()
 	if facts.halls == 0:
 		return found
@@ -112,8 +167,8 @@ static func on_a_wall(
 		return found
 	if not hall.grow(0.05).has_point(piece.out(Vector3(0.0, 0.5, 0.0))):
 		found.append("the %s's door is not on the hall's wall" % called)
-	for side: float in [-1.0, 1.0]:
-		if not hall.grow(0.05).has_point(piece.out(Vector3(side * half, 0.5, -0.02))):
+	for end: float in [from, to]:
+		if not hall.grow(0.05).has_point(piece.out(Vector3(end, 0.5, -0.02))):
 			found.append("the %s's front is wider than the wall it stands on" % called)
 			break
 	return found
@@ -122,15 +177,15 @@ static func on_a_wall(
 func _build() -> void:
 	# A warm frame round the studio's front, on the hall's side.
 	var warm: StandardMaterial3D = Shapes.paint(PartyRoom.LOBBY_LAMP, 2.6, 0.4)
-	var front: Rect2 = Studio.FRONT_WALL
-	for side: float in [-1.0, 1.0]:
+	var front: Rect2 = _front(facts)
+	for x: float in [front.position.x + 0.04, front.end.x - 0.04]:
 		add_part(
 			Shapes.box(Vector3(0.07, front.size.y, 0.05), warm),
-			Vector3(side * (front.end.x - 0.04), front.size.y / 2.0, -0.03)
+			Vector3(x, front.size.y / 2.0, -0.03)
 		)
 	add_part(
 		Shapes.box(Vector3(front.size.x, 0.07, 0.05), warm),
-		Vector3(0.0, front.size.y - 0.04, -0.03)
+		Vector3(front.get_center().x, front.size.y - 0.04, -0.03)
 	)
 
 
@@ -154,6 +209,7 @@ func _sketch() -> void:
 		return
 	var made: Array[LevelPiece] = LevelKinds.pieces_of(level)
 	var inner: LevelFacts = LevelFacts.from(made, level.name, 0, false, true)
+	front = inner.studio.box.front_wall()
 	for piece: LevelPiece in made:
 		if piece.belongs_in(true):
 			piece.sketching = true
@@ -170,7 +226,7 @@ func _sketch() -> void:
 		piece.free()
 	ghost_words(
 		"STUDIO: %s" % level.name.to_upper(),
-		Vector3(0.0, front.size.y + 0.6, 2.0),
+		Vector3(front.get_center().x, front.size.y + 0.6, 2.0),
 		Color(1.0, 0.85, 0.6)
 	)
 
