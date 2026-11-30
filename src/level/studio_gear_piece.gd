@@ -17,6 +17,12 @@ extends LevelPiece
 ## built.
 const STANDS: Color = Color(0.4, 1.0, 0.5, 0.55)
 const NOT_BUILT: Color = Color(0.45, 0.45, 0.45, 0.4)
+## A piece that stands against a wall (package D: `_on_a_wall`) moved by
+## hand to within this of a wall's face goes flush to it, turned to face the
+## room; one that may swivel on its bracket (a monitor) keeps a turn this
+## near the room's way.
+const SNAPS_FROM: float = 0.3
+const SWIVEL_MOST: float = 45.0
 
 
 func belongs() -> int:
@@ -26,6 +32,37 @@ func belongs() -> int:
 ## Its name and colour follow the other pieces (SYNTH N, the tracks dealt).
 func built_by_others() -> bool:
 	return true
+
+
+## The side of the room it stands against (`StudioBox`'s: a wall, or the
+## ceiling a lamp hangs from), or -1: what the studio hides with that side
+## when it stands between the camera and the gear sat at (package D).
+func side_of_room() -> int:
+	if not _on_a_wall() or facts == null or facts.studio == null:
+		return -1
+	return facts.studio.box.wall_near(position, SNAPS_FROM + 0.05)
+
+
+## The editor's side: moved within `SNAPS_FROM` of a wall's face, a piece
+## that stands against one goes flush to it, turned to face the room.
+func _keep_put(scene: LevelScene) -> void:
+	if not _on_a_wall() or scene.facts == null or scene.facts.studio == null:
+		return
+	var box: StudioBox = scene.facts.studio.box
+	var side: int = box.wall_near(position, SNAPS_FROM)
+	if side < 0:
+		return
+	var flush: Transform3D = box.on_wall(side, StudioBox.along(side, position), position.y)
+	var turn: float = Level.turn_of(basis.orthonormalized())
+	var facing: float = StudioBox.facing(side)
+	var off: float = wrapf(turn - facing, -180.0, 180.0)
+	if not (_swivels() and absf(off) <= SWIVEL_MOST):
+		turn = facing
+	if not flush.origin.is_equal_approx(position):
+		position = flush.origin
+	var upright: Basis = Level.turned(turn) * Basis.from_scale(scale)
+	if not upright.is_equal_approx(basis):
+		basis = upright
 
 
 func _tell(facts: LevelFacts) -> void:
@@ -165,3 +202,16 @@ static func _dark_or(placed: StudioFacts.Placed, words: String) -> String:
 ## Its stand-in's colour.
 func _tint(_as: StudioFacts.Placed) -> Color:
 	return Color(1.0, 0.8, 0.5, 0.6)
+
+
+## Whether it stands against a wall (the library's runs, the fader, a
+## monitor, a window, a cloth panel), its origin on the wall's face, facing
+## into the room along its +Z.
+func _on_a_wall() -> bool:
+	return false
+
+
+## Whether it may stand turned a little on the wall (a monitor on its
+## bracket).
+func _swivels() -> bool:
+	return false

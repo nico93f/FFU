@@ -3,7 +3,9 @@
 	"name": "The studio",
 	"guests": 0,
 	"pieces": [
-		{"kind": "studio_room", "name": "room", "at": [0, 0, 0]},
+		{"kind": "studio_room", "name": "room", "at": [0, 0, 0], "size": [12, 3.4, 10.4], "flooring": "boards", "floor_colour": [0, 0, 0, 0], "walls": "plaster", "wall_colour": [0, 0, 0, 0], "beams": true, "lamps": "auto"},
+		{"kind": "window", "name": "window left", "at": [-3.45, 0, 0.43], "width": 4.3, "sill": 0.7, "top": 2.85},
+		{"kind": "window", "name": "window right", "at": [3.45, 0, 0.43], "width": 4.3, "sill": 0.7, "top": 2.85},
 		{"kind": "synth", "name": "synth 1", "at": [-3.45, 0, 2.2], "track": "bass", "label": ""},
 		{"kind": "synth", "name": "synth 2", "at": [-1.72, 0, 2.2], "track": "keys", "label": ""},
 		{"kind": "synth", "name": "synth 3", "at": [1.72, 0, 2.2], "track": "lead", "label": ""},
@@ -21,6 +23,7 @@
 		{"kind": "furniture", "name": "table", "at": [0, 0, 7], "what": "table", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},
 		{"kind": "crate", "name": "crate", "at": [0, 0.76, 7]},
 		{"kind": "furniture", "name": "rug", "at": [0, 0, 5.6], "what": "rug", "size": [3.6, 0.012, 2.8], "colour": [0, 0, 0, 0]},
+		{"kind": "furniture", "name": "cloth panels", "at": [0, 0, 10.8], "turn": 180, "what": "cloth_panel", "size": [5.8, 1.95, 0.08], "colour": [0, 0, 0, 0]},
 		{"kind": "furniture", "name": "plant left", "at": [-5.5, 0, 1], "what": "plant", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},
 		{"kind": "furniture", "name": "plant right", "at": [5.5, 0, 1], "what": "plant", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},
 		{"kind": "furniture", "name": "floor lamp", "at": [-3.6, 0, 6.75], "what": "floor_lamp", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},

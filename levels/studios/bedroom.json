@@ -1,0 +1,22 @@
+{
+	"format": 1,
+	"name": "A bedroom",
+	"guests": 0,
+	"pieces": [
+		{"kind": "studio_room", "name": "room", "at": [1, 0, 0], "size": [4, 2.7, 5], "flooring": "carpet", "floor_colour": [0, 0, 0, 0], "walls": "panels", "wall_colour": [0, 0, 0, 0], "beams": false, "lamps": "auto"},
+		{"kind": "window", "name": "window", "at": [1.675, 0, 0.43], "width": 0.75, "sill": 0.9, "top": 2.25},
+		{"kind": "synth", "name": "synth 1", "at": [-0.35, 0, 2.765], "turn": 90, "track": "bass", "label": ""},
+		{"kind": "easy_machine", "name": "lug", "at": [1.305, 0, 4.465], "turn": 180, "what": "lug", "into": "synth 1"},
+		{"kind": "studio_laptop", "name": "laptop", "at": [-0.55, 0, 4.57], "turn": 90},
+		{"kind": "party_fader", "name": "fader", "at": [1.075, 0, 0.43]},
+		{"kind": "furniture", "name": "bed", "at": [2.55, 0, 4.4], "turn": 180, "what": "bed", "size": [0.9, 0.5, 2], "colour": [0, 0, 0, 0]},
+		{"kind": "furniture", "name": "cloth over the bed", "at": [2.55, 0.3, 5.4], "turn": 180, "what": "cloth_panel", "size": [0.9, 0.9, 0.06], "colour": [0, 0, 0, 0]},
+		{"kind": "crate", "name": "crate", "at": [2.35, 0, 3.2]},
+		{"kind": "library", "name": "shelf of lo-fi", "at": [3, 0, 2.15], "turn": -90, "genres": "lofi", "length": 2.5},
+		{"kind": "library", "name": "your shelf", "at": [2.55, 0, 0.43], "genres": "yours", "length": 0.8},
+		{"kind": "book_stand", "name": "book stand", "at": [1.5, 0, 2.9]},
+		{"kind": "furniture", "name": "rug", "at": [1.1, 0, 2.3], "what": "rug", "size": [1.4, 0.012, 1.8], "colour": [0, 0, 0, 0]},
+		{"kind": "marker", "name": "place studio", "at": [0, 0, -0.8], "turn": 180},
+		{"kind": "marker", "name": "place shelf", "at": [2.1, 0, 2.15], "turn": -90}
+	]
+}

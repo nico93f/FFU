@@ -4,21 +4,42 @@ extends StudioGearPiece
 ## A piece of a studio's furniture (iteration 18, package B): a sofa (the
 ## master is worked from one), a table (the crate of empties stands on one),
 ## a plant, a floor lamp, a monitor on the wall that pulses with the studio's
-## song, or a rug. The solid ones are what the cables lie round and the
-## player walks round. `size` is a table's and a rug's (across, high, deep);
-## `colour`, with any solidity, paints its main part (none: its own colours).
-## Its origin is on the floor in its middle; a monitor's on the wall's face,
-## facing into the room along its +Z.
+## song, or a rug; since package D a bed, a desk (the crate stands on one
+## too), a lamp hanging from the ceiling, and cloth panels on a wall. The
+## solid ones are what the cables lie round and the player walks round.
+## `size` is a table's, a rug's, a bed's and a desk's (across, high, deep),
+## and a wall of cloth panels' (across, high, how thick: as many panels of
+## about a metre as fill it); `colour`, with any solidity, paints its main
+## part (none: its own colours). Its origin is on the floor in its middle; a
+## monitor's and a cloth panel's on the wall's face, facing into the room
+## along its +Z (the panels' foot `PANELS_FROM` up, raised by its y); a
+## bed's head at its -Z; a ceiling lamp hangs from the room's ceiling over
+## it.
 
 const KIND: StringName = &"furniture"
 ## A plant's and a floor lamp's footprint (their radius), how high each is.
 const PLANT_RADIUS: float = 0.24
 const LAMP_RADIUS: float = 0.17
 const HIGHS: Dictionary[String, float] = {"plant": 0.9, "floor_lamp": 1.7, "rug": 0.02}
+## How high a wall of cloth panels starts over the floor (its y raises it).
+const PANELS_FROM: float = 0.8
 
 ## What it is.
-@export_enum("sofa", "table", "plant", "floor_lamp", "monitor", "rug") var what: String = "sofa"
-## A table's or a rug's size: across, high, deep.
+@export_enum(
+	"sofa",
+	"table",
+	"plant",
+	"floor_lamp",
+	"monitor",
+	"rug",
+	"bed",
+	"desk",
+	"ceiling_lamp",
+	"cloth_panel",
+)
+var what: String = "sofa"
+## A table's, a rug's, a bed's or a desk's size: across, high, deep; cloth
+## panels': across, high, thick.
 @export var size: Vector3 = Vector3(1.5, 0.76, 0.45)
 ## Its main part's colour (none, the alpha at nothing: its own).
 @export var colour: Color = Color(0.0, 0.0, 0.0, 0.0)
@@ -38,9 +59,24 @@ func _what() -> String:
 
 func _tell(facts: LevelFacts) -> void:
 	super(facts)
-	# The crate stands on a table's top.
-	if what == "table":
+	# The crate stands on a table's top, or a desk's.
+	if what == "table" or what == "desk":
 		facts.add_box(transform, size)
+
+
+func _on_a_wall() -> bool:
+	return what == "monitor" or what == "cloth_panel"
+
+
+func _swivels() -> bool:
+	return what == "monitor"
+
+
+## A lamp hanging from the ceiling is the ceiling's.
+func side_of_room() -> int:
+	if what == "ceiling_lamp":
+		return StudioBox.CEILING
+	return super()
 
 
 func _scaled(by: Vector3) -> void:
@@ -62,6 +98,9 @@ func _body() -> Rect2:
 			return Rect2(-PLANT_RADIUS, -PLANT_RADIUS, PLANT_RADIUS * 2.0, PLANT_RADIUS * 2.0)
 		"floor_lamp":
 			return Rect2(-LAMP_RADIUS, -LAMP_RADIUS, LAMP_RADIUS * 2.0, LAMP_RADIUS * 2.0)
+		"bed", "desk":
+			var kept: Vector3 = StudioFurniture.kept(what, size)
+			return Rect2(-kept.x / 2.0, -kept.z / 2.0, kept.x, kept.z)
 	return Rect2()
 
 
@@ -74,7 +113,18 @@ func _high() -> float:
 		return StudioSofa.BACK_HEIGHT
 	if what == "table":
 		return size.y
+	if what in ["bed", "desk"]:
+		return StudioFurniture.kept(what, size).y
 	return HIGHS.get(what, 1.0)
+
+
+## How high the room's ceiling is over this piece's foot (today's room's on
+## its own).
+func _ceiling() -> float:
+	var high: float = StudioBox.TODAY.y
+	if facts != null and facts.studio != null:
+		high = facts.studio.box.high
+	return high - position.y
 
 
 func _title(_as: StudioFacts.Placed) -> String:
@@ -103,6 +153,16 @@ func _build() -> void:
 				thing = StudioMonitor.new(studio.music, true)
 		"rug":
 			thing = _rug(size, _paint(StudioLook.rug()))
+		"bed":
+			thing = StudioFurniture.bed(StudioFurniture.kept(what, size), colour)
+		"desk":
+			thing = StudioFurniture.desk(
+				StudioFurniture.kept(what, size), _paint(StudioLook.wood())
+			)
+		"ceiling_lamp":
+			thing = StudioFurniture.ceiling_lamp(_ceiling())
+		"cloth_panel":
+			thing = StudioFurniture.cloth_panels(size, colour, PANELS_FROM)
 	if thing == null:
 		return
 	if _in_editor():

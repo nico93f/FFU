@@ -13,12 +13,19 @@ extends RefCounted
 ## | 5 | `VIEW` | What the camera may not go behind: the room's shell. |
 ##
 ## A new static body is on `WORLD` without being told: it is layer 1.
+##
+## And one render layer (what is drawn, not what collides): `OUT_OF_SIGHT`,
+## which the game's camera leaves out (`CameraRig`). A studio's wall is put
+## on it while it stands between the camera and the gear the player sits at
+## (iteration 18, package D: `StudioWalls`); lights still see it, so its
+## shadows stay. Everything else is drawn on render layer 1.
 
 const WORLD: int = 1 << 0
 const PLAYER: int = 1 << 1
 const THINGS: int = 1 << 2
 const GUESTS: int = 1 << 3
 const VIEW: int = 1 << 4
+const OUT_OF_SIGHT: int = 1 << 19
 
 ## What stops the player: the room, things lying about, guests.
 const PLAYER_SEES: int = WORLD | THINGS | GUESTS

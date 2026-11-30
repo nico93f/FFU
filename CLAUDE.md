@@ -6,7 +6,7 @@ A Godot 4.7 game, built mostly by agents with the user doing tweaking and taste 
 
 **How these instructions are kept.** This file holds only what holds wherever you work. Each area has a `CLAUDE.md` of its own (the index is at the end) with what is true there: what exists, its layout, commands and gotchas. Claude Code loads one by itself the first time you read or edit a file under its directory, with every `CLAUDE.md` between there and here (a file in `src/gear/pot/` brings `src/CLAUDE.md`, `src/gear/CLAUDE.md` and `src/gear/pot/CLAUDE.md`). Running a tool loads nothing: before you run `tools/shot.sh` or `tools/clip.sh` beyond the plain options, or plan, brief or review work in an area whose files you have not opened, read its file from the index. A new gotcha goes into the `CLAUDE.md` of the area whose code it is about, with a one-line pointer in any other area it bites; into this file only if it bites whatever you work on. Keep this file under 20 KB (30 KB at most) and each area's file under 40,000 characters: past that, a file loaded on demand is cut off.
 
-What exists: a party in a level of plain data (the playground: a hall with a dance floor, 400 random alien guests dancing to the song and a raised DJ stand with the stage's two sides of instruments and the laptop; the studio, where you come in, with its easy instruments, a master for its song and a library of cartridges; a lobby), cartridges carried overhead through the crowd into the instruments, lights that are things carried from a store and hung in sockets where each joins the show on a bar line, things to grab and throw, a god mode panel (Tab) for everything the playground can do, and a Rust audio engine of 44 tracks behind `Music`. Anything new the game learns to do gets an entry in that panel, a few lines next to the feature (`src/god/CLAUDE.md`). Area by area, and how it came, it is in the area files (`src/CLAUDE.md` first); where the work is now, in `docs/roadmap.md`.
+What exists: a party in a level of plain data (a hall with 400 alien guests dancing to the song and a DJ stand of instruments; the studio, where you come in, with its instruments and a library of cartridges; a lobby), cartridges, lights and things to carry about, a god mode panel (Tab) for everything the playground can do, and a Rust audio engine of 48 tracks behind `Music`. Anything new the game learns to do gets an entry in that panel, a few lines next to the feature (`src/god/CLAUDE.md`). Area by area it is in the area files (`src/CLAUDE.md` first); where the work is now, in `docs/roadmap.md`.
 
 What comes next is the user's to say (see `docs/roadmap.md`); do not start it unasked. The instruments are left as they are while the user keeps using them; the groovebox core (engine, patterns, sounds) is picked up again from their feedback.
 
@@ -48,36 +48,18 @@ For the user only:
 
 ## Layout
 
-- `src/` — the game.
-  - `music/` — `Music` (the autoload, the party's `SongPlayer`) and the song as data: songs, tracks, notes, patches, kits, cartridges as data, chords, sections, the list of songs.
-  - `cartridges/` — cartridges as things: the library along the studio's walls, the crate of empties, the labels, the preview, looking through the shelf.
-  - `gear/` — instruments as objects in the room: the parts, hands and slot they share, the keyboards (`keyboard/`), the drum machines (`drums/`), and a directory for each other instrument (`laptop/` with the studio's, `rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, `choir/` the Mouth Choir, and `master/`, the studio song's master on the table in front of its sofa).
-  - `groovebox/station.gd` — the booth (a `Focusable`) and the groovebox "hardware" on it, which only mirrors; sitting there opens the flat panel.
-  - `ui/` — `Hud`, and the core groovebox played at the booth, whose dials, keys and drawing helpers the instruments reuse.
-  - `creature/` — the kit every character is built with, what creatures wear, and the kit's description of every parameter.
-  - `crowd/` — the guests: aliens, the bodies they borrow, where they stand and face, how they dance and look, near and far, the stars.
-  - `lab/` — the alien lab: `AlienLab` (the scene's script), `LabPanel`, `LabStage`, `LabAlien`, `ValueEditor`, `RuleRow`, `LabSlider`, `LabChips`, `LabHistory`, `LabList`, `LabTheme`. See `docs/specs/06-alien-lab.md`.
-  - `player/` — `Player` (steering, the jump, pushing what it walks into, being knocked along by what flies into it, floating; `player.grabber` is its `Grabber`), `PlayerBody` (a `Creature` from one hand-written recipe), `CameraRig`.
-  - `props/` — things lying about that can be grabbed (`Thing`, `ThingPool`, `Grabber`), and the sandbox.
-  - `lights/` — lights as things (iteration 13): the kinds of light, the store's stock, the sockets they are hung in, what each does in the show once it hangs.
-  - `studio/` — the studio: its room, its song player, its door, its sound.
-  - `guide/` — guided recipes (iteration 11): the sidekick walking the player through making music in the studio; a recipe as data, the facts it asks of the song, following it, the sidekick's dialogue box, the books a recipe starts from.
-  - `god/` — the god mode panel (iteration 12, Tab on foot): one registry of entries that every feature adds itself to, the panel drawn from it, the toys, the tuned numbers as sliders, the glitches.
-  - `level/` — the level kit (iteration 10): a level as data, its kinds of piece, the facts the game asks of it.
-  - `room/` — the party's building, made from a level's pieces; everything in it that reacts to the song; the hall's light; the star spots' platforms.
-  - `core/` — `Controls` (input actions), `Shapes`, `Layers`, and the autoloads `Gravity` and `Liftoff` (the low-gravity moment).
-- `dev/` — dev-only code inside the engine: the screenshot and input autoload, the test runner, `Playground` (the playground's measures, for tests and tools), and scenes for looking at things (`rave.tscn`, `lineup.tscn`, `things.tscn`, `chords.tscn`, `level_sketch.tscn`).
-- `levels/` — the game's own levels, as data (`playground.json`, the default; `shady_club.json`; `starter.json`, what a new level of the user's begins as), written the kit's way (`tools/level.sh tidy`), `levels/studios/` the studios (`studio.json`, today's: a studio is a level of its own a club's studio piece opens onto, iteration 18), and `levels/kit/`, the shelf: a scene for each kind of piece (`tools/level.sh kit`; a studio's in `levels/kit/studio/`). `my_levels/` — the user's own levels, a scene and its data each: theirs, never edited by an agent. See `docs/level-kit.md`.
-- `guides/` — the guided recipes, a file each, plain data written by hand: a new file is a new recipe and a new book on the stand in the studio (`src/guide/CLAUDE.md`). Beside each, its words alone as a text file (`house-loop.txt`), which the user writes and `tools/guide_text.py load` reads back into the recipe.
+- `src/` — the game, a directory an area, each with its `CLAUDE.md` saying what is in it (the index at the end): `music/`, `cartridges/`, `gear/` (an instrument a directory), `ui/`, `creature/`, `crowd/`, `lab/`, `player/`, `props/`, `lights/`, `studio/`, `guide/`, `god/`, `level/`, `room/`, `core/`. `groovebox/station.gd` is the booth (a `Focusable`) and the groovebox "hardware" on it, which only mirrors; sitting there opens the flat panel (`src/ui/`).
+- `dev/` — dev-only code inside the engine (`dev/CLAUDE.md`): the screenshot and input autoload, the test runner, `Playground` (the playground's measures), scenes for looking at things (`rave.tscn`, `chords.tscn`...).
+- `levels/` — the game's own levels as data (`playground.json`, the default; `shady_club.json`; `starter.json`, what a new level of the user's begins as), `levels/studios/` the studios, `levels/kit/` a scene for each kind of piece: `src/level/CLAUDE.md`, `docs/level-kit.md`. `my_levels/` — the user's own levels: theirs, never edited by an agent.
+- `guides/` — the guided recipes, a file each, plain data, its words beside it as a text file: `src/guide/CLAUDE.md`.
 - `tests/` — `test_*.gd` scripts extending `TestCase`; `tests/data/` holds song files that the game's tests and the engine's read.
-- `tools/` — shell entry points. `tools/audition/` is the listening page (plain HTML, CSS and JS, no build), served by `tools/audition.py`.
+- `tools/` — shell entry points; `tools/audition/` is the listening page (plain HTML, CSS and JS, no build), served by `tools/audition.py`.
 - `auditions/` — invisible to Godot: proposals for the user to listen to and rate, a folder a batch, and `feedback.json`, the user's verdicts.
-- `factory/` — the song factory's (`docs/song-factory.md`): `categories/<category>/songs/<song>/` holds `song.json` and `about.json` (`{"title", "category", "verdict", "made"}`), read by the game's list of songs as they are (thrown ones left out, waiting ones marked NEW). Adding a song to the game is writing such a folder. `studio-loops/` has package H's two loops.
+- `factory/` — the song factory's (`docs/song-factory.md`): `categories/<category>/songs/<song>/` holds `song.json` and `about.json`, read by the game's list of songs as they are (thrown ones left out, waiting ones marked NEW). Adding a song to the game is writing such a folder.
 - `songs/`, `patches/<kind>/`, `kits/`, `cartridges/<genre>/`, `grooves/` — the shipped songs, sounds, drum kits, found cartridges and the Bop Pot's grooves, JSON made by the scripts in `tools/` (the player's own go to `user://`).
-- `aliens/` — saved aliens (`singles/`) and recipes for aliens (`recipes/`), JSON by parameter name, made in the alien lab.
-- `words/` — `instruments.txt`: a plain line of what every control and engine knob does, shown beside its name under the pointer; the user's to rewrite, read by the game as it is.
-- `audio/` — Rust workspace, invisible to Godot (`.gdignore`).
-  - `audio/core` (`groovebox-core`), the engine, pure Rust; `audio/godot` (`groovebox-godot`), the thin binding that exposes `GrooveboxStream`.
+- `aliens/` — saved aliens (`singles/`) and recipes for aliens (`recipes/`), made in the alien lab.
+- `words/` — `instruments.txt`: what every control and engine knob does, shown under the pointer; the user's to rewrite.
+- `audio/` — Rust workspace, invisible to Godot (`.gdignore`): `audio/core` (`groovebox-core`), the engine, pure Rust; `audio/godot` (`groovebox-godot`), the thin binding that exposes `GrooveboxStream`.
 - `groovebox.gdextension`, `bin/` — how Godot finds the built extension. `bin/` is build output, not committed.
 
 ## The music contract

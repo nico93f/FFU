@@ -42,6 +42,8 @@ const LOOKING_DIR: String = "res://.shots/cartridges"
 ## that nothing out there can touch, which would only weigh on the physics
 ## and change how everything else in the party tumbles.
 const LIBRARY_AWAKE_FROM: float = Studio.WALL_MIDDLE - 2.0
+## And no further than this either side of the room's front.
+const LIBRARY_AWAKE_ALONG: float = 2.0
 ## Where the crate of empties stands, in the studio's own space, when the
 ## studio has none (out of sight under its floor: nothing can WRITE).
 const NO_CRATE: Vector3 = Vector3(0.0, -50.0, 0.0)
@@ -76,6 +78,8 @@ var has_crate: bool = true
 var _into_studio: Transform3D = Transform3D.IDENTITY
 ## Where the crate stands in the studio's own space (`crate` piece).
 var _crate: Vector3 = NO_CRATE
+## The room's front, from its left end to its right (x, the studio's space).
+var _along_front: Vector2 = Vector2(-INF, INF)
 var _flying: Array[CartridgeThing] = []
 ## Whether the library's cartridges at home are out of the physics world.
 var _library_resting: bool = false
@@ -94,6 +98,8 @@ func _init(of: Player, layout: StudioFacts = null) -> void:
 	player = of
 	if layout == null:
 		layout = LevelFacts.of(Level.studio_named(Level.STUDIO), false).studio
+	var front: Rect2 = layout.box.front_wall()
+	_along_front = Vector2(front.position.x, front.end.x)
 	pool = CartridgePool.new()
 	add_child(pool)
 	labels = CartridgeLabels.new(pool)
@@ -138,9 +144,15 @@ func stand_at(frame: Transform3D) -> void:
 	box.transform = frame * Transform3D(Basis.IDENTITY, _crate)
 
 
-## Whether the player is in the studio or near its wall on the hall's side.
+## Whether the player is in the studio or near its wall on the hall's side
+## (since iteration 18's package D, along the room's front as drawn).
 func _near_the_studio() -> bool:
-	return (_into_studio * player.global_position).z > LIBRARY_AWAKE_FROM
+	var at: Vector3 = _into_studio * player.global_position
+	return (
+		at.z > LIBRARY_AWAKE_FROM
+		and at.x > _along_front.x - LIBRARY_AWAKE_ALONG
+		and at.x < _along_front.y + LIBRARY_AWAKE_ALONG
+	)
 
 
 func _ready() -> void:

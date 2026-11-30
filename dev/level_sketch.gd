@@ -55,10 +55,7 @@ func _ready() -> void:
 	add_child(sky)
 	var hall: AABB = _scene.facts.hall
 	if studio != null:
-		var area: Rect2 = StudioFacts.floor_area()
-		hall = AABB(
-			Vector3(area.position.x, 0.0, area.position.y), Vector3(area.size.x, 3.4, area.size.y)
-		)
+		hall = _scene.facts.studio.box.air()
 	var middle: Vector3 = hall.get_center()
 	var far: float = maxf(hall.size.x, hall.size.z)
 	var camera: Camera3D = Camera3D.new()

@@ -62,6 +62,10 @@ func _scaled(by: Vector3) -> void:
 	length = maxf(length * by.x, 0.5)
 
 
+func _on_a_wall() -> bool:
+	return true
+
+
 func _sketch() -> void:
 	super()
 	# Where the player stands to look through a bay.

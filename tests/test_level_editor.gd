@@ -113,7 +113,26 @@ func test_silly_studio_arrangements_do_not_hang_the_helpers() -> void:
 	var synth: LevelPiece = root.get_node("synth 1")
 	var lug: EasyMachinePiece = root.get_node("lug")
 	var shelves: LibraryPiece = root.get_node("shelves left")
+	var room: StudioRoomPiece = root.get_node("room")
+	var window: WindowPiece = root.get_node("window left")
+	var panels: FurniturePiece = root.get_node("cloth panels")
 	var silly: Array[Callable] = [
+		# Package D: the room's size, its slide, its windows, its panels.
+		func() -> void: room.size = Vector3(0.0, 0.0, 0.0),
+		func() -> void: room.size = Vector3(1000.0, 1000.0, 1000.0),
+		func() -> void: room.size = Vector3(-5.0, INF, NAN),
+		func() -> void: room.size = Vector3(3.0, 2.6, 3.0),
+		func() -> void: room.position = Vector3(-400.0, 0.0, 0.0),
+		func() -> void: room.size = StudioBox.TODAY,
+		func() -> void: window.width = 1000.0,
+		func() -> void: window.position = Vector3(0.0, 0.0, 0.43),
+		func() -> void: window.position = Vector3(0.0, 0.0, 5.0),
+		func() -> void: window.top = -3.0,
+		func() -> void: _many_windows(root),
+		func() -> void: panels.size = Vector3(5000.0, 5000.0, 5000.0),
+		func() -> void: room.lamps = "none",
+		func() -> void: room.walls = "brick",
+		func() -> void: room.flooring = "tiles",
 		func() -> void: lug.into = "lug",
 		func() -> void: lug.into = "drum machine",
 		func() -> void: lug.into = "nothing at all",
@@ -159,19 +178,21 @@ func test_silly_studio_arrangements_do_not_hang_the_helpers() -> void:
 	# The club's studio piece, opening onto studios there are and are not.
 	var club: LevelScene = _drawing(Level.open(CLUB))
 	var studio: StudioPiece = club.get_node("studio")
-	for room: String in [
+	for opens_onto: String in [
 		"no_such_studio",
 		"",
 		"res://tests/data/studios/rearranged.json",
 		"res://tests/data/studios/big.json",
+		"bedroom",
+		"loft",
 		"studio"
 	]:
-		studio.room = room
+		studio.room = opens_onto
 		var started: int = Time.get_ticks_msec()
 		studio.sketch()
 		club.refresh()
 		var took: int = Time.get_ticks_msec() - started
-		check(took < LONGEST, "the club draws studio %s (%d ms)" % [room, took])
+		check(took < LONGEST, "the club draws studio %s (%d ms)" % [opens_onto, took])
 	club.queue_free()
 
 
@@ -401,6 +422,17 @@ func _a_wall_across(root: LevelScene) -> void:
 		table.sketching = true
 		root.add_child(table)
 		table.owner = root
+
+
+## Forty windows on top of each other and all round (package D).
+func _many_windows(root: LevelScene) -> void:
+	for index: int in 40:
+		var window: LevelPiece = LevelKinds.make(&"window")
+		window.name = "more window %d" % index
+		window.position = Vector3(-6.0 + index * 0.3, 0.0, [0.43, 10.8, 5.0][index % 3])
+		window.sketching = true
+		root.add_child(window)
+		window.owner = root
 
 
 func _ten_synthesizers(root: LevelScene) -> void:
