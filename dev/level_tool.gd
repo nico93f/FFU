@@ -151,6 +151,19 @@ func _check(asked: String) -> String:
 		run = LevelWay.length(way)
 		if way.is_empty():
 			problems.append("no way on foot from where the player comes in to the laptop")
+	# Whether the walk from a studio's door gets to each player, and each
+	# instrument has the air it needs (iteration 18's package E1).
+	var walk: StudioWalk = null
+	var airs: Array[StudioAir.Air] = []
+	if facts.studio != null:
+		walk = StudioWalk.of(facts.studio)
+		airs = StudioAir.of(facts.studio)
+		for reach: StudioWalk.Reach in walk.reaches:
+			if not reach.reached:
+				problems.append("%s: %s" % [reach.name, reach.said()])
+		for air: StudioAir.Air in airs:
+			if not air.in_it.is_empty():
+				problems.append("%s: %s" % [air.name, air.said()])
 	print(
 		(
 			"level: %s (%s): %d pieces, %d guests, the run %d m, %d problems"
@@ -167,6 +180,12 @@ func _check(asked: String) -> String:
 	# A studio's instruments against its limits (iteration 18's package C).
 	if facts.studio != null:
 		print("level:   %s" % facts.studio.counts())
+		print(
+			(
+				"level:   %d of %d players reached from the door, %d airs, %d with something in them"
+				% [walk.reached(), walk.reaches.size(), airs.size(), StudioAir.blocked(airs)]
+			)
+		)
 	for problem: String in problems:
 		print("level:   %s" % problem)
 	if not level.same_as(_through_the_kit(level)):

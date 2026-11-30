@@ -1,0 +1,13 @@
+{
+	"format": 1,
+	"name": "The Crank boxed in",
+	"guests": 0,
+	"pieces": [
+		{"kind": "studio_room", "name": "room", "at": [0, 0, 0], "size": [6, 2.8, 6], "flooring": "boards", "floor_colour": [0, 0, 0, 0], "walls": "plaster", "wall_colour": [0, 0, 0, 0], "beams": false, "lamps": "auto"},
+		{"kind": "synth", "name": "synth 1", "at": [-1.5, 0, 1.8], "track": "bass", "label": ""},
+		{"kind": "studio_laptop", "name": "laptop", "at": [-1.5, 0, 4.5]},
+		{"kind": "easy_machine", "name": "crank", "at": [1.9, 0, 5.85], "turn": 180, "what": "crank", "into": "synth 1"},
+		{"kind": "furniture", "name": "sofa", "at": [1.75, 0, 4.2], "what": "sofa", "size": [1.5, 0.76, 0.45], "colour": [0, 0, 0, 0]},
+		{"kind": "furniture", "name": "table", "at": [0.25, 0, 5.55], "turn": 90, "what": "table", "size": [1.7, 0.76, 0.5], "colour": [0, 0, 0, 0]}
+	]
+}

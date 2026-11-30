@@ -17,12 +17,20 @@ extends LevelPiece
 ## built.
 const STANDS: Color = Color(0.4, 1.0, 0.5, 0.55)
 const NOT_BUILT: Color = Color(0.45, 0.45, 0.45, 0.4)
+## Where a player stands that the walk from the door does not get to
+## (package E1).
+const NO_WAY: Color = Color(1.0, 0.25, 0.25, 0.7)
 ## A piece that stands against a wall (package D: `_on_a_wall`) moved by
 ## hand to within this of a wall's face goes flush to it, turned to face the
 ## room; one that may swivel on its bracket (a monitor) keeps a turn this
 ## near the room's way.
 const SNAPS_FROM: float = 0.3
 const SWIVEL_MOST: float = 45.0
+
+## Why its player cannot get to it from the studio's door ("": they can, or
+## nobody has looked): its patch is drawn red with the reason over it. The
+## studio's scene sets it from its walk (`StudioWalk`, package E1).
+var no_way: String = ""
 
 
 func belongs() -> int:
@@ -117,19 +125,22 @@ func _sketch() -> void:
 		ghost_words(title, Vector3(0.0, high + 0.35, 0.0), Color(tint, 1.0))
 	var stands: Vector3 = _stands()
 	if stands.is_finite():
-		ghost_box(Vector3(0.5, 0.02, 0.5), stands + Vector3(0.0, 0.01, 0.0), STANDS)
+		var patch: Color = STANDS if no_way.is_empty() else NO_WAY
+		ghost_box(Vector3(0.5, 0.02, 0.5), stands + Vector3(0.0, 0.01, 0.0), patch)
 		# The way the player there looks: at the piece.
 		var toward: Vector3 = Vector3(-stands.x, 0.0, -stands.z)
 		if toward.length() > 0.01:
 			var looks: Basis = Basis.looking_at(toward.normalized(), Vector3.UP)
 			var shaft: MeshInstance3D = ghost_box(
-				Vector3(0.06, 0.03, 0.35), stands + looks * Vector3(0.0, 0.03, -0.35), STANDS
+				Vector3(0.06, 0.03, 0.35), stands + looks * Vector3(0.0, 0.03, -0.35), patch
 			)
 			shaft.basis = looks
 			var head: MeshInstance3D = ghost_box(
-				Vector3(0.22, 0.03, 0.06), stands + looks * Vector3(0.0, 0.03, -0.5), STANDS
+				Vector3(0.22, 0.03, 0.06), stands + looks * Vector3(0.0, 0.03, -0.5), patch
 			)
 			head.basis = looks
+		if not no_way.is_empty():
+			ghost_words(no_way.to_upper(), stands + Vector3(0.0, 0.25, 0.0), Color(NO_WAY, 1.0))
 
 
 ## What the studio's facts say of this piece, or null (a piece on its own).
