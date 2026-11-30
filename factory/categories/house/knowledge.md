@@ -229,5 +229,16 @@ FROM A LOOP was not used: its 72 bars are too short for a club mix, and copying 
 - **Builds: the roll in the second four bars and HIGHS coming in over the same four**, -18 to -19 LUFS, then the drop. Do not open a build from LOWS at 0.8 with the kick and the bass out: almost nothing is left, a hole of ten seconds after the break. A V of the FILTER across the break's end and the build's start (CLOSES over the break's last four bars, OPENS over the build's first four) is the smooth way into a build.
 - **The drop must differ from the same loop elsewhere**: Back room piano's DROP has a snare under the clap on two and four (its own pattern, 8 hits) and the crash; FULL has only the crash.
 - **Throws at block ends** (the last beat of GROOVE, of BREAK, of DROP) mark the joins without new material.
-- **A crash or a fill at a block's top or end** is the loop's own hit, muted on its other repeats: the crash on bar 1 of a four-bar pattern needs 5, 9 and 13 muted in 16 bars (and 21, 25, 29 in 32); a roll in bar 4 kept every 8 bars needs 4, 12, 20 and 28.
+- **A crash or a fill at a block's top or end** is the loop's own hit, muted on its other repeats: the crash on bar 1 of a four-bar pattern needs 5, 9 and 13 muted in 16 bars (and 21, 25, 29 in 32); a roll in bar 4 kept every 8 bars needs 4, 12, 20 and 28. (Since iteration 14's package C: FIRST or LAST OF EVERY N on ARRANGE, said once.)
+
+## Remade with iterations 14 to 16's tools (iteration 14, package F)
+
+Back room piano was made again on 2026-11-30 (`songs/back-room-piano-remade/`, its `structure.md` has every move and number): the same 184 bars, with what the game could not do in 2026-11-28. Nobody has heard it; judged by renders and each section's loudness. What it taught:
+
+- **A break is brought up by its parts' levels, not by more notes**: a LEVEL lane on the piano (0.07 to 0.105) and the strings (0.08 to 0.11) for the section, the piano's REVERB send drawn from 0.3 to 0.55 and the master's REVERB LEVEL from 0.6 to 0.78 and back, lift Back room piano's break from -23.2 to -20.3 LUFS, 7.6 LU under the drop, inside the 8 to 10 the drop wants.
+- **A part opens as it comes in**: its CUTOFF drawn from low up to its own over the section's first eight bars, bent to ease in (the organ bass from 420 Hz to 1.4 kHz, the piano from 1.3 to 6 kHz, the piano again over the build and teasing back over DROP DOWN's last four).
+- **The drums as a loop of eight bars** (LENGTH 8, the fill taken off bar 4) bring the turnaround every eight bars; the crash said once (FIRST OF EVERY 16).
+- **The build is the roll, the riser and a beat of silence**: -14.6 LUFS, 1.9 LU under the drop (HIGHS alone made -18.8); keep HIGHS lower under a riser (0.45).
+- **The Tambourine in a shaker's place** needs about LEVEL 0.6 with its NOISE DECAY at 0.2 s and SHAKE 0.07 s for sixteenths (-43 dBA, the shaker's -42.5); **bongos tuned** low, a fourth up and a slap a fifth up ring 2 dB brighter (LEVEL 0.22 to 0.18); **a ride on CYMBAL B** at 0.095 over the drop sits at -44 dBA; **Silk pad as strings**: a stack of three saws and its filter's LFO over 16 bars, 0.4 dB louder.
+- **The HOUSE master** moved the loudness by 0.2 LU and the peaks not at all.
 

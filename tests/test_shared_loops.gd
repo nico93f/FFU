@@ -312,6 +312,13 @@ func test_old_song_files_share_nothing_and_a_wrong_share_is_put_right() -> void:
 		var song: Song = Song.load_file(path)
 		if song == null:
 			continue
+		# A file made since package G may say a loop is shared (the factory's
+		# remakes, iteration 14's package F): it is read and written so. A file
+		# that does not say it shares nothing, however alike its sections.
+		if FileAccess.get_file_as_string(path).contains('"%s"' % SectionLoops.KEY):
+			check(SectionLoops.summary(song) != "none", "%s: its loops shared as it says" % path)
+			check(song.to_json().contains('"%s"' % SectionLoops.KEY), "%s: written so" % path)
+			continue
 		eq(SectionLoops.summary(song), "none", "%s: no loop shared" % path)
 		check(not song.to_json().contains('"%s"' % SectionLoops.KEY), "%s: written so" % path)
 	# A file edited by hand: a share of a section after it, or of other notes.
