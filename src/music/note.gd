@@ -18,8 +18,11 @@ const MAX_NUDGE: int = 50
 ## The most hits a note can play inside its step.
 const MAX_REPEAT: int = 8
 const DEFAULT_VELOCITY: int = 100
-## Drum tracks ignore pitch. This is what their notes carry instead.
+## A drum note's pitch is its own tune (iteration 16, package D): at this
+## pitch the drum is where its knobs put it, a semitone higher a semitone up,
+## and so on, `MAX_TUNE` either way at the most. A hit put plainly has it.
 const DRUM_PITCH: int = 60
+const MAX_TUNE: int = 24
 
 ## The step the note starts on, counted from 0.
 var step: int
@@ -56,6 +59,17 @@ func _init(
 	chance = clampi(chance_percent, 1, MAX_CHANCE)
 	nudge = clampi(nudged, -MAX_NUDGE, MAX_NUDGE)
 	repeat = clampi(repeats, 1, MAX_REPEAT)
+
+
+## A drum pitch for a tune in semitones, within `MAX_TUNE` either way.
+static func tuned(semitones: int) -> int:
+	return DRUM_PITCH + clampi(semitones, -MAX_TUNE, MAX_TUNE)
+
+
+## On a drum track: how many semitones the hit is up (or down) from the
+## drum's own tune.
+func tune() -> int:
+	return clampi(pitch - DRUM_PITCH, -MAX_TUNE, MAX_TUNE)
 
 
 ## The step after the last one the note is held over. Not wrapped: it can be

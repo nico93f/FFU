@@ -13,8 +13,8 @@ const CROWD_SEED: int = 3
 ## A bar is a second: four bars are heard in four.
 const TEMPO: float = 240.0
 const BARS: int = 4
-const BASS: int = 8
-const KEYS: int = 9
+const BASS: int = 9
+const KEYS: int = 10
 ## Where the songs are written, for `tools/render.sh --song`.
 const SAVES: String = "res://.shots/tests/knob_lanes/"
 

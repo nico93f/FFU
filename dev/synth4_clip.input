@@ -16,6 +16,6 @@
 860:key=Escape,
 890:key=Tab,
 1040:key=A,
-1160:hover=studio_laptop/link:31,
-1220:tap=studio_laptop/mute:31:2,
-1300:hover=studio_laptop/mute:31:2
+1160:hover=studio_laptop/link:34,
+1220:tap=studio_laptop/mute:34:2,
+1300:hover=studio_laptop/mute:34:2

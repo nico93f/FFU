@@ -43,7 +43,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "cartridges" / "songs"
 FOUND = ROOT / "cartridges"
-DRUMS = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
+DRUMS = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "cymbal_b"]
+# The sound a drum has in a song that does not list it: the second cymbal
+# (iteration 16, package D) is the Ride, which is its engine's default.
+UNLISTED = {"cymbal_b": ("Ride", {})}
 SYNTHS = ["bass", "keys", "lead"]
 # The engine's sets of tracks: a synth track of another set that a song plays
 # (`keys_3`, the studio's SYNTH 4: iteration 15, package D2) is a part of its
@@ -327,7 +330,7 @@ def part(
     steps = loop_steps(periods)
     parts = {}
     for track in tracks:
-        patch, params = sound.get(track, ("", {}))
+        patch, params = sound.get(track, UNLISTED.get(track, ("", {})))
         length, notes = section["tracks"].get(track, (steps, []))
         if track not in playing:
             notes = []

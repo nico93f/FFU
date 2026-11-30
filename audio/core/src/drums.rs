@@ -1,9 +1,18 @@
 //! The drum voices. Each plays one sound at a time and produces one sample
 //! per `tick`. Their parameters are read once per block through `configure`.
+//!
+//! Every hit is tuned on its own (iteration 16, package D): `trigger` takes
+//! how many semitones it is up or down from where the parameters put the
+//! drum, and the whole drum moves by that, as a sample played faster would
+//! (its body, its bands of noise, its metal), its times as they are. A drum
+//! track has two of its voice (`Pair`): a hit at another tune than the one
+//! ringing takes the other, so that a low tom rings on under the high one
+//! that answers it, and a hit at the same tune strikes its own again, as a
+//! drum always did.
 
 use std::f32::consts::TAU;
 
-use crate::filter::{Noise, Svf, SvfCoefs, decay_per_sample, flush};
+use crate::filter::{Noise, Svf, SvfCoefs, decay_per_sample, flush, warp};
 use crate::params::{ClapParam, CymbalParam, HatParam, KickParam, SnareParam};
 
 /// Below this an envelope is treated as finished and the voice goes fully
@@ -12,6 +21,102 @@ pub(crate) const SILENCE: f32 = 1.0e-4;
 
 fn semitones(amount: f32) -> f32 {
     (amount / 12.0).exp2()
+}
+
+/// What the engine asks of every kind of drum voice.
+pub trait Drum {
+    fn configure(&mut self, params: &[f32]);
+    /// `gain` is how hard it was hit, 0 to 1; `tune` how many semitones this
+    /// one hit is up (or down) from where the parameters put the drum.
+    fn trigger(&mut self, gain: f32, tune: f32);
+    fn level(&self) -> f32;
+    fn is_active(&self) -> bool;
+    fn tick(&mut self) -> f32;
+}
+
+/// Two voices of one drum, for hits at two tunes. A hit goes to the voice
+/// last struck at its tune; failing that to one that is silent, or the one
+/// struck longer ago, retuned. Every hit at one tune is the first voice's,
+/// so a drum played at one tune is exactly the one voice it always was, and
+/// the second is never worked out.
+pub struct Pair<D> {
+    voices: [D; 2],
+    tunes: [f32; 2],
+    /// The voice struck last.
+    last: usize,
+}
+
+impl<D: Drum> Pair<D> {
+    /// `make` makes a voice from the sample rate and the seed of its noise:
+    /// the first gets `seed`, the second one of its own.
+    pub fn new(make: fn(f32, u32) -> D, sample_rate: f32, seed: u32) -> Self {
+        Self {
+            voices: [
+                make(sample_rate, seed),
+                make(sample_rate, seed.rotate_left(16) ^ 0x6A09_E667),
+            ],
+            tunes: [0.0; 2],
+            last: 0,
+        }
+    }
+
+    pub fn configure(&mut self, params: &[f32]) {
+        for voice in &mut self.voices {
+            voice.configure(params);
+        }
+    }
+
+    pub fn trigger(&mut self, gain: f32, tune: f32) {
+        let [first, second] = &self.voices;
+        let which = if self.tunes[0] == tune {
+            0
+        } else if self.tunes[1] == tune && second.is_active() {
+            1
+        } else if !first.is_active() {
+            0
+        } else if !second.is_active() {
+            1
+        } else {
+            1 - self.last
+        };
+        self.tunes[which] = tune;
+        self.last = which;
+        self.voices[which].trigger(gain, tune);
+    }
+
+    pub fn level(&self) -> f32 {
+        let first = self.voices[0].level();
+        if self.voices[1].is_active() {
+            first.max(self.voices[1].level())
+        } else {
+            first
+        }
+    }
+
+    /// How many of the two are sounding.
+    pub fn sounding(&self) -> u8 {
+        u8::from(self.voices[0].is_active()) + u8::from(self.voices[1].is_active())
+    }
+
+    pub fn tick(&mut self) -> f32 {
+        let out = self.voices[0].tick();
+        // The second only while it sounds: a drum of one tune adds nothing,
+        // not even a zero.
+        if self.voices[1].is_active() {
+            out + self.voices[1].tick()
+        } else {
+            out
+        }
+    }
+}
+
+impl Pair<Hat> {
+    /// Both voices of the open hat close with the pedal.
+    pub fn choke(&mut self) {
+        for voice in &mut self.voices {
+            voice.choke();
+        }
+    }
 }
 
 /// A sine whose pitch drops quickly from a thump to a low tone, pushed into
@@ -120,7 +225,8 @@ impl Kick {
             return 0.0;
         }
         // The phase moves before the first sample is taken, so the sample a
-        // trigger lands on is already non-zero.
+        // trigger lands on is already non-zero. (The tune moves the body
+        // alone: a tom tuned up keeps its tone and its click.)
         let hz = (self.end_hz + self.sweep_hz * self.pitch) * self.tune;
         self.phase = (self.phase + hz / self.sample_rate).fract();
         self.rise = (self.rise + self.rise_step).min(1.0);
@@ -142,10 +248,23 @@ impl Kick {
 
 /// A short pitched thud under a burst of filtered noise. With a high, short
 /// body and little noise it is a rim click.
+///
+/// Since iteration 16's package D its noise can be jingles instead: a few
+/// resonances (the frame and two sizes of jingle) struck by the noise each
+/// time the jingles clash, which they go on doing at random, fewer and
+/// softer, for as long as the shake lasts: a tambourine, a shaken one or
+/// sleigh bells. After the "physically informed" shakers of P. R. Cook
+/// ("Physically Informed Sonic Modeling (PhISM): Synthesis of Percussive
+/// Sounds", Computer Music Journal 21:3, 1997): collisions whose chance and
+/// strength fall with the shake's energy, each exciting resonant filters.
+/// Worked out only while `jingle` is turned up.
 pub struct Snare {
     sample_rate: f32,
     active: bool,
     gain: f32,
+    /// This hit's pitch against the parameters', as a ratio: the body, the
+    /// noise's band and the jingles move by it.
+    tune: f32,
     noise: Noise,
     low_cut: Svf,
     high_cut: Svf,
@@ -153,6 +272,12 @@ pub struct Snare {
     body: f32,
     rattle: f32,
     pitch: f32,
+    /// The jingles' resonances, what strikes them now (a clash dying away),
+    /// how much shake is left, and when they clash.
+    rings: [Svf; Self::JINGLES],
+    clatter: f32,
+    shaking: f32,
+    clashes: Noise,
 
     end_hz: f32,
     sweep_hz: f32,
@@ -161,17 +286,45 @@ pub struct Snare {
     body_decay: f32,
     rattle_decay: f32,
     pitch_decay: f32,
+    /// The noise's band and the jingles' pitch as the knobs have them,
+    /// before this hit's tune.
+    low_hz: f32,
+    high_hz: f32,
+    jingle_hz: f32,
     low_coefs: SvfCoefs,
     high_coefs: SvfCoefs,
+    jingle: f32,
+    shake_decay: f32,
+    clatter_decay: f32,
+    ring_coefs: [SvfCoefs; Self::JINGLES],
 }
 
 impl Snare {
+    const JINGLES: usize = 3;
+    /// The frame, and two sizes of jingle, against `jingle_hz`; how sharp
+    /// each is (its Q) and how loud. After the resonances Cook gives a
+    /// tambourine (about 2.3, 5.6 and 8.1 kHz), not taken from any code.
+    const RING_RATIOS: [f32; Self::JINGLES] = [0.41, 1.0, 1.45];
+    const RING_Q: [f32; Self::JINGLES] = [12.0, 80.0, 80.0];
+    const RING_LEVELS: [f32; Self::JINGLES] = [0.45, 1.0, 0.8];
+    /// Brings the jingles up to about the loudness of the noise they stand
+    /// in for (a narrow band of noise is quiet).
+    const JINGLE_GAIN: f32 = 9.0;
+    /// How long a clash strikes the jingles, to fall 60 dB.
+    const CLATTER_SECONDS: f32 = 0.004;
+    /// The chance of a clash in a sample at the shake's full energy (about
+    /// fourteen hundred a second at 48 kHz), and how hard one is at the
+    /// least, against that energy.
+    const CLASHES: f32 = 0.03;
+    const SOFTEST_CLASH: f32 = 0.3;
+
     /// `seed` starts its noise.
     pub fn new(sample_rate: f32, seed: u32) -> Self {
         Self {
             sample_rate,
             active: false,
             gain: 0.0,
+            tune: 1.0,
             noise: Noise::new(seed),
             low_cut: Svf::default(),
             high_cut: Svf::default(),
@@ -179,6 +332,10 @@ impl Snare {
             body: 0.0,
             rattle: 0.0,
             pitch: 0.0,
+            rings: [Svf::default(); Self::JINGLES],
+            clatter: 0.0,
+            shaking: 0.0,
+            clashes: Noise::new(seed.rotate_left(7) ^ 0x3C6E_F372),
             end_hz: 0.0,
             sweep_hz: 0.0,
             body_level: 0.0,
@@ -186,8 +343,15 @@ impl Snare {
             body_decay: 0.0,
             rattle_decay: 0.0,
             pitch_decay: 0.0,
+            low_hz: 0.0,
+            high_hz: 0.0,
+            jingle_hz: 0.0,
             low_coefs: SvfCoefs::default(),
             high_coefs: SvfCoefs::default(),
+            jingle: 0.0,
+            shake_decay: 0.0,
+            clatter_decay: decay_per_sample(Self::CLATTER_SECONDS, sample_rate),
+            ring_coefs: [SvfCoefs::default(); Self::JINGLES],
         }
     }
 
@@ -200,17 +364,48 @@ impl Snare {
         self.body_decay = decay_per_sample(get(SnareParam::BodyDecay), self.sample_rate);
         self.rattle_decay = decay_per_sample(get(SnareParam::NoiseDecay), self.sample_rate);
         self.pitch_decay = decay_per_sample(get(SnareParam::SweepTime), self.sample_rate);
-        self.low_coefs = SvfCoefs::new(get(SnareParam::NoiseLow), 0.15, self.sample_rate);
-        self.high_coefs = SvfCoefs::new(get(SnareParam::NoiseHigh), 0.0, self.sample_rate);
+        self.low_hz = get(SnareParam::NoiseLow);
+        self.high_hz = get(SnareParam::NoiseHigh);
+        self.jingle = get(SnareParam::Jingle);
+        self.jingle_hz = get(SnareParam::JingleHz);
+        let shake = get(SnareParam::Shake);
+        self.shake_decay = if shake > 0.0 {
+            decay_per_sample(shake, self.sample_rate)
+        } else {
+            0.0
+        };
+        self.tune_bands();
     }
 
-    pub fn trigger(&mut self, gain: f32) {
+    /// The noise's band, and the jingles, where this hit's tune puts them.
+    fn tune_bands(&mut self) {
+        self.low_coefs = SvfCoefs::new(self.low_hz * self.tune, 0.15, self.sample_rate);
+        self.high_coefs = SvfCoefs::new(self.high_hz * self.tune, 0.0, self.sample_rate);
+        if self.jingle > 0.0 {
+            for (index, coefs) in self.ring_coefs.iter_mut().enumerate() {
+                let hz = self.jingle_hz * Self::RING_RATIOS[index] * self.tune;
+                *coefs = SvfCoefs::damped(warp(hz, self.sample_rate), 1.0 / Self::RING_Q[index]);
+            }
+        }
+    }
+
+    pub fn trigger(&mut self, gain: f32, tune: f32) {
+        let ratio = semitones(tune);
+        if ratio != self.tune {
+            self.tune = ratio;
+            self.tune_bands();
+        }
         self.active = true;
         self.gain = gain;
         self.phase = 0.0;
         self.body = 1.0;
         self.rattle = 1.0;
         self.pitch = 1.0;
+        if self.jingle > 0.0 {
+            // The strike is the first clash; the shake brings the rest.
+            self.clatter = 1.0;
+            self.shaking = if self.shake_decay > 0.0 { 1.0 } else { 0.0 };
+        }
     }
 
     pub fn level(&self) -> f32 {
@@ -229,10 +424,14 @@ impl Snare {
         if !self.active {
             return 0.0;
         }
-        let hz = self.end_hz + self.sweep_hz * self.pitch;
+        let hz = (self.end_hz + self.sweep_hz * self.pitch) * self.tune;
         self.phase = (self.phase + hz / self.sample_rate).fract();
         let thud = (self.phase * TAU).sin() * self.body * self.body_level;
-        let band = self.low_cut.tick(self.noise.tick(), &self.low_coefs).high;
+        let mut source = self.noise.tick();
+        if self.jingle > 0.0 {
+            source = self.jingles(source);
+        }
+        let band = self.low_cut.tick(source, &self.low_coefs).high;
         let hiss = self.high_cut.tick(band, &self.high_coefs).low * self.rattle * self.noise_level;
         self.body = flush(self.body * self.body_decay);
         self.rattle = flush(self.rattle * self.rattle_decay);
@@ -241,8 +440,34 @@ impl Snare {
             self.active = false;
             self.low_cut.reset();
             self.high_cut.reset();
+            self.rings = [Svf::default(); Self::JINGLES];
+            self.clatter = 0.0;
+            self.shaking = 0.0;
         }
         (thud + hiss) * self.gain
+    }
+
+    /// The noise, with `jingle` of it the jingles: rung by the noise while a
+    /// clash strikes them, a clash now and then while the shake lasts.
+    fn jingles(&mut self, noise: f32) -> f32 {
+        if self.shaking > 0.0 {
+            if self.clashes.unipolar() < Self::CLASHES * self.shaking {
+                let hard =
+                    Self::SOFTEST_CLASH + (1.0 - Self::SOFTEST_CLASH) * self.clashes.unipolar();
+                self.clatter = self.clatter.max(self.shaking * hard);
+            }
+            self.shaking *= self.shake_decay;
+            if self.shaking < SILENCE {
+                self.shaking = 0.0;
+            }
+        }
+        let struck = noise * self.clatter;
+        let mut ring = 0.0;
+        for (index, filter) in self.rings.iter_mut().enumerate() {
+            ring += filter.tick(struck, &self.ring_coefs[index]).band * Self::RING_LEVELS[index];
+        }
+        self.clatter = flush(self.clatter * self.clatter_decay);
+        noise * (1.0 - self.jingle) + ring * Self::JINGLE_GAIN * self.jingle
     }
 }
 
@@ -258,6 +483,9 @@ pub struct Hat {
     /// Hit on this very sample: nothing of it has sounded yet.
     fresh: bool,
     gain: f32,
+    /// This hit's pitch against the parameters', as a ratio: the metal and
+    /// both cuts move by it.
+    tune: f32,
     noise: Noise,
     low_cut: Svf,
     high_cut: Svf,
@@ -267,6 +495,11 @@ pub struct Hat {
     amp_decay: f32,
     choke_decay: f32,
     metal: f32,
+    /// How far each of the metal's squares turns in a sample, at this tune.
+    turns: [f32; 6],
+    /// The cuts as the knobs have them, before the tune.
+    tone_hz: f32,
+    high_cut_hz: f32,
     low_coefs: SvfCoefs,
     high_coefs: SvfCoefs,
 }
@@ -279,12 +512,13 @@ impl Hat {
 
     /// `seed` starts its noise.
     pub fn new(sample_rate: f32, seed: u32) -> Self {
-        Self {
+        let mut hat = Self {
             sample_rate,
             active: false,
             choked: false,
             fresh: false,
             gain: 0.0,
+            tune: 1.0,
             noise: Noise::new(seed),
             low_cut: Svf::default(),
             high_cut: Svf::default(),
@@ -293,20 +527,43 @@ impl Hat {
             amp_decay: 0.0,
             choke_decay: decay_per_sample(Self::CHOKE_SECONDS, sample_rate),
             metal: 0.0,
+            turns: [0.0; 6],
+            tone_hz: 0.0,
+            high_cut_hz: 0.0,
             low_coefs: SvfCoefs::default(),
             high_coefs: SvfCoefs::default(),
-        }
+        };
+        hat.tune_metal();
+        hat
     }
 
     pub fn configure(&mut self, params: &[f32]) {
         let get = |param: HatParam| params[param.index()];
         self.amp_decay = decay_per_sample(get(HatParam::Decay), self.sample_rate);
         self.metal = get(HatParam::Metal);
-        self.low_coefs = SvfCoefs::new(get(HatParam::Tone), 0.3, self.sample_rate);
-        self.high_coefs = SvfCoefs::new(get(HatParam::HighCut), 0.0, self.sample_rate);
+        self.tone_hz = get(HatParam::Tone);
+        self.high_cut_hz = get(HatParam::HighCut);
+        self.tune_bands();
     }
 
-    pub fn trigger(&mut self, gain: f32) {
+    fn tune_bands(&mut self) {
+        self.low_coefs = SvfCoefs::new(self.tone_hz * self.tune, 0.3, self.sample_rate);
+        self.high_coefs = SvfCoefs::new(self.high_cut_hz * self.tune, 0.0, self.sample_rate);
+    }
+
+    fn tune_metal(&mut self) {
+        for (turn, hz) in self.turns.iter_mut().zip(Self::METAL_HZ) {
+            *turn = hz * self.tune / self.sample_rate;
+        }
+    }
+
+    pub fn trigger(&mut self, gain: f32, tune: f32) {
+        let ratio = semitones(tune);
+        if ratio != self.tune {
+            self.tune = ratio;
+            self.tune_bands();
+            self.tune_metal();
+        }
         self.active = true;
         self.choked = false;
         self.fresh = true;
@@ -342,8 +599,8 @@ impl Hat {
         let mut source = self.noise.tick() * (1.0 - self.metal);
         if self.metal > 0.0 {
             let mut cluster = 0.0;
-            for (phase, hz) in self.phases.iter_mut().zip(Self::METAL_HZ) {
-                *phase = (*phase + hz / self.sample_rate).fract();
+            for (phase, turn) in self.phases.iter_mut().zip(self.turns) {
+                *phase = (*phase + turn).fract();
                 cluster += if *phase < 0.5 { 1.0 } else { -1.0 };
             }
             source += cluster / 3.0 * self.metal;
@@ -381,6 +638,9 @@ impl Hat {
 /// Each is worked out only while it is turned up.
 pub struct Cymbal {
     sample_rate: f32,
+    /// This hit's pitch against the parameters', as a ratio: the wash, the
+    /// ping, the tick and the darkening move by it.
+    tune: f32,
     wash: Hat,
     /// The tick's own noise, so that the wash's runs as the hat's does.
     noise: Noise,
@@ -461,6 +721,7 @@ impl Cymbal {
     pub fn new(sample_rate: f32, seed: u32) -> Self {
         Self {
             sample_rate,
+            tune: 1.0,
             wash: Hat::new(sample_rate, seed),
             noise: Noise::new(seed ^ 0x9E37_79B9),
             modes: [[0.0; 2]; Self::MODES],
@@ -523,7 +784,7 @@ impl Cymbal {
                 [(0, 0.0, 1.0), (1, Self::TWINS[partial], Self::TWIN_LEVEL)]
             {
                 let mode = 2 * partial + twin;
-                let hz = self.ping_hz * ratio * (1.0 + detune);
+                let hz = self.ping_hz * self.tune * ratio * (1.0 + detune);
                 // Nothing above what the sample rate can carry.
                 let heard = hz < nyquist * 0.9;
                 let angle = TAU * hz / self.sample_rate;
@@ -541,11 +802,17 @@ impl Cymbal {
         }
     }
 
-    pub fn trigger(&mut self, gain: f32) {
+    pub fn trigger(&mut self, gain: f32, tune: f32) {
+        let ratio = semitones(tune);
+        if ratio != self.tune {
+            self.tune = ratio;
+            self.tune_partials();
+            self.tick_coefs = SvfCoefs::new(Self::TICK_HZ * ratio, 0.0, self.sample_rate);
+        }
         // What the wash is at now, so that a swell starts from there and a
         // hit while it rings never dips.
         let before = self.wash.level();
-        self.wash.trigger(gain);
+        self.wash.trigger(gain, tune);
         self.rise = if gain > 0.0 {
             (before / gain).min(1.0)
         } else {
@@ -590,7 +857,7 @@ impl Cymbal {
                     .amp
                     .max(SILENCE)
                     .powf(Self::DARK_POWER * self.darken);
-                let cut = (self.high_cut * fallen).max(Self::DARK_LOWEST_HZ);
+                let cut = (self.high_cut * self.tune * fallen).max(Self::DARK_LOWEST_HZ);
                 self.dark_coefs = SvfCoefs::new(cut, 0.0, self.sample_rate);
                 self.dark_countdown = Self::DARK_EVERY;
             }
@@ -648,6 +915,11 @@ pub struct Clap {
     spread_samples: f32,
     burst_decay: f32,
     tail_decay: f32,
+    /// The band's middle and its width, as the knobs have them; this hit's
+    /// tune, as a ratio, moves the middle.
+    tone_hz: f32,
+    sharp: f32,
+    tune: f32,
     coefs: SvfCoefs,
     makeup: f32,
 }
@@ -674,6 +946,9 @@ impl Clap {
             spread_samples: 1.0,
             burst_decay: 0.0,
             tail_decay: 0.0,
+            tone_hz: 0.0,
+            sharp: 0.0,
+            tune: 1.0,
             coefs: SvfCoefs::default(),
             makeup: Self::MAKEUP,
         }
@@ -685,13 +960,24 @@ impl Clap {
         self.spread_samples = (get(ClapParam::Spread) * self.sample_rate).max(1.0);
         self.burst_decay = Self::BURST_FALL.powf(1.0 / self.spread_samples);
         self.tail_decay = decay_per_sample(get(ClapParam::Decay), self.sample_rate);
-        let sharp = get(ClapParam::Sharp);
-        self.coefs = SvfCoefs::new(get(ClapParam::Tone), 0.3 + 0.55 * sharp, self.sample_rate);
+        self.tone_hz = get(ClapParam::Tone);
+        self.sharp = get(ClapParam::Sharp);
+        self.tune_band();
         // A narrower band lets less of the noise through.
-        self.makeup = Self::MAKEUP * (1.0 + sharp);
+        self.makeup = Self::MAKEUP * (1.0 + self.sharp);
     }
 
-    pub fn trigger(&mut self, gain: f32) {
+    fn tune_band(&mut self) {
+        let resonance = 0.3 + 0.55 * self.sharp;
+        self.coefs = SvfCoefs::new(self.tone_hz * self.tune, resonance, self.sample_rate);
+    }
+
+    pub fn trigger(&mut self, gain: f32, tune: f32) {
+        let ratio = semitones(tune);
+        if ratio != self.tune {
+            self.tune = ratio;
+            self.tune_band();
+        }
         self.active = true;
         self.gain = gain;
         self.amp = 1.0;
@@ -741,6 +1027,31 @@ impl Clap {
     }
 }
 
+/// Every voice is a `Drum` by its own functions of the same names.
+macro_rules! drum_voices {
+    ($($voice:ident),+) => {
+        $(impl Drum for $voice {
+            fn configure(&mut self, params: &[f32]) {
+                $voice::configure(self, params);
+            }
+            fn trigger(&mut self, gain: f32, tune: f32) {
+                $voice::trigger(self, gain, tune);
+            }
+            fn level(&self) -> f32 {
+                $voice::level(self)
+            }
+            fn is_active(&self) -> bool {
+                $voice::is_active(self)
+            }
+            fn tick(&mut self) -> f32 {
+                $voice::tick(self)
+            }
+        })+
+    };
+}
+
+drum_voices!(Kick, Snare, Clap, Hat, Cymbal);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -769,8 +1080,8 @@ mod tests {
         hat.configure(&params);
         cymbal.configure(&params);
         for gain in [0.8, 0.3, 1.0] {
-            hat.trigger(gain);
-            cymbal.trigger(gain);
+            hat.trigger(gain, 0.0);
+            cymbal.trigger(gain, 0.0);
             for _ in 0..30_000 {
                 assert_eq!(hat.tick().to_bits(), cymbal.tick().to_bits());
                 assert_eq!(hat.level(), cymbal.level());
@@ -783,7 +1094,7 @@ mod tests {
     fn the_ping_is_only_struck_while_it_is_turned_up() {
         let mut cymbal = Cymbal::new(48_000.0, 7);
         cymbal.configure(&cymbal_params(&[(CymbalParam::Decay, 0.05)]));
-        cymbal.trigger(1.0);
+        cymbal.trigger(1.0, 0.0);
         let mut ticks = 0;
         while cymbal.is_active() {
             cymbal.tick();

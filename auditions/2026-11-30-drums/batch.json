@@ -1,0 +1,108 @@
+{
+  "title": "Drums",
+  "made_by": "iteration 16, package D",
+  "date": "2026-11-30",
+  "about": "Drum loops the drum machine could not make before: hits tuned one by one (congas that play their tune, toms that answer each other, both ringing), a second cymbal (a ride and a crash in one loop), a tambourine among the percussion, and a drum on a loop of its own length (a clave every three sixteenths running free). Each has as A the nearest loop the game could make before.",
+  "items": [
+    {
+      "id": "conga-tune",
+      "kind": "song",
+      "title": "Congas that play their tune",
+      "about": "The Hand percussion kit's warm conga playing a tumbao on three drums: the low one, the open tone a fourth up and the slap a fifth up, each hit tuned on the drum machine's TUNE pads; the bongos over it a fourth up on every beat. Before, a conga line was one pitch: A is the same rhythm with every hit at the drum's own tune.",
+      "audio": [
+        "conga-tune.mp3",
+        "conga-tune.now.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/conga-tune.json",
+      "replaces": null,
+      "tags": [
+        "drums",
+        "congas",
+        "bongos",
+        "tune"
+      ],
+      "group": "Hand drums and toms"
+    },
+    {
+      "id": "toms-answer",
+      "kind": "song",
+      "title": "Toms that answer each other",
+      "about": "A tribal techno tom figure on the Warehouse kit's tom: a low tom (a semitone under the tom's own pitch) answered by a high one a fifth over it, and an octave over it at the end of each bar, each tom ringing on under the next (a tom has two voices now, one for each tune ringing). A is the same figure on one tom at one pitch, each hit cutting the last.",
+      "audio": [
+        "toms-answer.mp3",
+        "toms-answer.now.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/toms-answer.json",
+      "replaces": null,
+      "tags": [
+        "drums",
+        "toms",
+        "techno",
+        "tune"
+      ],
+      "group": "Hand drums and toms"
+    },
+    {
+      "id": "ride-and-crash",
+      "kind": "song",
+      "title": "A ride and a crash in one loop",
+      "about": "A house loop on the Club kit with its crash on the one (and on the last bar's fourth beat into the next) and the House ride on the eighths, together: the second cymbal is a drum of its own now, a ninth row of pads. Before, the one cymbal was a ride or a crash: A is the same loop with the ride alone.",
+      "audio": [
+        "ride-and-crash.mp3",
+        "ride-and-crash.now.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/ride-and-crash.json",
+      "replaces": null,
+      "tags": [
+        "drums",
+        "ride",
+        "crash",
+        "cymbal"
+      ],
+      "group": "Cymbals and shakers"
+    },
+    {
+      "id": "tambourine-house",
+      "kind": "song",
+      "title": "A tambourine in a house loop",
+      "about": "The new Tambourine (a percussion sound whose noise is jingles: the frame and two sizes of jingle rung each time they clash, clashing on for a moment after the hit, after Cook's shaker models) on the off-beats and the sixteenths, in the new Disco kit. A is the same loop with the Shaker, the nearest the game had.",
+      "audio": [
+        "tambourine-house.mp3",
+        "tambourine-house.now.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/tambourine-house.json",
+      "replaces": null,
+      "tags": [
+        "drums",
+        "tambourine",
+        "house",
+        "jingles"
+      ],
+      "group": "Cymbals and shakers"
+    },
+    {
+      "id": "clave-three",
+      "kind": "song",
+      "title": "A clave every three sixteenths, running free",
+      "about": "The hypnotic techno staple: a clave on a loop of three sixteenths of its own (LENGTH, then the third pad of its row), so it runs free against the four-on-the-floor and lines up with the bar again only every three bars. Before, every drum looped the same bars: A is the clave written every third step in the bar, which starts again on every bar line (two hits back to back where the bar goes round).",
+      "audio": [
+        "clave-three.mp3",
+        "clave-three.now.mp3"
+      ],
+      "pictures": [],
+      "source": "songs/clave-three.json",
+      "replaces": null,
+      "tags": [
+        "drums",
+        "clave",
+        "techno",
+        "polymeter"
+      ],
+      "group": "Loops of their own"
+    }
+  ]
+}

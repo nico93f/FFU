@@ -18,7 +18,7 @@ const SLOW: float = 120.0
 const KICK: int = 0
 const SNARE: int = 1
 const CYMBAL: int = 7
-const BASS: int = 8
+const BASS: int = 9
 const BEATS: int = Section.BEATS_PER_BAR
 ## Where the songs are written, for `tools/render.sh --song`.
 const SAVES: String = "res://.shots/tests/chores/"

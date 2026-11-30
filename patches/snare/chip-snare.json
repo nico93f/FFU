@@ -16,6 +16,9 @@
     "noise": 1,
     "noise_decay": 0.12,
     "noise_low": 1500,
-    "noise_high": 12000
+    "noise_high": 12000,
+    "jingle": 0,
+    "jingle_hz": 5600,
+    "shake": 0
   }
 }

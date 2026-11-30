@@ -12,8 +12,8 @@ const TIMEOUT_SECONDS: float = 5.0
 const KICK: int = 0
 const SNARE: int = 1
 const HAT: int = 3
-const KEYS: int = 9
-const LEAD: int = 10
+const KEYS: int = 10
+const LEAD: int = 11
 const C3: int = 48
 const BOTTOM: int = NoteGrid.ROWS - 1
 
@@ -148,7 +148,7 @@ func test_the_drum_pads() -> void:
 	var kick: Track = Music.song.tracks[KICK]
 	var snare: Track = Music.song.tracks[SNARE]
 	var hat: Track = Music.song.tracks[HAT]
-	eq(_panel.grid.rows(), 8, "one row of pads for each drum")
+	eq(_panel.grid.rows(), 9, "one row of pads for each drum, the second cymbal too")
 
 	_click("pad:3:0")
 	check(kick.has_note(3), "a pad on the first row is a kick")
@@ -388,7 +388,9 @@ func test_the_track_buttons_and_keys() -> void:
 	_key(KEY_Q)
 	eq(Music.selected, SNARE, "Q the one before")
 	_key(KEY_0)
-	eq(Music.selected, KEYS, "0 is the tenth track")
+	eq(Music.selected, KEYS - 1, "0 is the tenth track (the bass, since the second cymbal)")
+	_key(KEY_EQUAL)
+	eq(Music.selected, LEAD, "and equals the twelfth, the lead")
 	_key(KEY_2)
 	_click("master")
 	check(_panel.bank.master, "MASTER puts the encoders on the whole song")

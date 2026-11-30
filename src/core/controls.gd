@@ -58,8 +58,11 @@ const FILL_HOLD: StringName = &"fill_hold"
 const VOICE_MUTE: StringName = &"voice_mute"
 const VOICE_SOLO: StringName = &"voice_solo"
 const FOLLOW_TOGGLE: StringName = &"follow_toggle"
-## What its pads show of every hit: velocity, chance, repeat, nudge.
-const HIT_MODES: Array[StringName] = [&"hit_velocity", &"hit_chance", &"hit_repeat", &"hit_nudge"]
+## What its pads show of every hit: velocity, chance, repeat, nudge, and
+## (iteration 16, package D) its tune.
+const HIT_MODES: Array[StringName] = [
+	&"hit_velocity", &"hit_chance", &"hit_repeat", &"hit_nudge", &"hit_tune"
+]
 ## At any instrument: the red button that wipes the notes of that
 ## instrument, LENGTH, and (while LENGTH is lit) how many bars the pattern
 ## gets.
@@ -129,7 +132,9 @@ const DECK: Array[StringName] = [
 	&"deck_stop",
 	&"deck_rewind"
 ]
-## One action per track, in track order: the number keys, then 0 and minus.
+## One action per track, in track order: the number keys, then 0, minus and
+## equals (twelve since iteration 16's package D gave the drums a second
+## cymbal).
 const TRACKS: Array[StringName] = [
 	&"track_1",
 	&"track_2",
@@ -141,10 +146,11 @@ const TRACKS: Array[StringName] = [
 	&"track_8",
 	&"track_9",
 	&"track_10",
-	&"track_11"
+	&"track_11",
+	&"track_12"
 ]
 const TRACK_KEYS: Array[Key] = [
-	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS
+	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL
 ]
 ## Actions that go on happening while their key is held down.
 const REPEATING: Array[StringName] = [

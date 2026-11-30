@@ -1,11 +1,12 @@
 //! What iteration 3 gave the drums, checked on rendered audio: eight drum
-//! tracks, the hat's choke, a note's nudge and repeats, each track's swing,
-//! offset and mute, the fill, and the live roll.
+//! tracks (nine since iteration 16's package D: a second cymbal), the hat's
+//! choke, a note's nudge and repeats, each track's swing, offset and mute,
+//! the fill, and the live roll.
 
 use std::sync::Arc;
 
 use groovebox_core::params::{
-    BASS, CLAP, CYMBAL, HAT, KEYS, KICK, LEAD, OPEN_HAT, PERC, ROLL_RATES, SNARE, TOM,
+    BASS, CLAP, CYMBAL, CYMBAL_B, HAT, KEYS, KICK, LEAD, OPEN_HAT, PERC, ROLL_RATES, SNARE, TOM,
 };
 use groovebox_core::{
     Controls, DRUM_TRACKS, Engine, GlobalParam, Kind, MAX_NUDGE, MAX_REPEAT, Note, SET, SETS,
@@ -103,27 +104,29 @@ fn voices_end(controls: &Arc<Controls>, track: usize, limit: usize) -> usize {
 // --- the tracks ---
 
 #[test]
-fn there_are_eight_drums_and_then_the_three_synths() {
+fn there_are_nine_drums_and_then_the_three_synths() {
     let ids: Vec<&str> = TRACK_TABLE[..SET].iter().map(|track| track.id).collect();
     assert_eq!(
         ids,
         [
-            "kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "bass", "keys",
-            "lead"
+            "kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "cymbal_b",
+            "bass", "keys", "lead"
         ]
     );
-    assert_eq!((SET, SETS, TRACKS, DRUM_TRACKS), (11, 4, 44, 8));
+    assert_eq!((SET, SETS, TRACKS, DRUM_TRACKS), (12, 4, 48, 9));
     assert_eq!([KICK, SNARE, CLAP, HAT], [0, 1, 2, 3]);
-    assert_eq!([OPEN_HAT, TOM, PERC, CYMBAL], [4, 5, 6, 7]);
-    assert_eq!([BASS, KEYS, LEAD], [8, 9, 10]);
+    assert_eq!([OPEN_HAT, TOM, PERC, CYMBAL, CYMBAL_B], [4, 5, 6, 7, 8]);
+    assert_eq!([BASS, KEYS, LEAD], [9, 10, 11]);
     for (index, track) in TRACK_TABLE.iter().enumerate() {
         assert_eq!(track.kind == Kind::Synth, index % SET >= DRUM_TRACKS);
     }
-    // Every drum is a kind of its own, so each has its own patches.
-    for (index, track) in TRACK_TABLE[..DRUM_TRACKS].iter().enumerate() {
+    // Every drum is a kind of its own, so each has its own patches; the
+    // second cymbal (iteration 16, package D) is another cymbal.
+    for (index, track) in TRACK_TABLE[..CYMBAL_B].iter().enumerate() {
         assert_eq!(track.kind.name(), track.id);
         assert_eq!(Kind::ALL[index], track.kind);
     }
+    assert_eq!(TRACK_TABLE[CYMBAL_B].kind, Kind::Cymbal);
     assert_eq!(TRACK_TABLE[HAT].chokes, Some("open_hat"));
     assert!(TRACK_TABLE[KICK].ducks);
     assert!(!TRACK_TABLE[TOM].ducks, "a tom is not a kick to the mix");

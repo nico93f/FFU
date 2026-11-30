@@ -107,6 +107,17 @@ const ADDED_LATER: Dictionary[String, float] = {
 	"wave_key": 0.0,
 	"wave_snap": 0.0,
 }
+## The same for the snare's and the percussion's knobs of iteration 16's
+## package D, the jingles: a drum sound saved before plays none, rather than
+## keep a tambourine's when it is taken. `test_tuned_drums` holds them to the
+## engine's own.
+const DRUMS_ADDED_LATER: Dictionary[String, float] = {
+	"jingle": 0.0,
+	"jingle_hz": 5600.0,
+	"shake": 0.0,
+}
+## The kinds of drum that have those knobs (the snare's generator).
+const JINGLING: Array[StringName] = [&"snare", &"perc"]
 ## How rare a sound is, commonest first (`"rarity"` in a patch or kit file):
 ## within a group the common ones come first, and a synthesizer's SOUNDS
 ## page marks the rare ones (iteration 15, package D).
@@ -149,6 +160,10 @@ static func load_file(file_path: String) -> Patch:
 		for param: String in ADDED_LATER:
 			if not patch.params.has(param):
 				patch.params[param] = ADDED_LATER[param]
+	if patch.kind in JINGLING and not patch.params.is_empty():
+		for param: String in DRUMS_ADDED_LATER:
+			if not patch.params.has(param):
+				patch.params[param] = DRUMS_ADDED_LATER[param]
 	return patch
 
 

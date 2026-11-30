@@ -73,7 +73,10 @@ func test_shipped_songs_have_a_name_and_sounds_that_exist() -> void:
 		for index: int in song.set_tracks(0):
 			var track: Track = song.tracks[index]
 			var found: bool = Patch.find(track.kind, track.patch) != null
-			check(found, "%s: the %s patch %s exists" % [path, track.id, track.patch])
+			# A track the file does not list (the second cymbal, iteration 16's
+			# package D) has the engine's own sound.
+			var unlisted: bool = track.patch.is_empty() and track.params.is_empty()
+			check(found or unlisted, "%s: the %s patch %s exists" % [path, track.id, track.patch])
 		check(song.length % Song.STEPS_PER_BAR == 0, "%s is a whole number of bars long" % path)
 
 
@@ -179,12 +182,14 @@ func test_a_song_has_the_tracks_the_engine_describes() -> void:
 		eq(track.set_index, entry["set"], "%s is in the engine's set" % track.id)
 		eq(
 			track.twin,
-			(index + 11) % described.size(),
+			(index + 12) % described.size(),
 			"%s and its twin in the next set" % track.id
 		)
 		eq(song.tracks[track.twin].part_id, track.part_id, "%s is the same part" % track.id)
 		eq(track.side, entry["side"], "%s is on the engine's side of the stage" % track.id)
-	var drums: Array[String] = ["kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal"]
+	var drums: Array[String] = [
+		"kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "cymbal_b"
+	]
 	var synths: Array[String] = ["bass", "keys", "lead"]
 	var first: Array[String] = drums + synths
 	var others: Array[String] = []
@@ -194,10 +199,15 @@ func test_a_song_has_the_tracks_the_engine_describes() -> void:
 	eq(
 		ids,
 		first + others,
-		"eight drums, then the bass, the keys and the lead; and three more sets"
+		(
+			"nine drums (a second cymbal since iteration 16's package D), then the bass, the keys and"
+			+ " the lead; and three more sets"
+		)
 	)
-	eq(song.drum_tracks(), [0, 1, 2, 3, 4, 5, 6, 7] as Array[int], "the drums come first")
-	eq(song.drum_tracks(1), [11, 12, 13, 14, 15, 16, 17, 18] as Array[int], "in each set")
+	eq(song.drum_tracks(), [0, 1, 2, 3, 4, 5, 6, 7, 8] as Array[int], "the drums come first")
+	eq(song.drum_tracks(1), [12, 13, 14, 15, 16, 17, 18, 19, 20] as Array[int], "in each set")
+	eq(song.track(&"cymbal_b").kind, &"cymbal", "the second cymbal is a cymbal")
+	eq(song.track(&"cymbal_b_2").part_id, &"cymbal_b", "and in another set the second cymbal")
 	eq(Song.strips().size(), 16, "a strip for each part of each set")
 	eq(song.strip_tracks(0), song.drum_tracks(), "the first drum machine's strip")
 	eq(song.strip_tracks(5), [song.track_index(&"bass_2")] as Array[int], "the second bass's")
@@ -233,10 +243,11 @@ func test_a_note_can_be_nudged_and_repeated() -> void:
 	check(not note.same_as(Note.new(3, C, 90, 2, 80, -20, 2)), "and so is another repeat")
 	eq(note.moved_to(9).to_array(), [9, C, 90, 2, 80, -20, 3], "a note can be moved whole")
 
-	# A drum hit has no pitch or length of its own, but it keeps these.
+	# A drum hit has no length of its own, its pitch is its tune (iteration
+	# 16, package D), and it keeps these.
 	var song: Song = Song.new()
 	var stored: Note = song.track(&"snare").put(Note.new(4, 72, 110, 8, 100, 15, 2))
-	eq(stored.to_array(), [4, Note.DRUM_PITCH, 110, 1, 100, 15, 2], "a flam on the snare")
+	eq(stored.to_array(), [4, 72, 110, 1, 100, 15, 2], "a flam on the snare, an octave up")
 
 
 func test_old_song_files_still_load() -> void:
@@ -410,9 +421,10 @@ func test_notes_on_a_track() -> void:
 	var kick: Track = song.track(&"kick")
 	check(kick.is_drum(), "the kick is a drum")
 	kick.put(Note.new(2, 33, 100, 8))
+	eq(kick.note_at(2).pitch, Note.DRUM_PITCH - Note.MAX_TUNE, "tuned two octaves down at most")
 	kick.put(Note.new(2, 72, 64, 1, 50))
 	eq(kick.notes.size(), 1, "a drum step holds one hit")
-	eq(kick.note_at(2).to_array(), [2, Note.DRUM_PITCH, 64, 1, 50], "without pitch or length")
+	eq(kick.note_at(2).to_array(), [2, 72, 64, 1, 50], "its pitch its tune, without length")
 	check(kick.remove(2) and kick.is_empty(), "removed by step alone")
 
 	var wild: Note = Note.new(900, -5, 0, 0, 0)

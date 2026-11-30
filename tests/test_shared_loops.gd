@@ -183,7 +183,7 @@ func test_shared_loops_are_saved_read_back_and_played_at_the_party() -> void:
 	var path: String = _saves + "chorus-shares-the-verse-drums.json"
 	eq(_music.save_song(path), path, "saved")
 	var text: String = FileAccess.get_file_as_string(path)
-	eq(text.count('"%s": "VERSE"' % SectionLoops.KEY), 8, "the chorus's eight drums say so")
+	eq(text.count('"%s": "VERSE"' % SectionLoops.KEY), 9, "the chorus's nine drums say so")
 	check(not text.contains('{"id": "bass", "shares"'), "the bass does not")
 	var loaded: Song = Song.load_file(path)
 	check(loaded != null and loaded.warnings.is_empty(), "read back without a word")

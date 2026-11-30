@@ -162,7 +162,12 @@ func aimed() -> Array[int]:
 func aim_words() -> String:
 	var held: Array[int] = held_blobs()
 	if held.is_empty():
-		return "ALL %d DRUMS" % writer.drums().size()
+		# The blobs' drums: the drum machine's second cymbal (iteration 16,
+		# package D) is none of theirs.
+		var count: int = 0
+		for blob: int in PotWriter.BLOBS:
+			count += writer.tracks_of(blob).size()
+		return "ALL %d DRUMS" % count
 	var said: PackedStringArray = PackedStringArray()
 	for blob: int in held:
 		said.append("%s: %s" % [GrooveBook.BLOB_NAMES[blob], PotBody.BLOB_DRUMS[blob]])

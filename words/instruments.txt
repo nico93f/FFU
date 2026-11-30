@@ -70,14 +70,14 @@ tab:keys: Puts the big screen away, back to the keys. | Click, or Esc.
 
 [drum machine]
 step: A step of the loop for this drum: a hit there, or none. | Click: on, off. Drag: louder.
-voice: Plays this drum, and chooses it for the knobs. | Click, or A to K.
+voice: Plays this drum, and chooses it for the knobs. | Click, or A to L.
 mute: Silences this one drum. | Click, or M for the chosen one.
 solo: Plays this one drum alone. | Click, or N for the chosen one.
 play: Starts the loop, or stops it. | Click, or Space.
 record: Records the drums and knobs you play into the loop as it goes round. | Click, or R.
 clear: Takes away every hit of the chosen drum. | Press twice, or Backspace twice.
 bar: Shows this bar of the loop on the pads. | Click; with LENGTH lit, the length.
-length: Then a BAR button makes the loop that many bars long. | Click, or B; then a BAR.
+length: Then a BAR sets every drum's bars; a pad, one drum's own loop. | Click, or B; then a BAR or a pad.
 follow: The pads follow the bar that plays, or stay on the one shown. | Click, or P.
 ghost: New hits are soft: ghost notes, felt more than heard. | Click, or hold Ctrl.
 accent: New hits are hard: louder, with more snap. | Click, or hold Shift.
@@ -87,6 +87,7 @@ mode:0: The pads show how hard each hit is: drag one to change it. | Click, or h
 mode:1: The pads show how often each hit plays: 100% is every time. | Click, or hold 2.
 mode:2: The pads show each hit's repeats: a flam, a drag, a roll. | Click, or hold 3.
 mode:3: The pads show how early or late each hit is, off the grid. | Click, or hold 4.
+mode:4: The pads show each hit's tune, up or down from the drum's own. | Click, or hold 5.
 knob:0: The chosen drum's sound. | Drag up or down, or the wheel.
 kit: Every drum's sound at once, from a kit that goes together. | Drag up or down, or the wheel.
 page: Turns the drum's knobs to the page before or after. | Click, or comma and full stop.
@@ -332,6 +333,9 @@ noise_low: Takes the low end off the noise.
 noise_high: Takes the top off the noise.
 high_cut: Takes the very top off the drum.
 metal: How metallic it rings, like real cymbal metal.
+jingle: How much of the noise is jingles: a tambourine, sleigh bells.
+jingle_hz: How high the jingles ring.
+shake: How long the jingles go on clashing after the hit: a shake.
 
 [kick]
 pitch: How low or high the kick is.

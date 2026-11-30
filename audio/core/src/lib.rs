@@ -60,8 +60,8 @@ pub use arrangement::{
 };
 pub use clock::CLOCKS;
 pub use controls::{
-    Controls, LIVE_QUEUE, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, NOTES_PER_STEP, Note, SONG_LENGTH,
-    STEPS_PER_BAR, STEPS_PER_BEAT, Snapshot, track_param_index,
+    Controls, DRUM_PITCH, LIVE_QUEUE, MAX_NUDGE, MAX_REPEAT, MAX_STEPS, MAX_TUNE, NOTES_PER_STEP,
+    Note, SONG_LENGTH, STEPS_PER_BAR, STEPS_PER_BEAT, Snapshot, drum_tune, track_param_index,
 };
 pub use deck::{DECK_AT_REST, DECK_VALUE_COUNT, DECK_VALUES};
 pub use engine::Engine;

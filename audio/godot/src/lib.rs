@@ -838,7 +838,11 @@ impl GrooveboxStream {
     /// What the engine was doing during the last block it mixed: `playing`,
     /// `step` (place in the song, -1 while stopped), `bar` (counted from
     /// 0), `count` (the same step counted from the sequencer's start, never
-    /// going back; -1 while stopped), `following` (whether it plays to
+    /// going back; -1 while stopped), `free` (how many steps it is from the
+    /// song's top, in a song of sections from its section's: a loop that is
+    /// not a whole number of bars runs free from there, iteration 16's
+    /// package D, and is at this modulo its length; -1 while stopped),
+    /// `following` (whether it plays to
     /// another stream's clock right now), `beat_phase` (0 to 1, unswung),
     /// for a song of sections `entry` and `section` (where the step is in
     /// its arrangement), `section_step` (how far into the entry) and `place`
@@ -903,6 +907,7 @@ impl GrooveboxStream {
             "step" => step,
             "bar" => state.bar as i64,
             "count" => state.count.map_or(-1, |count| count as i64),
+            "free" => state.free.map_or(-1, |free| free as i64),
             "following" => state.following,
             "entry" => state.entry.map_or(-1, |entry| entry as i64),
             "section" => state.section.map_or(-1, |section| section as i64),
