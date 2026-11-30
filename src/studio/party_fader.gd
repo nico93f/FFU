@@ -195,6 +195,12 @@ func says() -> String:
 	return words_for(level)
 
 
+## For the line under the hint: its cap and its slot both say how much of
+## the party comes in.
+func _names(_on: GearPart) -> String:
+	return "THE PARTY IN HERE  %s" % says()
+
+
 ## The words for a place of the cap: SHUT, -12 dB, OPEN.
 static func words_for(at: float) -> String:
 	if at * at < StudioSound.SILENT:

@@ -66,7 +66,9 @@ extends Node
 ##   master's own lighting too, while they run, and drawing a synthesizer's
 ##   piano roll while one is open: `roll_us`; its SOUNDS and SHAPE pages:
 ##   `sounds_us`, `shape_us`, and how often each was drawn, iteration 15's
-##   package D). Run it without `--realtime`.
+##   package D; the hands at the instruments, `hands_us` and
+##   `hands_processed`, and the pointer's outline, `pointer_us`, iteration
+##   17's package A). Run it without `--realtime`.
 ## - `chords-time=FRAME`: at that frame, change the progression a hundred
 ##   times, write the Lug's groove and the Chord Bar's rhythm a hundred times
 ##   each and ask the Lug's plug how SYNTH 1 stands after an edit, and write
@@ -108,6 +110,8 @@ var _cues: Array[Array] = []
 var _measure_from: int = -1
 var _measure_frames: int = 0
 var _measured: Dictionary[String, float] = {}
+## Every pair of hands at an instrument in the game, found once.
+var _hands: Array[GearHands] = []
 var _last_usec: int = 0
 ## An open piano roll's drawing, all told, and its drawings, when last
 ## measured (-1: not yet).
@@ -470,6 +474,30 @@ func _time_rewrites() -> void:
 		file.store_string(said % [each, groove_ms, rhythm_ms, state_ms, frame_ms, lighting])
 
 
+## The hands at the instruments (iteration 17, package A: off unless the god
+## mode panel's "The hands at instruments" is on): what the pair being drawn
+## took a frame (`hands_us`), and how many pairs in the game were processed
+## at all (`hands_processed`), drawn or not.
+func _measure_hands() -> void:
+	if _hands.is_empty():
+		for node: Node in _main.find_children("*", "GearHands", true, false):
+			_hands.append(node as GearHands)
+	var spent: float = 0.0
+	var processed: int = 0
+	for pair: GearHands in _hands:
+		if pair.is_processing() and pair.can_process():
+			processed += 1
+			if pair.is_visible_in_tree():
+				spent += pair.cost_usec
+	_measured["hands_us"] = _measured.get("hands_us", 0.0) + spent
+	_measured["hands_processed"] = _measured.get("hands_processed", 0.0) + processed
+	# And what stands in for them: the outline round the part under the
+	# pointer, and the stand-in arrow of a screenshot run.
+	var pointer: GearPointer = _main.get("pointer")
+	if pointer != null:
+		_measured["pointer_us"] = _measured.get("pointer_us", 0.0) + pointer.spent_usec
+
+
 ## What the synthesizers' SOUNDS and SHAPE pages (and the row over every
 ## page) have taken to draw, all told, and how often (iteration 15, package
 ## D).
@@ -534,6 +562,7 @@ func _measure() -> void:
 		_kept["long %s" % cable.called.to_lower()] = cable.rope.natural
 		_kept["most %s" % cable.called.to_lower()] = cable.rope.most
 	_measured["cables_awake"] = _measured.get("cables_awake", 0.0) + awake
+	_measure_hands()
 	if _cables_from >= 0:
 		_measured["cables_us"] = _measured.get("cables_us", 0.0) + cables - _cables_from
 	_cables_from = cables

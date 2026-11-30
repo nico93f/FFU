@@ -68,10 +68,9 @@ func test_a_slapped_button_plays_its_chord_voiced_well() -> void:
 	eq(_bar.screen.notes().split(" ").size(), 5, "and lights its five notes")
 	var pad: ChordBarPad = _bar.body.pads[1]
 	check(pad.depth() > 0.5, "the button squashes under the slap")
-	var whole: bool = (
-		_bar.hands.digits(GearHands.LEFT_HAND) == 5 or _bar.hands.digits(GearHands.RIGHT_HAND) == 5
-	)
-	check(whole, "slapped with a whole hand, fingers spread")
+	# Pressed by the pointer alone (iteration 17, package A).
+	check(not _bar.held_parts().is_empty(), "it is down under the pointer")
+	check(_no_hands(_bar), "with no hand on it")
 	check(pad.glow() > _bar.body.pads[0].glow(), "it glows")
 	_release("chord:1")
 	await _frames(2)
@@ -101,8 +100,7 @@ func test_colour_and_rhythm_write_into_its_synthesizer() -> void:
 	_click("colour:0")
 	eq(_pitches_at(2).size(), 3, "PLAIN: three notes")
 	await _frames(2)
-	var limb: int = _bar.hands.limb_of(_bar.body.lever.grip_part)
-	check(limb >= 0 or _bar.hands.out() > 0, "a finger rides the lever")
+	check(_no_hands(_bar), "no finger rides the lever: the pointer moved it")
 	_key(KEY_X)
 	eq(_steps(), [0, 4, 8, 12], "X: PULSE, every beat")
 	_key(KEY_W)

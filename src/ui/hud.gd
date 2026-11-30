@@ -1,7 +1,9 @@
 class_name Hud
 extends CanvasLayer
 ## Everything drawn over the 3D view: the one-line prompt telling the player
-## what the keys do, the box in the corner saying where the party's song is
+## what the keys do, at a piece of gear a second line naming what the
+## pointer is on and its value ("CUTOFF  5.00 kHz", `set_pointed`: iteration
+## 17's package A), the box in the corner saying where the party's song is
 ## (`status`), and the flat groovebox's faceplate, shown while seated at the
 ## booth. F1 (`Controls.HIDE_UI`) hides all of it and shows it again.
 
@@ -12,11 +14,25 @@ const LAYER: int = 10
 const FONT_SIZE: int = 18
 ## How often the frame rate is written, in seconds.
 const FPS_EVERY: float = 0.25
+## The line naming what the pointer is on: a little bigger than the hint, in
+## the colour of the instruments' outlines (`GearPointer`), edged in it; this
+## far over the foot of the picture, or at the booth this far under the hint.
+const POINTED_SIZE: int = 21
+const POINTED_COLOR: Color = Color(1.0, 0.93, 0.72)
+const POINTED_GAP: float = 6.0
+const FOOT: float = 14.0
+const TOP: float = 16.0
+## How far over the line the pointer may come before the line goes up under
+## the hint, out of its way.
+const KEEP_CLEAR: float = 40.0
 
 var panel: GrooveboxPanel
 var status: SongStatus
 
 var _prompt: Label
+var _pointed: Label
+## Whether the line is up under the hint, out of the pointer's way.
+var _pointed_up: bool = false
 ## Frames a second, in the bottom right corner, written a few times a second.
 var _fps: Label
 var _fps_wait: float = 0.0
@@ -55,7 +71,7 @@ func _init() -> void:
 	_prompt.add_theme_stylebox_override("normal", plate)
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prompt.position.y = 16.0
+	_prompt.position.y = TOP
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt)
 	set_prompt("")
@@ -80,16 +96,87 @@ func _init() -> void:
 	panel.visible = false
 	add_child(panel)
 
+	# Over the booth's faceplate, whose top it may lie on.
+	_pointed = Label.new()
+	_pointed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pointed.add_theme_font_size_override("font_size", POINTED_SIZE)
+	_pointed.add_theme_color_override("font_color", POINTED_COLOR)
+	var edged: StyleBoxFlat = plate.duplicate()
+	edged.border_color = Color(POINTED_COLOR, 0.55)
+	edged.set_border_width_all(2)
+	_pointed.add_theme_stylebox_override("normal", edged)
+	_pointed.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_pointed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_pointed)
+	set_pointed("")
+
 
 ## Show a one-line hint at the top of the screen. Empty hides it.
 func set_prompt(text: String) -> void:
+	if text == _prompt.text and _prompt.visible != text.is_empty():
+		return
 	_prompt.text = text
 	_prompt.visible = not text.is_empty()
+	if _pointed != null:
+		_place_pointed()
 
 
 ## The hint that is showing.
 func prompt() -> String:
 	return _prompt.text
+
+
+## Show what the pointer is on and its value, at the foot of the picture,
+## or under the hint while the pointer (`clear_of`, in the picture's pixels)
+## is down where it would cover it. Empty hides it.
+func set_pointed(text: String, clear_of: Vector2 = Vector2.INF) -> void:
+	var up: bool = _covers(clear_of)
+	if text == _pointed.text and _pointed.visible != text.is_empty() and up == _pointed_up:
+		return
+	_pointed.text = text
+	_pointed.visible = not text.is_empty()
+	_pointed_up = up
+	_place_pointed()
+
+
+## What the line naming what the pointer is on says.
+func pointed() -> String:
+	return _pointed.text if _pointed.visible else ""
+
+
+## Along the foot of the picture, in the middle: an instrument's screen and
+## its words are at the top of the view, its near edge at the foot. Under the
+## hint at the booth, whose faceplate fills the foot, and while the pointer
+## is down at the foot, where it would hide what the pointer is on. (Its size
+## asked of the label at once, not after the next layout: it changes as the
+## value does.)
+func _place_pointed() -> void:
+	var needs: Vector2 = _pointed.get_combined_minimum_size()
+	_pointed.offset_left = -needs.x / 2.0
+	_pointed.offset_right = needs.x / 2.0
+	if _pointed_up or (panel != null and panel.visible):
+		var below: float = TOP
+		if _prompt.visible:
+			below += _prompt.get_combined_minimum_size().y + POINTED_GAP
+		_pointed.anchor_top = 0.0
+		_pointed.anchor_bottom = 0.0
+		_pointed.offset_top = below
+		_pointed.offset_bottom = below + needs.y
+		return
+	_pointed.anchor_top = 1.0
+	_pointed.anchor_bottom = 1.0
+	_pointed.offset_top = -FOOT - needs.y
+	_pointed.offset_bottom = -FOOT
+
+
+## Whether a point of the picture is down at its foot, where the line would
+## be (as wide as the picture: the line's width changes as it speaks).
+func _covers(point: Vector2) -> bool:
+	if point == Vector2.INF:
+		return false
+	var height: float = _pointed.get_viewport_rect().size.y
+	var tall: float = _pointed.get_combined_minimum_size().y
+	return point.y > height - FOOT - tall - KEEP_CLEAR
 
 
 ## In the god mode panel (`GodBook`): what F1 does. Switched on from the

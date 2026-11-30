@@ -85,6 +85,11 @@ func how() -> String:
 	return "PRESS %s AGAIN" % title
 
 
+## For the line under the hint: what it is, and that it takes two presses.
+func says() -> String:
+	return "%s  press twice" % title
+
+
 ## What an instrument's screen shows while the button is armed, over whatever
 ## else is in `rect`: the question (`ask`, which the instrument words), what
 ## to do, and a bar that runs out with the time.

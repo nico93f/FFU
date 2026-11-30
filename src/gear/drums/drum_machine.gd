@@ -335,6 +335,17 @@ func _release(released: GearPart) -> void:
 		music.set_fill(false)
 
 
+## For the line under the hint: what its screen says of the part under the
+## pointer, its two lines as one (`DrumScreen.focus_lines`: a hit's place and
+## values, a knob's name and value); the red button, MUTE, SOLO and WRITE as
+## every instrument says them.
+func _names(on: GearPart) -> String:
+	if on in [wipe, write_button] or (mix != null and on in [mix.mute, mix.solo]):
+		return super(on)
+	var said: String = "  ".join(screen.focus_lines()).strip_edges()
+	return said if not said.is_empty() else super(on)
+
+
 ## Along a row, the pointer slides from step pad to step pad.
 func _slides(from: GearPart, onto: GearPart) -> bool:
 	return _is_step(from) and _is_step(onto) and step_hand.slides(from, onto)

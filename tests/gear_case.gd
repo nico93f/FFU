@@ -118,6 +118,34 @@ func _in_picture(point: Vector3) -> bool:
 	return absf(seen.y) < reach * 0.96 and absf(seen.x) < reach * width / height * 0.98
 
 
+## Whether the pointer's outline is on a part now (`GearPointer.lit`,
+## iteration 17's package A): it is worked out once a frame, so a test waits
+## for it (`_until(_outlined.bind(part))`).
+func _outlined(part: GearPart) -> bool:
+	return _main.pointer.lit == part
+
+
+## What the line naming the part under the pointer says now (`Hud.pointed`),
+## written once a frame.
+func _pointed_line() -> String:
+	return _main.hud.pointed()
+
+
+## Whether that line says something with `words` in it.
+func _pointed_says(words: String) -> bool:
+	return _pointed_line().contains(words)
+
+
+## That no hand, arm or finger is at the instrument: its hands neither drawn
+## nor moved (`GearHands.shown` off, iteration 17's package A).
+func _no_hands(gear: Instrument) -> bool:
+	for node: Node in gear.find_children("*", "GearHands", true, false):
+		var pair: GearHands = node
+		if pair.visible or pair.is_processing():
+			return false
+	return true
+
+
 func _until(condition: Callable) -> bool:
 	var deadline: int = Time.get_ticks_msec() + int(TIMEOUT_SECONDS * 1000.0)
 	while Time.get_ticks_msec() < deadline:

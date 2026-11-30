@@ -74,11 +74,14 @@ func test_dragging_the_handle_round_turns_it() -> void:
 		turned_for += delta
 	check(_crank.turning, "dragged round, it turns")
 	check(absf(_crank.speed) > Crank.TURNING, "fast enough to play")
-	check(_crank.hands.limb_of(_crank.body.handle) == GearHands.RIGHT_HAND, "the right hand has it")
-	var before: Vector3 = _crank.hands.fingertip(GearHands.RIGHT_HAND)
+	# No hand on it (iteration 17, package A): the pointer holds it, lit.
+	check(_no_hands(_crank), "no hand reaches for it")
+	check(_crank.body.handle.held, "the handle shows it is held")
+	check(await _until(_outlined.bind(_crank.body.handle)), "the pointer's outline is on it")
+	var before: PackedVector2Array = _main.pointer.outline
 	var round: Callable = func() -> bool:
 		_drag_handle(_crank.angle + 0.3)
-		return _crank.hands.fingertip(GearHands.RIGHT_HAND).distance_to(before) > 0.05
+		return _main.pointer.outline != before
 	check(await _until(round), "and goes round with the handle")
 	check(await _until(func() -> bool: return not _crank.turning), "held still, it stops")
 	_release("crank")

@@ -40,7 +40,9 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 		return _main.rig.camera.global_position.distance_to(close) < 0.02
 	check(await _until(arrived), "the camera moves in over the machine")
 	check(_main.rig.camera.global_transform.basis.z.y > 0.5, "looking down on it")
-	check(_drums.hands.visible and not _main.player.body.visible, "with the player's hands on it")
+	check(
+		_no_hands(_drums) and not _main.player.body.visible, "the pointer alone: no body, no hands"
+	)
 	for id: String in ["step:0:0", "step:7:15", "voice:7", "mute:0", "solo:7", "fill", "kit"]:
 		check(_in_picture(_drums.part(id).touch_point()), "%s is in the picture" % id)
 		check(_drums.part_at(_drums.point_of(id)) == _drums.part(id), "the pointer finds %s" % id)
@@ -385,11 +387,11 @@ func test_playing_live_rolling_recording_and_the_fill() -> void:
 	_key(KEY_S, true)
 	check(await _heard(&"snare"), "S plays the second voice, the snare")
 	check(_drums.is_playing_voice(_v(&"snare")), "which shows as held")
-	var on_it: Callable = func() -> bool:
-		var at: Vector3 = _drums.body.lives[_v(&"snare")].touch_point()
-		var left: float = _drums.hands.fingertip(0).distance_to(at)
-		return minf(left, _drums.hands.fingertip(1).distance_to(at)) < 0.03
-	check(await _until(on_it), "and a hand goes to its pad")
+	# Its pad shows it is down, and no hand goes to it (iteration 17, package
+	# A).
+	check(_drums.body.lives[_v(&"snare")].held, "its pad is down")
+	await _frames(2)
+	check(_no_hands(_drums), "with no hand on it")
 	_key(KEY_S, false)
 	check(Music.song.track(&"snare").is_empty(), "nothing is written while record is off")
 
