@@ -26,7 +26,14 @@ extends Node
 ##   sofa's end), `beside` (from where the Chord Bar's player will stand),
 ##   `lug` (the Lug from beside its player), `lug_back` (the Lug from the
 ##   sofa's side), `door` (the door's wall from the middle of the room: the
-##   fader by the door, iteration 15's package S).
+##   fader by the door, iteration 15's package S); and the cables' (package
+##   E: `src/studio/CLAUDE.md`). `chords-view=FRAME:NAME` cuts to one at that
+##   frame (the hints left up), `chords-view=FRAME:player` back.
+## - `chords-place=X,Z,DEGREES`: the player stands there in the studio at
+##   the start, facing that way (0 the glass, 180 the back): for carrying a
+##   cable's plug (iteration 15, package E: `--input 30:grab`).
+##   `chords-place=FRAME:X,Z,DEGREES` (as often as wanted): there at that
+##   frame, leaving whatever they were at.
 ## - `chords-places`: the places of iteration 6's gear marked on the floor,
 ##   each with its name, its floor and where its player stands.
 ## - `chords-strips=N`: N more parts lying at the places in the back row, as
@@ -78,6 +85,17 @@ const VIEWS: Dictionary[String, Array] = {
 	"lug": [Vector3(-2.75, 1.45, 23.3), Vector3(-4.5, 0.75, 21.9)],
 	"lug_back": [Vector3(-1.9, 1.5, 19.5), Vector3(-4.5, 0.8, 21.8)],
 	"door": [Vector3(-0.5, 1.75, 17.2), Vector3(0.7, 1.25, 13.4)],
+	# Iteration 15, package E: the cables across the room from its left wall,
+	# from the right, from the back over the sofa; SYNTH 1's jack close; the
+	# Lug's sign and socket from behind; the drum machine's jack.
+	"cables": [Vector3(-5.5, 2.3, 18.4), Vector3(0.6, 0.3, 18.2)],
+	"cables_right": [Vector3(5.5, 2.3, 18.4), Vector3(-0.6, 0.3, 18.2)],
+	"cables_back": [Vector3(0.0, 3.1, 23.2), Vector3(0.0, 0.2, 16.0)],
+	"jack": [Vector3(-3.75, 1.3, 16.55), Vector3(-4.3, 0.85, 15.45)],
+	"lug_out": [Vector3(-3.8, 1.65, 20.4), Vector3(-4.25, 1.05, 21.45)],
+	"drums_jack": [Vector3(4.1, 1.35, 18.9), Vector3(3.85, 0.85, 17.95)],
+	"lug_cable": [Vector3(-2.7, 2.2, 23.5), Vector3(-4.2, 0.4, 17.4)],
+	"synth4_jack": [Vector3(4.25, 1.85, 17.05), Vector3(2.3, 0.85, 15.6)],
 }
 
 var _main: Node3D
@@ -97,6 +115,12 @@ var _roll_over: int = 0
 var _pages_from: Dictionary[String, float] = {}
 ## The studio's Lug, while it is taken out of it (`chords-lug=none`).
 var _no_lug: Lug = null
+## The cables' scripts' time, all told, when last measured (-1: not yet).
+var _cables_from: int = -1
+## The camera a cut goes to (`chords-view=FRAME:NAME`), once made.
+var _cut: Camera3D = null
+## What is measured as it stands, not a frame's average.
+var _kept: Dictionary[String, float] = {}
 
 
 func _ready() -> void:
@@ -120,7 +144,11 @@ func _ready() -> void:
 				if with_laptop:
 					_cues.append([value.to_int(), "laptop", ""])
 			"chords-view":
-				view = value
+				if value.contains(":"):
+					var cut: PackedStringArray = value.split(":", true, 1)
+					_cues.append([cut[0].to_int(), "view", cut[1]])
+				else:
+					view = value
 			"chords-strips":
 				strips = value.to_int()
 			"chords-lug":
@@ -131,8 +159,20 @@ func _ready() -> void:
 				gone.process_mode = Node.PROCESS_MODE_DISABLED
 				for screen: Node in gone.find_children("*", "SubViewport", true, false):
 					(screen as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+				# The cables' jacks and signs stand on the instruments: gone too.
+				if gone is StudioCables:
+					for jack: CableJack in (gone as StudioCables).jacks:
+						jack.visible = false
+					for cable: GearCable in (gone as StudioCables).cables:
+						cable.out.visible = false
 			"chords-crank":
 				_crank_cue(value)
+			"chords-place":
+				if value.contains(":"):
+					var cue: PackedStringArray = value.split(":", true, 1)
+					_cues.append([cue[0].to_int(), "place", cue[1]])
+				else:
+					_place(value.split(","))
 	if with_bench:
 		_bench = BENCH.new(music)
 		_bench.position = Studio.LAPTOP_AT
@@ -206,6 +246,36 @@ func _ready() -> void:
 		push_error("chords-view: no view called %s" % view)
 
 
+## A cut to one of the views, its camera of its own (the hints left up), or
+## back to the camera that follows the player (`player`).
+func _cut_to(name: String) -> void:
+	var rig: CameraRig = _main.get("rig")
+	if name == "player" or not VIEWS.has(name):
+		rig.camera.make_current()
+		_studio.camera = rig.camera
+		return
+	if _cut == null:
+		_cut = Camera3D.new()
+		_cut.fov = 52.0
+		add_child(_cut)
+	_cut.look_at_from_position(VIEWS[name][0], VIEWS[name][1], Vector3.UP)
+	_cut.make_current()
+	_studio.camera = _cut
+
+
+## The player stands there in the studio (X, Z in the studio's own space),
+## facing that way (degrees: 0 faces the glass, 180 the back of the room).
+func _place(cue: PackedStringArray) -> void:
+	if cue.size() < 3:
+		push_error("chords-place wants X,Z,DEGREES")
+		return
+	var player: Player = _main.get("player")
+	var rig: CameraRig = _main.get("rig")
+	player.global_position = _studio.transform * Vector3(cue[0].to_float(), 0.0, cue[1].to_float())
+	rig.yaw = deg_to_rad(cue[2].to_float()) + _studio.rotation.y
+	player.body.rotation.y = rig.yaw
+
+
 ## The studio's Crank for measuring: taken out of the picture, or turned.
 func _crank_cue(how: String) -> void:
 	var crank: Crank = _studio.crank
@@ -236,6 +306,13 @@ func _process(_delta: float) -> void:
 			"go":
 				_main.call("focus", _studio.get(cue[2]))
 				(_main.get("rig") as CameraRig).snap()
+			"place":
+				if _main.get("focused") != null:
+					_main.call("leave")
+				_place((cue[2] as String).split(","))
+				(_main.get("player") as Player).view_yaw = (_main.get("rig") as CameraRig).yaw
+			"view":
+				_cut_to(cue[2])
 			"time":
 				_time_rewrites()
 	if _measure_from > 0:
@@ -442,6 +519,22 @@ func _measure() -> void:
 	var fader: PartyFader = _studio.fader
 	if fader.visible and fader.can_process():
 		_measured["fader_us"] = _measured.get("fader_us", 0.0) + fader.cost_usec
+	# The cables (iteration 15, package E): their own scripts, all four, the
+	# rope worked out and handed to the shader.
+	var cables: int = 0
+	var awake: int = 0
+	for cable: GearCable in _studio.cables.cables:
+		cables += cable.spent_usec
+		awake += 0 if cable.rope.asleep else 1
+		var mine: String = "awake %s" % cable.called.to_lower()
+		_measured[mine] = _measured.get(mine, 0.0) + (0.0 if cable.rope.asleep else 1.0)
+		# How long it is unstretched, and the most it stretches (metres).
+		_kept["long %s" % cable.called.to_lower()] = cable.rope.natural
+		_kept["most %s" % cable.called.to_lower()] = cable.rope.most
+	_measured["cables_awake"] = _measured.get("cables_awake", 0.0) + awake
+	if _cables_from >= 0:
+		_measured["cables_us"] = _measured.get("cables_us", 0.0) + cables - _cables_from
+	_cables_from = cables
 	# A synthesizer's piano roll, open (iteration 15, package C): what drawing
 	# its picture took a frame, on average, and how often it was drawn.
 	for synth: SynthKeyboard in _studio.synths:
@@ -473,6 +566,8 @@ func _measure() -> void:
 		if name != "nodes":
 			value /= _measure_frames + 1
 		lines.append("%s %.3f" % [name, value])
+	for name: String in _kept:
+		lines.append("%s %.3f" % [name, _kept[name]])
 	var file: FileAccess = FileAccess.open(OUT, FileAccess.WRITE)
 	if file != null:
 		file.store_string("\n".join(lines) + "\n")

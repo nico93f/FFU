@@ -92,6 +92,8 @@ func status() -> String:
 	if _bar.recording:
 		return "REC: STRIKE CHORDS IN ORDER. NEXT: BAR %d" % (_bar.next_bar() + 1)
 	match _bar.plug.state():
+		GearPlug.LOOSE:
+			return "NOT PLUGGED IN: ITS CABLE GOES INTO A SYNTH"
 		GearPlug.OLD_CHORDS:
 			return "OLD CHORDS: PRESS A RHYTHM TO WRITE THE NEW"
 		GearPlug.CHANGED:

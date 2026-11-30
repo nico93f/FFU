@@ -61,7 +61,9 @@ func _draw() -> void:
 		return
 	_draw_line(music)
 	var said: String = status()
-	if music.song.tracks[_lug.track].is_empty():
+	if _lug.plug.loose:
+		Gear.text(self, LINE_BOX, said, MEDIUM, GearProgression.BY_HAND)
+	elif music.song.tracks[_lug.track].is_empty():
 		Gear.text(self, LINE_BOX, "PRESS A GROOVE", MEDIUM, DIM)
 	elif not said.is_empty():
 		Gear.text(
@@ -86,9 +88,12 @@ func groove_text() -> String:
 
 ## What it says under the bass line about the synthesizer it writes into:
 ## that what it wrote is there over chords that have changed since, or that
-## the notes were changed there; or nothing.
+## the notes were changed there; or nothing. With its cable out (iteration
+## 15, package E), that it is plugged into nothing, over the line.
 func status() -> String:
 	match _lug.plug.state():
+		GearPlug.LOOSE:
+			return "NOT PLUGGED IN"
 		GearPlug.OLD_CHORDS:
 			return "OLD CHORDS: PRESS A GROOVE"
 		GearPlug.CHANGED:
