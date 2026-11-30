@@ -46,6 +46,6 @@ Found later the same day (iteration 14's ARRANGE tests and the far crowd):
 - In the studio the party is not heard until the fader by the door is opened (and its engine rests meanwhile), and what reaches the ears is read off the `Master` bus a mix block after a change (a muted bus's own meter reads it before the mute): `src/studio/CLAUDE.md`.
 - A test of another place sets `main.level`, and the playground's measures are `Playground`: `src/CLAUDE.md`.
 - Raw engine state in a test comes from a `GrooveboxStream` of its own (`get_state()` has one owner, `Music`): `src/music/CLAUDE.md`.
-- Whether a part is in the picture (`_in_picture` in `gear_case.gd`): `src/gear/CLAUDE.md`.
+- Whether a part is in the picture (`_in_picture` in `gear_case.gd`), and where the camera sits at an instrument whose close view is its face (`_close_place`, iteration 17's package C): `src/gear/CLAUDE.md`.
 - A test that follows a guided recipe waits for a step's mark or the sidekick's line, never frames, and waits a frame before it loads the party's song: `src/guide/CLAUDE.md`.
 - What the sandbox's keys do is said by the god mode panel's entries, not the hint line (`main.god.says(&"gravity")`); an entry is pressed from a test with `main.god.press(id)` and `set_value(id, value)`, or with real events at `main.god.panel.capture_point("god/" + id)` (`tests/test_god_mode.gd`): `src/god/CLAUDE.md`.

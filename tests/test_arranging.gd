@@ -62,7 +62,7 @@ func test_the_page_leans_in_to_the_screen_and_back() -> void:
 	check(_laptop.page == StudioLaptop.ARRANGE_PAGE, "and A flips it, on either page")
 	_key(KEY_A)
 	check(_laptop.page == StudioLaptop.CHORDS_PAGE, "back")
-	var back: Vector3 = _laptop.global_transform * _laptop.close_view.from
+	var back: Vector3 = _close_place(_laptop)
 	var over: Callable = func() -> bool:
 		return _main.rig.camera.global_position.distance_to(back) < 0.05
 	check(await _until(over), "the camera back over the keys")

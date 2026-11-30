@@ -192,6 +192,18 @@ func _init(plays: SongPlayer = null) -> void:
 	screen = StudioLaptopScreen.new(self)
 	body = StudioLaptopBody.new(self, screen)
 	add_child(body)
+	# The chords page square on to its keys, leaning towards the screen that
+	# stands 61 degrees up from them (iteration 17, package C: `GearFace`).
+	face = GearFace.new(self, body.deck, [body])
+	face.lean = 0.42
+	face.section("THE SCREEN", [GearFace.SCREEN], body.lid)
+	face.section("THE CHORDS", ["chord:", "bar:"])
+	face.section("NAMED PROGRESSIONS", ["preset:", LAND_ID])
+	face.section(
+		"KEY, BARS, TEMPO", ["root:", SCALE_ID, "bars:", "tempo:", PAD_ID, PLAY_ID, "wipe"]
+	)
+	_chords_view = face.view
+	close_view = _chords_view
 	_keys_hands = GearHands.new(Vector3(-0.34, top, near - 0.02), Vector3(0.34, top, near - 0.02))
 	var beside: Vector3 = StudioLaptopBody.screen_middle() + Vector3(SCREEN_HANDS.x, 0.0, 0.0)
 	beside.y = top + SCREEN_HANDS.y

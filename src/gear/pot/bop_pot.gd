@@ -90,6 +90,14 @@ func _init(plays: SongPlayer = null) -> void:
 	room_view = View.new(Vector3(0.0, 1.75, 1.0), Vector3(0.0, 1.3, -2.5), 70.0, 0.0)
 	body = PotBody.new(self)
 	add_child(body)
+	# Square on to it, from over it, its rim in the picture (iteration 17,
+	# package C: `GearFace`).
+	face = GearFace.new(self, body, [body])
+	var rim: float = PotBody.RIM_RADIUS + PotBody.RIM_TUBE
+	face.boxes.append(AABB(Vector3(-rim, PotBody.RIM_Y, -rim), Vector3(rim * 2.0, 0.02, rim * 2.0)))
+	# And its lamps and TAKE BACK, standing on a ledge at the far rim.
+	face.drawn.append(body.lamps)
+	close_view = face.view
 	lights = PotLights.new(self, body)
 	add_child(lights)
 	var rest: float = PotBody.RIM_Y + 0.05

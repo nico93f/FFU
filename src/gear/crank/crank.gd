@@ -230,6 +230,11 @@ func _init(plays: SongPlayer = null) -> void:
 	roll = CrankRoll.new(self)
 	roll.position = CrankBody.ROLL_AT
 	add_child(roll)
+	# Square on to its top, from over it, the roll standing at its back in the
+	# picture too (iteration 17, package C: `GearFace`).
+	face = GearFace.new(self, body, [body, roll])
+	face.drawn.append(roll)
+	close_view = face.view
 	var gate_dial: NumberDial = NumberDial.new(
 		"GATE", 0, 100, func() -> int: return roundi(arp.gate * 100.0), _set_gate
 	)

@@ -42,7 +42,7 @@ func test_walking_up_focusing_and_leaving_while_the_song_plays() -> void:
 	check(_main.player.seated, "the player stays put")
 	check(not _main.hud.panel.visible, "the flat groovebox stays away")
 	eq(_main.rig.mode, CameraRig.Mode.SEATED, "the camera leaves the player")
-	var close: Vector3 = _keyboard.global_transform * _keyboard.close_view.from
+	var close: Vector3 = _close_place(_keyboard)
 	var arrived: Callable = func() -> bool:
 		return _main.rig.camera.global_position.distance_to(close) < 0.02
 	check(await _until(arrived), "and moves in over the instrument")

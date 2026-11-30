@@ -67,6 +67,12 @@ var pitch: float = FOLLOW_PITCH
 var _seat_view: Transform3D
 var _seat_yaw: float = 0.0
 var _seat_pitch: float = 0.0
+## For a seated view that fits something in the picture (an instrument's
+## face, iteration 17's package C): the function of the picture's shape that
+## gives it, asked again whenever the shape changes, and the shape it was
+## last asked for.
+var _framing: Callable = Callable()
+var _framed_for: float = 0.0
 var _snap: bool = true
 ## The lens the current view asks for, and how steady it is to be held.
 var _wanted_fov: float = BASE_FOV
@@ -117,6 +123,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if target == null:
 		return
+	if mode == Mode.SEATED and _framing.is_valid() and absf(aspect() - _framed_for) > 0.001:
+		_framed_for = aspect()
+		_seat_view = _framing.call(_framed_for)
 	_follow_pivot(delta)
 	var goal: Transform3D = _seated_goal() if mode == Mode.SEATED else _follow_goal(delta)
 	# Gliding to a new view is slow; once there, following holds it tight.
@@ -183,19 +192,32 @@ func _follow_pivot(delta: float) -> void:
 ## Sit the camera at `view`, a transform that looks where it should: out over
 ## the booth, down on an instrument. `steady`, 0 to 1, holds back the lens
 ## breathing and the room's full-screen effects, for a view in which things
-## are read and clicked.
-func enter_seated(view: Transform3D, fov: float = BASE_FOV, steady: float = 0.0) -> void:
+## are read and clicked. `framing`, if given, is the function of the
+## picture's shape (`aspect`) that `view` came from: it is asked again when
+## the picture changes shape (an instrument's face, square on and filling it).
+func enter_seated(
+	view: Transform3D, fov: float = BASE_FOV, steady: float = 0.0, framing: Callable = Callable()
+) -> void:
 	mode = Mode.SEATED
 	_seat_view = view
 	_seat_yaw = 0.0
 	_seat_pitch = 0.0
 	_wanted_fov = fov
 	_wanted_steady = steady
+	_framing = framing
+	_framed_for = aspect()
+
+
+## The picture's shape: its width over its height.
+func aspect() -> float:
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	return size.x / maxf(size.y, 1.0)
 
 
 ## Go back to orbiting the player, starting behind the direction `facing_yaw`.
 func enter_follow(facing_yaw: float) -> void:
 	mode = Mode.FOLLOW
+	_framing = Callable()
 	yaw = facing_yaw
 	pitch = FOLLOW_PITCH
 	_wanted_fov = BASE_FOV

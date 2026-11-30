@@ -20,6 +20,11 @@ extends CanvasLayer
 ## stand-in arrow is drawn where the last mouse event was (`DevCapture`): the
 ## pictures show what the player would see.
 ##
+## With the pointer on an instrument's face where there is no part, the
+## section of the face under it (`GearFace`, iteration 17's package C) is
+## framed in a thinner line of the same light, its name in a tab at its top
+## left corner: a click there moves in on it.
+##
 ## The outline follows the HUD (F1 hides it with the hints); the stand-in
 ## does not, as F1 does not hide the system's pointer.
 ##
@@ -57,6 +62,11 @@ const ARROW: Array[Vector2] = [
 	Vector2(12.4, 12.2),
 ]
 const ARROW_SCALE: float = 1.25
+## A section's frame: how strong and how thick its line is, and its name's
+## size, in pixels of a picture 720 high.
+const SECTION_LINE: float = 1.4
+const SECTION_ALPHA: float = 0.7
+const SECTION_LETTERS: int = 15
 
 ## What the player is focused on (`Main` says, every frame), or null.
 var at: Focusable = null
@@ -71,9 +81,15 @@ var spent_usec: float = 0.0
 ## `Vector2.INF`: where the stand-in arrow is drawn, and what the line naming
 ## the part keeps clear of (`Hud.set_pointed`).
 var mouse: Vector2 = Vector2.INF
+## The frame of the section of a face under the pointer, in the picture's
+## pixels (empty for none), and its name.
+var section: PackedVector2Array = PackedVector2Array()
+var section_name: String = ""
 
 var _hud: Hud
 var _canvas: Control
+## The room round a face dimmed (`FaceDim`), under the HUD.
+var _dim: FaceDim
 var _held: bool = false
 var _drawn_mouse: Vector2 = Vector2.INF
 
@@ -87,6 +103,8 @@ func _init(hud: Hud) -> void:
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.draw.connect(_paint)
 	add_child(_canvas)
+	_dim = FaceDim.new()
+	add_child(_dim)
 
 
 func _input(event: InputEvent) -> void:
@@ -95,22 +113,40 @@ func _input(event: InputEvent) -> void:
 		mouse = moved.position
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var started: int = Time.get_ticks_usec()
+	_dim.follow(at, delta)
 	var shape: PackedVector2Array = PackedVector2Array()
+	var framed: PackedVector2Array = PackedVector2Array()
+	var named: String = ""
 	var held: bool = false
 	lit = null
 	if at is Instrument and _hud.visible:
 		var instrument: Instrument = at
 		held = instrument.active != null
 		shape = _around_part(instrument)
+		if shape.is_empty():
+			framed = _around_section(instrument)
+			named = (
+				instrument.face.sections[instrument.face.under].name
+				if not framed.is_empty()
+				else ""
+			)
 	elif at is GrooveboxStation and _hud.visible:
 		var panel: GrooveboxPanel = (at as GrooveboxStation).panel
 		held = panel.active != null
 		shape = _around_control(panel)
 	var arrow_at: Vector2 = mouse if _stands_in() else Vector2.INF
-	if shape != outline or held != _held or arrow_at != _drawn_mouse:
+	if (
+		shape != outline
+		or held != _held
+		or arrow_at != _drawn_mouse
+		or framed != section
+		or named != section_name
+	):
 		outline = shape
+		section = framed
+		section_name = named
 		_held = held
 		_drawn_mouse = arrow_at
 		_canvas.queue_redraw()
@@ -192,6 +228,21 @@ static func _is_round(on: GearPart) -> bool:
 	return wide > 0.0 and absf(on.hit.size.x - on.hit.size.z) <= wide * ROUND_WITHIN
 
 
+## The frame of the section of the face under the pointer, where there is no
+## part (`GearFace.under`), as the camera sees it; empty for none.
+func _around_section(instrument: Instrument) -> PackedVector2Array:
+	var face: GearFace = instrument.face
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if face == null or face.under < 0 or camera == null or not instrument.focused:
+		return PackedVector2Array()
+	var seen: PackedVector2Array = PackedVector2Array()
+	for corner: Vector3 in face.corners(face.under):
+		if camera.is_position_behind(corner):
+			return PackedVector2Array()
+		seen.append(camera.unproject_position(corner))
+	return seen
+
+
 ## The faceplate's control under the pointer at the booth, or the one held.
 func _around_control(panel: GrooveboxPanel) -> PackedVector2Array:
 	var spot: PanelLayout.Spot = panel.active if panel.active != null else panel.hovered
@@ -231,6 +282,8 @@ func _scale() -> float:
 
 func _paint() -> void:
 	var bigger: float = _scale()
+	if section.size() >= 3:
+		_paint_section(bigger)
 	if outline.size() >= 3:
 		if not Geometry2D.triangulate_polygon(outline).is_empty():
 			_canvas.draw_colored_polygon(outline, Color(OUTLINE, FILL_HELD if _held else FILL))
@@ -246,6 +299,29 @@ func _paint() -> void:
 		_canvas.draw_colored_polygon(arrow, Color.WHITE)
 		arrow.append(arrow[0])
 		_canvas.draw_polyline(arrow, Color.BLACK, 1.4 * bigger, true)
+
+
+## A section's frame, thin, and its name in a tab inside its top left
+## corner.
+func _paint_section(bigger: float) -> void:
+	var closed: PackedVector2Array = section.duplicate()
+	closed.append(section[0])
+	var line: float = SECTION_LINE * bigger
+	_canvas.draw_polyline(closed, SHADOW, line + 2.0 * bigger, true)
+	_canvas.draw_polyline(closed, Color(OUTLINE, SECTION_ALPHA), line, true)
+	var font: Font = ThemeDB.fallback_font
+	var size: int = roundi(SECTION_LETTERS * bigger)
+	var words: Vector2 = font.get_string_size(section_name, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	var corner: Vector2 = section[0]
+	for point: Vector2 in section:
+		if point.y + point.x < corner.y + corner.x:
+			corner = point
+	var pad: Vector2 = Vector2(6.0, 3.0) * bigger
+	var tab: Rect2 = Rect2(corner, words + pad * 2.0)
+	_canvas.draw_rect(tab, Color(0.0, 0.0, 0.0, 0.72))
+	_canvas.draw_rect(tab, Color(OUTLINE, SECTION_ALPHA), false, line)
+	var baseline: Vector2 = corner + pad + Vector2(0.0, font.get_ascent(size))
+	_canvas.draw_string(font, baseline, section_name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, OUTLINE)
 
 
 func _hands_shown() -> bool:

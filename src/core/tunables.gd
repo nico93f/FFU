@@ -257,6 +257,14 @@ static func groups() -> Array:
 			numbers(Grabber, "The hands: reach, the lift over the head, throwing and kicking."),
 			numbers(Player, "Walking, jumping, pushing, being knocked along, floating."),
 			numbers(CameraRig, "The camera behind you: how far, how high, how it follows."),
+			numbers(
+				GearFace,
+				(
+					"The camera square on to an instrument's face: its lens, the room kept round"
+					+ " the face (shares of the picture), how much nearer a section is moved in on."
+				)
+			),
+			numbers(FaceDim, "How dark the room round an instrument's face goes, and how fast."),
 		]
 	return _groups
 
