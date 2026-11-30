@@ -289,7 +289,11 @@ func test_the_studios_to_start_from_are_written_the_kit_s_way() -> void:
 		check(level != null and level.is_studio(), "%s is a studio of the game's" % path)
 		if level == null:
 			continue
-		eq(level.to_text(), FileAccess.get_file_as_string(level.path), "%s written the kit's way" % path)
+		eq(
+			level.to_text(),
+			FileAccess.get_file_as_string(level.path),
+			"%s written the kit's way" % path
+		)
 		var facts: LevelFacts = LevelFacts.of(level, false)
 		eq(facts.problems, PackedStringArray(), "nothing wrong with %s" % path)
 	# As `tools/level.sh new-studio my_bedroom --from bedroom` makes it.
@@ -421,7 +425,9 @@ func test_silly_rooms_run() -> void:
 		if piece["kind"] != "studio_room":
 			piece["at"] = [1.0, 0.0, 2.5]
 	await _start(heap)
-	check(is_instance_valid(_studio) and _studio.synths.size() == 1, "everything at one place: built")
+	check(
+		is_instance_valid(_studio) and _studio.synths.size() == 1, "everything at one place: built"
+	)
 	check(_says(_studio.facts.problems, "it stands in"), "and said to stand in each other")
 	await _frames(10)
 	check(is_instance_valid(_studio), "and it runs")

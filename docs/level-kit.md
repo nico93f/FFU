@@ -136,7 +136,7 @@ The studio is a level of its own: a file you draw in the editor the same way, wi
 
 **The room is yours too.** Select the `room` piece (a click on a wall selects it) and in the Inspector:
 
-- **Size**: the room inside its walls, across, high and deep, in metres (3 to 20 across and deep, 2.6 to 6 high). Today's is 12, 3.4, 10.4. The other pieces do not move when the room grows or shrinks: move them yourself, and the warnings say which stand outside it.
+- **Size**: the room inside its walls, across, high and deep, in metres (3 to 20 across and deep, 2.6 to 6 high). Type them in: the scale tool's stretch shows only once you save. Today's is 12, 3.4, 10.4. The other pieces do not move when the room grows or shrinks: move them yourself, and the warnings say which stand outside it.
 - **Where the door is.** The door into the party is always at the scene's middle (0, 0, 0), drawn faint with the quarter circle it swings through. Drag the room sideways (W, along X only: it will not go up, forward or turn) and the door ends up anywhere along the room's front, in a corner if you like. It stops when the door would leave the front.
 - **Flooring**: boards (today's), carpet, concrete or tiles; **Walls**: plaster (today's), wood, brick or panels (wood to waist height, plaster above). **Floor Colour** and **Wall Colour** paint them in your colour; leave the colour see-through (its alpha at 0) for the look's own.
 - **Beams** across the ceiling, on or off. **Lamps**: `auto` hangs lamps by the room's size (a big room gets more, a small one one over its middle), a soft light and a warm strip along the back wall; `none` leaves only the lamps you place.

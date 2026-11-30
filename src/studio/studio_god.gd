@@ -141,14 +141,10 @@ func _gear(book: GodBook) -> void:
 	book.info(&"studio.gear", "In this studio", studio.layout.counts)
 	# Its room (package D).
 	book.info(&"studio.room", "The room", _room_says)
-	(
-		book
-		. switch(&"studio.walls", "Walls make way at gear", _walls_make_way, _let_walls)
-		. said(
-			(
-				"While you sit at an instrument, a wall between the camera and it (or its piano"
-				+ " roll) is not drawn."
-			)
+	book.switch(&"studio.walls", "Walls make way at gear", _walls_make_way, _let_walls).said(
+		(
+			"While you sit at an instrument, a wall between the camera and it (or its piano"
+			+ " roll) is not drawn."
 		)
 	)
 	for placed: StudioFacts.Placed in studio.layout.placed:
@@ -173,18 +169,13 @@ func _room_says() -> String:
 	for side: int in StudioBox.SIDES.size():
 		if studio.walls.is_hidden(side):
 			hidden.append(StudioBox.SIDES[side])
-	return (
-		"%s by %s m, %s high; the door %.2f m from its left wall; windows %d onto the party, %d onto the night;"
-		% [
-			_metres(box.across),
-			_metres(box.deep),
-			_metres(box.high),
-			-Studio.DOOR_HALF - box.left(),
-			party,
-			night
-		]
-		+ " out of the camera's way: %s" % (", ".join(hidden) if not hidden.is_empty() else "none")
+	var size: String = (
+		"%s by %s m, %s high" % [_metres(box.across), _metres(box.deep), _metres(box.high)]
 	)
+	var door: String = "the door %.2f m from its left wall" % (-Studio.DOOR_HALF - box.left())
+	var windows: String = "windows %d onto the party, %d onto the night" % [party, night]
+	var away: String = ", ".join(hidden) if not hidden.is_empty() else "none"
+	return "%s; %s; %s; out of the camera's way: %s" % [size, door, windows, away]
 
 
 ## Metres as few figures as they need: "4", "2.7".

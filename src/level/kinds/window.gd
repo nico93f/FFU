@@ -55,6 +55,8 @@ func _tint(_as: StudioFacts.Placed) -> Color:
 
 
 func _build() -> void:
+	# (What it was built with before is gone with its parts.)
+	_here = null
 	var hole: StudioBox.Hole = _hole()
 	if hole == null:
 		return
