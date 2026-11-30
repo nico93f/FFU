@@ -75,6 +75,7 @@ For the user only:
 - `factory/` — the song factory's (`docs/song-factory.md`): `categories/<category>/songs/<song>/` holds `song.json` and `about.json` (`{"title", "category", "verdict", "made"}`), read by the game's list of songs as they are (thrown ones left out, waiting ones marked NEW). Adding a song to the game is writing such a folder. `studio-loops/` has package H's two loops.
 - `songs/`, `patches/<kind>/`, `kits/`, `cartridges/<genre>/`, `grooves/` — the shipped songs, sounds, drum kits, found cartridges and the Bop Pot's grooves, JSON made by the scripts in `tools/` (the player's own go to `user://`).
 - `aliens/` — saved aliens (`singles/`) and recipes for aliens (`recipes/`), JSON by parameter name, made in the alien lab.
+- `words/` — `instruments.txt`: a plain line of what every control and engine knob does, shown beside its name under the pointer; the user's to rewrite, read by the game as it is.
 - `audio/` — Rust workspace, invisible to Godot (`.gdignore`).
   - `audio/core` (`groovebox-core`), the engine, pure Rust; `audio/godot` (`groovebox-godot`), the thin binding that exposes `GrooveboxStream`.
 - `groovebox.gdextension`, `bin/` — how Godot finds the built extension. `bin/` is build output, not committed.
@@ -144,6 +145,7 @@ Read anything, change only through `Music` (or the song player an instrument was
 | Lights as things: the kinds, the store, the sockets, hanging one | `src/lights/CLAUDE.md` |
 | The player, the camera | `src/player/CLAUDE.md` |
 | The alien lab | `src/lab/CLAUDE.md` |
+| The words of what each control does (`words/`, `GearWords`) | `words/CLAUDE.md` |
 | Input actions, gravity, the lift-off | `src/core/CLAUDE.md` |
 | The audio engine (Rust) | `audio/CLAUDE.md` |
 | Writing or running tests | `tests/CLAUDE.md` |

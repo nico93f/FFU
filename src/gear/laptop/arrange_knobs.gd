@@ -259,12 +259,14 @@ func says(spot: ScreenSpot) -> String:
 				words = "HIDE THE LANE OF  %s  (WHAT IT MOVES STAYS)" % _whose(spot.index)
 		KNOB:
 			words = "%s:  ANOTHER KNOB, OR TURN THE WHEEL" % title(spot.index)
+			words = _explained(words, spot.index, open.get(spot.index, ""))
 		AUTO:
 			words = _says_lane(spot.index, spot.second)
 		PICK:
 			var knobs: Array[Array] = KnobLanes.knobs(song, choosing)
 			if spot.index < knobs.size():
 				words = "MOVE THE  %s  OF  %s" % [knobs[spot.index][0], _whose(choosing)]
+				words = _explained(words, choosing, knobs[spot.index][1])
 	if choosing == NONE or not spot.id in [CLEAR_ID, HIDE_ID, DONE_ID]:
 		return words
 	var buttons: Dictionary[String, String] = {
@@ -510,6 +512,14 @@ func _follow_finger(spot: GearPart) -> void:
 
 static func _per_pixel() -> Vector2:
 	return StudioLaptopBody.SCREEN_SIZE / Vector2(ArrangeLayout.WIDTH, ArrangeLayout.HEIGHT)
+
+
+## The words, and after them what the knob does (`GearWords`, iteration
+## 17's package D), where it has a line.
+func _explained(words: String, track: int, param: String) -> String:
+	var whose: int = SongPlayer.GLOBAL if track == KnobLanes.MASTER else track
+	var about: PackedStringArray = GearWords.about(GearWords.param_key(param, whose, _laptop.music))
+	return words if about.is_empty() else "%s   %s" % [words, about[0].to_upper()]
 
 
 func _whose(track: int) -> String:

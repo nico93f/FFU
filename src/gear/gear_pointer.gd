@@ -29,7 +29,9 @@ extends CanvasLayer
 ## does not, as F1 does not hide the system's pointer.
 ##
 ## It also holds the god mode panel's switch for the hands at instruments
-## (`GearHands.shown`), off.
+## (`GearHands.shown`), off, and, since iteration 17's package D, the one for
+## the words of what each control does (`GearWords.shown`), on, and READ,
+## which reads them again.
 
 ## Over the HUD.
 const LAYER: int = 11
@@ -167,6 +169,16 @@ func god_entries(book: GodBook) -> void:
 				+ " fingers. Off, the pointer alone presses."
 			)
 		)
+	)
+	# What each control does (iteration 17, package D: `GearWords`).
+	(
+		book
+		. switch(&"gear.words", "What each control does", _words_shown, _show_words)
+		. back_to(true)
+		. said("A line of what the part under the pointer does, beside its name and value.")
+	)
+	book.button(&"gear.words.read", "Read the words again", _read_words).called("READ").said(
+		"After words/instruments.txt is edited: its new words, with no new game."
 	)
 
 
@@ -326,6 +338,19 @@ func _paint_section(bigger: float) -> void:
 
 func _hands_shown() -> bool:
 	return GearHands.shown
+
+
+func _words_shown() -> bool:
+	return GearWords.shown
+
+
+func _show_words(on: bool) -> void:
+	GearWords.shown = on
+
+
+## The file of words read again as the next line is asked for.
+func _read_words() -> void:
+	GearWords.forget()
 
 
 ## The hands on or off: at once at the instrument the player is at, if any.
