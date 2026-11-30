@@ -46,6 +46,12 @@ func test_the_cranks_face_fills_the_picture_square_on() -> void:
 	_fills_square_on(_studio.crank)
 
 
+## Iteration 16, package G: its heads, turned up to the camera, framed whole.
+func test_the_mouth_choirs_face_fills_the_picture_square_on() -> void:
+	await _start()
+	_fills_square_on(_studio.mouth_choir)
+
+
 func test_the_bop_pots_face_fills_the_picture_square_on() -> void:
 	await _start()
 	_fills_square_on(_studio.pot)

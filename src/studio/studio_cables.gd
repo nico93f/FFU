@@ -30,12 +30,23 @@ extends Node3D
 ## it is called on its cable.
 ## Since iteration 15's package F each stands over the machine's lamps and
 ## TAKE BACK (`PlugPanel`), as `auditions/2026-11-29-easy-inputs/` draws it.
+## The Mouth Choir's (iteration 16, package G) stands on its heads' riser at
+## the right, over its lamps.
 const OUTS: Dictionary[String, Array] = {
 	"lug": [Vector3(0.335, 1.08, -0.5), "LUG"],
 	"chord_bar": [Vector3(0.575, 0.88, -0.52), "CHORD BAR"],
 	"crank": [Vector3(-0.47, 0.9, -0.335), "CRANK"],
 	"pot": [Vector3(-0.735, 0.885, -0.32), "BOP POT"],
+	"mouth_choir": [ChoirBody.INTO_AT, "MOUTH CHOIR"],
 }
+## The synthesizer (an index into the line-up) the Mouth Choir is plugged
+## into at the start: SYNTH 4, the one the others leave free; and the way its
+## cable is laid there along the floor, in the studio's own space: behind the
+## drum machine's table, down the room's right side past its end, and across
+## in front of SYNTH 4 (`GearCable.via`): a straight line there goes through
+## the drum machine's table.
+const CHOIR_SYNTH: int = 3
+const CHOIR_VIA: Array[Vector3] = [Vector3(4.2, 0.0, 18.75), Vector3(4.35, 0.0, 16.6)]
 ## Where a synthesizer's jack stands, in its own space: at its left end,
 ## beside the keys, its socket to the player's side. The drum machine's, on
 ## the right front corner of its table.
@@ -47,7 +58,7 @@ const DRUMS_JACK: Vector3 = Vector3(DrumBody.TABLE.x / 2.0 - 0.075, DrumBody.TAB
 ## What the god mode panel's button says it does.
 const BACK_SAYS: String = (
 	"The Lug's into SYNTH 1, the Chord Bar's into SYNTH 2, the Crank's into SYNTH 3,"
-	+ " the Bop Pot's into the drum machine."
+	+ " the Bop Pot's into the drum machine, the Mouth Choir's into SYNTH 4."
 )
 
 # gdlint: disable=class-variable-name
@@ -129,6 +140,12 @@ func _ready() -> void:
 		usual.append(jacks[Studio.USUAL_SYNTH[index]])
 	usual.append(jacks[jacks.size() - 1])
 	var keys: Array[String] = ["lug", "chord_bar", "crank", "pot"]
+	# The Mouth Choir, into SYNTH 4 (in a studio of fewer synthesizers it has
+	# no cable, and writes SYNTH 4's track by its id).
+	if is_instance_valid(studio.mouth_choir) and CHOIR_SYNTH < studio.synths.size():
+		easy.append(studio.mouth_choir)
+		usual.append(jacks[CHOIR_SYNTH])
+		keys.append("mouth_choir")
 	for index: int in easy.size():
 		var machine: Instrument = easy[index]
 		var kind: CableJack.Kind = (
@@ -141,6 +158,9 @@ func _ready() -> void:
 		machine.add_child(made.out)
 		made.room = room
 		made.usual = usual[index]
+		if keys[index] == "mouth_choir":
+			for point: Vector3 in CHOIR_VIA:
+				made.via.append(studio.transform * point)
 		made.process_physics_priority = 10
 		add_child(made)
 		made.lay(made.usual, pool)

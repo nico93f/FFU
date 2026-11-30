@@ -104,9 +104,11 @@ const MASTER_NAME: String = "master"
 ## A table for what comes next (the crate of empties stands on it): where
 ## it stands (on the floor, in its middle), its size, and how it is turned.
 ## The side walls are the library of cartridges (`CartridgeLibrary`): the
-## bays stand along both of them, from the window to the back row.
+## bays stand along both of them, from the window to the back row. Since
+## iteration 16's package G a narrow table behind the sofa, the crate in
+## reach from the way behind it (the Mouth Choir stands where it was).
 const TABLES: Array[Array] = [
-	[Vector3(2.75, 0.0, 19.9), Vector3(1.4, 0.76, 0.7), 0.0],
+	[Vector3(0.0, 0.0, 20.0), Vector3(1.5, 0.76, 0.45), 0.0],
 ]
 ## The fader that lets the party in (iteration 15, package S): on the wall at
 ## the latch side of the door, between the door's frame and the window's.
@@ -140,6 +142,16 @@ const BACK_ROW_EXIT: float = -1.3
 const BACK_ROW_TURN: float = 0.0
 const PLACE: Vector2 = Vector2(1.7, 1.0)
 const STAND: float = 1.0
+## The Mouth Choir (iteration 16, package G), the fifth easy machine: no
+## place of the back row was left, and along the side walls it would stand
+## in a bay of the library (where the player stands to look through one, and
+## its view), so it stands where the crate's table stood, right of the sofa
+## behind the drum machine, facing the glass: its far edge clear of the way
+## round the drum machine's table, its right end of the way down the room's
+## right side, its near edge of the way behind the sofa, from which it is
+## played as the back row is. Its cable goes along the right side to SYNTH 4
+## (`StudioCables`).
+const MOUTH_CHOIR_AT: Vector3 = Vector3(2.75, 0.0, 19.8)
 ## What the tools call each of them, when it is built.
 const LAPTOP_NAME: String = "studio_laptop"
 const CHORD_BAR_NAME: String = "chord_bar"
@@ -193,6 +205,9 @@ var lug: Lug
 var chord_bar: ChordBar
 ## The Crank, at `CRANK_AT`: an arpeggio turned out of a music box.
 var crank: Crank
+## The Mouth Choir, at `MOUTH_CHOIR_AT`: five heads singing the chords into
+## SYNTH 4 (iteration 16, package G).
+var mouth_choir: MouthChoir
 ## The master, at `MASTER_AT`, worked from the sofa (iteration 14, A).
 var master: MasterBox
 ## The fader by the door, at `FADER_AT`: how much of the party comes in.
@@ -308,6 +323,9 @@ func _ready() -> void:
 	crank.position = CRANK_AT
 	crank.rotation.y = BACK_ROW_TURN
 	add_child(crank)
+	mouth_choir = MouthChoir.new(music)
+	mouth_choir.position = MOUTH_CHOIR_AT
+	add_child(mouth_choir)
 	master = MasterBox.new(music)
 	master.gear_name = MASTER_NAME
 	master.position = MASTER_AT
@@ -381,8 +399,10 @@ func god_entries(book: GodBook) -> void:
 		true,
 		"What each writes into, and whether that still plays what it wrote, on which chords."
 	)
-	var easy: Array[Instrument] = [lug, chord_bar, crank, pot]
-	var called: Array[String] = ["The Lug", "The Chord Bar", "The Crank", "The Bop Pot"]
+	var easy: Array[Instrument] = [lug, chord_bar, crank, pot, mouth_choir]
+	var called: Array[String] = [
+		"The Lug", "The Chord Bar", "The Crank", "The Bop Pot", "The Mouth Choir"
+	]
 	for index: int in easy.size():
 		var id: StringName = StringName("studio.into.%s" % easy[index].gear_name)
 		book.info(id, called[index], _plug_says.bind(easy[index]))
@@ -390,7 +410,12 @@ func god_entries(book: GodBook) -> void:
 		book
 		. button(&"studio.write_again", "Write again on these chords", _write_again)
 		. called("WRITE")
-		. said("The Lug's groove and the Chord Bar's rhythm written over their synthesizers again.")
+		. said(
+			(
+				"The Lug's groove, the Chord Bar's rhythm and what the Mouth Choir sang written"
+				+ " over their synthesizers again."
+			)
+		)
 	)
 	# Package F: TAKE BACK on each.
 	(
@@ -401,6 +426,8 @@ func god_entries(book: GodBook) -> void:
 	)
 	# Package E: their cables.
 	cables.god_entries(book)
+	# Iteration 16, package G: the Mouth Choir's own section.
+	ChoirGod.entries(book, mouth_choir)
 
 
 ## Where an easy machine writes, and how what it wrote stands, for the god
@@ -424,15 +451,18 @@ func _take_back_all() -> void:
 	chord_bar.take_back()
 	crank.take_back()
 	pot.take_back()
+	mouth_choir.take_back()
 
 
 ## What the god mode panel's WRITE does: every easy machine that writes over
 ## the chords writes again over the chords as they are now, as pressing its
-## groove or its rhythm again would.
+## groove or its rhythm again would (the Mouth Choir only if it sang there).
 func _write_again() -> void:
 	if lug.chosen >= 0:
 		lug.choose_groove(lug.chosen)
 	chord_bar.set_rhythm(chord_bar.style.rhythm)
+	if mouth_choir.plug.state() != GearPlug.NOTHING:
+		mouth_choir.sing(mouth_choir.style.rhythm)
 
 
 ## Every instrument in here: the synthesizers, the drum machine, the easy
@@ -441,7 +471,7 @@ func _write_again() -> void:
 func instruments() -> Array:
 	var all: Array = []
 	all.append_array(synths)
-	all.append_array([drums, pot, laptop, lug, chord_bar, crank, master, fader])
+	all.append_array([drums, pot, laptop, lug, chord_bar, crank, mouth_choir, master, fader])
 	return all
 
 

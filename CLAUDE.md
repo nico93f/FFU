@@ -51,7 +51,7 @@ For the user only:
 - `src/` — the game.
   - `music/` — `Music` (the autoload, the party's `SongPlayer`) and the song as data: songs, tracks, notes, patches, kits, cartridges as data, chords, sections, the list of songs.
   - `cartridges/` — cartridges as things: the library along the studio's walls, the crate of empties, the labels, the preview, looking through the shelf.
-  - `gear/` — instruments as objects in the room: the parts, hands and slot they share, the keyboards (`keyboard/`), the drum machines (`drums/`), and a directory for each other instrument (`laptop/` with the studio's, `rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, and `master/`, the studio song's master on the table in front of its sofa).
+  - `gear/` — instruments as objects in the room: the parts, hands and slot they share, the keyboards (`keyboard/`), the drum machines (`drums/`), and a directory for each other instrument (`laptop/` with the studio's, `rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, `choir/` the Mouth Choir, and `master/`, the studio song's master on the table in front of its sofa).
   - `groovebox/station.gd` — the booth (a `Focusable`) and the groovebox "hardware" on it, which only mirrors; sitting there opens the flat panel.
   - `ui/` — `Hud`, and the core groovebox played at the booth, whose dials, keys and drawing helpers the instruments reuse.
   - `creature/` — the kit every character is built with, what creatures wear, and the kit's description of every parameter.
@@ -131,7 +131,7 @@ Read anything, change only through `Music` (or the song player an instrument was
 | Instruments: parts, hands, slots, keyboards, drum machines, the stage's sides, the camera square on to a face | `src/gear/CLAUDE.md` |
 | The synthesizer's piano roll and big screen's pages; the drum machine's own | `src/gear/keyboard/`, `drums/` |
 | The party's laptop and DAW, the studio's laptop and ARRANGE | `src/gear/laptop/CLAUDE.md` |
-| The rack, the Bop Pot, the Lug, the Chord Bar, the Crank, the studio's master, the cables from the easy machines | `src/gear/rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, `master/`, `cable/` |
+| The rack, the Bop Pot, the Lug, the Chord Bar, the Crank, the Mouth Choir, the studio's master, the cables from the easy machines | `src/gear/rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, `choir/`, `master/`, `cable/` |
 | The flat groovebox, the HUD, the dials | `src/ui/CLAUDE.md` |
 | The guests: crowd, dances, gaze, stars, near and far | `src/crowd/CLAUDE.md` |
 | Creatures' bodies, what they wear | `src/creature/CLAUDE.md` |

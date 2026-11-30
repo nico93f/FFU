@@ -139,6 +139,17 @@ style: The kind of beat it plays: lo-fi, house, boom bap or breaks. | Click, or 
 kit: The next kit: every drum's sound at once. | Click, or C.
 fill: Ends the bar in a drum fill while held. | Hold, or hold Enter.
 
+[mouth choir]
+head: A singer: it sings one note of the chord, its mouth the vowel. | Click: it sings its note alone.
+sing: Writes the song's chords, sung in this rhythm, into its synth. | Click, or Z X C V.
+vowel: The vowel they sing, ah eh ee oh oo: its synth's vowel filter. | Drag it along, or Q and W.
+vowels: The vowels, ah to oo: click to move the vowel there. | Click, or drag along it.
+mouths: How many heads sing: one sings only the top note. | Drag, the wheel, or D and F.
+size: Tiny and squeaky to giant and low: where the chords sit. | Drag, the wheel, or A and S.
+chord: Sings this chord of the song's key to try it: nothing is written. | Hold, or 1 to 7.
+sound: Puts this choir sound on its synthesizer. | Click, or [ and ].
+play: Starts the loop, or stops it. | Click, or Space.
+
 
 # --- The studio's laptop (its chords page; ARRANGE says what it does
 # --- along its own foot) --------------------------------------------------

@@ -27,7 +27,9 @@ extends Node
 ##   `lug` (the Lug from beside its player), `lug_back` (the Lug from the
 ##   sofa's side), `door` (the door's wall from the middle of the room: the
 ##   fader by the door, iteration 15's package S); and the cables' (package
-##   E: `src/studio/CLAUDE.md`). `chords-view=FRAME:NAME` cuts to one at that
+##   E: `src/studio/CLAUDE.md`), and the Mouth Choir's (`choir`, from in
+##   front of it; `choir_door`, from the door: iteration 16, package G).
+##   `chords-view=FRAME:NAME` cuts to one at that
 ##   frame (the hints left up), `chords-view=FRAME:player` back.
 ## - `chords-place=X,Z,DEGREES`: the player stands there in the studio at
 ##   the start, facing that way (0 the glass, 180 the back): for carrying a
@@ -70,8 +72,8 @@ extends Node
 ##   `hands_processed`, and the pointer's outline, `pointer_us`, iteration
 ##   17's package A; with the room round a face dimmed, and framing the face
 ##   of what is sat at, a call, `face_frame_us`, and finding the section
-##   under the pointer, `section_at_us`, package C). Run it without
-##   `--realtime`.
+##   under the pointer, `section_at_us`, package C; the Mouth Choir's heads,
+##   `choir_us`, iteration 16's package G). Run it without `--realtime`.
 ## - `chords-time=FRAME`: at that frame, change the progression a hundred
 ##   times, write the Lug's groove and the Chord Bar's rhythm a hundred times
 ##   each and ask the Lug's plug how SYNTH 1 stands after an edit, and write
@@ -103,6 +105,10 @@ const VIEWS: Dictionary[String, Array] = {
 	"synth4_jack": [Vector3(4.25, 1.85, 17.05), Vector3(2.3, 0.85, 15.6)],
 	"synth4_jack_close": [Vector3(2.95, 1.4, 16.75), Vector3(2.55, 0.9, 15.45)],
 	"synth4_sign": [Vector3(2.62, 1.08, 15.95), Vector3(2.62, 0.92, 15.42)],
+	# Iteration 16, package G: the Mouth Choir from in front of it (the
+	# glass's side, its heads singing to the room), and from the door.
+	"choir": [Vector3(2.35, 1.5, 18.05), Vector3(2.75, 1.05, 19.85)],
+	"choir_door": [Vector3(0.3, 1.75, 14.3), Vector3(2.75, 0.95, 19.8)],
 }
 
 var _main: Node3D
@@ -128,6 +134,8 @@ var _no_lug: Lug = null
 var _cables_from: int = -1
 ## The camera a cut goes to (`chords-view=FRAME:NAME`), once made.
 var _cut: Camera3D = null
+## The Mouth Choir's heads' time, all told, when last measured (-1: not yet).
+var _choir_from: int = -1
 ## What is measured as it stands, not a frame's average.
 var _kept: Dictionary[String, float] = {}
 ## The easy machines' screens' drawing, all told, as the measuring began
@@ -589,6 +597,12 @@ func _measure() -> void:
 		_kept["long %s" % cable.called.to_lower()] = cable.rope.natural
 		_kept["most %s" % cable.called.to_lower()] = cable.rope.most
 	_measured["cables_awake"] = _measured.get("cables_awake", 0.0) + awake
+	# The Mouth Choir's heads (iteration 16, package G): what working out who
+	# sings what and moving the five heads took, a frame.
+	var singers: ChoirSingers = _studio.mouth_choir.singers
+	if _choir_from >= 0:
+		_measured["choir_us"] = _measured.get("choir_us", 0.0) + singers.spent_usec - _choir_from
+	_choir_from = singers.spent_usec
 	_measure_hands()
 	if _cables_from >= 0:
 		_measured["cables_us"] = _measured.get("cables_us", 0.0) + cables - _cables_from

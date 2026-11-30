@@ -53,6 +53,11 @@ var thing: PlugThing = null
 var rope: CableRope = CableRope.new()
 ## The room it lies in.
 var room: CableRoom = null
+## A way along the floor to its usual jack, round what a straight line there
+## would go through: points of the world, gone through in order as it is laid
+## into that jack (the Mouth Choir's, across the room: iteration 16, package
+## G). Empty: straight, as every other cable.
+var via: PackedVector3Array = PackedVector3Array()
 ## Whose body it is kept out of.
 var player: Player = null
 ## How many times its plug was pulled out of the hands for going too far.
@@ -111,14 +116,30 @@ func relay() -> void:
 	var tail: PackedVector3Array = PackedVector3Array(
 		[Vector3(end.x, low, end.z) + away * 0.3, end + rope.end_out * 0.12, end]
 	)
-	var straight: PackedVector3Array = head + tail
+	# Along the floor: straight, or by the way round (`via`) into its usual jack.
+	var floor_way: PackedVector3Array = PackedVector3Array([head[2]])
+	if jack == usual:
+		for point: Vector3 in via:
+			floor_way.append(Vector3(point.x, low, point.z))
+	floor_way.append(tail[0])
+	var straight: PackedVector3Array = head + floor_way.slice(1, floor_way.size() - 1) + tail
 	var fixed: float = _length_of(straight)
 	if rope.natural <= 0.0:
 		rope.natural = fixed * SLACK_AT_FIRST
 	var wanted: float = maxf(fixed, rope.natural)
-	var waves: PackedVector3Array = _waves(head[2], tail[0], wanted - fixed)
+	# The slack in waves along each stretch, as much as its share of the way.
+	var laid: PackedVector3Array = head
+	var along: float = maxf(_length_of(floor_way), 0.001)
+	for leg: int in floor_way.size() - 1:
+		var from: Vector3 = floor_way[leg]
+		var to: Vector3 = floor_way[leg + 1]
+		var extra: float = (wanted - fixed) * from.distance_to(to) / along
+		var waves: PackedVector3Array = _waves(from, to, extra)
+		laid.append_array(waves.slice(1, waves.size() - 1))
+		if leg < floor_way.size() - 2:
+			laid.append(to)
 	var natural: float = rope.natural
-	rope.lay(head + waves.slice(1, waves.size() - 1) + tail, wanted)
+	rope.lay(laid + tail, wanted)
 	rope.natural = natural
 
 
