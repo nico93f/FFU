@@ -125,6 +125,17 @@ Moved in on a section, at 1280 by 720: SYNTH 2's THE KNOBS twice as big (knob 1 
 
 **What could not be verified.** Nobody has read the words at a real instrument: whether the eye goes from the part to the plate at the foot and back (the design pass's choice B is still open), whether 15-pixel letters beside the 21-pixel name read at 1280 by 720 from the user's distance, whether the green how-to line is wanted or noise to a producer who knows, and whether every line is right for the sound as the user hears it (written from the engine's description and the code, checked against the code's behaviour, not by ear). Judged from stills.
 
+### F. What an instrument costs (now)
+
+The user, 2026-11-30: "I have notices the instruments takes the performance down considerably. When on stage fps drop bad. We need to do something about. The instrument making lights with music is important for immersion but we don't to make it to actually be a fricking perfect instrument doing everything the music is doing. We can implement a few tricks plus some downgrades/simplifications".
+
+What is known before measuring: every knob, key and button runs a script of its own every frame (a keyboard's keys alone are dozens), several screens are drawn again every frame, each instrument carries one or two real lights of its own (the drum machine two, a laptop two), and the hall's resting (`StageRest`, iteration 9's F) only helps instruments the camera is not looking at: standing on the stage, every instrument is in view and none rests. Iteration 18's C measured, in the studio, a lit drum machine at 2.5 ms a frame in view and a synthesizer at about 0.7 ms.
+
+- [ ] Measured first, at the user's size (3440 by 1440), with a song playing: on the stand, at each of the stage's instruments, from the floor facing the stage, and in the studio. What the instruments cost against the same views without them, split into their per-frame scripts, their screens, their own lights and their draw calls (`tools/bench.sh`, `rave-off`, `--gpu`), written here before anything changes.
+- [ ] The tricks nobody sees, done: a part that is still does no work (a knob, key or button runs only while it is held, moving or flashing); a screen is drawn again only when what it shows changes; many small parts drawn as one where the numbers say it pays (the pads are already one mesh); whatever else the numbers point at.
+- [ ] The simplifications that change the look, each behind a switch in the god mode panel, with pictures and a clip before and after and their numbers, the agent's choice as the default and the user's to overturn: only the instrument you are at and those near it mirror every note, the others go with the music more cheaply (a glow with their track's level and the beat, a screen that changes on the bar); the instruments' own lights replaced by glow on their surfaces and a light for each side of the stage; a simpler instrument from far away.
+- [ ] The aim: on the stand at 3440 by 1440 with a song playing, the instruments cost a third of what they do now or less; the frame there written down before and after. Nothing the player touches is slower to answer.
+
 ## Status
 
 - 2026-11-29: written; A and B started (one Opus agent each).
