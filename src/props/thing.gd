@@ -23,6 +23,10 @@ var layer: int = Layers.THINGS
 var sees: int = Layers.THING_SEES
 ## How high its middle floats while the world is weightless (`Liftoff`).
 var float_at: float = 0.0
+## Held fast in something (a cable's plug in its jack, iteration 15's
+## package E), it is reached for last: it counts as this many metres further
+## off when the hands choose the nearest thing (`Grabber`). Not its reach.
+var reach_cost: float = 0.0
 
 var _look: MeshInstance3D
 

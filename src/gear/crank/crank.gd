@@ -887,6 +887,8 @@ func _write_card() -> void:
 		"%s  %s  %d OCT" % [CrankArp.SHAPES[arp.shape], CrankArp.RATES[arp.rate], arp.octaves]
 	)
 	match plug.state():
+		GearPlug.LOOSE:
+			line = "NOT PLUGGED IN"
 		GearPlug.OLD_CHORDS:
 			line = "OLD CHORDS: REC AND TURN"
 		GearPlug.CHANGED:

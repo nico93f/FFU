@@ -385,7 +385,7 @@ func _nearest(frame: Transform3D) -> Thing:
 			facing = flat.normalized().dot(ahead)
 		if facing < REACH_SIDE:
 			continue
-		var score: float = maxf(gap, 0.0) + (1.0 - facing) * 0.7
+		var score: float = maxf(gap, 0.0) + (1.0 - facing) * 0.7 + thing.reach_cost
 		if score < best_score:
 			best_score = score
 			best = thing

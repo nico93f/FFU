@@ -129,7 +129,7 @@ Read anything, change only through `Music` (or the song player an instrument was
 | The song, `Music`, chords, sections, the list of songs, patches, kits | `src/music/CLAUDE.md` |
 | Instruments: parts, hands, slots, keyboards, drum machines, the stage's sides | `src/gear/CLAUDE.md` |
 | The party's laptop and DAW, the studio's laptop and ARRANGE | `src/gear/laptop/CLAUDE.md` |
-| The rack, the Bop Pot, the Lug, the Chord Bar, the Crank, the studio's master | `src/gear/rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, `master/` |
+| The rack, the Bop Pot, the Lug, the Chord Bar, the Crank, the studio's master, the cables from the easy machines | `src/gear/rack/`, `pot/`, `lug/`, `chord_bar/`, `crank/`, `master/`, `cable/` |
 | The flat groovebox, the HUD, the dials | `src/ui/CLAUDE.md` |
 | The guests: crowd, dances, gaze, stars, near and far | `src/crowd/CLAUDE.md` |
 | Creatures' bodies, what they wear | `src/creature/CLAUDE.md` |
