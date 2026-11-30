@@ -142,7 +142,11 @@ fn the_first_oscillator_has_a_pitch_of_its_own() {
     // It moves the first alone: an octave up beside a second at the note.
     let both = side(
         &held(
-            &[("osc1_semi", 12.0), ("osc2_level", 1.0), ("osc2_shape", 0.0)],
+            &[
+                ("osc1_semi", 12.0),
+                ("osc2_level", 1.0),
+                ("osc2_shape", 0.0),
+            ],
             69,
             100,
             1.0,
@@ -168,13 +172,23 @@ fn the_sub_sounds_an_octave_or_two_under_the_note() {
     let mut moved = alone.to_vec();
     moved.push(("osc1_semi", 7.0));
     let still = frequency(&side(&held(&moved, 57, 100, 1.0), 0));
-    assert!((still - 110.0).abs() < 0.01, "with OSC 1 a fifth up: {still}");
+    assert!(
+        (still - 110.0).abs() < 0.01,
+        "with OSC 1 a fifth up: {still}"
+    );
     // The square: odd harmonics, a third of the fundamental at the third.
     let mut square = alone.to_vec();
     square.push(("sub_shape", 1.0));
     let sound = side(&held(&square, 57, 100, 1.0), 0);
-    let (first, third, second) = (tone(&sound, 110.0), tone(&sound, 330.0), tone(&sound, 220.0));
-    assert!((third / first - 1.0 / 3.0).abs() < 0.03, "{third} / {first}");
+    let (first, third, second) = (
+        tone(&sound, 110.0),
+        tone(&sound, 330.0),
+        tone(&sound, 220.0),
+    );
+    assert!(
+        (third / first - 1.0 / 3.0).abs() < 0.03,
+        "{third} / {first}"
+    );
     assert!(second < 0.01 * first, "no even harmonic: {second}");
     // A sine sub at full is as loud as a sine oscillator at full.
     let sine = rms(&side(&held(&[], 57, 100, 1.0), 0));
@@ -196,7 +210,10 @@ fn unison_stacks_any_wave_detuned_apart() {
     // Each copy a third of one sine's power.
     let want = tone(&side(&held(&[], 69, 100, 2.0), 0), A4) / 3.0_f64.sqrt();
     for (line, offset) in lines.iter().zip([-50, 0, 50]) {
-        assert!((line / want - 1.0).abs() < 0.05, "{line} at {offset} cents, not {want}");
+        assert!(
+            (line / want - 1.0).abs() < 0.05,
+            "{line} at {offset} cents, not {want}"
+        );
     }
     let between = tone(&sound, cents(A4, 25.0));
     assert!(between < 0.02 * want, "{between} between the copies");
@@ -212,7 +229,10 @@ fn unison_stacks_any_wave_detuned_apart() {
     let sound = side(&held(&second, 69, 100, 2.0), 0);
     for offset in [-50.0, 0.0, 50.0] {
         let line = tone(&sound, cents(A4, offset));
-        assert!((line / want - 1.0).abs() < 0.05, "OSC 2: {line} at {offset}");
+        assert!(
+            (line / want - 1.0).abs() < 0.05,
+            "OSC 2: {line} at {offset}"
+        );
     }
     // A supersaw from a saw is about as loud as the saw.
     let saw = rms(&side(&held(&[("osc1_shape", 2.0)], 57, 100, 1.0), 0));
@@ -275,7 +295,10 @@ fn unison_spreads_its_copies_across_the_field() {
     );
     let (left, right) = (side(&second, 0), side(&second, 1));
     assert!(tone(&left, flat) > 30.0 * tone(&left, sharp), "OSC 2 left");
-    assert!(tone(&right, sharp) > 30.0 * tone(&right, flat), "OSC 2 right");
+    assert!(
+        tone(&right, sharp) > 30.0 * tone(&right, flat),
+        "OSC 2 right"
+    );
 }
 
 /// The chip table on the first oscillator, at a position, snapped or not.
@@ -324,7 +347,10 @@ fn a_snapped_position_reads_its_frames_and_jumps_between_them() {
     // The duties: a half, a quarter, an eighth.
     for (position, want) in [(0.5, 0.5), (0.7, 0.25), (0.95, 0.125)] {
         let found = duty(&chip(position, true));
-        assert!((found - want).abs() < 0.03, "{position}: {found}, not {want}");
+        assert!(
+            (found - want).abs() < 0.03,
+            "{position}: {found}, not {want}"
+        );
     }
     // What the engine reports is the frame's position.
     let reported = position_of(
@@ -364,7 +390,10 @@ fn a_snapped_position_reads_its_frames_and_jumps_between_them() {
     for frame in frames {
         assert!(snapped.contains(&frame), "it reaches {frame}");
     }
-    assert!(swept(0.0).iter().any(|at| !frames.contains(at)), "unsnapped, blends");
+    assert!(
+        swept(0.0).iter().any(|at| !frames.contains(at)),
+        "unsnapped, blends"
+    );
 }
 
 /// Where the keys' voices read the wavetable, as the engine reports it, for
@@ -389,8 +418,14 @@ fn the_position_follows_the_key() {
     ];
     // As the matrix's key: nothing at middle C, all of it four octaves up.
     assert_eq!(position_of(&following, 60), 0.5);
-    assert!((position_of(&following, 84) - 0.25).abs() < 1.0e-6, "two octaves up");
-    assert!((position_of(&following, 36) - 0.75).abs() < 1.0e-6, "two octaves down");
+    assert!(
+        (position_of(&following, 84) - 0.25).abs() < 1.0e-6,
+        "two octaves up"
+    );
+    assert!(
+        (position_of(&following, 36) - 0.75).abs() < 1.0e-6,
+        "two octaves down"
+    );
     // Kept between the first frame and the last.
     assert_eq!(position_of(&following, 127), 0.0);
     // At no key tracking, the same everywhere.
@@ -416,7 +451,12 @@ fn the_position_follows_the_key() {
         let slope: Vec<f64> = sound.windows(2).map(|pair| pair[1] - pair[0]).collect();
         rms(&slope) / rms(&sound)
     };
-    assert!(bright(-1.0) < 0.8 * bright(0.0), "{} against {}", bright(-1.0), bright(0.0));
+    assert!(
+        bright(-1.0) < 0.8 * bright(0.0),
+        "{} against {}",
+        bright(-1.0),
+        bright(0.0)
+    );
 }
 
 #[test]
@@ -444,10 +484,18 @@ fn the_new_targets_move_what_they_say() {
     assert!(off < 1.0e-6, "the sub by a route is {off} off the knob's");
     // The velocity to the unisons' detune: 25 cents more, as the knob there.
     let mut routed = route(10.0, 0.5);
-    routed.extend([("wave_unison", 3.0), ("wave_detune", 25.0), ("wave_width", 0.0)]);
+    routed.extend([
+        ("wave_unison", 3.0),
+        ("wave_detune", 25.0),
+        ("wave_width", 0.0),
+    ]);
     let by_route = held(&routed, 69, 127, 0.5);
     let by_knob = held(
-        &[("wave_unison", 3.0), ("wave_detune", 50.0), ("wave_width", 0.0)],
+        &[
+            ("wave_unison", 3.0),
+            ("wave_detune", 50.0),
+            ("wave_width", 0.0),
+        ],
         69,
         127,
         0.5,
@@ -457,7 +505,10 @@ fn the_new_targets_move_what_they_say() {
         .zip(&by_knob)
         .map(|(one, other)| (one[0] - other[0]).abs())
         .fold(0.0_f32, f32::max);
-    assert!(off < 1.0e-6, "the detune by a route is {off} off the knob's");
+    assert!(
+        off < 1.0e-6,
+        "the detune by a route is {off} off the knob's"
+    );
     // The engine reports what they add.
     let controls = plain_keys(&route(8.0, 0.5));
     controls.note_on(keys(), 69, 127);

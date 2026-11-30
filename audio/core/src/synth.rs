@@ -1158,15 +1158,15 @@ impl Stack {
         let detune = moved[TO_DETUNE];
         for (which, unison) in [&stacks.first, &stacks.second].into_iter().enumerate() {
             let base = voice.steps[which];
-            let steps = &mut self.steps[which];
+            let steps = &mut self.steps[which][..unison.count];
             if detune != 0.0 && unison.count > 1 {
                 let cents = (unison.detune + detune).clamp(0.0, DETUNE_MOST);
-                for copy in 0..unison.count {
-                    steps[copy] = base * (cents * unison.spreads[copy] / 1_200.0).exp2();
+                for (step, spread) in steps.iter_mut().zip(&unison.spreads) {
+                    *step = base * (cents * spread / 1_200.0).exp2();
                 }
             } else {
-                for copy in 0..unison.count {
-                    steps[copy] = base * unison.ratios[copy];
+                for (step, ratio) in steps.iter_mut().zip(&unison.ratios) {
+                    *step = base * ratio;
                 }
             }
         }
