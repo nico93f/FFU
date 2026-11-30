@@ -13,6 +13,12 @@
 #                                          the same, from a level by its name
 #                                          (playground, shady_club, starter,
 #                                          one of your own) or its file
+#   tools/level.sh new-studio NAME         a studio of your own to draw:
+#                                          my_levels/studios/NAME.tscn and
+#                                          NAME.json, from the game's studio
+#                                          (--from STUDIO: another); a club's
+#                                          studio piece opens onto it when its
+#                                          Room says NAME
 #   tools/level.sh check NAME              what is wrong with a level, and
 #                                          how long its run is
 #   tools/level.sh save my_levels/NAME.tscn
@@ -45,11 +51,14 @@
 set -uo pipefail
 source "$(dirname "$0")/_lib.sh"
 
-OWN="my_levels"
+# (LEVEL_OWN_DIR moves "yours" elsewhere: the tests' way to try `new` and
+# `new-studio` without writing into my_levels/.)
+OWN="${LEVEL_OWN_DIR:-my_levels}"
 GAME="levels"
+STUDIOS="studios"
 
 usage() {
-	sed -n '2,44p' "$0"
+	sed -n '2,50p' "$0"
 }
 
 # Run the level tool's scene headless with the options given; its `level:`
@@ -85,11 +94,26 @@ file_of() {
 	done
 }
 
+# The file of a studio given by its name or its file.
+studio_file_of() {
+	local asked="$1" folder
+	if [[ "$asked" == */* || "$asked" == *.json ]]; then
+		[[ -f "$asked" ]] && echo "$asked"
+		return
+	fi
+	for folder in "$OWN/$STUDIOS" "$GAME/$STUDIOS"; do
+		if [[ -f "$folder/$asked.json" ]]; then
+			echo "$folder/$asked.json"
+			return
+		fi
+	done
+}
+
 command="${1:-}"
 [[ $# -gt 0 ]] && shift
 case "$command" in
 	list)
-		for folder in "$GAME" "$OWN"; do
+		for folder in "$GAME" "$OWN" "$GAME/$STUDIOS" "$OWN/$STUDIOS"; do
 			for file in "$folder"/*.json; do
 				[[ -f "$file" ]] || continue
 				name="$(basename "$file" .json)"
@@ -97,6 +121,34 @@ case "$command" in
 				printf '%-18s %-28s %s\n' "$name" "$title" "$file"
 			done
 		done
+		;;
+	new-studio)
+		name="${1:-}"
+		from="studio"
+		[[ "${2:-}" == "--from" ]] && from="${3:-studio}"
+		if [[ -z "$name" || "$name" == -* ]]; then
+			echo "tools/level.sh new-studio NAME [--from STUDIO]" >&2
+			exit 2
+		fi
+		if [[ ! "$name" =~ ^[a-z0-9_]+$ ]]; then
+			echo "a studio's file name is small letters, digits and _ (my_studio): $name" >&2
+			exit 2
+		fi
+		source_file="$(studio_file_of "$from")"
+		if [[ -z "$source_file" ]]; then
+			echo "there is no studio $from (tools/level.sh list)" >&2
+			exit 1
+		fi
+		where="$OWN/$STUDIOS"
+		if [[ -e "$where/$name.tscn" || -e "$where/$name.json" ]]; then
+			echo "$where/$name is there already: it is yours, and is not written over" >&2
+			exit 1
+		fi
+		mkdir -p "$where"
+		cp "$source_file" "$where/$name.json"
+		run_tool "--level-scene=$where/$name.json,$where/$name.tscn,0.05" || exit 1
+		echo "open $where/$name.tscn in Godot's editor (tools/level.sh edit); walk it with F6 there."
+		echo "To put it in a club: in the club's scene select the studio piece and set Room to $name."
 		;;
 	new)
 		name="${1:-}"

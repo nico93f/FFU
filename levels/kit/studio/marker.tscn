@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/marker.gd" id="1_m0de2"]
+
+[node name="Marker" type="Node3D" unique_id=839484644]
+script = ExtResource("1_m0de2")

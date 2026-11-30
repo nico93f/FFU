@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/party_fader.gd" id="1_qyq77"]
+
+[node name="Party Fader" type="Node3D" unique_id=72864519]
+script = ExtResource("1_qyq77")

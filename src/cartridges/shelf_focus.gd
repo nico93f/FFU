@@ -93,7 +93,8 @@ var _clock: float = 0.0
 func _init(on: CartridgeLibrary, of: Cartridges) -> void:
 	name = "Shelf"
 	library = on
-	shelf = on.bays[0]
+	# (A studio with no library has no bay: nothing to look through.)
+	shelf = on.bays[0] if not on.bays.is_empty() else null
 	cartridges = of
 	_player = of.player
 	reach = REACH_OUT
@@ -170,6 +171,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func in_range(spot: Vector3) -> bool:
 	var bay: CartridgeShelf = shelf if focused else library.nearest_bay(spot)
+	if bay == null:
+		return false
 	var at: Vector3 = bay.to_local_space(spot)
 	return (
 		at.x > bay.back_x
@@ -183,7 +186,8 @@ func in_range(spot: Vector3) -> bool:
 ## The library runs along both walls, past instruments: a piece of gear
 ## about as near as the library wins (the back row's ends stand by it).
 func how_far(spot: Vector3) -> float:
-	return library.nearest_bay(spot).distance_to(spot) + GIVE_WAY
+	var bay: CartridgeShelf = library.nearest_bay(spot)
+	return bay.distance_to(spot) + GIVE_WAY if bay != null else INF
 
 
 func prompt() -> String:
@@ -282,6 +286,8 @@ func leave(player: Player, rig: CameraRig) -> void:
 ## standing or lying on a board, in nobody's hands.
 func on_shelf() -> Array[CartridgeThing]:
 	var found: Array[CartridgeThing] = []
+	if shelf == null:
+		return found
 	for thing: CartridgeThing in cartridges.pool.cartridges():
 		if not thing.is_inside_tree() or thing.held or thing.slot != null:
 			continue
@@ -458,7 +464,7 @@ func _view() -> Transform3D:
 
 ## Stand at the point of the front of the bay nearest the player.
 func _follow_the_player() -> void:
-	if _player == null:
+	if _player == null or library.bays.is_empty():
 		return
 	shelf = library.nearest_bay(_player.global_position)
 	var along: float = _along(shelf.to_local_space(_player.global_position).z)

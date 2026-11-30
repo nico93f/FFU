@@ -53,11 +53,16 @@ var thing: PlugThing = null
 var rope: CableRope = CableRope.new()
 ## The room it lies in.
 var room: CableRoom = null
-## A way along the floor to its usual jack, round what a straight line there
-## would go through: points of the world, gone through in order as it is laid
-## into that jack (the Mouth Choir's, across the room: iteration 16, package
-## G). Empty: straight, as every other cable.
-var via: PackedVector3Array = PackedVector3Array()
+## How it finds its way along the floor round what stands there (iteration
+## 18, package B: `CableWay`, through `StudioCables.way_along`): a function
+## of the two points of the floor it runs between, in the world, giving the
+## corners of the way (both ends among them; the two alone when the straight
+## line is clear, nothing when there is no way, and then it lies straight).
+## Not set: straight. (Before, a way round given by hand to its usual jack,
+## `via`: the Mouth Choir's.)
+var way_along: Callable = Callable()
+## The corners it was last laid through (the world's), for the tests.
+var way: PackedVector3Array = PackedVector3Array()
 ## Whose body it is kept out of.
 var player: Player = null
 ## How many times its plug was pulled out of the hands for going too far.
@@ -94,15 +99,42 @@ func _init(
 func lay(to: CableJack, pool: PlugPool) -> void:
 	thing = pool.take_plug(self, Transform3D(Basis.IDENTITY, to.mouth() + to.out() * 0.3))
 	plug_in(to)
+	lay_out_again()
+
+
+## Make its plug and leave it lying on the floor at `at`, in no jack (a
+## machine whose cable has nowhere to go at the start: iteration 18, package
+## B): its machine writes nowhere and says NOT PLUGGED IN.
+func lay_loose(at: Vector3, pool: PlugPool) -> void:
+	thing = pool.take_plug(self, Transform3D(Basis.IDENTITY, at))
+	pull_out()
+	lay_out_again()
+
+
+## Laid out afresh along its way, as long as that and a little more, and
+## stretching to twice that: as it is first laid, and again once the room
+## knows more of what stands in it (the library's shelves).
+func lay_out_again() -> void:
 	rope.natural = 0.0
 	relay()
 	rope.most = maxf(rope.natural * 2.0, MOST_AT_LEAST)
 
 
+## Whether the way it lies along now is still the way it would be laid (the
+## room learnt of something in it since).
+func lies_along_its_way() -> bool:
+	if way.size() < 2 or not way_along.is_valid():
+		return true
+	var again: PackedVector3Array = way_along.call(way[0], way[way.size() - 1])
+	return again.size() == way.size()
+
+
 ## Lay it again from its sign to where its plug is: down to the floor, along
 ## it and up, its slack in gentle waves along the floor, so that it lies
 ## there at rest from the first frame (put back in its jack from across the
-## room, it does not drag itself there).
+## room, it does not drag itself there). Along the floor it goes straight,
+## or round what stands in the way (`way_along`), into whatever jack it is in
+## or to wherever its plug lies.
 func relay() -> void:
 	_follow_ends()
 	var start: Vector3 = rope.start
@@ -116,11 +148,15 @@ func relay() -> void:
 	var tail: PackedVector3Array = PackedVector3Array(
 		[Vector3(end.x, low, end.z) + away * 0.3, end + rope.end_out * 0.12, end]
 	)
-	# Along the floor: straight, or by the way round (`via`) into its usual jack.
+	# Along the floor: straight, or round what stands in the way.
 	var floor_way: PackedVector3Array = PackedVector3Array([head[2]])
-	if jack == usual:
-		for point: Vector3 in via:
-			floor_way.append(Vector3(point.x, low, point.z))
+	way = PackedVector3Array([head[2], tail[0]])
+	if way_along.is_valid():
+		var found: PackedVector3Array = way_along.call(head[2], tail[0])
+		if found.size() > 2:
+			way = found
+			for corner: int in range(1, found.size() - 1):
+				floor_way.append(Vector3(found[corner].x, low, found[corner].z))
 	floor_way.append(tail[0])
 	var straight: PackedVector3Array = head + floor_way.slice(1, floor_way.size() - 1) + tail
 	var fixed: float = _length_of(straight)

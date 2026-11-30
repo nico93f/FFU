@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/furniture.gd" id="1_aa4ne"]
+
+[node name="Sofa" type="Node3D" unique_id=1740199318]
+script = ExtResource("1_aa4ne")

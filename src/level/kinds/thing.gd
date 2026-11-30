@@ -16,6 +16,11 @@ const KIND: StringName = &"thing"
 var what: String = "chair"
 
 
+## Lying about in a club or in a studio (iteration 18, package B).
+func belongs() -> int:
+	return EITHER
+
+
 func _tell(facts: LevelFacts) -> void:
 	facts.things.append([StringName(what), position, deg_to_rad(Level.turn_of(basis))])
 

@@ -10,7 +10,8 @@ extends GearCase
 ## fitting it while empty; the Lug plugged into it; written to a cartridge;
 ## saved, read back and played at the party, on the stage's second keyboard;
 ## the guided recipes' readings; the god mode panel. And a fifth
-## synthesizer, added by one line in the line-up (`StudioSynths.lineup`).
+## synthesizer, one piece more in a studio's file (iteration 18, package B:
+## before, a line in the static line-up `StudioSynths.lineup`).
 ## With real mouse and key events on parts found by id.
 
 const CROWD_SEED: int = 3
@@ -19,11 +20,12 @@ const TEMPO: float = 240.0
 const SAVES_IN: String = "res://.shots/tests/fourth_synth_%d/"
 ## The piano roll's lowest row shown.
 const LOW: int = 48
-## Where the fifth synthesizer of the test stands: in the middle of the
-## room, out of every way the test takes (it focuses, it does not walk).
-const FIFTH: Array = [&"bass_3", Vector3(-1.4, 0.0, 17.0)]
-## How many synthesizers the game's line-up has: what is put back.
-const SYNTHS: int = 4
+## The fifth synthesizer of the test, a piece of the studio's file: in the
+## middle of the room (z 17 of the playground), out of every way the test
+## takes (it focuses, it does not walk).
+const FIFTH: Dictionary = {
+	"kind": "synth", "name": "synth 5", "at": [-1.4, 0.0, 4.0], "track": "bass_3"
+}
 
 var _studio: Studio
 var _music: SongPlayer
@@ -322,7 +324,7 @@ func test_the_guided_recipes_see_it() -> void:
 	_finish()
 
 
-func test_a_fifth_synthesizer_is_a_line_in_the_line_up() -> void:
+func test_a_fifth_synthesizer_is_a_piece_in_the_studio_s_file() -> void:
 	await _start(true)
 	var song: Song = _music.song
 	var bass_3: int = song.track_index(&"bass_3")
@@ -388,9 +390,6 @@ func _two_bars() -> Song:
 
 
 func _start(fifth: bool = false) -> void:
-	_put_back_the_lineup()
-	if fifth:
-		StudioSynths.lineup.append(FIFTH)
 	_saved_dir = Cartridge.save_dir
 	_saves = SAVES_IN % OS.get_process_id()
 	Cartridge.save_dir = _saves
@@ -404,6 +403,10 @@ func _start(fifth: bool = false) -> void:
 	Music.set_playing(true)
 	_main = MAIN.instantiate()
 	_main.alien_seed = CROWD_SEED
+	if fifth:
+		var studio: Level = Level.studio_named(Level.STUDIO)
+		studio.pieces.append(FIFTH.duplicate(true))
+		_main.studio_level = studio
 	add_child(_main)
 	_studio = _main.studio
 	_music = _studio.music
@@ -419,17 +422,9 @@ func _start(fifth: bool = false) -> void:
 
 
 func _finish() -> void:
-	_put_back_the_lineup()
 	Cartridge.save_dir = _saved_dir
 	RollClipboard.empty()
 	_clear_saves()
-
-
-## The line-up as the game has it: a fifth added by a test taken away (the
-## list is static, and outlives a game in the process).
-func _put_back_the_lineup() -> void:
-	while StudioSynths.lineup.size() > SYNTHS:
-		StudioSynths.lineup.pop_back()
 
 
 func _clear_saves() -> void:

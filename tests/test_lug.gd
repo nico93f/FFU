@@ -19,7 +19,7 @@ var _bass: int = 0
 func test_the_lug_stands_in_the_studio_and_is_walked_up_to() -> void:
 	await _start(false)
 	check(_lug != null, "the studio has a Lug")
-	eq(_lug.global_position, Studio.LUG_AT, "at its place")
+	eq(_lug.global_position, Playground.STUDIO_LUG_AT, "at its place")
 	eq(_lug.gear_name, Studio.LUG_NAME, "the tools call it lug")
 	check(_lug.music == _music, "it plays the studio's song")
 	check(_lug in _main.gear, "it is gear the player can focus on")

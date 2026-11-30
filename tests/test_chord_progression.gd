@@ -98,42 +98,52 @@ func test_a_new_key_renames_the_blocks() -> void:
 func test_the_studio_has_places_for_the_easy_instruments() -> void:
 	await _start(false)
 	var places: Dictionary[String, Vector3] = {
-		"the laptop": Studio.LAPTOP_AT,
-		"the Chord Bar": Studio.CHORD_BAR_AT,
-		"the Lug": Studio.LUG_AT,
-		"the Crank": Studio.CRANK_AT,
-		"the Bop Pot": Studio.POT_AT,
+		"the laptop": Playground.STUDIO_LAPTOP_AT,
+		"the Chord Bar": Playground.STUDIO_CHORD_BAR_AT,
+		"the Lug": Playground.STUDIO_LUG_AT,
+		"the Crank": Playground.STUDIO_CRANK_AT,
+		"the Bop Pot": Playground.STUDIO_POT_AT,
 	}
 	var space: PhysicsDirectSpaceState3D = _main.get_world_3d().direct_space_state
 	for name: String in places:
 		var at: Vector3 = places[name]
 		check(_studio.contains(at), "%s's place is in the studio" % name)
 		check(
-			_clear(space, at + Vector3(0.0, 0.85, 0.0), Studio.PLACE, _standing_at(at)),
+			_clear(space, at + Vector3(0.0, 0.85, 0.0), Playground.STUDIO_PLACE, _standing_at(at)),
 			"%s's floor is clear but for what stands there" % name
 		)
-		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + Studio.STAND / 2.0)
-		var stand_room: Vector2 = Vector2(0.9, Studio.STAND)
+		var stand: Vector3 = (
+			at + Vector3(0.0, 0.0, Playground.STUDIO_PLACE.y / 2.0 + Playground.STUDIO_STAND / 2.0)
+		)
+		var stand_room: Vector2 = Vector2(0.9, Playground.STUDIO_STAND)
 		check(
 			_clear(space, stand + Vector3(0.0, 0.85, 0.0), stand_room),
 			"%s's player has room" % name
 		)
-		var eye: Vector3 = at + Vector3(0.0, 2.0, Studio.PLACE.y / 2.0 + 0.8)
-		check(_studio.contains(eye) and eye.z < Studio.BACK - 0.25, "%s's camera has room" % name)
+		var eye: Vector3 = at + Vector3(0.0, 2.0, Playground.STUDIO_PLACE.y / 2.0 + 0.8)
+		check(
+			_studio.contains(eye) and eye.z < Playground.STUDIO_BACK - 0.25,
+			"%s's camera has room" % name
+		)
 		for other: String in places:
 			if other != name:
 				var apart: float = absf(places[other].x - at.x)
-				check(apart >= Studio.PLACE.x + 0.4, "%s and %s are apart" % [name, other])
+				check(
+					apart >= Playground.STUDIO_PLACE.x + 0.4, "%s and %s are apart" % [name, other]
+				)
 
 
 func test_the_way_to_the_back_row_on_the_left() -> void:
 	await _start(false)
-	await _walk_round(LEFT_LANE, [Studio.CHORD_BAR_AT, Studio.LUG_AT, Studio.LAPTOP_AT])
+	await _walk_round(
+		LEFT_LANE,
+		[Playground.STUDIO_CHORD_BAR_AT, Playground.STUDIO_LUG_AT, Playground.STUDIO_LAPTOP_AT]
+	)
 
 
 func test_the_way_to_the_back_row_on_the_right() -> void:
 	await _start(false)
-	await _walk_round(RIGHT_LANE, [Studio.POT_AT, Studio.CRANK_AT])
+	await _walk_round(RIGHT_LANE, [Playground.STUDIO_POT_AT, Playground.STUDIO_CRANK_AT])
 
 
 ## From the door round one side of the sofa, then along behind it, and
@@ -148,7 +158,7 @@ func _walk_round(lane: float, places: Array[Vector3]) -> void:
 	arrived = arrived and await _walk_to(Vector3(lane, 0.0, BEHIND_SOFA))
 	check(arrived, "from the door round the sofa")
 	for at: Vector3 in places:
-		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + 0.5)
+		var stand: Vector3 = at + Vector3(0.0, 0.0, Playground.STUDIO_PLACE.y / 2.0 + 0.5)
 		var built: Focusable = _built_at(at)
 		if built != null:
 			# A back-row instrument is played from the walkway in front of it:
@@ -184,7 +194,7 @@ func _start(with_bench: bool = true) -> void:
 	if not with_bench:
 		return
 	_bench = BENCH.new(_music)
-	_bench.position = Studio.LAPTOP_AT
+	_bench.position = Playground.STUDIO_LAPTOP_AT - Playground.STUDIO_DOOR
 	_studio.add_child(_bench)
 	_main.gear.append(_bench)
 	_gear = _bench
@@ -205,7 +215,11 @@ func _notes(track: int) -> String:
 func _gap_beside(x: float, lane: float) -> float:
 	var row: Array[float] = []
 	for at: Vector3 in [
-		Studio.LUG_AT, Studio.CHORD_BAR_AT, Studio.LAPTOP_AT, Studio.CRANK_AT, Studio.POT_AT
+		Playground.STUDIO_LUG_AT,
+		Playground.STUDIO_CHORD_BAR_AT,
+		Playground.STUDIO_LAPTOP_AT,
+		Playground.STUDIO_CRANK_AT,
+		Playground.STUDIO_POT_AT
 	]:
 		row.append(at.x)
 	row.sort()

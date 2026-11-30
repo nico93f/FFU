@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/drum_machine.gd" id="1_ebcpp"]
+
+[node name="Drum Machine" type="Node3D" unique_id=393477626]
+script = ExtResource("1_ebcpp")

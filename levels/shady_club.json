@@ -4,7 +4,7 @@
 	"guests": 60,
 	"pieces": [
 		{"kind": "hall", "name": "hall", "at": [0, 0, 0], "size": [20, 4.2, 16], "neon": true, "colour": [0.12, 0.06, 0.07]},
-		{"kind": "studio", "name": "studio", "at": [0, 0, 8]},
+		{"kind": "studio", "name": "studio", "at": [0, 0, 8], "room": "studio"},
 		{"kind": "spawn", "name": "spawn", "at": [0, 0, 5.5], "clear": 2.5},
 		{"kind": "platform", "name": "stage", "at": [0, 0, -6], "size": [12, 0.5, 4], "rail": false, "neon": true, "colour": [0.16, 0.09, 0.1]},
 		{"kind": "ramp", "name": "ramp", "at": [6, 0, -6], "turn": 90, "size": [1.6, 0.5, 1.6], "glow": true, "rail": false, "lip": false, "foot_clear": 1.6},

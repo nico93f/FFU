@@ -1,0 +1,178 @@
+@tool
+class_name StudioScene
+extends LevelScene
+## A studio as a scene in Godot's editor (iteration 18, package B): the root
+## of a studio's scene (`levels/studios/`, the user's `my_levels/studios/`,
+## made by `tools/level.sh new-studio NAME`), with the studio's pieces as its
+## children, dragged in from the studio's shelf (`levels/kit/studio/`): the
+## room, the instruments, the furniture, the library's runs, the book stand,
+## the crate. Saving the scene writes its data beside it, as any level's.
+##
+## While it is open it keeps the pieces on a fine grid (5 cm, quarter turns
+## in steps of 15 degrees), each instrument drawn as a stand-in with its name
+## and where its player stands, and it draws what the pieces cannot say
+## alone: the way each easy machine's cable lies along the floor to the
+## instrument it is plugged into, in that instrument's colour with its
+## length (red, and said so, where no way is found round what stands in it),
+## and what is wrong (a yellow warning on the piece, all of them on the
+## root).
+##
+## Run by itself (F6) it is the game in the starter's hall with this studio
+## on its wall (as it is drawn, saved or not), the player just inside its
+## door, looking in.
+
+## The hall a studio is walked in.
+const STARTER: String = "res://levels/starter.json"
+## A cable over this long is said to be long (its rope thins out).
+const LONG_CABLE: float = 12.0
+## The cables' thickness (and how far off things a way keeps: `StudioCables`'
+## own).
+const CABLE_GROW: float = StudioCables.CLEARS_BY
+const NO_WAY: Color = Color(1.0, 0.25, 0.25)
+
+## The way each cable lies, by its machine's name (the studio's own space).
+var cable_ways: Dictionary[String, PackedVector3Array] = {}
+## How many cables have no way along the floor.
+var lost: int = 0
+
+
+func _init() -> void:
+	level_name = "My studio"
+	guests = 0
+	snap = 0.05
+
+
+## A scene for a studio's file, ready to be packed and saved.
+static func for_studio(level: Level, called: String, grid: float = 0.05) -> StudioScene:
+	return LevelScene.for_level(level, called, grid, StudioScene.new()) as StudioScene
+
+
+## What a studio has no use for is not in its inspector (the guests, the
+## dots, the run to the stage's laptop).
+func _validate_property(property: Dictionary) -> void:
+	if property["name"] in ["guests", "show_guests", "show_way"]:
+		property["usage"] = PROPERTY_USAGE_STORAGE
+
+
+func _is_studio() -> bool:
+	return true
+
+
+func _said_more() -> String:
+	return ", %d cables drawn, %d with no way" % [cable_ways.size(), lost]
+
+
+## The game, in the starter's hall with this studio on its wall as it is
+## drawn here (F6), the player just inside its door.
+func walk() -> void:
+	var studio: Level = to_level()
+	for piece: LevelPiece in pieces():
+		piece.queue_free()
+	var scene: PackedScene = load(MAIN)
+	var game: Node = scene.instantiate()
+	game.set(&"level", Level.open(STARTER))
+	game.set(&"studio_level", studio)
+	game.set(&"start_in_studio", true)
+	add_child(game)
+
+
+## The cables' ways along the floor, drawn.
+func _draw_helpers() -> void:
+	if _helpers != null:
+		remove_child(_helpers)
+		_helpers.queue_free()
+	_helpers = Node3D.new()
+	_helpers.name = "Helpers"
+	add_child(_helpers, false, Node.INTERNAL_MODE_BACK)
+	dots = 0
+	run_length = 0.0
+	cable_ways.clear()
+	lost = 0
+	var studio: StudioFacts = facts.studio
+	if studio == null:
+		return
+	var floor_way: CableWay = studio.cable_floor(CABLE_GROW)
+	floor_way.keep_off = StudioCables.KEEPS_OFF
+	for machine: StudioFacts.Placed in studio.of_kind(StudioFacts.EASY):
+		var target: StudioFacts.Placed = studio.named(machine.into)
+		if target == null:
+			continue
+		var from: Vector3 = machine.frame * _sign_floor(machine.what)
+		var to: Vector3 = target.frame * _jack_floor(target.kind)
+		var way: PackedVector3Array = floor_way.between(from, to)
+		var tint: Color = _colour_of(target)
+		if way.is_empty():
+			lost += 1
+			way = PackedVector3Array([from, to])
+			tint = NO_WAY
+			_warn(
+				machine.name,
+				"no way along the floor to %s: its cable is laid straight" % target.name
+			)
+		var long: float = CableWay.length(way)
+		if long > LONG_CABLE:
+			_warn(
+				machine.name,
+				"its cable is %.1f m long: over %d m it thins out" % [long, LONG_CABLE]
+			)
+		cable_ways[machine.name] = way
+		_draw_cable(way, tint, "%.1f m" % long)
+
+
+## Where a machine's cable comes down to the floor, in its own space: under
+## its sign (`StudioCables.OUTS`), a little behind it.
+static func _sign_floor(what: String) -> Vector3:
+	var sign: Vector3 = StudioCables.OUTS.get(what, [Vector3.ZERO])[0]
+	return Vector3(sign.x, 0.0, sign.z - 0.3)
+
+
+## Where a cable comes up off the floor to an instrument's jack, in its own
+## space: in front of the jack.
+static func _jack_floor(kind: StringName) -> Vector3:
+	var jack: Vector3 = (
+		StudioCables.DRUMS_JACK if kind == StudioFacts.DRUMS else StudioCables.SYNTH_JACK
+	)
+	return Vector3(jack.x, 0.0, jack.z + 0.4)
+
+
+static func _colour_of(target: StudioFacts.Placed) -> Color:
+	if target.kind == StudioFacts.SYNTH:
+		return SynthPiece.COLOURS.get(target.track, Color.WHITE)
+	return DrumMachinePiece.COLOURS[0]
+
+
+## A warning on a piece, and on the root.
+func _warn(called: String, what: String) -> void:
+	problems.append("%s: %s" % [called, what])
+	var piece: LevelPiece = get_node_or_null(NodePath(called)) as LevelPiece
+	if piece != null:
+		var said: PackedStringArray = piece.problems.duplicate()
+		said.append(what)
+		piece.problems = said
+
+
+## A way drawn on the floor, a bar a stretch, its length in words over its
+## middle.
+func _draw_cable(way: PackedVector3Array, tint: Color, words: String) -> void:
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = tint
+	for index: int in range(1, way.size()):
+		var from: Vector3 = way[index - 1]
+		var to: Vector3 = way[index]
+		var long: float = from.distance_to(to)
+		if long < 0.01:
+			continue
+		var bar: MeshInstance3D = Shapes.box(Vector3(0.05, 0.02, long), paint)
+		bar.basis = Basis.looking_at((to - from).normalized(), Vector3.UP)
+		bar.position = (from + to) / 2.0 + Vector3(0.0, 0.03, 0.0)
+		_helpers.add_child(bar)
+	var label: Label3D = Label3D.new()
+	label.text = words
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.pixel_size = LevelPiece.WORDS
+	label.modulate = tint
+	label.outline_size = 6
+	label.position = way[way.size() / 2] + Vector3(0.0, 0.4, 0.0)
+	_helpers.add_child(label)

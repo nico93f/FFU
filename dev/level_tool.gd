@@ -5,8 +5,9 @@ extends Node
 ##
 ## - `--level-scene=DATA,SCENE` (and `,GRID`): the level in the file DATA as
 ##   a scene for Godot's editor, saved as SCENE (a `LevelScene` with the
-##   level's pieces under it), its grid GRID metres (0.5 if not given).
-##   Never over a scene that is there already.
+##   level's pieces under it; a studio's file, a `StudioScene`), its grid GRID
+##   metres (0.5 if not given; a studio's 0.05). Never over a scene that is
+##   there already.
 ## - `--level-data=SCENE,DATA`: the data of the level drawn in SCENE, written
 ##   to DATA: what saving the scene in the editor does.
 ## - `--level-tidy=DATA`: the level's file written again the way the kit
@@ -17,6 +18,9 @@ extends Node
 ##   into a level, written into FOLDER.
 ##
 ## Files are given from the project's folder (`levels/playground.json`).
+
+## The sizes of the shelf's presets that are not their kind's start.
+const PRESET_SIZES: Dictionary[String, Vector3] = {"rug": Vector3(3.6, 0.012, 2.8)}
 
 var _failed: bool = false
 
@@ -58,8 +62,15 @@ func _scene(cue: PackedStringArray) -> String:
 		return "%s is not a level" % data
 	if FileAccess.file_exists(where):
 		return "%s is there already: it is not written over" % where
-	var grid: float = cue[2].to_float() if cue.size() > 2 else 0.5
-	var root: LevelScene = LevelScene.for_level(level, where.get_file().get_basename(), grid)
+	var called: String = where.get_file().get_basename()
+	var root: LevelScene = null
+	if level.is_studio():
+		# A studio's scene: its own grid, 5 cm (iteration 18, package B).
+		var fine: float = cue[2].to_float() if cue.size() > 2 else 0.05
+		root = StudioScene.for_studio(level, called, fine)
+	else:
+		var grid: float = cue[2].to_float() if cue.size() > 2 else 0.5
+		root = LevelScene.for_level(level, called, grid)
 	var packed: PackedScene = PackedScene.new()
 	var result: int = packed.pack(root)
 	root.free()
@@ -119,6 +130,8 @@ func _through_the_kit(level: Level) -> Level:
 func _check(asked: String) -> String:
 	var level: Level = Level.named(asked)
 	if level == null:
+		level = Level.studio_named(asked)
+	if level == null:
 		level = Level.open(_path(asked))
 	if level == null:
 		return "there is no level %s" % asked
@@ -153,22 +166,39 @@ func _check(asked: String) -> String:
 	return ""
 
 
+## The shelf: a scene for each kind of a club's level in FOLDER, and for each
+## of a studio's in FOLDER/studio (a scene a preset for the kinds with a
+## `what`: `lug.tscn`, `sofa.tscn`), each as the kind starts it. A scene that
+## is there already is left as it is (written again it would only change its
+## ids).
 func _kit(folder: String) -> String:
-	DirAccess.make_dir_recursive_absolute(folder)
 	var made: int = 0
+	var there: int = 0
 	for kind: StringName in LevelKinds.names():
 		if kind == LevelKinds.UNKNOWN:
 			continue
-		var piece: LevelPiece = LevelKinds.make(kind)
-		var packed: PackedScene = PackedScene.new()
-		var result: int = packed.pack(piece)
-		piece.free()
-		if result == OK:
-			result = ResourceSaver.save(packed, folder.path_join("%s.tscn" % kind))
-		if result != OK:
-			return "could not write the kit's %s (%d)" % [kind, result]
-		made += 1
-	print("level: the kit, %d pieces, in %s" % [made, folder])
+		for shelf: Array in LevelKinds.shelf_files(kind):
+			var where: String = folder.path_join(shelf[0])
+			if FileAccess.file_exists(where):
+				there += 1
+				continue
+			DirAccess.make_dir_recursive_absolute(where.get_base_dir())
+			var piece: LevelPiece = LevelKinds.make(kind)
+			var what: String = shelf[1]
+			if not what.is_empty():
+				piece.set(&"what", what)
+				piece.name = what.capitalize()
+				if PRESET_SIZES.has(what):
+					piece.set(&"size", PRESET_SIZES[what])
+			var packed: PackedScene = PackedScene.new()
+			var result: int = packed.pack(piece)
+			piece.free()
+			if result == OK:
+				result = ResourceSaver.save(packed, where)
+			if result != OK:
+				return "could not write the kit's %s (%d)" % [shelf[0], result]
+			made += 1
+	print("level: the kit in %s: %d pieces written, %d there already" % [folder, made, there])
 	return ""
 
 

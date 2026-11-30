@@ -48,10 +48,13 @@ func test_the_hall_with_the_studio_and_the_lobby_off_it() -> void:
 		studio.contains(Playground.SPAWN_POSITION + Vector3(0.0, 1.0, 5.0)),
 		"with the studio behind them, through its door"
 	)
-	var outside: Vector3 = Vector3(0.0, 1.0, Studio.WALL_MIDDLE - 0.6)
+	var outside: Vector3 = Vector3(0.0, 1.0, Playground.STUDIO_WALL_MIDDLE - 0.6)
 	check(Playground.HALL.has_point(outside), "the studio's door opens onto the hall")
 	near(
-		Studio.WALL_MIDDLE, Playground.HALL_END + PartyRoom.WALL / 2.0, 0.001, "in the hall's wall"
+		(studio.transform * Vector3(0.0, 0.0, Studio.WALL_MIDDLE)).z,
+		Playground.HALL_END + PartyRoom.WALL / 2.0,
+		0.001,
+		"in the hall's wall"
 	)
 	check(room.lobby_door != null, "the lobby has a door")
 	var door: Vector3 = room.lobby_door.global_position
@@ -411,9 +414,9 @@ func test_the_run_from_the_shelf_through_the_crowd_to_the_stand() -> void:
 	var behind: Vector3 = keyboard.global_position + Vector3(0.0, 0.0, -1.0)
 	var gap: float = (Playground.DRUMS_AT[0].x + Playground.KEYS_AT[0].x) / 2.0 + 0.05
 	var out: Array[Vector3] = [
-		Vector3(-1.2, 0.0, Studio.FRONT + 3.0),
-		Vector3(0.0, 0.0, Studio.FRONT + 1.0),
-		Vector3(0.0, 0.0, Studio.WALL_MIDDLE - 1.5),
+		Vector3(-1.2, 0.0, Playground.STUDIO_INSIDE + 3.0),
+		Vector3(0.0, 0.0, Playground.STUDIO_INSIDE + 1.0),
+		Vector3(0.0, 0.0, Playground.STUDIO_WALL_MIDDLE - 1.5),
 	]
 	var onto: Array[Vector3] = [
 		Vector3(top.x, high, Playground.STAND_FRONT - 0.6),

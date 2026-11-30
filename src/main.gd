@@ -59,6 +59,14 @@ var rack: Rack
 var stage_rest: StageRest
 ## The quiet room behind the glass, with its own song (`studio.music`).
 var studio: Studio
+## The studio's own file it is built from (iteration 18, package B): set it
+## before the game enters the tree (a test of a studio of its own does, and a
+## studio's scene run by itself); not set, the one the level's studio piece
+## names (`room`), or the game's own if that cannot be read.
+var studio_level: Level = null
+## The player comes in just inside the studio's door, looking in, instead of
+## where the level says (a studio's scene run by itself, F6).
+var start_in_studio: bool = false
 var player: Player
 var rig: CameraRig
 var hud: Hud
@@ -143,23 +151,11 @@ func _ready() -> void:
 		add_child(rack)
 		gear.append(rack)
 
-	studio = Studio.new()
+	studio = Studio.new(_studio_level(facts))
 	studio.stand_at(facts.studio_door)
 	add_child(studio)
-	gear.append_array(studio.synths)
-	gear.append_array(
-		[
-			studio.drums,
-			studio.pot,
-			studio.laptop,
-			studio.lug,
-			studio.chord_bar,
-			studio.crank,
-			studio.mouth_choir,
-			studio.master,
-			studio.fader
-		]
-	)
+	for instrument: Variant in studio.instruments():
+		gear.append(instrument as Focusable)
 
 	player = Player.new()
 	player.position = facts.spawn
@@ -175,7 +171,9 @@ func _ready() -> void:
 
 	sandbox = Sandbox.new(player)
 	sandbox.crowd = room.crowd
-	sandbox.start = facts.things
+	var lying: Array[Array] = facts.things.duplicate()
+	lying.append_array(_things_in_the_studio())
+	sandbox.start = lying
 	sandbox.ground = PartyRoom.ground
 	sandbox.songs = songs
 	sandbox.play_song = play_song
@@ -186,7 +184,7 @@ func _ready() -> void:
 	sandbox.effects_kept_out = studio.contains
 	add_child(sandbox)
 
-	cartridges = Cartridges.new(player)
+	cartridges = Cartridges.new(player, studio.layout)
 	cartridges.music_at = music_at
 	cartridges.stand_at(studio.transform)
 	add_child(cartridges)
@@ -213,8 +211,14 @@ func _ready() -> void:
 	rig = CameraRig.new()
 	rig.target = player
 	add_child(rig)
-	# The player comes in facing the way the level says.
-	if facts.spawn_yaw != 0.0:
+	# The player comes in facing the way the level says (or, a studio's scene
+	# run by itself, just inside the studio's door, looking in).
+	if start_in_studio:
+		player.position = studio.transform * Vector3(0.0, 0.0, Studio.FRONT + 1.0)
+		var looking_in: float = PI + studio.rotation.y
+		rig.yaw = looking_in
+		player.body.rotation.y = looking_in
+	elif facts.spawn_yaw != 0.0:
 		rig.yaw = facts.spawn_yaw
 		player.body.rotation.y = facts.spawn_yaw
 	studio.camera = rig.camera
@@ -323,6 +327,34 @@ func _unhandled_input(event: InputEvent) -> void:
 ## where the player is (the shelf's cartridge pointed at) asks this.
 func music_at(point: Vector3) -> SongPlayer:
 	return studio.music_at(point)
+
+
+## The studio's file the game opens (iteration 18, package B): the one set
+## before the game entered the tree, or the one the level's studio piece
+## names, or (missing or broken, said so) the game's own.
+func _studio_level(facts: LevelFacts) -> Level:
+	if studio_level != null:
+		return studio_level
+	var named: Level = Level.studio_named(facts.studio_room)
+	if named == null:
+		print(
+			(
+				"level: %s: there is no studio called %s; the game's own instead"
+				% [level.name, facts.studio_room]
+			)
+		)
+		named = Level.studio_named(Level.STUDIO)
+	return named
+
+
+## What lies about in the studio at the start (its `thing` pieces), where the
+## level has the studio, as the sandbox has its things.
+func _things_in_the_studio() -> Array[Array]:
+	var found: Array[Array] = []
+	for thing: Array in studio.facts.things:
+		var at: Vector3 = studio.transform * (thing[1] as Vector3)
+		found.append([thing[0], at, float(thing[2]) + studio.rotation.y])
+	return found
 
 
 ## In the god mode panel (`GodBook`): the list of songs, and the stage's

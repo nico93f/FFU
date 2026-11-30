@@ -15,24 +15,21 @@ extends Node3D
 ## readable.
 ##
 ## Each bay is as long as its cartridges need (`CartridgeShelf.length_for`);
-## the player's own bay takes what is left of its wall.
+## the player's own bay takes what is left of its run.
+##
+## Since iteration 18's package B the bays stand in the runs the studio's
+## file has (`library` pieces, `LibraryPiece`): each run its genres in the
+## order written, left to right as the player faces them, packed against
+## its right end (today's studio: synthwave, dub, boom bap and lo-fi along
+## the -X wall, lo-fi by the window; the player's own, house, techno and drum
+## and bass along the +X wall). A studio with no run has no bays.
 ##
 ## Everything here is in the studio's own space (`stand_at` puts it where
 ## the level has the studio).
 
-## The order of the bays, and which wall each goes on: the wall at -X faces
-## +X, the one at +X faces -X. `YOURS` is the player's own.
-const YOURS: String = "yours"
-const WALLS: Array[Array] = [
-	["lofi", "boom-bap", "dub", "synthwave"],
-	[YOURS, "house", "techno", "drum-and-bass"],
-]
-## Along each wall (z): from far enough from the wall between the rooms
-## that nothing on a board is in reach of a player on the party's side of
-## it, to where the back row's instruments would be nearer than the last
-## bay's middle.
-const FROM_Z: float = 14.5
-const TO_Z: float = 21.25
+## The player's own bay, and every genre no run names.
+const YOURS: String = LibraryPiece.YOURS
+const REST: String = LibraryPiece.REST
 ## Between two bays.
 const BETWEEN: float = 0.06
 ## The least the player's own bay is long.
@@ -41,26 +38,45 @@ const OWN_LEAST: float = 0.7
 ## Every bay, and the player's own.
 var bays: Array[CartridgeShelf] = []
 var own_bay: CartridgeShelf = null
+## What did not fit, in words (the game says it as it starts).
+var problems: PackedStringArray = PackedStringArray()
 
 
 ## A library for the found cartridges (`found`, read once as the game
-## starts); a genre with none has no bay, and one the walls do not name
-## goes on the wall that has room.
-func _init(found: Array[Cartridge]) -> void:
+## starts), in the studio's runs of bays (`runs`: the `library` pieces of
+## its file, `StudioFacts`); a genre with none has no bay, and one no run
+## names goes on the run that says `rest`, or else on the one with the most
+## room.
+func _init(found: Array[Cartridge], runs: Array[StudioFacts.Placed] = []) -> void:
 	name = "Library"
 	var by_genre: Dictionary[String, Array] = {}
 	for cartridge: Cartridge in found:
 		if not by_genre.has(cartridge.genre):
 			by_genre[cartridge.genre] = []
 		by_genre[cartridge.genre].append(cartridge)
-	var walls: Array[Array] = []
-	for wall: Array in WALLS:
-		walls.append(wall.duplicate())
+	if runs.is_empty():
+		return
+	var lists: Array[PackedStringArray] = []
+	var named: Dictionary[String, bool] = {}
+	for run: StudioFacts.Placed in runs:
+		var genres: PackedStringArray = LibraryPiece.list_of(str(run.fields.get("genres", "")))
+		lists.append(genres)
+		for genre: String in genres:
+			named[genre] = true
 	for genre: String in by_genre:
-		if not walls[0].has(genre) and not walls[1].has(genre):
-			walls[0 if _used(walls[0], by_genre) <= _used(walls[1], by_genre) else 1].append(genre)
-	for side: int in walls.size():
-		_line_wall(side, walls[side], by_genre)
+		if named.has(genre):
+			continue
+		var into: int = -1
+		for index: int in lists.size():
+			if lists[index].has(REST):
+				into = index
+		if into < 0:
+			into = _roomiest(runs, lists, by_genre)
+		# Left of the rest: laid after them.
+		var at: int = maxi(lists[into].find(REST), 0)
+		lists[into].insert(at, genre)
+	for index: int in runs.size():
+		_line_run(runs[index], lists[index], by_genre)
 
 
 ## Put the whole library where a level has the studio (`frame`: the studio's
@@ -122,23 +138,37 @@ func bay_for(genre: String) -> CartridgeShelf:
 	return null
 
 
-func _line_wall(side: int, genres: Array, by_genre: Dictionary[String, Array]) -> void:
+## A run's bays, laid from its right end leftwards (the genres written last
+## first), a gap between neighbours, the player's own taking what the others
+## leave of its length.
+func _line_run(
+	run: StudioFacts.Placed, genres: PackedStringArray, by_genre: Dictionary[String, Array]
+) -> void:
+	var long_run: float = float(run.fields.get("length", 0.0))
 	var needs: Dictionary[String, float] = {}
 	var used: float = 0.0
 	for genre: String in genres:
-		if genre == YOURS:
+		if genre == YOURS or not by_genre.has(genre):
 			continue
-		if not by_genre.has(genre):
-			continue
-		var cartridges: Array[Cartridge] = []
-		cartridges.assign(by_genre[genre])
-		needs[genre] = CartridgeShelf.length_for(cartridges)
+		needs[genre] = CartridgeShelf.length_for(_of(genre, by_genre))
 		used += needs[genre] + BETWEEN
-	var room: float = TO_Z - FROM_Z
 	if genres.has(YOURS):
-		needs[YOURS] = maxf(OWN_LEAST, room - used - BETWEEN)
-	var z: float = FROM_Z
-	for genre: String in genres:
+		needs[YOURS] = maxf(OWN_LEAST, long_run - used)
+		used += needs[YOURS]
+	else:
+		used -= BETWEEN
+	if used > long_run + 0.01:
+		problems.append(
+			(
+				"%s: its bays need %.2f m of its %.2f m: the leftmost stand past its end"
+				% [run.name, used, long_run]
+			)
+		)
+	# A bay faces its own +X, the run its +Z: a quarter turn the other way.
+	var turned: Basis = Level.turned(Level.turn_of(run.frame.basis) - 90.0)
+	var x: float = long_run / 2.0
+	for index: int in range(genres.size() - 1, -1, -1):
+		var genre: String = genres[index]
 		if not needs.has(genre):
 			continue
 		var long: float = needs[genre]
@@ -147,30 +177,36 @@ func _line_wall(side: int, genres: Array, by_genre: Dictionary[String, Array]) -
 			"YOURS" if mine else CartridgeShelf.GENRE_NAMES.get(genre, genre.to_upper())
 		)
 		var bay: CartridgeShelf = CartridgeShelf.new(called, "" if mine else genre, long, mine)
-		# The wall at -X: the bay's front faces +X, and left as the player
-		# faces it is towards +Z (the back); at +X it is turned round.
-		var middle: float = z + long / 2.0
-		if side == 0:
-			bay.position = Vector3(-Studio.HALF_WIDTH, 0.0, middle)
-		else:
-			bay.position = Vector3(Studio.HALF_WIDTH, 0.0, middle)
-			bay.rotation.y = PI
+		bay.transform = Transform3D(turned, run.frame * Vector3(x - long / 2.0, 0.0, 0.0))
 		if not mine:
-			var cartridges: Array[Cartridge] = []
-			cartridges.assign(by_genre[genre])
-			bay.label_kinds(cartridges)
+			bay.label_kinds(_of(genre, by_genre))
 		else:
 			own_bay = bay
 		bays.append(bay)
 		add_child(bay)
-		z += long + BETWEEN
+		x -= long + BETWEEN
 
 
-func _used(wall: Array, by_genre: Dictionary[String, Array]) -> float:
-	var used: float = 0.0
-	for genre: String in wall:
-		if by_genre.has(genre):
-			var cartridges: Array[Cartridge] = []
-			cartridges.assign(by_genre[genre])
-			used += CartridgeShelf.length_for(cartridges)
-	return used
+static func _of(genre: String, by_genre: Dictionary[String, Array]) -> Array[Cartridge]:
+	var cartridges: Array[Cartridge] = []
+	cartridges.assign(by_genre.get(genre, []))
+	return cartridges
+
+
+## The run with the most room left for another genre.
+func _roomiest(
+	runs: Array[StudioFacts.Placed],
+	lists: Array[PackedStringArray],
+	by_genre: Dictionary[String, Array]
+) -> int:
+	var best: int = 0
+	var most: float = -INF
+	for index: int in runs.size():
+		var left: float = float(runs[index].fields.get("length", 0.0))
+		for genre: String in lists[index]:
+			if by_genre.has(genre):
+				left -= CartridgeShelf.length_for(_of(genre, by_genre)) + BETWEEN
+		if left > most:
+			most = left
+			best = index
+	return best

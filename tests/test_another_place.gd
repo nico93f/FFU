@@ -74,7 +74,7 @@ func test_the_studio_is_where_the_level_puts_it() -> void:
 	check(not studio.contains(Vector3(0.0, 1.0, 7.0)), "the hall is not the studio")
 	check(not studio.contains(Vector3(0.0, 1.0, 22.0)), "nor what is behind it")
 	near(studio.inside(Vector3(0.0, 0.0, 8.2)), 0.5, 0.01, "its doorway is in the club's wall")
-	var first_at: Vector3 = StudioSynths.lineup[0][1]
+	var first_at: Vector3 = Playground.STUDIO_SYNTHS[0]
 	check(studio.synth_1.global_position.is_equal_approx(_in_studio(first_at)), "its gear")
 	check(studio.contains(studio.pot.global_position), "all of it")
 	check(studio.door.global_position.z < 8.5, "and its door went with it")
@@ -178,7 +178,7 @@ func test_the_studio_on_another_wall_a_quarter_turn_round() -> void:
 		return rhodes.held and _player.grabber.stance == Grabber.Stance.OVERHEAD
 	check(await _until(up), "taken off the shelf, it goes up over the head")
 	# Through its door on foot: from inside the studio out into the hall.
-	_player.stand(_in_studio(Vector3(0.0, 0.0, Studio.FRONT + 1.0)))
+	_player.stand(_in_studio(Vector3(0.0, 0.0, Playground.STUDIO_INSIDE + 1.0)))
 	_aim(PI / 2.0)
 	await _physics(5)
 	Input.action_press(Controls.MOVE_FORWARD)
@@ -264,10 +264,10 @@ func _start(level: Level = null) -> void:
 	await get_tree().physics_frame
 
 
-## A point of the studio's own space (the playground's) where this level has
-## the studio.
+## A point of the studio as the playground has it (its door at z 13) where
+## this level has the studio.
 func _in_studio(point: Vector3) -> Vector3:
-	return (_main.get(&"studio") as Studio).transform * point
+	return Playground.in_studio(point, _main.get(&"studio") as Studio)
 
 
 func _physics(count: int) -> void:

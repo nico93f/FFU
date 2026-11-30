@@ -102,6 +102,97 @@ func test_random_silly_changes_never_hang_the_helpers() -> void:
 	root.queue_free()
 
 
+## A studio's scene (iteration 18, package B): its stand-ins, its cables'
+## ways (`CableWay`, a search over the floor) and the club's studio piece
+## drawing the studio it opens onto come back whatever is done to them.
+func test_silly_studio_arrangements_do_not_hang_the_helpers() -> void:
+	var root: StudioScene = _drawing_studio(Level.studio_named(Level.STUDIO))
+	eq(root.cable_ways.size(), 5, "the five cables' ways drawn")
+	eq(root.lost, 0, "each found")
+	eq(root.problems, PackedStringArray(), "nothing wrong with today's studio")
+	var synth: LevelPiece = root.get_node("synth 1")
+	var lug: EasyMachinePiece = root.get_node("lug")
+	var shelves: LibraryPiece = root.get_node("shelves left")
+	var silly: Array[Callable] = [
+		func() -> void: lug.into = "lug",
+		func() -> void: lug.into = "drum machine",
+		func() -> void: lug.into = "nothing at all",
+		func() -> void: lug.position = Vector3(5.9, 0.0, 10.7),
+		func() -> void: synth.position = Vector3(4000.0, 0.0, -3000.0),
+		func() -> void: shelves.length = 1000.0,
+		func() -> void: shelves.genres = "",
+		func() -> void: _all_at_one_place(root),
+		func() -> void: _a_wall_across(root),
+		func() -> void: _ten_synthesizers(root),
+		func() -> void: (root.get_node("room") as LevelPiece).position = Vector3(50.0, 0.0, 50.0),
+		func() -> void: _take_away(root, "room"),
+		func() -> void: _take_away(root, "drum machine"),
+	]
+	for index: int in silly.size():
+		silly[index].call()
+		var started: int = Time.get_ticks_msec()
+		root.refresh()
+		var took: int = Time.get_ticks_msec() - started
+		check(
+			took < LONGEST, "silly studio change %d: the helpers are back (%d ms)" % [index, took]
+		)
+	check(root.lost > 0 or root.cable_ways.size() < 5, "cables with no way are said")
+	# And at random, as a user trying things might.
+	var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+	dice.seed = 2
+	root.from_level(Level.studio_named(Level.STUDIO))
+	var slowest: int = 0
+	for round: int in 60:
+		var pieces: Array[LevelPiece] = root.pieces()
+		if pieces.is_empty():
+			root.from_level(Level.studio_named(Level.STUDIO))
+			continue
+		var what: String = _silly(root, pieces[dice.randi_range(0, pieces.size() - 1)], dice)
+		var started: int = Time.get_ticks_msec()
+		root.refresh()
+		var took: int = Time.get_ticks_msec() - started
+		slowest = maxi(slowest, took)
+		if took >= LONGEST:
+			check(false, "studio change %d (%s): the helpers took %d ms" % [round, what, took])
+	check(slowest < LONGEST, "60 silly changes to a studio, the slowest in %d ms" % slowest)
+	root.queue_free()
+	# The club's studio piece, opening onto studios there are and are not.
+	var club: LevelScene = _drawing(Level.open(CLUB))
+	var studio: StudioPiece = club.get_node("studio")
+	for room: String in [
+		"no_such_studio", "", "res://tests/data/studios/rearranged.json", "studio"
+	]:
+		studio.room = room
+		var started: int = Time.get_ticks_msec()
+		studio.sketch()
+		club.refresh()
+		var took: int = Time.get_ticks_msec() - started
+		check(took < LONGEST, "the club draws studio %s (%d ms)" % [room, took])
+	club.queue_free()
+
+
+func test_a_click_on_any_part_of_a_studio_s_piece_selects_it() -> void:
+	var root: StudioScene = _drawing_studio(Level.studio_named(Level.STUDIO))
+	for piece: LevelPiece in root.pieces():
+		var shapes: Array[Node] = piece.find_children("*", "GeometryInstance3D", true, false)
+		check(not shapes.is_empty(), "%s is drawn" % piece.name)
+		var clicked: int = 0
+		var floors: int = 0
+		for shape: Node in shapes:
+			var parent: Node = shape.get_parent()
+			if shape.has_meta(LevelPiece.UNCLICKABLE) or parent.has_meta(LevelPiece.UNCLICKABLE):
+				floors += 1
+				continue
+			eq(
+				_picked(root, shape),
+				piece,
+				"a click on %s's %s selects it" % [piece.name, shape.name]
+			)
+			clicked += 1
+		eq(clicked + floors, shapes.size(), "any part of %s is clicked" % piece.name)
+	root.queue_free()
+
+
 func test_a_click_on_any_part_of_a_piece_selects_the_piece() -> void:
 	var root: LevelScene = _drawing(Level.open(CLUB))
 	var hall: HallPiece = root.get_node("hall")
@@ -114,8 +205,14 @@ func test_a_click_on_any_part_of_a_piece_selects_the_piece() -> void:
 				continue
 			eq(picked, piece, "a click on %s's %s selects it" % [piece.name, shape.name])
 			clicked += 1
-		var floor_too: int = 0 if piece != hall else 1
-		eq(clicked + floor_too, shapes.size(), "any part of %s is clicked" % piece.name)
+		# A floor under everything is not what a click finds (the hall's, and
+		# since iteration 18's package B the studio's, drawn by its piece).
+		var floors: int = 0
+		for shape: Node in shapes:
+			var parent: Node = shape.get_parent()
+			if shape.has_meta(LevelPiece.UNCLICKABLE) or parent.has_meta(LevelPiece.UNCLICKABLE):
+				floors += 1
+		eq(clicked + floors, shapes.size(), "any part of %s is clicked" % piece.name)
 	# The hall's floor, under everything, is not the hall: its walls are.
 	var ground: Node = null
 	for shape: Node in hall.find_children("*", "MeshInstance3D", true, false):
@@ -270,6 +367,53 @@ func _drawing(level: Level) -> LevelScene:
 	root.from_level(level)
 	root.refresh()
 	return root
+
+
+## A studio's scene in the tree, drawn as Godot's editor draws it.
+func _drawing_studio(level: Level) -> StudioScene:
+	var root: StudioScene = StudioScene.new()
+	root.sketching = true
+	root.snap = 0.0
+	root.snap_turn = 0.0
+	add_child(root)
+	root.from_level(level)
+	root.refresh()
+	return root
+
+
+func _all_at_one_place(root: LevelScene) -> void:
+	for piece: LevelPiece in root.pieces():
+		piece.position = Vector3(1.0, 0.0, 5.0)
+
+
+## A wall of tables right across the room: no cable gets past.
+func _a_wall_across(root: LevelScene) -> void:
+	for index: int in 9:
+		var table: FurniturePiece = LevelKinds.make(&"furniture") as FurniturePiece
+		table.what = "table"
+		table.size = Vector3(1.5, 0.76, 0.6)
+		table.name = "wall table %d" % index
+		table.position = Vector3(-6.0 + index * 1.5, 0.0, 5.0)
+		table.sketching = true
+		root.add_child(table)
+		table.owner = root
+
+
+func _ten_synthesizers(root: LevelScene) -> void:
+	for index: int in 10:
+		var synth: LevelPiece = LevelKinds.make(&"synth")
+		synth.name = "more synth %d" % index
+		synth.position = Vector3(-5.0 + index, 0.0, 9.5)
+		synth.sketching = true
+		root.add_child(synth)
+		synth.owner = root
+
+
+func _take_away(root: LevelScene, called: String) -> void:
+	var piece: Node = root.get_node_or_null(called)
+	if piece != null:
+		root.remove_child(piece)
+		piece.free()
 
 
 func _says(problems: PackedStringArray, what: String) -> bool:

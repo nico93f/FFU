@@ -88,7 +88,12 @@ func test_the_studio_and_the_lobby_keep_their_light() -> void:
 	near(ClubShow.in_hall(Playground.LOBBY.get_center()), 0.0, 0.0001, "the lobby is not")
 	near(ClubShow.in_hall(Vector3(Playground.LOBBY.position.x + 0.1, 0.0, -11.5)), 0.0, 0.0001)
 	near(ClubShow.in_hall(Vector3(0.0, 0.0, 17.0)), 0.0, 0.0001, "nor the studio")
-	near(ClubShow.in_hall(Vector3(0.0, 0.0, Studio.FRONT + 0.1)), 0.0, 0.0001, "from its glass")
+	near(
+		ClubShow.in_hall(Vector3(0.0, 0.0, Playground.STUDIO_INSIDE + 0.1)),
+		0.0,
+		0.0001,
+		"from its glass"
+	)
 	var lobby: Array[Light3D] = []
 	# (The lobby's lamps are its piece's: somewhere under the room.)
 	for child: Node in _room.find_children("*", "OmniLight3D", true, false):

@@ -64,10 +64,14 @@ func test_each_easy_machine_starts_cabled_into_its_usual_instrument() -> void:
 	# instruments (filed on the floor's grid, the floor itself not).
 	var room: CableRoom = _cables.room
 	check(room.pieces > 30, "the cables know the furniture (%d pieces)" % room.pieces)
-	var sofa: Vector3 = _studio.transform * (Studio.SOFA_AT + Vector3(0.0, 0.25, 0.0))
+	var sofa: Vector3 = Playground.in_studio(
+		Playground.STUDIO_SOFA_AT + Vector3(0.0, 0.25, 0.0), _studio
+	)
 	check(room.inside(sofa), "the sofa among it")
 	check(room.inside(_studio.drums.global_position + Vector3(0.0, 0.5, 0.0)), "the drum machine")
-	check(not room.inside(_studio.transform * Vector3(0.0, 0.3, 16.6)), "not the walkway")
+	check(
+		not room.inside(Playground.in_studio(Vector3(0.0, 0.3, 16.6), _studio)), "not the walkway"
+	)
 
 
 func test_a_plug_carried_from_synth_1_to_synth_4_is_plugged_in_there() -> void:
@@ -177,7 +181,7 @@ func test_a_plug_dropped_on_the_floor_writes_nowhere() -> void:
 	await _tap(Controls.GRAB)
 	check(await _until(func() -> bool: return _player.grabber.held == cable.thing), "in the hands")
 	# Out in the middle of the room, no jack in reach: dropped.
-	_player.stand(_studio.transform * Vector3(-0.3, 0.0, 17.1))
+	_player.stand(Playground.in_studio(Vector3(-0.3, 0.0, 17.1), _studio))
 	await _frames(6)
 	eq(_cables.near, null, "no jack in reach")
 	await _tap(Controls.LET_GO)
@@ -207,7 +211,7 @@ func test_a_plug_thrown_at_a_jack_flies_into_it() -> void:
 	await _tap(Controls.GRAB)
 	check(await _until(func() -> bool: return _player.grabber.held == cable.thing), "in the hands")
 	# A couple of metres back from SYNTH 4, out of a hand's reach of a jack.
-	_player.stand(_studio.transform * Vector3(1.55, 0.0, 17.75))
+	_player.stand(Playground.in_studio(Vector3(1.55, 0.0, 17.75), _studio))
 	await _frames(4)
 	await _look_at(four.mouth())
 	eq(_cables.held(), cable.thing, "still in the hands")
@@ -290,7 +294,9 @@ func test_a_plug_carried_too_far_is_pulled_out_of_the_hands() -> void:
 	await _tap(Controls.GRAB)
 	check(await _until(func() -> bool: return _player.grabber.held == cable.thing), "in the hands")
 	# Out of the door and down the hall, far further than the cable stretches.
-	var away: Vector3 = _studio.transform * Vector3(0.0, 0.0, 13.2 - cable.rope.most - 4.0)
+	var away: Vector3 = Playground.in_studio(
+		Vector3(0.0, 0.0, 13.2 - cable.rope.most - 4.0), _studio
+	)
 	_player.stand(Vector3(away.x, PartyRoom.ground(away.x, away.z), away.z))
 	check(
 		await _until(func() -> bool: return cable.yanked > 0), "the cable pulls it out of the hands"

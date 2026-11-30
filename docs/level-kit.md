@@ -62,7 +62,7 @@ Each kind's own page is the comment at the top of its file in `src/level/kinds/`
 | Kind | What it is |
 |---|---|
 | `hall` | The party's room: a box with a floor, four walls and a ceiling, `Size` across, high and along. A level has one. It is what goes dark, what lifts off in the low-gravity moment. Not lower than 4 m: the tallest guests are over three and a half. |
-| `studio` | The whole studio (the cartridges' library, the instruments songs are built on), as it is. Its place is the middle of its doorway **on the hall's inner wall**; it lies outside the hall. Turned 0 it is on the wall at +Z, 90 at +X, 180 at -Z, -90 at -X. Its front is 12.8 m wide. A level has one. |
+| `studio` | The whole studio (the cartridges' library, the instruments songs are built on). Its place is the middle of its doorway **on the hall's inner wall**; it lies outside the hall. Turned 0 it is on the wall at +Z, 90 at +X, 180 at -Z, -90 at -X. Its front is 12.8 m wide. `Room` names the studio's own file it opens onto (`studio`, the game's, unless you say otherwise: see "Your own studio" below); in your club's scene it draws that studio in place. A level has one. |
 | `lobby` | A calm, warm room off the hall behind a swing door, where a share of the guests stands about. Placed like the studio; `Size`, and `Offset` if its door is not in its middle. Optional. |
 
 **Building**
@@ -102,6 +102,38 @@ Each kind's own page is the comment at the top of its file in `src/level/kinds/`
 | `marker` | A named place: `place floor` is the place `floor` for `--arg rave-place=floor`. |
 | `view` | A named camera: `view top` is the view `top` for `--arg rave-view=top` (pictures and clips). |
 
+## Your own studio
+
+The studio is a level of its own: a file you draw in the editor the same way, with its own shelf of pieces (every synthesizer, the drum machine, the easy machines, the laptop, the master, the fader, the furniture, the library's shelves, the book stand, the crate). Your club's studio piece says which studio it opens onto.
+
+1. **Copy today's studio.** In a terminal, in the project's folder:
+
+       tools/level.sh new-studio my_studio
+
+   That writes `my_levels/studios/my_studio.tscn` and `my_studio.json`: today's studio, piece for piece. (`--from another_studio` copies another one of yours.)
+
+2. **Open it.** In the editor's FileSystem panel open `my_levels/studios` and double-click `my_studio.tscn`. The room is drawn without its ceiling; a purple ghost of the hall's wall either side of its front, and THE PARTY in front of it, say where the party is. A click on the floor selects nothing; a click on a wall selects the room.
+
+3. **Read the stand-ins.** Each instrument is a box the size of the real one, in the colour of what it plays, its name over it (SYNTH 2, keys; LUG, INTO SYNTH 1; DRUM MACHINE). A green square on the floor is where its player stands, with an arrow the way they look. Each easy machine's cable is drawn on the floor in the colour of the instrument it goes into, with its length.
+
+4. **Move things.** As in a club (W to move, E to turn), but on a grid of **5 cm**, so you can place furniture finely. To move several pieces together, hold **Shift** and click their names in the Scene panel, then drag.
+
+5. **Add things.** The studio's shelf is `levels/kit/studio/`: `synth.tscn`, `drum_machine.tscn`, `lug.tscn`, `chord_bar.tscn`, `crank.tscn`, `pot.tscn`, `mouth_choir.tscn`, `studio_laptop.tscn`, `master.tscn`, `party_fader.tscn`, `sofa.tscn`, `table.tscn`, `plant.tscn`, `floor_lamp.tscn`, `monitor.tscn`, `rug.tscn`, `library.tscn`, `book_stand.tscn`, `crate.tscn`. Tip: right-click the folder, **Add to Favorites**, and it stays at the top of the FileSystem panel. Drag one in as in a club; give it a name of its own (F2).
+
+6. **Connect a cable.** Select an easy machine; in the Inspector set **Into** to the name of the synthesizer it should write into (its name in the Scene panel, say `synth 3`; for the Bop Pot, a drum machine). The cable's way appears on the floor, round whatever stands in it. Leave Into empty and it goes into the nearest free jack that takes it.
+
+7. **Choose what a synthesizer plays.** A synthesizer's **Track** is `auto` (the next free of bass, keys, lead, keys 3, bass 3, lead 3) or one of those. The studio plays six synthesizers; SYNTH 1, 2... is the order they come in the Scene panel. A drum machine's **Drum Set** is the first set or the third.
+
+8. **Save and walk it.** Ctrl+S writes the data; **F6** walks it: the game in the starter's hall with your studio on its wall, you just inside its door, looking in.
+
+9. **Put it in your club.** Open your club's scene, select the studio piece and set **Room** to `my_studio`. The club's scene draws your studio in place (read only: a click on it selects the studio piece); it is drawn again when you save the studio. F6 there, or `tools/play.sh --level=my_club`, and the club opens onto your studio.
+
+**Warnings** in the Scene panel tell you: a piece outside the room, two pieces standing in each other, an Into that names nothing or the wrong kind, a cable with no way along the floor (laid straight, in red) or over 12 m, a second of a kind the game does not play yet (only the first drum machine, the first of each easy machine, laptop and master are built for now), a seventh synthesizer, a second fader. A studio missing something still runs: no laptop, no ARRANGE; no book stand, no books; no crate, no empties; no library, no cartridges.
+
+**The library's shelves** (`library`): a run of bays with its back to a wall, its place on the wall's face, turned to face the room. `Genres` lists them left to right as you face them (`lofi, boom-bap, dub, synthwave, house, techno, drum-and-bass`; `yours` for your own cartridges, which takes what the others leave of its `Length`; `rest` for any genre no run names). They are packed against the run's right end.
+
+**The room** itself is today's for now (the next package lets you size it, place windows and the door): keep the `room` piece at 0, 0, 0.
+
 ## Lights you hang in the game
 
 A level's lights are things: they wait in the `light_store` and you carry them to the `light_socket`s while the party plays (take one with F; let go of it with R beside a stand, or look at a socket that is out of reach and hold R to throw it up there; it comes on at the next bar line).
@@ -115,7 +147,7 @@ A level's lights are things: they wait in the `light_store` and you carry them t
 
 ## Other things worth knowing
 
-- `tools/level.sh list` shows every level; `tools/level.sh check my_club` says what is wrong with one without opening the editor.
+- `tools/level.sh list` shows every level and studio; `tools/level.sh check my_club` (or `check my_studio`) says what is wrong with one without opening the editor.
 - The level's own settings are on the top node of its scene: its name, how many guests, the grid (`Snap`, `Snap Turn`: 0 switches one off, for a piece that has to stand off the grid), and whether the dots and the way are drawn.
 - The scene is where you draw; the `.json` is what counts. If you ever change the `.json` by hand, the scene does not follow: make a scene from data with `tools/level.sh scene my_levels/x.json my_levels/x2.tscn`.
 - Commit both files of a level.
@@ -146,7 +178,8 @@ For a tool ("show me where the light of each lamp falls", "a button that mirrors
 ## What is not there yet
 
 - **One hall.** A level has one hall, a box. No second party room, no L shapes (walls and platforms inside the box, yes).
-- **The studio and the lobby are whole rooms** as they are: you place them, you do not rearrange their insides. One of each.
+- **The lobby is a whole room** as it is: you place it, you do not rearrange its insides. The studio's insides are yours ("Your own studio"), its room not yet (its size, door and windows come next). One studio a club.
+- **One of each instrument in a studio is played** (up to six synthesizers): a second drum machine, Lug or laptop stands in the scene with a warning and is not built in the game until the next package.
 - **One packed zone and one loose zone** are used; more are warned about.
 - **A stage that looks along -Z** (its crowd at +Z, like the playground's) is what the show's fan and blinders and a `stage_side`'s wall of light are made for. Other ways work, but those lights do not turn with them yet.
 - **No folders** in the scene: every piece sits directly under the top node.

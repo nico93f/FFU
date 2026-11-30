@@ -40,7 +40,9 @@ func test_walking_up_focusing_and_leaving() -> void:
 	await _start(false, false)
 	var player: Player = _main.player
 	# On the way behind the sofa, a few steps off to one side.
-	player.global_position = Vector3(Studio.POT_AT.x - 1.6, 0.0, Studio.POT_AT.z - 1.0)
+	player.global_position = Vector3(
+		Playground.STUDIO_POT_AT.x - 1.6, 0.0, Playground.STUDIO_POT_AT.z - 1.0
+	)
 	var off: Vector3 = _pot.global_position - player.global_position
 	_main.rig.yaw = atan2(-off.x, -off.z)
 	player.view_yaw = _main.rig.yaw
@@ -66,7 +68,7 @@ func test_walking_up_focusing_and_leaving() -> void:
 	await _tap(Controls.INTERACT)
 	check(_main.focused == null, "the same key leaves: E is nothing on the pot")
 	await _frames(3)
-	var out: Vector3 = player.global_position - Studio.POT_AT
+	var out: Vector3 = player.global_position - Playground.STUDIO_POT_AT
 	check(out.z < -0.9 and _studio.contains(player.global_position), "back in front of it")
 	_main.focus(_pot)
 	_key(KEY_TAB)
@@ -480,7 +482,7 @@ func _start(play: bool = true, focus: bool = true, keys: bool = true) -> void:
 		song.track(&"keys").put(Note.new(0, 60, 70, 2))
 	_music.load_song(song)
 	_music.set_playing(play)
-	_main.player.global_position = Studio.POT_AT + Vector3(0.0, 0.0, 1.2)
+	_main.player.global_position = Playground.STUDIO_POT_AT + Vector3(0.0, 0.0, 1.2)
 	if focus:
 		_main.focus(_pot)
 		_main.rig.snap()

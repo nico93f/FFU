@@ -96,8 +96,8 @@ func _build() -> void:
 	var tip: float = deg_to_rad(SPOT_TIP)
 	spot.basis = Basis.looking_at(Vector3(0.0, -sin(tip), -crowd * cos(tip)), Vector3.UP)
 	add_part(spot, Vector3(0.0, hung, crowd * SPOT_OUT))
-	if room != null and side_number() >= 0:
-		room.side_spots[side_number()].append(spot)
+	if party != null and side_number() >= 0:
+		party.side_spots[side_number()].append(spot)
 
 
 ## In the editor: a table where it stands, and where its player does.

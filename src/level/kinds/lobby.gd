@@ -109,8 +109,8 @@ func _room(whole: bool) -> void:
 	if whole:
 		var ceiling: Node3D = Shapes.solid_box(Vector3(outer.x, wall, outer.z), paint)
 		add_part(ceiling, Vector3(middle.x, high + wall / 2.0, middle.z + wall / 2.0))
-		if room != null:
-			room.lobby_ceiling = ceiling
+		if party != null:
+			party.lobby_ceiling = ceiling
 	add_part(
 		Shapes.solid_box(Vector3(outer.x, high, wall), paint),
 		Vector3(middle.x, high / 2.0, wall + long + wall / 2.0)
@@ -143,8 +143,8 @@ func _room(whole: bool) -> void:
 	if whole:
 		var door: StudioDoor = StudioDoor.new()
 		add_part(door, Vector3(-door_half + 0.02, 0.0, wall / 2.0))
-		if room != null:
-			room.lobby_door = door
+		if party != null:
+			party.lobby_door = door
 	var frame: StandardMaterial3D = Shapes.paint(StudioDoor.FRAME_COLOR, 0.0, 0.55)
 	for z: float in [-0.03, wall + 0.03]:
 		for side: float in [-1.0, 1.0]:
@@ -203,8 +203,8 @@ func _room(whole: bool) -> void:
 	air_shape.position = middle + Vector3(0.0, high / 2.0, -wall / 2.0)
 	weight.add_child(air_shape)
 	add_part(weight)
-	if room != null:
-		room.lobby_weight = weight
+	if party != null:
+		party.lobby_weight = weight
 
 
 ## A place of the lobby's own space (from its door) as the tools have it.

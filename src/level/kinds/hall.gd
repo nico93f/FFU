@@ -85,8 +85,8 @@ func _shell(roofed: bool) -> void:
 	if roofed:
 		var ceiling: Node3D = Shapes.solid_box(Vector3(width, wall, depth), paint)
 		add_part(ceiling, Vector3(0.0, size.y + wall / 2.0, 0.0))
-		if room != null:
-			room.ceiling = ceiling
+		if party != null:
+			party.ceiling = ceiling
 	for side: int in 4:
 		_wall(side, paint)
 		if neon:
@@ -126,7 +126,7 @@ func _strips(side: int) -> void:
 	var half: float = _half_along(side)
 	var out: float = _half_out(side) - 0.04
 	for level: int in 2:
-		var paint: StandardMaterial3D = PartyRoom.neon_paint(room, level)
+		var paint: StandardMaterial3D = PartyRoom.neon_paint(party, level)
 		var y: float = 0.12 if level == 0 else size.y - 0.12
 		var stretches: Array[Vector2] = [Vector2(-half, half)]
 		if level == 0:

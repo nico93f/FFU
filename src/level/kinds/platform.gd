@@ -60,9 +60,9 @@ func _build() -> void:
 		var stretches: Array[Vector2] = _open(edge, facts)
 		if neon:
 			_strips(edge, stretches)
-		if rail and room != null:
+		if rail and party != null:
 			for stretch: Vector2 in stretches:
-				room.rail.run(
+				party.rail.run(
 					out(_on_edge(edge, stretch.x, size.y)), out(_on_edge(edge, stretch.y, size.y))
 				)
 
@@ -130,7 +130,7 @@ func _open(edge: int, of: LevelFacts) -> Array[Vector2]:
 func _strips(edge: int, stretches: Array[Vector2]) -> void:
 	var thick: float = PartyRoom.STAND_STRIP
 	for level: int in 2:
-		var paint: StandardMaterial3D = PartyRoom.neon_paint(room, level)
+		var paint: StandardMaterial3D = PartyRoom.neon_paint(party, level)
 		var y: float = size.y - thick * 0.5 if level == 1 else 0.12
 		for stretch: Vector2 in stretches:
 			var long: float = stretch.y - stretch.x

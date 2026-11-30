@@ -54,10 +54,13 @@ func test_every_kind_is_in_the_table_and_round_trips() -> void:
 		if kind != LevelKinds.UNKNOWN:
 			eq(problems.size(), 0, "%s reads its own data (%s)" % [kind, ", ".join(problems)])
 			check(LevelKinds.same(piece, again), "%s comes back the same" % kind)
-			check(
-				FileAccess.file_exists("%s/%s.tscn" % [KIT_DIR, kind]),
-				"%s is on the shelf (tools/level.sh kit)" % kind
-			)
+			var shelves: Array[Array] = LevelKinds.shelf_files(kind)
+			check(not shelves.is_empty(), "%s has a place on a shelf" % kind)
+			for shelf: Array in shelves:
+				check(
+					FileAccess.file_exists(KIT_DIR.path_join(shelf[0])),
+					"%s is on the shelf as %s (tools/level.sh kit)" % [kind, shelf[0]]
+				)
 		piece.free()
 		again.free()
 	check(LevelKinds.make(&"no_such_kind") == null, "a kind the kit has not is not made")
@@ -213,9 +216,7 @@ func test_the_playground_is_what_the_tests_take_it_for() -> void:
 		"the studio's door on the hall's wall"
 	)
 	check(Studio.FRONT_WALL.is_equal_approx(Playground.STUDIO_FRONT), "the studio's front")
-	near(
-		Studio.HALL_FACE, Playground.HALL_END, 0.0001, "the studio's own space is the playground's"
-	)
+	near(Studio.HALL_FACE, 0.0, 0.0001, "the studio's own space starts at its door")
 	for part: StringName in Playground.RIGHT_PLACES:
 		var right: Vector3 = Playground.RIGHT_PLACES[part]
 		var left: Vector3 = Vector3(-right.x, right.y, right.z)

@@ -14,6 +14,11 @@ const KIND: StringName = &"marker"
 const PREFIX: String = "place "
 
 
+## In a club's level and in a studio's (iteration 18, package B).
+func belongs() -> int:
+	return EITHER
+
+
 func _tell(facts: LevelFacts) -> void:
 	facts.markers[String(name).trim_prefix(PREFIX)] = Vector4(
 		position.x, position.y, position.z, Level.turn_of(basis)

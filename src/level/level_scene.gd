@@ -148,9 +148,13 @@ func from_level(level: Level) -> void:
 
 
 ## A scene for a level, ready to be packed and saved: a root called after
-## the file, with the level's pieces under it.
-static func for_level(level: Level, called: String, grid: float = 0.5) -> LevelScene:
-	var root: LevelScene = LevelScene.new()
+## the file, with the level's pieces under it (`root`: a scene of a sort of
+## its own to fill, a studio's).
+static func for_level(
+	level: Level, called: String, grid: float = 0.5, root: LevelScene = null
+) -> LevelScene:
+	if root == null:
+		root = LevelScene.new()
 	root.name = called
 	root.snap = grid
 	for piece: LevelPiece in LevelKinds.pieces_of(level):
@@ -207,6 +211,16 @@ func _in_editor() -> bool:
 	return sketching or Engine.is_editor_hint()
 
 
+## Whether the level drawn is a studio's (`StudioScene`).
+func _is_studio() -> bool:
+	return false
+
+
+## What more it says of what it drew, for `tools/level.sh editor-check`.
+func _said_more() -> String:
+	return ""
+
+
 ## A number that changes when anything of the level does.
 func _state() -> int:
 	var all: Array = [level_name, guests, show_guests, show_way]
@@ -218,7 +232,7 @@ func _state() -> int:
 func _look_again() -> void:
 	_changed_for = -1.0
 	var all: Array[LevelPiece] = pieces()
-	facts = LevelFacts.from(all, level_name, guests, false)
+	facts = LevelFacts.from(all, level_name, guests, false, _is_studio())
 	# What stands on a floor is put on the floor under it, and the facts are
 	# worked out again with it there.
 	var moved: bool = false
@@ -226,7 +240,7 @@ func _look_again() -> void:
 		if piece.sits_on_floor():
 			moved = _put_on_the_floor(piece) or moved
 	if moved:
-		facts = LevelFacts.from(all, level_name, guests, false)
+		facts = LevelFacts.from(all, level_name, guests, false, _is_studio())
 	problems = facts.problems.duplicate()
 	for piece: LevelPiece in all:
 		# A piece dropped onto another is not one of the level's.
@@ -256,9 +270,21 @@ func _report(all: Array[LevelPiece]) -> void:
 		drawn += 1 if parts > 0 else 0
 		meshes += parts
 	var words: String = "level: drawn in the editor: %s, %d of %d pieces drawn (%d parts), "
-	words += "%d dots, the run %d m, %d problems"
+	words += "%d dots, the run %d m, %d problems%s"
 	print(
-		words % [level_name, drawn, all.size(), meshes, dots, roundi(run_length), problems.size()]
+		(
+			words
+			% [
+				level_name,
+				drawn,
+				all.size(),
+				meshes,
+				dots,
+				roundi(run_length),
+				problems.size(),
+				_said_more()
+			]
+		)
 	)
 	for problem: String in problems:
 		print("level:   %s" % problem)

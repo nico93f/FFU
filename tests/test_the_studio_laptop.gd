@@ -34,7 +34,7 @@ func test_from_the_door_to_the_laptop_and_out_through_the_glass() -> void:
 	arrived = arrived and await _walk_to(Vector3(LANE, 0.0, BEHIND_SOFA))
 	arrived = arrived and await _walk_to(Vector3(GAP, 0.0, BEHIND_SOFA))
 	arrived = arrived and await _walk_to(Vector3(GAP, 0.0, AT_LAPTOP))
-	arrived = arrived and await _walk_to(Vector3(Studio.LAPTOP_AT.x, 0.0, AT_LAPTOP))
+	arrived = arrived and await _walk_to(Vector3(Playground.STUDIO_LAPTOP_AT.x, 0.0, AT_LAPTOP))
 	check(arrived, "from the door round the sofa and behind the laptop")
 	check(_main.nearest_in_reach() == _laptop, "the laptop is in reach")
 	var prompted: Callable = func() -> bool: return _main.hud.prompt().contains("song's chords")

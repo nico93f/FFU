@@ -227,10 +227,10 @@ func test_walked_up_to_from_the_door() -> void:
 		Vector3(0.0, 0.0, 16.6),
 		Vector3(4.0, 0.0, 16.6),
 		Vector3(4.0, 0.0, 20.8),
-		Vector3(Studio.MOUTH_CHOIR_AT.x, 0.0, 20.8)
+		Vector3(Playground.STUDIO_MOUTH_CHOIR_AT.x, 0.0, 20.8)
 	]
 	for at: Vector3 in way:
-		check(await _walk_to(_studio.transform * at), "walked to %s" % at)
+		check(await _walk_to(Playground.in_studio(at, _studio)), "walked to %s" % at)
 	eq(_main.nearest_in_reach(), _choir, "the choir in reach from the way behind the sofa")
 	await _tap(Controls.INTERACT)
 	check(_main.focused == _choir and _choir.focused, "E sits at it")
@@ -240,12 +240,14 @@ func test_the_choir_is_played_from_behind_it() -> void:
 	await _start()
 	var player: Player = _main.player
 	# From the way behind the sofa, behind it: E is the choir's.
-	player.stand(_studio.transform * (Studio.MOUTH_CHOIR_AT + Vector3(0.0, 0.0, 1.0)))
+	player.stand(
+		Playground.in_studio(Playground.STUDIO_MOUTH_CHOIR_AT + Vector3(0.0, 0.0, 1.0), _studio)
+	)
 	await _frames(3)
 	eq(_main.nearest_in_reach(), _choir, "behind it, the choir is in reach")
 	check(_main.hud.prompt().contains("Mouth Choir"), "and the prompt names it")
 	# From in front, behind the drum machine's table: the drum machine's.
-	player.stand(_studio.transform * (Studio.DRUMS_AT + Vector3(0.0, 0.0, 1.4)))
+	player.stand(Playground.in_studio(Playground.STUDIO_DRUMS_AT + Vector3(0.0, 0.0, 1.4), _studio))
 	await _frames(3)
 	eq(_main.nearest_in_reach(), _studio.drums, "behind the drum machine, the drum machine")
 	# Sat at: the camera square on to its face, every part in the picture.
@@ -257,7 +259,7 @@ func test_the_choir_is_played_from_behind_it() -> void:
 	check(await _until(faces), "the heads turn up to the player")
 	_main.leave()
 	await _frames(3)
-	var out: Vector3 = _studio.own(player.global_position) - Studio.MOUTH_CHOIR_AT
+	var out: Vector3 = _choir.global_transform.affine_inverse() * player.global_position
 	check(out.z > ChoirBody.NEAR_Z, "put down behind it (%s)" % out)
 
 
