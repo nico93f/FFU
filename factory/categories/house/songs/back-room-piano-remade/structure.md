@@ -75,4 +75,4 @@ The renderer's own numbers for the whole: old peak 0.865, -28.6 dBA, 58.1 % unde
 
 ## What the game still could not do for it
 
-In `../../walls.md`, "Iteration 14, package F: remaking Back room piano". The biggest is still the first of 2026-11-27: no voice and no hook (the Mouth Choir, iteration 16's package G, is being made beside this).
+In `../../walls.md`, "Iteration 14, package F: remaking Back room piano". The biggest is still the first of 2026-11-27: no voice and no hook (the Mouth Choir, iteration 16's package G, reached the game as this was finished: a sung hook on SYNTH 4 is the next thing to try).

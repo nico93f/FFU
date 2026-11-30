@@ -1,0 +1,90 @@
+{
+  "title": "The Mouth Choir",
+  "made_by": "iteration 16, package G",
+  "date": "2026-11-30",
+  "about": "The Mouth Choir's three sounds, which it puts on the synthesizer it is plugged into: Mouth choir (a choir singing ah, its vowel the machine's VOWEL slider), Ya choir (short, every hit a \"ya\", for STABS and CHOP) and Giant choir (a cathedral, for GIANT size), each singing what the machine writes over Top four, five voices a chord. Each has Alien choir, the game's choir until now, as A, on the same notes, at the same loudness to the ear.",
+  "items": [
+    {
+      "id": "mouth-choir",
+      "kind": "sound",
+      "title": "Mouth choir, held",
+      "about": "The Mouth Choir's own sound, as it sings when you press HOLD: five heads, five voices, a chord a bar of Top four in A minor (the root low under a seventh voiced from the chord before), every voice through the vowel filter on A, so the chord says ah whatever notes it has; a vibrato that comes into each voice after a moment, a breath of air. A is Alien choir, the game's choir until now, on the same notes.",
+      "audio": [
+        "mouth-choir.mp3",
+        "mouth-choir.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/mouth-choir.json",
+      "replaces": null,
+      "tags": [
+        "mouth choir",
+        "choir",
+        "vowel",
+        "hold"
+      ],
+      "group": "The Mouth Choir"
+    },
+    {
+      "id": "vowel-sweep",
+      "kind": "sound",
+      "title": "Mouth choir, the VOWEL slider swept",
+      "about": "The same choir held, and the VOWEL slider pushed slowly from one end to the other and back over eight bars: ah, eh, ee, oh, oo, and back down. Two bars alone first. Listen for each vowel as it passes. A is Alien choir with its vowel table swept the same way, the nearest the game could do.",
+      "audio": [
+        "vowel-sweep.mp3",
+        "vowel-sweep.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/mouth-choir.json",
+      "replaces": null,
+      "tags": [
+        "mouth choir",
+        "choir",
+        "vowel",
+        "sweep"
+      ],
+      "group": "The Mouth Choir"
+    },
+    {
+      "id": "ya-chop",
+      "kind": "sound",
+      "title": "Ya choir, chopped",
+      "about": "The choir's short sound on CHOP, the house vocal chop: every hit says \"ya\" (its vowel thrown up to ee and falling back to ah in a fifth of a second), roughed up a little after the filter so the chops punch through the kick. A is Alien choir on the same chops.",
+      "audio": [
+        "ya-chop.mp3",
+        "ya-chop.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/ya-choir.json",
+      "replaces": null,
+      "tags": [
+        "mouth choir",
+        "choir",
+        "vowel",
+        "chop",
+        "stab"
+      ],
+      "group": "The Mouth Choir"
+    },
+    {
+      "id": "giant",
+      "kind": "sound",
+      "title": "Giant choir, GIANT size",
+      "about": "The cathedral: the choir with SIZE turned to GIANT (the five voices an octave and a half down, the root deep under them), every voice seven saws wide over three an octave down and a sine under that, narrow formants on oh, a slow swell, a long release into a lot of reverb. A is Alien choir on the same low notes.",
+      "audio": [
+        "giant.mp3",
+        "giant.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/giant-choir.json",
+      "replaces": null,
+      "tags": [
+        "mouth choir",
+        "choir",
+        "vowel",
+        "giant",
+        "sub"
+      ],
+      "group": "The Mouth Choir"
+    }
+  ]
+}

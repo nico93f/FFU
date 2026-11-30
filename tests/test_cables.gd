@@ -31,8 +31,10 @@ func test_each_easy_machine_starts_cabled_into_its_usual_instrument() -> void:
 		[_studio.chord_bar, _studio.synth_2, "SYNTH 2", "CHORD BAR"],
 		[_studio.crank, _studio.synth_3, "SYNTH 3", "CRANK"],
 		[_studio.pot, _studio.drums, "DRUM MACHINE", "BOP POT"],
+		# Iteration 16, package G: the Mouth Choir into SYNTH 4.
+		[_studio.mouth_choir, _studio.synth_4, "SYNTH 4", "MOUTH CHOIR"],
 	]
-	eq(_cables.cables.size(), 4, "four cables")
+	eq(_cables.cables.size(), 5, "five cables")
 	eq(_cables.jacks.size(), _studio.synths.size() + 1, "a jack on every synthesizer and the drums")
 	for each: Array in wanted:
 		var cable: GearCable = _cables.cable_of(each[0])
@@ -47,10 +49,9 @@ func test_each_easy_machine_starts_cabled_into_its_usual_instrument() -> void:
 		check(cable.thing.freeze and not cable.thing.held, "held there, frozen")
 		eq(cable.out.sign.says(), each[2], "its sign says INTO %s" % each[2])
 		eq(cable.jack.sign.says(), each[3], "the jack's sign says FROM %s" % each[3])
-	eq(_cables.jack_on(_studio.synth_4).sign.says(), "NOTHING", "SYNTH 4's jack: nothing in it")
 	eq(
 		_main.god.says(&"studio.cables.back"),
-		BACK + "4 of 4 where they start",
+		BACK + "5 of 5 where they start",
 		"the god mode panel"
 	)
 	# They lie still, on the floor and clear of every piece of furniture.
@@ -153,7 +154,7 @@ func test_a_jack_refuses_a_plug_of_the_other_kind() -> void:
 	await _tap(Controls.LET_GO)
 	check(await _until(func() -> bool: return four.sign.says() == "NO DRUMS HERE"), "refused")
 	check(await _until(func() -> bool: return _lies(cable)), "it bounces off and lies")
-	eq(four.docked, null, "nothing in SYNTH 4's jack")
+	eq(four.docked, _cables.cable_of(_studio.mouth_choir), "SYNTH 4's jack still the choir's")
 	check(pot.plug.loose, "the Bop Pot still writes nowhere")
 	# And a synthesizer's cable at the drum machine's jack.
 	var crank: GearCable = _cables.cable_of(_studio.crank)
@@ -251,20 +252,27 @@ func test_h_and_the_god_mode_panel_put_the_cables_back() -> void:
 	lug.pull_out()
 	lug.plug_in(_cables.jack_on(_studio.synth_2))
 	check(await _until(func() -> bool: return _lies(bar)), "the Chord Bar's lies on the floor")
-	eq(_main.god.says(&"studio.cables.back"), BACK + "2 of 4 where they start")
+	eq(_main.god.says(&"studio.cables.back"), BACK + "3 of 5 where they start")
 	# H: what lies about goes home, and what was in its jack goes home too.
 	await _tap(Controls.PUT_BACK)
 	check(bar.is_home() and lug.is_home(), "H: both back where they start")
 	check(not _studio.lug.plug.loose and not _studio.chord_bar.plug.loose, "both write again")
-	# One plugged in elsewhere stays there on H; the god mode panel puts it back.
+	# Plugs in jacks of others' stay there on H (the Lug's into SYNTH 4 and
+	# the Mouth Choir's, which starts there, into SYNTH 1: none lies about);
+	# the god mode panel puts them back.
+	var choir: GearCable = _cables.cable_of(_studio.mouth_choir)
+	choir.pull_out()
+	lug.pull_out()
 	lug.plug_in(_cables.jack_on(_studio.synth_4))
+	choir.plug_in(_cables.jack_on(_studio.synth_1))
 	await _tap(Controls.PUT_BACK)
 	eq(lug.jack, _cables.jack_on(_studio.synth_4), "H leaves a plug that is in a jack")
+	eq(choir.jack, _cables.jack_on(_studio.synth_1), "and the other")
 	_main.god.press(&"studio.cables.back")
 	await _frames(2)
-	eq(_cables.at_home(), 4, "the god mode panel: every cable where it starts")
+	eq(_cables.at_home(), 5, "the god mode panel: every cable where it starts")
 	check(_studio.lug.plug.instrument == _studio.synth_1, "the Lug into SYNTH 1 again")
-	eq(_cables.jack_on(_studio.synth_4).sign.says(), "NOTHING", "SYNTH 4's jack empty")
+	eq(_cables.jack_on(_studio.synth_4).sign.says(), "MOUTH CHOIR", "SYNTH 4's the choir's again")
 	# And one in the hands goes back too.
 	await _beside(_cables.jack_on(_studio.synth_3))
 	await _tap(Controls.GRAB)

@@ -68,6 +68,7 @@ const INSTRUMENTS: Dictionary[String, String] = {
 	"ChordBar": "chord bar",
 	"Crank": "crank",
 	"BopPot": "bop pot",
+	"MouthChoir": "mouth choir",
 	"StudioLaptop": "studio laptop",
 	"Laptop": "party laptop",
 	"MasterBox": "master",

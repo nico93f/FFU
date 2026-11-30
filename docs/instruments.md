@@ -12,7 +12,7 @@ The user: "the easy machines are just an interface to override whatever is in th
 
 - The real instruments are the drum machine and synthesizers ("and maybe a few more things": the Tank). Several synthesizers; browsing presets and making sounds on them; dream hardware with big screens, knobs and pads ("we're not limited by real hardware limitations").
 - Notes go into a synthesizer by a piano roll first, as in Ableton; playing live and recording stay.
-- The easy machines (the Bop Pot, the Lug, the Chord Bar, the Crank) write notes into the real instruments and own nothing. Out of sync after a hand edit is fine; using the easy machine again writes over.
+- The easy machines (the Bop Pot, the Lug, the Chord Bar, the Crank; since iteration 16's package G the Mouth Choir) write notes into the real instruments and own nothing. Out of sync after a hand edit is fine; using the easy machine again writes over.
 - The flow the user pictures: "using one of the easy machines to make the chord progression into an actual chord progression ... playing the notes at the right time, with the right steps, with the right lengths ... then going to the synthesizer and tweaking, like adding extra notes, adding octaves, and moving lengths ... Try to voice the chords ... just dragging and moving things on the piano roll."
 
 ## The real instruments
@@ -31,8 +31,11 @@ The user: "the easy machines are just an interface to override whatever is in th
 | Lug | a synthesizer (a bass) | GROOVE, the SUB to GROWL knob, the pads |
 | Chord Bar | a synthesizer (keys); and the song's chords | the chord buttons, COLOUR, RHYTHM, HIGH/LOW, the strum |
 | Crank | a synthesizer (a lead or arp) | turning, SHAPE, RATE, RANGE |
+| Mouth Choir | a synthesizer (a choir; SYNTH 4 at the start) | SING (HOLD, PULSE, STABS, CHOP), VOWEL, MOUTHS, SIZE, the chord buttons to try a chord |
 
 The song's chords are what the easy machines write over: typed on the laptop, or played in on the Chord Bar with its REC (which since iteration 15's package B also writes that bar of SYNTH 2 in its rhythm: the progression played in as an actual chord part). OWN, an easy machine's chords of its own, went in package B.
+
+**The fifth, the Mouth Choir** (iteration 16, package G, from the design the user loved: `auditions/2026-11-27-instruments/`): five alien heads that sing the song's chords into a synthesizer, five voices a chord (the root low, the chord as a seventh over it), in the choir's own sound (three, on the synthesizer's vowel filter: CHOIR, YA, GIANT). It writes as the others do (a SING pad, MOUTHS and SIZE write the whole track over; TAKE BACK), and it adds two things the others have not: VOWEL, a slider that is the synthesizer's cutoff on the vowel filter, turned as a hand turns that knob (so the synthesizer's REC records it); and chord buttons that only sing (to try a chord, nothing written), as the Chord Bar's do without REC. It sings what the synthesizer plays: notes voiced by hand there are what the heads sing. Its cable starts in SYNTH 4, the synthesizer the other four leave free.
 
 ## What changes from today, and what stays
 
