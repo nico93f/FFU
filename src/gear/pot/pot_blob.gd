@@ -8,6 +8,12 @@ extends GearPart
 ##
 ## Its origin is the middle of its foot, on the floor of the pot. It lights
 ## itself in any colour (`light`); the lettering on it squashes with it.
+##
+## Since iteration 15's package F a blob has eyes (`eyes`), painted on its
+## dome by its shader: open while it is `awake` (the next turn of BUSY writes
+## its drums), shut asleep, eased between; and a tag BY HAND under its words
+## (`by_hand`), orange, while a hit of its drums was changed by hand on the
+## drum machine.
 
 const JELLY: Shader = preload("res://src/gear/pot/shaders/jelly.gdshader")
 ## How flat a dome is while it is held down, as a part of its height.
@@ -27,8 +33,20 @@ var height: float
 ## Its colour and how brightly it was last asked to glow.
 var tint: Color = Color.WHITE
 var glow: float = 0.0
+## Whether it has eyes, whether they are open (the next turn of BUSY writes
+## it), and whether a hit of its drums was changed by hand.
+var eyes: bool = false
+var awake: bool = true
+var by_hand: bool = false:
+	set(on):
+		by_hand = on
+		if _tag != null:
+			_tag.visible = on
 
 var _dome: Node3D
+var _tag: Label3D = null
+## How open its eyes are, 0 to 1, as they ease.
+var _open: float = 1.0
 var _material: ShaderMaterial
 ## How tall it is right now, as a part of `height`, and how fast that is
 ## changing.
@@ -70,19 +88,37 @@ func _init(
 	cap.scale = Vector3(1.0, height / radius, 1.0)
 	_dome.add_child(cap)
 	_material.set_shader_parameter(&"spots", 1.0 if stem > 0.0 else 0.0)
-	# Its name across the top, and under it, towards the player, its key.
+	# Its name across the top, and under it, towards the player, the drums it
+	# plays and its key (three lines: the eyes are over the name).
 	var lines: PackedStringArray = text.split("\n")
-	for line: int in lines.size():
+	var tall_of: Array[float] = [0.3, 0.17, 0.17]
+	var along_of: Array[float] = [0.08, 0.42, 0.68]
+	var up_of: Array[float] = [1.01, 0.94, 0.77]
+	if lines.size() < 3:
+		along_of = [-0.08, 0.4, 0.4]
+		up_of = [1.0, 0.93, 0.93]
+		tall_of = [0.3, 0.2, 0.2]
+	for line: int in mini(lines.size(), 3):
 		if lines[line].is_empty():
 			continue
-		var tall: float = radius * (0.3 if line == 0 else 0.2)
+		var tall: float = radius * tall_of[line]
 		var label: Label3D = GearLook.print_on(lines[line], tall, GearLook.DARK_INK)
-		var along: float = -radius * 0.08 if line == 0 else radius * 0.4
-		label.position = Vector3(0.0, height * (1.0 if line == 0 else 0.93), along)
+		label.position = Vector3(0.0, height * up_of[line], radius * along_of[line])
 		label.position.y += GearLook.PRINT_LIFT
+		label.rotation.x = -PI / 2.0 + (0.0 if line == 0 else 0.5)
 		label.outline_size = 6
 		label.outline_modulate = Color(1.0, 1.0, 1.0, 0.25)
 		_dome.add_child(label)
+	if lines.size() >= 3:
+		eyes = true
+		_material.set_shader_parameter(&"eyes", 1.0)
+		_tag = GearLook.print_on("BY HAND", radius * 0.2, Color(0.12, 0.05, 0.0))
+		_tag.outline_size = 10
+		_tag.outline_modulate = PlugLook.BY_HAND
+		_tag.position = Vector3(0.0, height * 0.55 + GearLook.PRINT_LIFT, radius * 0.86)
+		_tag.rotation.x = -PI / 2.0 + 0.9
+		_tag.visible = false
+		_dome.add_child(_tag)
 	var reach: float = radius * 1.05
 	hit = AABB(Vector3(-reach, 0.0, -reach), Vector3(reach * 2.0, stem + height * 1.1, reach * 2.0))
 	touch = Vector3(0.0, stem + height, 0.0)
@@ -111,6 +147,16 @@ func _process(delta: float) -> void:
 	var wide: float = pow(1.0 / _squash, 0.5 * BULGE)
 	_dome.scale = Vector3(wide, _squash, wide)
 	touch.y = _dome.position.y + height * _squash
+	if eyes:
+		var open: float = move_toward(_open, 1.0 if awake else 0.0, delta * 6.0)
+		if open != _open:
+			_open = open
+			_material.set_shader_parameter(&"awake", open)
+
+
+## How open its eyes are now, 0 (asleep) to 1: for tests.
+func eyes_open() -> float:
+	return _open
 
 
 ## Light it in `color`. A `brightness` of 0 is dark, 1 clearly lit, 3 and

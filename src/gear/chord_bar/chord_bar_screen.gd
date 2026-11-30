@@ -1,42 +1,33 @@
 class_name ChordBarScreen
 extends Control
-## What the Chord Bar's screen shows: the chord sounding, for anyone who
-## wants to check it. Its name big in its colour (Dm9, Bbmaj7), its number
-## and its word, its notes by name, the song's key and the bar; and across
-## the screen a keyboard with the very notes that sound lit in the chord's
-## colour, the root marked, each lit key's name under it and every C's
-## octave, so that a keyboard player can say at a glance "that is the chord,
-## voiced like that". Under it a line for what REC will do, or what is
-## wrong.
+## The Chord Bar's big screen (iteration 15, package F, as page 03 of
+## `auditions/2026-11-29-easy-inputs/` draws it): the chord part of the
+## synthesizer it is plugged into, read live from its notes, a bar a column.
+## Over each column the song's chord there, in its colour; under it a
+## keyboard with the very notes that synthesizer plays in that bar lit, the
+## notes spelled, lowest first, and a dash for each hit of the bar where it
+## falls: so "even someone with deep music theory knowledge" can say "oh
+## yes, that's the chord, that's exactly what it's sounding". A note added
+## or changed by hand on the synthesizer is orange (+ C BY HAND), one taken
+## away there is said (- E BY HAND).
 ##
-## The chord sounding is the one struck by hand for a moment after it is
-## struck, otherwise the song's chord of the bar being heard, and the notes
-## its synthesizer plays there (`ChordBar.shown_chord`, `shown_pitches`).
+## The white dashed box is what the next press writes over: every bar (A
+## RHYTHM WRITES ALL 4 BARS); with REC on, the bar the next chord struck
+## goes to, in red (REC: NEXT CHORD). Along the top the synthesizer's name,
+## its track, its loop and the key, and what its plug says.
 ##
-## Drawn at `ChordBarBody.SCREEN_PIXELS` and shown on the bar by a
-## `GearScreen`.
+## Drawn at `ChordBarBody.SCREEN_PIXELS`, again only when what it shows
+## changes (`GearScreen.on_demand`).
 
-const WIDTH: float = 480.0
-const HEIGHT: float = 180.0
-const MARGIN: float = 8.0
-const TITLE: Rect2 = Rect2(MARGIN, 0.0, 150.0, 46.0)
-const ABOUT: Rect2 = Rect2(160.0, 2.0, 150.0, 44.0)
-const WHERE: Rect2 = Rect2(310.0, 2.0, WIDTH - 310.0 - MARGIN, 44.0)
-const KEYS: Rect2 = Rect2(MARGIN, 50.0, WIDTH - MARGIN * 2.0, 68.0)
-## Where the lit keys' names go, in two rows if they crowd.
-const NAMES_Y: float = 120.0
-const NAME_ROW: float = 16.0
-const STATUS: Rect2 = Rect2(MARGIN, 156.0, WIDTH - MARGIN * 2.0, 22.0)
-const WARNING: Rect2 = Rect2(40.0, 30.0, WIDTH - 80.0, 110.0)
-const BIG: int = 38
-const MEDIUM: int = 18
-const SMALL: int = 16
-const OCTAVE: int = 11
+const WIDTH: float = 960.0
+const HEIGHT: float = 264.0
+const HEAD: Rect2 = Rect2(14.0, 4.0, 932.0, 30.0)
+const BARS: Rect2 = Rect2(16.0, 42.0, 928.0, 196.0)
+const WARNING: Rect2 = Rect2(120.0, 50.0, WIDTH - 240.0, 160.0)
+const MEDIUM: int = 24
+const SMALL: int = 18
 const BACK: Color = Color(0.02, 0.03, 0.045)
-const IVORY: Color = Color(0.86, 0.85, 0.82)
-const EBONY: Color = Color(0.07, 0.07, 0.09)
 const DIM: Color = Color(1.0, 1.0, 1.0, 0.55)
-const BY_HAND: Color = Color(1.0, 0.68, 0.25)
 
 var _bar: ChordBar
 ## What it showed when it was last drawn.
@@ -50,15 +41,21 @@ func _init(chord_bar: ChordBar) -> void:
 ## Drawn again only when what it shows changed (or every frame while the
 ## red button's question, with its bar running out, is up).
 func _process(_delta: float) -> void:
-	var chord: Chord = _bar.shown_chord()
+	var music: SongPlayer = _bar.music
 	var style: ChordBarStyle = _bar.style
 	var state: Array = [
-		chord.name() if chord != null else "",
-		chord.degree if chord != null else -1,
-		_bar.shown_pitches(),
-		status(),
-		_bar.music.song.key.label(),
-		[style.rhythm, style.strum, style.strum_up, style.height],
+		music.revision,
+		music.song.section,
+		music.track_bar(_bar.track) if music.playing else -1,
+		music.song.progression.chords,
+		music.song.key.label(),
+		_bar.plug.state(),
+		_bar.plug.title(),
+		_bar.track,
+		_bar.recording,
+		_bar.next_bar(),
+		music.playing and _bar.recording and music.bar_phase >= ChordBar.LATE,
+		[style.rhythm, style.colour, style.height, style.strum, style.strum_up],
 	]
 	if state != _drawn or _bar.is_wiping():
 		_drawn = state
@@ -68,13 +65,14 @@ func _process(_delta: float) -> void:
 # --- what it says, for tests ---
 
 
-## The chord's name as it is shown, or "" with none.
+## The chord's name the Chord Bar shows as sounding (in the hands for a
+## moment after a slap, else the song's chord heard), or "" with none.
 func title() -> String:
 	var chord: Chord = _bar.shown_chord()
 	return chord.name() if chord != null else ""
 
 
-## The notes that are lit, by name, lowest first: "D3 A3 C4 D4 F4".
+## Its notes by name, lowest first: "D3 A3 C4 D4 F4".
 func notes() -> String:
 	var out: PackedStringArray = PackedStringArray()
 	for pitch: int in _bar.shown_pitches():
@@ -82,9 +80,8 @@ func notes() -> String:
 	return " ".join(out)
 
 
-## The line at the bottom: what REC does, or that what the Chord Bar wrote
-## into its synthesizer is over chords that have changed since, or was
-## changed there.
+## What REC does, or that what the Chord Bar wrote into its synthesizer is
+## over chords that have changed since, or was changed there.
 func status() -> String:
 	var music: SongPlayer = _bar.music
 	if _bar.recording and music.playing:
@@ -102,126 +99,224 @@ func status() -> String:
 	return "PLAYING INTO %s" % into if music.playing else "STOPPED: WRITES INTO %s" % into
 
 
+## The words of the dashed box: what the next press writes over.
+func next_words() -> String:
+	if _bar.plug.loose:
+		return ""
+	if _bar.recording:
+		return "REC: NEXT CHORD, BAR %d" % (_next_recorded() + 1)
+	var bars: int = _bar.rhythm_bars()
+	return "A RHYTHM WRITES %s" % ("THE BAR" if bars == 1 else "ALL %d BARS" % bars)
+
+
+## A bar's notes as the screen spells them, lowest first ("A C E G"), and
+## those changed by hand there after a plus ("+ C BY HAND").
+func bar_notes(bar: int) -> String:
+	var found: Dictionary = _notes_in(bar)
+	var out: PackedStringArray = PackedStringArray()
+	for pitch: int in found["pitches"]:
+		out.append(_spelled(pitch))
+	var hand: String = _by_hand_line(found)
+	return " ".join(out) + ("  " + hand if not hand.is_empty() else "")
+
+
+## Every note shown, as (step, pitch, 1 if orange: changed by hand there).
+func drawn_notes() -> Array[Vector3i]:
+	var found: Array[Vector3i] = []
+	var mine: Track = _bar.music.song.tracks[_bar.track]
+	for note: Note in mine.notes:
+		if note.step < mine.length:
+			var hand: bool = _bar.plug.by_hand(_bar.track, note)
+			found.append(Vector3i(note.step, note.pitch, 1 if hand else 0))
+	return found
+
+
 # --- drawing ---
 
 
 func _draw() -> void:
+	var started: int = Time.get_ticks_usec()
 	draw_rect(Rect2(Vector2.ZERO, size), BACK)
 	var music: SongPlayer = _bar.music
-	var chord: Chord = _bar.shown_chord()
-	var pitches: PackedInt32Array = _bar.shown_pitches()
-	var tint: Color = chord.color() if chord != null else Color(0.8, 0.8, 0.85)
-	if chord != null:
-		Gear.text(self, TITLE, chord.name(), BIG, tint, HORIZONTAL_ALIGNMENT_LEFT)
-		var word: String = ChordBarStyle.moods(music.song.key)[chord.degree]
-		var about: Rect2 = Rect2(ABOUT.position, Vector2(ABOUT.size.x, 22.0))
-		Gear.text(
-			self, about, "%d  %s" % [chord.number(), word], MEDIUM, tint, HORIZONTAL_ALIGNMENT_LEFT
+	var mine: Track = music.song.tracks[_bar.track]
+	var bars: int = _bars_shown(mine)
+	_draw_head(music, mine, bars)
+	var wide: float = BARS.size.x / bars
+	var heard: int = music.track_bar(_bar.track) if music.playing else -1
+	for bar: int in bars:
+		var column: Rect2 = Rect2(
+			BARS.position + Vector2(bar * wide + 4.0, 0.0), Vector2(wide - 8.0, BARS.size.y)
 		)
-		var names: Rect2 = Rect2(ABOUT.position + Vector2(0.0, 22.0), Vector2(ABOUT.size.x, 22.0))
-		var spelled: String = " ".join(chord.note_names())
-		Gear.text(self, names, spelled, MEDIUM, Gear.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	else:
-		Gear.text(self, TITLE, "BY HAND", MEDIUM + 4, BY_HAND, HORIZONTAL_ALIGNMENT_LEFT)
-	var key: String = music.song.key.upper_label()
-	var top: Rect2 = Rect2(WHERE.position, Vector2(WHERE.size.x, 22.0))
-	Gear.text(self, top, key, SMALL + 1, Gear.ACCENT, HORIZONTAL_ALIGNMENT_RIGHT)
-	var style: ChordBarStyle = _bar.style
-	var strum: String = "NO STRUM"
-	if style.strum > 0:
-		strum = "STRUM %s %d" % ["UP" if style.strum_up else "DOWN", style.strum]
-	var how: String = "%s  %s" % [ChordBarStyle.RHYTHMS[style.rhythm], strum]
-	var under: Rect2 = Rect2(WHERE.position + Vector2(0.0, 22.0), Vector2(WHERE.size.x, 22.0))
-	Gear.text(self, under, how, SMALL, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-	var low: int = _lowest_c()
-	var high: int = low + SongKey.NOTES_PER_OCTAVE * 4
-	var root: int = chord.root() if chord != null else -1
-	_draw_keys(KEYS, low, high, pitches, tint, root)
-	var line: String = status()
-	var colour: Color = DIM
-	if line.begins_with("REC"):
-		colour = Gear.RECORD
-	elif line.begins_with("OLD CHORDS") or line.begins_with("CHANGED"):
-		colour = BY_HAND
-	Gear.text(self, STATUS, line, SMALL, colour)
+		_draw_bar(music, mine, bar, column, bar == heard)
+	if _bar.plug.loose:
+		Gear.fill(self, BARS.grow(-40.0), Color(BACK, 0.9), 10)
+		Gear.text(
+			self, BARS, "NOT PLUGGED IN: ITS CABLE GOES INTO A SYNTH", MEDIUM, PlugLook.BY_HAND
+		)
+	elif mine.is_empty():
+		Gear.text(self, BARS, "PRESS A RHYTHM, OR REC AND STRIKE CHORDS", MEDIUM, DIM)
+	if not _bar.plug.loose:
+		if _bar.recording:
+			var at: int = _next_recorded() % bars
+			var column: Rect2 = Rect2(
+				BARS.position + Vector2(at * wide, -4.0), Vector2(wide, BARS.size.y + 8.0)
+			)
+			PlugLook.next_box(self, column, "REC: NEXT CHORD", SMALL - 4, Gear.RECORD, BACK)
+		else:
+			PlugLook.next_box(self, BARS.grow(4.0), next_words(), SMALL - 3, PlugLook.NEXT, BACK)
 	if _bar.is_wiping():
 		_bar.wipe.draw_warning(self, WARNING, _bar.wipe_question(), MEDIUM + 4, SMALL + 2)
+	PlugLook.drew(started)
 
 
-## The C at or under the lowest root the Chord Bar plays at its height: the
-## keyboard's first key, four octaves of keys from there.
-func _lowest_c() -> int:
-	var lowest: int = _bar.style.root_low()
-	return lowest - posmod(lowest, SongKey.NOTES_PER_OCTAVE)
+func _draw_head(music: SongPlayer, mine: Track, bars: int) -> void:
+	var tint: Color = mine.color.lightened(0.25)
+	Gear.text(self, HEAD, _bar.plug.title(), MEDIUM, tint, HORIZONTAL_ALIGNMENT_LEFT)
+	var where: String = "LOOP" if music.song.is_plain() else music.section_name()
+	var right: String = (
+		"%s TRACK  %s %d BAR%s  %s"
+		% [
+			mine.title.to_upper(),
+			where,
+			bars,
+			"" if bars == 1 else "S",
+			music.song.key.upper_label()
+		]
+	)
+	Gear.text(self, HEAD, right, SMALL, Gear.ACCENT, HORIZONTAL_ALIGNMENT_RIGHT)
+	var said: String = status()
+	if said.begins_with("OLD") or said.begins_with("CHANGED") or said.begins_with("REC"):
+		var colour: Color = PlugLook.BY_HAND
+		if said.begins_with("OLD"):
+			colour = PlugLook.OLD_CHORDS
+		elif said.begins_with("REC"):
+			colour = Gear.RECORD
+		var middle: Rect2 = Rect2(HEAD.position.x + 160.0, HEAD.position.y, 380.0, HEAD.size.y)
+		Gear.text(self, middle, said, SMALL - 4, colour)
 
 
-## A keyboard from `low` to `high` with `lit` in `tint`, the lit key that is
-## the chord's root (`root`, a pitch class) marked; under it the lit keys'
-## names and every C's octave.
-func _draw_keys(
-	rect: Rect2, low: int, high: int, lit: PackedInt32Array, tint: Color, root: int
-) -> void:
-	var whites: Array[int] = []
-	for pitch: int in range(low, high + 1):
-		if not _black(pitch):
-			whites.append(pitch)
-	var wide: float = rect.size.x / whites.size()
-	var lowest_lit: int = -1
-	for pitch: int in lit:
-		if posmod(pitch, SongKey.NOTES_PER_OCTAVE) == root and lowest_lit < 0:
-			lowest_lit = pitch
-	var font: Font = ThemeDB.fallback_font
-	var under: Array[Array] = []
-	for index: int in whites.size():
-		var pitch: int = whites[index]
-		var key: Rect2 = Rect2(
-			rect.position + Vector2(index * wide, 0.0), Vector2(wide - 1.5, rect.size.y)
+## One bar: the song's chord there, a keyboard with what the synthesizer
+## plays in it lit, the notes spelled, what was changed by hand, its hits.
+func _draw_bar(music: SongPlayer, mine: Track, bar: int, column: Rect2, heard: bool) -> void:
+	var chord: Chord = Chord.new(music.song.key, music.song.progression.at(bar), _bar.style.colour)
+	var tint: Color = chord.color()
+	var head: Rect2 = Rect2(column.position, Vector2(column.size.x, 30.0))
+	Gear.fill(self, head, tint if heard else tint.darkened(0.12), 6)
+	if heard:
+		Gear.outline(self, head.grow(2.0), Color.WHITE, 7, 2)
+	Gear.text(self, head, chord.name(), SMALL + 4, Gear.DARK_TEXT)
+	var found: Dictionary = _notes_in(bar)
+	var pitches: PackedInt32Array = found["pitches"]
+	var low: int = ChordKeys.c_under(mini(_bar.style.root_low(), _lowest(pitches)))
+	var high: int = maxi(_bar.style.span().y, _highest(pitches))
+	var lit: Dictionary = {}
+	for pitch: int in pitches:
+		lit[pitch] = PlugLook.BY_HAND if found["hand"].has(pitch) else tint
+	var keys: Rect2 = Rect2(column.position + Vector2(0.0, 38.0), Vector2(column.size.x, 70.0))
+	ChordKeys.draw(self, keys, low, high, lit)
+	var spelled: PackedStringArray = PackedStringArray()
+	for pitch: int in pitches:
+		spelled.append(_spelled(pitch))
+	var names: Rect2 = Rect2(column.position + Vector2(0.0, 112.0), Vector2(column.size.x, 26.0))
+	Gear.text(self, names, "  ".join(spelled), SMALL + 2, Gear.TEXT)
+	var hand: String = _by_hand_line(found)
+	if not hand.is_empty():
+		var under: Rect2 = Rect2(
+			column.position + Vector2(0.0, 138.0), Vector2(column.size.x, 20.0)
 		)
-		draw_rect(key, tint if pitch in lit else IVORY)
-		if pitch in lit:
-			under.append([key.get_center().x, pitch])
-		if posmod(pitch, SongKey.NOTES_PER_OCTAVE) == 0 and not pitch in lit:
-			var octave: String = "C%d" % (pitch / SongKey.NOTES_PER_OCTAVE - 1)
-			var at: Vector2 = Vector2(key.position.x - 4.0, rect.end.y - 4.0)
-			draw_string(
-				font,
-				at,
-				octave,
-				HORIZONTAL_ALIGNMENT_CENTER,
-				wide + 8.0,
-				OCTAVE,
-				Color(0.3, 0.3, 0.36)
-			)
-		if pitch == lowest_lit:
-			draw_circle(Vector2(key.get_center().x, rect.end.y - 10.0), wide * 0.24, EBONY)
-	for index: int in whites.size():
-		var pitch: int = whites[index] + 1
-		if pitch > high or not _black(pitch):
+		Gear.text(self, under, hand, SMALL - 3, PlugLook.BY_HAND)
+	_draw_hits(
+		mine, bar, Rect2(column.position + Vector2(0.0, 164.0), Vector2(column.size.x, 14.0)), tint
+	)
+
+
+## A dash for each hit of the bar, where it starts and as long as it lasts.
+func _draw_hits(mine: Track, bar: int, rect: Rect2, tint: Color) -> void:
+	var first: int = bar * Song.STEPS_PER_BAR
+	var step_wide: float = rect.size.x / Song.STEPS_PER_BAR
+	var drawn: Dictionary = {}
+	for note: Note in mine.notes:
+		if note.step < first or note.step >= first + Song.STEPS_PER_BAR or note.step >= mine.length:
 			continue
-		var key: Rect2 = Rect2(
-			rect.position + Vector2((index + 0.66) * wide, 0.0),
-			Vector2(wide * 0.66, rect.size.y * 0.6)
+		var hand: bool = _bar.plug.by_hand(_bar.track, note)
+		if drawn.has(note.step) and not hand:
+			continue
+		drawn[note.step] = true
+		var long: float = minf(note.length, first + Song.STEPS_PER_BAR - note.step)
+		var dash: Rect2 = Rect2(
+			rect.position.x + (note.step - first) * step_wide + 1.0,
+			rect.position.y,
+			maxf(long * step_wide - 3.0, 6.0),
+			rect.size.y * 0.6
 		)
-		draw_rect(key, tint.darkened(0.1) if pitch in lit else EBONY)
-		if pitch in lit:
-			under.append([key.get_center().x, pitch])
-		if pitch == lowest_lit:
-			draw_circle(Vector2(key.get_center().x, key.end.y - 7.0), wide * 0.2, Color.WHITE)
-	under.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var last_x: float = -1000.0
-	var row: int = 0
-	for named: Array in under:
-		# Two names too close for one row go one under the other.
-		row = 1 - row if named[0] - last_x < 24.0 else 0
-		last_x = named[0]
-		var at: Vector2 = Vector2(named[0] - 20.0, NAMES_Y + 13.0 + row * NAME_ROW)
-		draw_string(font, at, _spelled(named[1]), HORIZONTAL_ALIGNMENT_CENTER, 40.0, SMALL, tint)
+		Gear.fill(self, dash, PlugLook.note_colour(hand, tint.lightened(0.1)), 4)
+
+
+## The pitches the synthesizer plays in a bar (lowest first), those changed
+## by hand there, and those sent there that are gone.
+func _notes_in(bar: int) -> Dictionary:
+	var mine: Track = _bar.music.song.tracks[_bar.track]
+	var first: int = bar * Song.STEPS_PER_BAR
+	var pitches: PackedInt32Array = PackedInt32Array()
+	var hand: Dictionary = {}
+	for note: Note in mine.notes:
+		if note.step < first or note.step >= first + Song.STEPS_PER_BAR or note.step >= mine.length:
+			continue
+		if not note.pitch in pitches:
+			pitches.append(note.pitch)
+		if _bar.plug.by_hand(_bar.track, note):
+			hand[note.pitch] = true
+	pitches.sort()
+	var gone: PackedInt32Array = PackedInt32Array()
+	for note: Note in _bar.plug.gone(_bar.track):
+		var inside: bool = note.step >= first and note.step < first + Song.STEPS_PER_BAR
+		if inside and not note.pitch in pitches and not note.pitch in gone:
+			gone.append(note.pitch)
+	gone.sort()
+	return {"pitches": pitches, "hand": hand, "gone": gone}
+
+
+func _by_hand_line(found: Dictionary) -> String:
+	var words: PackedStringArray = PackedStringArray()
+	var added: PackedStringArray = PackedStringArray()
+	for pitch: int in found["pitches"]:
+		if found["hand"].has(pitch):
+			added.append(_spelled(pitch))
+	if not added.is_empty():
+		words.append("+ %s" % " ".join(added))
+	var taken: PackedStringArray = PackedStringArray()
+	for pitch: int in found["gone"]:
+		taken.append(_spelled(pitch))
+	if not taken.is_empty():
+		words.append("- %s" % " ".join(taken))
+	return "" if words.is_empty() else "%s BY HAND" % "  ".join(words)
+
+
+## How many bars are shown: the synthesizer's loop's, or the chords' while
+## it is empty.
+func _bars_shown(mine: Track) -> int:
+	if mine.is_empty():
+		return maxi(_bar.music.song.progression.size(), 1)
+	return clampi(ceili(mine.length / float(Song.STEPS_PER_BAR)), 1, Song.MAX_BARS)
+
+
+## The bar a chord struck with REC goes to next: the one heard (or the next,
+## struck late) while the loop plays, else the next from the first.
+func _next_recorded() -> int:
+	var music: SongPlayer = _bar.music
+	if not music.playing:
+		return _bar.next_bar()
+	return music.bar + (1 if music.bar_phase >= ChordBar.LATE else 0)
+
+
+static func _lowest(pitches: PackedInt32Array) -> int:
+	return pitches[0] if not pitches.is_empty() else 127
+
+
+static func _highest(pitches: PackedInt32Array) -> int:
+	return pitches[pitches.size() - 1] if not pitches.is_empty() else 0
 
 
 ## A note as the song's key spells it: F#, Bb.
 func _spelled(pitch: int) -> String:
 	return _bar.music.song.key.spell(pitch)
-
-
-static func _black(pitch: int) -> bool:
-	return posmod(pitch, SongKey.NOTES_PER_OCTAVE) in [1, 3, 6, 8, 10]

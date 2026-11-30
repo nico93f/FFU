@@ -111,6 +111,7 @@ func book() -> GrooveBook:
 ## Turn BUSY: the blobs given (each 0 to 3) play the groove of that BUSY,
 ## from the next bar line. With every blob, the BUSY knob stands there too.
 func turn(to: int, blobs: Array[int] = [0, 1, 2, 3]) -> void:
+	_begin()
 	to = clampi(to, 1, GrooveBook.LEVELS)
 	if blobs.size() == BLOBS:
 		level = to
@@ -126,6 +127,7 @@ func turn(to: int, blobs: Array[int] = [0, 1, 2, 3]) -> void:
 func choose_style(index: int) -> void:
 	if index < 0 or index >= books.size():
 		return
+	_begin()
 	style = index
 	_notes_due = ALL
 	_feel_due = true
@@ -138,6 +140,7 @@ func choose_style(index: int) -> void:
 ## Choose a feel: the song's swing, and how late the snare is, from the next
 ## bar line. The notes stay as they are.
 func choose_feel(index: int) -> void:
+	_begin()
 	feel = clampi(index, 0, GrooveBook.FEEL_NAMES.size() - 1)
 	_feel_due = true
 	_send()
@@ -145,6 +148,7 @@ func choose_feel(index: int) -> void:
 
 ## Put a kit on the drums, from the next bar line. The notes stay.
 func choose_kit(kit_name: String) -> void:
+	_begin()
 	_kit_due = kit_name
 	_send()
 
@@ -168,6 +172,7 @@ func step_kit(by: int) -> String:
 ## Write every blob's groove, as the pot shows it: what PLAY does to drums
 ## that are empty.
 func write_all() -> void:
+	_begin()
 	_notes_due = ALL
 	_start_if_fresh()
 	_send()
@@ -178,6 +183,7 @@ func write_all() -> void:
 ## and in if none is: at once. Returns whether it is in afterwards.
 func slap(blob: int) -> bool:
 	if is_empty(blob):
+		_begin()
 		_notes_due |= 1 << blob
 		_start_if_fresh()
 		bring_in(blob)
@@ -280,8 +286,8 @@ func _send() -> void:
 	# Its cable out (iteration 15, package E): nothing goes anywhere; what was
 	# due is read again from the drums when it is plugged in.
 	if plug.loose:
+		plug.history.drop()
 		return
-	plug.pulse()
 	if _flight >= 0:
 		if not music.cancel_hand_over(_flight):
 			return
@@ -296,6 +302,9 @@ func _send() -> void:
 	if at_once:
 		_write_now()
 		return
+	# On its way to the bar line: a light down the cable now, and the press
+	# kept for TAKE BACK once it has landed (`_on_handed_over`).
+	plug.pulse()
 	var source: Song = _staged()
 	var settings: PackedStringArray = PackedStringArray()
 	if _feel_due:
@@ -382,7 +391,57 @@ func _write_now() -> void:
 	_kit_due = ""
 	_tempo_due = 0.0
 	_stale = true
+	_kept(brought)
 	landed.emit(brought)
+
+
+## What was written is what the pot sent (the drums of the blobs it brought
+## notes to), and the press is kept for TAKE BACK; a light down the cable.
+func _kept(brought: int) -> void:
+	var written: Array[int] = []
+	for blob: int in BLOBS:
+		if brought & (1 << blob) != 0:
+			written.append_array(tracks_of(blob))
+	if written.is_empty():
+		plug.done()
+	else:
+		plug.sent(written)
+
+
+## What TAKE BACK gives back to the pot: its style, feel and BUSYs as they
+## were before a press.
+func memo() -> Array:
+	return [style, feel, levels.duplicate(), level]
+
+
+## A press begins: what it is about to replace is kept (`GearPlug.writing`).
+func _begin() -> void:
+	plug.writing(&"", memo())
+
+
+## TAKE BACK (`BopPot.take_back`): a change still on its way is called off,
+## as if it had never been pressed; else the last press's write is put back
+## (`GearPlug.take_back`) and the pot's style, feel and BUSYs with it.
+## Returns whether anything was taken back.
+func take_back() -> bool:
+	if _flight >= 0 and music.cancel_hand_over(_flight):
+		_flight = -1
+		_flight_notes = 0
+		_notes_due = 0
+		_feel_due = false
+		_kit_due = ""
+		_tempo_due = 0.0
+		plug.history.drop()
+		_stale = true
+		return true
+	var given: Variant = plug.take_back()
+	if given is Array:
+		style = given[0]
+		feel = given[1]
+		levels = given[2]
+		level = given[3]
+	_stale = true
+	return given != null
 
 
 ## One drum track made to play exactly these notes over `steps` steps,
@@ -451,6 +510,7 @@ func _on_handed_over(id: int, _bar: int) -> void:
 		if music.is_muted(track) != wanted[track]:
 			music.set_mute(track, wanted[track])
 	_stale = true
+	_kept(brought)
 	landed.emit(brought)
 	_send()
 

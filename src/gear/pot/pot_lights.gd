@@ -52,6 +52,12 @@ var _written: PackedInt32Array = PackedInt32Array()
 var _written_bar: PackedInt32Array = PackedInt32Array([-1, -1, -1, -1])
 var _written_changed: bool = true
 var _clock: float = 0.0
+## Which of those hits were changed by hand on the drum machine (iteration
+## 15, package F: orange), a blob's row after another; and whether each blob
+## has any such hit in its loop.
+var _hand: PackedFloat32Array = PackedFloat32Array()
+var _hand_blob: Array[bool] = [false, false, false, false]
+var _aimed: PackedFloat32Array = PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
 
 
 func _init(pot: BopPot, body: PotBody) -> void:
@@ -62,7 +68,9 @@ func _init(pot: BopPot, body: PotBody) -> void:
 	_pips.resize(GrooveBook.LEVELS * PotWriter.BLOBS)
 	pot.writer.landed.connect(_on_landed)
 	pot.music.song_changed.connect(_on_song_changed)
+	pot.plug.wrote.connect(_on_song_changed)
 	_written.resize(PotWriter.BLOBS * STEPS)
+	_hand.resize(PotWriter.BLOBS * STEPS)
 
 
 func _process(delta: float) -> void:
@@ -72,6 +80,16 @@ func _process(delta: float) -> void:
 	var breathe: float = 0.5 + 0.5 * sin(_clock * 7.0)
 	var mixed: Color = Color.BLACK
 	var loud_all: float = 0.0
+	if _written_changed:
+		_read_hands()
+	var aimed: Array[int] = _pot.aimed()
+	var held: Array[int] = _pot.held_blobs()
+	for blob: int in PotWriter.BLOBS:
+		var awake: bool = blob in aimed
+		_aimed[blob] = 1.0 if awake else 0.0
+		_body.blobs[blob].awake = awake
+		_body.blobs[blob].by_hand = _hand_blob[blob]
+		_body.aim_rings[blob].visible = blob in held
 	for blob: int in PotWriter.BLOBS:
 		var tracks: Array[int] = _pot.writer.tracks_of(blob)
 		if tracks.is_empty():
@@ -90,6 +108,8 @@ func _process(delta: float) -> void:
 	_light_clock()
 	_body.rings.set_shader_parameter(&"hits", _hits)
 	_body.rings.set_shader_parameter(&"colours", _colours)
+	_body.rings.set_shader_parameter(&"by_hand", _hand)
+	_body.rings.set_shader_parameter(&"aimed", _aimed)
 	var hand: float = -1.0
 	if music.playing:
 		hand = fposmod(music.bar_phase * STEPS, STEPS)
@@ -220,12 +240,40 @@ func _read_bar(blob: int, tracks: Array[int], bar: int) -> void:
 	_written_bar[blob] = bar
 	for column: int in STEPS:
 		var hardest: int = 0
+		var hand: bool = false
 		for track: int in tracks:
 			var drum: Track = song.tracks[track]
 			var note: Note = drum.note_at((bar * STEPS + column) % maxi(drum.length, 1))
 			if note != null:
 				hardest = maxi(hardest, note.velocity)
+				hand = hand or _pot.plug.by_hand(track, note)
 		_written[blob * STEPS + column] = hardest
+		_hand[blob * STEPS + column] = 1.0 if hand else 0.0
+
+
+## Whether each blob has a hit changed by hand on the drum machine anywhere
+## in its loop: its BY HAND tag.
+func _read_hands() -> void:
+	var song: Song = _pot.music.song
+	for blob: int in PotWriter.BLOBS:
+		var found: bool = false
+		for track: int in _pot.writer.tracks_of(blob):
+			for note: Note in song.tracks[track].notes:
+				if note.step < song.tracks[track].length and _pot.plug.by_hand(track, note):
+					found = true
+					break
+		_hand_blob[blob] = found
+
+
+## Whether a blob is tagged BY HAND (for tests).
+func by_hand(blob: int) -> bool:
+	return _hand_blob[blob]
+
+
+## Whether a lens of a blob's ring shows a hit changed by hand (for tests):
+## the bar that ring shows now.
+func hand_at(blob: int, column: int) -> bool:
+	return _hand[blob * STEPS + column] > 0.5
 
 
 func _on_song_changed() -> void:

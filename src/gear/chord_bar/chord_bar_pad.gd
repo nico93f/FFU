@@ -10,14 +10,20 @@ extends GearPart
 ## Bar holds down with it), the cap squashes and bulges, and when it is let
 ## go it springs back up past where it rests and wobbles there a moment.
 ##
+## Since iteration 15's package F its far half is a little screen (`ChordCaps`
+## draws them all): the chord's name, its notes lit on keys and spelled.
+##
 ## Its origin is the middle of its foot, on the surface it stands on; the
 ## player is on its +Z side.
 
 ## The cap: across, high, deep.
-const SIZE: Vector3 = Vector3(0.15, 0.036, 0.13)
+const SIZE: Vector3 = Vector3(0.17, 0.036, 0.205)
 ## The well it sits in, a little bigger, and how much of it shows above the
 ## bar.
-const WELL: Vector3 = Vector3(0.162, 0.012, 0.142)
+const WELL: Vector3 = Vector3(0.182, 0.012, 0.217)
+## The screen on its far half: its size, and its middle from the cap's.
+const SCREEN: Vector2 = Vector2(0.152, 0.088)
+const SCREEN_Z: float = -0.051
 ## How far a slap squashes it, and how much wider it gets meanwhile.
 const SQUASH: float = 0.4
 const BULGE: float = 0.12
@@ -31,15 +37,15 @@ const SLAP_RATE: float = 60.0
 ## five tips fanned out over the far part of the cap, the outer two nearer,
 ## so that either hand's thumb finds one.
 const FINGERS: Array[Vector3] = [
-	Vector3(-0.064, 0.0, 0.02),
-	Vector3(-0.034, 0.0, -0.038),
-	Vector3(0.0, 0.0, -0.052),
-	Vector3(0.034, 0.0, -0.038),
-	Vector3(0.064, 0.0, 0.02),
+	Vector3(-0.07, 0.0, 0.06),
+	Vector3(-0.038, 0.0, -0.01),
+	Vector3(0.0, 0.0, -0.03),
+	Vector3(0.038, 0.0, -0.01),
+	Vector3(0.07, 0.0, 0.06),
 ]
 ## Lettering: the number, and the word under it.
-const NUMBER_HEIGHT: float = 0.046
-const WORD_HEIGHT: float = 0.0145
+const NUMBER_HEIGHT: float = 0.04
+const WORD_HEIGHT: float = 0.0135
 const INK: Color = Color(1.0, 1.0, 1.0, 0.96)
 const OUTLINE: Color = Color(0.03, 0.02, 0.05, 0.55)
 
@@ -77,12 +83,12 @@ func _init(part_id: String) -> void:
 	number = GearLook.print_on(str(index + 1), NUMBER_HEIGHT, INK)
 	number.outline_size = 14
 	number.outline_modulate = OUTLINE
-	number.position = Vector3(0.0, face, -0.006)
+	number.position = Vector3(0.0, face, 0.04)
 	_cap.add_child(number)
 	word = GearLook.print_on("", WORD_HEIGHT, INK)
 	word.outline_size = 12
 	word.outline_modulate = OUTLINE
-	word.position = Vector3(0.0, face, SIZE.z * 0.34)
+	word.position = Vector3(0.0, face, SIZE.z * 0.41)
 	_cap.add_child(word)
 	for finger: int in FINGERS.size():
 		if finger == FINGERS.size() / 2:
@@ -118,6 +124,13 @@ func _process(delta: float) -> void:
 	_cap.scale = Vector3(1.0 + _down * BULGE, 1.0 - squash, 1.0 + _down * BULGE)
 	# The touch moves down with the cap, so a finger on it goes down too.
 	touch.y = SIZE.y * (1.0 - squash)
+
+
+## Its screen: a quad from `ChordCaps`, set into its far half, squashing
+## with it.
+func carry(screen: MeshInstance3D) -> void:
+	screen.position = Vector3(0.0, SIZE.y + 0.0008, SCREEN_Z)
+	_cap.add_child(screen)
 
 
 ## Light it: its cap a shade of `tint` (deeper the less it glows), glowing

@@ -53,11 +53,27 @@ const BIG_BUTTON: Vector3 = Vector3(0.17, 0.016, 0.1)
 const SWITCH: Vector3 = Vector3(0.082, 0.014, 0.062)
 const BUTTON_PITCH: float = 0.088
 const LETTERS: float = 0.017
-## The FILL mushroom on a tongue of candy out of the near rim.
-const FILL_AT: Vector3 = Vector3(0.0, RIM_Y + RIM_TUBE * 0.7, RIM_RADIUS + 0.05)
-const LEDGE: Vector3 = Vector3(0.28, 0.035, 0.22)
+## The FILL mushroom on a tongue of candy out of the near rim, at the right
+## of the lip screen (iteration 15, package F; in the middle before).
+const FILL_AT: Vector3 = Vector3(0.4, RIM_Y + RIM_TUBE * 0.7, RIM_RADIUS - 0.03)
+const LEDGE: Vector3 = Vector3(0.2, 0.035, 0.2)
 const FILL_RADIUS: float = 0.06
 const FILL_STEM: float = 0.04
+## The lip screen on a tongue out of the near rim, saying what the next turn
+## of BUSY writes: its size, pixels, middle and lean.
+const LIP: Vector2 = Vector2(0.46, 0.1)
+const LIP_PIXELS: Vector2i = Vector2i(640, 140)
+const LIP_AT: Vector3 = Vector3(0.0, RIM_Y + RIM_TUBE * 0.6, RIM_RADIUS + 0.035)
+const LIP_LEAN: float = 0.62
+## The ledge at the far rim with the lamps and TAKE BACK on it.
+const PANEL_AT: Vector3 = Vector3(0.0, RIM_Y + 0.125, -RIM_RADIUS - 0.05)
+const PANEL_LEAN: float = 1.0
+const PANEL_WIDE: float = 0.4
+## What each blob's drums are, on it and on the lip screen.
+const BLOB_DRUMS: Array[String] = ["KICK", "SNARE AND CLAP", "HATS AND CYMBAL", "PERC AND TOM"]
+const BLOB_LABELS: Array[String] = ["KICK", "SNARE, CLAP", "HATS, CYMBAL", "PERC, TOM"]
+## The white ring round a blob that is held: the next turn writes it alone.
+const AIM_RING: float = 0.012
 ## The candy the pot is made of, and its dark inside.
 const CANDY: Color = Color(1.0, 0.36, 0.6)
 const PLUM: Color = Color(0.42, 0.12, 0.3)
@@ -85,6 +101,11 @@ var pips: PackedVector2Array = PackedVector2Array()
 ## The candy, which glows with the kick, and the light the pot throws.
 var candy: StandardMaterial3D
 var glow: OmniLight3D
+## A white ring round each blob, shown while it is held.
+var aim_rings: Array[MeshInstance3D] = []
+## The lip screen, and the lamps with TAKE BACK.
+var lip: GearScreen
+var lamps: PlugPanel
 
 var _pot: BopPot
 var _face: StandardMaterial3D = Shapes.paint(WING_FACE, 0.0, 0.6)
@@ -98,6 +119,8 @@ func _init(pot: BopPot) -> void:
 	_build_knob()
 	_build_wings()
 	_build_fill()
+	_build_lip()
+	_build_panel()
 	# Drawn cheaply: the candy all one mesh, the wings' faces another, and
 	# only what is big enough to see casting a shadow.
 	_merge(candy)
@@ -258,12 +281,28 @@ static func _funnel(inner: float, low: float, outer: float, high: float, pieces:
 
 func _build_blobs() -> void:
 	var titles: Array[String] = GrooveBook.BLOB_NAMES
+	var white: StandardMaterial3D = Shapes.paint(Color.WHITE, 2.2, 0.4)
 	for blob: int in titles.size():
-		# Its name, and the key that slaps it.
-		var text: String = "%s\n%s" % [titles[blob], OS.get_keycode_string(BopPot.BLOB_KEYS[blob])]
+		# Its name, the drums it plays, and the key that slaps it.
+		var key: String = OS.get_keycode_string(BopPot.BLOB_KEYS[blob])
+		var text: String = "%s\n%s\n%s" % [titles[blob], BLOB_LABELS[blob], key]
 		var made: PotBlob = PotBlob.new("blob:%d" % blob, BLOB_RADIUS, BLOB_HEIGHT, 0.0, text)
 		_pot.add_part(made, self, on_floor(BLOB_TURNS[blob], BLOB_AT))
 		blobs.append(made)
+		var torus: TorusMesh = TorusMesh.new()
+		torus.inner_radius = BLOB_RADIUS + 0.008
+		torus.outer_radius = BLOB_RADIUS + 0.008 + AIM_RING
+		torus.rings = 40
+		torus.ring_segments = 8
+		var ring: MeshInstance3D = MeshInstance3D.new()
+		ring.mesh = torus
+		ring.material_override = white
+		ring.position = on_floor(BLOB_TURNS[blob], BLOB_AT, 0.006)
+		ring.scale = Vector3(1.0, 0.5, 1.0)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.visible = false
+		add_child(ring)
+		aim_rings.append(ring)
 
 
 func _build_knob() -> void:
@@ -348,15 +387,62 @@ func _wing(side: float) -> Node3D:
 	return on
 
 
-## The mushroom stands on a tongue of candy that sticks out of the near rim.
+## The mushroom stands on a tongue of candy that sticks out of the near rim,
+## at the right of the lip screen.
 func _build_fill() -> void:
 	var tongue: MeshInstance3D = Shapes.box(LEDGE, candy)
-	tongue.position = Vector3(0.0, FILL_AT.y - LEDGE.y / 2.0, FILL_AT.z + 0.03)
+	tongue.position = Vector3(FILL_AT.x, FILL_AT.y - LEDGE.y / 2.0, FILL_AT.z + 0.05)
 	add_child(tongue)
 	fill = PotBlob.new("fill", FILL_RADIUS, FILL_RADIUS * 0.8, FILL_STEM)
-	_pot.add_part(fill, self, FILL_AT)
-	var hint_at: Vector3 = Vector3(0.0, FILL_AT.y, FILL_AT.z + LEDGE.z / 2.0 - 0.012)
-	_print("HOLD  FILL  ENTER", hint_at, GearLook.DARK_INK, 0.012)
+	_pot.add_part(fill, self, FILL_AT + Vector3(0.0, 0.0, 0.03))
+	var hint_at: Vector3 = Vector3(FILL_AT.x, FILL_AT.y, FILL_AT.z + 0.05 + LEDGE.z / 2.0 - 0.016)
+	_print("FILL  ENTER", hint_at, GearLook.DARK_INK, 0.015)
+
+
+## The lip screen: on a tongue of candy out of the near rim, leaning up to
+## whoever plays it, saying what the next turn of BUSY writes.
+func _build_lip() -> void:
+	var run: float = LIP.y * cos(LIP_LEAN)
+	var tongue: MeshInstance3D = Shapes.box(Vector3(LIP.x + 0.06, 0.035, run + 0.1), candy)
+	tongue.position = Vector3(0.0, LIP_AT.y - 0.02, LIP_AT.z - run / 2.0 + 0.02)
+	add_child(tongue)
+	var wedge: MeshInstance3D = Shapes.wedge(
+		Vector3(LIP.x + GearScreen.BEZEL * 2.0, LIP.y * sin(LIP_LEAN), run), _face
+	)
+	wedge.position = Vector3(0.0, LIP_AT.y + LIP.y * sin(LIP_LEAN) / 2.0, LIP_AT.z - run / 2.0)
+	add_child(wedge)
+	lip = GearScreen.new(LIP, LIP_PIXELS, PotScreen.new(_pot))
+	lip.position = LIP_AT
+	lip.rotation.x = LIP_LEAN
+	lip.translate_object_local(Vector3(0.0, GearScreen.THICKNESS + 0.001, 0.0))
+	add_child(lip)
+	lip.on_demand = true
+
+
+## A ledge out of the far rim, leaning up to whoever plays it: the lamps (AS
+## SENT, CHANGED ON DRUM MACHINE) and TAKE BACK.
+func _build_panel() -> void:
+	var ledge: Node3D = Node3D.new()
+	ledge.position = PANEL_AT
+	ledge.rotation.x = PANEL_LEAN
+	add_child(ledge)
+	var board: MeshInstance3D = Shapes.box(Vector3(PANEL_WIDE + 0.05, 0.02, 0.2), _face)
+	board.position = Vector3(0.0, -0.01, 0.0)
+	ledge.add_child(board)
+	var rim: MeshInstance3D = Shapes.box(Vector3(PANEL_WIDE + 0.07, 0.024, 0.22), candy)
+	rim.position = Vector3(0.0, -0.016, 0.0)
+	add_child(rim)
+	rim.transform = ledge.transform * rim.transform
+	# Two candy legs behind it hold it up off the rim.
+	for side: float in [-1.0, 1.0]:
+		var leg: MeshInstance3D = Shapes.box(Vector3(0.05, PANEL_AT.y - RIM_Y + 0.02, 0.05), candy)
+		leg.position = Vector3(
+			side * PANEL_WIDE * 0.35, (PANEL_AT.y + RIM_Y) / 2.0 - 0.01, PANEL_AT.z - 0.07
+		)
+		add_child(leg)
+	lamps = PlugPanel.new(_pot, _pot.plug, PANEL_WIDE)
+	lamps.position = Vector3(0.0, 0.001, -0.09)
+	ledge.add_child(lamps)
 
 
 ## Lettering lying on the floor of the pot, or on a wing.

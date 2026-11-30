@@ -392,6 +392,13 @@ func god_entries(book: GodBook) -> void:
 		. called("WRITE")
 		. said("The Lug's groove and the Chord Bar's rhythm written over their synthesizers again.")
 	)
+	# Package F: TAKE BACK on each.
+	(
+		book
+		. button(&"studio.take_back", "Take back each one's last press", _take_back_all)
+		. called("TAKE BACK")
+		. said("What each easy machine's last press wrote over, put back, as its TAKE BACK does.")
+	)
 	# Package E: their cables.
 	cables.god_entries(book)
 
@@ -403,10 +410,20 @@ func _plug_says(gear: Instrument) -> String:
 	var words: PackedStringArray = ["nothing written", "as written", "over old chords", "changed"]
 	if plug.loose:
 		return "into nothing: its cable is out"
+	var back: int = plug.history.depth(music.song)
+	var more: String = ", %d to take back" % back if back > 0 else ""
 	if gear == pot:
 		var how: String = "a beat changed there" if pot.writer.is_own() else "its grooves"
-		return "into the drum machine, %s" % how
-	return "into %s, %s" % [plug.title(), words[plug.state()]]
+		return "into the drum machine, %s%s" % [how, more]
+	return "into %s, %s%s" % [plug.title(), words[plug.state()], more]
+
+
+## What the god mode panel's TAKE BACK does: each easy machine's own.
+func _take_back_all() -> void:
+	lug.take_back()
+	chord_bar.take_back()
+	crank.take_back()
+	pot.take_back()
 
 
 ## What the god mode panel's WRITE does: every easy machine that writes over

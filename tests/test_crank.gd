@@ -227,8 +227,9 @@ func test_the_arpeggio_plays_the_song_s_chords() -> void:
 		Chord.new(key, 3).root_pitch(CrankArp.LOW),
 		"bar 2 starts on chord 4's root"
 	)
-	_click("progression:1")
-	eq(_first_of_bar(1), Chord.new(key, 4).root_pitch(CrankArp.LOW), "a block tapped: chord 5's")
+	_music.set_chord(1, 4)
+	eq(_first_of_bar(1), Chord.new(key, 4).root_pitch(CrankArp.LOW), "chord 5 there: chord 5's")
+	check(_crank.part("progression:1") == null, "no CHORD PROGRESSION part: its roll shows them")
 	_music.set_chord(0, 5)
 	eq(_first_of_bar(0), Chord.new(key, 5).root_pitch(CrankArp.LOW), "changed on the song: chord 6")
 	check(_crank.part("progression_source") == null, "and no chords of its own: OWN is gone")

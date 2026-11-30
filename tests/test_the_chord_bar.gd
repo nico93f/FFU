@@ -34,7 +34,7 @@ func test_it_is_reached_from_the_room_and_played_from_behind() -> void:
 	_main.rig.snap()
 	await _frames(3)
 	var ids: Array[String] = ["height", "play", "record", "wipe", "strum:0", "strum:15"]
-	ids.append_array(["progression:0", "progression:3"])
+	ids.append(PlugPanel.TAKE_BACK)
 	for index: int in 7:
 		ids.append("chord:%d" % index)
 	for index: int in 5:
@@ -95,14 +95,14 @@ func test_colour_and_rhythm_write_into_its_synthesizer() -> void:
 	eq(_pitches_at(2).size(), 4, "four voices and no root")
 	eq(_classes(_pitches_at(2)), [0, 4, 7, 11], "C E G B on the and of one")
 	_click("colour:2")
-	eq(_bar.style.colour, Chord.LUSH, "the lever: LUSH")
-	eq(_bar.progression.says(0), "1 Cmaj9", "the CHORD PROGRESSION part names it so")
+	eq(_bar.style.colour, Chord.LUSH, "COLOUR: LUSH")
+	check(_bar.caps.spelled(0).split(" ").has("D"), "chord 1's cap spells the ninth, D")
 	eq(_classes(_pitches_at(2)), [2, 4, 7, 11], "E G B D: the ninth, the root left to the bass")
 	_click("colour:0")
 	eq(_pitches_at(2).size(), 3, "PLAIN: three notes")
 	await _frames(2)
-	var limb: int = _bar.hands.limb_of(_bar.body.lever.grip_part)
-	check(limb >= 0 or _bar.hands.out() > 0, "a finger rides the lever")
+	check(_bar.body.colours[0].glow() > 0.9, "PLAIN lit")
+	check(_bar.body.colours[2].glow() < 0.5, "LUSH not")
 	_key(KEY_X)
 	eq(_steps(), [0, 4, 8, 12], "X: PULSE, every beat")
 	_key(KEY_W)
@@ -121,7 +121,7 @@ func test_rec_while_stopped_writes_the_song_s_chords_in_order() -> void:
 	for chord: int in [1, 4, 0, 5]:
 		_click("chord:%d" % chord)
 	eq(Array(_music.song.progression.chords), [1, 4, 0, 5], "2 5 1 6: the song's progression")
-	eq(_bar.progression.says(1), "5 G7", "its CHORD PROGRESSION part shows it")
+	eq(_bar.screen.bar_notes(1).split(" ")[0], "G", "its screen's bar 2 on G7, from G")
 	eq(_music.song.tracks[_keys].length, 64, "and SYNTH 2 four bars of it")
 	eq(_classes(_pitches_at(0)), [0, 2, 5, 9], "bar 1 plays Dm7")
 	eq(_classes(_pitches_at(Song.STEPS_PER_BAR)), [2, 5, 7, 11], "bar 2 plays G7")
@@ -188,7 +188,7 @@ func test_the_notes_stay_when_the_song_s_chords_change() -> void:
 	await _frames(1)
 	eq(_bar.screen.title(), "Fmaj7", "the screen names the song's chord")
 	eq(_bar.screen.status(), "OLD CHORDS: PRESS A RHYTHM TO WRITE THE NEW", "and says how to")
-	eq(_bar.progression.caption(), "WRITTEN OVER OLD CHORDS", "as its CHORD PROGRESSION does")
+	eq(_bar.body.lamps.says(), "OLD CHORDS", "as its lamp does")
 	_click("rhythm:0")
 	eq(_classes(_pitches_at(0)), [0, 4, 5, 9], "HOLD again: written over, Fmaj7")
 	_music.set_key(9, "minor")
@@ -225,8 +225,9 @@ func test_the_strip_strums() -> void:
 
 
 ## On a machine that draws 20 frames a second, a slap still gives and
-## springs back: the top, the button and the lever's handle settle where
-## they rest. (Each was moved on in one step of the frame's length, which
+## springs back: the top and the button settle where they rest (and the
+## COLOUR lever's handle did, until iteration 15's package F made COLOUR
+## four buttons). (Each was moved on in one step of the frame's length, which
 ## from about 40 ms swung them wider every frame: the top, and the strip on
 ## it, flew off.)
 func test_what_springs_settles_on_frames_of_fifty_milliseconds() -> void:
@@ -243,14 +244,12 @@ func test_what_springs_settles_on_frames_of_fifty_milliseconds() -> void:
 	for frame: int in 60:
 		body._process(0.05)
 		pad._process(0.05)
-		body.lever._process(0.05)
 		furthest = maxf(furthest, absf(body.deck.position.y - ChordBarBody.TOP))
 		furthest = maxf(furthest, absf(pad.touch.y - ChordBarPad.SIZE.y))
 	check(furthest < 0.05, "nothing swings off (%s m at most)" % furthest)
 	near(body.deck.position.y, ChordBarBody.TOP, 0.000001, "the top back where it rests")
 	near(pad.touch.y, ChordBarPad.SIZE.y, 0.000001, "the button back up")
-	var handle: Node3D = body.lever.grip_part.get_parent()
-	near(handle.position.z, body.lever.places[2].position.z, 0.001, "the handle on COLOUR 3")
+	check(body.colours[2].glow() > 0.9, "COLOUR 3 lit")
 
 
 func test_high_and_low_and_the_sound() -> void:
