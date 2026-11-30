@@ -9,7 +9,12 @@ extends TestCase
 const MAIN: PackedScene = preload("res://src/main.tscn")
 const TIMEOUT_FRAMES: int = 1200
 const GUESTS: int = 200
-## Frames for the crowd to have looked at everybody and sorted them out.
+## Drawn frames for the crowd to have looked at everybody and sorted them
+## out (`_settle`): it does that in `_process`, looking at 48 a frame and
+## building 4. Counted in physics frames, several of which run to a drawn
+## frame on a busy machine, 90 were 15 drawn frames at 100 ms a frame: 18
+## near in the dark where 32 were wanted, or the start's few and the dark's
+## at once (50, as many as at the house lights).
 const SETTLE: int = 90
 
 var _main: Node3D
@@ -42,7 +47,7 @@ func test_what_the_card_reads_of_an_alien() -> void:
 
 func test_only_the_nearest_are_built() -> void:
 	await _start()
-	await _physics(SETTLE)
+	await _settle()
 	var built: int = 0
 	var bare: bool = true
 	for alien: Alien in _crowd.aliens:
@@ -82,7 +87,7 @@ func test_how_many_are_near_follows_the_dimmer() -> void:
 	eq(_crowd.split.wanted(), NearAndFar.NEAR_MOST, "at the house lights, as many as ever")
 	check(NearAndFar.NEAR_DARK < NearAndFar.NEAR_MOST, "which is more")
 	ClubLook.turn_to(0.0)
-	await _physics(SETTLE)
+	await _settle()
 	var dark: int = _built()
 	check(dark >= NearAndFar.NEAR_DARK, "the dark's are built (%d)" % dark)
 	var player: Node3D = _main.player
@@ -149,7 +154,7 @@ func test_the_far_crowd_is_told_where_the_moving_spots_land() -> void:
 
 func test_a_far_alien_knocked_over_comes_near_and_goes_far_again() -> void:
 	await _start()
-	await _physics(SETTLE)
+	await _settle()
 	var far: Alien = null
 	for alien: Alien in _crowd.aliens:
 		if not alien.built and alien.home.z < -2.0 and alien.calm:
@@ -176,7 +181,7 @@ func test_a_far_alien_knocked_over_comes_near_and_goes_far_again() -> void:
 ## now and then on a busy machine, when the last step came later).
 func test_an_alien_that_goes_far_a_step_short_of_its_spot_is_put_on_it() -> void:
 	await _start()
-	await _physics(SETTLE)
+	await _settle()
 	var near: Alien = null
 	for alien: Alien in _crowd.aliens:
 		if alien.built and alien.body == null and alien.calm:
@@ -195,7 +200,7 @@ func test_an_alien_that_goes_far_a_step_short_of_its_spot_is_put_on_it() -> void
 
 func test_far_aliens_float_with_everybody_and_come_down() -> void:
 	await _start()
-	await _physics(SETTLE)
+	await _settle()
 	Liftoff.start(1.0)
 	await _until(func() -> bool: return Liftoff.up)
 	check(Liftoff.up, "the moment begins")
@@ -249,6 +254,12 @@ func _start() -> void:
 func _physics(count: int) -> void:
 	for frame: int in count:
 		await get_tree().physics_frame
+
+
+## Let the crowd sort out who is near and who is far: `SETTLE` drawn frames.
+func _settle() -> void:
+	for frame: int in SETTLE:
+		await get_tree().process_frame
 
 
 ## Wait for something, in physics frames.

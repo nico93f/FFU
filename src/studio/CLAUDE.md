@@ -54,6 +54,7 @@ Iteration 14 (`docs/specs/18-from-a-loop-to-a-song.md`, package A) put **the stu
 
 ## Elsewhere
 
+- What the studio's song publishes as PLAY, FROM HERE or LOOP IT wakes it from resting while still (the rest's clock set where it starts and held there until its engine is heard): `src/music/CLAUDE.md`.
 - In the studio the party's music does nothing to the whole picture (`PostFx.away`): `src/room/CLAUDE.md`.
 - The studio and the lobby keep their weight in the lift-off, and why the studio's materials carry their own ambient light (`StudioLook`, no `ReflectionProbe`): `src/core/CLAUDE.md`.
 - The lobby heard through its wall and door (`StudioSound.hear`, `PartyRoom.lobby_at`): `src/room/CLAUDE.md`.

@@ -31,6 +31,12 @@ Frames there are long and uneven: 50 to 300 ms each, several physics frames to o
 - A long file's tests are dealt out to two or more processes that run at the same time, and how long is read from the last run's times (`.shots/test_times.txt`, `PART_SECONDS` 30), which a busy machine stretches: a file of 13 s quiet can run in two parts the next time. So a test that empties or counts a scratch folder uses a folder of its process's own (`SAVES_IN % OS.get_process_id()`, as `test_headphones.gd`, `test_the_shelf.gd` and `test_slamming_cartridges.gd` do); `--repeat` runs whole copies of a file side by side, which needs the same.
 - A spring moved on in one step of the frame's length goes wider every frame once the frame is long enough (`src/gear/CLAUDE.md`): a test of anything that springs at a slow machine's frame rate calls its `_process(0.05)` over and over in one frame (`test_the_chord_bar.gd`, `test_crank.gd`).
 
+Found later the same day (iteration 14's ARRANGE tests and the far crowd):
+
+- What a frame reads of the levels (`level`, `track_loudness`, `output_peak`) is the loudest since the place two places before, not at the place it reads: `SongPlayer._hear` adds the reports that came due to the one it published last, so that no hit is skipped. On long frames that reaches back over a bar line: at 95 ms a frame a snare on bar 4's last beat read 0.08 on bar 5's second step, where it had died below 0.05. A test that reads levels bar by bar says a bar is quiet only from the frames whose span is all in it, and that it plays from the frames read on it (`Heard.alone` and `played`, `_loudest_by` in `test_arrange_chores.gd`). Audio captured off a bus is wrong the other way: what came in since the last frame was mixed up to now, a frame or two past the place published. The riser test's `_heard_by_bar` meets that past about 100 ms a frame (2 of 4 at `--busy 100`, 0 of 24 at load 24); not fixed.
+- Work a node does a drawn frame at a time (the crowd ranks 48 guests a frame and builds 4) is waited for in drawn frames (`process_frame`), not physics frames, of which several run to one drawn frame on a busy machine (`_settle` in `test_the_far_crowd.gd`).
+- The studio's song rests once it has been stopped and quiet for half a second, which long frames pass before a test plays it: started, it wakes, and what it publishes until its engine is heard is in `src/music/CLAUDE.md`.
+
 ## Elsewhere
 
 - Each area's file says how its tests wait (for a signal, a mode or a condition) and set up: read it before testing that area.

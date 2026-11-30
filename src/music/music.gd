@@ -690,13 +690,14 @@ func set_playing(on: bool) -> void:
 	if shares != null and not _syncing:
 		own()
 	var starting: bool = on and not _stream.is_playing()
+	var first: int = 0
 	if starting:
 		_stir()
 		_stream.set_seed(randi())
 		ended = false
 		# It starts at its top, or where a jump asked for while stopped says:
 		# the instruments show that section from now.
-		var first: int = _start_entry if _start_entry >= 0 else 0
+		first = _start_entry if _start_entry >= 0 else 0
 		_start_entry = -1
 		_arrive(first, song.arrangement[mini(first, song.arrangement.size() - 1)])
 	playing = on
@@ -705,8 +706,15 @@ func set_playing(on: bool) -> void:
 	AudioServer.lock()
 	_stream.set_playing(on)
 	AudioServer.unlock()
-	if starting and resting:
-		_rest.restart(_now(), _frames_rendered())
+	# What the rest's clock says is published while the engine rests, and
+	# while it has woken and not yet been heard (`_waking`: a still one is
+	# woken by `_stir` above, before its transport starts). Either way it
+	# starts here, where the song does. Resting, the song goes on by it;
+	# woken, it stands at the start until the engine, which starts the song
+	# on the first block it mixes, is heard, as a player that never rested
+	# shows its start until then (`SongRest.held`).
+	if starting and (resting or _waking):
+		_rest.restart(_now(), _frames_rendered(), song.entry_start(first), _waking)
 	if not on:
 		# Started again, it is on the clock it is locked to, unless asked.
 		plays_alone = false
