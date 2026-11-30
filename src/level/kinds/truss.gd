@@ -41,14 +41,14 @@ func _build() -> void:
 		Shapes.box(Vector3(reach * 2.0 + 0.3, 0.36, 0.36), metal), Vector3(0.0, height + 0.18, 0.0)
 	)
 	add_part(
-		Shapes.box(Vector3(reach * 2.0, 0.06, 0.08), PartyRoom.neon_paint(room, 1)),
+		Shapes.box(Vector3(reach * 2.0, 0.06, 0.08), PartyRoom.neon_paint(party, 1)),
 		Vector3(0.0, height - 0.03, 0.1)
 	)
 	var warm: StandardMaterial3D = Shapes.paint(Color(1.0, 0.85, 0.6), PartyRoom.BLINDER_GLOW, 0.3)
 	# The row of warm lamps is the show's blinders.
-	if room != null:
-		room.club.blinder_lamps = warm
-		room.club.blinder_house = PartyRoom.BLINDER_GLOW
+	if party != null:
+		party.club.blinder_lamps = warm
+		party.club.blinder_house = PartyRoom.BLINDER_GLOW
 	for index: int in lamps:
 		var x: float = lerpf(-reach + 1.0, reach - 1.0, index / float(maxi(lamps - 1, 1)))
 		add_part(Shapes.cylinder(0.14, 0.22, warm), Vector3(x, height - 0.15, 0.22))

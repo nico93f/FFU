@@ -19,4 +19,4 @@ func _scaled(by: Vector3) -> void:
 
 
 func _build() -> void:
-	add_part(Shapes.box(size, PartyRoom.neon_paint(room, colour)))
+	add_part(Shapes.box(size, PartyRoom.neon_paint(party, colour)))

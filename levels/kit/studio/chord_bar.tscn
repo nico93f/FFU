@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/easy_machine.gd" id="1_pkm7p"]
+
+[node name="Chord Bar" type="Node3D" unique_id=886907637]
+script = ExtResource("1_pkm7p")
+what = "chord_bar"

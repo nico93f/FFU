@@ -32,6 +32,9 @@ func test_a_book_for_every_recipe_stands_on_the_stand() -> void:
 	# In nobody's way: no instrument's player stands within reach of it.
 	for gear: String in GuideStep.gear_names():
 		var instrument: Instrument = _guides.gear_called(gear) as Instrument
+		# (The names are every synthesizer a studio may have: this one has four.)
+		if instrument == null:
+			continue
 		var stands: Vector3 = instrument.global_transform * instrument.stand_at
 		var apart: float = stands.distance_to(books.stand.global_position)
 		check(apart > 1.5, "%s is played clear of the stand (%.1f m)" % [gear, apart])
@@ -498,7 +501,10 @@ func test_in_another_place_the_shady_club() -> void:
 	)
 	var in_studio: Vector3 = _studio.own(books.stand.global_position)
 	near(
-		in_studio.distance_to(Studio.BOOKS_AT), 0.0, 0.01, "at its place in the studio's own space"
+		in_studio.distance_to(Playground.STUDIO_BOOKS_AT - Playground.STUDIO_DOOR),
+		0.0,
+		0.01,
+		"at its place in the studio's own space"
 	)
 	var book: GuideBook = books.book_of("house-loop")
 	check(book.is_home() and _studio.contains(book.global_position), "its books on it")

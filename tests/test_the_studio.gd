@@ -220,7 +220,7 @@ func test_the_camera_stays_in_the_room() -> void:
 			await _physics(4)
 			await _frames(40)
 			var eye: Vector3 = _main.rig.camera.global_position
-			if not _studio.contains(eye) or eye.z < Studio.FRONT + 0.05:
+			if not _studio.contains(eye) or eye.z < Playground.STUDIO_INSIDE + 0.05:
 				astray.append("at %s turned %d: %s" % [spot, turn, eye])
 	eq(astray, [] as Array[String], "wherever they stand, the camera is in the studio with them")
 	# With their back to the glass, looking into the room, it is in front of
@@ -232,7 +232,8 @@ func test_the_camera_stays_in_the_room() -> void:
 	await _frames(40)
 	var eye: Vector3 = _main.rig.camera.global_position
 	check(
-		eye.z > Studio.FRONT, "backed up to the glass, the camera stays this side of it: %s" % eye
+		eye.z > Playground.STUDIO_INSIDE,
+		"backed up to the glass, the camera stays this side of it: %s" % eye
 	)
 	check(_studio.contains(eye), "inside the studio")
 	near(PostFx.away, 1.0, 0.01, "and the picture there is the studio's")
@@ -571,6 +572,6 @@ func _note_the_way(frames: int, left: float, start: float) -> void:
 	var in_doorway: bool = (
 		absf(eye.x) < Studio.DOOR_HALF and eye.z >= Playground.HALL_END and eye.y < Studio.DOOR_TOP
 	)
-	var in_studio: bool = _studio.contains(eye) and eye.z > Studio.FRONT and eye.y > 0.0
+	var in_studio: bool = _studio.contains(eye) and eye.z > Playground.STUDIO_INSIDE and eye.y > 0.0
 	if not (in_party or in_doorway or in_studio):
 		_camera_astray.append("%s" % eye)

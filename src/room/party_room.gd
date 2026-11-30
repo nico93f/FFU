@@ -136,6 +136,14 @@ func _init(of: Level = null) -> void:
 	for level_index: int in 2:
 		_neon.append(Shapes.paint(NEON[level_index], NEON_GLOW, 0.3))
 	rail = Rail.new(RAIL_HEIGHT, RAIL_POSTS_APART, Shapes.paint(RAIL_COLOR, 0.0, 0.35))
+	# A studio's piece in a party's level is said so, and not built.
+	var kept: Array[LevelPiece] = []
+	for piece: LevelPiece in pieces:
+		if piece.belongs_in(false):
+			kept.append(piece)
+		else:
+			piece.free()
+	pieces = kept
 	for piece: LevelPiece in pieces:
 		add_child(piece)
 		piece.build(self)

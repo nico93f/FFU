@@ -2,10 +2,17 @@ class_name StudioCables
 extends Node3D
 ## The studio's cables (iteration 15, package E): a real cable from each
 ## easy machine into the real instrument it writes into, plugged at the
-## start into its usual one (the Lug into SYNTH 1, the Chord Bar into SYNTH
-## 2, the Crank into SYNTH 3: `Studio.USUAL_SYNTH`; the Bop Pot into the drum
-## machine), and a jack on every synthesizer of the line-up and on the drum
+## start into its usual one, and a jack on every synthesizer and drum
 ## machine. It is `studio.cables`.
+##
+## Since iteration 18's package B the usual one is what the machine's piece
+## in the studio's file names (`into`, worked out by `StudioFacts`: today's
+## studio has the Lug into SYNTH 1, the Chord Bar into SYNTH 2, the Crank into
+## SYNTH 3, the Bop Pot into the drum machine and the Mouth Choir into SYNTH
+## 4); a machine with nowhere to go starts with its plug lying beside it. Each
+## cable lies along the floor round whatever stands in the way (`CableWay`,
+## `way_along`): straight where the straight line is clear, as every cable
+## but the Mouth Choir's did before.
 ##
 ## Re-plugging, with the hands the player grabs things with:
 ## - F at a plug (in a jack or lying about) takes it: out of its jack, the
@@ -39,14 +46,24 @@ const OUTS: Dictionary[String, Array] = {
 	"pot": [Vector3(-0.735, 0.885, -0.32), "BOP POT"],
 	"mouth_choir": [ChoirBody.INTO_AT, "MOUTH CHOIR"],
 }
-## The synthesizer (an index into the line-up) the Mouth Choir is plugged
-## into at the start: SYNTH 4, the one the others leave free; and the way its
-## cable is laid there along the floor, in the studio's own space: behind the
-## drum machine's table, down the room's right side past its end, and across
-## in front of SYNTH 4 (`GearCable.via`): a straight line there goes through
-## the drum machine's table.
-const CHOIR_SYNTH: int = 3
-const CHOIR_VIA: Array[Vector3] = [Vector3(4.2, 0.0, 18.75), Vector3(4.35, 0.0, 16.6)]
+## The order the cables are made in, by the machine's tools' name.
+const ORDER: PackedStringArray = ["lug", "chord_bar", "crank", "pot", "mouth_choir"]
+## What the god mode panel calls each machine's cable, by the same.
+const CALLED: Dictionary[String, String] = {
+	"lug": "the Lug's",
+	"chord_bar": "the Chord Bar's",
+	"crank": "the Crank's",
+	"pot": "the Bop Pot's",
+	"mouth_choir": "the Mouth Choir's",
+}
+## How much wider than itself a cable keeps from what stands in its way
+## (its thickness), and, where it has to go round something, how much further
+## off it keeps from it (its slack lies in waves from side to side).
+const CLEARS_BY: float = 0.02
+const KEEPS_OFF: float = 0.25
+## Where a plug with nowhere to go lies at the start: this far out of its
+## machine's sign, on the floor.
+const LOOSE_OUT: float = 0.45
 ## Where a synthesizer's jack stands, in its own space: at its left end,
 ## beside the keys, its socket to the player's side. The drum machine's, on
 ## the right front corner of its table.
@@ -55,11 +72,6 @@ const SYNTH_JACK: Vector3 = Vector3(-KeyboardBody.HALF_WIDTH - 0.068, 0.74, 0.2)
 ## synthesizer's case and of the one beside it.
 const SYNTH_SIGN_ASIDE: float = -0.03
 const DRUMS_JACK: Vector3 = Vector3(DrumBody.TABLE.x / 2.0 - 0.075, DrumBody.TABLE_TOP, 0.43)
-## What the god mode panel's button says it does.
-const BACK_SAYS: String = (
-	"The Lug's into SYNTH 1, the Chord Bar's into SYNTH 2, the Crank's into SYNTH 3,"
-	+ " the Bop Pot's into the drum machine, the Mouth Choir's into SYNTH 4."
-)
 
 # gdlint: disable=class-variable-name
 ## A plug let go of (R, or E) within this of a jack, across the floor from
@@ -117,6 +129,8 @@ var eye: Camera3D = null
 
 var _flights: Array[Flight] = []
 var _gathered: bool = false
+## The floor the cables find their way over, in the studio's own space.
+var _floor: CableWay = null
 
 
 func _init(of: Studio) -> void:
@@ -128,44 +142,75 @@ func _init(of: Studio) -> void:
 
 func _ready() -> void:
 	room.floor_y = studio.global_position.y
+	# What stands in the studio, its own instruments among it, so that the
+	# cables find their way round it from the first frame; the library's
+	# shelves, made after the studio, on the first physics frame.
+	room.gather([studio] as Array[Node])
+	_floor = _floor_now()
 	for synth: SynthKeyboard in studio.synths:
 		var tint: Color = synth.music.song.tracks[synth.track].color
 		_jack(synth, CableJack.Kind.SYNTH, synth.called(), SYNTH_JACK, tint, SYNTH_SIGN_ASIDE)
-	var drums: DrumMachine = studio.drums
-	var kick: Color = drums.music.song.tracks[drums.wipes()[0]].color
-	_jack(drums, CableJack.Kind.DRUMS, "DRUM MACHINE", DRUMS_JACK, kick, 0.0)
-	var easy: Array = [studio.lug, studio.chord_bar, studio.crank, studio.pot]
-	var usual: Array[CableJack] = []
-	for index: int in Studio.USUAL_SYNTH.size():
-		usual.append(jacks[Studio.USUAL_SYNTH[index]])
-	usual.append(jacks[jacks.size() - 1])
-	var keys: Array[String] = ["lug", "chord_bar", "crank", "pot"]
-	# The Mouth Choir, into SYNTH 4 (in a studio of fewer synthesizers it has
-	# no cable, and writes SYNTH 4's track by its id).
-	if is_instance_valid(studio.mouth_choir) and CHOIR_SYNTH < studio.synths.size():
-		easy.append(studio.mouth_choir)
-		usual.append(jacks[CHOIR_SYNTH])
-		keys.append("mouth_choir")
-	for index: int in easy.size():
-		var machine: Instrument = easy[index]
+	for drums: Variant in studio.all(&"drum_machine"):
+		var machine: DrumMachine = drums as DrumMachine
+		var kick: Color = machine.music.song.tracks[machine.wipes()[0]].color
+		_jack(machine, CableJack.Kind.DRUMS, "DRUM MACHINE", DRUMS_JACK, kick, 0.0)
+	var easy: Array = studio.all(&"easy_machine")
+	easy.sort_custom(
+		func(a: Instrument, b: Instrument) -> bool:
+			return ORDER.find(a.gear_name) < ORDER.find(b.gear_name)
+	)
+	for found: Variant in easy:
+		var machine: Instrument = found as Instrument
+		var key: String = machine.gear_name
 		var kind: CableJack.Kind = (
 			CableJack.Kind.DRUMS if machine is BopPot else CableJack.Kind.SYNTH
 		)
-		var made: GearCable = GearCable.new(
-			machine, machine.get("plug"), OUTS[keys[index]][1], kind
-		)
-		made.out.position = OUTS[keys[index]][0]
+		var made: GearCable = GearCable.new(machine, machine.get("plug"), OUTS[key][1], kind)
+		made.out.position = OUTS[key][0]
 		machine.add_child(made.out)
 		made.room = room
-		made.usual = usual[index]
-		if keys[index] == "mouth_choir":
-			for point: Vector3 in CHOIR_VIA:
-				made.via.append(studio.transform * point)
+		made.way_along = way_along
+		var into: Instrument = studio.plugged_at_start(machine)
+		made.usual = jack_on(into) if into != null else null
 		made.process_physics_priority = 10
 		add_child(made)
-		made.lay(made.usual, pool)
+		if made.usual != null:
+			made.lay(made.usual, pool)
+		else:
+			made.lay_loose(_loose_at(made), pool)
 		cables.append(made)
 	set_process(true)
+
+
+## The way along the floor between two points of it (the world's), round
+## whatever stands there: its corners, both ends among them (`CableWay`).
+func way_along(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var into: Transform3D = studio.transform.affine_inverse()
+	var found: PackedVector3Array = _floor.between(into * from, into * to)
+	var back: PackedVector3Array = PackedVector3Array()
+	for point: Vector3 in found:
+		back.append(studio.transform * point)
+	return back
+
+
+## The floor the cables find their way over, as the room knows it now, in
+## the studio's own space.
+func _floor_now() -> CableWay:
+	var way: CableWay = CableWay.from_room(
+		room, studio.transform.affine_inverse(), Studio.floor_area(), CLEARS_BY
+	)
+	way.keep_off = KEEPS_OFF
+	return way
+
+
+## Where a plug with nowhere to go lies: on the floor, out of its sign.
+func _loose_at(cable: GearCable) -> Vector3:
+	var mouth: Vector3 = cable.out.mouth()
+	var out: Vector3 = cable.out.out()
+	var flat: Vector3 = Vector3(out.x, 0.0, out.z)
+	if flat.length() < 0.01:
+		flat = cable.machine.global_basis.z
+	return Vector3(mouth.x, room.floor_y + 0.05, mouth.z) + flat.normalized() * LOOSE_OUT
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -187,9 +232,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not _gathered:
 		_gathered = true
-		var roots: Array[Node] = [studio]
-		roots.append_array(also_solid)
-		room.gather(roots)
+		_gather_the_rest()
 	_let_go_of_orphans()
 	for flight: Flight in _flights.duplicate():
 		if _fly_on(flight, delta):
@@ -291,8 +334,28 @@ func god_entries(book: GodBook) -> void:
 		. button(&"studio.cables.back", "The cables", put_back_all)
 		. called("PLUG BACK")
 		. shown(_where)
-		. said(BACK_SAYS)
+		. said(back_says())
 	)
+
+
+## What putting them all back does, in words, from the cables themselves:
+## "The Lug's into SYNTH 1, ... the Mouth Choir's into SYNTH 4."
+func back_says() -> String:
+	var said: PackedStringArray = PackedStringArray()
+	for cable: GearCable in cables:
+		var whose: String = CALLED.get(cable.machine.gear_name, "its")
+		var into: String = "nothing (it starts unplugged)"
+		if cable.usual != null:
+			into = (
+				"the drum machine"
+				if cable.usual.kind == CableJack.Kind.DRUMS
+				else cable.usual.called
+			)
+		said.append("%s into %s" % [whose, into])
+	if said.is_empty():
+		return "There are no cables in this studio."
+	var text: String = ", ".join(said) + "."
+	return text.left(1).to_upper() + text.substr(1)
 
 
 # --- inside ---
@@ -311,14 +374,35 @@ func _where() -> String:
 	return "%d of %d where they start" % [at_home(), cables.size()]
 
 
+## What else the cables lie round (the library's shelves, made after the
+## studio), learnt on the first physics frame: a cable whose way that crosses
+## is laid out again round it.
+func _gather_the_rest() -> void:
+	if also_solid.is_empty():
+		return
+	room.gather(also_solid)
+	_floor = _floor_now()
+	for cable: GearCable in cables:
+		if cable.is_home() and not cable.lies_along_its_way():
+			cable.lay_out_again()
+
+
 ## A cable back into its usual jack: out of the hands first, and whatever
-## other cable is in that jack back into its own.
+## other cable is in that jack back into its own. One that started with
+## nowhere to go is laid by its machine again.
 func _home(cable: GearCable) -> void:
 	_out_of_hands(cable.thing)
 	for flight: Flight in _flights.duplicate():
 		if flight.thing == cable.thing:
 			_flights.erase(flight)
 	var home: CableJack = cable.usual
+	if home == null:
+		cable.pull_out()
+		cable.thing.freeze = false
+		cable.thing.global_transform = Transform3D(Basis.IDENTITY, _loose_at(cable))
+		cable.thing.linear_velocity = Vector3.ZERO
+		cable.relay()
+		return
 	var other: GearCable = home.docked
 	if other != null and other != cable:
 		other.pull_out()

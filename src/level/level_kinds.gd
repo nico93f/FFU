@@ -43,8 +43,27 @@ const SCRIPTS: Array[GDScript] = [
 	preload("res://src/level/kinds/thing.gd"),
 	preload("res://src/level/kinds/marker.gd"),
 	preload("res://src/level/kinds/view.gd"),
+	# A studio's (iteration 18, package B: `StudioGearPiece`, `levels/kit/studio/`).
+	preload("res://src/level/kinds/studio_room.gd"),
+	preload("res://src/level/kinds/synth.gd"),
+	preload("res://src/level/kinds/drum_machine.gd"),
+	preload("res://src/level/kinds/easy_machine.gd"),
+	preload("res://src/level/kinds/studio_laptop.gd"),
+	preload("res://src/level/kinds/master.gd"),
+	preload("res://src/level/kinds/party_fader.gd"),
+	preload("res://src/level/kinds/furniture.gd"),
+	preload("res://src/level/kinds/crate.gd"),
+	preload("res://src/level/kinds/book_stand.gd"),
+	preload("res://src/level/kinds/library.gd"),
 	preload("res://src/level/kinds/unknown.gd"),
 ]
+## Where the shelf of a studio's pieces is (`tools/level.sh kit`), and the
+## presets of the kinds that have a `what` there: a scene each.
+const STUDIO_SHELF: String = "studio"
+const PRESETS: Dictionary[StringName, Array] = {
+	&"easy_machine": ["lug", "chord_bar", "crank", "pot", "mouth_choir"],
+	&"furniture": ["sofa", "table", "plant", "floor_lamp", "monitor", "rug"],
+}
 ## The kind that stands in for one this game does not know.
 const UNKNOWN: StringName = &"unknown"
 ## What a piece has besides its kind's own fields.
@@ -170,6 +189,28 @@ static func fields_of(piece: LevelPiece) -> Dictionary[String, int]:
 ## Whether two pieces say the same.
 static func same(a: LevelPiece, b: LevelPiece) -> bool:
 	return Level.line(data_of(a)) == Level.line(data_of(b))
+
+
+## The shelf's scenes of a kind, inside the kit's folder, each with the
+## `what` it is preset to ("" for none): a party's kind on the shelf, a
+## studio's on the studio's shelf (`STUDIO_SHELF`, a scene a `what` for the
+## kinds that have one), a kind of either on both.
+static func shelf_files(kind: StringName) -> Array[Array]:
+	var piece: LevelPiece = make(kind)
+	if piece == null:
+		return []
+	var where: int = piece.belongs()
+	piece.free()
+	var found: Array[Array] = []
+	if where != LevelPiece.STUDIO:
+		found.append(["%s.tscn" % kind, ""])
+	if where != LevelPiece.PARTY:
+		if PRESETS.has(kind):
+			for what: String in PRESETS[kind]:
+				found.append([STUDIO_SHELF.path_join("%s.tscn" % what), what])
+		else:
+			found.append([STUDIO_SHELF.path_join("%s.tscn" % kind), ""])
+	return found
 
 
 static func _place(piece: LevelPiece, data: Dictionary) -> void:

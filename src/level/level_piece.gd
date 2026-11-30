@@ -28,6 +28,13 @@ extends Node3D
 ## with the editor's scale tool is folded into its size when the level is
 ## saved: `fold_scale`).
 
+## Where a kind of piece belongs (iteration 18, package B: a studio is a
+## level of its own): in a party's level, in a studio's, or in either (a
+## place with a name, a camera, a thing lying about). A piece where it does
+## not belong is said so and not built.
+const PARTY: int = 0
+const STUDIO: int = 1
+const EITHER: int = 2
 ## The colour of an editor stand-in for something that is not a solid thing.
 const GHOST: Color = Color(0.3, 0.9, 1.0, 0.35)
 ## How big the words over a piece are in the editor: metres a pixel of the
@@ -57,8 +64,11 @@ var problems: PackedStringArray = PackedStringArray():
 ## Draw it as the editor does, though the game is running (a test's way to
 ## see the editor's side).
 var sketching: bool = false
-## The room it was built into, in the game.
-var room: PartyRoom = null
+## The room it was built into, in the game: the party's, or (a studio's
+## piece) the studio. (`party` was `room` until iteration 18's package B,
+## when the studio piece's `room` came to name the studio it opens onto.)
+var party: PartyRoom = null
+var studio: Studio = null
 ## The facts of the level it is in, for a piece that is built by what other
 ## pieces are (a hall leaves holes for the rooms on its walls). The room
 ## says, or the editor's `LevelScene`; a piece on its own has none.
@@ -112,12 +122,36 @@ func kind() -> StringName:
 	return script.get_script_constant_map().get("KIND", &"")
 
 
-## Build it into `into`, as the game has it.
-func build(into: PartyRoom) -> void:
-	room = into
-	facts = into.facts
+## Build it into `into`, as the game has it: the party's room (`PartyRoom`)
+## or a studio (`Studio`), whose `facts` it reads.
+func build(into: Node3D) -> void:
+	party = into as PartyRoom
+	studio = into as Studio
+	facts = into.get(&"facts") as LevelFacts
 	_clear()
 	_build()
+
+
+## Where it belongs: `PARTY`, `STUDIO` or `EITHER`.
+func belongs() -> int:
+	return PARTY
+
+
+## Whether it is built in a level of that sort (a studio's, or not).
+func belongs_in(studio_level: bool) -> bool:
+	var where: int = belongs()
+	return where == EITHER or (where == STUDIO) == studio_level
+
+
+## What it was drawn with for the editor, taken away from it, to be drawn
+## elsewhere (a club's studio piece draws the studio it opens onto with its
+## pieces' sketches). The piece itself draws nothing after.
+func take_sketch() -> Node3D:
+	var drawn: Node3D = _parts
+	if drawn != null:
+		remove_child(drawn)
+	_parts = null
+	return drawn
 
 
 ## Draw it for the editor.

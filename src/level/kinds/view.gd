@@ -21,6 +21,11 @@ const PREFIX: String = "view "
 @export var roofless: bool = false
 
 
+## In a club's level and in a studio's (iteration 18, package B).
+func belongs() -> int:
+	return EITHER
+
+
 func _tell(facts: LevelFacts) -> void:
 	facts.views[String(name).trim_prefix(PREFIX)] = [position, aim, lens, roofless]
 

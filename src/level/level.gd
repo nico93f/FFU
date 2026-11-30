@@ -31,6 +31,11 @@ extends RefCounted
 ## `OWN_DIR` (theirs: agents never write there); a player's, one day, in
 ## `PLAYER_DIR`. `--level=NAME` on the command line chooses one by its file's
 ## name from any of them, or by its path (`chosen`).
+##
+## A studio is a level of its own too (iteration 18, package B): a file in
+## the folder `STUDIOS` of any of those (`levels/studios/studio.json` is the
+## game's), whose pieces are a `studio_room` and what stands in it; a party
+## level's `studio` piece names the one it opens onto (`studio_named`).
 
 const FORMAT: int = 1
 const GAME_DIR: String = "res://levels"
@@ -39,6 +44,9 @@ const PLAYER_DIR: String = "user://levels"
 ## The level the game starts on unless told.
 const DEFAULT: String = "playground"
 const OPTION: String = "--level="
+## Where the studios are, in each folder of levels, and the game's own.
+const STUDIOS: String = "studios"
+const STUDIO: String = "studio"
 ## The keys of a piece that every kind has.
 const KIND: String = "kind"
 const NAME: String = "name"
@@ -165,6 +173,36 @@ static func find(asked: String) -> String:
 		if FileAccess.file_exists(folder.path_join(file)):
 			return folder.path_join(file)
 	return ""
+
+
+## The studio called `asked` (a file's name in a folder of studios, the
+## user's own first, then the game's, then a player's; or a file's path), or
+## null if there is none.
+static func studio_named(asked: String) -> Level:
+	return open(studio_file(asked))
+
+
+## The file of the studio called `asked` (see `studio_named`), or "".
+static func studio_file(asked: String) -> String:
+	if asked.contains("/"):
+		return asked if FileAccess.file_exists(asked) else ""
+	var file: String = asked if asked.ends_with(".json") else asked + ".json"
+	for folder: String in [OWN_DIR, GAME_DIR, PLAYER_DIR]:
+		var path: String = folder.path_join(STUDIOS).path_join(file)
+		if FileAccess.file_exists(path):
+			return path
+	return ""
+
+
+## Whether this level is a studio's: it has the room a studio stands in, or
+## it was read from a folder of studios.
+func is_studio() -> bool:
+	if path.get_base_dir().get_file() == STUDIOS:
+		return true
+	for piece: Dictionary in pieces:
+		if str(piece.get(KIND, "")) == "studio_room":
+			return true
+	return false
 
 
 ## The level as the file has it.

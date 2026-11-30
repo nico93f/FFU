@@ -1,7 +1,10 @@
 class_name StudioSynths
 extends RefCounted
-## The studio's synthesizers (iteration 15, packages A and D2), made from one
-## list, the line-up, and their lines in the god mode panel.
+## The studio's synthesizers (iteration 15, packages A and D2): their names,
+## and their lines in the god mode panel. Since iteration 18's package B
+## they are the `synth` pieces of the studio's file (made by `StudioGear`,
+## SYNTH N the Nth in the file, up to six, the tracks dealt by
+## `StudioFacts`); the static line-up they were made from went.
 ##
 ## A synthesizer has no fixed role (its sound makes it a bass, keys or a
 ## lead): each plays one synth track of the studio's song, is named on its
@@ -19,55 +22,26 @@ extends RefCounted
 ## song player is told which tracks its synthesizers play
 ## (`SongPlayer.synthesizers`), and the laptop, FROM A LOOP, the guided
 ## recipes and the god mode panel take the song's tracks from it
-## (`SongTracks`). So a fifth is a line more here.
+## (`SongTracks`). So a fifth is a piece more in the studio's file.
+##
+## The Nth is SYNTH N on its body and its screen (`title`), `studio_synth_N`
+## to the tools (`tools_name`), `synth_N` to the guided recipes and the dev
+## scenes (`Studio`'s variables `synth_1` to `synth_4`; past those,
+## `studio.get("synth_5")`).
 
 ## How the guided recipes and the dev scenes name the Nth.
 const RECIPE_NAME: String = "synth_%d"
-
-## The line-up, a line a synthesizer: the synth track of the studio's song it
-## plays (its id), and where it stands in the studio's own space, facing the
-## glass. The Nth is SYNTH N on its body and its screen (`title`),
-## `studio_synth_N` to the tools (`tools_name`), `synth_N` to the guided
-## recipes and the dev scenes (`Studio`'s variables `synth_1` to `synth_4`;
-## past those, `studio.get("synth_5")`). A fifth is one more line, made
-## before the studio is: a synth track the studio's engine hears (the first
-## and third sets': `bass_3` and `lead_3` are free; the second and fourth
-## sets are the side of the stage it does not hear) and a place clear of the
-## ways to the others. (A test adds one and takes it away again.)
-static var lineup: Array[Array] = [
-	[&"bass", Vector3(-3.45, 0.0, 15.2)],
-	[&"keys", Vector3(-1.72, 0.0, 15.2)],
-	[&"lead", Vector3(1.72, 0.0, 15.2)],
-	[&"keys_3", Vector3(3.45, 0.0, 15.2)],
-]
+## The most synthesizers a studio plays (the synth tracks its engine hears).
+const MOST: int = 6
 
 var studio: Studio
-## The synthesizers made, in the line-up's order.
+## The synthesizers made, in the file's order.
 var made: Array[SynthKeyboard] = []
 
 
-func _init(of: Studio) -> void:
+func _init(of: Studio, synths: Array[SynthKeyboard]) -> void:
 	studio = of
-
-
-## Every synthesizer of the line-up made, named and stood in its place in the
-## studio, and the studio's song player told which tracks they play. In the
-## studio's `_ready`: an instrument reads the engine's description as it is
-## made, which a song player has only once it is in the tree.
-func build() -> Array[SynthKeyboard]:
-	var music: SongPlayer = studio.music
-	music.synthesizers.clear()
-	for index: int in lineup.size():
-		var line: Array = lineup[index]
-		var synth: SynthKeyboard = SynthKeyboard.new(music, line[0], true, title(index))
-		synth.gear_name = tools_name(index)
-		synth.position = line[1]
-		studio.add_child(synth)
-		made.append(synth)
-		if not synth.track in music.synthesizers:
-			music.synthesizers.append(synth.track)
-	music.synthesizers.sort()
-	return made
+	made = synths
 
 
 ## What the Nth (from 0) is called on its body and its screen: SYNTH 1.
@@ -80,7 +54,7 @@ static func tools_name(index: int) -> String:
 	return "studio_synth_%d" % (index + 1)
 
 
-## Which of the line-up a recipe's name for gear is (`synth_2` is 1), or -1.
+## Which synthesizer a recipe's name for gear is (`synth_2` is 1), or -1.
 static func index_of(name: String) -> int:
 	if not name.begins_with(RECIPE_NAME.trim_suffix("%d")):
 		return -1
@@ -88,13 +62,14 @@ static func index_of(name: String) -> int:
 	if not number.is_valid_int():
 		return -1
 	var at: int = number.to_int() - 1
-	return at if at >= 0 and at < lineup.size() else -1
+	return at if at >= 0 and at < MOST else -1
 
 
-## The recipes' names of the whole line-up, in order: `synth_1` to `synth_4`.
+## The recipes' names of every synthesizer a studio may have, in order:
+## `synth_1` to `synth_6` (a studio without one has nothing by that name).
 static func recipe_names() -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray()
-	for index: int in lineup.size():
+	for index: int in MOST:
 		names.append(RECIPE_NAME % (index + 1))
 	return names
 
@@ -109,13 +84,13 @@ static func recipe_names() -> PackedStringArray:
 ## (package C); the SOUNDS page's two lines (package D).
 func god_entries(book: GodBook) -> void:
 	book.page("MUSIC")
+	var which: String = "SYNTH 1 to %d" % made.size() if made.size() > 1 else "SYNTH 1"
+	if made.is_empty():
+		which = "No synthesizer in this studio:"
 	book.section(
 		"The studio's synthesizers",
 		true,
-		(
-			"SYNTH 1 to %d and the drum machine, each on its own tracks of the studio's song."
-			% made.size()
-		)
+		"%s and the drum machine, each on its own tracks of the studio's song." % which
 	)
 	for index: int in made.size():
 		var id: StringName = StringName("studio.synth_%d" % (index + 1))
@@ -190,11 +165,12 @@ func _roll_clip() -> String:
 	return held.to_lower() if not held.is_empty() else "nothing"
 
 
-## The real instruments: the synthesizers and the drum machine.
+## The real instruments: the synthesizers and the drum machines.
 func _real() -> Array[Instrument]:
 	var real: Array[Instrument] = []
 	real.append_array(made)
-	real.append(studio.drums)
+	for drums: Variant in studio.all(StudioFacts.DRUMS):
+		real.append(drums as Instrument)
 	return real
 
 
@@ -205,7 +181,8 @@ func _loop_bars() -> int:
 func _every_loop(index: int) -> void:
 	for synth: SynthKeyboard in made:
 		synth.writer.pager.choose_length(index + 1)
-	studio.drums.pager.choose_length(index + 1)
+	for drums: Variant in studio.all(StudioFacts.DRUMS):
+		(drums as DrumMachine).pager.choose_length(index + 1)
 
 
 func _all_armed() -> bool:

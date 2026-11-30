@@ -55,9 +55,16 @@ var lobby_floor: Rect2 = Rect2()
 var lobby_share: float = 0.0
 var lobby_most: int = 0
 ## The studio: where its door is (the middle of the doorway on the hall's
-## inner face, +Z into the studio), and how many the level has.
+## inner face, +Z into the studio), how many the level has, and the name of
+## the studio's own file it opens onto (iteration 18, package B: its piece's
+## `room`, `Level.studio_named`).
 var studio_door: Transform3D = Transform3D.IDENTITY
 var studios: int = 0
+var studio_room: String = Level.STUDIO
+## For a level that is a studio's (iteration 18, package B): what stands in
+## it, worked out from its pieces (`StudioFacts`); null for a party's level.
+var for_studio: bool = false
+var studio: StudioFacts = null
 ## Where the player comes in, facing which way (a yaw), and how many such
 ## places the level has.
 var spawn: Vector3 = Vector3.ZERO
@@ -144,29 +151,54 @@ var _items: PackedInt32Array = PackedInt32Array()
 ## The facts of a level: its pieces are made, asked, and let go.
 static func of(level: Level, game: bool = true) -> LevelFacts:
 	var pieces: Array[LevelPiece] = LevelKinds.pieces_of(level)
-	var facts: LevelFacts = from(pieces, level.name, level.guests, game)
+	var facts: LevelFacts = from(pieces, level.name, level.guests, game, level.is_studio())
 	for piece: LevelPiece in pieces:
 		piece.free()
 	return facts
 
 
-## The facts of a level whose pieces are these nodes.
+## The facts of a level whose pieces are these nodes (`studio_level`: a
+## studio's file, iteration 18's package B).
 static func from(
-	pieces: Array[LevelPiece], called: String, holds: int, game: bool = true
+	pieces: Array[LevelPiece],
+	called: String,
+	holds: int,
+	game: bool = true,
+	studio_level: bool = false
 ) -> LevelFacts:
 	var facts: LevelFacts = LevelFacts.new()
 	facts.name = called
 	facts.guests = holds
 	facts.for_game = game
+	facts.for_studio = studio_level
+	if studio_level:
+		facts.studio = StudioFacts.new()
 	for piece: LevelPiece in pieces:
-		piece.tell(facts)
+		if piece.belongs_in(studio_level):
+			piece.tell(facts)
 	facts.finish()
 	for piece: LevelPiece in pieces:
-		piece.problems = piece.check(facts)
+		if piece.belongs_in(studio_level):
+			piece.problems = piece.check(facts)
+		else:
+			piece.problems = PackedStringArray([_out_of_place(piece, studio_level)])
 		for problem: String in piece.problems:
 			facts.problems.append("%s: %s" % [piece.name, problem])
 	facts.check()
 	return facts
+
+
+## What a piece where it does not belong says: it is not built there.
+static func _out_of_place(piece: LevelPiece, studio_level: bool) -> String:
+	if studio_level:
+		return (
+			"a %s belongs in a club's level, not a studio's: it is not built here"
+			% String(piece.kind()).replace("_", " ")
+		)
+	return (
+		"a %s belongs in a studio's file (levels/studios/): it is not built here"
+		% String(piece.kind()).replace("_", " ")
+	)
 
 
 ## How high the floor is at (x, z).
@@ -353,10 +385,15 @@ func finish() -> void:
 	for frame: Transform3D in light_store_frames:
 		keep_out.append(footprint(frame, LightStorePiece.foot_for(sockets.size())))
 	_file_floors()
+	if studio != null:
+		studio.finish()
 
 
 ## What is wrong with the level as a whole.
 func check() -> void:
+	if for_studio:
+		problems.append_array(studio.check())
+		return
 	if halls != 1:
 		problems.append(
 			(

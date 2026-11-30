@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/studio_laptop.gd" id="1_3jacj"]
+
+[node name="Studio Laptop" type="Node3D" unique_id=119869574]
+script = ExtResource("1_3jacj")

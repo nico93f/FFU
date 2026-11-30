@@ -35,6 +35,8 @@ var _into: Array[Transform3D] = []
 var _out: Array[Basis] = []
 var _half: PackedVector3Array = PackedVector3Array()
 var _round: PackedByteArray = PackedByteArray()
+## How low each piece reaches (y, the world's).
+var _feet: PackedFloat32Array = PackedFloat32Array()
 
 
 ## Gather the pieces under those nodes (their static bodies' boxes and
@@ -64,16 +66,32 @@ func push_out(point: Vector3, radius: float) -> Vector3:
 		var depth: Vector3 = half + Vector3(radius, radius, radius) - local.abs()
 		if depth.x <= 0.0 or depth.y <= 0.0 or depth.z <= 0.0:
 			continue
-		# Out the nearest face: along that axis only.
+		# Out the nearest face: along that axis only. Never down out of what
+		# stands on the floor (iteration 18, package B): that is under the
+		# floor; out of its side instead.
+		var down: bool = local.y < 0.0 and _feet[index] <= floor_y + radius * 2.0
 		var shift: Vector3 = Vector3.ZERO
-		if depth.x <= depth.y and depth.x <= depth.z:
+		if depth.x <= depth.z and (depth.x <= depth.y or down):
 			shift.x = depth.x * signf(local.x if local.x != 0.0 else 1.0)
-		elif depth.y <= depth.z:
+		elif depth.y <= depth.z and not down:
 			shift.y = depth.y * signf(local.y if local.y != 0.0 else 1.0)
 		else:
 			shift.z = depth.z * signf(local.z if local.z != 0.0 else 1.0)
 		at += _out[index] * shift
 	return at
+
+
+## The pieces that stand on the floor, their foot less than `rise` over it
+## (what a cable lying on the floor has to go round; one lifted off the
+## floor, as the Mouth Choir's body is, it passes under): each as its place
+## in the world, how far it reaches from its middle, and whether it is round
+## (iteration 18, package B: `CableWay.from_room`).
+func on_the_floor(rise: float) -> Array[Array]:
+	var found: Array[Array] = []
+	for index: int in _into.size():
+		if _feet[index] < floor_y + rise:
+			found.append([_into[index].affine_inverse(), _half[index], _round[index] == 1])
+	return found
 
 
 ## Whether a point is inside any piece (for the tests: never a cable's).
@@ -128,6 +146,7 @@ func _take(shape: CollisionShape3D) -> void:
 	_out.append(place.basis)
 	_half.append(size)
 	_round.append(1 if round else 0)
+	_feet.append(reach.position.y)
 	var low: Vector2i = Vector2i(
 		floori((reach.position.x - MARGIN) / CELL), floori((reach.position.z - MARGIN) / CELL)
 	)

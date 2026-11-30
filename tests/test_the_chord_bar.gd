@@ -19,16 +19,16 @@ var _keys: int
 func test_it_is_reached_from_the_room_and_played_from_behind() -> void:
 	await _start(false)
 	check(
-		_bar.global_position.is_equal_approx(Studio.CHORD_BAR_AT),
+		_bar.global_position.is_equal_approx(Playground.STUDIO_CHORD_BAR_AT),
 		"it stands at the Chord Bar's place"
 	)
-	_main.player.global_position = Vector3(Studio.CHORD_BAR_AT.x, 0.0, BEHIND_SOFA)
+	_main.player.global_position = Vector3(Playground.STUDIO_CHORD_BAR_AT.x, 0.0, BEHIND_SOFA)
 	await _physics(5)
 	check(_main.nearest_in_reach() == _bar, "from the walkway behind the sofa it is in reach")
 	await _tap(Controls.INTERACT)
 	check(_main.focused == _bar, "E: the player is at the Chord Bar")
 	check(
-		_main.player.global_position.z > Studio.CHORD_BAR_AT.z,
+		_main.player.global_position.z > Playground.STUDIO_CHORD_BAR_AT.z,
 		"standing behind it, facing the room"
 	)
 	_main.rig.snap()
@@ -49,7 +49,7 @@ func test_it_is_reached_from_the_room_and_played_from_behind() -> void:
 	await _tap(Controls.INTERACT)
 	check(_main.focused == null, "E again leaves")
 	check(
-		_main.player.global_position.z < Studio.CHORD_BAR_AT.z,
+		_main.player.global_position.z < Playground.STUDIO_CHORD_BAR_AT.z,
 		"put down on the room's side of it, not shut in behind the back row"
 	)
 

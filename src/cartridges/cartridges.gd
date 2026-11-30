@@ -42,6 +42,9 @@ const LOOKING_DIR: String = "res://.shots/cartridges"
 ## that nothing out there can touch, which would only weigh on the physics
 ## and change how everything else in the party tumbles.
 const LIBRARY_AWAKE_FROM: float = Studio.WALL_MIDDLE - 2.0
+## Where the crate of empties stands, in the studio's own space, when the
+## studio has none (out of sight under its floor: nothing can WRITE).
+const NO_CRATE: Vector3 = Vector3(0.0, -50.0, 0.0)
 ## The cartridges made from the songs (`tools/make_song_cartridges.py`) are
 ## put on their shelves the first time the player comes that near: nothing
 ## in the party is any different until then, nor the start any slower.
@@ -64,9 +67,15 @@ var music_at: Callable = Callable():
 		if preview != null:
 			preview.music_at = to
 
+## Whether the studio has a crate of empties (iteration 18, package B: a
+## studio's file may have none).
+var has_crate: bool = true
+
 ## The world in the studio's own space, where the library and the crate
 ## stand (`stand_at`).
 var _into_studio: Transform3D = Transform3D.IDENTITY
+## Where the crate stands in the studio's own space (`crate` piece).
+var _crate: Vector3 = NO_CRATE
 var _flying: Array[CartridgeThing] = []
 ## Whether the library's cartridges at home are out of the physics world.
 var _library_resting: bool = false
@@ -79,8 +88,12 @@ var _lull: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-func _init(of: Player) -> void:
+## Every cartridge, in the studio laid out as `layout` says (its library's
+## runs and its crate: `StudioFacts`; none given, the game's own studio).
+func _init(of: Player, layout: StudioFacts = null) -> void:
 	player = of
+	if layout == null:
+		layout = LevelFacts.of(Level.studio_named(Level.STUDIO), false).studio
 	pool = CartridgePool.new()
 	add_child(pool)
 	labels = CartridgeLabels.new(pool)
@@ -90,14 +103,23 @@ func _init(of: Player) -> void:
 	preview = CartridgePreview.new(player.grabber)
 	add_child(preview)
 	found = Cartridge.found()
-	library = CartridgeLibrary.new(found)
+	library = CartridgeLibrary.new(found, layout.of_kind(StudioFacts.LIBRARY))
+	for problem: String in library.problems:
+		print("level: %s" % problem)
 	add_child(library)
 	browser = ShelfFocus.new(library, self)
 	add_child(browser)
 	labels.favour = _looked_at
 	add_child(browser.pointer)
+	var crates: Array[StudioFacts.Placed] = layout.of_kind(StudioFacts.CRATE)
+	has_crate = not crates.is_empty()
+	if has_crate:
+		_crate = crates[0].frame.origin
 	box = BlankBox.new(pool)
-	box.position = _crate_at()
+	box.position = _crate
+	box.visible = has_crate
+	if not has_crate:
+		box.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(box)
 	if DevCapture.active or DisplayServer.get_name() == "headless":
 		_rng.seed = 3
@@ -113,16 +135,7 @@ func _init(of: Player) -> void:
 func stand_at(frame: Transform3D) -> void:
 	_into_studio = frame.affine_inverse()
 	library.stand_at(frame)
-	box.transform = frame * Transform3D(Basis.IDENTITY, _crate_at())
-
-
-## Where the crate of empties stands, in the studio's own space: on its
-## table.
-static func _crate_at() -> Vector3:
-	var table: Array = Studio.TABLES[0]
-	var table_at: Vector3 = table[0]
-	var table_size: Vector3 = table[1]
-	return table_at + Vector3(0.0, table_size.y, 0.0)
+	box.transform = frame * Transform3D(Basis.IDENTITY, _crate)
 
 
 ## Whether the player is in the studio or near its wall on the hall's side.
@@ -242,7 +255,8 @@ func stock(kept: Array[CartridgeThing] = []) -> void:
 			continue
 		var thing: CartridgeThing = pool.take_cartridge(cartridge, homes[cartridge])
 		thing.home = homes[cartridge]
-	box.fill()
+	if has_crate:
+		box.fill()
 	labels.refresh()
 	settle()
 

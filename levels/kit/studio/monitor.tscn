@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/furniture.gd" id="1_0oc1p"]
+
+[node name="Monitor" type="Node3D" unique_id=172398796]
+script = ExtResource("1_0oc1p")
+what = "monitor"

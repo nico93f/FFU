@@ -106,7 +106,12 @@ func _init(into: Node, of: Player, in_studio: Studio) -> void:
 
 
 func _ready() -> void:
-	books.set_up(studio, Studio.BOOKS_AT, Studio.BOOKS_TURN, library)
+	# The books stand where the studio's file has its book stand (none: no
+	# books; a recipe still starts from `--guide=`).
+	var stands: Array[StudioFacts.Placed] = studio.layout.of_kind(StudioFacts.BOOK_STAND)
+	if not stands.is_empty():
+		var frame: Transform3D = stands[0].frame
+		books.set_up(studio, frame.origin, frame.basis.get_euler().y, library)
 	# The follower is told when a handover lands: its putting back is one.
 	studio.music.handed_over.connect(_on_handed_over)
 	var args: PackedStringArray = OS.get_cmdline_user_args()

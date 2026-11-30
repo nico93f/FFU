@@ -6,6 +6,10 @@ extends Node
 ##     tools/shot.sh --arg chords-focus=20 --input 60:tap=bench/progression:1 res://dev/chords.tscn
 ##
 ## It reads:
+## - `chords-studio=NAME`: the studio is that studio's file (by its name in
+##   a folder of studios, or its path: iteration 18, package B), not the
+##   one the level opens onto. Its places and views below are the
+##   playground's studio's.
 ## - `chords-song=res://...`: the studio's song is that song file (given
 ##   before the other arguments here that change it).
 ## - `chords-wipe=lead,keys`: those tracks of the studio's song emptied.
@@ -145,6 +149,11 @@ var _easy_from: Vector2i = Vector2i(-1, -1)
 
 func _ready() -> void:
 	_main = MAIN.instantiate()
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--chords-studio="):
+			var asked: String = arg.trim_prefix("--chords-studio=")
+			var studio: Level = Level.studio_named(asked)
+			_main.set(&"studio_level", studio if studio != null else Level.open(asked))
 	add_child(_main)
 	_studio = _main.get("studio")
 	var music: SongPlayer = _studio.music
@@ -195,8 +204,13 @@ func _ready() -> void:
 					_place(value.split(","))
 	if with_bench:
 		_bench = BENCH.new(music)
-		_bench.position = Studio.LAPTOP_AT
-		_bench.rotation.y = Studio.BACK_ROW_TURN
+		# Where the studio's laptop stands (the back row's middle, if it has
+		# none).
+		_bench.transform = (
+			_studio.laptop.transform
+			if _studio.laptop != null
+			else Transform3D(Basis.IDENTITY, Playground.STUDIO_LAPTOP_AT - Playground.STUDIO_DOOR)
+		)
 		_studio.add_child(_bench)
 		(_main.get("gear") as Array).append(_bench)
 	if with_bench or not with_laptop:
@@ -283,15 +297,18 @@ func _cut_to(name: String) -> void:
 	_studio.camera = _cut
 
 
-## The player stands there in the studio (X, Z in the studio's own space),
-## facing that way (degrees: 0 faces the glass, 180 the back of the room).
+## The player stands there in the studio (X, Z as the playground has the
+## studio: its door at z 13), facing that way (degrees: 0 faces the glass,
+## 180 the back of the room).
 func _place(cue: PackedStringArray) -> void:
 	if cue.size() < 3:
 		push_error("chords-place wants X,Z,DEGREES")
 		return
 	var player: Player = _main.get("player")
 	var rig: CameraRig = _main.get("rig")
-	player.global_position = _studio.transform * Vector3(cue[0].to_float(), 0.0, cue[1].to_float())
+	player.global_position = Playground.in_studio(
+		Vector3(cue[0].to_float(), 0.0, cue[1].to_float()), _studio
+	)
 	rig.yaw = deg_to_rad(cue[2].to_float()) + _studio.rotation.y
 	player.body.rotation.y = rig.yaw
 
@@ -378,20 +395,20 @@ func _lug(how: String) -> void:
 ## floor each may take, a lighter one where its player stands, and its name.
 func _mark_places() -> void:
 	var places: Dictionary[String, Vector3] = {
-		"LAPTOP": Studio.LAPTOP_AT,
-		"CHORD BAR": Studio.CHORD_BAR_AT,
-		"LUG": Studio.LUG_AT,
-		"CRANK": Studio.CRANK_AT,
-		"BOP POT": Studio.POT_AT,
+		"LAPTOP": Playground.STUDIO_LAPTOP_AT,
+		"CHORD BAR": Playground.STUDIO_CHORD_BAR_AT,
+		"LUG": Playground.STUDIO_LUG_AT,
+		"CRANK": Playground.STUDIO_CRANK_AT,
+		"BOP POT": Playground.STUDIO_POT_AT,
 	}
+	var place: Vector2 = Playground.STUDIO_PLACE
+	var stand_out: float = Playground.STUDIO_STAND
 	for title: String in places:
-		var at: Vector3 = places[title]
-		var floor_of: Vector3 = Vector3(Studio.PLACE.x, 0.01, Studio.PLACE.y)
+		var at: Vector3 = places[title] - Playground.STUDIO_DOOR
+		var floor_of: Vector3 = Vector3(place.x, 0.01, place.y)
 		_frame_on_floor(at, floor_of, Color(1.0, 0.75, 0.3))
-		var stand: Vector3 = at + Vector3(0.0, 0.0, Studio.PLACE.y / 2.0 + Studio.STAND / 2.0)
-		_frame_on_floor(
-			stand, Vector3(Studio.PLACE.x * 0.6, 0.01, Studio.STAND), Color(0.4, 0.9, 1.0)
-		)
+		var stand: Vector3 = at + Vector3(0.0, 0.0, place.y / 2.0 + stand_out / 2.0)
+		_frame_on_floor(stand, Vector3(place.x * 0.6, 0.01, stand_out), Color(0.4, 0.9, 1.0))
 		var label: Label3D = GearLook.print_on(title, 0.16, Color.WHITE)
 		label.position = at + Vector3(0.0, 0.03, 0.0)
 		_studio.add_child(label)
@@ -416,7 +433,10 @@ func _frame_on_floor(at: Vector3, size: Vector3, tint: Color) -> void:
 ## instruments will carry them, worked by the bench (their ids are its).
 func _lay_strips(count: int) -> void:
 	var places: Array[Vector3] = [
-		Studio.CHORD_BAR_AT, Studio.LUG_AT, Studio.CRANK_AT, Studio.POT_AT
+		Playground.STUDIO_CHORD_BAR_AT,
+		Playground.STUDIO_LUG_AT,
+		Playground.STUDIO_CRANK_AT,
+		Playground.STUDIO_POT_AT
 	]
 	var tracks: Array[StringName] = [&"keys", &"bass", &"lead", &"keys"]
 	var music: SongPlayer = _studio.music
@@ -424,7 +444,9 @@ func _lay_strips(count: int) -> void:
 		var stand: MeshInstance3D = Shapes.box(
 			Vector3(0.6, 0.9, 0.3), Shapes.paint(GearLook.DECK, 0.0, 0.5)
 		)
-		var at: Vector3 = places[index % places.size()] + Vector3(0.0, 0.45, 0.0)
+		var at: Vector3 = (
+			places[index % places.size()] - Playground.STUDIO_DOOR + Vector3(0.0, 0.45, 0.0)
+		)
 		stand.position = _bench.to_local(_studio.to_global(at))
 		_bench.add_child(stand)
 		var strip: GearProgression = GearProgression.new(
@@ -574,15 +596,15 @@ func _measure() -> void:
 	)
 	_measured["nodes"] = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
 	var crank: Crank = _studio.crank
-	if crank.visible:
+	if crank != null and crank.visible:
 		_measured["crank_us"] = _measured.get("crank_us", 0.0) + crank.cost_usec
 		_measured["drum_us"] = _measured.get("drum_us", 0.0) + crank.body.drum.cost_usec
 	var master: MasterBox = _studio.master
-	if master.visible and master.can_process():
+	if master != null and master.visible and master.can_process():
 		_measured["master_us"] = _measured.get("master_us", 0.0) + master.body.cost_usec
 	# The fader by the door (iteration 15, package S): its ladder of lights.
 	var fader: PartyFader = _studio.fader
-	if fader.visible and fader.can_process():
+	if fader != null and fader.visible and fader.can_process():
 		_measured["fader_us"] = _measured.get("fader_us", 0.0) + fader.cost_usec
 	# The cables (iteration 15, package E): their own scripts, all four, the
 	# rope worked out and handed to the shader.
@@ -599,10 +621,13 @@ func _measure() -> void:
 	_measured["cables_awake"] = _measured.get("cables_awake", 0.0) + awake
 	# The Mouth Choir's heads (iteration 16, package G): what working out who
 	# sings what and moving the five heads took, a frame.
-	var singers: ChoirSingers = _studio.mouth_choir.singers
-	if _choir_from >= 0:
-		_measured["choir_us"] = _measured.get("choir_us", 0.0) + singers.spent_usec - _choir_from
-	_choir_from = singers.spent_usec
+	if _studio.mouth_choir != null:
+		var singers: ChoirSingers = _studio.mouth_choir.singers
+		if _choir_from >= 0:
+			_measured["choir_us"] = (
+				_measured.get("choir_us", 0.0) + singers.spent_usec - _choir_from
+			)
+		_choir_from = singers.spent_usec
 	_measure_hands()
 	if _cables_from >= 0:
 		_measured["cables_us"] = _measured.get("cables_us", 0.0) + cables - _cables_from

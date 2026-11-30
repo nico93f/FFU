@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/easy_machine.gd" id="1_0bksi"]
+
+[node name="Lug" type="Node3D" unique_id=418186340]
+script = ExtResource("1_0bksi")

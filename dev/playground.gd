@@ -56,6 +56,42 @@ const SPAWN_POSITION: Vector3 = Vector3(0.0, 0.0, 10.5)
 ## The part of the hall's +Z wall that is the studio's front.
 const STUDIO_FRONT: Rect2 = Rect2(-6.4, 0.0, 12.8, 3.8)
 
+## The studio, in the world (iteration 18, package B: the studio is a file of
+## its own, `levels/studios/studio.json`, in its own space from its door;
+## these are where the playground puts it, and `tests/test_studio_files.gd`
+## holds each against the file). Its door on the hall's wall
+## (`STUDIO_DOOR`); the plane of the wall between the rooms
+## (`STUDIO_WALL_MIDDLE`), the room's front inside (`STUDIO_INSIDE`) and its
+## back wall (`STUDIO_BACK`).
+const STUDIO_DOOR: Vector3 = Vector3(0.0, 0.0, HALL_END)
+const STUDIO_WALL_MIDDLE: float = HALL_END + PartyRoom.WALL / 2.0
+const STUDIO_INSIDE: float = HALL_END + PartyRoom.WALL
+const STUDIO_BACK: float = STUDIO_INSIDE + 10.4
+## Its synthesizers along the window, SYNTH 1 to 4.
+const STUDIO_SYNTHS: Array[Vector3] = [
+	Vector3(-3.45, 0.0, 15.2),
+	Vector3(-1.72, 0.0, 15.2),
+	Vector3(1.72, 0.0, 15.2),
+	Vector3(3.45, 0.0, 15.2)
+]
+const STUDIO_DRUMS_AT: Vector3 = Vector3(3.1, 0.0, 17.5)
+const STUDIO_SOFA_AT: Vector3 = Vector3(0.0, 0.0, 19.2)
+const STUDIO_MASTER_AT: Vector3 = Vector3(0.0, 0.0, 18.38)
+const STUDIO_TABLE_AT: Vector3 = Vector3(0.0, 0.0, 20.0)
+const STUDIO_MOUTH_CHOIR_AT: Vector3 = Vector3(2.75, 0.0, 19.8)
+const STUDIO_BOOKS_AT: Vector3 = Vector3(-3.0, 0.0, 19.0)
+const STUDIO_FADER_AT: Vector3 = Vector3(1.075, 0.0, STUDIO_INSIDE + 0.03)
+## The back row behind the sofa: the laptop in the middle, the easy machines
+## either side; a place may take `STUDIO_PLACE` of floor (across, deep), and
+## its player stands within `STUDIO_STAND` of its near edge.
+const STUDIO_LAPTOP_AT: Vector3 = Vector3(0.0, 0.0, 21.8)
+const STUDIO_CHORD_BAR_AT: Vector3 = Vector3(-2.3, 0.0, 21.8)
+const STUDIO_LUG_AT: Vector3 = Vector3(-4.5, 0.0, 21.8)
+const STUDIO_CRANK_AT: Vector3 = Vector3(2.3, 0.0, 21.8)
+const STUDIO_POT_AT: Vector3 = Vector3(4.5, 0.0, 21.8)
+const STUDIO_PLACE: Vector2 = Vector2(1.7, 1.0)
+const STUDIO_STAND: float = 1.0
+
 ## The stage in two sides: where each instrument of the right side stands,
 ## by its part (the left side's are the same with x the other way), every
 ## one turned round (`INSTRUMENT_TURN`) so that its player faces the crowd.
@@ -90,6 +126,14 @@ const LAPTOP_POSITION: Vector3 = Vector3(0.0, STAND_HEIGHT, STAND_FRONT - 2.4)
 const RACK_POSITION: Vector3 = Vector3(-9.9, STAND_HEIGHT, HALL_BACK + 0.53)
 ## Where the speaker stacks stand, either side of the stand.
 const SPEAKER_POSITION: Vector3 = Vector3(13.3, 0.0, STAND_FRONT - 1.4)
+
+
+## A point of the studio as the playground has it (its door at z 13) in the
+## world: where the playground has it, or, given `studio`, where that game's
+## level has the studio.
+static func in_studio(point: Vector3, studio: Node3D = null) -> Vector3:
+	var own: Vector3 = point - STUDIO_DOOR
+	return studio.transform * own if studio != null else STUDIO_DOOR + own
 
 
 ## Where a ramp meets the floor (`top` false) or the stand (`top` true), in

@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/easy_machine.gd" id="1_o0n21"]
+
+[node name="Crank" type="Node3D" unique_id=1739780564]
+script = ExtResource("1_o0n21")
+what = "crank"

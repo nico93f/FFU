@@ -66,7 +66,7 @@ func _build() -> void:
 	var slope: MeshInstance3D = Shapes.wedge(size, paint)
 	slope.position = Vector3(0.0, size.y / 2.0, size.z / 2.0)
 	body.add_child(slope)
-	var strip_paint: StandardMaterial3D = PartyRoom.neon_paint(room, 1)
+	var strip_paint: StandardMaterial3D = PartyRoom.neon_paint(party, 1)
 	if glow:
 		var long: float = Vector2(size.z, size.y).length()
 		var tilt: float = atan2(size.y, size.z)
@@ -82,6 +82,6 @@ func _build() -> void:
 			Shapes.box(Vector3(size.x, thick, thick), strip_paint),
 			Vector3(0.0, size.y - thick * 0.5, thick * 0.5)
 		)
-	if rail and room != null:
+	if rail and party != null:
 		for x: float in [-half, half]:
-			room.rail.run(out(Vector3(x, size.y, 0.0)), out(Vector3(x, 0.0, size.z)))
+			party.rail.run(out(Vector3(x, size.y, 0.0)), out(Vector3(x, 0.0, size.z)))

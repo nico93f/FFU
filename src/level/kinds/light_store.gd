@@ -95,7 +95,7 @@ func _check(facts: LevelFacts) -> PackedStringArray:
 
 
 func _build() -> void:
-	_shelves(PartyRoom.neon_paint(room, 1))
+	_shelves(PartyRoom.neon_paint(party, 1))
 
 
 func _sketch() -> void:

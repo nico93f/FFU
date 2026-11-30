@@ -8,6 +8,11 @@ extends LevelPiece
 const KIND: StringName = &"unknown"
 
 
+## Kept wherever it is found.
+func belongs() -> int:
+	return EITHER
+
+
 func _check(_facts: LevelFacts) -> PackedStringArray:
 	return PackedStringArray(["this game has no kind called %s" % extra.get(Level.KIND, "?")])
 

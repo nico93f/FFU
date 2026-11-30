@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/furniture.gd" id="1_ofyo3"]
+
+[node name="Rug" type="Node3D" unique_id=326233185]
+script = ExtResource("1_ofyo3")
+what = "rug"
+size = Vector3(3.6, 0.012, 2.8)
