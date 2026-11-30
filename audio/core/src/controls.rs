@@ -68,6 +68,17 @@ pub const LIVE_QUEUE: usize = 64;
 pub const MAX_NUDGE: i8 = 50;
 /// The most hits a note can play inside its step.
 pub const MAX_REPEAT: u8 = 8;
+/// A drum note's pitch is its own tune (iteration 16, package D): at this
+/// pitch a hit is where the drum's knobs put it, a semitone higher a
+/// semitone up, and so on, up to [`MAX_TUNE`] either way.
+pub const DRUM_PITCH: u8 = 60;
+pub const MAX_TUNE: i8 = 24;
+
+/// How many semitones a drum hit of this pitch is tuned, up or down.
+pub fn drum_tune(pitch: u8) -> i8 {
+    (i16::from(pitch) - i16::from(DRUM_PITCH)).clamp(-i16::from(MAX_TUNE), i16::from(MAX_TUNE))
+        as i8
+}
 
 const NO_STEP: i32 = -1;
 const NO_NOTE: i8 = -1;
@@ -81,7 +92,9 @@ const ORDER: Ordering = Ordering::Relaxed;
 /// One note of a pattern, as stored on the step it starts on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Note {
-    /// MIDI note number, 0 to 127 (69 is A 440 Hz). Drum tracks ignore it.
+    /// MIDI note number, 0 to 127 (69 is A 440 Hz). On a drum track the
+    /// hit's tune: [`DRUM_PITCH`] is the drum as its knobs put it, each step
+    /// above or below it a semitone ([`drum_tune`]).
     pub pitch: u8,
     /// 1 (softest) to 127.
     pub velocity: u8,
@@ -295,6 +308,11 @@ pub struct Snapshot {
     /// at the loop point, or `None` while stopped. Divided by
     /// [`STEPS_PER_BAR`], it is the bar a handover is asked to land on.
     pub count: Option<u64>,
+    /// How many steps that step is from the song's top (in a song of
+    /// sections, from its section's), or `None` while stopped: a loop that
+    /// is not a whole number of bars runs free from there (iteration 16,
+    /// package D), and is at this modulo its length.
+    pub free: Option<u64>,
     /// Whether the engine is playing to another engine's clock right now.
     pub following: bool,
     /// For a song of sections (one with an arrangement), where that step
@@ -472,6 +490,7 @@ pub struct Controls {
     // Written by the engine, read by everyone else.
     step: AtomicI32,
     count: AtomicU64,
+    free: AtomicU64,
     /// Where the step sounding is in a song of sections: its entry, its
     /// section, how far into the entry, and how far from the song's top
     /// (-1 or `u64::MAX` for none); and whether the song has ended.
@@ -574,6 +593,7 @@ impl Controls {
             live_tail: AtomicU32::new(0),
             step: AtomicI32::new(NO_STEP),
             count: AtomicU64::new(u64::MAX),
+            free: AtomicU64::new(u64::MAX),
             entry: AtomicI32::new(NO_STEP),
             section: AtomicI32::new(NO_STEP),
             section_step: AtomicI32::new(NO_STEP),
@@ -1682,11 +1702,13 @@ impl Controls {
         let step = self.step.load(ORDER);
         let step = (step != NO_STEP).then_some(step as usize);
         let count = self.count.load(ORDER);
+        let free = self.free.load(ORDER);
         Snapshot {
             playing: self.is_playing(),
             step,
             bar: step.unwrap_or(0) / STEPS_PER_BAR,
             count: step.and((count != u64::MAX).then_some(count)),
+            free: step.and((free != u64::MAX).then_some(free)),
             following: self.following.load(ORDER),
             entry: usize::try_from(self.entry.load(ORDER)).ok(),
             section: usize::try_from(self.section.load(ORDER)).ok(),
@@ -1740,6 +1762,7 @@ impl Controls {
         self.step
             .store(state.step.map_or(NO_STEP, |step| step as i32), ORDER);
         self.count.store(state.count.unwrap_or(u64::MAX), ORDER);
+        self.free.store(state.free.unwrap_or(u64::MAX), ORDER);
         self.following.store(state.following, ORDER);
         let index = |value: Option<usize>| value.map_or(NO_STEP, |value| value as i32);
         self.entry.store(index(state.entry), ORDER);
@@ -1810,6 +1833,7 @@ pub fn track_param_index(track: usize, name: &str) -> Option<usize> {
 pub(crate) struct Published {
     pub step: Option<usize>,
     pub count: Option<u64>,
+    pub free: Option<u64>,
     pub entry: Option<usize>,
     pub section: Option<usize>,
     pub section_step: Option<usize>,

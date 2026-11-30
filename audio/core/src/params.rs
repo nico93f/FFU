@@ -472,6 +472,16 @@ track_params! {
         // The noise is kept between these two.
         NoiseLow => ParamSpec::exp("noise_low", "Low cut", "noise", (200.0, 10_000.0, 1_800.0), "Hz"),
         NoiseHigh => ParamSpec::exp("noise_high", "High cut", "noise", (1_000.0, 18_000.0, 18_000.0), "Hz"),
+        // How much of the noise is jingles instead (iteration 16, package
+        // D): resonances the noise rings each time they clash, a tambourine
+        // or sleigh bells. At 0 the noise is as it always was.
+        Jingle => ParamSpec::lin("jingle", "Jingle", "jingle", (0.0, 1.0, 0.0), ""),
+        // Where the jingles ring: the larger of two sizes of jingle; the
+        // other rings higher, the frame lower.
+        JingleHz => ParamSpec::exp("jingle_hz", "Jingle Hz", "jingle", (1_500.0, 12_000.0, 5_600.0), "Hz"),
+        // How long the jingles go on clashing after the strike, fewer and
+        // softer (0: only the strike).
+        Shake => ParamSpec::lin("shake", "Shake", "jingle", (0.0, 0.4, 0.0), "s"),
     }
 }
 
@@ -1033,20 +1043,21 @@ const fn synth_seed(number: u32) -> u32 {
     0x6C8E_9CF5 ^ (number + 1).wrapping_mul(0x9E37_79B9)
 }
 
-/// The tracks come in sets: eight drums, then the bass, the keys and the
+/// The tracks come in sets: nine drums, then the bass, the keys and the
 /// lead. A song of the studio's, and every song file there was before the
 /// stage, plays the first set. The stage has two sides (iteration 7, package
 /// J), each with a drum machine, a bass, a keys and a lead keyboard, a second
 /// drum machine and a second keyboard: the right side plays the first set
 /// and the third set's drums and keys, the left the second set and the
-/// fourth's. The other sets are twins of the first.
-pub const SET: usize = 11;
+/// fourth's. The other sets are twins of the first. (The drums were eight
+/// until iteration 16's package D gave every set a second cymbal.)
+pub const SET: usize = 12;
 pub const SETS: usize = 4;
 /// How many tracks there are. A track's position in [`TRACK_TABLE`] is its
 /// index everywhere.
 pub const TRACKS: usize = SET * SETS;
 /// The drums come first in each set.
-pub const DRUM_TRACKS: usize = 8;
+pub const DRUM_TRACKS: usize = 9;
 
 /// Which set a track is in, from 0.
 pub const fn set_of(track: usize) -> usize {
@@ -1090,9 +1101,11 @@ pub const OPEN_HAT: usize = 4;
 pub const TOM: usize = 5;
 pub const PERC: usize = 6;
 pub const CYMBAL: usize = 7;
-pub const BASS: usize = 8;
-pub const KEYS: usize = 9;
-pub const LEAD: usize = 10;
+/// The second cymbal (iteration 16, package D): a ride beside a crash.
+pub const CYMBAL_B: usize = 8;
+pub const BASS: usize = 9;
+pub const KEYS: usize = 10;
+pub const LEAD: usize = 11;
 
 /// The tracks, in order: the first set, then its twins. To add one to a
 /// set, add a row to [`FIRST_SET`] and its twins to [`TRACK_TABLE`] (and
@@ -1109,6 +1122,7 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
     FIRST_SET[8],
     FIRST_SET[9],
     FIRST_SET[10],
+    FIRST_SET[11],
     of_set(FIRST_SET[0], 1, "kick_2", "Kick 2", None),
     of_set(FIRST_SET[1], 1, "snare_2", "Snare 2", None),
     of_set(FIRST_SET[2], 1, "clap_2", "Clap 2", None),
@@ -1117,9 +1131,10 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
     of_set(FIRST_SET[5], 1, "tom_2", "Tom 2", None),
     of_set(FIRST_SET[6], 1, "perc_2", "Perc 2", None),
     of_set(FIRST_SET[7], 1, "cymbal_2", "Cymbal 2", None),
-    of_set(FIRST_SET[8], 1, "bass_2", "Bass 2", None),
-    of_set(FIRST_SET[9], 1, "keys_2", "Keys 2", None),
-    of_set(FIRST_SET[10], 1, "lead_2", "Lead 2", None),
+    of_set(FIRST_SET[8], 1, "cymbal_b_2", "Cymbal B 2", None),
+    of_set(FIRST_SET[9], 1, "bass_2", "Bass 2", None),
+    of_set(FIRST_SET[10], 1, "keys_2", "Keys 2", None),
+    of_set(FIRST_SET[11], 1, "lead_2", "Lead 2", None),
     of_set(FIRST_SET[0], 2, "kick_3", "Kick 3", None),
     of_set(FIRST_SET[1], 2, "snare_3", "Snare 3", None),
     of_set(FIRST_SET[2], 2, "clap_3", "Clap 3", None),
@@ -1128,9 +1143,10 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
     of_set(FIRST_SET[5], 2, "tom_3", "Tom 3", None),
     of_set(FIRST_SET[6], 2, "perc_3", "Perc 3", None),
     of_set(FIRST_SET[7], 2, "cymbal_3", "Cymbal 3", None),
-    of_set(FIRST_SET[8], 2, "bass_3", "Bass 3", None),
+    of_set(FIRST_SET[8], 2, "cymbal_b_3", "Cymbal B 3", None),
+    of_set(FIRST_SET[9], 2, "bass_3", "Bass 3", None),
     of_set(SECOND_KEYS, 2, "keys_3", "Keys 3", None),
-    of_set(FIRST_SET[10], 2, "lead_3", "Lead 3", None),
+    of_set(FIRST_SET[11], 2, "lead_3", "Lead 3", None),
     of_set(FIRST_SET[0], 3, "kick_4", "Kick 4", None),
     of_set(FIRST_SET[1], 3, "snare_4", "Snare 4", None),
     of_set(FIRST_SET[2], 3, "clap_4", "Clap 4", None),
@@ -1139,9 +1155,10 @@ pub const TRACK_TABLE: [TrackInfo; TRACKS] = [
     of_set(FIRST_SET[5], 3, "tom_4", "Tom 4", None),
     of_set(FIRST_SET[6], 3, "perc_4", "Perc 4", None),
     of_set(FIRST_SET[7], 3, "cymbal_4", "Cymbal 4", None),
-    of_set(FIRST_SET[8], 3, "bass_4", "Bass 4", None),
+    of_set(FIRST_SET[8], 3, "cymbal_b_4", "Cymbal B 4", None),
+    of_set(FIRST_SET[9], 3, "bass_4", "Bass 4", None),
     of_set(SECOND_KEYS, 3, "keys_4", "Keys 4", None),
-    of_set(FIRST_SET[10], 3, "lead_4", "Lead 4", None),
+    of_set(FIRST_SET[11], 3, "lead_4", "Lead 4", None),
 ];
 
 /// A track of another set than the first: the same sound to begin with as
@@ -1185,8 +1202,8 @@ const fn of_set(
 /// The default sounds of the kick, snare, hat, bass and lead are the first
 /// prototype's: a punchy kick, a snappy snare, a short hat, a plucked bass
 /// and a bright plucked lead. The keys default to an electric piano. The
-/// other drums default to the sounds that go with those: together the eight
-/// are the "Punchy" kit.
+/// other drums default to the sounds that go with those: together the first
+/// eight are the "Punchy" kit, and the second cymbal is a ride.
 pub const FIRST_SET: [TrackInfo; SET] = [
     TrackInfo {
         ducks: true,
@@ -1291,6 +1308,24 @@ pub const FIRST_SET: [TrackInfo; SET] = [
             ("metal", 0.6),
         ],
     ),
+    // The second cymbal (iteration 16, package D): a ride to begin with, as
+    // the first is a crash, so that a loop can have both. The same kind as
+    // the first, so it is offered every cymbal sound.
+    TrackInfo::drum(
+        "cymbal_b",
+        "Cymbal B",
+        Kind::Cymbal,
+        [0.75, 0.62, 1.0],
+        0x1A2B_3C4D,
+        &[
+            ("level", 0.3),
+            ("reverb", 0.1),
+            ("decay", 1.2),
+            ("tone", 5_000.0),
+            ("high_cut", 14_000.0),
+            ("metal", 0.85),
+        ],
+    ),
     TrackInfo::synth(
         "bass",
         "Bass",
@@ -1378,7 +1413,7 @@ pub const FIRST_SET: [TrackInfo; SET] = [
 /// they always did.
 const SECOND_KEYS: TrackInfo = TrackInfo {
     color: [1.0, 0.76, 0.18],
-    ..FIRST_SET[9]
+    ..FIRST_SET[KEYS]
 };
 
 pub fn track_index(id: &str) -> Option<usize> {
@@ -1519,8 +1554,8 @@ mod tests {
                 .map(|track| track.id)
                 .collect::<Vec<_>>(),
             [
-                "kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "bass",
-                "keys", "lead"
+                "kick", "snare", "clap", "hat", "open_hat", "tom", "perc", "cymbal", "cymbal_b",
+                "bass", "keys", "lead"
             ]
         );
         // Then the other sets, each with its number: `kick_2`... `lead_4`.
