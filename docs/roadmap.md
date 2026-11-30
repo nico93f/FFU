@@ -35,7 +35,6 @@ How the user likes to work:
 
 **Running beside it:** the instruction files trimmed (every agent re-reads them at every step: the user asked for fewer tokens at the same quality); gear, room, god, level and dev in a second round once 17F and 18E1 land.
 
-**Owed:** `src/music/CLAUDE.md` is over the 40,000-character cut-off (41,143 after 16F): split it once 18B has landed (it edits that area).
 
 **Also done:** a bug found by debugging load-sensitive tests (a resting song's clock jumped when PLAY was pressed); the game builds on a Mac (`docs/on-a-mac.md`, untried).
 
