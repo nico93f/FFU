@@ -526,6 +526,7 @@ The listening page's batch `auditions/2026-11-30-mouth-choir/`, "The Mouth Choir
 ### H. The Tank
 
 - [ ] The deep wavetable synthesizer of the paper designs, as the place a sound is made: plugged into a synthesizer, it shapes that synthesizer's sound with big screens (the tables, the noodles of B's matrix). Possibly an iteration of its own: decided after F.
+- Decided after F (2026-11-30, the lead): held. Iteration 15's SHAPE page (with A's filters and drive, B's matrix drawn as noodles, C's oscillators) is already the Serum-like place a sound is made, on every synthesizer's big screen; a Tank now would be a second one. To come back to once the user has played the SHAPE page by hand, and with iteration 17's re-laid faces (the SHAPE page by the sound's path), which may be where a "Tank" feel belongs. Iteration 16 is complete without it.
 
 ## Open, for the user
 
