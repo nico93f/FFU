@@ -99,7 +99,7 @@ func _ready() -> void:
 	# `--tune` (desk mode, docs/desk-mode.md): the tuning file's numbers,
 	# before anything is made of them.
 	var tuner: Tuner = Tuner.wanted(OS.get_cmdline_user_args())
-	room = PartyRoom.new(level)
+	room = PartyRoom.new(level, studio_level)
 	level = room.level
 	var facts: LevelFacts = room.facts
 	if alien_seed >= 0:

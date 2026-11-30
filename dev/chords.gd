@@ -34,7 +34,9 @@ extends Node
 ##   E: `src/studio/CLAUDE.md`), and the Mouth Choir's (`choir`, from in
 ##   front of it; `choir_door`, from the door: iteration 16, package G), and
 ##   the big studio's of the tests (`big_door`, `big_left`, `big_dark`,
-##   `big_right`, `big_drums`: iteration 18, package C).
+##   `big_right`, `big_drums`: iteration 18, package C), and any studio's,
+##   worked out from its room (package D: `room_door`, `room_window`,
+##   `room_corner`, `room_back`, `room_hall`, `room_plan`; `_view_of`).
 ##   `chords-view=FRAME:NAME` cuts to one at that
 ##   frame (the hints left up), `chords-view=FRAME:player` back.
 ## - `chords-place=X,Z,DEGREES`: the player stands there in the studio at
@@ -277,16 +279,18 @@ func _ready() -> void:
 				_measure_frames = maxi(cue[1].to_int() if cue.size() > 1 else 300, 1)
 	if strips > 0 and _bench != null:
 		_lay_strips(strips)
-	if VIEWS.has(view):
-		if view == "plan":
+	var asked: Array = _view_of(view)
+	if not asked.is_empty():
+		var from_above: bool = view == "plan" or view == "room_plan"
+		if from_above:
 			_studio.roof.visible = false
 		var camera: Camera3D = Camera3D.new()
-		camera.fov = 52.0 if view != "plan" else 46.0
-		if VIEWS[view].size() > 2:
-			camera.fov = VIEWS[view][2]
+		camera.fov = 52.0 if not from_above else 46.0
+		if asked.size() > 2:
+			camera.fov = asked[2]
 		add_child(camera)
 		camera.look_at_from_position(
-			VIEWS[view][0], VIEWS[view][1], Vector3.FORWARD if view == "plan" else Vector3.UP
+			asked[0], asked[1], Vector3.FORWARD if from_above else Vector3.UP
 		)
 		camera.make_current()
 		_studio.camera = camera
@@ -299,17 +303,72 @@ func _ready() -> void:
 ## back to the camera that follows the player (`player`).
 func _cut_to(name: String) -> void:
 	var rig: CameraRig = _main.get("rig")
-	if name == "player" or not VIEWS.has(name):
+	var asked: Array = _view_of(name)
+	if name == "player" or asked.is_empty():
 		rig.camera.make_current()
 		_studio.camera = rig.camera
 		return
 	if _cut == null:
 		_cut = Camera3D.new()
 		add_child(_cut)
-	_cut.fov = VIEWS[name][2] if VIEWS[name].size() > 2 else 52.0
-	_cut.look_at_from_position(VIEWS[name][0], VIEWS[name][1], Vector3.UP)
+	_cut.fov = asked[2] if asked.size() > 2 else 52.0
+	_cut.look_at_from_position(asked[0], asked[1], Vector3.UP)
 	_cut.make_current()
 	_studio.camera = _cut
+
+
+## A view by its name: one of `VIEWS` (the playground's studio's, in the
+## world), or (iteration 18, package D) one worked out from the room of
+## whatever studio is built, so that it fits any: `room_door` (from the
+## doorway to the far corner), `room_window` (from the back out of the first
+## window in the front), `room_corner` (from high over the doorway, the
+## whole room), `room_back` (from high on the back wall
+## to the front), `room_hall` (its front from the party, 7 m out),
+## `room_plan` (from above, its roof taken away). [] if none.
+func _view_of(name: String) -> Array:
+	if VIEWS.has(name):
+		return VIEWS[name]
+	if not name.begins_with("room_") or _studio == null:
+		return []
+	var box: StudioBox = _studio.box
+	var far: float = box.back()
+	var near: float = Studio.FRONT
+	var from: Vector3 = Vector3.ZERO
+	var to: Vector3 = Vector3.ZERO
+	var lens: float = 70.0
+	match name:
+		"room_door":
+			from = Vector3(0.0, 1.65, near + 0.25)
+			to = Vector3(box.right() if box.middle >= 0.0 else box.left(), 0.8, far)
+		"room_window":
+			var window: float = box.middle
+			for hole: StudioBox.Hole in _studio.layout.holes:
+				if hole.side == StudioBox.FRONT and not hole.name.is_empty():
+					window = hole.along()
+					break
+			from = Vector3(window, 1.55, far - 0.5)
+			to = Vector3(window, 1.35, near - 6.0)
+			lens = 62.0
+		"room_corner":
+			from = Vector3(0.0, box.high - 0.15, near + 0.2)
+			to = Vector3(box.middle, 0.3, far - 0.8)
+			lens = 82.0
+		"room_back":
+			from = Vector3(box.middle, box.high - 0.25, far - 0.3)
+			to = Vector3(box.middle, 0.7, near + 0.5)
+			lens = 78.0
+		"room_hall":
+			from = Vector3(box.middle, 2.4, near - 7.0)
+			to = Vector3(box.middle, 1.3, near + 1.0)
+			lens = 66.0
+		"room_plan":
+			var middle: Vector3 = box.air().get_center()
+			from = Vector3(middle.x, maxf(box.across, box.deep) * 1.3, middle.z + 0.01)
+			to = Vector3(middle.x, 0.0, middle.z)
+			lens = 46.0
+		_:
+			return []
+	return [_studio.transform * from, _studio.transform * to, lens]
 
 
 ## The player stands there in the studio (X, Z as the playground has the

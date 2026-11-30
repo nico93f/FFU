@@ -62,7 +62,7 @@ Each kind's own page is the comment at the top of its file in `src/level/kinds/`
 | Kind | What it is |
 |---|---|
 | `hall` | The party's room: a box with a floor, four walls and a ceiling, `Size` across, high and along. A level has one. It is what goes dark, what lifts off in the low-gravity moment. Not lower than 4 m: the tallest guests are over three and a half. |
-| `studio` | The whole studio (the cartridges' library, the instruments songs are built on). Its place is the middle of its doorway **on the hall's inner wall**; it lies outside the hall. Turned 0 it is on the wall at +Z, 90 at +X, 180 at -Z, -90 at -X. Its front is 12.8 m wide. `Room` names the studio's own file it opens onto (`studio`, the game's, unless you say otherwise: see "Your own studio" below); in your club's scene it draws that studio in place. A level has one. |
+| `studio` | The whole studio (the cartridges' library, the instruments songs are built on). Its place is the middle of its doorway **on the hall's inner wall**; it lies outside the hall. Turned 0 it is on the wall at +Z, 90 at +X, 180 at -Z, -90 at -X. Its front is as wide as the room of the studio it opens onto (today's: 12.8 m), and the hall's wall opens that wide. `Room` names the studio's own file it opens onto (`studio`, the game's, unless you say otherwise: see "Your own studio" below); in your club's scene it draws that studio in place. A level has one. |
 | `lobby` | A calm, warm room off the hall behind a swing door, where a share of the guests stands about. Placed like the studio; `Size`, and `Offset` if its door is not in its middle. Optional. |
 
 **Building**
@@ -118,7 +118,7 @@ The studio is a level of its own: a file you draw in the editor the same way, wi
 
 4. **Move things.** As in a club (W to move, E to turn), but on a grid of **5 cm**, so you can place furniture finely. To move several pieces together, hold **Shift** and click their names in the Scene panel, then drag.
 
-5. **Add things.** The studio's shelf is `levels/kit/studio/`: `synth.tscn`, `drum_machine.tscn`, `lug.tscn`, `chord_bar.tscn`, `crank.tscn`, `pot.tscn`, `mouth_choir.tscn`, `studio_laptop.tscn`, `master.tscn`, `party_fader.tscn`, `sofa.tscn`, `table.tscn`, `plant.tscn`, `floor_lamp.tscn`, `monitor.tscn`, `rug.tscn`, `library.tscn`, `book_stand.tscn`, `crate.tscn`. Tip: right-click the folder, **Add to Favorites**, and it stays at the top of the FileSystem panel. Drag one in as in a club; give it a name of its own (F2).
+5. **Add things.** The studio's shelf is `levels/kit/studio/`: `synth.tscn`, `drum_machine.tscn`, `lug.tscn`, `chord_bar.tscn`, `crank.tscn`, `pot.tscn`, `mouth_choir.tscn`, `studio_laptop.tscn`, `master.tscn`, `party_fader.tscn`, `sofa.tscn`, `table.tscn`, `plant.tscn`, `floor_lamp.tscn`, `monitor.tscn`, `rug.tscn`, `library.tscn`, `book_stand.tscn`, `crate.tscn`, and for the room itself `window.tscn`, `ceiling_lamp.tscn`, `cloth_panel.tscn`, `bed.tscn`, `desk.tscn` ("The room is yours", below). Tip: right-click the folder, **Add to Favorites**, and it stays at the top of the FileSystem panel. Drag one in as in a club; give it a name of its own (F2).
 
 6. **Connect a cable.** Select an easy machine; in the Inspector set **Into** to the name of the synthesizer it should write into (its name in the Scene panel, say `synth 3`; for the Bop Pot, a drum machine). The cable's way appears on the floor, round whatever stands in it. Leave Into empty and it goes into the nearest free jack that takes it.
 
@@ -134,7 +134,24 @@ The studio is a level of its own: a file you draw in the editor the same way, wi
 
 **The library's shelves** (`library`): a run of bays with its back to a wall, its place on the wall's face, turned to face the room. `Genres` lists them left to right as you face them (`lofi, boom-bap, dub, synthwave, house, techno, drum-and-bass`; `yours` for your own cartridges, which takes what the others leave of its `Length`; `rest` for any genre no run names). They are packed against the run's right end.
 
-**The room** itself is today's for now (the next package lets you size it, place windows and the door): keep the `room` piece at 0, 0, 0.
+**The room is yours too.** Select the `room` piece (a click on a wall selects it) and in the Inspector:
+
+- **Size**: the room inside its walls, across, high and deep, in metres (3 to 20 across and deep, 2.6 to 6 high). Today's is 12, 3.4, 10.4. The other pieces do not move when the room grows or shrinks: move them yourself, and the warnings say which stand outside it.
+- **Where the door is.** The door into the party is always at the scene's middle (0, 0, 0), drawn faint with the quarter circle it swings through. Drag the room sideways (W, along X only: it will not go up, forward or turn) and the door ends up anywhere along the room's front, in a corner if you like. It stops when the door would leave the front.
+- **Flooring**: boards (today's), carpet, concrete or tiles; **Walls**: plaster (today's), wood, brick or panels (wood to waist height, plaster above). **Floor Colour** and **Wall Colour** paint them in your colour; leave the colour see-through (its alpha at 0) for the look's own.
+- **Beams** across the ceiling, on or off. **Lamps**: `auto` hangs lamps by the room's size (a big room gets more, a small one one over its middle), a soft light and a warm strip along the back wall; `none` leaves only the lamps you place.
+
+**Windows** are pieces (`window.tscn`): drag one against any wall, and it goes flush into it. Set its **Width**, **Sill** (how high its bottom is) and **Top**. In the front (the hall's wall) it is glass onto the party; in any other wall it looks onto the night, since nothing is built outside the room. A window in the doorway, in another window, or away from every wall is drawn grey and not built (a warning says why); one wider than its wall is cut to fit. Today's studio has two, either side of the door.
+
+**Lamps and cloth**: `ceiling_lamp.tscn` hangs a lamp from the ceiling wherever you put it (with `Lamps` on `none`, these and the floor lamps are the room's only light); `cloth_panel.tscn` is cloth on a wall, as many panels of about a metre as fill its **Size** (across, high, thick), from 0.8 m up (raise or lower them with the piece's Y). Also new: `bed.tscn` (its headboard is at the end that faces the front, unturned: turn it to put its head against a wall) and `desk.tscn` (the crate can stand on it, as on a table).
+
+**Against a wall**: a piece that hangs on or stands against a wall (a window, the library's shelves, the fader, a monitor, cloth panels) dragged within 30 cm of a wall goes flush to it and turns to face the room. A monitor keeps a little turn on its bracket (up to 45 degrees), as today's two are turned in to the sofa.
+
+**At an instrument in a small room** the camera may need to stand where a wall is (square on to a synthesizer pushed against the wall, or its piano roll rising into it): that wall, with its windows and what hangs on it, is not drawn while you sit there, and comes back when you stand up. Leave a synthesizer about half a metre from the wall behind it and its roll stays in the room.
+
+**From your club**: the hole in the hall's wall is as wide as your studio's front, so a small room leaves the hall's wall either side of it. A room so big that it runs into the lobby is warned on the club's studio piece.
+
+Two studios to start from: `tools/level.sh new-studio my_bedroom --from bedroom` (4 by 5 m, the door in a corner, one window onto the party, SYNTH 1, the Lug, the laptop, a lo-fi bay and YOURS, a bed) and `--from loft` (12 by 9 m, concrete and brick, three windows, the back one onto the night).
 
 ## Lights you hang in the game
 
@@ -182,7 +199,8 @@ For a tool ("show me where the light of each lamp falls", "a button that mirrors
 ## What is not there yet
 
 - **One hall.** A level has one hall, a box. No second party room, no L shapes (walls and platforms inside the box, yes).
-- **The lobby is a whole room** as it is: you place it, you do not rearrange its insides. The studio's insides are yours ("Your own studio"), its room not yet (its size, door and windows come next). One studio a club.
+- **The lobby is a whole room** as it is: you place it, you do not rearrange its insides. The studio is yours, its room too ("Your own studio"). One studio a club, and always on a wall of the hall, its front onto the party (a home with no party behind the glass is for later).
+- **A library run holds only what fits**: a run shorter than its bays need leaves the genres that do not fit off the shelves (said in the Output panel when the game starts: "no room on its 2.50 m for ..."). A genre no run names goes on the run with the most room, if it fits.
 - **Six synthesizers and two drum machines with a sound each** in a studio (any number of the rest): more stand dark. Twelve and four would need the engine and the party to learn more (a question in `docs/specs/22-levels-you-build.md`).
 - **One packed zone and one loose zone** are used; more are warned about.
 - **A stage that looks along -Z** (its crowd at +Z, like the playground's) is what the show's fan and blinders and a `stage_side`'s wall of light are made for. Other ways work, but those lights do not turn with them yet.

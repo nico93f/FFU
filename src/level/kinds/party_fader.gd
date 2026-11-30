@@ -26,6 +26,10 @@ func _tint(_as: StudioFacts.Placed) -> Color:
 	return Color(1.0, 0.6, 0.85, 0.6)
 
 
+func _on_a_wall() -> bool:
+	return true
+
+
 func _sketch() -> void:
 	super()
 	# Its plate on the wall, at hand height.

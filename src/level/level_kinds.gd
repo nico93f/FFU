@@ -55,6 +55,8 @@ const SCRIPTS: Array[GDScript] = [
 	preload("res://src/level/kinds/crate.gd"),
 	preload("res://src/level/kinds/book_stand.gd"),
 	preload("res://src/level/kinds/library.gd"),
+	# Package D: the room's windows.
+	preload("res://src/level/kinds/window.gd"),
 	preload("res://src/level/kinds/unknown.gd"),
 ]
 ## Where the shelf of a studio's pieces is (`tools/level.sh kit`), and the
@@ -62,7 +64,19 @@ const SCRIPTS: Array[GDScript] = [
 const STUDIO_SHELF: String = "studio"
 const PRESETS: Dictionary[StringName, Array] = {
 	&"easy_machine": ["lug", "chord_bar", "crank", "pot", "mouth_choir"],
-	&"furniture": ["sofa", "table", "plant", "floor_lamp", "monitor", "rug"],
+	&"furniture":
+	[
+		"sofa",
+		"table",
+		"plant",
+		"floor_lamp",
+		"monitor",
+		"rug",
+		"bed",
+		"desk",
+		"ceiling_lamp",
+		"cloth_panel",
+	],
 }
 ## The kind that stands in for one this game does not know.
 const UNKNOWN: StringName = &"unknown"

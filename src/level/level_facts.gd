@@ -61,6 +61,13 @@ var lobby_most: int = 0
 var studio_door: Transform3D = Transform3D.IDENTITY
 var studios: int = 0
 var studio_room: String = Level.STUDIO
+## The facts of the studio it opens onto, when whoever builds the level says
+## which (a studio's scene walked with F6, a test of a studio of its own;
+## otherwise the studio piece reads the file its `room` names), and that
+## studio's room as the hall meets it (iteration 18, package D: its front's
+## width is the hole in the hall's wall).
+var studio_given: LevelFacts = null
+var studio_box: StudioBox = null
 ## For a level that is a studio's (iteration 18, package B): what stands in
 ## it, worked out from its pieces (`StudioFacts`); null for a party's level.
 var for_studio: bool = false
@@ -158,19 +165,22 @@ static func of(level: Level, game: bool = true) -> LevelFacts:
 
 
 ## The facts of a level whose pieces are these nodes (`studio_level`: a
-## studio's file, iteration 18's package B).
+## studio's file, iteration 18's package B; `studio`: the facts of the
+## studio a party's level opens onto, if whoever builds it says, package D).
 static func from(
 	pieces: Array[LevelPiece],
 	called: String,
 	holds: int,
 	game: bool = true,
-	studio_level: bool = false
+	studio_level: bool = false,
+	studio_given_facts: LevelFacts = null
 ) -> LevelFacts:
 	var facts: LevelFacts = LevelFacts.new()
 	facts.name = called
 	facts.guests = holds
 	facts.for_game = game
 	facts.for_studio = studio_level
+	facts.studio_given = studio_given_facts
 	if studio_level:
 		facts.studio = StudioFacts.new()
 	for piece: LevelPiece in pieces:

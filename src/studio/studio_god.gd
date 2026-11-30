@@ -139,11 +139,67 @@ func _gear(book: GodBook) -> void:
 		)
 	)
 	book.info(&"studio.gear", "In this studio", studio.layout.counts)
+	# Its room (package D).
+	book.info(&"studio.room", "The room", _room_says)
+	(
+		book
+		. switch(&"studio.walls", "Walls make way at gear", _walls_make_way, _let_walls)
+		. said(
+			(
+				"While you sit at an instrument, a wall between the camera and it (or its piano"
+				+ " roll) is not drawn."
+			)
+		)
+	)
 	for placed: StudioFacts.Placed in studio.layout.placed:
 		if placed.gear.is_empty():
 			continue
 		var id: StringName = StringName("studio.gear.%s" % placed.gear)
 		book.info(id, placed.title, _gear_says.bind(placed))
+
+
+## The room (iteration 18, package D): "4 by 5 m, 2.7 high; the door 0.15 m
+## from its left wall; windows 1 onto the party, 0 onto the night; out of
+## the camera's way: left".
+func _room_says() -> String:
+	var box: StudioBox = studio.box
+	var party: int = 0
+	var night: int = 0
+	for hole: StudioBox.Hole in studio.layout.holes:
+		if not hole.name.is_empty():
+			party += 1 if hole.side == StudioBox.FRONT else 0
+			night += 0 if hole.side == StudioBox.FRONT else 1
+	var hidden: PackedStringArray = PackedStringArray()
+	for side: int in StudioBox.SIDES.size():
+		if studio.walls.is_hidden(side):
+			hidden.append(StudioBox.SIDES[side])
+	return (
+		"%s by %s m, %s high; the door %.2f m from its left wall; windows %d onto the party, %d onto the night;"
+		% [
+			_metres(box.across),
+			_metres(box.deep),
+			_metres(box.high),
+			-Studio.DOOR_HALF - box.left(),
+			party,
+			night
+		]
+		+ " out of the camera's way: %s" % (", ".join(hidden) if not hidden.is_empty() else "none")
+	)
+
+
+## Metres as few figures as they need: "4", "2.7".
+static func _metres(length: float) -> String:
+	if is_equal_approx(length, roundf(length)):
+		return str(roundi(length))
+	return String.num(length, 2)
+
+
+func _walls_make_way() -> bool:
+	return studio.walls.enabled
+
+
+func _let_walls(on: bool) -> void:
+	studio.walls.enabled = on
 
 
 ## What one instrument of the studio is doing, and what the tools call it:

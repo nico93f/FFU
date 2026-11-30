@@ -3,7 +3,10 @@
 	"name": "A big studio",
 	"guests": 0,
 	"pieces": [
-		{"kind": "studio_room", "name": "room", "at": [0, 0, 0]},
+		{"kind": "studio_room", "name": "room", "at": [0, 0, 0], "size": [12, 3.4, 10.4], "flooring": "boards", "floor_colour": [0, 0, 0, 0], "walls": "plaster", "wall_colour": [0, 0, 0, 0], "beams": true, "lamps": "auto"},
+		{"kind": "window", "name": "window left", "at": [-3.45, 0, 0.43], "width": 4.3, "sill": 0.7, "top": 2.85},
+		{"kind": "window", "name": "window right", "at": [3.45, 0, 0.43], "width": 4.3, "sill": 0.7, "top": 2.85},
+		{"kind": "furniture", "name": "cloth panels", "at": [0, 0, 10.8], "turn": 180, "what": "cloth_panel", "size": [5.8, 1.95, 0.08], "colour": [0, 0, 0, 0]},
 		{"kind": "synth", "name": "synth 1", "at": [-3.45, 0, 2.2], "track": "bass", "label": ""},
 		{"kind": "synth", "name": "synth 2", "at": [-1.72, 0, 2.2], "track": "keys", "label": ""},
 		{"kind": "synth", "name": "synth 3", "at": [1.72, 0, 2.2], "track": "lead", "label": ""},

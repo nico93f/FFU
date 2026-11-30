@@ -117,12 +117,15 @@ var _weight: float = Gravity.NORMAL
 
 
 ## A room for a level: the one the command line asks for (`--level=`), or
-## the game's own, if none is given.
-func _init(of: Level = null) -> void:
+## the game's own, if none is given; opening onto the studio given, if one
+## is (iteration 18, package D: the hole in the hall's wall is its front),
+## or the one its studio piece names.
+func _init(of: Level = null, studio: Level = null) -> void:
 	level = of if of != null else Level.chosen()
 	var unread: Array[String] = []
 	pieces = LevelKinds.pieces_of(level, unread)
-	facts = LevelFacts.from(pieces, level.name, level.guests)
+	var given: LevelFacts = LevelFacts.of(studio, false) if studio != null else null
+	facts = LevelFacts.from(pieces, level.name, level.guests, true, false, given)
 	_asked = facts
 	for problem: String in unread + Array(level.problems) + Array(facts.problems):
 		print("level: %s: %s" % [level.name, problem])

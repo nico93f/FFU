@@ -202,6 +202,7 @@ func keep_on_the_grid() -> void:
 	var upright: Basis = Level.turned(turn) * Basis.from_scale(scale)
 	if not upright.is_equal_approx(basis):
 		basis = upright
+	_keep_put(scene)
 
 
 ## Whether it stands on a floor: the editor then puts it on the floor under
@@ -292,6 +293,13 @@ func _check(_facts: LevelFacts) -> PackedStringArray:
 
 
 func _scaled(_by: Vector3) -> void:
+	pass
+
+
+## The editor's side, after the grid: where a kind keeps itself as it is
+## moved by hand (iteration 18, package D: a studio's room slides along its
+## front only; what stands against a wall goes flush to one it is near).
+func _keep_put(_scene: LevelScene) -> void:
 	pass
 
 

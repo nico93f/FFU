@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/level/kinds/furniture.gd" id="1_ntjun"]
+
+[node name="Ceiling Lamp" type="Node3D" unique_id=1787565043]
+script = ExtResource("1_ntjun")
+what = "ceiling_lamp"
