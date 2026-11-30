@@ -466,6 +466,38 @@ func test_a_studio_of_one_s_own_as_new_studio_makes_it() -> void:
 	check(again != null and again.is_studio(), "read back as a studio")
 
 
+## What F6 does on a studio's scene in Godot's editor: the game in the
+## starter's hall with the studio as it is drawn on its wall, saved or not,
+## the player just inside its door.
+func test_a_studio_s_scene_run_by_itself_walks_it_in_the_starter() -> void:
+	var root: StudioScene = StudioScene.new()
+	add_child(root)
+	root.from_level(Level.open(REARRANGED))
+	root.level_name = "A studio being drawn"
+	(root.get_node("synth 5") as LevelPiece).position = Vector3(-1.4, 0.0, 4.5)
+	root.walk()
+	await _frames(3)
+	var game: Node = null
+	for child: Node in root.get_children():
+		if child.get(&"studio") is Studio:
+			game = child
+	check(game != null, "the scene starts the game")
+	if game == null:
+		root.queue_free()
+		return
+	var studio: Studio = game.get(&"studio")
+	eq((game.get(&"room") as PartyRoom).level.name, "A new place", "in the starter's hall")
+	eq(studio.level.name, "A studio being drawn", "with the studio as it is drawn")
+	eq(studio.synths.size(), 5, "its five synthesizers")
+	near(studio.own(studio.synths[4].global_position).z, 4.5, 0.001, "and its pieces as they are")
+	var player: Player = game.get(&"player")
+	check(studio.contains(player.global_position + Vector3.UP), "the player inside its door")
+	check(studio.own(player.global_position).z < 2.0, "just inside")
+	eq(root.pieces().size(), 0, "the drawing itself is put away")
+	root.queue_free()
+	await _frames(2)
+
+
 func test_the_floor_search_always_comes_back() -> void:
 	# Walls of boxes all across, leaving no way: nothing, at once.
 	var shut: CableWay = CableWay.new(Rect2(-6.0, 0.4, 12.0, 10.4))

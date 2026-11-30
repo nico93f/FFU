@@ -163,6 +163,8 @@ The kit was built and tested without anybody seeing Godot's editor window (an ag
 - **Nothing is drawn, or a piece is missing its looks:** look at the **Output** panel at the bottom of the editor for red lines and copy them to the agent.
 - **F6 starts something that is not your level:** make sure your scene's tab is the one in front; F6 runs the scene you are looking at (F5 runs the game in the playground).
 - **The dots or the green line do not follow a change:** they come a third of a second after you stop; if they still do not, save (Ctrl+S), which works them out again.
+- **Your club's studio piece says NO STUDIO CALLED ...:** its `Room` names a studio file there is not (`tools/level.sh list` lists them); the game opens onto its own studio meanwhile.
+- **A cable is drawn red, or straight through something:** there is no way along the floor round what stands between the machine and its instrument; move something, or point `Into` at another instrument.
 - **You broke your level:** nothing in `my_levels/` is touched by anything but you; `git` has every version you committed, and `tools/level.sh scene my_levels/x.json my_levels/x_again.tscn` makes a fresh scene from the data of the last save.
 
 ## Asking an agent for a new piece or a tool
