@@ -152,7 +152,13 @@ fn a_drum_notes_pitch_is_its_tune_up_to_two_octaves_either_way() {
 #[test]
 fn a_tom_hit_plays_at_its_own_tune() {
     // The tom's knobs put it at 110 Hz once its sweep has fallen.
-    for (tune, hz) in [(0, 110.0), (12, 220.0), (-12, 55.0), (7, 164.81), (5, 146.83)] {
+    for (tune, hz) in [
+        (0, 110.0),
+        (12, 220.0),
+        (-12, 55.0),
+        (7, 164.81),
+        (5, 146.83),
+    ] {
         let controls = playing(&[(TOM, 0, tuned(tune, 110))], 16);
         let out = render(&controls, (0.45 * RATE) as usize);
         let heard = pitch_of(&out[seconds(0.15, 0.4)]);
@@ -200,8 +206,14 @@ fn the_noisy_drums_brighten_with_their_tune() {
         let id = TRACK_TABLE[track].id;
         // (A hat's crossings near the top cannot double: at most one rise in
         // two samples.)
-        assert!(up > plain * 1.15, "{id}: up an octave {up}, as tuned {plain}");
-        assert!(down < plain * 0.8, "{id}: down an octave {down}, as tuned {plain}");
+        assert!(
+            up > plain * 1.15,
+            "{id}: up an octave {up}, as tuned {plain}"
+        );
+        assert!(
+            down < plain * 0.8,
+            "{id}: down an octave {down}, as tuned {plain}"
+        );
     }
 }
 
@@ -306,7 +318,10 @@ fn the_second_cymbal_rings_beside_the_first() {
     }
     assert!(crash > 0.1 && ride > 0.1, "both are heard: {crash}, {ride}");
     // The crash rings on through half the bar while the ride keeps time.
-    assert!(crash_late > 0.01 && ride_late > 0.1, "{crash_late}, {ride_late}");
+    assert!(
+        crash_late > 0.01 && ride_late > 0.1,
+        "{crash_late}, {ride_late}"
+    );
 }
 
 // --- the jingles ---
@@ -332,7 +347,11 @@ fn jingles_at_nothing_are_not_worked_out() {
         set(&turned, track, "shake", 0.3);
     }
     let (one, two) = (render(&plain, 3 * STEP), render(&turned, 3 * STEP));
-    assert!(one.iter().zip(&two).all(|(a, b)| a.to_bits() == b.to_bits()));
+    assert!(
+        one.iter()
+            .zip(&two)
+            .all(|(a, b)| a.to_bits() == b.to_bits())
+    );
 }
 
 #[test]
@@ -347,9 +366,14 @@ fn jingles_ring_where_they_are_tuned_and_shake_on() {
     let shaken = take(1.0, 0.15);
     // The jingles ring at their pitch, the plain noise all over.
     let early = seconds(0.0, 0.03);
-    let peaked = |out: &[f32]| share_at(&out[early.clone()], 5_600.0) / share_at(&out[early.clone()], 4_000.0);
+    let peaked = |out: &[f32]| {
+        share_at(&out[early.clone()], 5_600.0) / share_at(&out[early.clone()], 4_000.0)
+    };
     let (ring, flat) = (peaked(&struck), peaked(&hiss));
-    assert!(ring > flat * 3.0, "jingles at 5.6 kHz against 4 kHz: {ring}, noise {flat}");
+    assert!(
+        ring > flat * 3.0,
+        "jingles at 5.6 kHz against 4 kHz: {ring}, noise {flat}"
+    );
     // Shaken, they go on clashing: far more of them after the strike.
     let later = seconds(0.05, 0.15);
     assert!(
@@ -395,7 +419,10 @@ fn a_loop_of_three_steps_runs_free_against_the_bar() {
         .map(|at| (at as f32 / STEP as f32).round() as usize)
         .collect();
     let every_third: Vec<usize> = (0..3 * STEPS_PER_BAR).step_by(3).collect();
-    assert_eq!(steps, every_third, "a hit every three steps, across the bar lines");
+    assert_eq!(
+        steps, every_third,
+        "a hit every three steps, across the bar lines"
+    );
     // The song is the kick's bar: it goes round every 16 steps.
     assert!(!steps.contains(&16) && steps.contains(&18));
 }
@@ -428,7 +455,10 @@ fn where_a_loop_of_steps_is_is_reported() {
             seen.push((step, free));
         }
     }
-    assert!(seen.contains(&(2, 18)), "bar 2's third step is 18 from the top");
+    assert!(
+        seen.contains(&(2, 18)),
+        "bar 2's third step is 18 from the top"
+    );
     assert!(seen.iter().all(|(step, free)| free % 16 == *step as u64));
 }
 
@@ -462,11 +492,20 @@ fn cost_of_a_drum() {
     let none = |_: &Controls| {};
     let tambourine_on = |controls: &Controls| tambourine(controls, 1.0, 0.0);
     let shaken = |controls: &Controls| tambourine(controls, 1.0, 0.15);
-    let cases: Vec<(&str, Vec<(usize, usize, Note)>, &dyn Fn(&Controls))> = vec![
+    type Case<'a> = (&'a str, Vec<(usize, usize, Note)>, &'a dyn Fn(&Controls));
+    let cases: Vec<Case> = vec![
         ("tom, one tune (as always)", every_step(TOM, &[0]), &none),
-        ("tom, two tunes (two voices)", every_step(TOM, &[0, 7]), &none),
+        (
+            "tom, two tunes (two voices)",
+            every_step(TOM, &[0, 7]),
+            &none,
+        ),
         ("percussion, plain", every_step(PERC, &[0]), &none),
-        ("percussion, tuned by turns", every_step(PERC, &[0, 5]), &none),
+        (
+            "percussion, tuned by turns",
+            every_step(PERC, &[0, 5]),
+            &none,
+        ),
         ("tambourine, struck", every_step(PERC, &[0]), &tambourine_on),
         ("tambourine, shaken", every_step(PERC, &[0]), &shaken),
         ("cymbal, one tune", every_step(CYMBAL, &[0]), &none),

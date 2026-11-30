@@ -53,8 +53,8 @@ use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
 use crate::handover::{HANDOVERS, NOT_ON_A_BAR, Stage, bits};
 use crate::params::{
-    CYMBAL_B, GlobalParam, Kind, MAX_TRACK_PARAMS, MOTION_COUNT, RIGHT, ROLL_RATE_STEPS, SIDES, STRIPS,
-    SynthParam, TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param,
+    CYMBAL_B, GlobalParam, Kind, MAX_TRACK_PARAMS, MOTION_COUNT, RIGHT, ROLL_RATE_STEPS, SIDES,
+    STRIPS, SynthParam, TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param,
     track_index,
 };
 use crate::reverb::Reverb;
@@ -430,9 +430,7 @@ impl Channel {
             }
             Kind::Clap => Sound::Clap(Pair::new(Clap::new, sample_rate, info.seed)),
             Kind::Hat | Kind::OpenHat => Sound::Hat(Pair::new(Hat::new, sample_rate, info.seed)),
-            Kind::Cymbal => {
-                Sound::Cymbal(Box::new(Pair::new(Cymbal::new, sample_rate, info.seed)))
-            }
+            Kind::Cymbal => Sound::Cymbal(Box::new(Pair::new(Cymbal::new, sample_rate, info.seed))),
             Kind::Synth => Sound::Synth(Box::new(Synth::new(
                 sample_rate,
                 &params,

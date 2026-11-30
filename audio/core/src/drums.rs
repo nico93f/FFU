@@ -452,7 +452,8 @@ impl Snare {
     fn jingles(&mut self, noise: f32) -> f32 {
         if self.shaking > 0.0 {
             if self.clashes.unipolar() < Self::CLASHES * self.shaking {
-                let hard = Self::SOFTEST_CLASH + (1.0 - Self::SOFTEST_CLASH) * self.clashes.unipolar();
+                let hard =
+                    Self::SOFTEST_CLASH + (1.0 - Self::SOFTEST_CLASH) * self.clashes.unipolar();
                 self.clatter = self.clatter.max(self.shaking * hard);
             }
             self.shaking *= self.shake_decay;

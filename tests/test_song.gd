@@ -199,8 +199,10 @@ func test_a_song_has_the_tracks_the_engine_describes() -> void:
 	eq(
 		ids,
 		first + others,
-		"nine drums (a second cymbal since iteration 16's package D), then the bass, the keys and"
-		+ " the lead; and three more sets"
+		(
+			"nine drums (a second cymbal since iteration 16's package D), then the bass, the keys and"
+			+ " the lead; and three more sets"
+		)
 	)
 	eq(song.drum_tracks(), [0, 1, 2, 3, 4, 5, 6, 7, 8] as Array[int], "the drums come first")
 	eq(song.drum_tracks(1), [12, 13, 14, 15, 16, 17, 18, 19, 20] as Array[int], "in each set")
