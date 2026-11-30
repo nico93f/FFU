@@ -23,6 +23,8 @@ Package I made **one list of songs** (`SongList`: the shipped songs, the song fa
 
 **Iteration 15, package D2** made **the tracks a song uses one list** (`SongTracks`): every song's first set (eight drums, bass, keys, lead), the synth tracks a song player's synthesizers play, empty or not (`SongPlayer.synthesizers`: the studio sets its four, SYNTH 4 on `keys_3`, from `StudioSynths.lineup`), and any other track with a note in any section. `SongPlayer.tracks_used()` and `synths_used()` give it with the player's synthesizers; the studio laptop's chords page (`_fit_empty_tracks`), ARRANGE's words (`ArrangeLoops.shared_words`, `SectionLoops.summary`), FROM A LOOP (`SongShapes.parts`: a track of another set in its twin's group, `keys_3` with the keys) and the guided recipes' put-back take it from there, so a synthesizer more is known everywhere by its track. `track_voices(index)` is one track's voices (`voices(&"keys")` is the loudest of the keys and its twins: `keys_3` too). See "As built by package D2" in `docs/specs/19-real-instruments-easy-inputs.md`.
 
+**Iteration 18, package C** (`docs/specs/22-levels-you-build.md`) renamed `SongPlayer.synthesizers` **`placed`**: the tracks of every instrument placed with the player, the studio's synthesizers' and its drum machines' (a second drum machine's nine of the third set, empty or not), set by `StudioGear`; `synths_used()` is still the synth tracks alone.
+
 **Iteration 16, package A** (`docs/specs/20-sounds-that-move.md`: the synth's filter type, slope and drive; `filter_curve`, `drive_curve`, `Patch.ADDED_LATER`): `patches/CLAUDE.md`.
 
 **Iteration 16, package B** (the synth's modulation, 38 knobs; `SongPlayer.motion(track)`): `patches/CLAUDE.md`.

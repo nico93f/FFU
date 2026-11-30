@@ -217,12 +217,14 @@ var recording: bool = false:
 ## Not saved; kept by a song loaded (tracks are the engine's, the same in
 ## every song).
 var armed: Dictionary[int, bool] = {}
-## The synth tracks its synthesizers play, by index, whether they have notes
-## or not (iteration 15, package D2): the studio's four (`StudioSynths`),
-## which sets them; none for the party's. With the first set and every track
-## with notes, what its song uses (`tracks_used`, `synths_used`): what the
-## studio's laptop, FROM A LOOP and the guided recipes work on.
-var synthesizers: Array[int] = []
+## The tracks the instruments placed with it play, by index, whether they
+## have notes or not: the studio's synthesizers' (iteration 15, package D2)
+## and, since iteration 18's package C, its drum machines' too (a second's
+## set), which the studio sets (`StudioGear`); none for the party's. With the
+## first set and every track with notes, what its song uses (`tracks_used`,
+## `synths_used`): what the studio's laptop, ARRANGE's rows, FROM A LOOP and
+## the guided recipes work on. (`synthesizers` until then.)
+var placed: Array[int] = []
 
 ## The song as it is being heard right now: its step, 0 to `song.length - 1`.
 ## A track shorter than the song is at this step modulo its own length
@@ -637,15 +639,15 @@ func track_voices(index: int) -> int:
 
 
 ## Every track its song uses, in the engine's order: the first set's, its
-## synthesizers' (`synthesizers`) and any other with notes (`SongTracks`).
+## instruments' (`placed`) and any other with notes (`SongTracks`).
 func tracks_used() -> Array[int]:
-	return SongTracks.used(song, synthesizers)
+	return SongTracks.used(song, placed)
 
 
 ## The synth tracks of those: the bass, keys and lead, its synthesizers'
 ## and any other synth track with notes.
 func synths_used() -> Array[int]:
-	return SongTracks.synths(song, synthesizers)
+	return SongTracks.synths(song, placed)
 
 
 # --- the stage: two sides, and every instrument's strip (package J) ---

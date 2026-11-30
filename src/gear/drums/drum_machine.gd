@@ -57,6 +57,8 @@ const KEY_PARTS: Dictionary[StringName, String] = {
 }
 ## How hard new hits are, from softest to hardest: what C and V step through.
 const STAMPS: Array[int] = [BeatWriter.GHOST, BeatWriter.PLAIN, BeatWriter.ACCENT]
+## How tall its name is printed on its table (`title`), in metres.
+const TITLE_HIGH: float = 0.03
 
 ## The chosen voice, counted from the kick: the one the voice knobs turn.
 var voice: int = 0
@@ -79,6 +81,14 @@ var screen: DrumScreen
 
 ## The set of drum tracks it plays (`Track.set_index`).
 var drum_set: int = 0
+## What it is called when there are more than one where it stands (the
+## studio's DRUM MACHINE 2, iteration 18's package C): printed on its table
+## in front of the deck, and said wherever it is named (`GearPlug.title`,
+## its prompt, its jack). Empty: the drum machine.
+var title: String = "":
+	set(to):
+		title = to
+		_print_title()
 ## Played live only, on the stage: REC does nothing.
 var live_only: bool = false
 ## How hard a new hit is unless Shift or Ctrl says otherwise.
@@ -163,6 +173,8 @@ func _process(_delta: float) -> void:
 
 
 func prompt() -> String:
+	if not title.is_empty():
+		return "E  play %s" % title
 	if drum_set > 0:
 		return "E  play drum machine %d" % (drum_set + 1)
 	return "E  play the drum machine"
@@ -621,6 +633,24 @@ func _face() -> GearFace:
 	var loop: PackedStringArray = ["play", "record", "clear", "bar:", BarPager.LENGTH_ID, "follow"]
 	# The near row: the loop, how hard, the roll and the fill.
 	return made.section("PLAYING", loop + PackedStringArray(["ghost", "accent", "roll", "fill"]))
+
+
+## Its name printed on the table's near strip, in front of the deck (beside
+## the body, not of it: the face is framed as it always was).
+func _print_title() -> void:
+	var old: Node = get_node_or_null(^"Title")
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	if title.is_empty():
+		return
+	var ink: Color = music.song.tracks[tracks()[0]].color.lerp(Color.WHITE, 0.25)
+	var words: Label3D = GearLook.print_on(title, TITLE_HIGH, ink)
+	words.name = "Title"
+	words.position += Vector3(
+		0.0, DrumBody.TABLE_TOP, (DrumBody.NEAR + DrumBody.TABLE.z / 2.0) / 2.0
+	)
+	add_child(words)
 
 
 ## The knobs of the whole machine: the kit, tempo and swing, how fast a roll

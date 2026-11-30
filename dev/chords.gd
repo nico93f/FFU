@@ -32,7 +32,9 @@ extends Node
 ##   sofa's side), `door` (the door's wall from the middle of the room: the
 ##   fader by the door, iteration 15's package S); and the cables' (package
 ##   E: `src/studio/CLAUDE.md`), and the Mouth Choir's (`choir`, from in
-##   front of it; `choir_door`, from the door: iteration 16, package G).
+##   front of it; `choir_door`, from the door: iteration 16, package G), and
+##   the big studio's of the tests (`big_door`, `big_left`, `big_dark`,
+##   `big_right`, `big_drums`: iteration 18, package C).
 ##   `chords-view=FRAME:NAME` cuts to one at that
 ##   frame (the hints left up), `chords-view=FRAME:player` back.
 ## - `chords-place=X,Z,DEGREES`: the player stands there in the studio at
@@ -63,7 +65,8 @@ extends Node
 ##   for `tools/render.sh --song PATH`.
 ## - `chords-go=FRAME:NAME,FRAME:NAME...`: at each frame the player walks up
 ##   to the studio's gear of that name (a variable of `Studio`: `laptop`,
-##   `pot`, `lug`, `chord_bar`, `crank`, `synth_1` to `synth_4`, `drums`, `master`)
+##   `pot`, `lug`, `chord_bar`, `crank`, `synth_1` to `synth_4`, `drums`, `master`;
+##   past those `synth_5`, and the second of a kind `drums_2`, `lug_2`...)
 ##   and focuses on
 ##   it, leaving whatever they were at, as `E` in front of it would; the walk
 ##   itself is skipped (package H's sessions, `auditions/2026-11-27-studio-loops/`).
@@ -113,6 +116,16 @@ const VIEWS: Dictionary[String, Array] = {
 	# glass's side, its heads singing to the room), and from the door.
 	"choir": [Vector3(2.35, 1.5, 18.05), Vector3(2.75, 1.05, 19.85)],
 	"choir_door": [Vector3(0.3, 1.75, 14.3), Vector3(2.75, 0.95, 19.8)],
+	# Iteration 18, package C: the big studio of the tests
+	# (`tests/data/studios/big.json`): from just inside the door, wide; the
+	# three synthesizers along its left wall, SYNTH 7 dark; SYNTH 7 close; its
+	# right wall (DRUM MACHINE 2, LUG 2, LAPTOP 2); both drum machines. A third
+	# number is the view's lens (degrees).
+	"big_door": [Vector3(0.0, 3.05, 13.7), Vector3(0.0, 0.2, 19.2), 74.0],
+	"big_left": [Vector3(-1.5, 2.05, 18.0), Vector3(-5.2, 0.8, 18.0), 62.0],
+	"big_dark": [Vector3(-3.85, 1.7, 19.8), Vector3(-5.2, 0.95, 19.8)],
+	"big_right": [Vector3(1.0, 2.3, 18.2), Vector3(5.0, 0.6, 18.4), 62.0],
+	"big_drums": [Vector3(0.9, 2.5, 19.9), Vector3(4.2, 0.8, 16.6)],
 }
 
 var _main: Node3D
@@ -269,6 +282,8 @@ func _ready() -> void:
 			_studio.roof.visible = false
 		var camera: Camera3D = Camera3D.new()
 		camera.fov = 52.0 if view != "plan" else 46.0
+		if VIEWS[view].size() > 2:
+			camera.fov = VIEWS[view][2]
 		add_child(camera)
 		camera.look_at_from_position(
 			VIEWS[view][0], VIEWS[view][1], Vector3.FORWARD if view == "plan" else Vector3.UP
@@ -290,8 +305,8 @@ func _cut_to(name: String) -> void:
 		return
 	if _cut == null:
 		_cut = Camera3D.new()
-		_cut.fov = 52.0
 		add_child(_cut)
+	_cut.fov = VIEWS[name][2] if VIEWS[name].size() > 2 else 52.0
 	_cut.look_at_from_position(VIEWS[name][0], VIEWS[name][1], Vector3.UP)
 	_cut.make_current()
 	_studio.camera = _cut

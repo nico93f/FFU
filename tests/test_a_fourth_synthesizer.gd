@@ -55,10 +55,11 @@ func test_synth_4_stands_in_the_studio_on_a_track_of_its_own() -> void:
 	check(_studio.contains(synth.global_position + Vector3.UP), "in the studio")
 	check(synth.global_position.x > _studio.synth_3.global_position.x, "right of SYNTH 3")
 	check(synth.prompt().contains("SYNTH 4"), "its prompt names it")
+	check(_keys_3 in _music.placed, "the studio's song player knows the track it plays")
 	eq(
-		_music.synthesizers,
+		_music.synths_used(),
 		[_bass, _keys, _lead, _keys_3] as Array[int],
-		"the studio's song player knows the tracks its synthesizers play"
+		"the synth tracks the studio's song uses"
 	)
 	eq(synth.slot.color(), song.tracks[_keys_3].color, "lit in its track's colour")
 	check(_main.god.says(&"studio.synth_4").contains("keys 3"), "its line in the god mode panel")
@@ -338,7 +339,7 @@ func test_a_fifth_synthesizer_is_a_piece_in_the_studio_s_file() -> void:
 	eq(fifth.gear_name, "studio_synth_5", "the tools' name")
 	eq(fifth.track, bass_3, "on its track")
 	check(fifth in _main.gear, "it can be walked up to")
-	check(bass_3 in _music.synthesizers, "the song player knows it")
+	check(bass_3 in _music.placed, "the song player knows it")
 	check(_main.god.says(&"studio.synth_5").contains("bass 3"), "a line in the god mode panel")
 	check(GuideStep.gear_names().has("synth_5"), "a step can send the player to it")
 	eq(_main.guides.gear_called("synth_5"), fifth, "found by that name")

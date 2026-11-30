@@ -46,9 +46,11 @@ const OUTS: Dictionary[String, Array] = {
 	"pot": [Vector3(-0.735, 0.885, -0.32), "BOP POT"],
 	"mouth_choir": [ChoirBody.INTO_AT, "MOUTH CHOIR"],
 }
-## The order the cables are made in, by the machine's tools' name.
+## The order the cables are made in, by the machine's kind (its piece's
+## `what`); each kind's in the file's order.
 const ORDER: PackedStringArray = ["lug", "chord_bar", "crank", "pot", "mouth_choir"]
-## What the god mode panel calls each machine's cable, by the same.
+## What the god mode panel calls each machine's cable, by the same (the
+## second of a kind: "the Lug 2's").
 const CALLED: Dictionary[String, String] = {
 	"lug": "the Lug's",
 	"chord_bar": "the Chord Bar's",
@@ -147,39 +149,46 @@ func _ready() -> void:
 	# shelves, made after the studio, on the first physics frame.
 	room.gather([studio] as Array[Node])
 	_floor = _floor_now()
+	# A jack on every synthesizer and drum machine that plays (not on one
+	# standing dark).
 	for synth: SynthKeyboard in studio.synths:
 		var tint: Color = synth.music.song.tracks[synth.track].color
 		_jack(synth, CableJack.Kind.SYNTH, synth.called(), SYNTH_JACK, tint, SYNTH_SIGN_ASIDE)
 	for drums: Variant in studio.all(&"drum_machine"):
 		var machine: DrumMachine = drums as DrumMachine
 		var kick: Color = machine.music.song.tracks[machine.wipes()[0]].color
-		_jack(machine, CableJack.Kind.DRUMS, "DRUM MACHINE", DRUMS_JACK, kick, 0.0)
-	var easy: Array = studio.all(&"easy_machine")
-	easy.sort_custom(
-		func(a: Instrument, b: Instrument) -> bool:
-			return ORDER.find(a.gear_name) < ORDER.find(b.gear_name)
-	)
-	for found: Variant in easy:
-		var machine: Instrument = found as Instrument
-		var key: String = machine.gear_name
-		var kind: CableJack.Kind = (
-			CableJack.Kind.DRUMS if machine is BopPot else CableJack.Kind.SYNTH
-		)
-		var made: GearCable = GearCable.new(machine, machine.get("plug"), OUTS[key][1], kind)
-		made.out.position = OUTS[key][0]
-		machine.add_child(made.out)
-		made.room = room
-		made.way_along = way_along
-		var into: Instrument = studio.plugged_at_start(machine)
-		made.usual = jack_on(into) if into != null else null
-		made.process_physics_priority = 10
-		add_child(made)
-		if made.usual != null:
-			made.lay(made.usual, pool)
-		else:
-			made.lay_loose(_loose_at(made), pool)
-		cables.append(made)
+		var called: String = machine.title if not machine.title.is_empty() else "DRUM MACHINE"
+		_jack(machine, CableJack.Kind.DRUMS, called, DRUMS_JACK, kick, 0.0)
+	# The machines' cables in `ORDER`, each kind in the file's order (since
+	# iteration 18's package C any number of each: LUG 2's cable is called so).
+	for key: String in ORDER:
+		for found: Variant in studio.all(&"easy_machine", key):
+			_cable(found as Instrument, key)
 	set_process(true)
+
+
+## The cable out of an easy machine (`key`: which kind it is), laid into the
+## jack its piece names, or lying by it.
+func _cable(machine: Instrument, key: String) -> void:
+	var kind: CableJack.Kind = CableJack.Kind.DRUMS if machine is BopPot else CableJack.Kind.SYNTH
+	var called: String = OUTS[key][1]
+	var placed: StudioFacts.Placed = studio.gear.facts_of(machine)
+	if placed != null and placed.of > 1:
+		called = "%s %d" % [called, placed.nth]
+	var made: GearCable = GearCable.new(machine, machine.get("plug"), called, kind)
+	made.out.position = OUTS[key][0]
+	machine.add_child(made.out)
+	made.room = room
+	made.way_along = way_along
+	var into: Instrument = studio.plugged_at_start(machine)
+	made.usual = jack_on(into) if into != null else null
+	made.process_physics_priority = 10
+	add_child(made)
+	if made.usual != null:
+		made.lay(made.usual, pool)
+	else:
+		made.lay_loose(_loose_at(made), pool)
+	cables.append(made)
 
 
 ## The way along the floor between two points of it (the world's), round
@@ -343,14 +352,17 @@ func god_entries(book: GodBook) -> void:
 func back_says() -> String:
 	var said: PackedStringArray = PackedStringArray()
 	for cable: GearCable in cables:
-		var whose: String = CALLED.get(cable.machine.gear_name, "its")
+		var whose: String = "its"
+		var placed: StudioFacts.Placed = studio.gear.facts_of(cable.machine)
+		if placed != null:
+			whose = CALLED.get(placed.what, "its")
+			if placed.of > 1:
+				whose = "%s %d's" % [whose.trim_suffix("'s"), placed.nth]
 		var into: String = "nothing (it starts unplugged)"
 		if cable.usual != null:
-			into = (
-				"the drum machine"
-				if cable.usual.kind == CableJack.Kind.DRUMS
-				else cable.usual.called
-			)
+			into = cable.usual.called
+			if into == "DRUM MACHINE":
+				into = "the drum machine"
 		said.append("%s into %s" % [whose, into])
 	if said.is_empty():
 		return "There are no cables in this studio."

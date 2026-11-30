@@ -116,12 +116,14 @@ func track() -> int:
 
 
 ## What it is plugged into, as the instrument is called: SYNTH 1, DRUM
-## MACHINE, or the track's title with nothing plugged in.
+## MACHINE (DRUM MACHINE 2 where there are two), or the track's title with
+## nothing plugged in.
 func title() -> String:
 	if instrument is SynthKeyboard:
 		return (instrument as SynthKeyboard).called()
 	if instrument is DrumMachine:
-		return "DRUM MACHINE"
+		var drums: DrumMachine = instrument as DrumMachine
+		return drums.title if not drums.title.is_empty() else "DRUM MACHINE"
 	var at: int = track()
 	return music.song.tracks[at].title if at >= 0 else ""
 

@@ -100,7 +100,8 @@ func _process(_delta: float) -> void:
 		return
 	var started: int = Time.get_ticks_usec()
 	var here: String = at_gear.call() if at_gear.is_valid() else ""
-	var place: SidekickBox.Place = PLACES.get(here, SidekickBox.Place.BOTTOM)
+	# The second of a kind (`lug_2`) as the first.
+	var place: SidekickBox.Place = PLACES.get(GuideStep.first_of(here), SidekickBox.Place.BOTTOM)
 	box.place = AT_SYNTH if StudioSynths.index_of(here) >= 0 else place
 	box.right_edge = right_taken.call() if right_taken.is_valid() else INF
 	if hidden and box.is_open():

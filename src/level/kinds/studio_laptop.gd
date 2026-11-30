@@ -21,8 +21,11 @@ func _stands() -> Vector3:
 	return Vector3(0.0, 0.0, 0.85)
 
 
-func _title(_as: StudioFacts.Placed) -> String:
-	return "LAPTOP"
+## LAPTOP, or LAPTOP 2 when there are more (package C: any number; while
+## the song is stopped the one last used shows its chosen block to the
+## instruments).
+func _title(placed: StudioFacts.Placed) -> String:
+	return placed.title if placed != null and not placed.title.is_empty() else "LAPTOP"
 
 
 func _tint(_as: StudioFacts.Placed) -> Color:

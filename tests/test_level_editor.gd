@@ -160,7 +160,11 @@ func test_silly_studio_arrangements_do_not_hang_the_helpers() -> void:
 	var club: LevelScene = _drawing(Level.open(CLUB))
 	var studio: StudioPiece = club.get_node("studio")
 	for room: String in [
-		"no_such_studio", "", "res://tests/data/studios/rearranged.json", "studio"
+		"no_such_studio",
+		"",
+		"res://tests/data/studios/rearranged.json",
+		"res://tests/data/studios/big.json",
+		"studio"
 	]:
 		studio.room = room
 		var started: int = Time.get_ticks_msec()

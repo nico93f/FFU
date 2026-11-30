@@ -8,7 +8,12 @@ extends StudioGearPiece
 ## six the studio's engine plays). It is SYNTH N on its body, N its place
 ## among the synthesizers in the file. Its player stands at its +Z, looking
 ## along -Z at it; its jack is at its left end, by the keys, and its piano
-## roll rises behind it, so leave it air there.
+## roll rises behind it, so leave it air there. Its `label` (package C) is
+## the words on its body and its screen in place of SYNTH N; recipes and the
+## tools still know it as the Nth (`synth_N`, `studio_synth_N`).
+##
+## A seventh on `auto` has no track left: it stands dark (package C: unlit,
+## NO TRACK LEFT on its screen, no press, no cable), and the editor says why.
 
 const KIND: StringName = &"synth"
 ## Each synth track's colour as the engine draws it, for the editor (which
@@ -33,6 +38,8 @@ const COLOURS: Dictionary[String, Color] = {
 	"lead_3",
 )
 var track: String = "auto"
+## The words on its body and its screen (empty: SYNTH N).
+@export var label: String = ""
 
 
 func _body() -> Rect2:
@@ -50,10 +57,10 @@ func _stands() -> Vector3:
 func _title(placed: StudioFacts.Placed) -> String:
 	if placed == null:
 		return "SYNTH"
-	var words: String = "SYNTH %d" % placed.number
+	var words: String = super(placed)
 	if placed.built:
 		words += ", %s" % placed.track.replace("_", " ")
-	return words
+	return _dark_or(placed, words)
 
 
 func _tint(placed: StudioFacts.Placed) -> Color:

@@ -50,13 +50,6 @@ extends Node3D
 
 ## The song its player opens: the empty song, the workbench clear.
 const SONG: String = "res://songs/empty.json"
-## What the tools call its instruments.
-const DRUMS_NAME: String = "studio_drums"
-const MASTER_NAME: String = "master"
-const CHORD_BAR_NAME: String = "chord_bar"
-const LUG_NAME: String = "lug"
-const CRANK_NAME: String = "crank"
-const POT_NAME: String = "pot"
 
 ## Where the hall's inner wall is in the studio's own space (z: the door's
 ## own origin, iteration 18's package B; z 13 before, the playground's), and
@@ -111,9 +104,11 @@ var layout: StudioFacts
 ## Its instruments, made from its pieces (`StudioGear`): the first of each
 ## kind by name (null when the studio has none), for the guided recipes,
 ## which name the gear by its variable here, the tests and the dev scenes;
-## every one of a kind with `all(kind)`. The synthesizers, SYNTH 1 on, in the
-## file's order (past `synth_4`, `get("synth_5")`: `_get`); and their god
-## mode lines.
+## every one of a kind with `all(kind)`, and the second and on by the
+## recipes' name as if a variable here (`get("drums_2")`, `get("lug_2")`,
+## `get("laptop_2")`: `_get`, iteration 18's package C). The synthesizers
+## that play, in the file's order (`synth_1` to `synth_4` are SYNTH 1 to 4,
+## past those `get("synth_5")`); and their god mode lines.
 var gear: StudioGear
 var synths: Array[SynthKeyboard] = []
 var synth_1: SynthKeyboard
@@ -121,6 +116,8 @@ var synth_2: SynthKeyboard
 var synth_3: SynthKeyboard
 var synth_4: SynthKeyboard
 var lineup: StudioSynths
+## Its lines in the god mode panel.
+var god: StudioGod
 var drums: DrumMachine
 var pot: BopPot
 ## The laptop where the song's chords are made (iteration 6, package D).
@@ -250,11 +247,12 @@ func _ready() -> void:
 	gear = StudioGear.new(self)
 	gear.make(layout)
 	synths.assign(gear.all(StudioFacts.SYNTH))
-	synth_1 = synths[0] if synths.size() > 0 else null
-	synth_2 = synths[1] if synths.size() > 1 else null
-	synth_3 = synths[2] if synths.size() > 2 else null
-	synth_4 = synths[3] if synths.size() > 3 else null
+	synth_1 = gear.named("synth_1") as SynthKeyboard
+	synth_2 = gear.named("synth_2") as SynthKeyboard
+	synth_3 = gear.named("synth_3") as SynthKeyboard
+	synth_4 = gear.named("synth_4") as SynthKeyboard
 	lineup = StudioSynths.new(self, synths)
+	god = StudioGod.new(self)
 	drums = gear.first(StudioFacts.DRUMS) as DrumMachine
 	pot = gear.first(StudioFacts.EASY, "pot") as BopPot
 	laptop = gear.first(StudioFacts.LAPTOP) as StudioLaptop
@@ -265,8 +263,11 @@ func _ready() -> void:
 	master = gear.first(StudioFacts.MASTER) as MasterBox
 	fader = gear.first(StudioFacts.FADER) as PartyFader
 	_plug_in()
+	# The screens woken and put to rest with the room's instruments (not the
+	# ones standing dark: those are never drawn).
 	for screen: Node in find_children("*", "SubViewport", true, false):
-		_screens.append(screen as SubViewport)
+		if not gear.dark.any(func(dark: Instrument) -> bool: return dark.is_ancestor_of(screen)):
+			_screens.append(screen as SubViewport)
 	_put_out_lamps_over_the_roof()
 	var real: Array[Instrument] = []
 	real.append_array(synths)
@@ -285,20 +286,21 @@ func _ready() -> void:
 ## Every easy machine plugged into the real instrument its piece names
 ## (iteration 15, package B; since iteration 18's package B the file says
 ## which), by a real cable that can be carried to any of them (package E:
-## `StudioCables`). The laptop names the song's chords as the Chord Bar
-## writes them.
+## `StudioCables`). The laptops name the song's chords as a Chord Bar writes
+## them.
 func _plug_in() -> void:
 	cables = StudioCables.new(self)
 	add_child(cables)
-	if chord_bar != null:
-		chord_bar.wrote.connect(_name_chords)
+	for bar: Variant in all(StudioFacts.EASY, "chord_bar"):
+		(bar as ChordBar).wrote.connect(_name_chords.bind(bar))
 
 
-## The Chord Bar wrote its synthesizer: the laptop names the song's chords in
-## its colour (if there is a laptop, and a dev scene has not taken it out).
-func _name_chords() -> void:
-	if is_instance_valid(laptop):
-		laptop.chord_colour = chord_bar.style.colour
+## A Chord Bar wrote its synthesizer: every laptop names the song's chords in
+## its colour (if a dev scene has not taken it out).
+func _name_chords(bar: ChordBar) -> void:
+	for each: Variant in all(StudioFacts.LAPTOP):
+		if is_instance_valid(each):
+			(each as StudioLaptop).chord_colour = bar.style.colour
 
 
 ## The lamp an instrument hangs over itself (`GearLook.lamp`) is five metres
@@ -318,94 +320,29 @@ func _put_out_lamps_over_the_roof() -> void:
 
 ## In the god mode panel (`GodBook`), on its MUSIC page, folded: the studio's
 ## real instruments (iteration 15, package A: `StudioSynths.god_entries`),
-## and the easy machines plugged into them (package B).
+## the easy machines plugged into them (package B), and every instrument of
+## the studio's file by name (iteration 18's package C): `StudioGod`.
 func god_entries(book: GodBook) -> void:
-	lineup.god_entries(book)
-	# Iteration 15, package B: the easy machines are inputs plugged into
-	# those, writing over what is there.
-	book.section(
-		"The easy machines",
-		true,
-		"What each writes into, and whether that still plays what it wrote, on which chords."
-	)
-	var easy: Array = [lug, chord_bar, crank, pot, mouth_choir]
-	var called: Array[String] = [
-		"The Lug", "The Chord Bar", "The Crank", "The Bop Pot", "The Mouth Choir"
-	]
-	for index: int in easy.size():
-		if easy[index] == null:
-			continue
-		var machine: Instrument = easy[index]
-		var id: StringName = StringName("studio.into.%s" % machine.gear_name)
-		book.info(id, called[index], _plug_says.bind(machine))
-	(
-		book
-		. button(&"studio.write_again", "Write again on these chords", _write_again)
-		. called("WRITE")
-		. said(
-			(
-				"The Lug's groove, the Chord Bar's rhythm and what the Mouth Choir sang written"
-				+ " over their synthesizers again."
-			)
-		)
-	)
-	# Package F: TAKE BACK on each.
-	(
-		book
-		. button(&"studio.take_back", "Take back each one's last press", _take_back_all)
-		. called("TAKE BACK")
-		. said("What each easy machine's last press wrote over, put back, as its TAKE BACK does.")
-	)
-	# Package E: their cables.
-	cables.god_entries(book)
-	# Iteration 16, package G: the Mouth Choir's own section.
-	if mouth_choir != null:
-		ChoirGod.entries(book, mouth_choir)
+	god.entries(book)
 
 
-## Where an easy machine writes, and how what it wrote stands, for the god
-## mode panel.
-func _plug_says(machine: Instrument) -> String:
-	var plug: GearPlug = machine.get("plug")
-	var words: PackedStringArray = ["nothing written", "as written", "over old chords", "changed"]
-	if plug.loose:
-		return "into nothing: its cable is out"
-	var back: int = plug.history.depth(music.song)
-	var more: String = ", %d to take back" % back if back > 0 else ""
-	if machine == pot:
-		var how: String = "a beat changed there" if pot.writer.is_own() else "its grooves"
-		return "into the drum machine, %s%s" % [how, more]
-	return "into %s, %s%s" % [plug.title(), words[plug.state()], more]
-
-
-## What the god mode panel's TAKE BACK does: each easy machine's own.
-func _take_back_all() -> void:
-	for machine: Variant in [lug, chord_bar, crank, pot, mouth_choir]:
-		if machine != null:
-			machine.call(&"take_back")
-
-
-## What the god mode panel's WRITE does: every easy machine that writes over
-## the chords writes again over the chords as they are now, as pressing its
-## groove or its rhythm again would (the Mouth Choir only if it sang there).
-func _write_again() -> void:
-	if lug != null and lug.chosen >= 0:
-		lug.choose_groove(lug.chosen)
-	if chord_bar != null:
-		chord_bar.set_rhythm(chord_bar.style.rhythm)
-	if mouth_choir != null and mouth_choir.plug.state() != GearPlug.NOTHING:
-		mouth_choir.sing(mouth_choir.style.rhythm)
-
-
-## Every instrument in here: the synthesizers, the drum machine, the easy
-## machines, the laptop, the master and the fader by the door, those the
-## studio has. (A `Variant` each: a dev scene may have taken one out.)
+## Every instrument in here that plays: the synthesizers, the drum machines,
+## the easy machines, the laptops, the masters and the fader by the door,
+## those the studio has, in that order (each kind in the file's order; not
+## the ones standing dark, `gear.dark`). (A `Variant` each: a dev scene may
+## have taken one out.)
 func instruments() -> Array:
 	var found: Array = []
 	found.append_array(synths)
-	for each: Variant in [drums, pot, laptop, lug, chord_bar, crank, mouth_choir, master, fader]:
+	for kind: StringName in [StudioFacts.DRUMS, StudioFacts.EASY]:
+		found.append_array(all(kind))
+	for each: Variant in [laptop, master, fader]:
 		if each != null:
 			found.append(each)
+	for kind: StringName in [StudioFacts.LAPTOP, StudioFacts.MASTER]:
+		for each: Variant in all(kind):
+			if not each in found:
+				found.append(each)
 	return found
 
 
@@ -421,11 +358,13 @@ func plugged_at_start(machine: Instrument) -> Instrument:
 	return gear.plugged_at_start(machine)
 
 
-## A synthesizer past `synth_4` by the name the guided recipes and the dev
-## scenes give it (`get("synth_5")`), as if it were a variable here.
+## An instrument by the name the guided recipes and the dev scenes give it,
+## as if it were a variable here: a synthesizer past `synth_4`
+## (`get("synth_5")`), the second of a kind and on (`get("drums_2")`,
+## `get("lug_2")`, `get("laptop_2")`, `get("master_2")`; iteration 18's
+## package C). Null for one the studio has not, or that stands dark.
 func _get(property: StringName) -> Variant:
-	var at: int = StudioSynths.index_of(property)
-	return synths[at] if at >= 0 and at < synths.size() else null
+	return gear.named(property) if gear != null else null
 
 
 func _exit_tree() -> void:

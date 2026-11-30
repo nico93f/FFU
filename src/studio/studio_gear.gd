@@ -3,16 +3,27 @@ extends RefCounted
 ## The studio's instruments (iteration 18, package B), made at the places of
 ## their pieces in the studio's file, in the file's order, each the kind its
 ## piece is (`StudioFacts`: the synthesizers on the tracks dealt them, the
-## drum machine on its set, the easy machines, the laptop, the master from
-## its seat, the fader by the door); and found again by kind, first or all,
-## and what each easy machine is plugged into at the start.
+## drum machines on their sets, the easy machines, the laptops, the masters
+## from their seats, the fader by the door); and found again by kind, first
+## or all, by the name the recipes give it, and what each easy machine is
+## plugged into at the start.
+##
+## Since package C any number of each: every one is called what its piece's
+## facts say (`StudioFacts._name_them`: SYNTH 5, DRUM MACHINE 2, LUG 2 on it;
+## `drums_2`, `lug_2` to the recipes, `named`; `studio_drums_2`, `lug_2` to
+## the tools, `gear_name`). One with no track left (a seventh synthesizer, a
+## third drum machine) is made and stands dark (`dark`, `DarkGear`): not an
+## instrument of the studio's (`made`), nobody's to play.
 ##
 ## They are the studio's children, at their places in its own space, as they
 ## were when the studio held them in constants.
 
 var studio: Studio
-## Every instrument made, in the file's order, and its piece's facts.
+## Every instrument made that plays, in the file's order, and its piece's
+## facts.
 var made: Array[Instrument] = []
+## The ones that stand dark, in the file's order.
+var dark: Array[Instrument] = []
 var _facts: Array[StudioFacts.Placed] = []
 
 
@@ -20,30 +31,47 @@ func _init(of: Studio) -> void:
 	studio = of
 
 
-## Make every instrument the facts build, and tell the studio's song player
-## which tracks its synthesizers play. In the studio's `_ready`: an
-## instrument reads the engine's description as it is made, which a song
-## player has only once it is in the tree.
+## Make every instrument the facts build, and those that stand dark, and
+## tell the studio's song player which tracks they play. In the studio's
+## `_ready`: an instrument reads the engine's description as it is made,
+## which a song player has only once it is in the tree.
 func make(layout: StudioFacts) -> void:
 	var music: SongPlayer = studio.music
-	music.synthesizers.clear()
+	music.placed.clear()
 	for placed: StudioFacts.Placed in layout.placed:
-		if not placed.built or not placed.kind in StudioFacts.INSTRUMENTS:
+		if not placed.stands_there() or not placed.kind in StudioFacts.INSTRUMENTS:
 			continue
 		var instrument: Instrument = _make(placed, music)
 		if instrument == null:
 			continue
 		instrument.transform = placed.frame
+		instrument.gear_name = placed.tools
+		if placed.dark:
+			DarkGear.darken(instrument, placed.title)
+			studio.add_child(instrument)
+			dark.append(instrument)
+			continue
+		if (
+			placed.nth > 1
+			and (placed.kind == StudioFacts.LAPTOP or placed.kind == StudioFacts.MASTER)
+		):
+			# They work the one song: the first's lines in the god mode panel
+			# are every one's (two would be one id twice).
+			instrument.remove_from_group(GodBook.GROUP)
 		studio.add_child(instrument)
 		made.append(instrument)
 		_facts.append(placed)
-		var synth: SynthKeyboard = instrument as SynthKeyboard
-		if synth != null and not synth.track in music.synthesizers:
-			music.synthesizers.append(synth.track)
-	music.synthesizers.sort()
+		# What the song player's song uses: every track an instrument placed
+		# plays, empty or not (its rows on ARRANGE before it has a note).
+		if placed.kind == StudioFacts.SYNTH or placed.kind == StudioFacts.DRUMS:
+			for track: int in instrument.wipes():
+				if not track in music.placed:
+					music.placed.append(track)
+	music.placed.sort()
 
 
-## Every instrument of a kind (and of that `what`), in the file's order.
+## Every instrument of a kind (and of that `what`) that plays, in the file's
+## order.
 func all(kind: StringName, what: String = "") -> Array[Instrument]:
 	var found: Array[Instrument] = []
 	for index: int in made.size():
@@ -61,6 +89,29 @@ func first(kind: StringName, what: String = "") -> Instrument:
 	return found[0] if not found.is_empty() else null
 
 
+## The instrument the recipes and the dev scenes call that (`synth_5`,
+## `drums_2`, `lug_2`, `laptop`), if it plays; or null.
+func named(gear: String) -> Instrument:
+	for index: int in made.size():
+		if _facts[index].gear == gear and is_instance_valid(made[index]):
+			return made[index]
+	return null
+
+
+## What a piece of the studio's facts says of an instrument made from it
+## (one that plays), or null.
+func facts_of(instrument: Instrument) -> StudioFacts.Placed:
+	var at: int = made.find(instrument)
+	return _facts[at] if at >= 0 else null
+
+
+## What an instrument is called on its body and in the game's words (SYNTH
+## 5, DRUM MACHINE 2, LUG 2; LUG when it is the only one).
+func title_of(instrument: Instrument) -> String:
+	var placed: StudioFacts.Placed = facts_of(instrument)
+	return placed.title if placed != null else ""
+
+
 ## The instrument an easy machine is plugged into at the start, or null.
 func plugged_at_start(machine: Instrument) -> Instrument:
 	var at: int = made.find(machine)
@@ -76,47 +127,47 @@ func _make(placed: StudioFacts.Placed, music: SongPlayer) -> Instrument:
 	var made_now: Instrument = null
 	match placed.kind:
 		StudioFacts.SYNTH:
-			var title: String = StudioSynths.title(placed.number - 1)
-			made_now = SynthKeyboard.new(music, StringName(placed.track), true, title)
-			made_now.gear_name = StudioSynths.tools_name(placed.number - 1)
+			# One standing dark plays nothing: it is built on the keys, and never
+			# runs, nor has a slot.
+			var track: StringName = (
+				SynthKeyboard.HOME_TRACK if placed.dark else StringName(placed.track)
+			)
+			made_now = SynthKeyboard.new(music, track, not placed.dark, placed.title)
 		StudioFacts.DRUMS:
-			made_now = DrumMachine.new(music, placed.drum_set)
-			made_now.gear_name = Studio.DRUMS_NAME
+			var drums: DrumMachine = DrumMachine.new(music, placed.drum_set, not placed.dark)
+			# Named on it only when there are two or more.
+			if placed.of > 1:
+				drums.title = placed.title
+			made_now = drums
 		StudioFacts.EASY:
 			made_now = _easy(placed.what, music)
 		StudioFacts.LAPTOP:
 			made_now = StudioLaptop.new(music)
 		StudioFacts.MASTER:
 			var master: MasterBox = MasterBox.new(music)
-			master.gear_name = Studio.MASTER_NAME
 			if placed.seated:
 				# Worked sitting on the sofa; got up from in front of the table.
 				master.stand_at = placed.frame.affine_inverse() * placed.seat
 			made_now = master
 		StudioFacts.FADER:
 			made_now = PartyFader.new()
+	if made_now != null and placed.nth > 1 and not String(made_now.name).is_empty():
+		made_now.name = "%s%d" % [made_now.name, placed.nth]
 	return made_now
 
 
 func _easy(what: String, music: SongPlayer) -> Instrument:
 	match what:
 		"lug":
-			var lug: Lug = Lug.new(music)
-			lug.gear_name = Studio.LUG_NAME
-			return lug
+			return Lug.new(music)
 		"chord_bar":
 			var bar: ChordBar = ChordBar.new(music)
 			bar.name = "ChordBar"
-			bar.gear_name = Studio.CHORD_BAR_NAME
 			return bar
 		"crank":
-			var crank: Crank = Crank.new(music)
-			crank.gear_name = Studio.CRANK_NAME
-			return crank
+			return Crank.new(music)
 		"pot":
-			var pot: BopPot = BopPot.new(music)
-			pot.gear_name = Studio.POT_NAME
-			return pot
+			return BopPot.new(music)
 		"mouth_choir":
 			return MouthChoir.new(music)
 	return null

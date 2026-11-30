@@ -57,6 +57,7 @@ func _title(placed: StudioFacts.Placed) -> String:
 	var called: String = MACHINES.get(what, MACHINES["lug"])[4]
 	if placed == null or not placed.built:
 		return called
+	called = super(placed)
 	if placed.into.is_empty():
 		return "%s, NOT PLUGGED IN" % called
 	var target: StudioFacts.Placed = facts.studio.named(placed.into)
@@ -67,6 +68,8 @@ func _title(placed: StudioFacts.Placed) -> String:
 static func _target_title(target: StudioFacts.Placed) -> String:
 	if target == null:
 		return "?"
+	if not target.title.is_empty():
+		return target.title
 	if target.kind == StudioFacts.SYNTH:
 		return "SYNTH %d" % target.number
 	return "DRUM MACHINE"

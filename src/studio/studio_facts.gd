@@ -15,11 +15,21 @@ extends RefCounted
 ## - **the tracks dealt**: a synthesizer whose `track` names one of the six
 ##   the studio's engine plays gets it, the others (`auto`) take what is left
 ##   in `SYNTH_TRACKS`' order (SYNTH N is the Nth synthesizer in the file); a
-##   drum machine the first set of drums, or the third (`drum_set`);
-## - **what is built**: up to six synthesizers, and for now (until package C)
-##   the first drum machine, the first of each easy machine, the first laptop
-##   and master; one fader and one book stand a studio; a piece past those is
-##   said so and not built;
+##   drum machine whose `drum_set` names one gets it, the others the first set
+##   of drums, then the third. Naming what another plays shares it (two
+##   instruments on one part), said as a fact;
+## - **what is built** (since package C, any number of each): every
+##   synthesizer and drum machine with a track, every easy machine, laptop
+##   and master; one fader, one book stand and one crate a studio (a second
+##   is said so and not built). A seventh synthesizer, or a third drum
+##   machine, has no track left: it is built **dark** (`dark`: it stands
+##   there, unlit, NO TRACK LEFT on its screen, and takes no press or cable);
+## - **what each is called** (`_name_them`): on its body and in the game's
+##   words (`title`: SYNTH 5, DRUM MACHINE 2, LUG 2, numbered when there is
+##   more than one of its kind), by the guided recipes and the dev scenes
+##   (`gear`: `synth_5`, `drums_2`, `lug_2`, the first of a kind as today,
+##   `drums`, `lug`), and by the tools (`tools`: `studio_synth_5`,
+##   `studio_drums_2`, `lug_2`);
 ## - **the cables at the start**: each easy machine's `into` names the piece
 ##   it is plugged into; an empty one (or one that names nothing it can go
 ##   into) the nearest free jack that takes it; none left, it starts
@@ -35,6 +45,8 @@ extends RefCounted
 ## the drum sets, by the engine's index of the set.
 const SYNTH_TRACKS: PackedStringArray = ["bass", "keys", "lead", "keys_3", "bass_3", "lead_3"]
 const DRUM_SETS: PackedInt32Array = [0, 2]
+## How a drum machine's `drum_set` names those sets.
+const DRUM_SET_NAMES: PackedStringArray = ["1", "3"]
 ## The kinds of instrument, and the easy machines (by `what`).
 const SYNTH: StringName = &"synth"
 const DRUMS: StringName = &"drum_machine"
@@ -49,9 +61,28 @@ const FURNITURE: StringName = &"furniture"
 const CRATE: StringName = &"crate"
 const BOOK_STAND: StringName = &"book_stand"
 const LIBRARY: StringName = &"library"
-## The kinds the game builds the first of only (for now: package C builds
-## more of the instruments).
-const ONE_OF_EACH: Array[StringName] = [DRUMS, EASY, LAPTOP, MASTER, FADER, BOOK_STAND, CRATE]
+## The kinds a studio has one of: a second is said so and not built.
+const ONE_OF_EACH: Array[StringName] = [FADER, BOOK_STAND, CRATE]
+## What each kind of instrument is called, on its body and in the game's
+## words, by the guided recipes and the dev scenes (`Studio`'s variables),
+## and by the tools (`Instrument.gear_name`); an easy machine's by its
+## `what`. The second of a kind is the same with `_2` (`lug_2`,
+## `studio_drums_2`); a synthesizer is always numbered.
+const CALLED: Dictionary[String, Array] = {
+	"synth": ["SYNTH", "synth", "studio_synth"],
+	"drum_machine": ["DRUM MACHINE", "drums", "studio_drums"],
+	"studio_laptop": ["LAPTOP", "laptop", "studio_laptop"],
+	"master": ["MASTER", "master", "master"],
+	"party_fader": ["FADER", "fader", "party_fader"],
+	"lug": ["LUG", "lug", "lug"],
+	"chord_bar": ["CHORD BAR", "chord_bar", "chord_bar"],
+	"crank": ["CRANK", "crank", "crank"],
+	"pot": ["BOP POT", "pot", "pot"],
+	"mouth_choir": ["MOUTH CHOIR", "mouth_choir", "mouth_choir"],
+}
+## What stands on a synthesizer's screen and is said of one with no track
+## left (and of a drum machine).
+const NO_TRACK: String = "NO TRACK LEFT"
 ## A master finds the sofa whose seat is this near, in front of it.
 const SEAT_REACH: float = 2.5
 ## Two pieces stand in each other when they overlap by more than this.
@@ -82,9 +113,20 @@ class Placed:
 	var stands: Vector3 = Vector3.INF
 	## Its kind's fields, as the file has them.
 	var fields: Dictionary = {}
-	## Whether the game builds it, and why not.
+	## Whether the game builds it as it is meant to be, and why not; whether it
+	## stands there dark instead (an instrument with no track left: `dark`
+	## pieces are not `built`).
 	var built: bool = true
 	var why: String = ""
+	var dark: bool = false
+	## What it is called (see the top): on its body, by the recipes, by the
+	## tools ("": a piece that is no instrument, or not made); and which of
+	## its kind it is, from 1, and how many of its kind there are.
+	var title: String = ""
+	var gear: String = ""
+	var tools: String = ""
+	var nth: int = 0
+	var of: int = 0
 	## A synthesizer's number (SYNTH N) and track; a drum machine's set.
 	var number: int = 0
 	var track: String = ""
@@ -98,6 +140,10 @@ class Placed:
 	## A point of its own space in the studio's.
 	func out(point: Vector3) -> Vector3:
 		return frame * point
+
+	## Whether it stands in the room in the game: built, or dark.
+	func stands_there() -> bool:
+		return built or dark
 
 
 ## How many rooms the file has, and the first one's place.
@@ -123,7 +169,7 @@ func named(called: String) -> Placed:
 
 
 ## Every piece of a kind (and of that `what`), in the file's order; only the
-## ones built, unless `all`.
+## ones built (not the dark ones), unless `all`.
 func of_kind(kind: StringName, what: String = "", all: bool = false) -> Array[Placed]:
 	var found: Array[Placed] = []
 	for piece: Placed in placed:
@@ -149,11 +195,37 @@ func finish() -> void:
 	for piece: Placed in placed:
 		piece.built = true
 		piece.why = ""
+		piece.dark = false
 	_deal_tracks()
-	_first_of_each()
+	_one_of_each()
+	_name_them()
 	_plug()
 	_seat()
 	_where()
+
+
+## How many of each kind of instrument the studio has against its limits,
+## in words, for the editor's top node and the tools: "synthesizers 5 of 6,
+## drum machines 1 of 2, easy machines 5, laptops 1, masters 1, instruments
+## 14" (and how many stand dark).
+func counts() -> String:
+	var dark: int = 0
+	var instruments: int = 0
+	for piece: Placed in placed:
+		if piece.kind in INSTRUMENTS:
+			instruments += 1 if piece.built else 0
+			dark += 1 if piece.dark else 0
+	var words: PackedStringArray = [
+		_count("synthesizers", "tracks", SYNTH, SYNTH_TRACKS.size()),
+		_count("drum machines", "sets", DRUMS, DRUM_SETS.size()),
+		"easy machines %d" % of_kind(EASY).size(),
+		"laptops %d" % of_kind(LAPTOP).size(),
+		"masters %d" % of_kind(MASTER).size(),
+		"instruments %d" % instruments,
+	]
+	if dark > 0:
+		words.append("%d dark (no track left)" % dark)
+	return ", ".join(words)
 
 
 ## What is wrong with the studio as a whole.
@@ -182,7 +254,7 @@ func check() -> PackedStringArray:
 func cable_floor(grow: float) -> CableWay:
 	var way: CableWay = CableWay.new(floor_area())
 	for piece: Placed in placed:
-		if not piece.built or not piece.foot.has_area():
+		if not piece.stands_there() or not piece.foot.has_area():
 			continue
 		var middle: Vector2 = piece.foot.get_center()
 		var at: Transform3D = (
@@ -237,7 +309,6 @@ func _deal_tracks() -> void:
 			)
 		else:
 			taken[asked] = synth.name
-	var built: int = 0
 	for synth: Placed in synths:
 		if synth.track.is_empty():
 			for track: String in SYNTH_TRACKS:
@@ -245,25 +316,61 @@ func _deal_tracks() -> void:
 					synth.track = track
 					taken[track] = synth.name
 					break
-		if synth.track.is_empty() or built >= SYNTH_TRACKS.size():
-			_not_built(
+		if synth.track.is_empty():
+			_go_dark(
 				synth,
 				(
-					"the studio's engine plays six synthesizers: this one is not built"
-					+ " (name a track another plays to share it)"
+					"the studio's engine plays six synthesizers: this one stands dark (%s);"
+					+ " name a track another plays to share it"
 				)
 			)
-			continue
-		built += 1
+	_deal_drums()
+
+
+## The drum machines' sets: one whose `drum_set` names one gets it (another
+## naming it too shares it), the rest the first free one; a third has none.
+func _deal_drums() -> void:
+	var taken: Dictionary[int, String] = {}
 	var drums: Array[Placed] = of_kind(DRUMS, "", true)
 	for drum: Placed in drums:
-		var asked: String = str(drum.fields.get("drum_set", "auto"))
-		drum.drum_set = DRUM_SETS[1] if asked == "3" else DRUM_SETS[0]
+		drum.drum_set = -1
+		var asked: int = DRUM_SET_NAMES.find(str(drum.fields.get("drum_set", "auto")))
+		if asked < 0:
+			continue
+		drum.drum_set = DRUM_SETS[asked]
+		if taken.has(drum.drum_set):
+			_say(
+				drum.name,
+				(
+					"it plays set %s, as %s does: both show and write the same drums"
+					% [DRUM_SET_NAMES[asked], taken[drum.drum_set]]
+				)
+			)
+		else:
+			taken[drum.drum_set] = drum.name
+	for drum: Placed in drums:
+		if drum.drum_set >= 0:
+			continue
+		for free: int in DRUM_SETS:
+			if not taken.has(free):
+				drum.drum_set = free
+				taken[free] = drum.name
+				break
+		if drum.drum_set < 0:
+			# Built on the first set's place in the description, never played.
+			drum.drum_set = DRUM_SETS[0]
+			_go_dark(
+				drum,
+				(
+					"the studio's engine plays two drum machines: this one stands dark (%s);"
+					+ " set its Drum Set to one another plays to share it"
+				)
+			)
 
 
-## The first of each kind is built; the rest are said so (until package C
-## builds them).
-func _first_of_each() -> void:
+## A fader, a book stand and a crate: one a studio; an easy machine the game
+## has not: none.
+func _one_of_each() -> void:
 	var seen: Dictionary[String, bool] = {}
 	for piece: Placed in placed:
 		if piece.kind == EASY and not piece.what in EASY_MACHINES:
@@ -271,31 +378,78 @@ func _first_of_each() -> void:
 			continue
 		if not piece.kind in ONE_OF_EACH:
 			continue
-		var whose: String = "%s:%s" % [piece.kind, piece.what if piece.kind == EASY else ""]
-		if seen.has(whose):
+		if seen.has(piece.kind):
 			_not_built(piece, _second(piece))
 			continue
-		seen[whose] = true
+		seen[piece.kind] = true
 
 
 ## Why the second of a kind is not built.
 static func _second(piece: Placed) -> String:
 	match piece.kind:
-		FADER:
-			return "one fader a studio: this one is not built"
 		BOOK_STAND:
 			return "the books stand on the first book stand: this one is not built"
 		CRATE:
 			return "the empties are in the first crate: this one is not built"
-		EASY:
-			return (
-				"a second %s is not built yet: only the first of each plays for now"
-				% piece.what.replace("_", " ")
-			)
-	return (
-		"a second %s is not built yet: only the first of each plays for now"
-		% String(piece.kind).replace("_", " ")
-	)
+	return "one fader a studio: this one is not built"
+
+
+## No track left for it: it stands there dark (`why` says so, with where
+## NO TRACK LEFT goes).
+func _go_dark(piece: Placed, why: String) -> void:
+	piece.built = false
+	piece.dark = true
+	piece.why = why % NO_TRACK
+	_say(piece.name, piece.why)
+
+
+## What every instrument that stands in the room is called (see the top):
+## the Nth of its kind (an easy machine's by its `what`) in the file's order.
+func _name_them() -> void:
+	var counted: Dictionary[String, int] = {}
+	for piece: Placed in placed:
+		piece.title = ""
+		piece.gear = ""
+		piece.tools = ""
+		if piece.kind in INSTRUMENTS and piece.stands_there():
+			var sort: String = _sort_of(piece)
+			counted[sort] = counted.get(sort, 0) + 1
+			piece.nth = counted[sort]
+	for piece: Placed in placed:
+		if not piece.kind in INSTRUMENTS or not piece.stands_there():
+			continue
+		var sort: String = _sort_of(piece)
+		var names: Array = CALLED.get(sort, [sort.to_upper(), sort, sort])
+		piece.of = counted[sort]
+		if piece.kind == SYNTH:
+			piece.title = "%s %d" % [names[0], piece.number]
+			var asked: String = str(piece.fields.get("label", "")).strip_edges()
+			if not asked.is_empty():
+				piece.title = asked.to_upper()
+			piece.gear = "%s_%d" % [names[1], piece.number]
+			piece.tools = "%s_%d" % [names[2], piece.number]
+			continue
+		piece.title = names[0] if piece.of == 1 else "%s %d" % [names[0], piece.nth]
+		piece.gear = names[1] if piece.nth == 1 else "%s_%d" % [names[1], piece.nth]
+		piece.tools = names[2] if piece.nth == 1 else "%s_%d" % [names[2], piece.nth]
+
+
+## The sort of instrument it is, for counting and naming: its kind, or an
+## easy machine's `what`.
+static func _sort_of(piece: Placed) -> String:
+	return piece.what if piece.kind == EASY else String(piece.kind)
+
+
+## "synthesizers 5 of 6", or "synthesizers 7 on 6 of 6 tracks" when some
+## share one.
+func _count(called: String, shared: String, kind: StringName, most: int) -> String:
+	var built: Array[Placed] = of_kind(kind)
+	var on: Dictionary[String, bool] = {}
+	for piece: Placed in built:
+		on["%s:%d" % [piece.track, piece.drum_set]] = true
+	if on.size() == built.size():
+		return "%s %d of %d" % [called, built.size(), most]
+	return "%s %d on %d of %d %s" % [called, built.size(), on.size(), most, shared]
 
 
 ## Where each easy machine's cable is plugged in at the start: what its
@@ -309,6 +463,15 @@ func _plug() -> void:
 		if asked.is_empty():
 			continue
 		var target: Placed = named(asked)
+		if target != null and target.dark:
+			_say(
+				machine.name,
+				(
+					"Into names %s, which stands dark (%s): it goes into the nearest free one"
+					% [asked, NO_TRACK]
+				)
+			)
+			continue
 		if target == null or not target.built or not target.kind in [SYNTH, DRUMS]:
 			_say(
 				machine.name,
@@ -412,11 +575,11 @@ func _where() -> void:
 	# Every pair once: a few dozen pieces.
 	for first: int in placed.size():
 		var a: Placed = placed[first]
-		if not a.built or not a.body.has_area():
+		if not a.stands_there() or not a.body.has_area():
 			continue
 		for second: int in range(first + 1, placed.size()):
 			var b: Placed = placed[second]
-			if not b.built or not b.body.has_area():
+			if not b.stands_there() or not b.body.has_area():
 				continue
 			if _overlap(a, b) > OVERLAP:
 				_say(a.name, "it stands in %s" % b.name)

@@ -20,6 +20,12 @@ extends LevelScene
 ## Run by itself (F6) it is the game in the starter's hall with this studio
 ## on its wall (as it is drawn, saved or not), the player just inside its
 ## door, looking in.
+##
+## Since package C it counts the instruments against the studio's limits
+## (`counts`: six synthesizers and two drum machines with a sound each, and
+## how many of the rest), read only in the inspector of the top node and
+## written over the room's back wall; a seventh synthesizer or a third drum
+## machine is drawn grey, NO TRACK LEFT over it, and warned.
 
 ## The hall a studio is walked in.
 const STARTER: String = "res://levels/starter.json"
@@ -29,6 +35,11 @@ const LONG_CABLE: float = 12.0
 ## own).
 const CABLE_GROW: float = StudioCables.CLEARS_BY
 const NO_WAY: Color = Color(1.0, 0.25, 0.25)
+const COUNTS_COLOR: Color = Color(0.85, 0.9, 1.0)
+
+## How many of each kind of instrument it has, against the limits (worked
+## out as it is drawn; shown, never saved).
+@export var counts: String = ""
 
 ## The way each cable lies, by its machine's name (the studio's own space).
 var cable_ways: Dictionary[String, PackedVector3Array] = {}
@@ -52,6 +63,8 @@ static func for_studio(level: Level, called: String, grid: float = 0.05) -> Stud
 func _validate_property(property: Dictionary) -> void:
 	if property["name"] in ["guests", "show_guests", "show_way"]:
 		property["usage"] = PROPERTY_USAGE_STORAGE
+	elif property["name"] == "counts":
+		property["usage"] = PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY
 
 
 func _is_studio() -> bool:
@@ -59,7 +72,7 @@ func _is_studio() -> bool:
 
 
 func _said_more() -> String:
-	return ", %d cables drawn, %d with no way" % [cable_ways.size(), lost]
+	return ", %d cables drawn, %d with no way; %s" % [cable_ways.size(), lost, counts]
 
 
 ## The game, in the starter's hall with this studio on its wall as it is
@@ -91,6 +104,7 @@ func _draw_helpers() -> void:
 	var studio: StudioFacts = facts.studio
 	if studio == null:
 		return
+	_draw_counts(studio.counts())
 	var floor_way: CableWay = studio.cable_floor(CABLE_GROW)
 	floor_way.keep_off = StudioCables.KEEPS_OFF
 	for machine: StudioFacts.Placed in studio.of_kind(StudioFacts.EASY):
@@ -117,6 +131,23 @@ func _draw_helpers() -> void:
 			)
 		cable_ways[machine.name] = way
 		_draw_cable(way, tint, "%.1f m" % long)
+
+
+## The counts against the limits: on the top node, and in words over the
+## room's back wall.
+func _draw_counts(said: String) -> void:
+	if said != counts:
+		counts = said
+		notify_property_list_changed()
+	var words: Label3D = Label3D.new()
+	words.text = said.replace(", instruments", "\ninstruments")
+	words.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	words.no_depth_test = true
+	words.pixel_size = LevelPiece.WORDS
+	words.modulate = COUNTS_COLOR
+	words.outline_size = 6
+	words.position = Vector3(0.0, Studio.HEIGHT + 0.7, Studio.BACK)
+	_helpers.add_child(words)
 
 
 ## Where a machine's cable comes down to the floor, in its own space: under

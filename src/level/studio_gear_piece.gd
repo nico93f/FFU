@@ -146,9 +146,20 @@ func _stands() -> Vector3:
 	return Vector3.INF
 
 
-## Its name over its stand-in.
-func _title(_as: StudioFacts.Placed) -> String:
+## Its name over its stand-in: what the studio's facts call it (LUG 2,
+## LAPTOP), or its kind's name.
+func _title(placed: StudioFacts.Placed) -> String:
+	if placed != null and not placed.title.is_empty():
+		return placed.title
 	return String(kind()).replace("_", " ").to_upper()
+
+
+## Its name, and NO TRACK LEFT after it if it stands dark (an instrument the
+## studio's engine has no track left for).
+static func _dark_or(placed: StudioFacts.Placed, words: String) -> String:
+	if placed != null and placed.dark:
+		return "%s, %s" % [placed.title, StudioFacts.NO_TRACK]
+	return words
 
 
 ## Its stand-in's colour.

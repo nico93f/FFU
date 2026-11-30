@@ -13,6 +13,8 @@ Iteration 16, package D (`docs/specs/20-sounds-that-move.md`, "As built by packa
 
 ## Gotchas
 
+- A drum machine may have a `title` (iteration 18's package C: the studio's DRUM MACHINE 1 and 2, set only where there are two), printed on its table's near strip as a child of the machine, not of its body, so that its face is framed as it always was; `GearPlug.title`, its prompt and its jack say it. Empty (the stage's, today's studio's), it is "the drum machine" as before. A third in a studio is built dark (`DarkGear`, `src/studio/`), never run.
+
 - Its REC (R) records its voice knobs as well as its hits (iteration 16, package E): a knob of the chosen voice turned while the loop plays is written into the section as that drum's change. The whole machine's knobs (tempo, swing, the roll's rate, the fill's length) are globals outside the master's groups and never recorded.
 
 - With LENGTH lit a press on a step pad sets that drum's own loop and puts no hit (iteration 16, package D): a test or a screenshot run that wants a hit there presses LENGTH again first, or a bar. A drum's loop can only be set as long as the pages shown go (the machine's longest loop): to make one drum longer than the rest, make every drum longer with a bar first. The bar buttons set every drum's length, a drum's own loop of steps included.
