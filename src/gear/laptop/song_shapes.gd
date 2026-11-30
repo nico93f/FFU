@@ -61,7 +61,9 @@ const TEMPO_BANDS: Array[Array] = [
 	[84.0, LOFI], [96.0, BOOM_BAP], [117.0, SYNTHWAVE], [127.0, HOUSE], [150.0, TECHNO]
 ]
 
-## Groups of tracks a recipe names, by the engine's track ids.
+## Groups of tracks a recipe names, by the first set's track ids: a track of
+## another set the song uses is in its twin's group (SYNTH 4's `keys_3` is
+## shaped as the keys: iteration 15, package D2).
 const GROUPS: Dictionary[String, Array] = {
 	"drums": [&"kick", &"snare", &"clap", &"hat", &"open_hat", &"tom", &"perc", &"cymbal"],
 	"hats": [&"hat", &"open_hat"],
@@ -383,10 +385,15 @@ static func bars_of(genre: StringName) -> int:
 
 ## A genre's recipe for `song`'s tracks: its parts in the order they play.
 ## The crash and the fills are worked out from section `loop`'s patterns
-## (-1: the section the song is on).
-static func parts(genre: StringName, song: Song, loop: int = -1) -> Array[Part]:
+## (-1: the section the song is on). It shapes the tracks the song uses
+## (`used`, or as `SongTracks.used` says: the first set and any other with
+## notes; the studio's song player adds its synthesizers', empty or not).
+static func parts(
+	genre: StringName, song: Song, loop: int = -1, used: Array[int] = []
+) -> Array[Part]:
 	var made: Array[Part] = []
 	var looped: Section = song.sections[loop] if loop >= 0 else song.current()
+	var shaped: Array[int] = used if not used.is_empty() else SongTracks.used(song)
 	for item: Dictionary in RECIPES[genre]:
 		var part: Part = Part.new()
 		if item.has("again"):
@@ -398,38 +405,43 @@ static func parts(genre: StringName, song: Song, loop: int = -1) -> Array[Part]:
 		part.bars = item["bars"]
 		part.mutes.resize(song.tracks.size())
 		for rule: Array in item.get("mutes", []):
-			_mute(part, song, rule)
+			_mute(part, song, rule, shaped)
 		for unmute: Array in UNMUTES.get(genre, []):
 			if unmute[0] == part.name:
-				_unmute(part, song, unmute[1], unmute[2], unmute[3])
+				_unmute(part, unmute[1], unmute[2], tracks_of(song, unmute[3], null, shaped))
 		for lane: Array in item.get("lanes", []):
 			part.spans.append(SectionLanes.Span.new(lane[0], lane[1], lane[2], lane[3]))
 		# What the genre says of every section first; the section's own after.
 		var said: Array = (ALWAYS.get(genre, []) as Array) + (item.get("only", []) as Array)
 		for rule: Array in said:
-			for track: int in tracks_of(song, [rule[0]], looped):
+			for track: int in tracks_of(song, [rule[0]], looped, shaped):
 				part.only[track] = Vector2i(rule[1], rule[2])
 		for beat: int in item.get("silent", []):
 			part.beats.append(Vector2i(Section.WHOLE, _beat(beat, part.bars)))
 		for pair: Array in item.get("beats", []):
-			for track: int in tracks_of(song, [pair[0]], looped):
+			for track: int in tracks_of(song, [pair[0]], looped, shaped):
 				part.beats.append(Vector2i(track, _beat(pair[1], part.bars)))
 		made.append(part)
 	return made
 
 
-## The tracks of a few groups, as indices; the crash and the fills as
-## section `looped` has them (none without one).
-static func tracks_of(song: Song, groups: Array, looped: Section = null) -> Array[int]:
+## The tracks of a few groups, as indices, of the tracks the song uses
+## (`used`, or as `SongTracks.used` says), each in its twin's group of the
+## first set; the crash and the fills as section `looped` has them (none
+## without one).
+static func tracks_of(
+	song: Song, groups: Array, looped: Section = null, used: Array[int] = []
+) -> Array[int]:
+	var shaped: Array[int] = used if not used.is_empty() else SongTracks.used(song)
 	var found: Array[int] = []
 	for group: String in groups:
 		var ids: Array = GROUPS.get(group, [])
 		if group == CRASH or group == FILLS:
 			ids = _played_as(song, looped, group == CRASH)
 		for id: StringName in ids:
-			var index: int = song.track_index(id)
-			if index >= 0 and not found.has(index):
-				found.append(index)
+			for track: int in shaped:
+				if song.tracks[track].part_id == id and not found.has(track):
+					found.append(track)
 	return found
 
 
@@ -469,12 +481,14 @@ static func _beat(beat: int, bars: int) -> int:
 	return beat if beat >= 0 else bars * Section.BEATS_PER_BAR + beat
 
 
-static func _mute(part: Part, song: Song, rule: Array) -> void:
-	var named: Array[int] = tracks_of(song, rule[3])
+## A recipe's mute over the tracks the song uses (`shaped`): the first set,
+## and the others it uses (SYNTH 4's, shaped as the keys; iteration 15,
+## package D2). The tracks it does not use (the stage's second instruments')
+## play nothing in a song made from a loop.
+static func _mute(part: Part, song: Song, rule: Array, shaped: Array[int]) -> void:
+	var named: Array[int] = tracks_of(song, rule[3], null, shaped)
 	var muted: Array[int] = []
-	# The first set: the stage's second instruments play nothing in a song
-	# made from a loop.
-	for track: int in song.set_tracks(0):
+	for track: int in shaped:
 		if (track in named) == (rule[2] == "mute"):
 			muted.append(track)
 	for track: int in muted:
@@ -482,7 +496,7 @@ static func _mute(part: Part, song: Song, rule: Array) -> void:
 			part.mutes[track] = part.mutes[track] | (1 << bar)
 
 
-static func _unmute(part: Part, song: Song, from_bar: int, to_bar: int, groups: Array) -> void:
-	for track: int in tracks_of(song, groups):
+static func _unmute(part: Part, from_bar: int, to_bar: int, tracks: Array[int]) -> void:
+	for track: int in tracks:
 		for bar: int in range(from_bar, to_bar):
 			part.mutes[track] = part.mutes[track] & ~(1 << bar)

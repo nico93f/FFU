@@ -8,6 +8,8 @@ Loaded when you work under `audio/` (invisible to Godot), after the root `CLAUDE
 
 **Iteration 15, package A** (`docs/specs/19-real-instruments-easy-inputs.md`): a pattern is up to eight bars, `MAX_STEPS` 128 (64 before), and the song's `length` parameter goes to 128; a length (a track's, a note's) still fits its byte. Nothing else changed: every song file and every shipped cartridge renders the same to the bit (`tests/eight_bars.rs` plays a track of eight bars beside one of one bar).
 
+**Iteration 15, package D2**: the third and fourth sets' keys (`keys_3`, `keys_4`: the stage's second keyboards', and the studio's SYNTH 4's `keys_3`) are gold, `SECOND_KEYS` in `params.rs`, so that SYNTH 4 and its row on ARRANGE do not look like the keys'. Only the colour: their sound, seed and defaults are the keys' twins' as before, and every song file renders the same to the bit.
+
 ## Layout
 
   - `audio/core` (`groovebox-core`) — the audio engine. Pure Rust, no Godot, no dependencies. `Engine` renders on the audio thread; `Controls` (all atomics) is how every other thread sets parameters and notes and reads back state. Tested by rendering offline.

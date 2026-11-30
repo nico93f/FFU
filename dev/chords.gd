@@ -49,7 +49,7 @@ extends Node
 ##   for `tools/render.sh --song PATH`.
 ## - `chords-go=FRAME:NAME,FRAME:NAME...`: at each frame the player walks up
 ##   to the studio's gear of that name (a variable of `Studio`: `laptop`,
-##   `pot`, `lug`, `chord_bar`, `crank`, `synth_1` to `synth_3`, `drums`, `master`)
+##   `pot`, `lug`, `chord_bar`, `crank`, `synth_1` to `synth_4`, `drums`, `master`)
 ##   and focuses on
 ##   it, leaving whatever they were at, as `E` in front of it would; the walk
 ##   itself is skipped (package H's sessions, `auditions/2026-11-27-studio-loops/`).

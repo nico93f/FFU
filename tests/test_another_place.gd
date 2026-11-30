@@ -74,9 +74,8 @@ func test_the_studio_is_where_the_level_puts_it() -> void:
 	check(not studio.contains(Vector3(0.0, 1.0, 7.0)), "the hall is not the studio")
 	check(not studio.contains(Vector3(0.0, 1.0, 22.0)), "nor what is behind it")
 	near(studio.inside(Vector3(0.0, 0.0, 8.2)), 0.5, 0.01, "its doorway is in the club's wall")
-	check(
-		studio.synth_1.global_position.is_equal_approx(_in_studio(Studio.SYNTHS_AT[0])), "its gear"
-	)
+	var first_at: Vector3 = StudioSynths.lineup[0][1]
+	check(studio.synth_1.global_position.is_equal_approx(_in_studio(first_at)), "its gear")
 	check(studio.contains(studio.pot.global_position), "all of it")
 	check(studio.door.global_position.z < 8.5, "and its door went with it")
 	# The library and the crate went with it.

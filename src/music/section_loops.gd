@@ -119,16 +119,17 @@ static func same(a: TrackPattern, b: TrackPattern) -> bool:
 	return true
 
 
-## Every loop of the first set of tracks (the studio's, every song's)
-## shared in the song, in words, the tracks shared by the same sections
-## together: "DRUMS, BASS: VERSE, CHORUS.  KEYS: VERSE, DROP" (the eight
-## drums said as DRUMS when they go together, EVERY SECTION for a loop in
-## all of more than two); "none".
-static func summary(song: Song) -> String:
+## Every loop of the tracks the song uses (`tracks`, or as `SongTracks.used`
+## says: the first set, every song's, and any other with notes) shared in
+## the song, in words, the tracks shared by the same sections together:
+## "DRUMS, BASS: VERSE, CHORUS.  KEYS: VERSE, DROP" (the eight drums said as
+## DRUMS when they go together, EVERY SECTION for a loop in all of more than
+## two); "none".
+static func summary(song: Song, tracks: Array[int] = []) -> String:
 	# The sections' names, by the tracks whose loops they share, in order.
 	var by_sections: Dictionary[String, PackedStringArray] = {}
 	var said: Dictionary[int, bool] = {}
-	for track: int in song.set_tracks():
+	for track: int in tracks if not tracks.is_empty() else SongTracks.used(song):
 		for index: int in song.sections.size():
 			var loop: int = song.sections[index].patterns[track].get_instance_id()
 			if said.has(loop):

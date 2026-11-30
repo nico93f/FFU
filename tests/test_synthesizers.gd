@@ -1,5 +1,5 @@
 extends GearCase
-## The studio's synthesizers (iteration 15, package A): three, each on one
+## The studio's synthesizers (iteration 15, package A; four since D2), each on one
 ## track of the studio's song, named on its body. At any one of them
 ## everything pressed touches only its own track: its keys, its steps, its
 ## knobs, its red button, its LENGTH and its own REC (the drum machine's REC
@@ -19,14 +19,18 @@ var _saved_dir: String = ""
 var _saves: String = ""
 
 
-func test_three_synthesizers_each_on_a_track_of_its_own() -> void:
+func test_four_synthesizers_each_on_a_track_of_its_own() -> void:
 	await _start()
 	var song: Song = _music.song
 	var tracks: Array[int] = [
-		song.track_index(&"bass"), song.track_index(&"keys"), song.track_index(&"lead")
+		song.track_index(&"bass"),
+		song.track_index(&"keys"),
+		song.track_index(&"lead"),
+		song.track_index(&"keys_3")
 	]
-	eq(_studio.synths.size(), 3, "the studio has three synthesizers")
-	for index: int in 3:
+	# Three since package A, four since D2 (SYNTH 4 on keys_3).
+	eq(_studio.synths.size(), 4, "the studio has four synthesizers")
+	for index: int in 4:
 		var synth: SynthKeyboard = _studio.synths[index]
 		var called: String = "SYNTH %d" % (index + 1)
 		eq(synth.title, called, "%s is named on its body" % called)
@@ -37,10 +41,11 @@ func test_three_synthesizers_each_on_a_track_of_its_own() -> void:
 		check(_studio.contains(synth.global_position + Vector3.UP), "%s is in the studio" % called)
 		check(synth.part("track:1") == null, "%s has no buttons to switch tracks" % called)
 		check(synth.prompt().contains(called), "%s: its prompt names it" % called)
-	eq(_studio.synth_2, _studio.synths[1], "the recipes name them synth_1 to synth_3")
+	eq(_studio.synth_2, _studio.synths[1], "the recipes name them synth_1 to synth_4")
+	eq(_studio.synth_4, _studio.synths[3], "SYNTH 4 too")
 
 	# At each one, a key, a note written by steps and a knob: its track's alone.
-	for index: int in 3:
+	for index: int in 4:
 		var synth: SynthKeyboard = _studio.synths[index]
 		var called: String = synth.title
 		await _sit(synth)
@@ -51,12 +56,14 @@ func test_three_synthesizers_each_on_a_track_of_its_own() -> void:
 		await wall_seconds(0.3)
 		check(await _until(_synths_quiet.bind(tracks)), "%s: quiet to begin with" % called)
 		_key(KEY_A, true)
-		var id: StringName = song.tracks[tracks[index]].id
-		var sounding: Callable = func() -> bool: return _music.voices(id) > 0
+		# (One track's voices: `voices(&"keys")` is the loudest of the keys
+		# and its twins, SYNTH 4's keys_3 among them.)
+		var at: int = tracks[index]
+		var sounding: Callable = func() -> bool: return _music.track_voices(at) > 0
 		check(await _until(sounding), "%s: a key held sounds on its track" % called)
 		for other: int in tracks:
 			if other != tracks[index]:
-				eq(_music.voices(song.tracks[other].id), 0, "%s: no other track sounds" % called)
+				eq(_music.track_voices(other), 0, "%s: no other track sounds" % called)
 		_key(KEY_A, false)
 		_key(KEY_ENTER)
 		_key(KEY_S)
@@ -395,7 +402,7 @@ func _tracks_now() -> PackedStringArray:
 ## Whether none of these tracks of the studio's song has a voice sounding.
 func _synths_quiet(tracks: Array[int]) -> bool:
 	for track: int in tracks:
-		if _music.voices(_music.song.tracks[track].id) > 0:
+		if _music.track_voices(track) > 0:
 			return false
 	return true
 

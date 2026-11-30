@@ -284,8 +284,9 @@ static func draw_marks(on: CanvasItem, song: Song, layout: ArrangeLayout, chosen
 
 
 ## The loops two sections share, in words: "THE DRUMS AND BASS", "KICK, HAT";
-## "" for none (or the same section).
-static func shared_words(song: Song, index: int, other: int) -> String:
+## "" for none (or the same section). Of the tracks the song uses (`tracks`,
+## or as `SongTracks.used` says: SYNTH 4's too since iteration 15's D2).
+static func shared_words(song: Song, index: int, other: int, tracks: Array[int] = []) -> String:
 	if index == other:
 		return ""
 	var drums: Array[int] = song.drum_tracks()
@@ -293,7 +294,7 @@ static func shared_words(song: Song, index: int, other: int) -> String:
 	var all_drums: bool = SectionLoops.all_shared_with(song, index, other, drums)
 	if all_drums:
 		names.append("THE DRUMS")
-	for track: int in song.set_tracks():
+	for track: int in tracks if not tracks.is_empty() else SongTracks.used(song):
 		if all_drums and track in drums:
 			continue
 		if song.sections[index].patterns[track] == song.sections[other].patterns[track]:

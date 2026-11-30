@@ -5,8 +5,8 @@ extends Node3D
 ## a door in the middle of it (`PartyRoom`). It has a song of its own (`music`, a second
 ## `SongPlayer`), heard only in here: to begin with the song the game started
 ## with, stopped, so that walking in the first time is silent; and
-## the instruments that play it: three synthesizers along the window, each
-## on a track of its own (iteration 15, package A), and a drum machine. The
+## the instruments that play it: four synthesizers along the window, each
+## on a track of its own (iteration 15, packages A and D2), and a drum machine. The
 ## party goes on behind the glass, and is not heard while the door is shut.
 ##
 ## Everything here is in the studio's own space, which is the playground's:
@@ -49,21 +49,10 @@ extends Node3D
 const SONG: String = "res://songs/empty.json"
 ## What the tools call its instruments.
 const DRUMS_NAME: String = "studio_drums"
-## Its synthesizers (iteration 15, package A): each plays one synth track of
-## the studio's song, has its name on its body, and stands at its place
-## along the window, facing the glass. A synthesizer has no fixed role (its
-## sound makes it a bass, keys or a lead): they start on the song's bass,
-## keys and lead tracks, in a row from left to right as the easy machines
-## that write those tracks stand behind the sofa (the Lug, the Chord Bar,
-## the Crank), each across the room from its own. More would be more of
-## the engine's synth tracks: see "As built by package A" in
-## docs/specs/19-real-instruments-easy-inputs.md.
-const SYNTH_TRACKS: Array[StringName] = [&"bass", &"keys", &"lead"]
-const SYNTH_TITLES: Array[String] = ["SYNTH 1", "SYNTH 2", "SYNTH 3"]
-const SYNTH_NAMES: Array[String] = ["studio_synth_1", "studio_synth_2", "studio_synth_3"]
-const SYNTHS_AT: Array[Vector3] = [
-	Vector3(-3.45, 0.0, 15.2), Vector3(-1.72, 0.0, 15.2), Vector3(1.72, 0.0, 15.2)
-]
+## Its synthesizers (iteration 15, packages A and D2), each on one synth
+## track of the studio's song, named on its body, along the window facing
+## the glass, are made from one list, `StudioSynths.lineup`: SYNTH 1 to 3 on
+## the bass, keys and lead, SYNTH 4 on `keys_3`; a fifth is a line there.
 ## The synthesizer (an index into those) each easy machine is plugged into
 ## at the start (iteration 15, package B): the Lug, the Chord Bar, the
 ## Crank.
@@ -176,12 +165,16 @@ const SEEN_FROM: float = 16.0
 
 ## The studio's song.
 var music: SongPlayer
-## Its synthesizers, SYNTH 1 to 3 (iteration 15, package A), each by name
-## too, for the guided recipes, which name the gear by its variable here.
+## Its synthesizers, SYNTH 1 to 4 (iteration 15, packages A and D2), each by
+## name too, for the guided recipes, which name the gear by its variable
+## here (past `synth_4`, `get("synth_5")`: `_get`); and the line-up they are
+## made from, with their god mode lines.
 var synths: Array[SynthKeyboard] = []
 var synth_1: SynthKeyboard
 var synth_2: SynthKeyboard
 var synth_3: SynthKeyboard
+var synth_4: SynthKeyboard
+var lineup: StudioSynths
 var drums: DrumMachine
 var pot: BopPot
 ## The laptop where the song's chords are made (iteration 6, package D).
@@ -258,17 +251,12 @@ func _ready() -> void:
 	music.locked_to = Music
 	# The instruments read the engine's description when they are made, so
 	# the song player has to be in the tree first.
-	for index: int in SYNTH_TRACKS.size():
-		var synth: SynthKeyboard = SynthKeyboard.new(
-			music, SYNTH_TRACKS[index], true, SYNTH_TITLES[index]
-		)
-		synth.gear_name = SYNTH_NAMES[index]
-		synth.position = SYNTHS_AT[index]
-		add_child(synth)
-		synths.append(synth)
+	lineup = StudioSynths.new(self)
+	synths = lineup.build()
 	synth_1 = synths[0]
 	synth_2 = synths[1]
 	synth_3 = synths[2]
+	synth_4 = synths[3] if synths.size() > 3 else null
 	drums = DrumMachine.new(music)
 	drums.gear_name = DRUMS_NAME
 	drums.position = DRUMS_AT
@@ -375,36 +363,10 @@ func at_gear() -> bool:
 
 
 ## In the god mode panel (`GodBook`), on its MUSIC page, folded: the studio's
-## real instruments (iteration 15, package A): what each synthesizer plays,
-## every loop made so many bars at once (each real instrument's LENGTH), and
-## every one's REC at once.
+## real instruments (iteration 15, package A: `StudioSynths.god_entries`),
+## and the easy machines plugged into them (package B).
 func god_entries(book: GodBook) -> void:
-	book.page("MUSIC")
-	book.section(
-		"The studio's synthesizers",
-		true,
-		"SYNTH 1 to 3 and the drum machine, each on its own tracks of the studio's song."
-	)
-	for index: int in synths.size():
-		var id: StringName = StringName("studio.synth_%d" % (index + 1))
-		book.info(id, SYNTH_TITLES[index], _synth_says.bind(index))
-	var bars: PackedStringArray = PackedStringArray()
-	for count: int in range(1, Song.MAX_BARS + 1):
-		bars.append("%d BAR%s" % [count, "" if count == 1 else "S"])
-	book.choice(&"studio.bars", "Every loop", bars, _loop_bars, _every_loop).stays().said(
-		"LENGTH on every synthesizer and the drum machine at once: new bars repeat."
-	)
-	book.switch(&"studio.rec", "REC on every one", _all_armed, _arm_all).back_to(false).said(
-		"Each one's own REC, all at once: what is played on any of them is written."
-	)
-	# Package C: the piano roll on every synthesizer (N at one, or a click
-	# on its screen).
-	book.switch(&"studio.roll.hear", "Piano roll: notes heard", _roll_hears, _hear_roll).said(
-		"Every synthesizer's piano roll sounds a note as it is drawn, clicked or moved (HEAR)."
-	)
-	book.info(&"studio.roll.clip", "Piano roll: copied", _roll_clip)
-	# Package D: the same screen's SOUNDS page (M) and SHAPE page (I).
-	SoundsGod.entries(book)
+	lineup.god_entries(book)
 	# Iteration 15, package B: the easy machines are inputs plugged into
 	# those, writing over what is there.
 	book.section(
@@ -445,58 +407,6 @@ func _write_again() -> void:
 	chord_bar.set_rhythm(chord_bar.style.rhythm)
 
 
-## What a synthesizer plays, for the god mode panel: its track, its sound,
-## how many bars.
-func _synth_says(index: int) -> String:
-	var synth: SynthKeyboard = synths[index]
-	var track: Track = music.song.tracks[synth.track]
-	var sound: String = track.patch if not track.patch.is_empty() else "no name"
-	return "%s, %s, %d bars" % [track.title.to_lower(), sound, synth.writer.pager.bars()]
-
-
-func _roll_hears() -> bool:
-	return PianoRoll.hears
-
-
-func _hear_roll(on: bool) -> void:
-	PianoRoll.hears = on
-
-
-## What the piano rolls' clipboard holds (the same on every synthesizer).
-func _roll_clip() -> String:
-	var held: String = RollClipboard.says()
-	return held.to_lower() if not held.is_empty() else "nothing"
-
-
-func _real() -> Array[Instrument]:
-	var real: Array[Instrument] = []
-	real.append_array(synths)
-	real.append(drums)
-	return real
-
-
-func _loop_bars() -> int:
-	return music.song.bars() - 1
-
-
-func _every_loop(index: int) -> void:
-	for synth: SynthKeyboard in synths:
-		synth.writer.pager.choose_length(index + 1)
-	drums.pager.choose_length(index + 1)
-
-
-func _all_armed() -> bool:
-	for instrument: Instrument in _real():
-		if not instrument.wipes().all(func(track: int) -> bool: return music.armed.has(track)):
-			return false
-	return true
-
-
-func _arm_all(on: bool) -> void:
-	for instrument: Instrument in _real():
-		music.arm(instrument.wipes(), on)
-
-
 ## Every instrument in here: the synthesizers, the drum machine, the easy
 ## machines, the laptop and the master. (A `Variant` each: a dev scene may
 ## have taken one out.)
@@ -505,6 +415,13 @@ func instruments() -> Array:
 	all.append_array(synths)
 	all.append_array([drums, pot, laptop, lug, chord_bar, crank, master])
 	return all
+
+
+## A synthesizer past `synth_4` by the name the guided recipes and the dev
+## scenes give it (`get("synth_5")`), as if it were a variable here.
+func _get(property: StringName) -> Variant:
+	var at: int = StudioSynths.index_of(property)
+	return synths[at] if at >= 0 and at < synths.size() else null
 
 
 func _exit_tree() -> void:
