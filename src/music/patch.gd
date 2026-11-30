@@ -42,6 +42,18 @@ const GROUPS: PackedStringArray = [
 	"ride",
 	"crash",
 ]
+## The synth's knobs a sound saved before iteration 16 (package A) could not
+## have, at the engine's defaults: a synth patch file without one of them
+## plays it so (a low pass of 12 dB, no drive), rather than keep what the
+## track had (a vowel, a drive) when it is taken. `test_filters_and_drive`
+## holds them to the engine's own.
+const ADDED_LATER: Dictionary[String, float] = {
+	"filter_type": 0.0,
+	"filter_slope": 0.0,
+	"drive": 0.0,
+	"drive_shape": 0.0,
+	"drive_place": 1.0,
+}
 ## How rare a sound is, commonest first (`"rarity"` in a patch or kit file):
 ## within a group the common ones come first, and a synthesizer's SOUNDS
 ## page marks the rare ones (iteration 15, package D).
@@ -80,6 +92,10 @@ static func load_file(file_path: String) -> Patch:
 	patch.group = str(data["group"]) if data.get("group") is String else ""
 	patch.rarity = str(data["rarity"]) if data.get("rarity") is String else ""
 	Song.read_params(data.get("params"), patch.params)
+	if patch.kind == Track.SYNTH and not patch.params.is_empty():
+		for param: String in ADDED_LATER:
+			if not patch.params.has(param):
+				patch.params[param] = ADDED_LATER[param]
 	return patch
 
 

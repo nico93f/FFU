@@ -4,11 +4,13 @@ extends Object
 ## any `CanvasItem` from the knobs' values, as the engine works them out
 ## (`audio/core/src/synth.rs`): an oscillator's wave, the wave the two make
 ## together (FM pushing the first by the second, the tine, the noise), a
-## wavetable's frames with the one read lit, the filter's curve (its state
-## variable low pass: 12 dB an octave, the resonance's peak, where the
-## envelope takes the cutoff), an envelope (a straight attack, decay and
-## release falling 60 dB in their times), an LFO's wave, the track's level.
-## And a small likeness of a sound for its card on the SOUNDS page.
+## wavetable's frames with the one read lit, the filter's curve (as the
+## engine works it out for its voices, `SongPlayer.filter_curve`: any type
+## and slope, the resonance's peak, the vowel's formants, where the envelope
+## takes the cutoff), the drive's shape (`SongPlayer.drive_curve`), an
+## envelope (a straight attack, decay and release falling 60 dB in their
+## times), an LFO's wave, the track's level. And a small likeness of a sound
+## for its card on the SOUNDS page.
 
 ## The waves of an oscillator by the knob's value: sine, triangle, saw,
 ## square, and the wavetable (drawn from its frame).
@@ -23,10 +25,17 @@ const LOWEST_HZ: float = 20.0
 const HIGHEST_HZ: float = 20000.0
 const TOP_DB: float = 24.0
 const FOOT_DB: float = -48.0
-## How many points a wave is drawn with.
+## How many points a wave is drawn with, and the filter's curve (whose
+## resonances and formants are narrow).
 const POINTS: int = 96
+const CURVE_POINTS: int = 240
 const GRID: Color = Color(1.0, 1.0, 1.0, 0.07)
 const FIELD: Color = Color(0.0, 0.0, 0.0, 0.35)
+## The lowest and highest cutoff the engine takes.
+const LOWEST_CUTOFF: float = 30.0
+const HIGHEST_CUTOFF: float = 18000.0
+
+static var _hertz: PackedFloat32Array = PackedFloat32Array()
 
 # --- the numbers ---
 
@@ -60,14 +69,13 @@ static func share_of(hertz: float) -> float:
 	return log(clampf(hertz, LOWEST_HZ, HIGHEST_HZ) / LOWEST_HZ) / log(HIGHEST_HZ / LOWEST_HZ)
 
 
-## How loud the low pass lets a frequency through, in dB: its analogue
-## prototype, |1 / (s^2 + k s + 1)|, with the damping the engine gives the
-## resonance (`SvfCoefs::new`).
-static func filter_db(hertz: float, cutoff: float, resonance: float) -> float:
-	var x: float = hertz / maxf(cutoff, 1.0)
-	var k: float = 2.0 - 1.9 * clampf(resonance, 0.0, 1.0)
-	var under: float = pow(1.0 - x * x, 2.0) + pow(k * x, 2.0)
-	return -10.0 * log(maxf(under, 1.0e-9)) / log(10.0)
+## The frequencies the filter's curve is drawn at, evenly across the
+## picture.
+static func hertz_points() -> PackedFloat32Array:
+	if _hertz.is_empty():
+		for index: int in CURVE_POINTS + 1:
+			_hertz.append(hertz_at(index / float(CURVE_POINTS)))
+	return _hertz
 
 
 ## The length of an LFO's cycle in beats, for a sync setting (`lfo_sync`:
@@ -185,11 +193,14 @@ static func table(
 		on.draw_line(Vector2(heard, foot - 8.0), Vector2(heard, foot + 4.0), Color.WHITE, 2.0)
 
 
-## The filter's curve: how loud each frequency comes through at the cutoff
-## and resonance, a fainter curve where the envelope takes the cutoff
-## (`reach`, in octaves) and a line between.
+## The filter's curve, from a sound's knobs (`values`, by engine name), as
+## the engine works it out for its voices (`music.filter_curve`): how loud
+## each frequency comes through at the cutoff (or, on the vowel filter, the
+## vowel's formants), a fainter curve where the envelope takes it (by
+## `filter_env` octaves) and a line between; on the vowel filter the
+## formants' peaks marked.
 static func curve(
-	on: CanvasItem, rect: Rect2, cutoff: float, resonance: float, reach: float, color: Color
+	on: CanvasItem, rect: Rect2, music: SongPlayer, values: Dictionary, color: Color
 ) -> void:
 	_field(on, rect)
 	for hertz: float in [100.0, 1000.0, 10000.0]:
@@ -197,20 +208,62 @@ static func curve(
 		on.draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), GRID, 1.0)
 	var zero: float = _db_y(rect, 0.0)
 	on.draw_line(Vector2(rect.position.x, zero), Vector2(rect.end.x, zero), GRID, 1.0)
-	var swept: float = clampf(cutoff * pow(2.0, reach), 30.0, 18000.0)
+	var type: float = values.get("filter_type", 0.0)
+	var slope: float = values.get("filter_slope", 0.0)
+	var cutoff: float = values.get("cutoff", HIGHEST_CUTOFF)
+	var resonance: float = values.get("resonance", 0.0)
+	var reach: float = values.get("filter_env", 0.0)
+	var vowel: bool = int(type) == SynthSections.VOWEL_FILTER
+	var shown: Callable = func(at: float) -> PackedFloat32Array:
+		return music.filter_curve(type, slope, at, resonance, hertz_points())
+	var swept: float = clampf(cutoff * pow(2.0, reach), LOWEST_CUTOFF, HIGHEST_CUTOFF)
 	if absf(reach) > 0.05:
-		_curve_line(on, rect, swept, resonance, Color(color, 0.3), false)
-		var from: Vector2 = Vector2(
-			rect.position.x + share_of(cutoff) * rect.size.x, rect.position.y + 30.0
-		)
-		var to: Vector2 = Vector2(
-			rect.position.x + share_of(swept) * rect.size.x, rect.position.y + 30.0
-		)
-		on.draw_line(from, to, Color(color, 0.55), 2.0)
-		on.draw_circle(to, 3.5, Color(color, 0.55))
-	_curve_line(on, rect, cutoff, resonance, color, true)
+		_curve_line(on, rect, shown.call(swept), Color(color, 0.3), false)
+		if not vowel:
+			var from: Vector2 = Vector2(
+				rect.position.x + share_of(cutoff) * rect.size.x, rect.position.y + 30.0
+			)
+			var to: Vector2 = Vector2(
+				rect.position.x + share_of(swept) * rect.size.x, rect.position.y + 30.0
+			)
+			on.draw_line(from, to, Color(color, 0.55), 2.0)
+			on.draw_circle(to, 3.5, Color(color, 0.55))
+	var now: PackedFloat32Array = shown.call(cutoff)
+	_curve_line(on, rect, now, color, true)
+	if vowel:
+		_peaks(on, rect, now, color)
+		return
 	var mark: float = rect.position.x + share_of(cutoff) * rect.size.x
 	on.draw_line(Vector2(mark, rect.position.y), Vector2(mark, rect.end.y), Color(color, 0.35), 1.0)
+
+
+## The drive's shape: what comes out (up) for what goes in (across, -1 to
+## 1), from the engine's own curve (`points`, evenly across), over the
+## straight line it bends.
+static func drive(on: CanvasItem, rect: Rect2, points: PackedFloat32Array, color: Color) -> void:
+	_field(on, rect)
+	var inner: Rect2 = rect.grow(-6.0)
+	var middle: float = inner.position.x + inner.size.x / 2.0
+	on.draw_line(Vector2(middle, inner.position.y), Vector2(middle, inner.end.y), GRID, 1.0)
+	on.draw_line(
+		inner.position + Vector2(0.0, inner.size.y),
+		inner.position + Vector2(inner.size.x, 0.0),
+		GRID,
+		1.0
+	)
+	if points.size() < 2:
+		return
+	var loudest: float = 1.0
+	for value: float in points:
+		loudest = maxf(loudest, absf(value))
+	var line: PackedVector2Array = PackedVector2Array()
+	for index: int in points.size():
+		var along: float = index / float(points.size() - 1)
+		var up: float = 0.5 + 0.5 * points[index] / loudest
+		line.append(
+			Vector2(inner.position.x + along * inner.size.x, inner.end.y - up * inner.size.y)
+		)
+	_line(on, line, color, true)
 
 
 ## An envelope: the attack straight up, the decay falling to the sustain,
@@ -365,16 +418,29 @@ static func _db_y(rect: Rect2, db: float) -> float:
 
 
 static func _curve_line(
-	on: CanvasItem, rect: Rect2, cutoff: float, resonance: float, color: Color, lit: bool
+	on: CanvasItem, rect: Rect2, db: PackedFloat32Array, color: Color, lit: bool
 ) -> void:
 	var line: PackedVector2Array = PackedVector2Array()
-	for index: int in POINTS + 1:
-		var share: float = index / float(POINTS)
-		var db: float = filter_db(hertz_at(share), cutoff, resonance)
-		line.append(Vector2(rect.position.x + share * rect.size.x, _db_y(rect, db)))
+	for index: int in db.size():
+		var share: float = index / float(maxi(db.size() - 1, 1))
+		line.append(Vector2(rect.position.x + share * rect.size.x, _db_y(rect, db[index])))
 	if lit:
 		_fill_under(on, line, rect.end.y, Color(color, 0.14))
 	_line(on, line, color, lit)
+
+
+## A tick and a dot over each peak of a curve (the vowel's formants): a
+## point louder than both its neighbours, and not far under the loudest.
+static func _peaks(on: CanvasItem, rect: Rect2, db: PackedFloat32Array, color: Color) -> void:
+	var loudest: float = -INF
+	for value: float in db:
+		loudest = maxf(loudest, value)
+	for index: int in range(1, db.size() - 1):
+		if db[index] > db[index - 1] and db[index] >= db[index + 1] and db[index] > loudest - 30.0:
+			var x: float = rect.position.x + index / float(db.size() - 1) * rect.size.x
+			var y: float = _db_y(rect, db[index])
+			on.draw_line(Vector2(x, y - 4.0), Vector2(x, y - 14.0), Color(color, 0.8), 2.0)
+			on.draw_circle(Vector2(x, y), 3.5, Color.WHITE)
 
 
 ## The area under a line down to `foot`, in one go: two triangles a stretch

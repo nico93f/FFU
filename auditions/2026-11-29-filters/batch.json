@@ -1,0 +1,208 @@
+{
+  "title": "Filters and drive",
+  "made_by": "iteration 16, package A",
+  "date": "2026-11-29",
+  "about": "Sounds made with the synth's new filters and drive: a pad thinned by a high pass, a lead band-passed like a telephone, a choir, a lead, an arpeggio and a bass on the vowel filter (whose formants stay where a voice's are, whatever note is played), and drive on a reese, an acid line, a growl and a sub. Each has the nearest sound the game has now as A, on the same phrase, at the same loudness to the ear.",
+  "items": [
+    {
+      "id": "thin-pad",
+      "kind": "sound",
+      "title": "Thin pad",
+      "about": "Warm pad with its low end taken away by a high pass of 24 dB at 420 Hz, a little resonance on the edge: the chords float over the bass instead of sitting on it, the way a producer thins a pad in a busy mix. Listen to the bass coming through clearer under it when the band comes in. A is Warm pad as the game has it.",
+      "audio": [
+        "thin-pad.mp3",
+        "thin-pad.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/thin-pad.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "pad",
+        "high pass"
+      ],
+      "group": "Pads and choirs"
+    },
+    {
+      "id": "vowel-choir",
+      "kind": "sound",
+      "title": "Choir on A",
+      "about": "A choir singing ah: two saws a few cents apart through the vowel filter on A, its formants where a man's voice has them whatever chord is sung, a slow vibrato, wide. Every two bars the vowel leans towards eh and back. Listen for whether it is a choir of people now, against Alien choir (A), the game's choir, whose vowels move with the notes and sound small.",
+      "audio": [
+        "vowel-choir.mp3",
+        "vowel-choir.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/choir-on-a.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "pad",
+        "choir",
+        "vowel"
+      ],
+      "group": "Pads and choirs"
+    },
+    {
+      "id": "phone-lead",
+      "kind": "sound",
+      "title": "Telephone lead",
+      "about": "A saw lead through a narrow band pass of 24 dB round 1.4 kHz, roughed up after it by a little hard drive: the hook as if played down a telephone line, or out of a cheap radio in the next room. Against Soft lead (A).",
+      "audio": [
+        "phone-lead.mp3",
+        "phone-lead.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/telephone-lead.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "lead",
+        "band pass",
+        "drive"
+      ],
+      "group": "Leads"
+    },
+    {
+      "id": "ya-lead",
+      "kind": "sound",
+      "title": "Ya lead",
+      "about": "A lead that sings: each note starts on ee and opens to ah, a little \"ya\", because the vowel filter's envelope throws it two vowels up at the start of each note and lets it fall back; a vibrato on the held ones. The formants stay put as the tune goes up and down, so it stays a voice. Against Vowel lead (A), the game's, whose vowel moves with the note.",
+      "audio": [
+        "ya-lead.mp3",
+        "ya-lead.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/ya-lead.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "lead",
+        "vowel",
+        "voice"
+      ],
+      "group": "Leads"
+    },
+    {
+      "id": "vowel-arp",
+      "kind": "sound",
+      "title": "Talking arp",
+      "about": "Sixteenths up and down each chord, every note on a vowel of its own: the vowel filter's LFO jumps to a new place at random eight times a second, so the arpeggio chatters ah, ee, oh as it climbs. Against Vowel pluck (A), the game's plucked vowel.",
+      "audio": [
+        "vowel-arp.mp3",
+        "vowel-arp.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/talking-arp.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "pluck",
+        "arp",
+        "vowel"
+      ],
+      "group": "Leads"
+    },
+    {
+      "id": "wah-bass",
+      "kind": "sound",
+      "title": "Wah bass",
+      "about": "A bass that talks: every note says \"wow\", the vowel filter's envelope throwing it from near U up to A and back as the note dies, the long notes saying it slower. A vowel filter takes the sub away with the rest of what is under the first formant, so the low end is a clean sine on another track, as producers layer one (the lead's track here, Sub bass playing the same line). Against Talking bass (A), the game's, whose talk is a wavetable's and moves with the note, and which has its sine inside it.",
+      "audio": [
+        "wah-bass.mp3",
+        "wah-bass.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/wah-bass.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "bass",
+        "vowel",
+        "talk"
+      ],
+      "group": "Basses"
+    },
+    {
+      "id": "driven-reese",
+      "kind": "sound",
+      "title": "Driven reese",
+      "about": "Reese bass, the game's two beating saws, with the filter opened a little and the voice driven hard after it: the beating gets teeth, and a grind on top that a phone's speaker will carry. Its level brought back to the reese's. Against Reese bass (A).",
+      "audio": [
+        "driven-reese.mp3",
+        "driven-reese.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/driven-reese.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "bass",
+        "reese",
+        "drive"
+      ],
+      "group": "Basses"
+    },
+    {
+      "id": "dirty-acid",
+      "kind": "sound",
+      "title": "Dirty acid",
+      "about": "The acid line through a 24 dB low pass close to whistling, and the squelch driven into a soft clip after it, as acid records ran their 303 into a distortion pedal: the resonance screams instead of whistling. Accents and slides as written. Against Acid line (A), the game's clean one.",
+      "audio": [
+        "dirty-acid.mp3",
+        "dirty-acid.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/dirty-acid.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "bass",
+        "acid",
+        "drive"
+      ],
+      "group": "Basses"
+    },
+    {
+      "id": "fold-growl",
+      "kind": "sound",
+      "title": "Fold growl",
+      "about": "A growl for bass music: a saw and a square an octave down through a low pass that wobbles on the eighths, then folded back on itself after the filter, so each wobble opens into a metallic snarl as it gets louder. Against Growl wobble (A), the game's wavetable growl.",
+      "audio": [
+        "fold-growl.mp3",
+        "fold-growl.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/fold-growl.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "bass",
+        "wobble",
+        "fold",
+        "drive"
+      ],
+      "group": "Basses"
+    },
+    {
+      "id": "sub-drive",
+      "kind": "sound",
+      "title": "Sub you can hear",
+      "about": "Sub bass with a soft drive after its filter: the same deep sine, rounded over into odd harmonics, so that the line is heard on a phone or a laptop's speakers, which cannot play the sub itself, and still sits round on big ones. Listen to both on the phone's speaker, then on headphones. Against Sub bass (A).",
+      "audio": [
+        "sub-drive.mp3",
+        "sub-drive.now.mp3"
+      ],
+      "pictures": [],
+      "source": "patches/synth/sub-you-can-hear.json",
+      "replaces": null,
+      "tags": [
+        "filters",
+        "bass",
+        "sub",
+        "drive"
+      ],
+      "group": "Basses"
+    }
+  ]
+}

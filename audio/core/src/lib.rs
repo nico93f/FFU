@@ -36,6 +36,7 @@ pub mod arrangement;
 mod clock;
 mod controls;
 mod deck;
+pub mod drive;
 mod drums;
 mod engine;
 mod fill;
@@ -49,6 +50,7 @@ pub mod song;
 mod speed;
 mod synth;
 mod tape;
+pub mod voice_filter;
 pub mod wav;
 pub mod wavetable;
 

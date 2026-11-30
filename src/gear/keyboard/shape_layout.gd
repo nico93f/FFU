@@ -8,8 +8,12 @@ extends RefCounted
 ## last row a box for the sound itself (SAVE AS MINE, AS IT WAS); along the
 ## foot the mouse in plain words.
 ##
-## The rows: the oscillators and what colours them; the filter and the
-## envelopes; the LFOs, the effects and the output.
+## The rows: the oscillators and what colours them; the filter, the drive
+## and the envelopes of the filter and the amp (the way the sound goes); the
+## LFOs, the wavetable's envelope, the effects and the output (iteration 16,
+## package A, when the drive came: the wavetable's envelope went down a row).
+## The filter's and the drive's pictures have a row of buttons along their
+## top (`SynthSections.CHOOSERS`), the curve or the shape under them.
 
 const TOP: float = BigLayout.TOP
 const SAYS: Rect2 = Rect2(12.0, TOP + 6.0, 1576.0, 40.0)
@@ -29,9 +33,12 @@ const PAD: float = 8.0
 ## columns of knobs]. The last row ends with the sound's own box.
 const BOXES: Array[Array] = [
 	[["osc1", 150.0, 1], ["osc2", 140.0, 2], ["colour", 160.0, 4], ["wave", 190.0, 4]],
-	[["filter", 270.0, 2], ["filter_env", 196.0, 2], ["amp", 190.0, 3], ["wave_env", 128.0, 2]],
-	[["lfo", 196.0, 4], ["wave_lfo", 140.0, 2], ["fx", 0.0, 3], ["out", 54.0, 1]],
+	[["filter", 290.0, 3], ["drive", 130.0, 2], ["filter_env", 148.0, 2], ["amp", 148.0, 3]],
+	[["lfo", 140.0, 4], ["wave_lfo", 80.0, 2], ["wave_env", 84.0, 2], ["fx", 30.0, 3]],
 ]
+## The row of buttons over a chooser's picture, and the gap under it.
+const CHOOSER_HEIGHT: float = 28.0
+const CHOOSER_GAP: float = 4.0
 ## The sound's own box, after the last row's: its id and its buttons.
 const SOUND_BOX: String = "sound"
 const SAVE_ID: String = "save"
@@ -40,9 +47,11 @@ const SOUNDS_ID: String = "browse"
 const BUTTON_HEIGHT: float = 46.0
 
 ## The ids pressed: a knob is `param:NAME` (its engine name: `param:cutoff`);
-## a section's picture `pic:SECTION` (`pic:osc1`, `pic:filter`).
+## a section's picture `pic:SECTION` (`pic:osc1`, `pic:filter`); a
+## chooser's button `choose:NAME:VALUE` (`choose:filter_type:4`, the vowel).
 const PARAM_ID: String = "param"
 const PICTURE_ID: String = "pic"
+const CHOOSE_ID: String = "choose"
 
 static var _boxes: Dictionary[String, Rect2] = {}
 static var _spots: Dictionary[String, Rect2] = {}
@@ -70,8 +79,34 @@ static func box_width(entry: Array) -> float:
 	return PAD + (picture + PAD if picture > 0.0 else 0.0) + knobs + PAD
 
 
-## Where a section's picture is, or a rectangle of no size for none.
+## Where a section's picture is, or a rectangle of no size for none: under
+## its row of buttons, if it has one.
 static func picture(id: String) -> Rect2:
+	var whole: Rect2 = _picture_area(id)
+	if whole.has_area() and SynthSections.CHOOSERS.has(id):
+		return whole.grow_side(SIDE_TOP, -(CHOOSER_HEIGHT + CHOOSER_GAP))
+	return whole
+
+
+## A chooser's button for one value of its knob, in its section's row over
+## the picture, or a rectangle of no size.
+static func chooser(param: String, value: int) -> Rect2:
+	for id: String in SynthSections.CHOOSERS:
+		var held: Array = SynthSections.CHOOSERS[id]
+		if held[0] != param:
+			continue
+		var count: int = held[1]
+		var row: Rect2 = _picture_area(id)
+		var width: float = (row.size.x - (count - 1) * CHOOSER_GAP) / count
+		return Rect2(
+			Vector2(row.position.x + value * (width + CHOOSER_GAP), row.position.y),
+			Vector2(width, CHOOSER_HEIGHT)
+		)
+	return Rect2()
+
+
+## A section's picture with the row of buttons over it.
+static func _picture_area(id: String) -> Rect2:
 	var box: Rect2 = boxes().get(id, Rect2())
 	var width: float = _entry(id)[1] if not _entry(id).is_empty() else 0.0
 	if width <= 0.0:
@@ -128,6 +163,10 @@ static func spots() -> Dictionary[String, Rect2]:
 		var shown: Rect2 = picture(each[0])
 		if shown.has_area() and (not String(each[4]).is_empty() or each[0] == "filter"):
 			_spots["%s:%s" % [PICTURE_ID, each[0]]] = shown
+	for id: String in SynthSections.CHOOSERS:
+		var held: Array = SynthSections.CHOOSERS[id]
+		for value: int in int(held[1]):
+			_spots["%s:%s:%d" % [CHOOSE_ID, held[0], value]] = chooser(held[0], value)
 	for id: String in [SAVE_ID, REVERT_ID, SOUNDS_ID]:
 		_spots[id] = button(id)
 	return _spots

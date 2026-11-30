@@ -5,8 +5,11 @@ extends Control
 ## sections a synthesizer has (`SynthSections`), each section a box in its
 ## colour with a picture that follows its knobs (`SynthPictures`): the
 ## oscillators' waves, the wave they make together, the wavetable's frames,
-## the filter's curve, the envelopes, the LFOs' waves, the level. The
-## section the panel's eight knobs are on is marked KNOBS.
+## the filter's curve (any type, the vowel's formants: the engine's own), the
+## drive's shape, the envelopes, the LFOs' waves, the level. The filter's
+## type and the drive's shape are rows of buttons over their pictures as
+## well as knobs; on the vowel filter the cutoff is called VOWEL and says
+## which. The section the panel's eight knobs are on is marked KNOBS.
 ##
 ## In pieces (`ScreenPiece`): a section is drawn again only when a knob it
 ## shows (or one its picture follows) turns, or one of its knobs is pointed
@@ -24,6 +27,8 @@ const DIM: Color = Color(1.0, 1.0, 1.0, 0.55)
 ## How many of a wavetable's frames are drawn behind the one read.
 const FRAMES_SHOWN: int = 10
 const FRAME_POINTS: int = 64
+## How many points the drive's shape is drawn with.
+const DRIVE_POINTS: int = 65
 ## The sections that act only on the wavetable, and an oscillator's wave
 ## that reads it.
 const WAVE_ONLY: Array[String] = ["wave", "wave_env", "wave_lfo"]
@@ -147,6 +152,11 @@ func _section_state(each: Array) -> int:
 	var picture: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PICTURE_ID, id])
 	if picture != null:
 		lit.append(int(picture.hovered) + 2 * int(picture.held))
+	if SynthSections.CHOOSERS.has(id):
+		var held: Array = SynthSections.CHOOSERS[id]
+		for value: int in int(held[1]):
+			var button: GearPart = _keyboard.part(_chooser_id(held[0], value))
+			lit.append(0 if button == null else int(button.hovered) + 2 * int(button.held))
 	return hash([read, lit, id in _panel_sections(), shape.dial("cutoff") != null])
 
 
@@ -177,6 +187,8 @@ func _draw_section(on: CanvasItem, each: Array) -> void:
 	var picture: Rect2 = ShapeLayout.picture(id)
 	if picture.has_area():
 		_draw_picture(on, id, each[3], picture, tint)
+	if SynthSections.CHOOSERS.has(id):
+		_draw_chooser(on, SynthSections.CHOOSERS[id], tint)
 	if idle and picture.has_area():
 		on.draw_rect(picture, Color(BOX, 0.72))
 		var words: Rect2 = Rect2(
@@ -217,9 +229,25 @@ func _draw_picture(on: CanvasItem, id: String, kind: int, rect: Rect2, tint: Col
 			SynthPictures.table(on, rect, _table(table), _front(), position, -1.0, tint)
 			_caption(on, rect, Param.choice(_info("wave_table"), table).to_upper(), tint)
 		SynthSections.Picture.CURVE:
-			var cutoff: float = values["cutoff"]
-			SynthPictures.curve(on, rect, cutoff, values["resonance"], values["filter_env"], tint)
-			_caption(on, rect, "DRAG: CUTOFF ACROSS, RESONANCE UP", tint)
+			SynthPictures.curve(on, rect, _keyboard.music, values, tint)
+			var type: int = int(values["filter_type"])
+			var named: String = Param.choice(_info("filter_type"), type).to_upper()
+			if type == SynthSections.VOWEL_FILTER:
+				var vowel: String = SynthSections.vowel_of(_travel("cutoff"))
+				_caption(on, rect, "VOWEL %s   DRAG: THE VOWEL ACROSS, NARROWER UP" % vowel, tint)
+			else:
+				var slope: String = Param.choice(_info("filter_slope"), values["filter_slope"])
+				_caption(
+					on, rect, "%s %s   DRAG: CUTOFF ACROSS, RESONANCE UP" % [named, slope], tint
+				)
+		SynthSections.Picture.DRIVE:
+			var amount: float = values["drive"]
+			var points: PackedFloat32Array = _keyboard.music.drive_curve(
+				amount, values["drive_shape"], DRIVE_POINTS
+			)
+			SynthPictures.drive(on, rect, points, tint if amount > 0.0 else Color(tint, 0.45))
+			var where: String = Param.choice(_info("drive_place"), values["drive_place"])
+			_caption(on, rect, where.to_upper() if amount > 0.0 else "OFF", tint)
 		SynthSections.Picture.ENVELOPE:
 			var names: Array = SynthSections.section(id)[2]
 			var travels: Array[float] = [_travel(names[0]), _travel(names[1]), _travel(names[3])]
@@ -243,12 +271,36 @@ func _draw_knob(on: CanvasItem, param: String, tint: Color) -> void:
 	var touched: bool = _keyboard.big.shape.touched == param
 	if hot or touched:
 		Gear.fill(on, cell.grow(-2.0), Color(tint, 0.14 if hot else 0.07), 6)
+	var vowel: bool = int(_values.get("filter_type", 0.0)) == SynthSections.VOWEL_FILTER
+	var words: Array[String] = SynthSections.words_of(dial, vowel)
+	# The slope does nothing on the vowel filter: dimmed.
+	var shown: Color = Color(tint, 0.35) if vowel and param == "filter_slope" else tint
 	var label: Rect2 = Rect2(cell.position + Vector2(2.0, 2.0), Vector2(cell.size.x - 4.0, 18.0))
-	Gear.text(on, label, dial.label, TINY, Color(tint, 0.95))
+	Gear.text(on, label, words[0], TINY, Color(shown, 0.95))
 	var center: Vector2 = ShapeLayout.knob_at(param)
-	Gear.encoder(on, center, ShapeLayout.KNOB_RADIUS, dial.position(), tint, hot)
+	Gear.encoder(on, center, ShapeLayout.KNOB_RADIUS, dial.position(), shown, hot)
 	var value: Rect2 = Rect2(Vector2(cell.position.x, center.y + 26.0), Vector2(cell.size.x, 18.0))
-	Gear.text(on, value, dial.text(), TINY + 1, Gear.TEXT if hot or touched else DIM)
+	Gear.text(on, value, words[1], TINY + 1, Gear.TEXT if hot or touched else DIM)
+
+
+## A chooser's row of buttons over its picture (`held`: its knob and how
+## many values): one a value, named by the engine's word for it, the one
+## the knob is on lit.
+func _draw_chooser(on: CanvasItem, held: Array, tint: Color) -> void:
+	var param: String = held[0]
+	var now: int = int(_values.get(param, 0.0))
+	var info: Dictionary = _info(param)
+	for value: int in int(held[1]):
+		var part: GearPart = _keyboard.part(_chooser_id(param, value))
+		var glow: float = 1.0 if value == now else 0.0
+		if part != null and (part.hovered or part.held) and value != now:
+			glow = 0.3
+		var rect: Rect2 = ShapeLayout.chooser(param, value)
+		Gear.button(on, rect, SynthSections.choice_word(info, value), tint, glow, TINY + 1)
+
+
+static func _chooser_id(param: String, value: int) -> String:
+	return "%s:%s:%d" % [ShapeLayout.CHOOSE_ID, param, value]
 
 
 # --- the sound's own box ---
