@@ -23,6 +23,20 @@ const BEATS: int = Section.BEATS_PER_BAR
 ## Where the songs are written, for `tools/render.sh --song`.
 const SAVES: String = "res://.shots/tests/chores/"
 
+
+## What `_loudest_by` heard of each track asked for, a number for each bar
+## (or beat), by two measures.
+class Heard:
+	## The loudest of the frames read on a place in it: what it plays, its
+	## hits and their tails. On long frames that holds a moment of what the
+	## bar before left over the line too, so it says only what plays.
+	var played: Array[PackedFloat32Array] = []
+	## The loudest of only the frames whose levels are all of it (the place
+	## two before the one read inside it too, past its first step), or -1
+	## where no frame was: what is quiet.
+	var alone: Array[PackedFloat32Array] = []
+
+
 var _studio: Studio
 var _music: SongPlayer
 var _laptop: StudioLaptop
@@ -105,18 +119,21 @@ func test_a_crash_only_on_the_first_bar_and_a_fill_on_the_last_of_every_four() -
 	_music.set_playing(false)
 	await _frames(2)
 	# Heard: the engine's levels, bar by bar.
-	var heard: Array[PackedFloat32Array] = await _loudest_by(1, [CYMBAL, SNARE], 8)
-	_note("cymbal by bar", heard[0])
-	_note("snare by bar", heard[1])
-	check(heard[0][0] > 0.05, "the crash on bar 1: %s" % heard[0])
+	var heard: Heard = await _loudest_by(1, [CYMBAL, SNARE], 8)
+	_note("cymbal by bar", heard.played[0])
+	_note("snare by bar", heard.played[1])
+	check(heard.played[0][0] > 0.05, "the crash on bar 1: %s" % heard.played[0])
 	for bar: int in range(1, 8):
-		check(heard[0][bar] < 0.01, "and on no other (bar %d: %s)" % [bar + 1, heard[0][bar]])
+		var crash: float = heard.alone[0][bar]
+		check(crash >= 0.0 and crash < 0.01, "and on no other (bar %d: %s)" % [bar + 1, crash])
 	for bar: int in 8:
-		var plays: bool = bar == 3 or bar == 7
-		check(
-			(heard[1][bar] > 0.05) == plays,
-			"the snare %s on bar %d: %s" % ["plays" if plays else "quiet", bar + 1, heard[1][bar]]
-		)
+		if bar == 3 or bar == 7:
+			check(
+				heard.played[1][bar] > 0.05, "the snare on bar %d: %s" % [bar + 1, heard.played[1]]
+			)
+		else:
+			var snare: float = heard.alone[1][bar]
+			check(snare >= 0.0 and snare < 0.05, "the snare quiet on bar %d: %s" % [bar + 1, snare])
 	# A tap on a bar its rule keeps quiet makes the rule plain mutes, and
 	# that bar plays.
 	_music.set_playing(false)
@@ -158,16 +175,18 @@ func test_a_kick_out_for_a_beat_and_a_beat_of_silence() -> void:
 	_music.set_playing(false)
 	await _frames(2)
 	# Heard, beat by beat: the kick, and the whole output after the master.
-	var heard: Array[PackedFloat32Array] = await _loudest_by(BEATS, [KICK, -1], 2)
-	_note("kick by beat", heard[0])
-	_note("output by beat", heard[1])
+	var heard: Heard = await _loudest_by(BEATS, [KICK, -1], 2)
+	var kick: PackedFloat32Array = heard.played[0]
+	var output: PackedFloat32Array = heard.played[1]
+	_note("kick by beat", kick)
+	_note("output by beat", output)
 	for beat: int in 8:
 		if beat == 6 or beat == 7:
 			continue
-		check(heard[0][beat] > 0.02, "the kick on beat %d: %s" % [beat + 1, heard[0]])
-	check(heard[0][6] < heard[0][5] * 0.1, "out for its beat: %s" % heard[0])
-	check(heard[1][6] > 0.001, "the room still rings there: %s" % heard[1])
-	eq(heard[1][7], 0.0, "and on the silent beat, nothing at all: %s" % heard[1])
+		check(kick[beat] > 0.02, "the kick on beat %d: %s" % [beat + 1, kick])
+	check(kick[6] < kick[5] * 0.1, "out for its beat: %s" % kick)
+	check(output[6] > 0.001, "the room still rings there: %s" % output)
+	eq(output[7], 0.0, "and on the silent beat, nothing at all: %s" % output)
 
 
 func test_a_riser_drawn_over_two_bars_rises() -> void:
@@ -372,19 +391,33 @@ func _note(what: String, values: PackedFloat32Array) -> void:
 ## `tracks` (-1: the whole output after the master), the loudest the engine
 ## said it was in each bar (`per` 1) or beat (`per` 4), counting only the
 ## steps after the first of each (a mute comes in on its line, and what the
-## step before left rings a moment into it).
-func _loudest_by(per: int, tracks: Array, bars: int) -> Array[PackedFloat32Array]:
-	var found: Array[PackedFloat32Array] = []
+## step before left rings a moment into it), by two measures (`Heard`).
+##
+## What a frame reads is the loudest since the place two frames before, not
+## at the place it reads (`SongPlayer._hear` adds the engine's reports that
+## came due to the one it published last, so that no hit is skipped). On
+## long frames that reaches back over the line: at 95 ms a frame the snare
+## struck on bar 4's last beat read 0.08 on bar 5's second step, where on
+## quick frames it had died down to below 0.05.
+func _loudest_by(per: int, tracks: Array, bars: int) -> Heard:
+	var heard: Heard = Heard.new()
 	for track: Variant in tracks:
 		var each: PackedFloat32Array = PackedFloat32Array()
 		each.resize(bars * per)
-		found.append(each)
+		heard.played.append(each)
+		var alone: PackedFloat32Array = PackedFloat32Array()
+		alone.resize(bars * per)
+		alone.fill(-1.0)
+		heard.alone.append(alone)
 	var steps: int = Song.STEPS_PER_BAR / per
 	_music.set_playing(true)
 	var bar_msec: float = 4.0 * 60000.0 / _music.song.tempo
 	var deadline: int = Time.get_ticks_msec() + roundi((bars + 4) * bar_msec)
 	var started: bool = false
 	var last: int = -1
+	# The places read, each once: a frame's levels began in the one two
+	# before the newest (or later).
+	var places: PackedInt32Array = PackedInt32Array()
 	while Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 		var place: int = _music.section_step
@@ -394,15 +427,22 @@ func _loudest_by(per: int, tracks: Array, bars: int) -> Array[PackedFloat32Array
 		if place < last:
 			# Round from the top: heard through.
 			break
+		if place != last:
+			places.append(place)
 		last = place
 		var slot: int = place / steps
-		if place % steps >= 1 and slot < bars * per:
-			for index: int in tracks.size():
-				var track: int = tracks[index]
-				var now: float = _music.output_peak if track < 0 else _music.track_loudness(track)
-				found[index][slot] = maxf(found[index][slot], now)
+		if place % steps < 1 or slot >= bars * per:
+			continue
+		var began: int = places[-3] if places.size() >= 3 else -1
+		var alone: bool = began >= 0 and began / steps == slot and began % steps >= 1
+		for index: int in tracks.size():
+			var track: int = tracks[index]
+			var now: float = _music.output_peak if track < 0 else _music.track_loudness(track)
+			heard.played[index][slot] = maxf(heard.played[index][slot], now)
+			if alone:
+				heard.alone[index][slot] = maxf(heard.alone[index][slot], now)
 	_music.set_playing(false)
-	return found
+	return heard
 
 
 ## Plays the song from its top and listens to the studio's bus through

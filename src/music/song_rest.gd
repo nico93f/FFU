@@ -42,6 +42,12 @@ var frames_then: int = 0
 ## For a song of sections: the step count the song's top is on (its place is
 ## the count less this), kept by `SongPlayer`.
 var song_top: int = 0
+## Whether the place stands at where the transport started (`count_place`)
+## though it plays: started as its engine woke, the song is not heard until
+## the engine mixes its first block, up to a mix later. Run from the press,
+## the clock was ahead of the engine when it was first heard, and the place
+## went back. Until the next rest (`begin`).
+var held: bool = false
 var levels: PackedFloat32Array = PackedFloat32Array()
 var notes: PackedInt32Array = PackedInt32Array()
 var voices: PackedInt32Array = PackedInt32Array()
@@ -63,6 +69,7 @@ func begin(count: int, into: float, step: int, now: float, frames: int, tracks: 
 	since = now
 	frames_then = frames
 	_last_count = maxi(count, 0)
+	held = false
 	# (Packed arrays are values: each is sized where it is kept.)
 	levels.resize(tracks)
 	_hit_at.resize(tracks)
@@ -78,21 +85,24 @@ func begin(count: int, into: float, step: int, now: float, frames: int, tracks: 
 	voices.fill(0)
 
 
-## The transport started again from the top at `now`, the engine having
-## rendered `frames`.
-func restart(now: float, frames: int) -> void:
+## The transport started again at `now`, the engine having rendered
+## `frames`: from the top of its loop, and of a song of sections from
+## `place`, the step in the song it starts on (an entry's start: FROM HERE).
+## `hold`: it stands there until its engine is heard (`held`).
+func restart(now: float, frames: int, place: int = 0, hold: bool = false) -> void:
 	count_place = 0.0
 	song_step = 0
 	since = now
 	frames_then = frames
-	song_top = 0
+	song_top = -place
+	held = hold
 	_last_count = -1
 
 
 ## Where the song is at `now`, in steps since the transport started, for a
 ## song at `tempo` that is `playing`.
 func place(now: float, tempo: float, playing: bool) -> float:
-	if not playing:
+	if not playing or held:
 		return count_place
 	return count_place + (now - since) * tempo / 60.0 * Song.STEPS_PER_BEAT
 
