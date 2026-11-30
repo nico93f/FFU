@@ -26,11 +26,44 @@ const MACHINES: Dictionary[String, Array] = {
 	"mouth_choir": [Rect2(-0.78, -0.46, 1.56, 0.92), Rect2(), 0.94, 0.84, "MOUTH CHOIR"],
 }
 
+## What Into says for the nearest free jack (as empty does).
+const AUTO: String = "auto"
+
 ## Which machine.
-@export_enum("lug", "chord_bar", "crank", "pot", "mouth_choir") var what: String = "lug"
+@export_enum("lug", "chord_bar", "crank", "pot", "mouth_choir") var what: String = "lug":
+	set(value):
+		what = value
+		# The Bop Pot's Into lists drum machines, the others' synthesizers.
+		notify_property_list_changed()
 ## The piece its cable is plugged into at the start (a synthesizer's name in
-## this file, or a drum machine's for the Bop Pot; empty: the nearest).
+## this file, or a drum machine's for the Bop Pot; empty or `auto`: the
+## nearest). In the Inspector, a list of them (package E2: `choices`).
 @export var into: String = ""
+
+
+## In the Inspector, Into is a list of what it can be plugged into.
+func _validate_property(property: Dictionary) -> void:
+	if property["name"] == "into":
+		property["hint"] = PROPERTY_HINT_ENUM_SUGGESTION
+		property["hint_string"] = ",".join(choices())
+
+
+## What Into can name, as the Inspector's list offers it (iteration 18's
+## package E2): `auto` (the nearest free jack), then by its piece's name each
+## synthesizer of the studio drawn with it (for the Bop Pot each drum
+## machine), in the scene's order, folders and all. A name typed before
+## that is not among them stays as it is, and is warned.
+func choices() -> PackedStringArray:
+	var found: PackedStringArray = PackedStringArray([AUTO])
+	var scene: LevelScene = LevelGroup.scene_of(self)
+	if scene == null:
+		return found
+	var wants: StringName = &"drum_machine" if what == "pot" else &"synth"
+	for piece: LevelPiece in scene.pieces():
+		var called: String = String(piece.name)
+		if piece.kind() == wants and not called.contains(",") and not found.has(called):
+			found.append(called)
+	return found
 
 
 func _what() -> String:

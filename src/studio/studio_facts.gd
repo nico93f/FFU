@@ -484,7 +484,8 @@ func _plug() -> void:
 	for machine: Placed in machines:
 		machine.into = ""
 		var asked: String = str(machine.fields.get("into", "")).strip_edges()
-		if asked.is_empty():
+		# `auto` (the editor's list, iteration 18's package E2): as empty.
+		if asked.is_empty() or asked == "auto":
 			continue
 		var target: Placed = named(asked)
 		if target != null and target.dark:

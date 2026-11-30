@@ -106,8 +106,7 @@ func _said_more() -> String:
 ## drawn here (F6), the player just inside its door.
 func walk() -> void:
 	var studio: Level = to_level()
-	for piece: LevelPiece in pieces():
-		piece.queue_free()
+	_put_away(true)
 	var scene: PackedScene = load(MAIN)
 	var game: Node = scene.instantiate()
 	game.set(&"level", Level.open(STARTER))
@@ -210,7 +209,7 @@ static func _colour_of(target: StudioFacts.Placed) -> Color:
 ## A warning on a piece, and on the root.
 func _warn(called: String, what: String) -> void:
 	problems.append("%s: %s" % [called, what])
-	var piece: LevelPiece = get_node_or_null(NodePath(called)) as LevelPiece
+	var piece: LevelPiece = piece_named(called)
 	if piece != null:
 		var said: PackedStringArray = piece.problems.duplicate()
 		said.append(what)

@@ -156,17 +156,24 @@ static func pieces_of(level: Level, problems: Array[String] = []) -> Array[Level
 
 ## A piece as a level's data.
 static func data_of(piece: LevelPiece) -> Dictionary:
+	return data_at(piece, piece.transform)
+
+
+## A piece as a level's data, placed and turned as `frame` says (where the
+## level has it: a piece in a folder, iteration 18's package E2, is placed
+## in its folder's space).
+static func data_at(piece: LevelPiece, frame: Transform3D) -> Dictionary:
 	if piece.kind() == UNKNOWN:
 		var kept: Dictionary = piece.extra.duplicate(true)
 		kept[Level.NAME] = String(piece.name)
-		kept[Level.AT] = _write(piece.position)
+		kept[Level.AT] = _write(frame.origin)
 		return kept
 	var data: Dictionary = {
 		Level.KIND: String(piece.kind()),
 		Level.NAME: String(piece.name),
-		Level.AT: _write(piece.position),
+		Level.AT: _write(frame.origin),
 	}
-	var turn: float = Level.turn_of(piece.basis.orthonormalized())
+	var turn: float = Level.turn_of(frame.basis.orthonormalized())
 	if turn != 0.0:
 		data[Level.TURN] = turn
 	data.merge(held_by(piece))
