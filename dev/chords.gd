@@ -127,6 +127,9 @@ var _cables_from: int = -1
 var _cut: Camera3D = null
 ## What is measured as it stands, not a frame's average.
 var _kept: Dictionary[String, float] = {}
+## The easy machines' screens' drawing, all told, as the measuring began
+## (-1: not yet).
+var _easy_from: Vector2i = Vector2i(-1, -1)
 
 
 func _ready() -> void:
@@ -586,6 +589,14 @@ func _measure() -> void:
 			_roll_over = face.over.draws
 	if _pages_from.is_empty():
 		_pages_from = _pages_drawn()
+	# The easy machines' screens (iteration 15, package F): drawn only when
+	# what they show changes; what their drawing took, and how often.
+	if _easy_from.x < 0:
+		_easy_from = Vector2i(PlugLook.drawn_usec, PlugLook.drawn_times)
+	_kept["easy_draw_us_a_frame"] = (
+		float(PlugLook.drawn_usec - _easy_from.x) / (_frame - _measure_from + 1)
+	)
+	_kept["easy_draws"] = PlugLook.drawn_times - _easy_from.y
 	if _frame < _measure_from + _measure_frames:
 		return
 	var pages: Dictionary[String, float] = _pages_drawn()

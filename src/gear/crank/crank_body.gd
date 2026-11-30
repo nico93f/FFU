@@ -39,8 +39,9 @@ const RATE_PITCH: float = 0.1
 const RANGE_X: Array[float] = [0.3, 0.37, 0.44]
 const SOUND_X: Array[float] = [0.315, 0.435]
 const SOUND_Z: Array[float] = [0.14, 0.192]
-## The CHORD PROGRESSION part, and the near row.
-const STRIP_AT: Vector3 = Vector3(-0.015, TOP, 0.185)
+## Where the paper roll's board stands (its bottom edge's middle: iteration
+## 15, package F), over the glass case's far rail; and the near row.
+const ROLL_AT: Vector3 = Vector3(0.1, TOP + 0.215, -0.37)
 const NEAR_ROW: float = 0.312
 ## The red button, out of the way at the far left, under the nameplate.
 const WIPE_AT: Vector2 = Vector2(-0.4, -0.065)
@@ -264,6 +265,16 @@ func _build_case() -> void:
 	for row: int in PinDrum.ROWS:
 		var x: float = DRUM_AT.x + PinDrum.row_x(row)
 		_print(names[row % 4], Vector2(x, high.z + 0.018), _dim(CrankLook.INK), 0, 0.013)
+	# What the drum is (iteration 15, package F): the paper roll over it is
+	# the synthesizer's notes, the drum what turning plays.
+	var says: Label3D = _print(
+		"PIN DRUM: WHAT TURNING PLAYS",
+		Vector2(CASE.get_center().x, high.z - 0.02),
+		CrankLook.INK,
+		0,
+		0.014
+	)
+	says.position.y = TOP + 0.006 + GearLook.PRINT_LIFT
 
 
 ## The crank: a round brass table out on the box's right side, a post in
@@ -411,7 +422,7 @@ func _build_buttons() -> void:
 ## Along the near edge: the red button, GATE and SWING, PLAY and REC, and
 ## the card.
 func _build_near_row() -> void:
-	_crank.add_part(WipeButton.new("LEAD"), self, Vector3(WIPE_AT.x, TOP, WIPE_AT.y))
+	_crank.add_part(WipeButton.new("SYNTH"), self, Vector3(WIPE_AT.x, TOP, WIPE_AT.y))
 	_print(WipeButton.KEY_HINT, Vector2(WIPE_AT.x + 0.055, WIPE_AT.y - 0.006), GearLook.HINT, 1)
 	_print(WipeButton.UNDER, Vector2(WIPE_AT.x + 0.055, WIPE_AT.y + 0.018), CrankLook.INK, 1, 0.01)
 	gate = GearKnob.new("gate", KNOB_RADIUS_TOP)

@@ -1,26 +1,33 @@
 class_name LugBody
 extends Node3D
-## The Lug as an object: a chunky box on a short fat post, with a blue
-## rubber bumper all round it, its top a faceplate that leans towards whoever
-## plays it. It builds the object, says where every part is and lights it;
-## what the parts do is `Lug`.
+## The Lug as an object: a chunky box on a short fat post, with a rubber
+## bumper all round it, its top a faceplate that leans towards whoever plays
+## it. It builds the object, says where every part is and lights it; what
+## the parts do is `Lug`.
 ##
-## Its origin is on the floor in the middle, and the player stands on the +Z
-## side. Everything to press is on `face`: its origin is the middle of the
-## faceplate, -Z up the slope, +Y out of the surface. From the far edge:
+## Since iteration 15's package F it is laid out as page 02 of
+## `auditions/2026-11-29-easy-inputs/` draws it: a remote for the
+## synthesizer it is plugged into. Its origin is on the floor in the middle,
+## and the player stands on the +Z side. Everything to press is on `face`:
+## its origin is the middle of the faceplate, -Z up the slope, +Y out of the
+## surface. From the far edge:
 ##
-## - the strip screen on the left, the CHORD PROGRESSION part on the right
-## - THE KNOB on the left, the five words round it; on the right the four
-##   GROOVE buttons, and under them the eight note pads in two rows
+## - the screen on the left (the synthesizer's bass line, `LugScreen`); on
+##   the right the lamps and TAKE BACK (`PlugPanel`), under the INTO plate
+##   that stands on the far edge (the cable's, `StudioCables`)
+## - THE KNOB on the left, the five words round it, "SYNTH 1'S SOUND" under
+##   it; on the right the four GROOVE cards (`LugCard`), and under them the
+##   eight note pads in two rows
 ## - along the near edge PLAY, REC, OCTAVE down and up, PUMP and the kick's
-##   light, the name, and the red button that wipes the bass
+##   light, the name, and the red button that wipes the synthesizer
 ##
-## The box (`box`, the post's top and everything on it) bounces a little on
-## the kick while PUMP is on. All measurements are metres.
+## The bumper glows in the colour of the synthesizer it is plugged into. The
+## box (`box`, the post's top and everything on it) bounces a little on the
+## kick while PUMP is on. All measurements are metres.
 
 ## The faceplate: how wide and deep, how high its middle is, and how far it
 ## leans towards the player, in radians.
-const FACE: Vector2 = Vector2(1.06, 0.76)
+const FACE: Vector2 = Vector2(1.1, 0.9)
 const FACE_Y: float = 0.98
 const TILT: float = 0.3
 ## The box under the faceplate, the bumper round it, and the post.
@@ -28,38 +35,42 @@ const BOX_THICK: float = 0.34
 const BUMPER: float = 0.055
 const POST_RADIUS: float = 0.15
 const FOOT_RADIUS: float = 0.36
-## The bumper's blue rubber.
+## The bumper's rubber, before it takes the colour of what it is plugged
+## into.
 const RUBBER: Color = Color(0.2, 0.42, 1.0)
 
 ## Where the parts are, across and up the faceplate.
-const KNOB_AT: Vector2 = Vector2(-0.235, 0.05)
-const WORD_RADIUS: float = 0.232
+const KNOB_AT: Vector2 = Vector2(-0.25, 0.078)
+const WORD_RADIUS: float = 0.218
 const WORD_HEIGHT: float = 0.021
-const SCREEN_AT: Vector2 = Vector2(-0.24, -0.29)
-const SCREEN_SIZE: Vector2 = Vector2(0.44, 0.11)
-const SCREEN_PIXELS: Vector2i = Vector2i(440, 110)
-const SCREEN_TILT: float = 0.5
-const STRIP_AT: Vector2 = Vector2(0.27, -0.28)
-const STRIP_LEAN: float = 0.12
-## The right half: GROOVE over the eight pads, four across.
-const COLUMN_X: float = 0.1
-const COLUMN_PITCH: float = 0.12
-const GROOVE_Z: float = -0.13
-const GROOVE: Vector3 = Vector3(0.108, 0.012, 0.052)
-const PAD_ROWS: Array[float] = [-0.012, 0.1]
-const PAD: Vector3 = Vector3(0.1, 0.014, 0.095)
+## The screen: its middle across, where its foot is, its size and pixels,
+## and how far it stands up from the face.
+const SCREEN_AT: Vector2 = Vector2(-0.215, -0.185)
+const SCREEN_SIZE: Vector2 = Vector2(0.64, 0.25)
+const SCREEN_PIXELS: Vector2i = Vector2i(768, 300)
+const SCREEN_TILT: float = 0.38
+## The lamps and TAKE BACK, at the top right.
+const LAMPS_AT: Vector2 = Vector2(0.355, -0.432)
+const LAMPS_WIDE: float = 0.34
+## The right half: GROOVE cards, two by two, over the eight pads.
+const CARDS_X: Array[float] = [0.17, 0.39]
+const CARDS_Z: Array[float] = [-0.1, -0.015]
+const COLUMN_X: float = 0.122
+const COLUMN_PITCH: float = 0.106
+const PAD_ROWS: Array[float] = [0.105, 0.205]
+const PAD: Vector3 = Vector3(0.096, 0.014, 0.086)
 ## The near row.
-const ROW_Z: float = 0.27
-const HINT_Z: float = 0.325
+const ROW_Z: float = 0.335
+const HINT_Z: float = 0.39
 const BUTTON: Vector3 = Vector3(0.085, 0.012, 0.05)
 const SMALL: Vector3 = Vector3(0.056, 0.012, 0.05)
-const PLAY_X: float = -0.46
-const RECORD_X: float = -0.365
-const OCTAVE_X: float = -0.2
-const PUMP_X: float = 0.0
-const KICK_X: float = 0.088
-const NAME_X: float = 0.26
-const WIPE_X: float = 0.46
+const PLAY_X: float = -0.48
+const RECORD_X: float = -0.385
+const OCTAVE_X: float = -0.22
+const PUMP_X: float = -0.04
+const KICK_X: float = 0.048
+const NAME_X: float = 0.21
+const WIPE_X: float = 0.47
 ## From a row of buttons to the lettering over it.
 const CAPTION: float = 0.043
 const AMBER: Color = Color(0.91, 0.63, 0.3)
@@ -67,7 +78,7 @@ const PUMP_PINK: Color = Color(1.0, 0.45, 0.75)
 const NEXT_AMBER: Color = Color(1.0, 0.7, 0.28)
 ## How much the bumper glows by itself, and how much more with the bass at
 ## its loudest: from across the room the Lug pulses with the bass.
-const BUMPER_GLOW: float = 0.0
+const BUMPER_GLOW: float = 0.12
 const BUMPER_BASS: float = 0.45
 ## How far the box sinks on a kick at its loudest with PUMP on, and its
 ## spring back.
@@ -82,14 +93,17 @@ var grooves: Array[GearButton] = []
 var pads: Array[GearPad] = []
 var kick_light: GearLight
 var screen: GearScreen
+## The lamps and TAKE BACK.
+var lamps: PlugPanel
 
 var _lug: Lug
 var _pad_numbers: Array[Label3D] = []
 var _pad_names: Array[Label3D] = []
 var _glow: OmniLight3D
 var _bumper: StandardMaterial3D
-## LUG on the back of the box, for the room.
+## LUG on the back of the box, for the room, and the knob's caption.
 var _back_name: Label3D
+var _sound_caption: Label3D
 ## The parts of the box on the faceplate that cast shadows.
 var _casts: Array[GeometryInstance3D] = []
 var _bounce: float = 0.0
@@ -98,6 +112,7 @@ var _bounce_speed: float = 0.0
 ## the key, the register), so they are written only when that changes.
 var _named_for: String = ""
 var _flashed: int = -1
+var _captioned: String = ""
 
 
 func _init(lug: Lug, screen_face: Control) -> void:
@@ -114,20 +129,27 @@ func _init(lug: Lug, screen_face: Control) -> void:
 	_build_right()
 	_build_near_row()
 	_build_screen(screen_face)
+	lamps = PlugPanel.new(_lug, _lug.plug, LAMPS_WIDE)
+	lamps.position = Vector3(LAMPS_AT.x, 0.0, LAMPS_AT.y)
+	face.add_child(lamps)
 
 
 func _process(delta: float) -> void:
 	var music: SongPlayer = _lug.music
 	var mine: Track = music.song.tracks[_lug.track]
-	var bass: float = music.level(mine.id)
+	var bass: float = music.track_level(_lug.track)
 	knob.value = _lug.knob
 	knob.tint = mine.color
 	knob.swell = bass
 	knob.owned = _lug.sound_is_mine()
 	_glow.light_color = mine.color
 	_glow.light_energy = 0.12 + bass * 0.9
-	GearLook.light(_bumper, RUBBER, BUMPER_GLOW + bass * BUMPER_BASS)
+	GearLook.light(_bumper, mine.color, BUMPER_GLOW + bass * BUMPER_BASS)
 	_back_name.modulate = mine.color.lightened(0.2 + bass * 0.5)
+	var caption: String = "%s'S SOUND" % _lug.plug.title()
+	if caption != _captioned:
+		_captioned = caption
+		_sound_caption.text = caption
 	_light_buttons(music)
 	_light_pads(music, mine)
 	_bounce_on_kick(music, delta)
@@ -141,9 +163,9 @@ func hand_rests() -> Array[Vector3]:
 
 
 ## Nothing lying flat on the faceplate casts a shadow (buttons, pads,
-## lettering, the CHORD PROGRESSION part): a shadow a centimetre long is not
-## worth drawing everything again for the lamp's shadow, every frame. The
-## knob does, and the box, the bumper and the post, and the hands.
+## lettering, the lamps): a shadow a centimetre long is not worth drawing
+## everything again for the lamp's shadow, every frame. The knob does, and
+## the box, the bumper and the post, and the hands.
 func flat_shadows() -> void:
 	for node: Node in face.find_children("*", "GeometryInstance3D", true, false):
 		var shape: GeometryInstance3D = node as GeometryInstance3D
@@ -158,6 +180,12 @@ func near_edge() -> Vector3:
 	return face.transform * Vector3(0.0, 0.0, FACE.y / 2.0)
 
 
+## Where the far edge of the faceplate is, across at `x`, in the
+## instrument's space: the INTO plate stands just behind it.
+func far_edge(x: float) -> Vector3:
+	return face.transform * Vector3(x, 0.0, -FACE.y / 2.0)
+
+
 # --- lights ---
 
 
@@ -165,7 +193,7 @@ func _light_buttons(music: SongPlayer) -> void:
 	var beat: float = 1.0 - music.beat_phase
 	var chosen: int = _lug.groove()
 	for index: int in grooves.size():
-		grooves[index].light(AMBER, 1.15 if index == chosen else 0.12)
+		grooves[index].light(AMBER, 1.15 if index == chosen else 0.42)
 	var play: GearButton = _lug.part("play") as GearButton
 	play.light(Gear.GO, 0.9 + beat * 1.2 if music.playing else 0.18)
 	var record: GearButton = _lug.part("record") as GearButton
@@ -179,9 +207,9 @@ func _light_buttons(music: SongPlayer) -> void:
 		(_lug.part(id) as GearButton).light(Color.WHITE, 0.1)
 
 
-## The pads in the bass's colour, HOME brightest and the two into the next
-## chord in amber; a pad flashes when the bass plays its note, and its name
-## is the note it plays over the chord heard now.
+## The pads in the synthesizer's colour, HOME brightest and the two into the
+## next chord in amber; a pad flashes when the bass plays its note, and its
+## name is the note it plays over the chord heard now.
 func _light_pads(music: SongPlayer, mine: Track) -> void:
 	var chords: Progression = music.song.progression
 	var bar: int = posmod(music.bar if music.playing else 0, chords.size())
@@ -261,7 +289,7 @@ func _build_post() -> void:
 
 
 ## The box: a thick slab under the faceplate, a plate on top of it, and the
-## blue bumper all round its edge.
+## bumper all round its edge.
 func _build_box() -> void:
 	var shell: StandardMaterial3D = Shapes.paint(Color(0.14, 0.16, 0.24), 0.0, 0.45)
 	var slab: MeshInstance3D = Shapes.box(Vector3(FACE.x, BOX_THICK, FACE.y), shell)
@@ -304,7 +332,8 @@ func _build_box() -> void:
 		face.add_child(top_across)
 
 
-## THE KNOB, and the five words round it with a tick each.
+## THE KNOB, the five words round it with a tick each, and under it whose
+## sound it is.
 func _build_knob() -> void:
 	knob = LugKnob.new(Lug.KNOB)
 	_lug.add_part(knob, face, Vector3(KNOB_AT.x, 0.0, KNOB_AT.y))
@@ -320,34 +349,42 @@ func _build_knob() -> void:
 		tick.position = Vector3(mark.x, 0.001, mark.y)
 		tick.rotation.y = -angle
 		face.add_child(tick)
-	_print("[ ]", KNOB_AT + Vector2(0.0, 0.165), GearLook.HINT, 0, 0.014)
+	_print("[ ]", KNOB_AT + Vector2(0.0, 0.158), GearLook.HINT, 0, 0.014)
+	_sound_caption = _print("", KNOB_AT + Vector2(0.0, 0.198), GearLook.INK, 0, 0.019)
 
 
-## GROOVE, and the eight note pads under it.
+## GROOVE, as cards two by two, and the eight note pads under them.
 func _build_right() -> void:
 	for index: int in LugGrooves.NAMES.size():
-		var button: GearButton = GearButton.new(
-			"%s:%d" % [Lug.GROOVE, index], GROOVE, LugGrooves.NAMES[index], 0.0145
+		var card: LugCard = LugCard.new("%s:%d" % [Lug.GROOVE, index], index)
+		var at: Vector3 = Vector3(CARDS_X[index % 2], 0.0, CARDS_Z[index / 2])
+		_lug.add_part(card, face, at)
+		grooves.append(card)
+		var key: Label3D = GearLook.print_on("%d" % (index + 1), 0.011, GearLook.HINT)
+		key.position = Vector3(
+			LugCard.SIZE.x / 2.0 - 0.012,
+			LugCard.SIZE.y + GearLook.PRINT_LIFT,
+			-LugCard.SIZE.z / 2.0 + 0.012
 		)
-		_lug.add_part(button, face, Vector3(_column(index), 0.0, GROOVE_Z))
-		grooves.append(button)
-	_print("GROOVE", Vector2(_column(1.5) - 0.02, GROOVE_Z - CAPTION), GearLook.INK, -1)
-	_print("1 2 3 4", Vector2(_column(1.5) + 0.02, GROOVE_Z - CAPTION), GearLook.HINT, 1)
-	var caption_z: float = PAD_ROWS[0] - PAD.z / 2.0 - 0.02
-	_print("NOTES OF THE CHORD", Vector2(_column(1.5) - 0.02, caption_z), GearLook.INK, -1)
-	_print("A - K", Vector2(_column(1.5) + 0.02, caption_z), GearLook.HINT, 1)
+		card.add_child(key)
+	var over: float = CARDS_Z[0] - LugCard.SIZE.z / 2.0 - 0.02
+	var middle: float = (CARDS_X[0] + CARDS_X[1]) / 2.0
+	_print("GROOVE: PRESS TO SEND", Vector2(middle, over), GearLook.INK, 0, 0.0145)
+	var caption_z: float = PAD_ROWS[0] - PAD.z / 2.0 - 0.018
+	_print("NOTES OF THE CHORD", Vector2(_column(1.5) - 0.02, caption_z), GearLook.INK, -1, 0.0135)
+	_print("A - K", Vector2(_column(1.5) + 0.02, caption_z), GearLook.HINT, 1, 0.0135)
 	var letters: String = "ASDFGHJK"
 	for index: int in LugGrooves.PADS.size():
 		var at: Vector3 = Vector3(_column(index % 4), 0.0, PAD_ROWS[index / 4])
 		var pad: GearPad = GearPad.new("%s:%d" % [Lug.PAD, index], PAD)
 		_lug.add_part(pad, face, at)
 		pads.append(pad)
-		var number: Label3D = GearLook.print_on("%d" % (index + 1), 0.028)
+		var number: Label3D = GearLook.print_on("%d" % (index + 1), 0.026)
 		number.position = Vector3(0.0, PAD.y + GearLook.PRINT_LIFT, -0.012)
 		pad.add_child(number)
 		_pad_numbers.append(number)
 		var name_label: Label3D = GearLook.print_on("", 0.012)
-		name_label.position = Vector3(0.0, PAD.y + GearLook.PRINT_LIFT, 0.028)
+		name_label.position = Vector3(0.0, PAD.y + GearLook.PRINT_LIFT, 0.026)
 		pad.add_child(name_label)
 		_pad_names.append(name_label)
 		var letter: Label3D = GearLook.print_on(letters[index], 0.011, GearLook.HINT)
@@ -382,16 +419,16 @@ func _build_near_row() -> void:
 	_print("KICK", Vector2(KICK_X, ROW_Z + 0.026), GearLook.INK, 0, 0.01)
 	_print("LUG", Vector2(NAME_X, ROW_Z - 0.004), RUBBER.lightened(0.35), 0, 0.05)
 	_print("ONE-KNOB BASS", Vector2(NAME_X, ROW_Z + 0.044), RUBBER.lightened(0.2), 0, 0.012)
-	_lug.add_part(WipeButton.new("BASS"), face, Vector3(WIPE_X, 0.0, ROW_Z))
+	_lug.add_part(WipeButton.new("SYNTH"), face, Vector3(WIPE_X, 0.0, ROW_Z))
 	_print(WipeButton.KEY_HINT, Vector2(WIPE_X, ROW_Z - CAPTION), GearLook.HINT)
 	_print(WipeButton.UNDER, Vector2(WIPE_X, ROW_Z + 0.045), GearLook.INK, 0, 0.011)
 
 
-## The strip screen stands up a little from the faceplate on a wedge.
+## The screen stands up from the faceplate on a wedge, along its far edge.
 func _build_screen(screen_face: Control) -> void:
 	var run: float = SCREEN_SIZE.y * cos(SCREEN_TILT)
 	var rise: float = SCREEN_SIZE.y * sin(SCREEN_TILT)
-	var near: float = SCREEN_AT.y + SCREEN_SIZE.y / 2.0
+	var near: float = SCREEN_AT.y
 	var support: MeshInstance3D = Shapes.wedge(
 		Vector3(SCREEN_SIZE.x + GearScreen.BEZEL * 2.0, rise, run),
 		Shapes.paint(Color(0.1, 0.11, 0.16), 0.0, 0.5)
@@ -403,6 +440,7 @@ func _build_screen(screen_face: Control) -> void:
 	screen.rotation.x = SCREEN_TILT
 	screen.translate_object_local(Vector3(0.0, GearScreen.THICKNESS + 0.001, 0.0))
 	face.add_child(screen)
+	screen.on_demand = true
 
 
 static func _column(index: float) -> float:
