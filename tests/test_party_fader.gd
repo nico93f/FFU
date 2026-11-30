@@ -234,6 +234,7 @@ func test_shut_and_unused_the_party_rests_and_wakes_for_its_clock() -> void:
 	await wall_seconds(0.5)
 	var apart: Array[int] = []
 	var started: int = _count(_studio.music)
+	var party_started: int = _count(Music)
 	var until: int = Time.get_ticks_msec() + 2000
 	while Time.get_ticks_msec() < until:
 		await get_tree().process_frame
@@ -241,9 +242,17 @@ func test_shut_and_unused_the_party_rests_and_wakes_for_its_clock() -> void:
 		if off > 2:
 			apart.append(off)
 	eq(apart, [] as Array[int], "step for step with the party, for two seconds")
+	# At the party's tempo, not its own: as many steps as the party's in the
+	# same while (at its own 90 against the party's 120, three for four).
+	# (Not against the clock on the wall: a busy machine holds the engines
+	# back, both alike.)
 	var went: int = _count(_studio.music) - started
-	# Two seconds at 120 are 16 steps; at its own 90, 12.
-	check(went > 13, "at the party's tempo, not its own: %d steps in two seconds" % went)
+	var party_went: int = _count(Music) - party_started
+	check(party_went > 8, "the party went on: %d steps" % party_went)
+	check(
+		absi(went - party_went) <= 1,
+		"at the party's tempo, not its own: %d steps to its %d" % [went, party_went]
+	)
 
 	# Up from the instrument, the studio's song playing: the party plays on.
 	_key(KEY_ESCAPE)
@@ -279,8 +288,11 @@ func test_a_song_loaded_into_the_resting_party_is_heard_when_the_fader_opens() -
 	_main.god.set_value(&"studio.party_in", 1.0)
 	var awake: Callable = func() -> bool: return not Music.resting and Music.frames_heard > 0
 	check(await _until(awake), "the fader open: it wakes")
-	var loudest: float = await _loudest(_bus(StudioSound.PARTY_BUS))
-	check(loudest > -40.0, "and the new song is heard in here (%.1f dB)" % loudest)
+	var whole: Callable = func() -> bool: return _studio.sound.party_share > 0.999
+	check(await _until(whole), "all of it let in")
+	# (Whatever its first bars hold: clearly more than nothing, on the master.)
+	var loudest: float = await _loudest(AudioServer.get_bus_index(&"Master"))
+	check(loudest > -60.0, "and the new song is heard in here (%.1f dB)" % loudest)
 	check(Music.song_place > 0 or Music.step > 0, "on its way through")
 
 

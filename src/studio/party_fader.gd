@@ -51,6 +51,9 @@ const LADDER_FLOOR_DB: float = -48.0
 const LADDER_TOP_DB: float = -3.0
 ## How fast the ladder falls back, in dB a second (it rises at once).
 const LADDER_FALL: float = 40.0
+## How bright a lit light of it is (unshaded: much over 1 and the tone
+## mapping washes it to white).
+const LADDER_GLOW: float = 1.0
 ## A notch of the wheel, a press of Up or Down, and either with Shift.
 const NOTCH: float = 0.05
 const STEP: float = 0.1
@@ -78,6 +81,9 @@ var track: GearPart
 ## How many of the ladder's lights are lit, and the level it shows, in dB.
 var lit: int = 0
 var shown_db: float = -INF
+## What its frame takes (the ladder), in microseconds, eased (for measuring:
+## `dev/chords.gd`'s `chords-measure`).
+var cost_usec: float = 0.0
 
 ## Where the pointer is on the screen, from the last mouse event.
 var _pointer: Vector2 = Vector2.ZERO
@@ -85,7 +91,7 @@ var _pointer: Vector2 = Vector2.ZERO
 ## middle: dragged, the cap keeps that under the pointer.
 var _grip: float = 0.0
 var _glow: MeshInstance3D
-var _lights: Array[StandardMaterial3D] = []
+var _ladder: MultiMesh
 var _shown_level: float = -1.0
 
 
@@ -137,7 +143,7 @@ func _init() -> void:
 	# left of the picture and the party through the glass at its right.
 	close_view = View.new(Vector3(-0.1, 1.45, 1.4), Vector3(0.36, 1.2, 0.0), 50.0, 1.0)
 	# Tab: out through the glass at the party.
-	room_view = View.new(Vector3(-0.1, 1.55, 0.7), Vector3(2.4, 1.5, -6.0), 64.0, 0.0)
+	room_view = View.new(Vector3(0.6, 1.6, 0.75), Vector3(1.5, 1.3, -6.0), 64.0, 0.0)
 	stand_at = Vector3(-0.05, 0.0, 0.62)
 	exit_at = Vector3(-0.2, 0.0, 0.85)
 	_build()
@@ -156,7 +162,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	var started: int = Time.get_ticks_usec()
 	_light_ladder(delta)
+	cost_usec = lerpf(cost_usec, Time.get_ticks_usec() - started, 0.05)
 
 
 # --- for the studio, tests and the screenshot tool ---
@@ -334,8 +342,7 @@ func _light_ladder(delta: float) -> void:
 		return
 	lit = count
 	for index: int in LIGHTS:
-		var colour: Color = LADDER_LOW.lerp(LADDER_HIGH, float(index) / (LIGHTS - 1))
-		GearLook.light(_lights[index], colour, 1.6 if index < lit else 0.03)
+		_ladder.set_instance_color(index, _ladder_colour(index, index < lit))
 
 
 # --- building ---
@@ -365,6 +372,10 @@ func _build() -> void:
 	GearLook.print_at(face, "OPEN", Vector2(0.0, top), GearLook.INK, 0, END_LETTERS)
 	GearLook.print_at(face, "SHUT", Vector2(0.0, bottom), GearLook.INK, 0, END_LETTERS)
 	_build_lamp(brass)
+	# All of it lies flat on the wall: casting shadows would only draw it
+	# again for the lamps. The hands still do.
+	for flat: Node in find_children("*", "GeometryInstance3D", true, false):
+		(flat as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A picture light over the plate, so that it is seen from across the room:
@@ -411,24 +422,49 @@ func _build_slot() -> void:
 
 
 ## Ticks every tenth of the travel at the slot's left, longer at the ends
-## and the middle.
+## and the middle: one mesh, drawn at once.
 func _build_scale() -> void:
-	var ink: StandardMaterial3D = Shapes.paint(GearLook.INK, 0.3, 0.6)
+	var tool: SurfaceTool = SurfaceTool.new()
 	for tick: int in 11:
 		var long: bool = tick % 5 == 0
-		var mark: MeshInstance3D = Shapes.box(Vector3(0.03 if long else 0.016, 0.001, 0.0022), ink)
-		mark.position = Vector3(TICK_X + (0.0 if long else 0.007), 0.0006, _z_of(tick / 10.0))
-		face.add_child(mark)
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(0.03 if long else 0.016, 0.001, 0.0022)
+		var at: Vector3 = Vector3(TICK_X + (0.0 if long else 0.007), 0.0006, _z_of(tick / 10.0))
+		tool.append_from(box, 0, Transform3D(Basis.IDENTITY, at))
+	var marks: MeshInstance3D = MeshInstance3D.new()
+	marks.mesh = tool.commit()
+	marks.material_override = Shapes.paint(GearLook.INK, 0.3, 0.6)
+	face.add_child(marks)
 
 
-## The ladder of lights at the slot's right, from the bottom up.
+## The ladder of lights at the slot's right, from the bottom up: one
+## MultiMesh, each light's colour its own (`_light_ladder`).
 func _build_ladder() -> void:
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.026, 0.004, 0.022)
+	_ladder = MultiMesh.new()
+	_ladder.transform_format = MultiMesh.TRANSFORM_3D
+	_ladder.use_colors = true
+	_ladder.mesh = box
+	_ladder.instance_count = LIGHTS
 	for index: int in LIGHTS:
-		var paint: StandardMaterial3D = GearLook.plastic(Color(0.05, 0.05, 0.06), 0.4)
-		var light: MeshInstance3D = Shapes.box(Vector3(0.026, 0.004, 0.022), paint)
 		var along: float = (index + 0.5) / LIGHTS
-		light.position = Vector3(LADDER_X, 0.002, _z_of(along))
-		face.add_child(light)
-		_lights.append(paint)
-		var colour: Color = LADDER_LOW.lerp(LADDER_HIGH, float(index) / (LIGHTS - 1))
-		GearLook.light(paint, colour, 0.03)
+		var at: Vector3 = Vector3(LADDER_X, 0.002, _z_of(along))
+		_ladder.set_instance_transform(index, Transform3D(Basis.IDENTITY, at))
+		_ladder.set_instance_color(index, _ladder_colour(index, false))
+	var paint: StandardMaterial3D = StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var lights: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	lights.multimesh = _ladder
+	lights.material_override = paint
+	face.add_child(lights)
+
+
+## A light of the ladder, lit (bright enough to bloom) or dark.
+func _ladder_colour(index: int, on: bool) -> Color:
+	var colour: Color = LADDER_LOW.lerp(LADDER_HIGH, float(index) / (LIGHTS - 1))
+	var bright: float = LADDER_GLOW if on else 0.07
+	var dark: float = 0.0 if on else 0.03
+	return Color(colour.r * bright + dark, colour.g * bright + dark, colour.b * bright + dark)

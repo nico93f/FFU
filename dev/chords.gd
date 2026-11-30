@@ -408,6 +408,10 @@ func _measure() -> void:
 	var master: MasterBox = _studio.master
 	if master.visible and master.can_process():
 		_measured["master_us"] = _measured.get("master_us", 0.0) + master.body.cost_usec
+	# The fader by the door (iteration 15, package S): its ladder of lights.
+	var fader: PartyFader = _studio.fader
+	if fader.visible and fader.can_process():
+		_measured["fader_us"] = _measured.get("fader_us", 0.0) + fader.cost_usec
 	# A synthesizer's piano roll, open (iteration 15, package C): what drawing
 	# its picture took a frame, on average, and how often it was drawn.
 	for synth: SynthKeyboard in _studio.synths:

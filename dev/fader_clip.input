@@ -1,5 +1,5 @@
-30:move_forward+,95:move_forward-,
-100:move_left+,120:move_left-,
+30:move_forward+,84:move_forward-,
+92:move_left+,110:move_left-,
 220:interact,
 300:tap=party_fader/cap+,
 306:move=party_fader/at:0.025,312:move=party_fader/at:0.05,318:move=party_fader/at:0.075,324:move=party_fader/at:0.1,
