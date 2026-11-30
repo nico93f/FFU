@@ -3,9 +3,10 @@ extends GearCase
 ## package H) the studio as the player's workbench. Through the game itself,
 ## with a fixed crowd: N and the list over the game (the key left of 1)
 ## loading a song into the party and not the studio; walking through the
-## door with the party's song carrying on, heard through the glass; only the
-## room the player can hear rendering, and the studio's song woken on the
-## party's bar; the studio's own song (stopped, changed, a new song) while
+## door with the party's song carrying on (since iteration 15's package S
+## unheard in the studio with the fader by the door shut, its engine resting
+## there); only the room the player can hear rendering, and the studio's song
+## woken on the party's bar; the studio's own song (stopped, changed, a new song) while
 ## the party keeps its song; and the song factory's songs read back by every
 ## instrument in the studio.
 
@@ -144,7 +145,7 @@ func test_n_and_the_list_over_the_game_load_a_song_into_the_party() -> void:
 	_key(KEY_ESCAPE)
 
 
-func test_through_the_door_the_party_plays_on_behind_the_glass() -> void:
+func test_through_the_door_the_party_plays_on_resting_unheard_in_the_studio() -> void:
 	await _start()
 	await _tap(Controls.NEXT_SONG)
 	var still: Callable = func() -> bool: return _studio.music.resting
@@ -159,11 +160,14 @@ func test_through_the_door_the_party_plays_on_behind_the_glass() -> void:
 			went_back.append(now)
 		count = now
 	check(await _walk_to(IN, notes), "into the studio")
-	check(not Music.resting, "the party's engine plays on in here")
-	var glass: Callable = func() -> bool:
-		return absf(_studio.sound.party_share - StudioSound.THROUGH_GLASS) < 0.01
-	check(await _until(glass), "heard through the glass, the door shut behind")
-	check(_studio.sound.party_cutoff < StudioSound.GLASS_MUFFLED * 1.5, "muffled")
+	# (Iteration 15, package S: the fader by the door is shut as the game
+	# starts, so in here, the door shut behind, the party is not heard, and
+	# its engine rests while nothing needs its clock; its song goes on.)
+	var shut_out: Callable = func() -> bool:
+		return AudioServer.is_bus_mute(AudioServer.get_bus_index(StudioSound.PARTY_BUS))
+	check(await _until(shut_out), "the door shut behind, and the fader: the party is not heard")
+	var party_rests: Callable = func() -> bool: return Music.resting
+	check(await _until(party_rests), "and its engine rests")
 	check(_studio.music.resting, "the studio's stopped song renders nothing")
 	await wall_seconds(1.0)
 	check(await _walk_to(OUT, notes), "and back out")
@@ -309,7 +313,9 @@ func test_the_studio_waits_empty_and_silent() -> void:
 	check(await _walk_to(IN), "walking in the first time")
 	var still: Callable = func() -> bool: return music.resting
 	check(await _until(still), "the studio's stopped song renders nothing")
-	check(not Music.resting, "and the party's plays on behind the glass")
+	# (The fader by the door shut, as the game starts: the party unheard.)
+	var party_rests: Callable = func() -> bool: return Music.resting
+	check(await _until(party_rests), "and the party's rests too, nobody hearing it in here")
 	var heard: int = music.frames_heard
 	await wall_seconds(1.0)
 	eq(music.frames_heard, heard, "a second on: not a frame of the studio's")

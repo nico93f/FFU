@@ -1,103 +1,25 @@
 extends GearCase
-## Iteration 7, package H: what is heard in the studio, and saving a
-## cartridge there. Through the game itself, with a fixed crowd: walking
-## about the studio the party comes through the glass, muffled, its engine
-## playing on; at one of the studio's instruments the party low and clear
-## under the studio's own song at full, as on headphones; the studio's song
-## on the party's bar whatever its own tempo says; and a found cartridge
-## poured into the studio's keyboard, changed there and saved with WRITE as
-## the player's own copy, which is what comes back out of the slot, then
-## saved again onto itself.
+## Iteration 7, package H: saving a cartridge in the studio. Through the game
+## itself, with a fixed crowd: a found cartridge poured into a synthesizer,
+## changed there and saved with WRITE as the player's own copy, which is what
+## comes back out of the slot, then saved again onto itself; and a cartridge
+## poured into the studio while nobody hears it lands all the same. (Until
+## iteration 15's package S this file was `test_headphones.gd` and began
+## with what was heard in the studio: that is `test_party_fader.gd` now.)
 
 const CROWD_SEED: int = 5
 ## Where the player's own cartridges go while these tests run (a folder for
 ## each process: `--repeat` runs the file side by side).
-const SAVES_IN: String = "res://.shots/tests/headphones_saves_%d"
+const SAVES_IN: String = "res://.shots/tests/studio_saves_%d"
 ## Walking about in the studio, away from the door.
 const IN_HERE: Vector3 = Vector3(-1.5, 0.0, 17.6)
-## The party's tempo, and the studio's song's own (which is not heard: it
-## plays on the party's clock).
+## The party's tempo.
 const PARTY_TEMPO: float = 120.0
-const STUDIO_TEMPO: float = 90.0
 
 var _player: Player
 var _studio: Studio
 var _saved_dir: String = ""
 var _saves: String = ""
-
-
-func test_in_the_studio_the_party_is_behind_the_glass_and_under_the_headphones() -> void:
-	await _start()
-	_player.stand(IN_HERE)
-	var sound: StudioSound = _studio.sound
-	var muffled: Callable = func() -> bool:
-		return (
-			absf(sound.party_share - StudioSound.THROUGH_GLASS) < 0.01
-			and sound.party_cutoff < StudioSound.GLASS_MUFFLED * 1.2
-		)
-	check(await _until(muffled), "walking about in here, the party comes through the glass")
-	check(AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0), "muffled")
-	check(not AudioServer.is_bus_mute(_bus(StudioSound.PARTY_BUS)), "and heard")
-	var heard: int = Music.frames_heard
-	await wall_seconds(0.8)
-	check(not Music.resting, "the party's engine plays on")
-	check(Music.frames_heard > heard, "and is mixed")
-	check(_studio.music.resting, "the studio's song, stopped, renders nothing")
-
-	# At an instrument: the headphones on.
-	_gear = _studio.synth_2
-	_main.focus(_studio.synth_2)
-	_main.rig.snap()
-	var phones: Callable = func() -> bool:
-		return (
-			absf(sound.party_share - StudioSound.HEADPHONES) < 0.01
-			and sound.party_cutoff > StudioSound.CLEAR * 0.96
-		)
-	check(await _until(phones), "at the keyboard the party is low and clear")
-	check(not AudioServer.is_bus_effect_enabled(_bus(StudioSound.PARTY_BUS), 0), "not muffled")
-	near(
-		AudioServer.get_bus_volume_db(_bus(StudioSound.PARTY_BUS)),
-		linear_to_db(StudioSound.HEADPHONES),
-		0.3,
-		"about -14 dB"
-	)
-	near(sound.studio_share, 1.0, 0.01, "and the studio's own song is at full over it")
-	check(not AudioServer.is_bus_mute(_bus(StudioSound.STUDIO_BUS)), "heard")
-	# A note played by hand on it: on the studio's engine, which wakes.
-	var keys: int = _studio.music.song.track_index(&"keys")
-	_studio.music.note_on(keys, 60, 110)
-	var sounding: Callable = func() -> bool: return _studio.music.voices(&"keys") > 0
-	check(await _until(sounding), "a note played at the keyboard sounds in the studio's song")
-	_studio.music.note_off(keys, 60)
-	check(not Music.resting, "with the party's engine playing under it")
-
-	# The studio's song on the party's bar, whatever its own tempo says.
-	_studio.music.load_song(_kicks(STUDIO_TEMPO, 16))
-	_studio.music.set_playing(true)
-	var locked: Callable = func() -> bool:
-		return _studio.music.is_following() and _studio.music.frames_heard > 0
-	check(await _until(locked), "playing, it follows the party's clock")
-	await wall_seconds(0.5)
-	var apart: Array[int] = []
-	var started: int = _count(_studio.music)
-	var until: int = Time.get_ticks_msec() + 2000
-	while Time.get_ticks_msec() < until:
-		await get_tree().process_frame
-		var off: int = absi(_count(_studio.music) - _count(Music))
-		if off > 2:
-			apart.append(off)
-	eq(apart, [] as Array[int], "step for step with the party, for two seconds")
-	var went: int = _count(_studio.music) - started
-	# Two seconds at 120 are 16 steps; at its own 90, 12.
-	check(went > 13, "at the party's tempo, not its own: %d steps in two seconds" % went)
-	var kicked: Callable = func() -> bool: return _studio.music.level(&"kick") > 0.5
-	check(await _until(kicked), "and it is heard")
-
-	# Up from the instrument: the headphones off, the glass again.
-	_key(KEY_ESCAPE)
-	check(await _until(muffled), "away from the keyboard the party is behind the glass again")
-	_studio.music.set_playing(false)
-	_finish()
 
 
 func test_a_found_cartridge_changed_in_the_studio_is_saved_as_the_player_s_own() -> void:
@@ -276,15 +198,6 @@ func _free_step(music: SongPlayer, track: int) -> int:
 		if not taken.has(step):
 			return step
 	return 0
-
-
-## The step a song player is heard on, counted from its loop's start.
-func _count(music: SongPlayer) -> int:
-	return music.bar_count * Song.STEPS_PER_BAR + music.step % Song.STEPS_PER_BAR
-
-
-func _bus(bus_name: StringName) -> int:
-	return AudioServer.get_bus_index(bus_name)
 
 
 func _aim(yaw: float) -> void:

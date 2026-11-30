@@ -25,7 +25,8 @@ extends Node
 ##   the room), `across` (the bench from the doorway), `sofa` (from the
 ##   sofa's end), `beside` (from where the Chord Bar's player will stand),
 ##   `lug` (the Lug from beside its player), `lug_back` (the Lug from the
-##   sofa's side).
+##   sofa's side), `door` (the door's wall from the middle of the room: the
+##   fader by the door, iteration 15's package S).
 ## - `chords-places`: the places of iteration 6's gear marked on the floor,
 ##   each with its name, its floor and where its player stands.
 ## - `chords-strips=N`: N more parts lying at the places in the back row, as
@@ -76,6 +77,7 @@ const VIEWS: Dictionary[String, Array] = {
 	"beside": [Vector3(-2.3, 1.55, 22.9), Vector3(0.0, 0.85, 21.7)],
 	"lug": [Vector3(-2.75, 1.45, 23.3), Vector3(-4.5, 0.75, 21.9)],
 	"lug_back": [Vector3(-1.9, 1.5, 19.5), Vector3(-4.5, 0.8, 21.8)],
+	"door": [Vector3(-0.5, 1.75, 17.2), Vector3(0.7, 1.25, 13.4)],
 }
 
 var _main: Node3D
@@ -436,6 +438,10 @@ func _measure() -> void:
 	var master: MasterBox = _studio.master
 	if master.visible and master.can_process():
 		_measured["master_us"] = _measured.get("master_us", 0.0) + master.body.cost_usec
+	# The fader by the door (iteration 15, package S): its ladder of lights.
+	var fader: PartyFader = _studio.fader
+	if fader.visible and fader.can_process():
+		_measured["fader_us"] = _measured.get("fader_us", 0.0) + fader.cost_usec
 	# A synthesizer's piano roll, open (iteration 15, package C): what drawing
 	# its picture took a frame, on average, and how often it was drawn.
 	for synth: SynthKeyboard in _studio.synths:

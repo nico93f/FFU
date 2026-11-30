@@ -12,7 +12,7 @@ Where it stands on 2026-11-28 (details in `docs/roadmap.md`, "Where the work is 
 
 - **The playground**: a party hall packed with random aliens who dance to the song, the studio off one side, a lobby off another. The player is a goofy humanoid with stretching fingers, who can grab things and aliens and throw them.
 - **The core mechanic**: cartridges, carried from the studio's library (203, in genre bays) through the packed crowd to the stage's instruments. The stage has two sides of six instruments, and one side is heard. The laptop between them is a DAW: MIX, FX, and SWITCH to the other side with an effect into it. The game starts silent.
-- **The studio is the workbench**: the easy instruments (Chord Bar, Lug, Bop Pot, Crank), the party heard low as on headphones while playing them, and WRITE to save a changed cartridge.
+- **The studio is the workbench**: since iteration 15, synthesizers with a piano roll and sound pages, the drum machine, and the easy machines that write notes into them (Chord Bar, Lug, Bop Pot, Crank); the master on the table by the sofa; the party let in as far as a fader by the door says (the headphones went on the user's word, 2026-11-29); and WRITE to save a changed cartridge.
 - **No goals, scores or enemies.** What happens along the run, and a party meter, wait for a design session of their own. The song factory, a second project, waits until the game has grown.
 - **Next**: the user's playtest of this loop, then a polish round and a demo checkpoint. The user also wants two brainstorms: the music-making loop, and aliens that feel alive at a party.
 
