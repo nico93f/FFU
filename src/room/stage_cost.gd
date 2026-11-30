@@ -35,7 +35,7 @@ const GLOW_SHADER: Shader = preload("res://src/room/shaders/stage_glow.gdshader"
 ## How far a pool reaches from the middle of its instrument (metres), and
 ## how bright it is for a light of its energy.
 const POOL: float = 1.6
-const POOL_STRENGTH: float = 0.55
+const POOL_STRENGTH: float = 0.9
 ## How high over a side's middle its light hangs, how far it reaches, and
 ## how bright it is for its instruments' lights together.
 const SIDE_HIGH: float = 2.4
