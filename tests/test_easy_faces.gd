@@ -89,7 +89,11 @@ func test_the_chord_bar_shows_synth_2_bar_by_bar_and_its_caps_the_notes() -> voi
 	for degree: int in Progression.DEGREES:
 		var chord: Chord = Chord.new(_music.song.key, degree, bar.style.colour)
 		var spelled: PackedStringArray = bar.caps.spelled(degree).split(" ")
-		eq(spelled[0], _music.song.key.spell(chord.root_pitch(bar.style.root_low())), "its root first")
+		eq(
+			spelled[0],
+			_music.song.key.spell(chord.root_pitch(bar.style.root_low())),
+			"its root first"
+		)
 		for name: String in spelled:
 			check(name in chord.note_names(), "%s is a note of %s" % [name, chord.name()])
 	check(bar.caps.drawn > 0, "the caps drawn")
