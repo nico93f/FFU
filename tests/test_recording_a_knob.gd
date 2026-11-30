@@ -200,11 +200,13 @@ func test_a_drum_machine_s_voice_knob_records_on_its_rec() -> void:
 	_music.set_playing(true)
 	check(await _at_top(), "the loop comes round")
 	# The wheel, a notch a frame or so over a beat: the hand rests on it.
+	_hover("knob:3")
 	for notch: int in 8:
 		_wheel("knob:3", -1)
 		await _frames(2)
 	check(_music.knob_value("decay", KICK) < own, "turned down")
 	eq(decay.moving(), GearKnob.RECORDED, "recording while the hand is on it")
+	check(_pointed_says("RECORDING"), "and the line says so: %s" % _pointed_line())
 	check(await _until_let_go(KICK, "decay"), "let go of a moment after the wheel stops")
 	eq(_music.get_param("decay", KICK), own, "the song keeps its own decay")
 	check(not _of(_music.song.sections[0], KICK, "decay").is_empty(), "the kick's decay written")
@@ -405,7 +407,7 @@ func _acid_song() -> Song:
 		song.tracks[BASS].patch = acid.name
 	song.tracks[BASS].params["cutoff"] = 320.0
 	song.tracks[BASS].params["resonance"] = 0.75
-	var line: Array[int] = [33, 33, 45, 33, 36, 33, 43, 45, 33, 33, 40, 33, 31, 33, 45, 38]
+	var line: Array[int] = [45, 45, 57, 45, 48, 45, 55, 57, 45, 45, 52, 45, 43, 45, 57, 50]
 	var accents: Array[int] = [2, 6, 10, 14]
 	for step: int in line.size():
 		var velocity: int = 120 if step in accents else 90

@@ -376,7 +376,10 @@ fn changes_written_again_while_their_section_plays_are_heard_at_once() {
     controls.set_changes(0, &[Change::sweep(cutoff, 0.0, 64.0, 200.0, 18_000.0)]);
     render(&mut engine, 4_096);
     let along = controls.snapshot().cutoff;
-    assert!(along > 250.0 && along < 400.0, "on its way, a little: {along}");
+    assert!(
+        along > 250.0 && along < 400.0,
+        "on its way, a little: {along}"
+    );
 }
 
 #[test]

@@ -345,6 +345,9 @@ func _names(on: GearPart) -> String:
 	if on in [wipe, write_button] or (mix != null and on in [mix.mute, mix.solo]):
 		return super(on)
 	var said: String = "  ".join(screen.focus_lines()).strip_edges()
+	# A knob moving by itself, or recorded (iteration 16, package E).
+	if on is GearKnob and not said.is_empty():
+		said += GearKnob.moving_words((on as GearKnob).dial)
 	return said if not said.is_empty() else super(on)
 
 

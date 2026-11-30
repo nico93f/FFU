@@ -2414,8 +2414,7 @@ impl Engine {
     /// bar line, for a knob held still). A song file rendered offline never
     /// writes them while it plays, so no render changes.
     fn automate_rewritten(&mut self) {
-        if !self.automation_due.is_finite()
-            || !self.automation.rewritten(self.controls.sections())
+        if !self.automation_due.is_finite() || !self.automation.rewritten(self.controls.sections())
         {
             return;
         }

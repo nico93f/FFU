@@ -257,7 +257,8 @@ func says(part_id: String) -> String:
 	if found == null:
 		return ""
 	if found is GearKnob:
-		return knob_words(part_id)
+		# Moving by itself, or recorded (iteration 16, package E).
+		return knob_words(part_id) + GearKnob.moving_words(dials.get(part_id))
 	if found.kind == START and found.index < MasterBook.IDS.size():
 		return "%s  %s" % [MasterBook.label(MasterBook.IDS[found.index]), _about(found.index)]
 	var buttons: Dictionary[String, String] = {

@@ -70,13 +70,20 @@ func _init(part_id: String, radius: float = 0.026, height: float = 0.032) -> voi
 func says() -> String:
 	if dial == null or not dial.available():
 		return super()
-	var words: String = "%s  %s" % [dial.label.to_upper(), dial.text()]
-	match dial.moving():
+	return "%s  %s%s" % [dial.label.to_upper(), dial.text(), moving_words(dial)]
+
+
+## What follows a knob's value on the line naming it while it moves by
+## itself or is recorded: "  MOVES BY ITSELF", "  RECORDING", or nothing.
+static func moving_words(of: Dial) -> String:
+	if of == null:
+		return ""
+	match of.moving():
 		MOVED:
-			words += "  MOVES BY ITSELF"
+			return "  MOVES BY ITSELF"
 		RECORDED:
-			words += "  RECORDING"
-	return words
+			return "  RECORDING"
+	return ""
 
 
 func _process(_delta: float) -> void:

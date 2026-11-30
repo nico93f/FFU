@@ -177,7 +177,7 @@ static func note(taken: Hand, section: int, place: float) -> void:
 ## Every other change kept as it was; the knob's own cleared over the
 ## stretches the hand moved through and what was there before taken up again
 ## after each; the hand's line written over them, fitted within `TOLERANCE`,
-## or further if the section would have more than `most` changes. Null if
+## or further if the section would have more than `most` changes. Empty if
 ## it cannot fit even so, or there is nothing to write.
 static func written(
 	changes: Array[Section.Change],
@@ -200,10 +200,17 @@ static func written(
 		else:
 			others.append(change.copy())
 	mine = in_order(mine)
+	# Let go of within a beat of the section's end (or turned on round it
+	# into its top): the line is held to the end, nothing put back for the
+	# moment between.
+	var last_place: Vector2 = runs[-1][-1]
+	var to_the_end: bool = last_place.x > steps - JOINS
 	for run: Array in runs:
 		var first: Vector2 = run[0]
 		var last: Vector2 = run[-1]
 		var end: float = minf(last.x + HOLDS_LAST, steps)
+		if to_the_end and run == runs[-1]:
+			end = steps
 		mine = _cleared(mine, Vector2(first.x, end), [track, param], rest, steps, info)
 	var tolerance: float = TOLERANCE
 	while tolerance <= WIDEST + NEAR:
