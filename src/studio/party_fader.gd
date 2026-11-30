@@ -19,8 +19,9 @@ extends Instrument
 ## (Shift: a hundredth). Tab looks out through the glass at the party.
 ##
 ## Its origin is on the floor at the wall's face, the player on its +Z side.
-## The plate's face is `face`: its own +Y out of the wall and its -Z up the
-## plate, so that the parts and the lettering lie on it as on a deck. Its
+## The plate's face is `plate`: its own +Y out of the wall and its -Z up the
+## plate, so that the parts and the lettering lie on it as on a deck (and the
+## camera is square to it, iteration 17's package C: `face`). Its
 ## `music` is the party's (`Music`): it plays nothing, and the waiting hands
 ## nod to the party's beat. Docs: "As built by package S" in
 ## docs/specs/19-real-instruments-easy-inputs.md.
@@ -66,6 +67,9 @@ const NAME_LETTERS: float = 0.03
 const END_LETTERS: float = 0.02
 ## How bright the picture light over the plate is.
 const LAMP_ENERGY: float = 1.6
+## The lens of the view square on to the plate, in degrees (iteration 17,
+## package C).
+const LENS: float = 58.0
 const PLATE_COLOR: Color = Color(0.07, 0.065, 0.075)
 const BRASS: Color = StudioDoor.PUSH_PLATE
 const SLOT_GLOW: Color = Color(1.0, 0.72, 0.36)
@@ -75,7 +79,7 @@ const LADDER_HIGH: Color = Color(1.0, 0.45, 0.25)
 ## How far up the cap is: 0 shut, 1 open.
 var level: float = FIRST
 ## The plate's face, which the parts lie on (see above).
-var face: Node3D
+var plate: Node3D
 var cap: Cap
 var track: GearPart
 ## How many of the ladder's lights are lit, and the level it shows, in dB.
@@ -93,6 +97,9 @@ var _grip: float = 0.0
 var _glow: MeshInstance3D
 var _ladder: MultiMesh
 var _shown_level: float = -1.0
+## The brass rim round the plate: the edge of its face as the camera frames
+## it.
+var _rim: MeshInstance3D
 
 
 ## The cap that is dragged: a pale block on the slot with a dark line across
@@ -147,6 +154,14 @@ func _init() -> void:
 	stand_at = Vector3(-0.05, 0.0, 0.62)
 	exit_at = Vector3(-0.2, 0.0, 0.85)
 	_build()
+	# Square on to the plate on the wall (iteration 17, package C: `GearFace`),
+	# the whole plate in the picture; through a wider lens than an
+	# instrument's, so that the camera stands near enough not to have SYNTH 3
+	# in front of it.
+	face = GearFace.new(self, plate, [plate])
+	face.drawn.append(_rim)
+	face.view.fov = LENS
+	close_view = face.view
 	var low: float = MIDDLE - 0.42
 	hands = GearHands.new(Vector3(-0.2, low, 0.26), Vector3(0.2, low, 0.26), 0.9)
 	hands.visible = false
@@ -234,7 +249,7 @@ func point_of(id: String) -> Vector2:
 	if not id.begins_with(AT):
 		return super(id)
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	var at: Vector3 = face.to_global(Vector3(0.0, CAP.z, _z_of(id.trim_prefix(AT).to_float())))
+	var at: Vector3 = plate.to_global(Vector3(0.0, CAP.z, _z_of(id.trim_prefix(AT).to_float())))
 	if camera == null or camera.is_position_behind(at):
 		return Vector2.INF
 	return camera.unproject_position(at)
@@ -326,14 +341,14 @@ func _along(screen: Vector2) -> float:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return NAN
-	var out: Vector3 = face.global_basis.y.normalized()
-	var plane: Plane = Plane(out, face.global_position + out * CAP.z)
-	var hit_at: Variant = plane.intersects_ray(
+	var out: Vector3 = plate.global_basis.y.normalized()
+	var on: Plane = Plane(out, plate.global_position + out * CAP.z)
+	var hit_at: Variant = on.intersects_ray(
 		camera.project_ray_origin(screen), camera.project_ray_normal(screen)
 	)
 	if hit_at == null:
 		return NAN
-	var local: Vector3 = face.to_local(hit_at)
+	var local: Vector3 = plate.to_local(hit_at)
 	return (_z_of(0.0) - local.z) / TRAVEL
 
 
@@ -357,26 +372,26 @@ func _light_ladder(delta: float) -> void:
 func _build() -> void:
 	var brass: StandardMaterial3D = Shapes.paint(BRASS, 0.05, 0.3)
 	brass.metallic = 0.85
-	var rim: MeshInstance3D = Shapes.box(Vector3(PLATE.x + 0.02, PLATE.y + 0.02, 0.012), brass)
-	rim.position = Vector3(0.0, MIDDLE, 0.006)
-	add_child(rim)
-	var plate: MeshInstance3D = Shapes.box(PLATE, GearLook.plastic(PLATE_COLOR, 0.55))
-	plate.position = Vector3(0.0, MIDDLE, PLATE.z / 2.0)
+	_rim = Shapes.box(Vector3(PLATE.x + 0.02, PLATE.y + 0.02, 0.012), brass)
+	_rim.position = Vector3(0.0, MIDDLE, 0.006)
+	add_child(_rim)
+	var board: MeshInstance3D = Shapes.box(PLATE, GearLook.plastic(PLATE_COLOR, 0.55))
+	board.position = Vector3(0.0, MIDDLE, PLATE.z / 2.0)
+	add_child(board)
+	plate = Node3D.new()
+	plate.position = Vector3(0.0, MIDDLE, PLATE.z)
+	plate.rotation.x = PI / 2.0
 	add_child(plate)
-	face = Node3D.new()
-	face.position = Vector3(0.0, MIDDLE, PLATE.z)
-	face.rotation.x = PI / 2.0
-	add_child(face)
 	_build_slot()
 	_build_scale()
 	_build_ladder()
 	GearLook.print_at(
-		face, "THE PARTY", Vector2(0.0, -PLATE.y / 2.0 + 0.05), BRASS, 0, NAME_LETTERS
+		plate, "THE PARTY", Vector2(0.0, -PLATE.y / 2.0 + 0.05), BRASS, 0, NAME_LETTERS
 	)
 	var top: float = _z_of(1.0) - CAP.y / 2.0 - 0.04
 	var bottom: float = _z_of(0.0) + CAP.y / 2.0 + 0.04
-	GearLook.print_at(face, "OPEN", Vector2(0.0, top), GearLook.INK, 0, END_LETTERS)
-	GearLook.print_at(face, "SHUT", Vector2(0.0, bottom), GearLook.INK, 0, END_LETTERS)
+	GearLook.print_at(plate, "OPEN", Vector2(0.0, top), GearLook.INK, 0, END_LETTERS)
+	GearLook.print_at(plate, "SHUT", Vector2(0.0, bottom), GearLook.INK, 0, END_LETTERS)
 	_build_lamp(brass)
 	# All of it lies flat on the wall: casting shadows would only draw it
 	# again for the lamps. The hands still do.
@@ -415,16 +430,16 @@ func _build_slot() -> void:
 	track.id = TRACK_ID
 	track.hit = AABB(Vector3(-0.035, 0.0, -length / 2.0), Vector3(0.07, 0.012, length))
 	track.touch = Vector3(0.0, 0.01, 0.0)
-	add_part(track, face, Vector3(0.0, 0.0, TRAVEL_DROP))
+	add_part(track, plate, Vector3(0.0, 0.0, TRAVEL_DROP))
 	var groove: MeshInstance3D = Shapes.box(
 		Vector3(0.016, 0.003, length), Shapes.paint(Color(0.015, 0.015, 0.02), 0.0, 0.9)
 	)
 	groove.position.y = 0.0015
 	track.add_child(groove)
 	_glow = Shapes.box(Vector3(0.006, 0.002, 1.0), Shapes.paint(SLOT_GLOW, 2.2, 0.4))
-	face.add_child(_glow)
+	plate.add_child(_glow)
 	cap = Cap.new(CAP_ID, CAP)
-	add_part(cap, face, Vector3(0.0, 0.0, _z_of(level)))
+	add_part(cap, plate, Vector3(0.0, 0.0, _z_of(level)))
 
 
 ## Ticks every tenth of the travel at the slot's left, longer at the ends
@@ -440,7 +455,7 @@ func _build_scale() -> void:
 	var marks: MeshInstance3D = MeshInstance3D.new()
 	marks.mesh = tool.commit()
 	marks.material_override = Shapes.paint(GearLook.INK, 0.3, 0.6)
-	face.add_child(marks)
+	plate.add_child(marks)
 
 
 ## The ladder of lights at the slot's right, from the bottom up: one
@@ -465,7 +480,7 @@ func _build_ladder() -> void:
 	var lights: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	lights.multimesh = _ladder
 	lights.material_override = paint
-	face.add_child(lights)
+	plate.add_child(lights)
 
 
 ## A light of the ladder, lit (bright enough to bloom) or dark.

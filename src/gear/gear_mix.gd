@@ -61,7 +61,7 @@ static func places_for(instrument: Instrument) -> Array[Vector3]:
 		# Side by side over it: its wing is narrow, and its captions are beside it.
 		return [Vector3(-0.031, 0.0, -0.06), Vector3(0.031, 0.0, -0.06)]
 	var across: float = BESIDE
-	if instrument is Crank:
+	if instrument is Crank or instrument is ChordBar:
 		across = -BESIDE
 	elif instrument is Lug:
 		across = -0.069

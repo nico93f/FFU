@@ -274,10 +274,10 @@ func test_a_song_of_the_factory_shows_on_every_instrument_in_the_studio() -> voi
 	eq(pot.feel, 1, "BOUNCY")
 	eq(_studio.chord_bar.style.rhythm, ChordBarStyle.LAZY_TWO, "the Chord Bar: LAZY TWO")
 	eq(_studio.chord_bar.style.colour, Chord.LUSH, "LUSH")
-	eq(_studio.chord_bar.progression.says(0), "1 Am9", "its CHORD PROGRESSION")
+	eq(_studio.chord_bar.caps.spelled(0).split(" ")[0], "A", "its caps: chord 1 from A")
 	eq(_studio.crank.family(), 2, "the Crank: GLASS")
 	check(not music.song.tracks[_studio.crank.track].is_empty(), "its take, in SYNTH 3's notes")
-	eq(_studio.crank.strip.says(1), "6 F", "and its CHORD PROGRESSION")
+	check(not _studio.crank.roll.holes().is_empty(), "and its roll: holes in the paper")
 
 	music.load_song(SongList.song_of(_main.songs.find(LOOPS.path_join("lofi-loop/song.json"))))
 	await _frames(5)

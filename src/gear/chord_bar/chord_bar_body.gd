@@ -1,12 +1,22 @@
 class_name ChordBarBody
 extends Node3D
 ## The Chord Bar as an object: a long low bar on two legs at hip height,
-## and on it, from the far edge to the near one: the CHORD PROGRESSION part,
-## the screen and the SOUND buttons; the COLOUR lever, the seven chord
-## buttons and HIGH / LOW; the STRUM strip; the red button, the RHYTHM
-## buttons, PLAY and REC. On its back, facing the room, seven lights in the
-## chords' colours: the chord being heard lit. It builds all of that and
-## lights it; what the parts do is `ChordBar`.
+## laid out since iteration 15's package F as page 03 of
+## `auditions/2026-11-29-easy-inputs/` draws it, an input plugged into its
+## synthesizer. On it, from the far edge to the near one:
+##
+## - the big screen on the left (its synthesizer's chord part, a bar a
+##   column, `ChordBarScreen`), standing up on a wedge; on the right the
+##   lamps and TAKE BACK (`PlugPanel`), under the INTO plate that stands on
+##   the far edge (the cable's, `StudioCables`)
+## - the seven chord buttons, a little screen in each cap (`ChordCaps`)
+## - the STRUM strip
+## - the RHYTHM buttons, the COLOUR buttons and HIGH / LOW
+## - the SOUND buttons, PLAY, REC, the name and the red button
+##
+## On its back, facing the room, seven lights in the chords' colours: the
+## chord being heard lit. It builds all of that and lights it; what the
+## parts do is `ChordBar`.
 ##
 ## Its origin is on the floor in the middle of the instrument, and the player
 ## stands on the +Z side. Everything on top is placed on `deck`, whose origin
@@ -20,45 +30,51 @@ const TILT: float = 0.1
 ## The top surface: across, and from its far edge to its near one; and how
 ## thick the bar is.
 const WIDTH: float = 1.66
-const FAR_Z: float = -0.33
-const NEAR_Z: float = 0.29
+const FAR_Z: float = -0.47
+const NEAR_Z: float = 0.4
 const THICK: float = 0.075
 ## The rows, from the far edge.
-const FAR_ROW: float = -0.225
-const PAD_ROW: float = -0.035
-const STRIP_ROW: float = 0.105
-const NEAR_ROW: float = 0.205
+const PAD_ROW: float = -0.103
+const STRIP_ROW: float = 0.046
+const STYLE_ROW: float = 0.16
+const NEAR_ROW: float = 0.318
 ## The seven chord buttons: from the middle of one to the next.
-const PAD_PITCH: float = 0.166
-## The lever on the left of the chord buttons, the knob on their right.
-const LEVER_X: float = -0.77
-const KNOB_X: float = 0.725
-const KNOB_RADIUS: float = 0.034
-## The CHORD PROGRESSION part, the screen and the SOUND buttons.
-const PROGRESSION_AT: Vector3 = Vector3(-0.565, 0.0, FAR_ROW)
-const PROGRESSION_LEAN: float = 0.0
-const PROGRESSION_SCALE: float = 1.0
-const SCREEN_SIZE: Vector2 = Vector2(0.72, 0.27)
-const SCREEN_PIXELS: Vector2i = Vector2i(480, 180)
-const SCREEN_AT: Vector3 = Vector3(0.085, 0.0, -0.135)
-const SCREEN_TILT: float = 0.72
-const SOUND_BUTTON: Vector3 = Vector3(0.08, 0.01, 0.044)
-const SOUND_X: float = 0.52
-const SOUND_PITCH: Vector2 = Vector2(0.09, 0.056)
-## The near row.
+const PAD_PITCH: float = 0.2
+## The big screen: its middle across, where its foot is, how big, its
+## pixels and how far it stands up.
+const SCREEN_SIZE: Vector2 = Vector2(1.1, 0.302)
+const SCREEN_PIXELS: Vector2i = Vector2i(960, 264)
+const SCREEN_AT: Vector3 = Vector3(-0.255, 0.0, -0.245)
+const SCREEN_TILT: float = 0.76
+## The lamps and TAKE BACK, at the top right.
+const LAMPS_AT: Vector2 = Vector2(0.575, -0.458)
+const LAMPS_WIDE: float = 0.4
+## The style row: RHYTHM, COLOUR, HIGH / LOW.
 const BUTTON: Vector3 = Vector3(0.112, 0.012, 0.056)
-const RHYTHM_X: float = -0.52
+const RHYTHM_X: float = -0.73
 const RHYTHM_PITCH: float = 0.124
-const WIPE_X: float = -0.745
-const PLAY_X: float = 0.45
-const RECORD_X: float = 0.585
+const COLOUR_BUTTON: Vector3 = Vector3(0.1, 0.012, 0.05)
+const COLOUR_X: float = -0.07
+const COLOUR_PITCH: float = 0.11
+const KNOB_X: float = 0.62
+const KNOB_RADIUS: float = 0.034
+## The near row: SOUND, PLAY, REC, the name, the red button.
+const SOUND_BUTTON: Vector3 = Vector3(0.082, 0.01, 0.046)
+const SOUND_X: float = -0.765
+const SOUND_PITCH: float = 0.09
+const PLAY_X: float = -0.15
+const RECORD_X: float = -0.02
+const NAME_X: float = 0.3
+const WIPE_X: float = 0.75
 ## The legs, either side of the middle.
 const LEG_X: float = 0.6
-const LETTERS: float = 0.0125
+const LETTERS: float = 0.0135
+const CAPTIONS: float = 0.0155
 ## The colours of its parts.
 const BODY: Color = Color(0.14, 0.145, 0.17)
 const LIP: Color = Color(0.45, 0.52, 0.5)
 const RHYTHM_LIGHT: Color = Color(1.0, 0.62, 0.25)
+const COLOUR_LIGHT: Color = Color(0.35, 0.95, 0.85)
 const SOUND_LIGHT: Color = Color(0.72, 0.68, 1.0)
 ## How bright a chord button is: resting, the chord being heard (and how much
 ## more on the beat), the chord in the hands while the loop is stopped, and
@@ -87,14 +103,17 @@ const BACK_LIGHT: float = 0.034
 
 ## The chord buttons, chord 1 first.
 var pads: Array[ChordBarPad] = []
-var lever: ChordBarLever
+## The COLOUR buttons, PLAIN first.
+var colours: Array[GearButton] = []
 var strip: ChordBarStrip
 var deck: Node3D
 ## The lights on its back, chord 1 first, as seen from the player's side.
 var back_lights: Array[GearLight] = []
+## The lamps and TAKE BACK.
+var lamps: PlugPanel
+var screen: GearScreen
 
 var _bar: ChordBar
-var _names: Array[Label3D] = []
 var _named: String = ""
 ## How far a slap has sunk the whole top, and how fast it is moving.
 var _sink: float = 0.0
@@ -103,6 +122,8 @@ var _rhythms: Array[GearButton] = []
 var _sounds: Array[GearButton] = []
 var _flashed: Dictionary[int, int] = {}
 var _last_step: int = -1
+var _sound_caption: Label3D
+var _captioned: String = ""
 
 
 func _init(chord_bar: ChordBar, screen_face: Control) -> void:
@@ -113,11 +134,14 @@ func _init(chord_bar: ChordBar, screen_face: Control) -> void:
 	add_child(deck)
 	_build_bar()
 	_build_pads()
-	_build_lever_and_knob()
 	_build_strip()
+	_build_style_row()
 	_build_near_row()
-	_build_far_row(screen_face)
+	_build_screen(screen_face)
 	_build_back()
+	lamps = PlugPanel.new(_bar, _bar.plug, LAMPS_WIDE)
+	lamps.position = Vector3(LAMPS_AT.x, 0.0, LAMPS_AT.y)
+	deck.add_child(lamps)
 
 
 func _process(delta: float) -> void:
@@ -126,16 +150,20 @@ func _process(delta: float) -> void:
 	_name_pads(music.song.key)
 	_light_pads(music)
 	_light_strip(music)
-	lever.chosen = maxi(Chord.COLOURS.find(_bar.style.colour), 0)
-	var mine: Color = music.song.tracks[_bar.track].color
-	lever.light(mine, 0.7)
+	for index: int in colours.size():
+		var chosen: bool = Chord.COLOURS[index] == _bar.style.colour
+		colours[index].light(COLOUR_LIGHT, 1.1 if chosen else 0.12)
 	for index: int in _rhythms.size():
 		var chosen: bool = index == _bar.style.rhythm
-		_rhythms[index].light(RHYTHM_LIGHT, 1.15 if chosen else 0.1)
+		_rhythms[index].light(RHYTHM_LIGHT, 1.15 if chosen else 0.12)
 	var sound: String = music.song.tracks[_bar.track].patch
 	for index: int in _sounds.size():
 		var chosen: bool = ChordBar.SOUNDS[index][1] == sound
-		_sounds[index].light(SOUND_LIGHT, 1.0 if chosen else 0.08)
+		_sounds[index].light(SOUND_LIGHT, 1.0 if chosen else 0.1)
+	var caption: String = "SOUND ON %s" % _bar.plug.title()
+	if caption != _captioned:
+		_captioned = caption
+		_sound_caption.text = caption
 	var beat: float = 1.0 - music.beat_phase
 	_button("play").light(Gear.GO, 0.9 + beat * 1.2 if music.playing else 0.18)
 	var blink: bool = (Time.get_ticks_msec() / 300) % 2 == 0
@@ -146,6 +174,12 @@ func _process(delta: float) -> void:
 ## A slap: the whole top gives a little and wobbles back.
 func thump() -> void:
 	_sink_speed += THUMP
+
+
+## Where the far edge of the top is, across at `x`, in the instrument's
+## space: the INTO plate stands just behind it.
+func far_edge(x: float) -> Vector3:
+	return deck.transform * Vector3(x, 0.0, FAR_Z)
 
 
 func _wobble(delta: float) -> void:
@@ -225,24 +259,21 @@ func _light_strip(music: SongPlayer) -> void:
 		tints.append(tint)
 		glows.append(POINT_GLOW + FLASH * fade * fade)
 	var band: Color = mine.color
-	band.a = 0.06 + music.level(mine.id) * 0.5
+	band.a = 0.06 + music.track_level(_bar.track) * 0.5
 	strip.show_notes(along, tints, glows, band)
 	var active: GearPart = _bar.active
 	var on_strip: bool = active != null and active.kind == ChordBar.STRUM
 	strip.show_finger((active.index + 0.5) / ChordBarStrip.SEGMENTS if on_strip else -1.0)
 
 
-## The chords' names over the buttons, and their words on them, written
-## again only when the key or the colour changes.
+## The chords' words on the buttons, written again only when the key changes.
 func _name_pads(key: SongKey) -> void:
-	var named: String = "%d %s %s" % [key.root, key.scale, _bar.style.colour]
+	var named: String = "%d %s" % [key.root, key.scale]
 	if named == _named:
 		return
 	_named = named
 	var moods: Array[String] = ChordBarStyle.moods(key)
 	for index: int in pads.size():
-		var chord: Chord = Chord.new(key, index, _bar.style.colour)
-		_names[index].text = chord.name()
 		pads[index].word.text = moods[index]
 
 
@@ -299,45 +330,17 @@ func _build_bar() -> void:
 	var lamp: SpotLight3D = GearLook.lamp(31.0, 1.5)
 	lamp.position = Vector3(0.0, 3.1, middle + 0.12)
 	add_child(lamp)
-	# The name, at the near right corner, in the keys' colour.
-	var mine: Color = _bar.music.song.tracks[_bar.track].color
-	var title: Label3D = GearLook.print_at(
-		deck, "CHORD BAR", Vector2(0.745, NEAR_ROW - 0.008), mine, 0, 0.019
-	)
-	title.outline_size = 0
-	GearLook.print_at(
-		deck, "SEVEN GOOD CHORDS", Vector2(0.745, NEAR_ROW + 0.03), GearLook.INK, 0, 0.008
-	)
 
 
+## The seven chord buttons, each carrying its cap's screen.
 func _build_pads() -> void:
 	for index: int in Progression.DEGREES:
 		var x: float = (index - (Progression.DEGREES - 1) / 2.0) * PAD_PITCH
 		var pad: ChordBarPad = ChordBarPad.new("chord:%d" % index)
 		_bar.add_part(pad, deck, Vector3(x, 0.0, PAD_ROW))
+		pad.carry(_bar.caps.quad(index, ChordBarPad.SCREEN))
 		pads.append(pad)
-		var title: Label3D = _print("", Vector2(x, PAD_ROW - ChordBarPad.SIZE.z / 2.0 - 0.017))
-		_names.append(title)
-
-
-func _build_lever_and_knob() -> void:
-	lever = ChordBarLever.new(["PLAIN", "WARM", "LUSH", "FLOATY"])
-	lever.position = Vector3(LEVER_X, 0.0, PAD_ROW)
-	deck.add_child(lever)
-	for place: GearPart in lever.places:
-		_bar.add_part(place, lever, place.position)
-	var over: float = PAD_ROW - ChordBarLever.PITCH * 1.5 - 0.034
-	_print("COLOUR", Vector2(LEVER_X + 0.018, over), GearLook.INK, 0)
-	_print(
-		"Q W", Vector2(LEVER_X + 0.018, PAD_ROW + ChordBarLever.PITCH * 1.5 + 0.032), GearLook.HINT
-	)
-	var knob: GearKnob = GearKnob.new(ChordBar.HEIGHT_ID, KNOB_RADIUS, 0.036)
-	_bar.add_part(knob, deck, Vector3(KNOB_X, 0.0, PAD_ROW))
-	knob.tint = Color(0.55, 0.85, 1.0)
-	_print("HIGH / LOW", Vector2(KNOB_X, PAD_ROW - 0.075))
-	_print("LOW", Vector2(KNOB_X - 0.058, PAD_ROW + 0.045), GearLook.INK, 0, 0.011)
-	_print("HIGH", Vector2(KNOB_X + 0.058, PAD_ROW + 0.045), GearLook.INK, 0, 0.011)
-	_print("A S", Vector2(KNOB_X, PAD_ROW + 0.072), GearLook.HINT)
+	_print("1 - 7", Vector2(pads[0].position.x - 0.112, PAD_ROW + 0.06), GearLook.HINT, 0, 0.012)
 
 
 func _build_strip() -> void:
@@ -347,39 +350,77 @@ func _build_strip() -> void:
 	for segment: GearPart in strip.segments:
 		_bar.add_part(segment, strip, segment.position)
 	var after: float = ChordBarStrip.LENGTH / 2.0 + 0.035
-	_print("STRUM", Vector2(after, STRIP_ROW - 0.011), GearLook.INK, 1)
-	_print("SWIPE IT", Vector2(after, STRIP_ROW + 0.012), GearLook.HINT, 1, 0.01)
+	_print("STRUM", Vector2(after, STRIP_ROW - 0.012), GearLook.INK, 1, CAPTIONS)
+	_print("SWIPE IT", Vector2(after, STRIP_ROW + 0.013), GearLook.HINT, 1, 0.011)
 
 
-## The red button, the rhythms, PLAY and REC, each with its key.
-func _build_near_row() -> void:
-	_bar.add_part(WipeButton.new("KEYS"), deck, Vector3(WIPE_X, 0.0, NEAR_ROW))
-	_print(WipeButton.KEY_HINT, Vector2(WIPE_X, NEAR_ROW - 0.047), GearLook.HINT)
-	_print(WipeButton.UNDER, Vector2(WIPE_X, NEAR_ROW + 0.047), GearLook.INK, 0, 0.0095)
+## RHYTHM, COLOUR and HIGH / LOW, each with its keys.
+func _build_style_row() -> void:
 	var keys: Array[String] = ["Z", "X", "C", "V", "B"]
 	for index: int in ChordBarStyle.RHYTHMS.size():
 		var x: float = RHYTHM_X + index * RHYTHM_PITCH
 		var button: GearButton = GearButton.new(
 			"rhythm:%d" % index, BUTTON, ChordBarStyle.RHYTHMS[index], LETTERS
 		)
-		_bar.add_part(button, deck, Vector3(x, 0.0, NEAR_ROW))
+		_bar.add_part(button, deck, Vector3(x, 0.0, STYLE_ROW))
 		_rhythms.append(button)
-		_print(keys[index], Vector2(x, NEAR_ROW + 0.047), GearLook.HINT, 0, 0.0105)
-	var last: float = RHYTHM_X + (ChordBarStyle.RHYTHMS.size() - 1) * RHYTHM_PITCH
-	_print("RHYTHM", Vector2(last + RHYTHM_PITCH * 0.62, NEAR_ROW), GearLook.INK, 1)
+		_print(keys[index], Vector2(x, STYLE_ROW + 0.044), GearLook.HINT, 0, 0.0105)
+	var over: float = STYLE_ROW - BUTTON.z / 2.0 - 0.017
+	_print("RHYTHM", Vector2(RHYTHM_X + 2.0 * RHYTHM_PITCH, over), GearLook.INK, 0, CAPTIONS)
+	var words: Array[String] = ["PLAIN", "WARM", "LUSH", "FLOATY"]
+	for index: int in words.size():
+		var x: float = COLOUR_X + index * COLOUR_PITCH
+		var button: GearButton = GearButton.new(
+			"%s:%d" % [ChordBar.COLOUR, index], COLOUR_BUTTON, words[index], 0.0125
+		)
+		_bar.add_part(button, deck, Vector3(x, 0.0, STYLE_ROW))
+		colours.append(button)
+	var colour_middle: float = COLOUR_X + 1.5 * COLOUR_PITCH
+	_print("COLOUR", Vector2(colour_middle - 0.01, over), GearLook.INK, -1, CAPTIONS)
+	_print("Q W", Vector2(colour_middle + 0.01, over), GearLook.HINT, 1, 0.0115)
+	var knob: GearKnob = GearKnob.new(ChordBar.HEIGHT_ID, KNOB_RADIUS, 0.036)
+	_bar.add_part(knob, deck, Vector3(KNOB_X, 0.0, STYLE_ROW - 0.005))
+	knob.tint = Color(0.55, 0.85, 1.0)
+	_print("HIGH / LOW", Vector2(KNOB_X + 0.09, over + 0.012), GearLook.INK, 1, CAPTIONS)
+	_print("LOW", Vector2(KNOB_X - 0.07, STYLE_ROW + 0.01), GearLook.INK, 0, 0.0115)
+	_print("HIGH", Vector2(KNOB_X + 0.075, STYLE_ROW + 0.01), GearLook.INK, 0, 0.0115)
+	_print("A S", Vector2(KNOB_X, STYLE_ROW + 0.05), GearLook.HINT, 0, 0.0105)
+
+
+## The SOUND buttons, PLAY and REC, the name, and the red button.
+func _build_near_row() -> void:
+	for index: int in ChordBar.SOUNDS.size():
+		var x: float = SOUND_X + index * SOUND_PITCH
+		var button: GearButton = GearButton.new(
+			"sound:%d" % index, SOUND_BUTTON, ChordBar.SOUNDS[index][0], 0.0115
+		)
+		_bar.add_part(button, deck, Vector3(x, 0.0, NEAR_ROW))
+		_sounds.append(button)
+	var middle: float = SOUND_X + 2.5 * SOUND_PITCH
+	var over: float = NEAR_ROW - SOUND_BUTTON.z / 2.0 - 0.017
+	_sound_caption = _print("", Vector2(middle - 0.02, over), GearLook.INK, -1, CAPTIONS)
+	_print("[ ]", Vector2(middle + 0.0, over), GearLook.HINT, 1, 0.0115)
 	var names: Array[String] = ["play", "record"]
 	var texts: Array[String] = ["PLAY", "REC"]
 	var hints: Array[String] = ["SPACE", "R"]
 	var at: Array[float] = [PLAY_X, RECORD_X]
 	for index: int in 2:
-		var button: GearButton = GearButton.new(names[index], BUTTON, texts[index], 0.015)
+		var button: GearButton = GearButton.new(names[index], BUTTON, texts[index], 0.017)
 		_bar.add_part(button, deck, Vector3(at[index], 0.0, NEAR_ROW))
-		_print(hints[index], Vector2(at[index], NEAR_ROW + 0.047), GearLook.HINT, 0, 0.0105)
+		_print(hints[index], Vector2(at[index], NEAR_ROW + 0.045), GearLook.HINT, 0, 0.0105)
+	var mine: Color = _bar.music.song.tracks[_bar.track].color
+	var title: Label3D = GearLook.print_at(
+		deck, "CHORD BAR", Vector2(NAME_X, NEAR_ROW - 0.008), mine, 0, 0.03
+	)
+	title.outline_size = 0
+	_print("SEVEN GOOD CHORDS", Vector2(NAME_X, NEAR_ROW + 0.035), GearLook.INK, 0, 0.0105)
+	_bar.add_part(WipeButton.new("SYNTH"), deck, Vector3(WIPE_X, 0.0, NEAR_ROW))
+	_print(WipeButton.KEY_HINT, Vector2(WIPE_X, NEAR_ROW - 0.047), GearLook.HINT)
+	_print(WipeButton.UNDER, Vector2(WIPE_X, NEAR_ROW + 0.047), GearLook.INK, 0, 0.0095)
 
 
-## The CHORD PROGRESSION part (put on by `ChordBar`), the screen standing
-## up on a wedge, and the SOUND buttons.
-func _build_far_row(face: Control) -> void:
+## The big screen standing up on a wedge along the far edge.
+func _build_screen(face: Control) -> void:
 	var run: float = SCREEN_SIZE.y * cos(SCREEN_TILT)
 	var rise: float = SCREEN_SIZE.y * sin(SCREEN_TILT)
 	var width: float = SCREEN_SIZE.x + GearScreen.BEZEL * 2.0
@@ -388,28 +429,12 @@ func _build_far_row(face: Control) -> void:
 	)
 	support.position = Vector3(SCREEN_AT.x, rise / 2.0, SCREEN_AT.z - run / 2.0)
 	deck.add_child(support)
-	var screen: GearScreen = GearScreen.new(SCREEN_SIZE, SCREEN_PIXELS, face)
+	screen = GearScreen.new(SCREEN_SIZE, SCREEN_PIXELS, face)
 	screen.position = SCREEN_AT
 	screen.rotation.x = SCREEN_TILT
 	screen.translate_object_local(Vector3(0.0, GearScreen.THICKNESS + 0.001, 0.0))
 	deck.add_child(screen)
-	for index: int in ChordBar.SOUNDS.size():
-		var column: int = index % 3
-		var row: int = index / 3
-		var at: Vector3 = Vector3(
-			SOUND_X + column * SOUND_PITCH.x,
-			0.0,
-			FAR_ROW - SOUND_PITCH.y / 2.0 + row * SOUND_PITCH.y
-		)
-		var button: GearButton = GearButton.new(
-			"sound:%d" % index, SOUND_BUTTON, ChordBar.SOUNDS[index][0], 0.0115
-		)
-		_bar.add_part(button, deck, at)
-		_sounds.append(button)
-	var over: float = FAR_ROW - SOUND_PITCH.y - 0.036
-	var middle: float = SOUND_X + SOUND_PITCH.x
-	_print("SOUND", Vector2(middle - 0.012, over), GearLook.INK, -1)
-	_print("[ ]", Vector2(middle + 0.012, over), GearLook.HINT, 1)
+	screen.on_demand = true
 
 
 ## On the back, facing the room: the name, and a light for each chord.
@@ -419,7 +444,7 @@ func _build_back() -> void:
 		var light: GearLight = GearLight.new(BACK_LIGHT)
 		# The player's left is the room's right, seen from behind: chord 1 is
 		# on the same end of the back as of the buttons.
-		light.position = Vector3((index - 3) * PAD_PITCH, -THICK * 0.5, face)
+		light.position = Vector3((index - 3) * PAD_PITCH * 0.83, -THICK * 0.5, face)
 		light.rotation.x = -PI / 2.0
 		deck.add_child(light)
 		back_lights.append(light)

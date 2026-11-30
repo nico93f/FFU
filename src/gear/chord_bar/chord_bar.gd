@@ -28,6 +28,17 @@ extends Instrument
 ##
 ## The object and its lights are `ChordBarBody`, the screen
 ## `ChordBarScreen`. It plays its song player (`music`: the studio's).
+##
+## Since iteration 15's package F it looks like an input plugged into its
+## synthesizer, as page 03 of `auditions/2026-11-29-easy-inputs/` draws it:
+## its big screen is the synthesizer's chord part a bar a column, each on a
+## keyboard, orange where it was changed there by hand, the dashed box round
+## what the next press writes over (every bar, or with REC the next bar);
+## every chord button has a little screen in its cap with the chord's very
+## notes on keys (`ChordCaps`); COLOUR is four buttons; the lamps and TAKE
+## BACK (Ctrl Z, Backspace: the last press's write put back, and the style
+## it had) are `PlugPanel`'s. The CHORD PROGRESSION part went: the song's
+## chords are over the screen's columns, and REC sets them.
 
 ## It wrote the synthesizer's notes (anything of its style changed, PLAY on
 ## empty keys, a chord recorded): the studio's laptop names the song's
@@ -101,8 +112,8 @@ var style: ChordBarStyle = ChordBarStyle.new()
 var recording: bool = false
 var body: ChordBarBody
 var screen: ChordBarScreen
-## The CHORD PROGRESSION part, for the keys.
-var progression: GearProgression
+## The little screens in the chord buttons' caps.
+var caps: ChordCaps
 ## The chord in the hands: the last one struck, its notes (the root first,
 ## if the rhythm has one, then the voices from the bottom), and when, in
 ## milliseconds.
@@ -118,6 +129,9 @@ var recorded_at: int = -100000
 
 ## The next bar a chord struck while stopped goes to.
 var _next_bar: int = 0
+## Which REC is going on: the chords struck while it is on are one press for
+## TAKE BACK.
+var _rec_run: int = 0
 ## The pitches the hands hold sounding (by `note_on`).
 var _sounding: PackedInt32Array = PackedInt32Array()
 ## What holds a chord button down, the latest last: [what, degree].
@@ -153,20 +167,20 @@ func _init(plays: SongPlayer = null) -> void:
 		Vector3(0.0, top + 0.85, near + 0.7), Vector3(0.0, top - 0.1, -3.0), 70.0, 0.0
 	)
 	screen = ChordBarScreen.new(self)
+	caps = ChordCaps.new(self)
+	add_child(caps)
 	body = ChordBarBody.new(self, screen)
 	add_child(body)
+	# Square on to its deck, leaning a little towards its screen (iteration 17,
+	# package C: `GearFace`).
+	face = GearFace.new(self, body.deck, [body])
+	face.lean = 0.2
+	close_view = face.view
 	var heights: Callable = func() -> PackedStringArray:
 		return PackedStringArray(ChordBarStyle.HEIGHT_NAMES)
 	(part(HEIGHT_ID) as GearKnob).dial = PickDial.new(
 		"HIGH / LOW", heights, func() -> int: return style.height, set_height
 	)
-	progression = GearProgression.new(track)
-	progression.colour = style.colour
-	progression.plug = plug
-	_keep_preview()
-	plug.replugged.connect(func() -> void: progression.show_track(track))
-	progression.attach(self, body.deck, ChordBarBody.PROGRESSION_AT, ChordBarBody.PROGRESSION_LEAN)
-	progression.scale = Vector3.ONE * ChordBarBody.PROGRESSION_SCALE
 	# Everything on the top lies flat on it: casting shadows under the lamp
 	# would only draw it all twice. The hands and the bar itself still do.
 	for flat: Node in body.deck.find_children("*", "GeometryInstance3D", true, false):
@@ -240,30 +254,66 @@ func lift(what: Variant = POINTER) -> void:
 func set_colour(chord_colour: StringName) -> void:
 	if not chord_colour in Chord.COLOURS:
 		return
+	plug.writing(&"", _memo())
 	style.colour = chord_colour
-	progression.colour = chord_colour
 	_write()
 	_changed_under_hand()
 
 
 func set_rhythm(index: int) -> void:
+	plug.writing(&"", _memo())
 	style.rhythm = clampi(index, 0, ChordBarStyle.RHYTHMS.size() - 1)
 	_write()
 
 
+## HIGH / LOW turned notch by notch is one press for TAKE BACK.
 func set_height(index: int) -> void:
+	plug.writing(&"height", _memo())
 	style.height = clampi(index, 0, ChordBarStyle.HEIGHTS.size() - 1)
-	_keep_preview()
-	_write()
+	_write(&"height")
 	_changed_under_hand()
 
 
 ## How wide it writes the strum (0 to `ChordBarStyle.MOST_STRUM`), and
 ## which way.
 func set_strum(amount: int, up: bool) -> void:
+	plug.writing(&"", _memo())
 	style.strum = clampi(amount, 0, ChordBarStyle.MOST_STRUM)
 	style.strum_up = up
 	_write()
+
+
+## TAKE BACK: what the last press wrote over in the synthesizer is put back
+## (its notes; the song's chords too, for chords struck with REC), and the
+## Chord Bar's style as it was then.
+func take_back() -> void:
+	var memo: Variant = plug.take_back()
+	_rec_run += 1
+	if memo is Array:
+		style = (memo[0] as ChordBarStyle).copy()
+		_next_bar = memo[1]
+		_changed_under_hand()
+	_changed()
+	wrote.emit()
+
+
+## The notes a chord struck now plays, the root first if the rhythm has one,
+## then the voices from the bottom: voiced from the chord before, in the
+## colour and at the height of the moment. What its button's cap shows.
+func voicing_of(degree: int) -> PackedInt32Array:
+	var chord: Chord = Chord.new(music.song.key, degree, style.colour)
+	var span: Vector2i = style.span()
+	var pitches: PackedInt32Array = PackedInt32Array()
+	if style.has_root():
+		pitches.append(chord.root_pitch(style.root_low()))
+	pitches.append_array(chord.voiced(_leading(), span.x, span.y))
+	return pitches
+
+
+## How many bars a RHYTHM pressed now writes: as its screen says (A RHYTHM
+## WRITES ALL 4 BARS).
+func rhythm_bars() -> int:
+	return maxi(style.to_part().steps_in(music.song) / Song.STEPS_PER_BAR, 1)
 
 
 ## One of the SOUND buttons: the keys get that sound, at the Chord Bar's
@@ -313,6 +363,9 @@ func next_bar() -> int:
 
 
 func _press(pressed: GearPart) -> void:
+	if pressed.id == PlugPanel.TAKE_BACK:
+		take_back()
+		return
 	match pressed.kind:
 		CHORD:
 			var pad: ChordBarPad = pressed as ChordBarPad
@@ -321,7 +374,6 @@ func _press(pressed: GearPart) -> void:
 			hold(POINTER, palm)
 			strike(pressed.index)
 		COLOUR:
-			hold(POINTER, [body.lever.grip_part])
 			set_colour(Chord.COLOURS[pressed.index])
 		RHYTHM:
 			set_rhythm(pressed.index)
@@ -335,7 +387,7 @@ func _press(pressed: GearPart) -> void:
 		RECORD:
 			_toggle_recording()
 	var button: GearButton = pressed as GearButton
-	if button != null and pressed.kind in [RHYTHM, SOUND]:
+	if button != null and pressed.kind in [RHYTHM, SOUND, COLOUR]:
 		button.flash(0.5)
 
 
@@ -344,13 +396,23 @@ func _release(released: GearPart) -> void:
 		lift(POINTER)
 
 
-## A finger slides along the strip, and along the lever.
+func _names(on: GearPart) -> String:
+	if on.id == PlugPanel.TAKE_BACK:
+		return body.lamps.take_back_says()
+	return super(on)
+
+
+## A finger slides along the strip.
 func _slides(from: GearPart, onto: GearPart) -> bool:
-	return from.kind == onto.kind and (from.kind == STRUM or from.kind == COLOUR)
+	return from.kind == onto.kind and from.kind == STRUM
 
 
 func _key(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
+	if PlugPanel.is_take_back(event):
+		take_back()
+		poke(part(PlugPanel.TAKE_BACK))
+		return true
 	if key != null and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
 		var code: Key = key.physical_keycode
 		var chord: int = CHORD_KEYS.find(code)
@@ -398,7 +460,7 @@ func _letter(code: Key) -> bool:
 				colour_at + (1 if code == KEY_W else -1), 0, Chord.COLOURS.size() - 1
 			)
 			set_colour(Chord.COLOURS[to])
-			poke(body.lever.grip_part)
+			poke(part("%s:%d" % [COLOUR, to]))
 		KEY_A, KEY_S:
 			set_height(style.height + (1 if code == KEY_S else -1))
 			poke(part(HEIGHT_ID))
@@ -441,13 +503,8 @@ func _strike(degree: int, what: Variant, slap: bool = true) -> void:
 ## A chord in the hands, voiced from the one before in the colour and at
 ## the height of the moment, and not sounded.
 func _take(degree: int) -> void:
-	var chord: Chord = Chord.new(music.song.key, degree, style.colour)
-	var span: Vector2i = style.span()
-	var pitches: PackedInt32Array = PackedInt32Array()
-	if style.has_root():
-		pitches.append(chord.root_pitch(style.root_low()))
-	pitches.append_array(chord.voiced(_leading(), span.x, span.y))
-	hand = chord
+	var pitches: PackedInt32Array = voicing_of(degree)
+	hand = Chord.new(music.song.key, degree, style.colour)
 	hand_pitches = pitches
 	_changed()
 
@@ -597,7 +654,8 @@ func _record(degree: int) -> void:
 		var size: int = clampi(maxi(chords.size(), loop), 1, Progression.MOST)
 		chords = chords.resized(size)
 		bar = posmod(music.bar + (1 if music.bar_phase >= LATE else 0), size)
-	else:
+	plug.writing(&"rec:%d" % _rec_run, _memo())
+	if not music.playing:
 		_next_bar = (_next_bar + 1) % Progression.MOST
 	music.set_progression(chords.with_chord(bar, degree))
 	_write_bar(bar)
@@ -607,6 +665,7 @@ func _record(degree: int) -> void:
 
 func _toggle_recording() -> void:
 	recording = not recording
+	_rec_run += 1
 	if recording:
 		_next_bar = 0
 		_ensure_notes()
@@ -614,10 +673,16 @@ func _toggle_recording() -> void:
 
 ## Write the synthesizer's whole track over in the Chord Bar's style, on the
 ## song's chords as they are.
-func _write() -> void:
+func _write(gesture: StringName = &"") -> void:
 	var part: ChordPart = style.to_part()
-	plug.send(part.render(music.song), part.steps_in(music.song))
+	plug.send(part.render(music.song), part.steps_in(music.song), PackedInt32Array(), gesture)
 	wrote.emit()
+
+
+## What TAKE BACK gives back to it: its style and where REC goes next, as
+## they were before a press.
+func _memo() -> Array:
+	return [style.copy(), _next_bar]
 
 
 ## Write one bar of the song's chords over in the synthesizer: every bar of
@@ -639,7 +704,7 @@ func _write_bar(chord_bar: int) -> void:
 		for note: Note in written:
 			if note.step >= from and note.step < from + Song.STEPS_PER_BAR:
 				notes.append(note.moved_to(note.step - from + at * Song.STEPS_PER_BAR))
-	plug.send(notes, steps, mine)
+	plug.send(notes, steps, mine, &"rec:%d" % _rec_run)
 	wrote.emit()
 
 
@@ -648,6 +713,7 @@ func _write_bar(chord_bar: int) -> void:
 ## so that chords struck alone over a loop are only heard.
 func _ensure_notes() -> void:
 	if music.song.tracks[track].is_empty():
+		plug.writing(&"", _memo())
 		_write()
 
 
@@ -655,15 +721,6 @@ func _ensure_notes() -> void:
 ## and strum: `ChordBarStyle.heard`); the rest as it was.
 func _read_style() -> void:
 	style = ChordBarStyle.heard(music.song, track, style)
-	progression.colour = style.colour
-	body.lever.snap(Chord.COLOURS.find(style.colour))
-
-
-## Where a chord tapped on its CHORD PROGRESSION part is heard: as high as it
-## plays.
-func _keep_preview() -> void:
-	progression.low = style.root_low()
-	progression.voicing = style.span()
 
 
 func _on_song_loaded() -> void:

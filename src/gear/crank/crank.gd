@@ -26,6 +26,16 @@ extends Instrument
 ##
 ## The object is `CrankBody`, its drum `PinDrum`. See "As built by package G"
 ## in docs/specs/08-easy-instruments.md.
+##
+## Since iteration 15's package F (page 04 of
+## `auditions/2026-11-29-easy-inputs/`) its synthesizer's loop is a paper
+## roll standing over the back of the box (`CrankRoll`), holes punched as it
+## turns with REC (lit as punched, dark as the synthesizer had them, orange
+## where changed there by hand), the PUNCH dropping onto the paper with REC;
+## under the paper the lamps and TAKE BACK (Ctrl Z, Backspace: the beats
+## punched in the last turning with REC put back as they were). The drum in
+## the glass case shows what turning plays. The CHORD PROGRESSION part went:
+## the song's chords are along the top of the paper.
 
 const NAME: String = "crank"
 ## The track it plays when nothing is plugged in.
@@ -144,7 +154,10 @@ var track: int:
 		return plug.track()
 var arp: CrankArp = CrankArp.new()
 var body: CrankBody
-var strip: GearProgression
+## The paper roll: its synthesizer's loop, and the lamps.
+var roll: CrankRoll
+## The steps punched in the last turning with REC: lit on the roll.
+var punched: Dictionary[int, bool] = {}
 ## The crank: how far it has turned (radians, from where it started), how
 ## fast, and whether that is fast enough to play.
 var angle: float = 0.0
@@ -190,6 +203,9 @@ var _shown_dirty: bool = true
 var _showing_own: bool = false
 var _note_text: String = ""
 var _note_until: int = 0
+## Which turning with REC is going on: its beats are one press for TAKE
+## BACK.
+var _take_run: int = 0
 
 
 func _init(plays: SongPlayer = null) -> void:
@@ -204,17 +220,21 @@ func _init(plays: SongPlayer = null) -> void:
 	# shut in between the instruments and the wall.
 	exit_at = Vector3(0.0, 0.0, Studio.BACK_ROW_EXIT)
 	close_view = View.new(
-		Vector3(0.17, top + 1.0, near + 0.58), Vector3(0.17, top + 0.02, -0.06), 50.0, 1.0
+		Vector3(0.14, top + 1.08, near + 0.62), Vector3(0.14, top + 0.12, -0.15), 54.0, 1.0
 	)
 	room_view = View.new(
 		Vector3(0.0, top + 0.9, near + 0.6), Vector3(0.0, top + 0.4, -2.8), 70.0, 0.0
 	)
 	body = CrankBody.new(self)
 	add_child(body)
-	strip = GearProgression.new(track)
-	strip.low = CrankArp.LOW
-	strip.plug = plug
-	strip.attach(self, body, CrankBody.STRIP_AT)
+	roll = CrankRoll.new(self)
+	roll.position = CrankBody.ROLL_AT
+	add_child(roll)
+	# Square on to its top, from over it, the roll standing at its back in the
+	# picture too (iteration 17, package C: `GearFace`).
+	face = GearFace.new(self, body, [body, roll])
+	face.drawn.append(roll)
+	close_view = face.view
 	var gate_dial: NumberDial = NumberDial.new(
 		"GATE", 0, 100, func() -> int: return roundi(arp.gate * 100.0), _set_gate
 	)
@@ -270,7 +290,7 @@ func hint() -> String:
 	var pins: String = "click the drum  pins      " if arp.shape == CrankArp.Shape.PINS else ""
 	return (
 		"%sdrag the crank or hold C  turn      Q W  shape      Z X  rate      1 2 3  range" % pins
-		+ "      [ ]  sound      Space  play      R  rec      E  leave"
+		+ "      [ ]  sound      Space  play      R  rec      Ctrl Z  take back      E  leave"
 	)
 
 
@@ -327,7 +347,7 @@ func toggle_pin(row: int, step: int) -> void:
 	arp.set_pin(row, step, not arp.has_pin(row, step))
 	_rebuild()
 	if not music.playing:
-		var chord: Chord = Chord.new(music.song.key, strip.chords().at(0))
+		var chord: Chord = Chord.new(music.song.key, music.song.progression.at(0))
 		var pitch: int = chord.root_pitch(CrankArp.LOW) + chord.step(CrankArp.role_of(row))
 		music.preview_note(track, pitch, CrankArp.ACCENT, PREVIEW_STEPS)
 
@@ -359,6 +379,9 @@ func card() -> String:
 
 
 func _press(pressed: GearPart) -> void:
+	if pressed.id == PlugPanel.TAKE_BACK:
+		take_back()
+		return
 	match pressed.kind:
 		&"crank":
 			_dragging = true
@@ -382,6 +405,12 @@ func _press(pressed: GearPart) -> void:
 func _release(released: GearPart) -> void:
 	if released.kind == &"crank":
 		_dragging = false
+
+
+func _names(on: GearPart) -> String:
+	if on.id == PlugPanel.TAKE_BACK:
+		return roll.lamps.take_back_says()
+	return super(on)
 
 
 ## The handle is dragged round: the crank turns as far as the pointer went
@@ -416,6 +445,10 @@ func _wheel(over: GearPart, notches: int, fine: bool) -> void:
 
 func _key(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
+	if PlugPanel.is_take_back(event):
+		take_back()
+		poke(part(PlugPanel.TAKE_BACK))
+		return true
 	if key != null and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
 		var used: bool = _letter(key)
 		if used:
@@ -514,6 +547,10 @@ func _set_turning(on: bool) -> void:
 		_dress()
 		_heard_turning = 0
 		_last_step = -1
+		if music.records(track):
+			# A new turning with REC: what it punches is one press, lit anew.
+			_take_run += 1
+			punched.clear()
 		if not music.playing:
 			music.set_playing(true)
 	music.hold_lane(track, on)
@@ -645,7 +682,7 @@ static func _note_key(note: Note) -> String:
 
 ## Plugged into another synthesizer: the lane moves to its track.
 func _on_replugged() -> void:
-	strip.show_track(track)
+	punched.clear()
 	_lane_sent = ""
 	_on_song_loaded()
 
@@ -722,15 +759,25 @@ func _write_take() -> void:
 				written.append(note.moved_to(at))
 			at += mine.length
 	for at: int in taken:
+		punched[at] = true
 		for note: Note in _lane:
 			if note.step == taken[at]:
 				written.append(note.moved_to(at))
-	plug.send(written, steps)
+	plug.send(written, steps, PackedInt32Array(), &"take:%d" % _take_run)
+
+
+## TAKE BACK: the beats punched in the last turning with REC (or what the
+## last press wrote over) put back in the synthesizer as they were.
+func take_back() -> void:
+	plug.take_back()
+	punched.clear()
+	_take_run += 1
 
 
 ## REC: the synthesizer's own (`SongPlayer.arm`), on or off. Lit on both.
 func _toggle_record() -> void:
 	music.arm([track], not music.armed.has(track))
+	_take_run += 1
 
 
 # --- sounds ---
@@ -773,7 +820,7 @@ func _put_sound(name: String) -> void:
 	_sound_on(name)
 	_dressed = true
 	if not music.playing:
-		var chord: Chord = Chord.new(music.song.key, strip.chords().at(0))
+		var chord: Chord = Chord.new(music.song.key, music.song.progression.at(0))
 		music.preview_note(track, chord.root_pitch(CrankArp.LOW), CrankArp.ACCENT, PREVIEW_STEPS)
 
 

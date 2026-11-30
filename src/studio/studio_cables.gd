@@ -28,9 +28,11 @@ extends Node3D
 ## Where each easy machine's sign and socket stand, in the machine's own
 ## space (on its far edge, on the side its usual instrument is), and what
 ## it is called on its cable.
+## Since iteration 15's package F each stands over the machine's lamps and
+## TAKE BACK (`PlugPanel`), as `auditions/2026-11-29-easy-inputs/` draws it.
 const OUTS: Dictionary[String, Array] = {
-	"lug": [Vector3(0.27, 1.06, -0.43), "LUG"],
-	"chord_bar": [Vector3(0.65, 0.88, -0.36), "CHORD BAR"],
+	"lug": [Vector3(0.335, 1.08, -0.5), "LUG"],
+	"chord_bar": [Vector3(0.575, 0.88, -0.52), "CHORD BAR"],
 	"crank": [Vector3(-0.47, 0.9, -0.335), "CRANK"],
 	"pot": [Vector3(-0.735, 0.885, -0.32), "BOP POT"],
 }

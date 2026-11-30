@@ -204,6 +204,8 @@ func _init(
 	screen = KeyboardScreen.new(self)
 	body = KeyboardBody.new(self, screen)
 	add_child(body)
+	face = _face()
+	close_view = face.view
 	var names: Array[String] = ["VELOCITY", "LENGTH", "CHANCE"]
 	var dials: Array[NumberDial] = [
 		NumberDial.new(
@@ -780,6 +782,21 @@ func _step_sound(direction: int) -> void:
 
 
 # --- the piano roll ---
+
+
+## Its face, as the camera frames it (iteration 17, package C): square to the
+## panel, the keys below it leaning 15 degrees away and the screen over it
+## 26; and its sections, moved in on.
+func _face() -> GearFace:
+	var made: GearFace = GearFace.new(self, body.panel, [body])
+	made.section("THE CARTRIDGE", ["write", GearFace.SLOT])
+	made.section(
+		"THIS TRACK", ["track:", "sound:", "octave:", "page:", "wipe", "all_mute", "all_solo"]
+	)
+	made.section("THE KNOBS", ["knob:", SCREEN_ID, SCREEN_SOUNDS_ID, SCREEN_SHAPE_ID])
+	made.section("PLAYING", ["play", "record", "clear", "chord:", "note:"])
+	made.section("STEPS AND BARS", ["step:", "bar:", BarPager.LENGTH_ID])
+	return made.section("THE KEYS", ["key:"])
 
 
 ## The big screen, its pages and their spots, its view and its hands.

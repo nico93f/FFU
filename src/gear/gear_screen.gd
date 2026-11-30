@@ -38,6 +38,19 @@ var every: int = 1:
 			_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			face.process_mode = Node.PROCESS_MODE_INHERIT
 var turn: int = 0
+## Drawn only when its `face` draws itself again (`queue_redraw`), not every
+## frame: an easy machine's screen, which changes only with the song and a
+## step of the playhead (iteration 15, package F). The picture is kept
+## between.
+var on_demand: bool = false:
+	set(to):
+		on_demand = to
+		if to and not face.draw.is_connected(_on_face_drawn):
+			face.draw.connect(_on_face_drawn)
+		if to and _drawing:
+			_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+## How many times its picture has been drawn (on demand), for measuring.
+var drawn: int = 0
 ## Not drawn at all, whoever is near: a screen put away (a synthesizer's
 ## piano roll sunk into its body, iteration 15's package C). Its `face` is
 ## not run meanwhile, and it shows what it last showed.
@@ -95,6 +108,8 @@ func _process(_delta: float) -> void:
 		return
 	if _frames % LOOK_EVERY == 0:
 		_look()
+	if on_demand:
+		return
 	if _drawing and every > 1:
 		var now: bool = (_frames + turn) % every == 0
 		_viewport.render_target_update_mode = (
@@ -120,7 +135,19 @@ func _look() -> void:
 	if near == _drawing:
 		return
 	_drawing = near
-	_viewport.render_target_update_mode = (
+	var wanted: SubViewport.UpdateMode = (
 		SubViewport.UPDATE_ALWAYS if near else SubViewport.UPDATE_DISABLED
 	)
+	if on_demand and near:
+		# Once now, for whatever it was asked while it was far; then as asked.
+		wanted = SubViewport.UPDATE_ONCE
+		face.queue_redraw()
+	_viewport.render_target_update_mode = wanted
 	face.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
+
+
+## Its face drew itself again: the picture is made once more (on demand).
+func _on_face_drawn() -> void:
+	if _drawing and not shut:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		drawn += 1

@@ -26,6 +26,15 @@ extends Instrument
 ## is there, every blob's or the held one's alone, and the drum machine's
 ## from then on: change a hit there and nothing here fights it (the blob
 ## says OWN), turn BUSY again and the pot writes over it.
+##
+## Since iteration 15's package F it always shows its aim (page 01 of
+## `auditions/2026-11-29-easy-inputs/`): the blobs the next turn of BUSY
+## writes are awake, eyes open (`aimed`: every blob hands off, the held one
+## alone, ringed in white), the others asleep; a screen on its near lip says
+## it in words (NEXT TURN OF BUSY WRITES ALL 8 DRUMS, or TAK: SNARE AND
+## CLAP); its rings are the drum machine's own hits, a hit changed there by
+## hand orange and its blob tagged BY HAND; two lamps (AS SENT, CHANGED ON
+## DRUM MACHINE) and TAKE BACK (Ctrl Z, Backspace) on a ledge at its far rim.
 
 const NAME: String = "pot"
 const BLOB: StringName = &"blob"
@@ -70,16 +79,25 @@ func _init(plays: SongPlayer = null) -> void:
 	for index: int in music.song.drum_tracks():
 		drums.append(music.song.tracks[index].id)
 	plug = GearPlug.new(music, drums)
+	plug.chordless = true
 	writer = PotWriter.new(music, plug)
 	reach = 1.4
 	stand_at = Vector3(0.0, 0.0, 1.0)
 	# Leaving, the player steps back out in front of it, into the room: in
 	# the studio's back row the floor behind an instrument is a dead end.
 	exit_at = Vector3(0.0, 0.0, Studio.BACK_ROW_EXIT)
-	close_view = View.new(Vector3(0.0, 2.05, 0.86), Vector3(0.0, PotBody.FLOOR_Y, 0.06), 52.0, 1.0)
+	close_view = View.new(Vector3(0.0, 2.12, 0.98), Vector3(0.0, PotBody.FLOOR_Y, 0.03), 56.0, 1.0)
 	room_view = View.new(Vector3(0.0, 1.75, 1.0), Vector3(0.0, 1.3, -2.5), 70.0, 0.0)
 	body = PotBody.new(self)
 	add_child(body)
+	# Square on to it, from over it, its rim in the picture (iteration 17,
+	# package C: `GearFace`).
+	face = GearFace.new(self, body, [body])
+	var rim: float = PotBody.RIM_RADIUS + PotBody.RIM_TUBE
+	face.boxes.append(AABB(Vector3(-rim, PotBody.RIM_Y, -rim), Vector3(rim * 2.0, 0.02, rim * 2.0)))
+	# And its lamps and TAKE BACK, standing on a ledge at the far rim.
+	face.drawn.append(body.lamps)
+	close_view = face.view
 	lights = PotLights.new(self, body)
 	add_child(lights)
 	var rest: float = PotBody.RIM_Y + 0.05
@@ -104,7 +122,8 @@ func hint() -> String:
 		return "A S D F  slap      1-5  busy      Enter  fill      Tab  back to the pot      E  leave"
 	return (
 		"slap a blob  in, out      drag it  its busy      1-5  busy      hold A S D F + 1-5"
-		+ "      Z X C  feel style kit      B  now, bar      Space  play      Enter  fill      E  leave"
+		+ "      Z X C  feel style kit      B  now, bar      Ctrl Z  take back"
+		+ "      Space  play      Enter  fill      E  leave"
 	)
 
 
@@ -129,6 +148,34 @@ func turn_busy(level: int) -> void:
 		writer.bring_in(blob)
 
 
+## The blobs the next turn of BUSY writes: the ones held, or every one
+## hands off. They are awake.
+func aimed() -> Array[int]:
+	var held: Array[int] = held_blobs()
+	if held.is_empty():
+		held.assign(range(PotWriter.BLOBS))
+	return held
+
+
+## What the next turn of BUSY writes, in words, for its lip screen: ALL 8
+## DRUMS, or TAK: SNARE AND CLAP.
+func aim_words() -> String:
+	var held: Array[int] = held_blobs()
+	if held.is_empty():
+		return "ALL %d DRUMS" % writer.drums().size()
+	var said: PackedStringArray = PackedStringArray()
+	for blob: int in held:
+		said.append("%s: %s" % [GrooveBook.BLOB_NAMES[blob], PotBody.BLOB_DRUMS[blob]])
+	return ", ".join(said)
+
+
+## TAKE BACK: what the last press wrote over in the drum machine put back
+## (or a change still on its way to the bar line called off), and the pot's
+## style, feel and BUSYs as they were.
+func take_back() -> void:
+	writer.take_back()
+
+
 ## The blobs held down right now, each once.
 func held_blobs() -> Array[int]:
 	var found: Array[int] = []
@@ -151,6 +198,9 @@ func toggle_play() -> void:
 
 
 func _press(pressed: GearPart) -> void:
+	if pressed.id == PlugPanel.TAKE_BACK:
+		take_back()
+		return
 	match pressed.kind:
 		BLOB:
 			_slap(POINTER, pressed.index)
@@ -168,6 +218,12 @@ func _press(pressed: GearPart) -> void:
 			body.kit.flash(0.8)
 		"fill":
 			music.set_fill(true)
+
+
+func _names(on: GearPart) -> String:
+	if on.id == PlugPanel.TAKE_BACK:
+		return body.lamps.take_back_says()
+	return super(on)
 
 
 func _release(released: GearPart) -> void:
@@ -203,6 +259,10 @@ func _wheel(over: GearPart, notches: int, fine: bool) -> void:
 
 func _key(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
+	if PlugPanel.is_take_back(event):
+		take_back()
+		poke(part(PlugPanel.TAKE_BACK))
+		return true
 	if key != null and _typed(key):
 		return true
 	if event.is_action(Controls.FILL_HOLD) and not event.is_echo():
