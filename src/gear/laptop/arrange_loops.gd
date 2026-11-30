@@ -166,9 +166,9 @@ func says(spot: ScreenSpot) -> String:
 		EMPTY_ID:
 			words = "A NEW, EMPTY LOOP OF  %s  IN  %s:  PLAY SOMETHING NEW ON IT" % [whose(), here]
 		DRUMS_ID:
-			words = "THIS DRUM ALONE.  CLICK: ALL 8 DRUMS AS ONE"
+			words = "THIS DRUM ALONE.  CLICK: ALL THE DRUMS AS ONE"
 			if all_drums:
-				words = "ALL 8 DRUMS AS ONE (THE DRUM MACHINE'S LOOP).  CLICK: THIS DRUM ALONE"
+				words = "ALL THE DRUMS AS ONE (THE DRUM MACHINE'S LOOP).  CLICK: THIS DRUM ALONE"
 		DONE_ID:
 			words = "BACK TO THE TOOLS"
 	return words
@@ -246,7 +246,7 @@ static func draw_chooser(on: CanvasItem, laptop: StudioLaptop) -> void:
 	_button(on, layout.spots[OWN_ID], "ITS OWN", Gear.WARN, 0.0, not any)
 	_button(on, layout.spots[EMPTY_ID], "EMPTY", Color(1.0, 0.45, 0.45), 0.0)
 	if layout.spots.has(DRUMS_ID):
-		_button(on, layout.spots[DRUMS_ID], "ALL 8 DRUMS", tint, 0.9 if loops.all_drums else 0.0)
+		_button(on, layout.spots[DRUMS_ID], "ALL DRUMS", tint, 0.9 if loops.all_drums else 0.0)
 	_button(on, layout.spots[DONE_ID], "DONE", Gear.GO, 0.0)
 
 

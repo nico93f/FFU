@@ -1,0 +1,24 @@
+{
+  "name": "Tambourine",
+  "for": "perc",
+  "group": "shaker",
+  "rarity": "common",
+  "params": {
+    "level": 0.62,
+    "echo": 0,
+    "reverb": 0.05,
+    "vel_amp": 0.8,
+    "pitch": 420,
+    "sweep": 0,
+    "sweep_time": 0.02,
+    "body": 0.06,
+    "body_decay": 0.04,
+    "noise": 1,
+    "noise_decay": 0.4,
+    "noise_low": 2500,
+    "noise_high": 15000,
+    "jingle": 0.9,
+    "jingle_hz": 5600,
+    "shake": 0.14
+  }
+}

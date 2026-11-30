@@ -14,7 +14,7 @@ extends GearCase
 const CROWD_SEED: int = 3
 ## A bar is a second.
 const TEMPO: float = 240.0
-const BASS: int = 8
+const BASS: int = 9
 const KICK: int = 0
 ## Where the song has the bass's cutoff.
 const DARK: float = 300.0

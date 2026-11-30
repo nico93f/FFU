@@ -1,0 +1,16 @@
+{
+  "name": "Soul",
+  "group": "beats",
+  "rarity": "uncommon",
+  "patches": {
+    "kick": "Dusty kick",
+    "snare": "Dusty snare",
+    "clap": "Dusty clap",
+    "hat": "Soft hat",
+    "open_hat": "Dusty open hat",
+    "tom": "Dusty tom",
+    "perc": "Tambourine shake",
+    "cymbal": "Lo-fi ride",
+    "cymbal_b": "Crash"
+  }
+}

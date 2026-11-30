@@ -12,8 +12,12 @@
 //! Each track loops a pattern of its own length: it plays the song's step
 //! modulo that length, so a one-bar drum loop plays four times under a
 //! four-bar chord progression. The song is as long as its longest track.
-//! While a track's lane is held (`Controls::hold_lane`) the track reads its
-//! lane instead of its pattern, the same way.
+//! A loop that is not a whole number of bars (iteration 16, package D: a
+//! clave of three sixteenths) runs free instead, from the song's top (or its
+//! section's), so that it never lines up again with the bar where the
+//! song's loop goes round (`loop_step`). While a track's lane is held
+//! (`Controls::hold_lane`) the track reads its lane instead of its pattern,
+//! the same way.
 //!
 //! A handover (see `Controls::begin_handover`) lands in two moments. Its
 //! notes and lengths come in when the engine reads the bar line's step, a
@@ -40,17 +44,17 @@ use crate::arrangement::{Automation, Overlay, Place, Plan, TICK, Target};
 use crate::clock::{Reading, Record, UNKNOWN};
 use crate::controls::{
     Controls, LiveEvent, MAX_STEPS, NOTES_PER_STEP, Published, SONG_LENGTH, STEPS_PER_BAR,
-    STEPS_PER_BEAT,
+    STEPS_PER_BEAT, drum_tune,
 };
 use crate::deck::Deck;
-use crate::drums::{Clap, Cymbal, Hat, Kick, Snare};
+use crate::drums::{Clap, Cymbal, Hat, Kick, Pair, Snare};
 use crate::fill::{self, FillHit};
 use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
 use crate::handover::{HANDOVERS, NOT_ON_A_BAR, Stage, bits};
 use crate::params::{
-    GlobalParam, Kind, MAX_TRACK_PARAMS, MOTION_COUNT, RIGHT, ROLL_RATE_STEPS, SIDES, STRIPS,
-    SynthParam, TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param,
+    CYMBAL_B, GlobalParam, Kind, MAX_TRACK_PARAMS, MOTION_COUNT, RIGHT, ROLL_RATE_STEPS, SIDES,
+    STRIPS, SynthParam, TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param,
     track_index,
 };
 use crate::reverb::Reverb;
@@ -118,6 +122,20 @@ const RINGS_ON: f32 = 0.05;
 
 fn samples_per_step(sample_rate: f32, tempo: f32) -> f64 {
     f64::from(sample_rate) * 60.0 / f64::from(tempo) / STEPS_PER_BEAT as f64
+}
+
+/// Where a track whose loop is `length` steps is in it on a step: `step` is
+/// the step of the song's loop (or its section's) and `free` how many steps
+/// since the song's top (or its section's). A loop of whole bars goes round
+/// with the song's loop, as it always has; one of steps (a clave of three
+/// sixteenths, iteration 16's package D) runs free, so that it never lines
+/// up with the bar again where the song's loop goes round.
+fn loop_step(step: usize, free: u64, length: usize) -> usize {
+    if length.is_multiple_of(STEPS_PER_BAR) {
+        step % length
+    } else {
+        (free % length as u64) as usize
+    }
 }
 
 /// How loud a drum hit of this velocity is, 0 to 1.
@@ -291,6 +309,9 @@ struct Report {
     /// Its place in the pattern, and that of the step after it.
     step: usize,
     next_step: usize,
+    /// How many steps it is from the song's top (in a song of sections,
+    /// from its section's): where a loop that runs free is (`loop_step`).
+    free: u64,
     fill: bool,
     /// In a song of sections: where it is in the song (`None` for a song of
     /// one loop), and whether the song has ended there.
@@ -350,12 +371,16 @@ impl LeaderNow {
     }
 }
 
+/// What a track plays: a drum's two voices (one for each tune heard at
+/// once, iteration 16's package D), or a synth. The big ones are boxed, so
+/// that a track's channel stays small (the mix walks every channel every
+/// sample).
 enum Sound {
-    Kick(Kick),
-    Snare(Snare),
-    Clap(Clap),
-    Hat(Hat),
-    Cymbal(Box<Cymbal>),
+    Kick(Pair<Kick>),
+    Snare(Box<Pair<Snare>>),
+    Clap(Pair<Clap>),
+    Hat(Pair<Hat>),
+    Cymbal(Box<Pair<Cymbal>>),
     Synth(Box<Synth>),
 }
 
@@ -387,7 +412,10 @@ struct Channel {
     /// all. Most songs never play the second set, and so cost what they did
     /// before it was there, sample for sample the same. (The first set is
     /// always worked out: its sounds' slow motions, an LFO, a chorus, go on
-    /// while they are silent, as they always have.)
+    /// while they are silent, as they always have. Its second cymbal, which
+    /// came later (iteration 16, package D) and has no motion of its own
+    /// while silent, starts pristine too: a song that never plays it costs
+    /// what it did before.)
     pristine: bool,
 }
 
@@ -396,11 +424,13 @@ impl Channel {
         let params = read_params(track, controls);
         let info = &TRACK_TABLE[track];
         let sound = match info.kind {
-            Kind::Kick | Kind::Tom => Sound::Kick(Kick::new(sample_rate, info.seed)),
-            Kind::Snare | Kind::Perc => Sound::Snare(Snare::new(sample_rate, info.seed)),
-            Kind::Clap => Sound::Clap(Clap::new(sample_rate, info.seed)),
-            Kind::Hat | Kind::OpenHat => Sound::Hat(Hat::new(sample_rate, info.seed)),
-            Kind::Cymbal => Sound::Cymbal(Box::new(Cymbal::new(sample_rate, info.seed))),
+            Kind::Kick | Kind::Tom => Sound::Kick(Pair::new(Kick::new, sample_rate, info.seed)),
+            Kind::Snare | Kind::Perc => {
+                Sound::Snare(Box::new(Pair::new(Snare::new, sample_rate, info.seed)))
+            }
+            Kind::Clap => Sound::Clap(Pair::new(Clap::new, sample_rate, info.seed)),
+            Kind::Hat | Kind::OpenHat => Sound::Hat(Pair::new(Hat::new, sample_rate, info.seed)),
+            Kind::Cymbal => Sound::Cymbal(Box::new(Pair::new(Cymbal::new, sample_rate, info.seed))),
             Kind::Synth => Sound::Synth(Box::new(Synth::new(
                 sample_rate,
                 &params,
@@ -423,7 +453,7 @@ impl Channel {
             last_note: -1,
             strip_filter: [Svf::default(); 2],
             strip_used: false,
-            pristine: set_of(track) > 0,
+            pristine: set_of(track) > 0 || track == CYMBAL_B,
         };
         channel.configure(samples_per_step);
         channel.level = channel.level_target;
@@ -472,11 +502,11 @@ impl Channel {
 
     fn voices(&self) -> u8 {
         match &self.sound {
-            Sound::Kick(kick) => u8::from(kick.is_active()),
-            Sound::Snare(snare) => u8::from(snare.is_active()),
-            Sound::Clap(clap) => u8::from(clap.is_active()),
-            Sound::Hat(hat) => u8::from(hat.is_active()),
-            Sound::Cymbal(cymbal) => u8::from(cymbal.is_active()),
+            Sound::Kick(kick) => kick.sounding(),
+            Sound::Snare(snare) => snare.sounding(),
+            Sound::Clap(clap) => clap.sounding(),
+            Sound::Hat(hat) => hat.sounding(),
+            Sound::Cymbal(cymbal) => cymbal.sounding(),
             Sound::Synth(synth) => synth.voices(),
         }
     }
@@ -1039,6 +1069,7 @@ impl Engine {
         self.controls.publish(&Published {
             step: self.current.map(|report| report.step),
             count: self.current.map(|report| report.count),
+            free: self.current.map(|report| report.free),
             entry: at.map(|at| at.entry),
             section: at.map(|at| at.section),
             section_step: at.map(|at| at.into as usize),
@@ -1544,6 +1575,7 @@ impl Engine {
                 count,
                 step: sounding,
                 next_step: step,
+                free: count.saturating_sub(self.top),
                 fill: false,
                 at: None,
                 end: false,
@@ -1698,6 +1730,7 @@ impl Engine {
                 count,
                 step,
                 next_step: self.song_step(first),
+                free: count.saturating_sub(self.top),
                 fill: false,
                 at: None,
                 end: false,
@@ -1950,6 +1983,7 @@ impl Engine {
             count,
             step,
             next_step,
+            free: count.saturating_sub(self.top),
             fill: filling,
             at: None,
             end: false,
@@ -1978,9 +2012,12 @@ impl Engine {
                     };
                     self.controls.lane_notes(track, step % length)
                 }
-                None => self
-                    .controls
-                    .playing_notes(0, track, step % self.lengths[track]),
+                None => {
+                    let length = self.lengths[track];
+                    let free = count.saturating_sub(self.top);
+                    self.controls
+                        .playing_notes(0, track, loop_step(step, free, length))
+                }
             };
             let take = if drum { 1 } else { NOTES_PER_STEP };
             let replaced = filling && fill::replaces(track);
@@ -2199,6 +2236,7 @@ impl Engine {
                 count,
                 step: 0,
                 next_step: 0,
+                free: 0,
                 fill: false,
                 at: None,
                 end: true,
@@ -2226,6 +2264,7 @@ impl Engine {
             count,
             step,
             next_step,
+            free: at.into,
             fill: filling,
             at: Some(at),
             end: false,
@@ -2255,7 +2294,7 @@ impl Engine {
                 None => {
                     let length = self.track_loop(at.section, track);
                     self.controls
-                        .playing_notes(at.section, track, step % length)
+                        .playing_notes(at.section, track, loop_step(step, at.into, length))
                 }
             };
             // Muted on its bar or its beat, or the whole song silent there.
@@ -2343,6 +2382,7 @@ impl Engine {
                 count,
                 step: 0,
                 next_step: 0,
+                free: 0,
                 fill: false,
                 at: None,
                 end: true,
@@ -2354,6 +2394,7 @@ impl Engine {
             count,
             step,
             next_step: (step + 1) % at.looped.max(1) as usize,
+            free: at.into,
             fill: false,
             at: Some(at),
             end: false,
@@ -2527,9 +2568,11 @@ impl Engine {
         }
     }
 
-    /// `tune` moves a drum hit up or down by that many semitones (only the
-    /// kick and the tom can follow).
+    /// `tune` moves a drum hit up or down by that many semitones (the fill's
+    /// toms), on top of what its pitch says (`drum_tune`: a note's own tune
+    /// on a drum, iteration 16's package D).
     fn play(&mut self, track: usize, pitch: u8, velocity: u8, ends: Ends, tune: f32) {
+        let tune = tune + f32::from(drum_tune(pitch));
         let channel = &mut self.channels[track];
         if channel.pristine {
             channel.pristine = false;
@@ -2542,10 +2585,10 @@ impl Engine {
         let gain = hit_gain(velocity, channel.params[mix::VEL_AMP]);
         match &mut channel.sound {
             Sound::Kick(kick) => kick.trigger(gain, tune),
-            Sound::Snare(snare) => snare.trigger(gain),
-            Sound::Clap(clap) => clap.trigger(gain),
-            Sound::Hat(hat) => hat.trigger(gain),
-            Sound::Cymbal(cymbal) => cymbal.trigger(gain),
+            Sound::Snare(snare) => snare.trigger(gain, tune),
+            Sound::Clap(clap) => clap.trigger(gain, tune),
+            Sound::Hat(hat) => hat.trigger(gain, tune),
+            Sound::Cymbal(cymbal) => cymbal.trigger(gain, tune),
             Sound::Synth(synth) => synth.note_on(pitch, velocity, ends),
         }
         channel.last_note = pitch.min(127) as i8;

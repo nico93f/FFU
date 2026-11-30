@@ -38,9 +38,11 @@ const HAT: int = 3
 const OPEN_HAT: int = 4
 const TOM: int = 5
 const CYMBAL: int = 7
-const BASS: int = 8
-const KEYS: int = 9
-const LEAD: int = 10
+## The second cymbal (iteration 16, package D), which moved the synths up one.
+const CYMBAL_B: int = 8
+const BASS: int = 9
+const KEYS: int = 10
+const LEAD: int = 11
 
 var _capture: AudioEffectCapture
 var _warnings: Array[String] = []

@@ -11,8 +11,8 @@ extends RefCounted
 var notes: Array[Note] = []
 ## How many steps long the loop is, 1 to `Song.MAX_STEPS`.
 var length: int = Song.STEPS_PER_BAR
-## A drum's pattern holds one hit a step, and pitch and length mean nothing
-## to it.
+## A drum's pattern holds one hit a step, its pitch the hit's tune (within
+## `Note.MAX_TUNE` of `Note.DRUM_PITCH`), and length means nothing to it.
 var drum: bool = false
 
 ## The same notes by where they start, for `note_at`.
@@ -59,7 +59,7 @@ func notes_at(step: int) -> Array[Note]:
 func put(note: Note) -> Note:
 	var stored: Note = note.copy()
 	if drum:
-		stored.pitch = Note.DRUM_PITCH
+		stored.pitch = Note.tuned(note.pitch - Note.DRUM_PITCH)
 		stored.length = 1
 	var cell: int = _cell(stored.step, stored.pitch)
 	var old: Note = _by_cell.get(cell)

@@ -73,14 +73,20 @@ class Part:
 	## Every parameter of the track by name: its sound and its place in the
 	## mix (level, pan, sends, ducking, feel, mute).
 	var params: Dictionary[String, float] = {}
-	## Sorted by step and then by pitch. On a drum track the pitch is
-	## `Note.DRUM_PITCH`; on a synth track it is a real pitch in the
+	## Sorted by step and then by pitch. On a drum track the pitch is the
+	## hit's tune (`Note.tune`, iteration 16's package D: `Note.DRUM_PITCH`
+	## as the drum is); on a synth track it is a real pitch in the
 	## cartridge's own key.
 	var notes: Array[Note] = []
+	## A loop of its own, in steps, shorter than the cartridge's (a drum
+	## looping three sixteenths: iteration 16, package D), or 0: the
+	## cartridge's.
+	var steps: int = 0
 
 	func copy() -> Part:
 		var part: Part = Part.new()
 		part.patch = patch
+		part.steps = steps
 		part.params = params.duplicate()
 		for note: Note in notes:
 			part.notes.append(note.copy())
@@ -325,6 +331,8 @@ func to_json() -> String:
 		var fields: PackedStringArray = PackedStringArray()
 		fields.append("    %s: {" % JSON.stringify(String(id)))
 		fields.append('      "patch": %s,' % JSON.stringify(part.patch))
+		if part.steps > 0:
+			fields.append('      "steps": %d,' % part.steps)
 		fields.append('      "params": %s,' % Song.params_text(part.params, "      "))
 		fields.append('      "notes": [%s]' % ", ".join(note_texts))
 		fields.append("    }")
@@ -338,8 +346,9 @@ func to_json() -> String:
 
 ## A note as the file has it. A drum hit is `[step, velocity]`; a melodic
 ## note `[step, degree, octave, offset, velocity, length]`. Both may go on
-## with the chance, the nudge and the repeats, as far as the last one that is
-## not its default.
+## with the chance, the nudge and the repeats, and a drum hit then with its
+## tune in semitones (iteration 16, package D), as far as the last one that
+## is not its default.
 func _note_fields(note: Note) -> Array[int]:
 	var fields: Array[int] = [note.step]
 	if not is_drums():
@@ -349,6 +358,9 @@ func _note_fields(note: Note) -> Array[int]:
 		fields.append(note.length)
 	var extra: Array[int] = [note.chance, note.nudge, note.repeat]
 	var plain: Array[int] = [Note.MAX_CHANCE, 0, 1]
+	if is_drums():
+		extra.append(note.tune())
+		plain.append(0)
 	while not extra.is_empty() and extra[-1] == plain[extra.size() - 1]:
 		extra.pop_back()
 	fields.append_array(extra)
@@ -416,6 +428,10 @@ func _read_part(id: String, entry: Dictionary) -> Part:
 	var part: Part = Part.new()
 	if entry.get("patch") is String:
 		part.patch = entry["patch"]
+	if Song.is_number(entry.get("steps")):
+		part.steps = clampi(roundi(entry["steps"]), 1, steps())
+		if part.steps != roundi(entry["steps"]):
+			warnings.append("%s: steps should be 1 to %d" % [id, steps()])
 	for bad: String in Song.read_params(entry.get("params"), part.params):
 		warnings.append("%s: %s is not a number" % [id, bad])
 	var listed: Variant = entry.get("notes", [])
@@ -450,7 +466,8 @@ func _read_part(id: String, entry: Dictionary) -> Part:
 ## a note or starts outside the cartridge's bars.
 func _read_note(fields: Variant) -> Note:
 	var least: int = 2 if is_drums() else 6
-	if not fields is Array or fields.size() < least or fields.size() > least + 3:
+	var most: int = least + (4 if is_drums() else 3)
+	if not fields is Array or fields.size() < least or fields.size() > most:
 		return null
 	for field: Variant in fields:
 		if not Song.is_number(field):
@@ -477,6 +494,8 @@ func _read_note(fields: Variant) -> Note:
 	var chance: int = values[rest] if values.size() > rest else Note.MAX_CHANCE
 	var nudge: int = values[rest + 1] if values.size() > rest + 1 else 0
 	var repeat: int = values[rest + 2] if values.size() > rest + 2 else 1
+	if is_drums() and values.size() > rest + 3:
+		midi_pitch = Note.tuned(values[rest + 3])
 	return Note.new(at_step, midi_pitch, velocity, length, chance, nudge, repeat)
 
 
