@@ -48,6 +48,19 @@ const PARTS: PackedStringArray = [
 	"hung-laser",
 	"hung-dancer",
 	"hung-ball",
+	# Iteration 17, package F: what the instruments cost, split. The stage's
+	# twelve (`stage`: hidden, stopped and their screens not drawn;
+	# `stage-hidden`: only not drawn; `stage-stopped`: their scripts and
+	# screens stopped, still drawn), the studio's the same, and every
+	# instrument's own lights (`gear-lights`) or only their shadows.
+	"stage",
+	"stage-hidden",
+	"stage-stopped",
+	"studio-gear",
+	"studio-gear-hidden",
+	"studio-gear-stopped",
+	"gear-lights",
+	"gear-shadows",
 ]
 const TRICKS: PackedStringArray = ["rest", "screen-turns", "fewer-near", "far-cull", "far-rough"]
 
@@ -223,6 +236,21 @@ static func switch_off(
 				var cartridges: Cartridges = game.get("cartridges")
 				cartridges.visible = false
 				cartridges.process_mode = Node.PROCESS_MODE_DISABLED
+			"stage", "stage-hidden", "stage-stopped":
+				var stage: Array[Node3D] = []
+				stage.assign(game.get("stage_gear"))
+				_instruments_off(game, stage, name.trim_prefix("stage"))
+			"studio-gear", "studio-gear-hidden", "studio-gear-stopped":
+				var studio: Array[Node3D] = []
+				studio.assign((game.get("studio") as Studio).instruments())
+				_instruments_off(game, studio, name.trim_prefix("studio-gear"))
+			"gear-lights", "gear-shadows":
+				for focusable: Focusable in game.get("gear"):
+					for node: Node in focusable.find_children("*", "Light3D", true, false):
+						if name == "gear-lights":
+							(node as Light3D).visible = false
+						else:
+							(node as Light3D).shadow_enabled = false
 			_:
 				# The lights that are things: every hung one taken down (`hung`),
 				# or those of one kind (`hung-mover`...): what they cost.
@@ -233,6 +261,29 @@ static func switch_off(
 						continue
 					socket.let_out(thing)
 					thing.go_home()
+
+
+## Instruments switched off for measuring: hidden (`-hidden`), stopped with
+## their screens (`-stopped`: taken from the resting's care first, which
+## would wake them), or both (`""`).
+static func _instruments_off(game: Node3D, instruments: Array[Node3D], how: String) -> void:
+	var rest: StageRest = game.get("stage_rest")
+	if how != "-hidden" and rest != null:
+		var kept: Array[Node3D] = []
+		for instrument: Node3D in rest.instruments:
+			if not instrument in instruments:
+				kept.append(instrument)
+		rest.instruments = kept
+	for instrument: Node3D in instruments:
+		if not is_instance_valid(instrument):
+			continue
+		if how != "-stopped":
+			instrument.visible = false
+		if how == "-hidden":
+			continue
+		instrument.process_mode = Node.PROCESS_MODE_DISABLED
+		for viewport: Node in instrument.find_children("*", "SubViewport", true, false):
+			(viewport as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 ## Every frame `near` is switched off, the built aliens are hidden.

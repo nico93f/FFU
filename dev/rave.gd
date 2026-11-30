@@ -112,6 +112,16 @@ extends Node
 ##   plays drawn every frame), `fewer-near` (as many near in the dark as at
 ##   the house lights), `far-cull` (the card draws far aliens out of the
 ##   picture too), `far-rough` (and every far alien in full).
+##   Iteration 17's package F, what the instruments cost: `stage` (the
+##   stage's twelve hidden, stopped and their screens not drawn),
+##   `stage-hidden` (only not drawn), `stage-stopped` (their scripts and
+##   screens stopped, still drawn), `studio-gear`, `studio-gear-hidden`,
+##   `studio-gear-stopped` (the studio's the same), `gear-lights` (every
+##   instrument's own lamps and glows out), `gear-shadows` (their shadows
+##   only). With `rave-sit` they are switched off a few frames after it.
+## - `rave-sit=FRAME:GEAR`: at that frame the player sits at the gear the
+##   tools call GEAR (`keyboard`, `drums_3`, `studio_drums`, `studio_synth_2`,
+##   `laptop`...), wherever they were, as E in front of it would.
 ## - `rave-near=N`: no more than N aliens dance as themselves, whatever the
 ##   light; the rest are danced by the graphics card (`NearAndFar`). 0 puts
 ##   everybody on the card and a thousand nobody: the same crowd both ways,
@@ -314,6 +324,12 @@ func _ready() -> void:
 				_off = value.split(",", false)
 				_cues.append([3, "rave-off", value, 0.0])
 				RaveBench.take_back(_game, _crowd, _off)
+			"rave-sit":
+				var cue: PackedStringArray = value.split(":", true, 1)
+				if cue.size() == 2:
+					_cues.append([cue[0].to_int(), "rave-sit", cue[1], 0.0])
+				else:
+					push_error("rave-sit wants FRAME:GEAR")
 			"rave-near":
 				_crowd.split.near_most = value.to_int()
 				_crowd.split.near_dark = value.to_int()
@@ -406,12 +422,35 @@ func _ready() -> void:
 						cue[1].to_float() if cue.size() > 1 else 0.0
 					]
 				)
+	_off_after_sitting()
 	if from != Vector3.INF:
 		_camera = Camera3D.new()
 		_camera.fov = fov
 		add_child(_camera)
 		_camera.look_at_from_position(from, to, up)
 		_camera.make_current()
+
+
+## `rave-off` with `rave-sit`: switched off a few frames after the player
+## sat down (sitting wakes the studio's instruments, and the hall's).
+func _off_after_sitting() -> void:
+	var sat: int = -1
+	for cue: Array in _cues:
+		if cue[1] == "rave-sit":
+			sat = maxi(sat, cue[0])
+	for cue: Array in _cues:
+		if cue[1] == "rave-off" and sat >= 0:
+			cue[0] = maxi(cue[0], sat + 5)
+
+
+## `rave-sit`: the player sits at the gear the tools call that.
+func _sit(gear: String) -> void:
+	for focusable: Focusable in _game.get("gear"):
+		var instrument: Instrument = focusable as Instrument
+		if instrument != null and instrument.gear_name == gear:
+			_game.call("focus", instrument)
+			return
+	push_error("rave-sit: no gear called %s" % gear)
 
 
 ## The game's room and sandbox: the game made here, or the one that took its
@@ -484,6 +523,8 @@ func _process(_delta: float) -> void:
 				_god(cue[2])
 			"rave-slot":
 				_slam(cue[2], cue[4])
+			"rave-sit":
+				_sit(cue[2])
 			"rave-light":
 				RaveLights.hang(_game, cue[4], cue[2], cue[5] == "now")
 			"rave-unlight":
