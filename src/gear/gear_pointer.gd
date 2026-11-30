@@ -181,8 +181,8 @@ static func _corners(on: GearPart) -> Array[Vector3]:
 
 
 ## A knob, and any other part as wide as it is deep that is not a button, a
-## key or a pad (the easy machines' knobs, blobs and chord buttons), is
-## ringed rather than boxed.
+## key or a pad (the Lug's knob, the Bop Pot's blobs and knob), is ringed
+## rather than boxed.
 static func _is_round(on: GearPart) -> bool:
 	if on is GearKnob:
 		return true
