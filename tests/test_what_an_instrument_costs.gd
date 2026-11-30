@@ -61,7 +61,7 @@ func test_still_parts_sleep_and_wake_when_held_flashed_or_hovered() -> void:
 	_main.queue_free()
 
 
-func test_a_knob_follows_its_dial_moved_by_the_song_by_a_hand_and_by_a_lane() -> void:
+func test_a_knob_follows_its_dial_set_by_the_song_and_moved_by_a_lane() -> void:
 	await _start(false)
 	var keys: SynthKeyboard = _main.keyboard
 	_gear = keys
@@ -101,6 +101,36 @@ func test_a_knob_follows_its_dial_moved_by_the_song_by_a_hand_and_by_a_lane() ->
 			seen.append(_shown(knob))
 	check(seen.size() == 2, "moved by the lane, its ring goes with it: %s" % seen)
 	check(knob.is_processing(), "it keeps looking while the lane moves it")
+	Music.set_playing(false)
+	_main.queue_free()
+
+
+func test_a_knob_recorded_by_a_hand_wakes_and_goes_red() -> void:
+	await _start(true)
+	var keys: SynthKeyboard = _main.keyboard
+	_gear = keys
+	_at_the_stage()
+	await _frames(10)
+	var knob: GearKnob = keys.part("knob:0") as GearKnob
+	var dial: ParamDial = knob.dial as ParamDial
+	if dial == null:
+		check(false, "the panel's first knob turns a knob of the song")
+		_main.queue_free()
+		return
+	check(await _until(func() -> bool: return not knob.is_processing()), "asleep")
+	# A hand that records takes the knob without the song changing (iteration
+	# 16, package E): the knob wakes on the next step and shows the hand's.
+	var track: int = keys.track
+	var armed: Array[int] = [track]
+	Music.arm(armed, true)
+	var info: Dictionary = Music.param_info(dial.name, track)
+	Music.turn_knob(dial.name, Param.value(info, 0.85), track)
+	check(
+		await _until(func() -> bool: return knob.get("_shown_tint") == Gear.RECORD),
+		"recorded by a hand, its ring goes red"
+	)
+	near(_shown(knob), 0.85, 0.01, "where the hand has it")
+	Music.arm(armed, false)
 	Music.set_playing(false)
 	_main.queue_free()
 

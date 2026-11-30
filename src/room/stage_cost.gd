@@ -80,6 +80,7 @@ var _side_lights: Array[OmniLight3D] = [null, null]
 var _far: Array[GeometryInstance3D] = []
 var _far_from: PackedFloat32Array = PackedFloat32Array()
 var _found: bool = false
+var _pool_mesh: PlaneMesh = null
 
 
 func _init(of: StageRest) -> void:
@@ -257,19 +258,23 @@ func _take(node: Node, side: int) -> void:
 ## A pool of a glow's colour on the floor under it (at its instrument's
 ## feet), hidden until the lights go out.
 func _pool_under(glow: OmniLight3D) -> MeshInstance3D:
-	var plane: PlaneMesh = PlaneMesh.new()
-	plane.size = Vector2.ONE * POOL * 2.0
-	var material: ShaderMaterial = ShaderMaterial.new()
-	material.shader = GLOW_SHADER
+	if _pool_mesh == null:
+		# One mesh and one material for every pool: each its own colour by an
+		# instance uniform.
+		var plane: PlaneMesh = PlaneMesh.new()
+		plane.size = Vector2.ONE * POOL * 2.0
+		var material: ShaderMaterial = ShaderMaterial.new()
+		material.shader = GLOW_SHADER
+		plane.material = material
+		_pool_mesh = plane
 	var pool: MeshInstance3D = MeshInstance3D.new()
-	pool.mesh = plane
-	pool.material_override = material
+	pool.mesh = _pool_mesh
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pool.visible = false
 	add_child(pool)
 	var feet: Vector3 = glow.global_position
 	var instrument: Node3D = glow.get_parent_node_3d()
-	while instrument != null and not instrument is Instrument:
+	while instrument != null and not (instrument is Instrument):
 		instrument = instrument.get_parent_node_3d()
 	feet.y = (instrument.global_position.y if instrument != null else feet.y) + 0.012
 	pool.global_position = feet
