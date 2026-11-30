@@ -326,7 +326,10 @@ func test_the_small_screen_and_the_sound_buttons_agree_with_the_pages() -> void:
 	var titles: Array[String] = []
 	for page: DialBank.Page in _synth.pages.pages(_keys):
 		titles.append(page.title)
-	eq(titles[0], "FILTER/FILTER ENVELOPE", "the panel's first page is the filter's")
+	eq(titles[0], "FILTER", "the panel's first page is the filter's")
+	check(
+		"FILTER ENVELOPE/DRIVE" in titles, "the drive beside the filter's envelope: %s" % [titles]
+	)
 	check("OSC 1/OSC 2" in titles and "MIX" in titles, "and on: %s" % [titles])
 	_finish()
 

@@ -39,6 +39,34 @@ impl SvfCoefs {
         let a3 = g * a2;
         Self { k, a1, a2, a3 }
     }
+
+    /// From the two numbers that make a filter: `g`, where its cutoff is
+    /// once warped for the sample rate (`warp`), and `k`, its damping (2 is
+    /// no resonance; it is 1/Q). For the filters of `voice_filter.rs`, which
+    /// set several at one cutoff, or a damping of their own.
+    pub fn damped(g: f32, k: f32) -> Self {
+        let a1 = 1.0 / (1.0 + g * (g + k));
+        let a2 = g * a1;
+        let a3 = g * a2;
+        Self { k, a1, a2, a3 }
+    }
+
+    /// The damping, 1/Q.
+    pub fn k(&self) -> f32 {
+        self.k
+    }
+
+    /// The warped cutoff, `g`, worked back from what is kept.
+    pub fn g(&self) -> f32 {
+        self.a2 / self.a1
+    }
+}
+
+/// A cutoff warped for the sample rate, as `SvfCoefs::new` warps it: the
+/// `g` of `SvfCoefs::damped`.
+pub fn warp(cutoff_hz: f32, sample_rate: f32) -> f32 {
+    let cutoff = cutoff_hz.clamp(10.0, sample_rate * 0.45);
+    (PI * cutoff / sample_rate).tan()
 }
 
 impl Default for SvfCoefs {

@@ -305,6 +305,65 @@ fn a_song_of_sections_does_not_allocate() {
 }
 
 #[test]
+fn the_filters_and_drive_do_not_allocate() {
+    // Every synth track through every kind of filter in turn, driven before
+    // and after it in every shape, the wavetable's unison on some of them,
+    // chords held and played over each other.
+    let controls = Arc::new(Controls::new());
+    controls.set_global(GlobalParam::Length, MAX_STEPS as f32);
+    let synths: Vec<usize> = (0..TRACKS)
+        .filter(|track| TRACK_TABLE[*track].kind.is_synth())
+        .collect();
+    let set = |track: usize, name: &str, value: f32| {
+        assert!(controls.set_track_param_named(track, name, value), "{name}");
+    };
+    for (index, &track) in synths.iter().enumerate() {
+        for step in (0..MAX_STEPS).step_by(2) {
+            let chord = [33, 45, 57, 64, 76, 96].map(|pitch| Note::new(pitch, 100, 3));
+            controls.set_step_notes(track, step, &chord);
+        }
+        if index % 2 == 0 {
+            set(track, "osc1_shape", 4.0);
+            set(track, "wave_unison", 8.0);
+        }
+        set(track, "filter_env", 3.0);
+        set(track, "lfo_filter", 2.0);
+        set(track, "lfo_rate", 9.0);
+    }
+    controls.set_playing(true);
+    let mut engine = Engine::new(48_000.0, Arc::clone(&controls));
+    let mut out = vec![[0.0; 2]; 512];
+
+    let before = ALLOCATIONS.with(Cell::get);
+    for block in 0..400_usize {
+        engine.render(&mut out);
+        for &track in &synths {
+            set(track, "filter_type", (block / 9 % 5) as f32);
+            set(track, "filter_slope", (block / 4 % 2) as f32);
+            set(
+                track,
+                "drive",
+                if block % 60 < 50 {
+                    (block % 50) as f32 / 49.0
+                } else {
+                    0.0
+                },
+            );
+            set(track, "drive_shape", (block / 13 % 3) as f32);
+            set(track, "drive_place", (block / 17 % 2) as f32);
+            set(track, "resonance", (block as f32 / 19.0).sin() * 0.5 + 0.5);
+            set(track, "filter_key", (block % 3) as f32 * 0.5);
+            set(track, "wave_width", if block % 50 < 25 { 1.0 } else { 0.0 });
+        }
+        controls.note_on(synths[block % 3], 30 + (block % 90) as u8, 100);
+        let _ = controls.snapshot();
+    }
+    let after = ALLOCATIONS.with(Cell::get);
+    assert_eq!(after - before, 0, "render allocated");
+    assert!(out.iter().flatten().all(|sample| sample.is_finite()));
+}
+
+#[test]
 fn the_wavetable_does_not_allocate() {
     // Every synth track on the wavetable the whole time, both oscillators,
     // a full unison stack, every table in turn and the position moving.

@@ -4,9 +4,12 @@ extends Control
 ## D), drawn over `ShapeScreen` every frame: where each LFO is on its wave
 ## (on the song's beat when it is synced to it, by the clock when it runs
 ## free: a likeness, not the voices' own), where the voices read the
-## wavetable as the engine reports it, and the track's level at OUT. A few
-## shapes: cheap, so that the page under it is drawn again only when a knob
-## moves.
+## wavetable as the engine reports it, and the track's level in EFFECTS,
+## OUT. A few shapes: cheap, so that the page under it is drawn again only
+## when a knob moves.
+
+## The section whose picture is the track's level.
+const METER_SECTION: String = "fx"
 
 var spent_usec: int = 0
 var draws: int = 0
@@ -57,14 +60,14 @@ func _draw() -> void:
 			11,
 			Color.WHITE
 		)
-	var meter: Rect2 = ShapeLayout.picture("out")
+	var meter: Rect2 = ShapeLayout.picture(METER_SECTION)
 	if meter.has_area():
 		var level: float = music.track_level(track)
 		var lit: float = (meter.size.y - 8.0) * clampf(level, 0.0, 1.0)
 		var bar: Rect2 = Rect2(
 			meter.position.x + 6.0, meter.end.y - 4.0 - lit, meter.size.x - 12.0, lit
 		)
-		draw_rect(bar, SynthSections.tint_of("out").lerp(Gear.GO, 0.5))
+		draw_rect(bar, SynthSections.tint_of(METER_SECTION).lerp(Gear.GO, 0.5))
 	spent_usec += Time.get_ticks_usec() - started
 	draws += 1
 
