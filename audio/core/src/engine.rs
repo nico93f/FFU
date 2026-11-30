@@ -49,8 +49,9 @@ use crate::filter::{Noise, Svf, SvfCoefs, flush, glide, pan_gains};
 use crate::fx::{Delay, Stutter};
 use crate::handover::{HANDOVERS, NOT_ON_A_BAR, Stage, bits};
 use crate::params::{
-    GlobalParam, Kind, MAX_TRACK_PARAMS, RIGHT, ROLL_RATE_STEPS, SIDES, STRIPS, SynthParam,
-    TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param, track_index,
+    GlobalParam, Kind, MAX_TRACK_PARAMS, MOTION_COUNT, RIGHT, ROLL_RATE_STEPS, SIDES, STRIPS,
+    SynthParam, TRACK_TABLE, TRACKS, mix, set_of, side_of, strip, strip_of, strip_param,
+    track_index,
 };
 use crate::reverb::Reverb;
 use crate::riser::Riser;
@@ -1058,6 +1059,10 @@ impl Engine {
             wave_voices: std::array::from_fn(|track| match &self.channels[track].sound {
                 Sound::Synth(synth) => synth.wave_voices(),
                 _ => [-1.0; VOICES],
+            }),
+            motion: std::array::from_fn(|track| match &self.channels[track].sound {
+                Sound::Synth(synth) => synth.motion(),
+                _ => [0.0; MOTION_COUNT],
             }),
         });
         // For whoever follows this engine.

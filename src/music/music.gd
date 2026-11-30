@@ -360,6 +360,9 @@ var _notes: PackedInt32Array = PackedInt32Array()
 var _voices: PackedInt32Array = PackedInt32Array()
 ## Where each track reads its wavetable, or -1 (`wave_position`).
 var _wave_positions: PackedFloat32Array = PackedFloat32Array()
+## What moves each synth track's newest voice (`motion`), every track's in a
+## row.
+var _motion: PackedFloat32Array = PackedFloat32Array()
 ## Engine reports waiting to be published, oldest first.
 var _reports: Array[Dictionary] = []
 ## How many frames the engine had made when the song was last loaded: a
@@ -1855,6 +1858,27 @@ func wave_position(track: int) -> float:
 	return _wave_positions[track]
 
 
+## What moves a synth track's newest voice right now (iteration 16, package
+## B), as the engine reports it a mix ago, by the names of
+## `describe()["motion"]`: `lfo1_phase` and `lfo2_phase` (where each LFO is
+## in its cycle, 0 to 1), `lfo1_reach` and `lfo2_reach` (how far its delay
+## and fade let it reach, 0 to 1), `env2` (the second envelope, 0 to 1), and
+## what the modulation matrix adds to each of its targets in their units
+## (`pitch` and `osc2_pitch` in semitones, `cutoff` in octaves,
+## `resonance`, `level` and `wave_position` in their own, `pan`,
+## `lfo1_depth`). Empty while resting or for a track there is not. For the
+## pictures and the rings of a synthesizer's SHAPE page.
+func motion(track: int) -> Dictionary[String, float]:
+	var found: Dictionary[String, float] = {}
+	var names: PackedStringArray = _description.get("motion", PackedStringArray())
+	var from: int = track * names.size()
+	if resting or track < 0 or names.is_empty() or from + names.size() > _motion.size():
+		return found
+	for index: int in names.size():
+		found[names[index]] = _motion[from + index]
+	return found
+
+
 ## The shape of a wavetable's frame at a position (0 to 1): `points` values
 ## over one cycle, about -1 to 1, blended between the frames either side as
 ## the oscillator reads it; empty for an unknown table. Read from the tables
@@ -2891,6 +2915,7 @@ func _publish(state: Dictionary, loudest: PackedFloat32Array, delta: float) -> v
 	_notes = state["notes"]
 	_voices = state["voices"]
 	_wave_positions = state.get("wave_positions", PackedFloat32Array())
+	_motion = state.get("motion", PackedFloat32Array())
 	_publish_sections(state, engine_step >= 0)
 	if new_step != step:
 		step = new_step

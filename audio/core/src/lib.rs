@@ -43,6 +43,7 @@ mod fill;
 mod filter;
 mod fx;
 mod handover;
+mod motion;
 pub mod params;
 mod reverb;
 mod riser;

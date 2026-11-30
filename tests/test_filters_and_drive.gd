@@ -91,7 +91,7 @@ func test_drive_is_turned_its_shape_picked_and_its_place_stepped() -> void:
 	var driven: float = _music.get_param("drive", _keys)
 	check(driven > 0.1, "dragged up, the drive: %.2f" % driven)
 	near(_music.heard_param("drive", _keys), driven, CLOSE, "the engine plays it")
-	eq(_synth.pages.page(_keys).title, "FILTER ENVELOPE/DRIVE", "the panel's knobs on the drive")
+	eq(_synth.pages.page(_keys).title, "DRIVE", "the panel's knobs on the drive")
 	check(shape.says(_synth.part("param:drive")).contains("DRIVE"), "the line says the knob")
 	for value: int in 3:
 		var id: String = "%s:drive_shape:%d" % [ShapeLayout.CHOOSE_ID, value]
