@@ -129,6 +129,11 @@ func god_entries(book: GodBook) -> void:
 	book.switch(&"studio.rec", "REC on every one", _all_armed, _arm_all).back_to(false).said(
 		"Each one's own REC, all at once: what is played on any of them is written."
 	)
+	# Iteration 16, package E: a knob turned with REC on is recorded too.
+	book.switch(&"studio.rec.knobs", "REC records knobs", _knobs_record, _record_knobs).said(
+		"A knob turned while the loop plays with REC on is written into the section and plays back."
+	)
+	book.info(&"studio.rec.moved", "Knobs that move here", _moved_says)
 	# Package C: the piano roll on every synthesizer (N at one, or a click
 	# on its screen).
 	book.switch(&"studio.roll.hear", "Piano roll: notes heard", _roll_hears, _hear_roll).said(
@@ -146,6 +151,29 @@ func _synth_says(index: int) -> String:
 	var track: Track = studio.music.song.tracks[synth.track]
 	var sound: String = track.patch if not track.patch.is_empty() else "no name"
 	return "%s, %s, %d bars" % [track.title.to_lower(), sound, synth.writer.pager.bars()]
+
+
+func _knobs_record() -> bool:
+	return SongPlayer.records_knobs
+
+
+func _record_knobs(on: bool) -> void:
+	SongPlayer.records_knobs = on
+
+
+## The knobs the studio song's section shown moves over time (its lanes and
+## what was recorded), for the god mode panel: "LOOP: BASS CUTOFF, KICK
+## DECAY".
+func _moved_says() -> String:
+	var music: SongPlayer = studio.music
+	var here: Section = music.song.sections[music.song.section]
+	var names: PackedStringArray = PackedStringArray()
+	for pair: Array in KnobLanes.moved(here.changes):
+		var track: int = pair[0]
+		var whose: String = "MASTER" if track < 0 else music.song.tracks[track].title
+		names.append("%s %s" % [whose, KnobLanes.label_of(music, track, pair[1])])
+	var moved: String = ", ".join(names) if not names.is_empty() else "nothing"
+	return "%s: %s" % [here.name, moved.to_lower()]
 
 
 func _roll_hears() -> bool:

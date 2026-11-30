@@ -88,6 +88,8 @@ var _pieces: Array[ScreenPiece] = []
 ## Every knob of the track, read again when the song changes.
 var _values: Dictionary = {}
 var _read_at: int = -1
+## The knobs drawn where they move by themselves, as last followed.
+var _moving: Dictionary = {}
 
 
 func _init(keyboard: SynthKeyboard) -> void:
@@ -123,13 +125,29 @@ func _add(state: Callable, paint: Callable) -> void:
 func _process(_delta: float) -> void:
 	var music: SongPlayer = _keyboard.music
 	var now: int = hash([music.revision, music.song.get_instance_id(), _keyboard.track])
-	if now == _read_at:
+	if now != _read_at:
+		_read_at = now
+		_values.clear()
+		_moving = {}
+		for info: Dictionary in music.describe()["tracks"][_keyboard.track]["params"]:
+			_values[info["name"]] = music.get_param(info["name"], _keyboard.track)
+		_values["song_tempo"] = music.song.tempo
+	_follow_moving(music)
+
+
+## The knobs that move by themselves now (iteration 16, package E: a hand,
+## the section's lane or a recording, `SongPlayer.moving_knobs`) are drawn
+## where they are heard, every frame; one that stops is the song's again.
+func _follow_moving(music: SongPlayer) -> void:
+	var moving: Dictionary = music.moving_knobs(_keyboard.track)
+	if moving.is_empty() and _moving.is_empty():
 		return
-	_read_at = now
-	_values.clear()
-	for info: Dictionary in music.describe()["tracks"][_keyboard.track]["params"]:
-		_values[info["name"]] = music.get_param(info["name"], _keyboard.track)
-	_values["song_tempo"] = music.song.tempo
+	for param: String in _moving:
+		if not moving.has(param):
+			_values[param] = music.get_param(param, _keyboard.track)
+	for param: String in moving:
+		_values[param] = moving[param]
+	_moving = moving
 
 
 ## The track's knobs as the page last read them, by engine name (for what
@@ -221,7 +239,9 @@ func _section_state(each: Array) -> int:
 	for param: String in each[2]:
 		var part: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PARAM_ID, param])
 		var state: int = 0 if part == null else int(part.hovered) + 2 * int(part.held)
-		lit.append(state + 4 * int(shape.touched == param))
+		var dial: ParamDial = shape.dial(param)
+		var moving: int = dial.moving() if dial != null else 0
+		lit.append(state + 4 * int(shape.touched == param) + 8 * moving)
 	var picture: GearPart = _keyboard.part("%s:%s" % [ShapeLayout.PICTURE_ID, id])
 	if picture != null:
 		lit.append(int(picture.hovered) + 2 * int(picture.held))
@@ -387,6 +407,9 @@ func _draw_knob(on: CanvasItem, param: String, tint: Color) -> void:
 	var words: Array[String] = SynthSections.words_of(dial, vowel)
 	# The slope does nothing on the vowel filter: dimmed.
 	var shown: Color = Color(tint, 0.35) if vowel and param == "filter_slope" else tint
+	# Recorded by the hand now (iteration 16, package E): in REC's red.
+	if dial.moving() == GearKnob.RECORDED:
+		shown = Gear.RECORD
 	var label: Rect2 = Rect2(cell.position + Vector2(2.0, 2.0), Vector2(cell.size.x - 4.0, 18.0))
 	Gear.text(on, label, words[0], TINY, Color(shown, 0.95))
 	var center: Vector2 = ShapeLayout.knob_at(param)

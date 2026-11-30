@@ -341,6 +341,44 @@ fn a_sweep_moves_the_filter_along_the_knob() {
     );
 }
 
+/// Iteration 16, package E: a section's changes written again while it
+/// plays (a hand taking a knob over from its lane, and letting go of it)
+/// are heard from the next block, not from the next bar line, where a knob
+/// held still would next have been looked at.
+#[test]
+fn changes_written_again_while_their_section_plays_are_heard_at_once() {
+    let controls = dry();
+    for track in 0..groovebox_core::TRACKS {
+        controls.set_section_length(0, track, 16);
+    }
+    controls.set_section_bars(0, 4);
+    let cutoff = Target::Global(GlobalParam::Cutoff);
+    controls.set_changes(0, &[Change::set(cutoff, 0.0, 300.0)]);
+    controls.set_arrangement(&[0]);
+    controls.set_playing(true);
+    let mut engine = Engine::new(RATE, Arc::clone(&controls));
+    render(&mut engine, BAR / 4);
+    let held = controls.snapshot().cutoff;
+    assert!((held - 300.0).abs() < 1.0, "held by its change: {held}");
+    // A quarter of the way into the bar, the change is taken away: the
+    // song's own (open) at once, a bar line or not (gliding there over the
+    // ten milliseconds every knob glides).
+    controls.set_changes(0, &[]);
+    render(&mut engine, 4_096);
+    let free = controls.snapshot().cutoff;
+    assert!(free > 17_000.0, "let go at once: {free}");
+    // And put back: held again from the next block.
+    controls.set_changes(0, &[Change::set(cutoff, 0.0, 300.0)]);
+    render(&mut engine, 4_096);
+    let again = controls.snapshot().cutoff;
+    assert!((again - 300.0).abs() < 20.0, "held again at once: {again}");
+    // A sweep written in the middle of the bar is heard where it is by now.
+    controls.set_changes(0, &[Change::sweep(cutoff, 0.0, 64.0, 200.0, 18_000.0)]);
+    render(&mut engine, 4_096);
+    let along = controls.snapshot().cutoff;
+    assert!(along > 250.0 && along < 400.0, "on its way, a little: {along}");
+}
+
 #[test]
 fn a_jump_lands_on_the_next_bar_line_or_at_once() {
     let controls = three_sections();
