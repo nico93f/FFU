@@ -20,6 +20,7 @@ const SAW: int = 2
 const SQUARE: int = 3
 const TABLE: int = 4
 const RANDOM: int = 4
+const SMOOTH: int = 5
 ## The filter's picture: 20 Hz to 20 kHz across, +24 dB to -48 dB up.
 const LOWEST_HZ: float = 20.0
 const HIGHEST_HZ: float = 20000.0
@@ -79,12 +80,36 @@ static func hertz_points() -> PackedFloat32Array:
 
 
 ## The length of an LFO's cycle in beats, for a sync setting (`lfo_sync`:
-## off, 4 bars ... 1/32), or 0 for none.
+## off, 4 bars ... 1/32, and since iteration 16's package B 8, 16 and 32
+## bars after them), or 0 for none.
 static func synced_beats(sync: int) -> float:
 	var beats: Array[float] = [
-		0.0, 16.0, 8.0, 4.0, 2.0, 1.0, 2.0 / 3.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125
+		0.0,
+		16.0,
+		8.0,
+		4.0,
+		2.0,
+		1.0,
+		2.0 / 3.0,
+		0.5,
+		1.0 / 3.0,
+		0.25,
+		1.0 / 6.0,
+		0.125,
+		32.0,
+		64.0,
+		128.0
 	]
 	return beats[clampi(sync, 0, beats.size() - 1)]
+
+
+## How long an LFO's cycle is, in seconds: at its rate, or locked to the
+## song at its tempo.
+static func cycle_seconds(rate: float, sync: int, tempo: float) -> float:
+	var beats: float = synced_beats(sync)
+	if beats > 0.0:
+		return beats * 60.0 / maxf(tempo, 1.0)
+	return 1.0 / maxf(rate, 0.001)
 
 
 # --- the pictures ---
@@ -270,24 +295,46 @@ static func drive(on: CanvasItem, rect: Rect2, points: PackedFloat32Array, color
 ## a stretch held there, the release. Each stage is as wide as its knob is
 ## turned (its time on the knob's own scale), so a long one is wide; the
 ## stretch held takes what is left of the picture. The falls are drawn as a
-## synthesizer draws them, curving down to where they end.
+## synthesizer draws them, curving down to where they end. Since iteration
+## 16's package B a delay (flat along the foot before the attack) and a
+## hold (flat along the top after it), by their knobs' travel (`delay`,
+## `hold`: 0 draws none).
 static func envelope(
-	on: CanvasItem, rect: Rect2, travels: Array[float], sustain: float, color: Color
+	on: CanvasItem,
+	rect: Rect2,
+	travels: Array[float],
+	sustain: float,
+	color: Color,
+	delay: float = 0.0,
+	hold: float = 0.0
 ) -> void:
 	_field(on, rect)
 	var inner: Rect2 = rect.grow(-6.0)
 	var span: float = inner.size.x
+	var waits: float = span * 0.22 * clampf(delay, 0.0, 1.0)
+	var tops: float = span * 0.22 * clampf(hold, 0.0, 1.0)
 	var attack: float = span * (0.02 + 0.28 * clampf(travels[0], 0.0, 1.0))
 	var decay: float = span * (0.04 + 0.3 * clampf(travels[1], 0.0, 1.0))
 	var release: float = span * (0.04 + 0.3 * clampf(travels[2], 0.0, 1.0))
-	var held: float = maxf(span - attack - decay - release, span * 0.06)
+	if waits + tops > 0.0:
+		# Room for the waits: the other stages give way to them.
+		var rest: float = maxf(span - waits - tops, span * 0.4) / span
+		attack *= rest
+		decay *= rest
+		release *= rest
+	var held: float = maxf(span - waits - attack - tops - decay - release, span * 0.06)
 	var x: float = inner.position.x
 	var foot: float = inner.end.y
 	var top: float = inner.position.y
-	var points: PackedVector2Array = PackedVector2Array(
-		[Vector2(x, foot), Vector2(x + attack, top)]
-	)
+	var points: PackedVector2Array = PackedVector2Array([Vector2(x, foot)])
+	if waits > 0.0:
+		x += waits
+		points.append(Vector2(x, foot))
+	points.append(Vector2(x + attack, top))
 	x += attack
+	if tops > 0.0:
+		x += tops
+		points.append(Vector2(x, top))
 	var steps: int = 24
 	for index: int in range(1, steps + 1):
 		var level: float = sustain + (1.0 - sustain) * (1.0 - _fall(index / float(steps)))
@@ -303,41 +350,104 @@ static func envelope(
 	on.draw_circle(Vector2(x - held, lerpf(foot, top, sustain)), 3.5, color)
 
 
-## An LFO's wave, two cycles across; `phase` (or below 0) where it is.
-static func lfo(on: CanvasItem, rect: Rect2, shape: int, color: Color) -> void:
+## An LFO's wave, two cycles across from where it starts (`start`, 0 to 1
+## of a cycle); with a delay and a fade (`comes_in`, in cycles: iteration
+## 16, package B) as many more as they take, the wave growing as it comes
+## in, and the reach drawn over it.
+static func lfo(
+	on: CanvasItem,
+	rect: Rect2,
+	shape: int,
+	color: Color,
+	start: float = 0.0,
+	comes_in: Vector2 = Vector2.ZERO
+) -> void:
 	_field(on, rect)
+	var cycles: float = lfo_span(comes_in)
 	var line: PackedVector2Array = PackedVector2Array()
+	var reach: PackedVector2Array = PackedVector2Array()
 	var height: float = rect.size.y * 0.38
-	for index: int in POINTS + 1:
-		var along: float = index / float(POINTS)
+	var points: int = CURVE_POINTS if cycles > 2.0 else POINTS
+	for index: int in points + 1:
+		var along: float = index / float(points)
+		var gone: float = along * cycles
+		var held: float = reach_at(gone, comes_in)
+		var x: float = rect.position.x + along * rect.size.x
 		line.append(
-			Vector2(
-				rect.position.x + along * rect.size.x,
-				rect.get_center().y - lfo_value(shape, along * 2.0) * height
-			)
+			Vector2(x, rect.get_center().y - lfo_value(shape, start + gone) * height * held)
 		)
+		reach.append(Vector2(x, rect.get_center().y - held * height))
+	if comes_in != Vector2.ZERO:
+		on.draw_polyline(reach, Color(color, 0.45), 1.5, true)
 	_line(on, line, color, true)
 
 
-## An LFO's value at a phase (cycles), -1 to 1: the random one a held step a
-## cycle, the same every time it is drawn.
+## How many cycles an LFO's picture spans: two, or as many as its delay and
+## fade take and one more.
+static func lfo_span(comes_in: Vector2) -> float:
+	return clampf(comes_in.x + comes_in.y + 1.0, 2.0, 24.0)
+
+
+## How far an LFO reaches `gone` cycles after its note started, with a delay
+## and a fade of `comes_in` cycles: as the engine's (`motion.rs`).
+static func reach_at(gone: float, comes_in: Vector2) -> float:
+	if gone < comes_in.x:
+		return 0.0
+	if comes_in.y <= 0.0:
+		return 1.0
+	return minf((gone - comes_in.x) / comes_in.y, 1.0)
+
+
+## An LFO's value at a phase (cycles), -1 to 1, as the engine's LFOs are
+## (`motion.rs`: the sine and the triangle start at 0 rising, the saw
+## falls): the random one a held step a cycle, the smooth one gliding
+## between them, the same every time it is drawn.
 static func lfo_value(shape: int, phase: float) -> float:
-	if shape == RANDOM:
-		var cycle: int = floori(phase)
-		return absf(fmod(sin(float(cycle) * 12.9898 + 4.1) * 43758.5453, 1.0)) * 2.0 - 1.0
-	return sample(shape, phase)
+	var p: float = phase - floorf(phase)
+	match shape:
+		SINE:
+			return sin(TAU * p)
+		TRIANGLE:
+			var q: float = p + 0.25 - floorf(p + 0.25)
+			return 1.0 - 4.0 * absf(q - 0.5)
+		SAW:
+			return 1.0 - 2.0 * p
+		SQUARE:
+			return 1.0 if p < 0.5 else -1.0
+	var cycle: int = floori(phase)
+	var held: float = _random_of(cycle)
+	if shape != SMOOTH:
+		return held
+	var from: float = _random_of(cycle - 1)
+	return from + (held - from) * p * p * (3.0 - 2.0 * p)
 
 
-## A dot on an LFO's wave where it is (`phase`, cycles), for what moves.
-static func lfo_dot(on: CanvasItem, rect: Rect2, shape: int, phase: float, color: Color) -> void:
-	var along: float = fmod(phase, 2.0) / 2.0
+## A dot on an LFO's wave where it is (`phase`, cycles, its start in it),
+## for what moves: on the first cycle drawn, as far as it reaches now
+## (`reach`, 0 to 1).
+static func lfo_dot(
+	on: CanvasItem,
+	rect: Rect2,
+	shape: int,
+	phase: float,
+	color: Color,
+	start: float = 0.0,
+	comes_in: Vector2 = Vector2.ZERO,
+	reach: float = 1.0
+) -> void:
+	var gone: float = fposmod(phase - start, 1.0)
+	var along: float = gone / lfo_span(comes_in)
 	var height: float = rect.size.y * 0.38
 	var at: Vector2 = Vector2(
 		rect.position.x + along * rect.size.x,
-		rect.get_center().y - lfo_value(shape, along * 2.0) * height
+		rect.get_center().y - lfo_value(shape, start + gone) * height * clampf(reach, 0.0, 1.0)
 	)
 	on.draw_circle(at, 5.0, Color.WHITE)
 	on.draw_circle(at, 3.0, color)
+
+
+static func _random_of(cycle: int) -> float:
+	return absf(fmod(sin(float(cycle) * 12.9898 + 4.1) * 43758.5453, 1.0)) * 2.0 - 1.0
 
 
 ## A level, 0 to 1, as a bar from the foot.

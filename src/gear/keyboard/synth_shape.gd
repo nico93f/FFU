@@ -18,10 +18,22 @@ extends RefCounted
 ##
 ## The sound's own box: SAVE AS MINE (`SoundSaver`), AS IT WAS (every knob
 ## back to the sound as it was taken), SOUNDS (the page of sounds).
+##
+## Iteration 16, package B: a tab (`show:env2`) shows that section in its
+## box (the knob touched shows its own); a jack of the matrix (`jack:2`,
+## LFO 2) dragged onto a knob makes a route from it to what the knob is
+## (`SynthSections.drop_target`) in the first free row of the four, or
+## finds the one there is; a route's FROM and TO step with a click (Shift:
+## back) or the wheel, its AMOUNT is dragged up or right like a knob; its
+## OFF (`unroute:0`) takes it away.
 
 ## Knob travel per pixel of a drag on the game's screen: the whole range in
 ## 200 pixels, as on the panel (`Instrument.DRAG_TRAVEL`).
 const DRAG_TRAVEL: float = Instrument.DRAG_TRAVEL
+## A route made by a jack starts this far (of its target's span: a quarter,
+## two octaves of the cutoff), the way the knob would be turned to make it
+## more (`ShapeRoutes`).
+const NEW_ROUTE_AMOUNT: float = 0.25
 
 ## Whether the page is up.
 var open: bool = false
@@ -31,15 +43,23 @@ var touched: String = ""
 var _keyboard: SynthKeyboard
 ## Each knob's dial, by its engine name: made the first time the page opens.
 var _dials: Dictionary[String, ParamDial] = {}
-## A drag going on: on which spot, from which height of the pointer, how far
-## it has turned so far.
+## A drag going on: on which spot, from where the pointer was, how far it
+## has turned so far.
 var _dragging: String = ""
 var _from_y: float = 0.0
+var _from_x: float = 0.0
 var _turned: float = 0.0
+## A jack being dragged: where on the picture it is now (`Vector2.INF` for
+## not yet moved).
+var _jack_at: Vector2 = Vector2.INF
+## The section each tabbed box shows, by the box's id.
+var _tabs: Dictionary[String, String] = {}
 
 
 func _init(keyboard: SynthKeyboard) -> void:
 	_keyboard = keyboard
+	for box: String in SynthSections.TABS:
+		_tabs[box] = SynthSections.TABS[box][0]
 
 
 func opened() -> void:
@@ -51,16 +71,41 @@ func opened() -> void:
 				_dials[info["name"]] = SynthSections.dial_for(
 					info, _keyboard.track, _keyboard.music
 				)
+	_show_tabs()
 
 
 func closed() -> void:
 	open = false
 	_dragging = ""
+	_jack_at = Vector2.INF
 
 
 ## A knob's dial by its engine name, or null.
 func dial(param: String) -> ParamDial:
 	return _dials.get(param)
+
+
+## The section a box shows: a tabbed box's tab, or the box's own.
+func shown(box: String) -> String:
+	return _tabs.get(box, box)
+
+
+## Shows a section in its tabbed box (or does nothing for one that is not):
+## its spots there pressable, its siblings' not.
+func show_tab(section: String) -> void:
+	var box: String = SynthSections.box_of(section)
+	if not _tabs.has(box) or _tabs[box] == section:
+		return
+	_tabs[box] = section
+	_show_tabs()
+
+
+## A jack being dragged onto a knob: [the source, where on the picture], or
+## [] while none is.
+func jack_drag() -> Array:
+	if not _dragging.begins_with(ShapeRoutes.JACK_ID + ":") or _jack_at == Vector2.INF:
+		return []
+	return [_dragging.get_slice(":", 1).to_int(), _jack_at]
 
 
 ## The pointer goes down on a spot of the page, the game's screen point
@@ -70,33 +115,16 @@ func press(id: String, mouse: Vector2, at: Vector2, shift: bool, double: bool) -
 	var spot: PackedStringArray = id.split(":")
 	match spot[0]:
 		ShapeLayout.PARAM_ID:
-			var param: String = spot[1]
-			if not _dials.has(param):
-				return false
-			_touch(param)
-			if double:
-				_dials[param].reset()
-				_dragging = ""
-				return true
-			_begin(id, mouse.y)
+			return _press_knob(id, spot[1], mouse, shift, double)
+		ShapeLayout.TAB_ID:
+			show_tab(spot[1])
+		ShapeRoutes.JACK_ID:
+			_begin(id, mouse)
+			_jack_at = Vector2.INF
+		ShapeRoutes.UNROUTE_ID:
+			_unroute(spot[1].to_int())
 		ShapeLayout.PICTURE_ID:
-			if spot[1] == "filter":
-				_touch("cutoff")
-				_begin(id, mouse.y)
-				_drag_curve(at)
-				return true
-			var stepped: String = SynthSections.section(spot[1])[4]
-			if stepped.is_empty() or not _dials.has(stepped):
-				return false
-			_touch(stepped)
-			# Round from the last wave (or table) to the first.
-			var info: Dictionary = _keyboard.music.param_info(stepped, _keyboard.track)
-			var count: int = int(info["max"]) - int(info["min"]) + 1
-			var now: int = (
-				int(_keyboard.music.get_param(stepped, _keyboard.track)) - int(info["min"])
-			)
-			var next: int = posmod(now + (-1 if shift else 1), count) + int(info["min"])
-			_keyboard.music.set_param(stepped, next, _keyboard.track)
+			return _press_picture(id, spot[1], mouse, at, shift)
 		ShapeLayout.CHOOSE_ID:
 			_choose(spot)
 		ShapeLayout.REVERT_ID:
@@ -118,8 +146,15 @@ func drag(mouse: Vector2, at: Vector2, fine: bool) -> bool:
 	if _dragging == "%s:filter" % ShapeLayout.PICTURE_ID:
 		_drag_curve(at)
 		return true
+	if _dragging.begins_with(ShapeRoutes.JACK_ID + ":"):
+		_jack_at = at
+		return true
 	var param: String = _dragging.get_slice(":", 1)
-	var wanted: float = (_from_y - mouse.y) * DRAG_TRAVEL * (Dial.FINE if fine else 1.0)
+	var pixels: float = _from_y - mouse.y
+	if ShapeRoutes.slot_of(param) >= 0:
+		# A route's amount is a bar across: right turns it up as well.
+		pixels += mouse.x - _from_x
+	var wanted: float = pixels * DRAG_TRAVEL * (Dial.FINE if fine else 1.0)
 	if not is_equal_approx(wanted, _turned):
 		_dials[param].turn(wanted - _turned)
 		_turned = wanted
@@ -127,7 +162,10 @@ func drag(mouse: Vector2, at: Vector2, fine: bool) -> bool:
 
 
 func release() -> void:
+	if _dragging.begins_with(ShapeRoutes.JACK_ID + ":") and _jack_at != Vector2.INF:
+		_drop_jack(_dragging.get_slice(":", 1).to_int(), _jack_at)
 	_dragging = ""
+	_jack_at = Vector2.INF
 
 
 ## The wheel over a knob: a click a notch (Shift: fine).
@@ -179,7 +217,13 @@ func says(under: GearPart) -> String:
 		ShapeLayout.SOUNDS_ID: "THE SOUNDS, BY FAMILY",
 	}
 	var words: String = buttons.get(id, "")
-	if spot.size() == 2 and spot[0] == ShapeLayout.PARAM_ID and _dials.has(spot[1]):
+	if spot.size() == 2 and spot[0] in [ShapeRoutes.JACK_ID, ShapeRoutes.UNROUTE_ID]:
+		words = _route_says(spot)
+	elif spot.size() == 2 and spot[0] == ShapeLayout.TAB_ID:
+		words = "%s   CLICK TO SHOW IT HERE" % SynthSections.section(spot[1])[1]
+	elif spot.size() == 2 and spot[0] == ShapeLayout.PARAM_ID and ShapeRoutes.slot_of(spot[1]) >= 0:
+		words = _route_says(spot)
+	elif spot.size() == 2 and spot[0] == ShapeLayout.PARAM_ID and _dials.has(spot[1]):
 		var section: Array = SynthSections.section(SynthSections.section_of(spot[1]))
 		var named: Array[String] = _words(spot[1])
 		words = (
@@ -229,8 +273,53 @@ func _explained(param: String, words: String) -> String:
 		"filter_slope": "   THE VOWEL FILTER HAS NONE" if vowel() else "",
 		"drive": "   HOW HARD THE VOICE IS PUSHED INTO THE SHAPE",
 		"drive_place": "   BEFORE OR AFTER THE FILTER",
+		"accent": "   A NOTE AS HARD AS ACCENT AT: THE FILTER FURTHER AND SHORTER",
+		"accent_from": "   HOW HARD A NOTE IS TO BE ACCENTED",
+		"filter_vel": "   SOFTER NOTES, LESS ENVELOPE",
+		"lfo_trigger": "   EACH NOTE: IT STARTS AGAIN WITH EVERY NOTE",
+		"lfo2_trigger": "   EACH NOTE: IT STARTS AGAIN WITH EVERY NOTE",
+		"lfo_phase": "   WHERE IN ITS WAVE IT STARTS",
+		"lfo2_phase": "   WHERE IN ITS WAVE IT STARTS",
+		"lfo_delay": "   HOW LONG AFTER THE NOTE IT WAITS",
+		"lfo2_delay": "   HOW LONG AFTER THE NOTE IT WAITS",
+		"lfo_fade": "   HOW LONG IT THEN TAKES TO COME IN",
+		"lfo2_fade": "   HOW LONG IT THEN TAKES TO COME IN",
 	}
 	return words + more.get(param, "")
+
+
+## What a jack, a route's cell or its OFF does (`spot`, split).
+func _route_says(spot: PackedStringArray) -> String:
+	var music: SongPlayer = _keyboard.music
+	var track: int = _keyboard.track
+	if spot[0] == ShapeRoutes.JACK_ID:
+		var source: int = spot[1].to_int()
+		return (
+			"%s   DRAG IT ONTO A KNOB: IT MOVES THAT KNOB"
+			% SynthSections.SOURCE_WORDS[clampi(source, 0, SynthSections.SOURCE_WORDS.size() - 1)]
+		)
+	var slot: int = (
+		spot[1].to_int() if spot[0] == ShapeRoutes.UNROUTE_ID else ShapeRoutes.slot_of(spot[1])
+	)
+	var source_now: int = int(music.get_param(SynthSections.route_param(slot, "source"), track))
+	var target: int = int(music.get_param(SynthSections.route_param(slot, "target"), track))
+	var amount: float = music.get_param(SynthSections.route_param(slot, "amount"), track)
+	var route: String = (
+		"ROUTE %d: %s TO %s %s"
+		% [
+			slot + 1,
+			SynthSections.SOURCE_WORDS[clampi(
+				source_now, 0, SynthSections.SOURCE_WORDS.size() - 1
+			)],
+			SynthSections.TARGET_WORDS[clampi(target, 0, SynthSections.TARGET_WORDS.size() - 1)],
+			SynthSections.amount_words(music, target, amount),
+		]
+	)
+	if spot[0] == ShapeRoutes.UNROUTE_ID:
+		return route + "   CLICK: TAKE IT AWAY"
+	if spot[1].ends_with("_amount"):
+		return route + "   DRAG UP OR RIGHT: MORE, DOUBLE CLICK: NONE"
+	return route + "   CLICK FOR THE NEXT, SHIFT CLICK THE ONE BEFORE"
 
 
 # --- inside ---
@@ -267,16 +356,125 @@ func _choose(spot: PackedStringArray) -> void:
 
 func _touch(param: String) -> void:
 	touched = param
-	# The panel's knobs go to its page.
+	# Its section shown in its box, and the panel's knobs on its page.
+	show_tab(SynthSections.section_of(param))
 	var at: Vector2i = _keyboard.pages.find(_keyboard.track, param)
 	if at.x >= 0:
 		_keyboard.pages.show_page(_keyboard.track, at.x)
 
 
-func _begin(id: String, y: float) -> void:
+## A knob pressed: back to where it starts on a double click, stepped (a
+## route's FROM or TO, a cell), or a drag begun.
+func _press_knob(id: String, param: String, mouse: Vector2, shift: bool, double: bool) -> bool:
+	if not _dials.has(param):
+		return false
+	_touch(param)
+	if double:
+		_dials[param].reset()
+		_dragging = ""
+	elif _steps_by_click(param):
+		# The next one (Shift: the one before).
+		_dials[param].click(-1 if shift else 1)
+	else:
+		_begin(id, mouse)
+	return true
+
+
+## A picture pressed: the filter's curve dragged, or the next wave (or
+## table) of the knob it steps.
+func _press_picture(id: String, section: String, mouse: Vector2, at: Vector2, shift: bool) -> bool:
+	if section == "filter":
+		_touch("cutoff")
+		_begin(id, mouse)
+		_drag_curve(at)
+		return true
+	var stepped: String = SynthSections.section(section)[4]
+	if stepped.is_empty() or not _dials.has(stepped):
+		return false
+	_touch(stepped)
+	# Round from the last wave (or table) to the first.
+	var info: Dictionary = _keyboard.music.param_info(stepped, _keyboard.track)
+	var count: int = int(info["max"]) - int(info["min"]) + 1
+	var now: int = int(_keyboard.music.get_param(stepped, _keyboard.track)) - int(info["min"])
+	var next: int = posmod(now + (-1 if shift else 1), count) + int(info["min"])
+	_keyboard.music.set_param(stepped, next, _keyboard.track)
+	return true
+
+
+func _begin(id: String, mouse: Vector2) -> void:
 	_dragging = id
-	_from_y = y
+	_from_y = mouse.y
+	_from_x = mouse.x
 	_turned = 0.0
+
+
+## Whether a click on a knob steps it rather than starting a drag: a
+## route's FROM and TO, which are cells, not knobs.
+func _steps_by_click(param: String) -> bool:
+	return ShapeRoutes.slot_of(param) >= 0 and not param.ends_with("_amount")
+
+
+## Only the shown tabs' spots can be pressed: each tabbed box's sections'
+## knobs, pictures and choosers are hidden but for the one shown.
+func _show_tabs() -> void:
+	for box: String in SynthSections.TABS:
+		for section: String in SynthSections.TABS[box]:
+			var visible: bool = _tabs[box] == section
+			for id: String in ShapeLayout.spots():
+				if ShapeLayout.section_of_spot(id) != section:
+					continue
+				if id.begins_with(ShapeLayout.TAB_ID + ":"):
+					continue
+				var part: GearPart = _keyboard.part(id)
+				if part != null:
+					part.visible = visible
+
+
+## A jack let go of over the page: a route from its source to what is
+## under it, in the row there is for the two or the first free one.
+func _drop_jack(source: int, at: Vector2) -> void:
+	var ids: Array[String] = []
+	for id: String in ShapeLayout.spots():
+		var part: GearPart = _keyboard.part(id)
+		if part != null and part.is_visible_in_tree() and SynthSections.drop_target(id) >= 0:
+			ids.append(id)
+	var target: int = SynthSections.drop_target(ShapeLayout.spot_at(at, ids))
+	if target < 0:
+		_keyboard.big.say("DROP A JACK ON A KNOB IT CAN MOVE: CUTOFF, RESONANCE, VOLUME ...")
+		return
+	var music: SongPlayer = _keyboard.music
+	var track: int = _keyboard.track
+	var free: int = -1
+	for slot: int in ShapeRoutes.SLOTS:
+		var has: int = int(music.get_param(SynthSections.route_param(slot, "source"), track))
+		var to: int = int(music.get_param(SynthSections.route_param(slot, "target"), track))
+		if has == source and to == target:
+			_touch(SynthSections.route_param(slot, "amount"))
+			_keyboard.big.say("ROUTE %d IS THAT ONE: DRAG ITS AMOUNT" % (slot + 1))
+			return
+		if has == 0 and free < 0:
+			free = slot
+	if free < 0:
+		_keyboard.big.say("ALL FOUR ROUTES ARE TAKEN: OFF ON ONE FIRST")
+		return
+	music.set_param(SynthSections.route_param(free, "target"), target, track)
+	music.set_param(SynthSections.route_param(free, "amount"), NEW_ROUTE_AMOUNT, track)
+	music.set_param(SynthSections.route_param(free, "source"), source, track)
+	_touch(SynthSections.route_param(free, "amount"))
+	_keyboard.big.say(
+		(
+			"ROUTE %d: %s TO %s"
+			% [free + 1, SynthSections.SOURCE_WORDS[source], SynthSections.TARGET_WORDS[target]]
+		)
+	)
+
+
+## A route taken away: no source, no amount.
+func _unroute(slot: int) -> void:
+	var music: SongPlayer = _keyboard.music
+	music.set_param(SynthSections.route_param(slot, "source"), 0, _keyboard.track)
+	music.set_param(SynthSections.route_param(slot, "amount"), 0.0, _keyboard.track)
+	_keyboard.big.say("ROUTE %d TAKEN AWAY" % (slot + 1))
 
 
 func _text(param: String) -> String:

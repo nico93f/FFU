@@ -42,17 +42,57 @@ const GROUPS: PackedStringArray = [
 	"ride",
 	"crash",
 ]
-## The synth's knobs a sound saved before iteration 16 (package A) could not
-## have, at the engine's defaults: a synth patch file without one of them
-## plays it so (a low pass of 12 dB, no drive), rather than keep what the
-## track had (a vowel, a drive) when it is taken. `test_filters_and_drive`
-## holds them to the engine's own.
+## The synth's knobs a sound saved before iteration 16 (packages A and B)
+## could not have, at the engine's defaults: a synth patch file without one
+## of them plays it so (a low pass of 12 dB, no drive; no delay or hold on
+## an envelope, a free LFO 1 at no phase, no accent, no route in the
+## matrix), rather than keep what the track had (a vowel, a drive, a route)
+## when it is taken. `test_filters_and_drive` and `test_modulation` hold them
+## to the engine's own.
 const ADDED_LATER: Dictionary[String, float] = {
 	"filter_type": 0.0,
 	"filter_slope": 0.0,
 	"drive": 0.0,
 	"drive_shape": 0.0,
 	"drive_place": 1.0,
+	"wave_delay": 0.0,
+	"wave_hold": 0.0,
+	"filter_delay": 0.0,
+	"filter_hold": 0.0,
+	"filter_vel": 0.0,
+	"accent": 0.0,
+	"accent_from": 100.0,
+	"amp_delay": 0.0,
+	"amp_hold": 0.0,
+	"lfo_trigger": 0.0,
+	"lfo_phase": 0.0,
+	"lfo_delay": 0.0,
+	"lfo_fade": 0.0,
+	"lfo2_shape": 0.0,
+	"lfo2_rate": 1.0,
+	"lfo2_sync": 0.0,
+	"lfo2_trigger": 0.0,
+	"lfo2_phase": 0.0,
+	"lfo2_delay": 0.0,
+	"lfo2_fade": 0.0,
+	"env2_delay": 0.0,
+	"env2_attack": 0.001,
+	"env2_hold": 0.0,
+	"env2_decay": 0.8,
+	"env2_sustain": 0.0,
+	"env2_release": 0.5,
+	"mod1_source": 0.0,
+	"mod1_target": 2.0,
+	"mod1_amount": 0.0,
+	"mod2_source": 0.0,
+	"mod2_target": 2.0,
+	"mod2_amount": 0.0,
+	"mod3_source": 0.0,
+	"mod3_target": 2.0,
+	"mod3_amount": 0.0,
+	"mod4_source": 0.0,
+	"mod4_target": 2.0,
+	"mod4_amount": 0.0,
 }
 ## How rare a sound is, commonest first (`"rarity"` in a patch or kit file):
 ## within a group the common ones come first, and a synthesizer's SOUNDS

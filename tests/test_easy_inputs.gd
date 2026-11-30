@@ -64,7 +64,7 @@ func test_the_lug_writes_into_synth_1_which_keeps_what_is_done_there() -> void:
 	_music.set_chord(1, 4)
 	await _frames(2)
 	eq(_studio.lug.screen.status(), "OLD CHORDS: PRESS A GROOVE", "older chords than the song's")
-	eq(_studio.lug.strip.caption(), "WRITTEN OVER OLD CHORDS", "on its CHORD PROGRESSION too")
+	eq(_studio.lug.body.lamps.says(), "OLD CHORDS", "and its lamp")
 	eq(_firsts(bass), [36, 44, 41, 46], "and the bass as written")
 
 
@@ -199,7 +199,7 @@ func test_one_seam_says_which_instrument_each_writes_into() -> void:
 	# Package E's cable will do this: the Lug plugged into SYNTH 3.
 	lug.plug.instrument = _studio.synth_3
 	eq(lug.track, lead, "plugged into SYNTH 3, the Lug writes the lead track")
-	eq(lug.strip.track, lead, "and its CHORD PROGRESSION is heard there")
+	eq(lug.screen.drawn_notes().size(), 0, "its screen shows SYNTH 3's notes: none yet")
 	await _go(lug)
 	_click("groove:0")
 	eq(_starts(lead, 0), [0], "HOLD on SYNTH 3")

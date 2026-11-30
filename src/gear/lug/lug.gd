@@ -32,6 +32,18 @@ extends Instrument
 ##   groove is written again there.
 ## - PLAY (Space): the studio's. REC (R): its synthesizer's own.
 ## - The red button (0, twice): the synthesizer's notes go.
+## - TAKE BACK (Ctrl Z, Backspace; iteration 15, package F): what the last
+##   press wrote over is put back (`GearPlug.take_back`), the groove and the
+##   octave it showed with it; the pads tapped with REC on are one press.
+##
+## Since package F it looks like an input plugged into its synthesizer, as
+## page 02 of `auditions/2026-11-29-easy-inputs/` draws it: its screen is the
+## synthesizer's bass line under the song's chords (`LugScreen`), orange
+## where it was changed there by hand, the dashed box round what the next
+## GROOVE writes over; the GROOVE buttons are cards showing the rhythm each
+## sends (`LugCard`); the lamps say whether the synthesizer plays what it
+## sent (`PlugPanel`); the knob is "SYNTH 1'S SOUND". The CHORD PROGRESSION
+## part went: the song's chords are along the top of its screen.
 ##
 ## What the Lug shows it reads from the song player: the knob from the
 ## synthesizer's sound, the groove from its notes (which of the grooves they
@@ -84,12 +96,13 @@ var chosen: int = -1
 var knob_turned_at: int = -100000
 var body: LugBody
 var screen: LugScreen
-## Its CHORD PROGRESSION part.
-var strip: GearProgression
 
 ## Pads recorded and waiting for their step to be heard before they are
 ## written: each `[step, pad, the track's step when it was pressed]`.
 var _waiting: Array[Vector3i] = []
+## Which run of pads tapped with REC on is going on: they are one press for
+## TAKE BACK, until a groove or REC is pressed.
+var _pad_run: int = 0
 ## Whether the synthesizer's sound is the knob's, and which groove its notes
 ## are (and in which octave), as last worked out, and whether they have to
 ## be worked out again: they are asked every frame, and change only with
@@ -124,12 +137,6 @@ func _init(plays: SongPlayer = null) -> void:
 	hands = made
 	hands.visible = false
 	add_child(hands)
-	strip = GearProgression.new(track)
-	strip.roots_only = true
-	strip.plug = plug
-	strip.attach(
-		self, body.face, Vector3(LugBody.STRIP_AT.x, 0.0, LugBody.STRIP_AT.y), LugBody.STRIP_LEAN
-	)
 	body.flat_shadows()
 	plug.replugged.connect(_on_replugged)
 
@@ -154,7 +161,7 @@ func hint() -> String:
 		return "A-K  pads      Tab  back to the Lug      right mouse  look      E  leave"
 	return (
 		"drag the knob or [ ]  sound      1-4  groove      A-K  pads      R  record over a groove"
-		+ "      P  pump      Z X  octave      Space  play      E  leave"
+		+ "      Ctrl Z  take back      P  pump      Z X  octave      Space  play      E  leave"
 	)
 
 
@@ -185,12 +192,35 @@ func set_knob(at: float) -> void:
 ## whatever it had (hand edits, pads recorded, another groove). A
 ## synthesizer that had no sound of the knob's gets the knob's.
 func choose_groove(groove_index: int) -> void:
+	plug.writing(&"", [chosen, octave])
 	chosen = clampi(groove_index, 0, LugGrooves.NAMES.size() - 1)
 	if not sound_is_mine() or LugPath.is_old(_sound_params()):
 		_sound(true)
 	var made: ChordPart = LugGrooves.write(chosen, null, register_low())
 	plug.send(made.render(music.song), made.steps_in(music.song))
 	_waiting.clear()
+	_pad_run += 1
+	_groove_stale = true
+
+
+## How many bars a GROOVE pressed now writes: the chords' (or a bar), as
+## its screen says (NEXT GROOVE WRITES ALL 4 BARS).
+func groove_bars() -> int:
+	var made: ChordPart = LugGrooves.write(LugGrooves.HOLD, null, register_low())
+	return maxi(made.steps_in(music.song) / Song.STEPS_PER_BAR, 1)
+
+
+## TAKE BACK: what the last press wrote over in the synthesizer is put back,
+## and the groove and octave the Lug had then.
+func take_back() -> void:
+	var memo: Variant = plug.take_back()
+	_waiting.clear()
+	_pad_run += 1
+	if memo is Array:
+		chosen = memo[0]
+		octave = memo[1]
+		_keep_register()
+	_mine_stale = true
 	_groove_stale = true
 
 
@@ -198,11 +228,14 @@ func choose_groove(groove_index: int) -> void:
 ## `HIGHEST_OCTAVE`: the groove the synthesizer plays (or the one last
 ## pressed) is written again there, over what it has.
 func shift_octave(by: int) -> void:
-	octave = clampi(octave + by, LugGrooves.LOWEST_OCTAVE, LugGrooves.HIGHEST_OCTAVE)
-	_keep_register()
 	var again: int = groove()
 	if again < 0 and not music.song.tracks[track].is_empty():
 		again = chosen
+	if again >= 0:
+		# One press for TAKE BACK, the octave it had remembered.
+		plug.writing(&"", [chosen, octave])
+	octave = clampi(octave + by, LugGrooves.LOWEST_OCTAVE, LugGrooves.HIGHEST_OCTAVE)
+	_keep_register()
 	if again >= 0:
 		choose_groove(again)
 	if not music.playing:
@@ -310,6 +343,9 @@ func play_pad(pad: int) -> void:
 
 
 func _press(pressed: GearPart) -> void:
+	if pressed.id == PlugPanel.TAKE_BACK:
+		take_back()
+		return
 	match pressed.kind:
 		GROOVE:
 			choose_groove(pressed.index)
@@ -344,6 +380,10 @@ func _wheel(over: GearPart, notches: int, fine: bool) -> void:
 
 func _key(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
+	if PlugPanel.is_take_back(event):
+		take_back()
+		poke(part(PlugPanel.TAKE_BACK))
+		return true
 	if key != null and not key.echo and _pad_key(key):
 		return true
 	if key != null and key.physical_keycode == KEY_P and not key.ctrl_pressed:
@@ -384,6 +424,12 @@ func _wiped() -> void:
 	_waiting.clear()
 
 
+func _names(on: GearPart) -> String:
+	if on.id == PlugPanel.TAKE_BACK:
+		return body.lamps.take_back_says()
+	return super(on)
+
+
 # --- inside ---
 
 
@@ -404,6 +450,7 @@ func _pad_key(key: InputEventKey) -> bool:
 ## REC: the synthesizer's own (`SongPlayer.arm`), on or off. Lit on both.
 func _toggle_record() -> void:
 	music.arm([track], not music.armed.has(track))
+	_pad_run += 1
 
 
 ## A step was heard: the pads waiting for it are written.
@@ -429,6 +476,8 @@ func _write_waiting(heard_now: bool) -> void:
 			continue
 		if not music.records(track) or waiting.x >= music.song.tracks[track].length:
 			continue
+		if not wrote:
+			plug.writing(&"pads:%d" % _pad_run, [chosen, octave])
 		var step: int = waiting.x
 		var was: Array[Note] = music.song.tracks[track].notes_at(step)
 		var velocity: int = was[0].velocity if not was.is_empty() else LugGrooves.TAP_VELOCITY
@@ -487,7 +536,6 @@ func _read_song() -> void:
 
 
 func _on_replugged() -> void:
-	strip.show_track(track)
 	_read_song()
 
 
@@ -501,4 +549,3 @@ func _on_song_changed() -> void:
 ## is written: the synthesizer's notes stay as they are.
 func _keep_register() -> void:
 	_groove_stale = true
-	strip.low = register_low()

@@ -552,14 +552,87 @@ pub const WAVETABLES: &[&str] = &[
 ];
 /// The most voices the wavetable's unison stacks on one note.
 pub const MAX_UNISON: usize = 8;
-/// The stepped values of [`SynthParam::LfoShape`].
-pub const LFO_SHAPES: &[&str] = &["sine", "triangle", "saw", "square", "random"];
+/// The stepped values of [`SynthParam::LfoShape`] (and of the wavetable's
+/// LFO and the second LFO): the random one holds a value a cycle, the smooth
+/// random one (iteration 16, package B) glides from one to the next.
+pub const LFO_SHAPES: &[&str] = &[
+    "sine",
+    "triangle",
+    "saw",
+    "square",
+    "random",
+    "smooth random",
+];
 /// The stepped values of [`SynthParam::LfoSync`]: "off" runs at `lfo_rate`,
-/// the others lock one cycle to that stretch of the song.
+/// the others lock one cycle to that stretch of the song. The slow ones
+/// came last (iteration 16, package B), so that a song file's numbers for
+/// the others still mean what they did.
 pub const LFO_SYNCS: &[&str] = &[
     "off", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/16T",
-    "1/32",
+    "1/32", "8 bars", "16 bars", "32 bars",
 ];
+/// The stepped values of [`SynthParam::LfoTrigger`] and `lfo2_trigger`: an
+/// LFO that runs on by itself, one for the track (and, locked to the song,
+/// in step with its bars), or one for each voice that starts again, at its
+/// phase, with every note.
+pub const LFO_TRIGGERS: &[&str] = &["free", "each note"];
+/// How many routes the modulation matrix has (`mod1_source` ...).
+pub const MOD_SLOTS: usize = 4;
+/// What a route of the modulation matrix takes its movement from
+/// (`mod1_source` ...): nothing; the two LFOs (-1 to 1, after their delay
+/// and fade); the second envelope and the filter's (0 to 1); the note's
+/// velocity (0 to 1); its key (0 at middle C, 1 four octaves up); a random
+/// number drawn for each note (-1 to 1).
+pub const MOD_SOURCES: &[&str] = &[
+    "off",
+    "lfo 1",
+    "lfo 2",
+    "env 2",
+    "filter env",
+    "velocity",
+    "key",
+    "random",
+];
+/// What a route moves (`mod1_target` ...), each voice by itself, and how
+/// far it moves it at an amount of 1 with its source at 1 (`MOD_SPANS`, in
+/// `MOD_UNITS`): the pitch of both oscillators, the second's alone, the
+/// cutoff (the vowel on the vowel filter), the resonance, the voice's level
+/// (by its share: 1 doubles it, -1 silences it), its place left to right,
+/// the wavetable's position, and how far LFO 1 moves what it moves (its four
+/// TO knobs; by its share, like the level).
+pub const MOD_TARGETS: &[&str] = &[
+    "pitch",
+    "osc 2 pitch",
+    "cutoff",
+    "resonance",
+    "level",
+    "pan",
+    "wave position",
+    "lfo 1 depth",
+];
+pub const MOD_SPANS: [f32; 8] = [24.0, 24.0, 8.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+pub const MOD_UNITS: [&str; 8] = ["st", "st", "oct", "", "", "", "", ""];
+/// What a synth track reports of the newest voice's modulation, in order
+/// (`Synth::motion`, `get_state()["motion"]`): where each LFO is in its
+/// cycle (0 to 1, its start phase in it) and how far its delay and fade let
+/// it reach (0 to 1); the second envelope; and what the matrix adds to each
+/// of [`MOD_TARGETS`], in its units, the LFO's own routes not counted.
+pub const MOTION_VALUES: &[&str] = &[
+    "lfo1_phase",
+    "lfo1_reach",
+    "lfo2_phase",
+    "lfo2_reach",
+    "env2",
+    "pitch",
+    "osc2_pitch",
+    "cutoff",
+    "resonance",
+    "level",
+    "pan",
+    "wave_position",
+    "lfo1_depth",
+];
+pub const MOTION_COUNT: usize = 13;
 /// The stepped values of [`SynthParam::FilterType`]: the low pass every
 /// synth track always had, a high pass, a band pass, a notch, and a formant
 /// filter that makes the voice say a vowel (see `voice_filter.rs`).
@@ -573,7 +646,7 @@ pub const DRIVE_SHAPES: &[&str] = &["soft", "hard", "fold"];
 /// The stepped values of [`SynthParam::DrivePlace`].
 pub const DRIVE_PLACES: &[&str] = &["before filter", "after filter"];
 /// Length of one LFO cycle in sixteenths for each of [`LFO_SYNCS`] after "off".
-pub const LFO_SYNC_STEPS: [f64; 11] = [
+pub const LFO_SYNC_STEPS: [f64; 14] = [
     64.0,
     32.0,
     16.0,
@@ -585,6 +658,9 @@ pub const LFO_SYNC_STEPS: [f64; 11] = [
     1.0,
     2.0 / 3.0,
     0.5,
+    128.0,
+    256.0,
+    512.0,
 ];
 
 track_params! {
@@ -643,7 +719,12 @@ track_params! {
         // all in the middle.
         WaveWidth => ParamSpec::lin("wave_width", "Width", "wave", (0.0, 1.0, 0.6), ""),
         // The position's envelope, started by each note like the others.
+        // Every envelope waits `..._delay` before it rises, and holds at its
+        // top for `..._hold` before it falls (iteration 16, package B; 0,
+        // as they always were, is neither).
+        WaveDelay => ParamSpec::lin("wave_delay", "Delay", "wave env", (0.0, 4.0, 0.0), "s"),
         WaveAttack => ParamSpec::exp("wave_attack", "Attack", "wave env", (0.001, 5.0, 0.001), "s"),
+        WaveHold => ParamSpec::lin("wave_hold", "Hold", "wave env", (0.0, 4.0, 0.0), "s"),
         WaveDecay => ParamSpec::exp("wave_decay", "Decay", "wave env", (0.005, 10.0, 0.8), "s"),
         WaveSustain => ParamSpec::lin("wave_sustain", "Sustain", "wave env", (0.0, 1.0, 0.0), ""),
         WaveRelease => ParamSpec::exp("wave_release", "Release", "wave env", (0.005, 10.0, 0.5), "s"),
@@ -657,13 +738,26 @@ track_params! {
         Resonance => ParamSpec::lin("resonance", "Reso", "filter", (0.0, 1.0, 0.1), ""),
         // How far the envelope moves the cutoff.
         FilterEnv => ParamSpec::lin("filter_env", "Env", "filter", (-4.0, 8.0, 0.0), "oct"),
+        FilterDelay => ParamSpec::lin("filter_delay", "F delay", "filter", (0.0, 4.0, 0.0), "s"),
         FilterAttack => ParamSpec::exp("filter_attack", "F attack", "filter", (0.001, 5.0, 0.001), "s"),
+        FilterHold => ParamSpec::lin("filter_hold", "F hold", "filter", (0.0, 4.0, 0.0), "s"),
         FilterDecay => ParamSpec::exp("filter_decay", "F decay", "filter", (0.005, 10.0, 0.5), "s"),
         FilterSustain => ParamSpec::lin("filter_sustain", "F sustain", "filter", (0.0, 1.0, 0.0), ""),
         FilterRelease => ParamSpec::exp("filter_release", "F release", "filter", (0.005, 10.0, 0.5), "s"),
         // How much the cutoff follows the note: 1 keeps the tone the same
         // up and down the keyboard.
         FilterKey => ParamSpec::lin("filter_key", "Key", "filter", (0.0, 1.0, 0.0), ""),
+        // How much the envelope's reach follows the note's velocity
+        // (iteration 16, package B): at 1 the hardest note's envelope goes
+        // as far as `filter_env` says and the softest's hardly at all; 0
+        // the same for all.
+        FilterVel => ParamSpec::lin("filter_vel", "Vel>Env", "filter", (0.0, 1.0, 0.0), ""),
+        // The 303's accent: a note at least as hard as `accent_from` hits
+        // the filter's envelope harder (by up to three octaves more) and
+        // shorter (its decay down to a quarter), as far as this is turned.
+        // 0 is no accent.
+        Accent => ParamSpec::lin("accent", "Accent", "filter", (0.0, 1.0, 0.0), ""),
+        AccentFrom => ParamSpec::steps("accent_from", "Accent at", "filter", (1.0, 127.0, 100.0), ""),
         // What kind of filter it is (`FILTER_TYPES`). The low pass at 12 dB
         // is the synth as it always was. On the vowel filter the cutoff's
         // knob goes through the vowels, A at its foot to U at its top,
@@ -685,7 +779,9 @@ track_params! {
         DriveShape => ParamSpec::choice("drive_shape", "Shape", "drive", DRIVE_SHAPES, 0),
         DrivePlace => ParamSpec::choice("drive_place", "Place", "drive", DRIVE_PLACES, 1),
 
+        AmpDelay => ParamSpec::lin("amp_delay", "Delay", "amp", (0.0, 4.0, 0.0), "s"),
         Attack => ParamSpec::exp("attack", "Attack", "amp", (0.001, 5.0, 0.003), "s"),
+        AmpHold => ParamSpec::lin("amp_hold", "Hold", "amp", (0.0, 4.0, 0.0), "s"),
         Decay => ParamSpec::exp("decay", "Decay", "amp", (0.005, 10.0, 0.5), "s"),
         Sustain => ParamSpec::lin("sustain", "Sustain", "amp", (0.0, 1.0, 0.8), ""),
         Release => ParamSpec::exp("release", "Release", "amp", (0.005, 10.0, 0.2), "s"),
@@ -695,10 +791,57 @@ track_params! {
         LfoShape => ParamSpec::choice("lfo_shape", "Shape", "lfo", LFO_SHAPES, 0),
         LfoRate => ParamSpec::exp("lfo_rate", "Rate", "lfo", (0.02, 40.0, 5.0), "Hz"),
         LfoSync => ParamSpec::choice("lfo_sync", "Sync", "lfo", LFO_SYNCS, 0),
+        // Iteration 16, package B: one LFO for the track, or one for each
+        // voice that starts again with each note (`LFO_TRIGGERS`); where in
+        // its cycle it starts (with the song's bars, locked to them and
+        // free), in degrees; and, with each note, how long it waits before
+        // it moves anything and how long it then takes to reach as far as
+        // its knobs say (a vibrato that comes in). With a delay or a fade
+        // each voice has its own reach, even of a free LFO.
+        LfoTrigger => ParamSpec::choice("lfo_trigger", "Trigger", "lfo", LFO_TRIGGERS, 0),
+        LfoPhase => ParamSpec::lin("lfo_phase", "Phase", "lfo", (0.0, 360.0, 0.0), "deg"),
+        LfoDelay => ParamSpec::lin("lfo_delay", "Delay", "lfo", (0.0, 4.0, 0.0), "s"),
+        LfoFade => ParamSpec::lin("lfo_fade", "Fade in", "lfo", (0.0, 8.0, 0.0), "s"),
         LfoPitch => ParamSpec::lin("lfo_pitch", "Pitch", "lfo", (0.0, 12.0, 0.0), "st"),
         LfoFilter => ParamSpec::lin("lfo_filter", "Filter", "lfo", (-4.0, 4.0, 0.0), "oct"),
         LfoAmp => ParamSpec::lin("lfo_amp", "Amp", "lfo", (0.0, 1.0, 0.0), ""),
         LfoPan => ParamSpec::lin("lfo_pan", "Pan", "lfo", (0.0, 1.0, 0.0), ""),
+
+        // The second LFO (iteration 16, package B): the first's knobs but for
+        // what it moves, which is whatever the matrix routes it to.
+        Lfo2Shape => ParamSpec::choice("lfo2_shape", "Shape", "lfo 2", LFO_SHAPES, 0),
+        Lfo2Rate => ParamSpec::exp("lfo2_rate", "Rate", "lfo 2", (0.02, 40.0, 1.0), "Hz"),
+        Lfo2Sync => ParamSpec::choice("lfo2_sync", "Sync", "lfo 2", LFO_SYNCS, 0),
+        Lfo2Trigger => ParamSpec::choice("lfo2_trigger", "Trigger", "lfo 2", LFO_TRIGGERS, 0),
+        Lfo2Phase => ParamSpec::lin("lfo2_phase", "Phase", "lfo 2", (0.0, 360.0, 0.0), "deg"),
+        Lfo2Delay => ParamSpec::lin("lfo2_delay", "Delay", "lfo 2", (0.0, 4.0, 0.0), "s"),
+        Lfo2Fade => ParamSpec::lin("lfo2_fade", "Fade in", "lfo 2", (0.0, 8.0, 0.0), "s"),
+
+        // The second envelope, started by each note like the others, moving
+        // whatever the matrix routes it to.
+        Env2Delay => ParamSpec::lin("env2_delay", "Delay", "env 2", (0.0, 4.0, 0.0), "s"),
+        Env2Attack => ParamSpec::exp("env2_attack", "Attack", "env 2", (0.001, 10.0, 0.001), "s"),
+        Env2Hold => ParamSpec::lin("env2_hold", "Hold", "env 2", (0.0, 4.0, 0.0), "s"),
+        Env2Decay => ParamSpec::exp("env2_decay", "Decay", "env 2", (0.005, 10.0, 0.8), "s"),
+        Env2Sustain => ParamSpec::lin("env2_sustain", "Sustain", "env 2", (0.0, 1.0, 0.0), ""),
+        Env2Release => ParamSpec::exp("env2_release", "Release", "env 2", (0.005, 10.0, 0.5), "s"),
+
+        // The modulation matrix: `MOD_SLOTS` routes, each from a source
+        // (`MOD_SOURCES`) to something of each voice (`MOD_TARGETS`) by an
+        // amount, -1 to 1 of that target's span (`MOD_SPANS`). A route with
+        // no source or no amount does nothing.
+        Mod1Source => ParamSpec::choice("mod1_source", "Source", "mod", MOD_SOURCES, 0),
+        Mod1Target => ParamSpec::choice("mod1_target", "To", "mod", MOD_TARGETS, 2),
+        Mod1Amount => ParamSpec::lin("mod1_amount", "Amount", "mod", (-1.0, 1.0, 0.0), ""),
+        Mod2Source => ParamSpec::choice("mod2_source", "Source", "mod", MOD_SOURCES, 0),
+        Mod2Target => ParamSpec::choice("mod2_target", "To", "mod", MOD_TARGETS, 2),
+        Mod2Amount => ParamSpec::lin("mod2_amount", "Amount", "mod", (-1.0, 1.0, 0.0), ""),
+        Mod3Source => ParamSpec::choice("mod3_source", "Source", "mod", MOD_SOURCES, 0),
+        Mod3Target => ParamSpec::choice("mod3_target", "To", "mod", MOD_TARGETS, 2),
+        Mod3Amount => ParamSpec::lin("mod3_amount", "Amount", "mod", (-1.0, 1.0, 0.0), ""),
+        Mod4Source => ParamSpec::choice("mod4_source", "Source", "mod", MOD_SOURCES, 0),
+        Mod4Target => ParamSpec::choice("mod4_target", "To", "mod", MOD_TARGETS, 2),
+        Mod4Amount => ParamSpec::lin("mod4_amount", "Amount", "mod", (-1.0, 1.0, 0.0), ""),
 
         // How far the notes of a chord are placed apart from left to right.
         // The first note of a chord stays in the middle.
@@ -726,7 +869,19 @@ const _: () = {
     assert!(CymbalParam::Tone.index() == HatParam::Tone.index());
     assert!(CymbalParam::HighCut.index() == HatParam::HighCut.index());
     assert!(CymbalParam::Metal.index() == HatParam::Metal.index());
+    // The matrix: a span and a unit for every target, the slots' knobs in
+    // threes from the first's, and a name for every value reported.
+    assert!(MOD_SPANS.len() == MOD_TARGETS.len());
+    assert!(MOD_UNITS.len() == MOD_TARGETS.len());
+    assert!(MOTION_VALUES.len() == MOTION_COUNT);
+    assert!(SynthParam::Mod4Amount.index() == SynthParam::Mod1Source.index() + 3 * MOD_SLOTS - 1);
 };
+
+/// The `mod{N}_source` knob of slot `slot` (0 to `MOD_SLOTS - 1`); its
+/// target and amount follow it.
+pub const fn mod_source(slot: usize) -> usize {
+    SynthParam::Mod1Source.index() + 3 * slot
+}
 
 /// What a track is: the family its patches belong to. Every drum voice is
 /// a kind of its own, so a tom is offered tom sounds; several of them are

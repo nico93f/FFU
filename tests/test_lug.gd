@@ -56,7 +56,7 @@ func test_a_groove_is_written_over_the_chords_and_stays_when_they_change() -> vo
 	eq(_first_note(1), 43, "the song's bar 2 becomes F: the bass stays on G2")
 	await _frames(1)
 	eq(_lug.screen.status(), "OLD CHORDS: PRESS A GROOVE", "the screen says it was older chords")
-	eq(_lug.strip.caption(), "WRITTEN OVER OLD CHORDS", "and so does its CHORD PROGRESSION part")
+	eq(_lug.body.lamps.says(), "OLD CHORDS", "and so does its lamp")
 	eq(_lug.groove(), LugGrooves.BOUNCE, "the groove it wrote is still lit")
 	_click("groove:1")
 	eq(_first_note(1), 41, "BOUNCE again: written over, F2 on the new bar 2")
@@ -282,7 +282,7 @@ func test_a_hand_edit_is_kept_until_the_lug_writes_over_it() -> void:
 	_music.put_note(_bass, 5, 30)
 	await _frames(2)
 	eq(_lug.screen.status(), "CHANGED ON SYNTH 1", "a note by hand: the Lug's screen says so")
-	eq(_lug.strip.caption(), "CHORD PROGRESSION", "its CHORD PROGRESSION part shows the chords")
+	eq(_lug.body.lamps.says(), "CHANGED ON SYNTH 1", "and its lamp")
 	_music.set_progression(Progression.new(CHANGES))
 	check(_music.song.tracks[_bass].note_at(5, 30) != null, "new chords: the hand's note stays")
 	_music.set_param("tempo", 160.0)
@@ -298,23 +298,25 @@ func test_a_hand_edit_is_kept_until_the_lug_writes_over_it() -> void:
 	eq(_lug.screen.status(), "", "as written")
 
 
-func test_the_chord_progression_part_changes_the_chords_not_the_bass() -> void:
+## Since iteration 15's package F the Lug has no CHORD PROGRESSION part:
+## the song's chords are along the top of its screen, changed on the laptop.
+func test_the_song_s_chords_change_and_the_bass_stays() -> void:
 	await _start()
 	_click("groove:0")
 	eq(_first_note(0), 36, "on chord 1 of C: C2")
-	_click("progression:0")
-	eq(Array(_music.song.progression.chords), [1], "a tap on its block: the song's chord 2")
+	_music.set_chord(0, 1)
+	eq(Array(_music.song.progression.chords), [1], "the song's chord 2")
 	eq(_first_note(0), 36, "the bass stays: C2")
 	await _frames(1)
-	eq(_lug.strip.caption(), "WRITTEN OVER OLD CHORDS", "it says it was written over others")
+	eq(_lug.body.lamps.says(), "OLD CHORDS", "its lamp says it was written over others")
 	_click("groove:0")
 	eq(_first_note(0), 38, "HOLD again: D2")
-	eq(_lug.strip.caption(), "CHORD PROGRESSION", "on the chords as they are")
-	_click("progression:1")
+	eq(_lug.body.lamps.says(), "AS SENT", "on the chords as they are")
+	_music.set_progression(Progression.new([1, 4]))
 	eq(_music.song.tracks[_bass].length, 16, "two bars of chords: the bass still one")
 	_click("groove:0")
 	eq(_music.song.tracks[_bass].length, 32, "written again: two bars of bass")
-	check(_lug.part("progression_source") == null, "and no SONG / OWN switch: OWN is gone")
+	check(_lug.part("progression:0") == null, "and no CHORD PROGRESSION part")
 
 
 func test_pump_ducks_the_bass_and_the_box_bounces_on_the_kick() -> void:
